@@ -1,0 +1,41 @@
+# Normalize line endings for text. Godot and the CI scripts expect LF.
+* text=auto eol=lf
+
+*.gd text eol=lf
+*.tscn text eol=lf
+*.tres text eol=lf
+*.godot text eol=lf
+*.cfg text eol=lf
+*.import text eol=lf
+*.uid text eol=lf
+*.md text eol=lf
+*.json text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.svg text eol=lf
+*.sh text eol=lf
+*.html text eol=lf
+*.js text eol=lf
+
+# Binary assets. Git LFS is not enabled; add it before committing large art.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.gif binary
+*.tga binary
+*.exr binary
+*.hdr binary
+*.dds binary
+*.wav binary
+*.ogg binary
+*.mp3 binary
+*.ttf binary
+*.otf binary
+*.glb binary
+*.gltf binary
+*.fbx binary
+*.blend binary
+*.obj binary
+*.pck binary
+*.wasm binary
