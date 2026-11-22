@@ -1,6 +1,7 @@
-[gd_scene load_steps=30 format=3 uid="uid://bgfcph1ylperr"]
+[gd_scene load_steps=33 format=3 uid="uid://bgfcph1ylperr"]
 
 [ext_resource type="Script" uid="uid://dvtngapa6e6kj" path="res://scripts/main.gd" id="1_o5qli"]
+[ext_resource type="PackedScene" path="res://scenes/player.tscn" id="2_player"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_0wfyh"]
 sky_top_color = Color(0.31, 0.52, 0.82, 1)
@@ -47,6 +48,13 @@ top_radius = 8.2
 bottom_radius = 8.8
 height = 1.5
 radial_segments = 8
+
+[sub_resource type="CylinderShape3D" id="CylinderShape3D_ground"]
+radius = 8.5
+height = 1.5
+
+[sub_resource type="SphereShape3D" id="SphereShape3D_rock"]
+radius = 0.85
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_ya4ey"]
 albedo_color = Color(0.48, 0.5, 0.52, 1)
@@ -149,10 +157,14 @@ shadow_enabled = true
 directional_shadow_mode = 0
 directional_shadow_max_distance = 40.0
 
-[node name="Camera3D" type="Camera3D" parent="." unique_id=1226311087]
-transform = Transform3D(0.70710677, -0.27127323, 0.65300137, 0, 0.92348343, 0.3836383, -0.70710677, -0.27127323, 0.65300137, 16, 11, 16)
-current = true
-fov = 52.0
+[node name="Ground" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.45, 0)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Ground"]
+shape = SubResource("CylinderShape3D_ground")
+
+[node name="Player" parent="." instance=ExtResource("2_player")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4, 4)
 
 [node name="Water" type="MeshInstance3D" parent="." unique_id=2130572548]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.15, 0)
@@ -173,6 +185,12 @@ mesh = SubResource("CylinderMesh_choun")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.2, 0.55, 1.4)
 material_override = SubResource("StandardMaterial3D_ya4ey")
 mesh = SubResource("SphereMesh_eb6dy")
+
+[node name="RockCollision" type="StaticBody3D" parent="Island"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.2, 0.55, 1.4)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Island/RockCollision"]
+shape = SubResource("SphereShape3D_rock")
 
 [node name="RockSmall" type="MeshInstance3D" parent="Island" unique_id=676140707]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.2, 0.35, 2.3)
