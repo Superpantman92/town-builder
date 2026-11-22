@@ -1,0 +1,96 @@
+name: Codex
+
+# Interactive Codex. GitHub uses the copy of this file on main for comments.
+# The trigger is /codex, not @codex, so the ChatGPT Codex Connector app does
+# not claim the comment.
+on:
+  issue_comment:
+    types: [created]
+  issues:
+    types: [opened]
+  pull_request_review_comment:
+    types: [created]
+
+# One Codex run at a time. The ChatGPT auth file must not be used concurrently.
+# A new mention waits; it does not cancel the run already in progress.
+concurrency:
+  group: codex
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+  actions: write
+
+jobs:
+  codex:
+    name: Codex
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # Only the repository owner can spend the ChatGPT subscription.
+    if: |
+      github.actor == 'Superpantman92' && (
+        (github.event_name == 'issue_comment' &&
+          github.event.comment.user.login == 'Superpantman92' &&
+          contains(github.event.comment.body || '', '/codex')) ||
+        (github.event_name == 'pull_request_review_comment' &&
+          github.event.comment.user.login == 'Superpantman92' &&
+          contains(github.event.comment.body || '', '/codex')) ||
+        (github.event_name == 'issues' &&
+          github.event.issue.user.login == 'Superpantman92' &&
+          (contains(github.event.issue.body || '', '/codex') ||
+           contains(github.event.issue.title || '', '/codex')))
+      )
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+          token: ${{ github.token }}
+
+      - name: Read Godot version
+        id: godot-version
+        run: echo "version=$(tr -d '[:space:]' < .godot-version)" >> "$GITHUB_OUTPUT"
+
+      - name: Setup Godot
+        uses: chickensoft-games/setup-godot@v2
+        with:
+          version: ${{ steps.godot-version.outputs.version }}
+          use-dotnet: false
+          include-templates: false
+
+      - name: Install Codex CLI
+        run: npm install -g @openai/codex
+
+      - name: Run Codex
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CODEX_AUTH_JSON: ${{ secrets.CODEX_AUTH_JSON }}
+          CODEX_MESSAGE_PATH: ${{ runner.temp }}/codex-last-message.md
+          EVENT_NAME: ${{ github.event_name }}
+          ISSUE_NUMBER: ${{ github.event.issue.number || github.event.pull_request.number }}
+          ISSUE_TITLE: ${{ github.event.issue.title || github.event.pull_request.title }}
+          ISSUE_BODY: ${{ github.event.issue.body || github.event.pull_request.body }}
+          TRIGGER_TEXT: ${{ github.event.comment.body || github.event.issue.body }}
+          COMMENT_PATH: ${{ github.event.comment.path }}
+          COMMENT_LINE: ${{ github.event.comment.line }}
+        run: ./tools/codex_task.sh
+
+      - name: Post Codex message
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CODEX_MESSAGE_PATH: ${{ runner.temp }}/codex-last-message.md
+          ISSUE_NUMBER: ${{ github.event.issue.number || github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          if [[ ! -s "$CODEX_MESSAGE_PATH" ]]; then
+            printf '%s\n' "Codex did not write a summary. The job log has the details." > "$CODEX_MESSAGE_PATH"
+          fi
+          {
+            echo "### Codex"
+            echo
+            cat "$CODEX_MESSAGE_PATH"
+          } > "${RUNNER_TEMP}/codex-comment.md"
+          gh issue comment "$ISSUE_NUMBER" --body-file "${RUNNER_TEMP}/codex-comment.md"
