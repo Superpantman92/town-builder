@@ -29,7 +29,7 @@ jobs:
   claude:
     name: Claude Code
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     # Only the repository owner can spend the Claude subscription. github.actor
     # covers reruns; the event author covers the person who wrote @claude.
     if: |
@@ -53,6 +53,17 @@ jobs:
         uses: actions/checkout@v7
         with:
           fetch-depth: 1
+
+      - name: Read Godot version
+        id: godot-version
+        run: echo "version=$(tr -d '[:space:]' < .godot-version)" >> "$GITHUB_OUTPUT"
+
+      - name: Setup Godot
+        uses: chickensoft-games/setup-godot@v2
+        with:
+          version: ${{ steps.godot-version.outputs.version }}
+          use-dotnet: false
+          include-templates: false
 
       - name: Choose Claude model
         id: model
@@ -89,6 +100,7 @@ jobs:
           additional_permissions: |
             actions: read
           claude_args: |
-            --max-turns 30
+            --max-turns 100
             --model ${{ steps.model.outputs.name }}
-            --append-system-prompt "Follow AGENTS.md and CLAUDE.md in the repository root. AGENTS.md is the source of truth for the game, layout, GDScript style, tests, and CI."
+            --allowedTools "Bash(./tools/run_tests.sh),Bash(./tools/run_tests.sh:*),Bash(godot:*),Bash(git:*),Bash(gh:*)"
+            --append-system-prompt "Follow AGENTS.md and CLAUDE.md in the repository root. AGENTS.md is the source of truth for the game, layout, GDScript style, tests, and CI. Godot is on PATH. Run ./tools/run_tests.sh before you finish. Commit and push early and often so a turn limit does not lose the work. When you implement an issue, open a pull request whose body contains Closes #<issue number>."

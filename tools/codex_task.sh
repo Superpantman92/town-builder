@@ -148,11 +148,22 @@ if [[ "$mode" == "issue" && "$pushed" == "true" ]]; then
     if [[ -s "$message_path" ]]; then
       summary="$(cat "$message_path")"
     fi
-    gh pr create \
+    set +e
+    pr_output="$(gh pr create \
       --base main \
       --head "$work_branch" \
       --title "Codex: ${title:0:240}" \
-      --body "$(printf 'Closes #%s\n\n%s\n' "$ISSUE_NUMBER" "$summary")"
+      --body "$(printf 'Closes #%s\n\n%s\n' "$ISSUE_NUMBER" "$summary")" 2>&1)"
+    pr_status=$?
+    set -e
+    if [[ "$pr_status" -ne 0 ]]; then
+      compare_url="https://github.com/${GITHUB_REPOSITORY}/compare/main...${work_branch}?expand=1"
+      echo "gh pr create failed. The branch is on the remote."
+      printf '%s\n' "$pr_output" | sed -E 's/(token|authorization)[^[:space:]]*/[redacted]/Ig'
+      note="$(printf 'GitHub Actions could not open the pull request. Open it from this compare link:\n\n%s\n' "$compare_url")"
+      printf '\n%s\n' "$note" >> "$message_path"
+      gh issue comment "$ISSUE_NUMBER" --body "$note" || echo "Could not post the compare link. ${compare_url}"
+    fi
   fi
 fi
 

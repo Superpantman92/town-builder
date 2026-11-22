@@ -79,7 +79,7 @@ No `_headers` file is required for this build. Leave `variant/thread_support` se
 
 Superpantman92 can write `@claude` and a request in a new issue, an issue comment, a pull request review, or a pull request line comment. GitHub Actions then runs Claude Code. The workflow uses the repository secret `CLAUDE_CODE_OAUTH_TOKEN`, which is the owner's Claude subscription. It does not use an Anthropic API key, and a comment from anyone else does not start a run.
 
-Sonnet is the default model. Put `model: opus` in the same message to use Opus. Only one Claude job runs at a time. A run stops after 30 turns or 30 minutes. Claude follows `AGENTS.md` and `CLAUDE.md`, and it can push a branch and open a pull request.
+Sonnet is the default model. Put `model: opus` in the same message to use Opus. Only one Claude job runs at a time. A run stops after 100 turns or 45 minutes. Godot is installed first. Claude follows `AGENTS.md` and `CLAUDE.md`, runs the tests, commits and pushes early, and opens a pull request that closes the issue.
 
 ```text
 @claude add a wood pile on the island, with a test
@@ -90,10 +90,11 @@ model: opus
 
 Superpantman92 can write `/codex` and a request in a new issue, an issue comment, or a pull request line comment. Use `/codex`, not `@codex`. The `@codex` mention is claimed by the ChatGPT Codex Connector, which this repository does not use. GitHub Actions then runs the Codex CLI with the repository secret `CODEX_AUTH_JSON`. That secret is the ChatGPT sign-in file from `codex login`. The workflow does not use an OpenAI API key, and a comment from anyone else does not start a run.
 
-The default model is GPT-5-Codex (`gpt-5-codex`) with reasoning `medium`. Add `model: some-model-slug` or `reasoning: high` (or `low`) in the same message to override it. Only one Codex job runs at a time, and it stops after 30 minutes. Codex follows `AGENTS.md` and `CLAUDE.md`. On an issue it pushes `codex/issue-<number>` and opens a pull request that closes the issue. On a pull request comment it updates that branch. The workflow then starts CI, because a pull request opened by the GitHub token does not start it on its own.
+The default model is GPT-6.2 Sol (`gpt-6.2-sol`) with reasoning `medium`. Put the override on its own line, starting with `model:` or `reasoning:`. A mention such as "Recommended model: …" does not change the model. `reasoning: high` or `reasoning: low` changes the effort. Only one Codex job runs at a time, and it stops after 30 minutes. Codex follows `AGENTS.md` and `CLAUDE.md`. On an issue it pushes `codex/issue-<number>` and opens a pull request that closes the issue. The repository setting **Allow GitHub Actions to create and approve pull requests** has to be on for that. If it is off, the job comments on the issue with a compare link instead of failing. On a pull request comment it updates that branch. The workflow then starts CI, because a pull request opened by the GitHub token does not start it on its own.
 
 ```text
 /codex add a wood pile on the island, with a test
+model: gpt-6.2-sol
 reasoning: high
 ```
 

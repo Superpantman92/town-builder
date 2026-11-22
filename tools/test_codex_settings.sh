@@ -17,13 +17,14 @@ expect() {
   fi
 }
 
-expect $'model=gpt-5-codex\nreasoning=medium' "/codex add a tree"
-expect $'model=gpt-5.3-codex\nreasoning=medium' "/codex model: gpt-5.3-codex"
-expect $'model=gpt-5-codex\nreasoning=high' $'/codex\nreasoning: high'
-expect $'model=gpt-5-codex\nreasoning=low' "reasoning:low"
-expect $'model=gpt-6.2-sol\nreasoning=high' "model: gpt-6.2-sol
-reasoning: high"
-expect $'model=gpt-5-codex\nreasoning=medium' "model: -m gpt-5-codex"
-expect $'model=gpt-5-codex\nreasoning=medium' "reasoning: highest"
+expect $'model=gpt-6.2-sol\nreasoning=medium' "/codex add a tree"
+expect $'model=gpt-6.2-sol\nreasoning=medium' "/codex model: gpt-5.3-codex"
+expect $'model=gpt-6.2-sol\nreasoning=medium' "Recommended model: gpt-5-codex"
+expect $'model=gpt-5.3-codex\nreasoning=medium' $'/codex implement the issue\nmodel: gpt-5.3-codex'
+expect $'model=gpt-6.2-sol\nreasoning=high' $'/codex\nreasoning: high'
+expect $'model=gpt-6.2-sol\nreasoning=low' "reasoning:low"
+expect $'model=gpt-6.2-sol\nreasoning=high' $'model: gpt-6.2-sol\nreasoning: high'
+expect $'model=gpt-6.2-sol\nreasoning=medium' "model: -m gpt-5-codex"
+expect $'model=gpt-6.2-sol\nreasoning=medium' "reasoning: highest"
 
 echo "codex settings selection ok"
