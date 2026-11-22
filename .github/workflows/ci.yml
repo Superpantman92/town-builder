@@ -23,6 +23,9 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
+      - name: Test Pages web packer
+        run: python3 tools/test_pack_web.py
+
       - name: Read Godot version
         id: godot-version
         run: echo "version=$(tr -d '[:space:]' < .godot-version)" >> "$GITHUB_OUTPUT"

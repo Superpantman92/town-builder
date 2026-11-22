@@ -23,3 +23,5 @@ export_credentials.cfg
 Thumbs.db
 *.tmp
 *~
+__pycache__/
+*.pyc
