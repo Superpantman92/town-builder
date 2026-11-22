@@ -73,6 +73,12 @@ GitHub Actions (`.github/workflows/ci.yml`) runs on every pull request and every
 
 The deploy job then publishes `build/web` to the Cloudflare Pages project `town-builder` when both `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` are set. It creates that project with Wrangler if it is missing. A push to `main` is the production deployment. A pull request from this repository is a preview deployment, and the workflow updates a single PR comment with the preview URL. Fork pull requests skip deploy. When either secret is missing, the job logs a notice and succeeds. Keep CI green. Do not merge a red workflow, and do not weaken a check to make it pass.
 
+## Claude Code
+
+Superpantman92 can start Claude Code by writing `@claude` in a new issue, an issue comment, a pull request review, or a pull request review comment. `.github/workflows/claude.yml` runs `anthropics/claude-code-action` with the `CLAUDE_CODE_OAUTH_TOKEN` repository secret (the Claude subscription). It does not use an Anthropic API key, and it ignores every other author. One run is in progress at a time. The job stops after 30 minutes or 30 turns. The model is Sonnet unless the same message contains `model: opus`.
+
+When that workflow starts you, follow this file and `CLAUDE.md`. Push work on a branch and open a pull request rather than committing straight to `main`.
+
 ## Changing the Godot version
 
 Update `.godot-version`, install matching export templates, re-import, and re-run the tests and the web export. GUT 9.7.1 tracks Godot 4.7.x. Check the GUT README before moving off 4.7.

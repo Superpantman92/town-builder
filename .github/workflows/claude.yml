@@ -1,0 +1,94 @@
+name: Claude Code
+
+# Interactive Claude Code. The workflow file on main is what GitHub uses
+# for issue comments, reviews, and review comments.
+on:
+  issue_comment:
+    types: [created]
+  issues:
+    types: [opened]
+  pull_request_review:
+    types: [submitted]
+  pull_request_review_comment:
+    types: [created]
+
+# One Claude run at a time. A new mention waits; it does not cancel the run
+# that is already in progress.
+concurrency:
+  group: claude-code
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+  actions: read
+  id-token: write
+
+jobs:
+  claude:
+    name: Claude Code
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # Only the repository owner can spend the Claude subscription. github.actor
+    # covers reruns; the event author covers the person who wrote @claude.
+    if: |
+      github.actor == 'Superpantman92' && (
+        (github.event_name == 'issue_comment' &&
+          github.event.comment.user.login == 'Superpantman92' &&
+          contains(github.event.comment.body || '', '@claude')) ||
+        (github.event_name == 'pull_request_review_comment' &&
+          github.event.comment.user.login == 'Superpantman92' &&
+          contains(github.event.comment.body || '', '@claude')) ||
+        (github.event_name == 'pull_request_review' &&
+          github.event.review.user.login == 'Superpantman92' &&
+          contains(github.event.review.body || '', '@claude')) ||
+        (github.event_name == 'issues' &&
+          github.event.issue.user.login == 'Superpantman92' &&
+          (contains(github.event.issue.body || '', '@claude') ||
+           contains(github.event.issue.title || '', '@claude')))
+      )
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+
+      - name: Choose Claude model
+        id: model
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          COMMENT_BODY: ${{ github.event.comment.body }}
+          REVIEW_BODY: ${{ github.event.review.body }}
+          ISSUE_BODY: ${{ github.event.issue.body }}
+          ISSUE_TITLE: ${{ github.event.issue.title }}
+        run: |
+          set -euo pipefail
+          case "$EVENT_NAME" in
+            issue_comment|pull_request_review_comment)
+              text="${COMMENT_BODY:-}"
+              ;;
+            pull_request_review)
+              text="${REVIEW_BODY:-}"
+              ;;
+            issues)
+              text="${ISSUE_TITLE:-}"$'\n'"${ISSUE_BODY:-}"
+              ;;
+            *)
+              text=""
+              ;;
+          esac
+          echo "name=$(./tools/claude_model.sh "$text")" >> "$GITHUB_OUTPUT"
+
+      - name: Run Claude Code
+        uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          # The app token, when the Claude GitHub App is installed, does not
+          # inherit the job's actions: read permission unless it is listed here.
+          additional_permissions: |
+            actions: read
+          claude_args: |
+            --max-turns 30
+            --model ${{ steps.model.outputs.name }}
+            --append-system-prompt "Follow AGENTS.md and CLAUDE.md in the repository root. AGENTS.md is the source of truth for the game, layout, GDScript style, tests, and CI."

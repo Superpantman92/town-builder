@@ -24,7 +24,9 @@ jobs:
         uses: actions/checkout@v7
 
       - name: Test Pages web packer
-        run: python3 tools/test_pack_web.py
+        run: |
+          python3 tools/test_pack_web.py
+          ./tools/test_claude_model.sh
 
       - name: Read Godot version
         id: godot-version
