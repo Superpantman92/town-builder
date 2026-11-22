@@ -1,16 +1,17 @@
 #!/usr/bin/env bash
 # Print the Codex model and reasoning effort for a trigger message.
-# Defaults: gpt-5-codex, medium.
-# "model: <slug>" and "reasoning: high|low|medium" override those defaults.
+# Defaults: gpt-6.2-sol, medium.
+# A line that starts with "model: <slug>" overrides the model.
+# "Recommended model: ..." does not. "reasoning: high|low|medium" overrides effort.
 # The model slug is restricted so a comment cannot change the command.
 
 set -euo pipefail
 
 text="${1:-}"
-model="gpt-5-codex"
+model="gpt-6.2-sol"
 reasoning="medium"
 
-parsed="$(printf '%s\n' "$text" | grep -Eio '(^|[^[:alnum:]_])model:[[:space:]]*[A-Za-z0-9][A-Za-z0-9._-]{0,63}' | head -n 1 || true)"
+parsed="$(printf '%s\n' "$text" | grep -Eio '^[[:space:]]*model:[[:space:]]*[A-Za-z0-9][A-Za-z0-9._-]{0,63}' | head -n 1 || true)"
 if [[ -n "$parsed" ]]; then
   model="$(printf '%s\n' "$parsed" | sed -E 's/.*[Mm][Oo][Dd][Ee][Ll]:[[:space:]]*//')"
 fi

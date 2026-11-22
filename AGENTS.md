@@ -77,13 +77,13 @@ The deploy job then publishes `build/web` to the Cloudflare Pages project `town-
 
 Superpantman92 can start Claude Code by writing `@claude` in a new issue, an issue comment, a pull request review, or a pull request review comment. `.github/workflows/claude.yml` runs `anthropics/claude-code-action` with the `CLAUDE_CODE_OAUTH_TOKEN` repository secret (the Claude subscription). It does not use an Anthropic API key, and it ignores every other author. One run is in progress at a time. The job stops after 30 minutes or 30 turns. The model is Sonnet unless the same message contains `model: opus`.
 
-When that workflow starts you, follow this file and `CLAUDE.md`. Push work on a branch and open a pull request rather than committing straight to `main`.
+When that workflow starts you, follow this file and `CLAUDE.md`. Godot is on PATH. Run `./tools/run_tests.sh` before you finish. Commit and push early and often. When you implement an issue, open a pull request whose body contains `Closes #<issue number>`. The job allows 100 turns and stops after 45 minutes.
 
 ## Codex
 
 Superpantman92 can start Codex by writing `/codex` (not `@codex`) in a new issue, an issue comment, or a pull request review comment. `.github/workflows/codex.yml` installs the Codex CLI and signs it in with the `CODEX_AUTH_JSON` repository secret, which is the ChatGPT `auth.json` from `codex login`. It does not use an OpenAI API key. Comments from anyone else are ignored. One Codex run is in progress at a time, and the job stops after 30 minutes.
 
-The default model is `gpt-5-codex` with reasoning `medium`. The same message can say `model: gpt-6.2-sol` or `reasoning: high` (also `low` or `medium`). On an issue, Codex works on `codex/issue-<number>`, runs `./tools/run_tests.sh`, and the workflow opens a pull request that says `Closes #<number>`. On a pull request comment, it updates that pull request's branch. Because the pull request is opened with the GitHub token, the workflow then starts CI with `workflow_dispatch` so the preview deploy still runs.
+The default model is `gpt-6.2-sol` with reasoning `medium`. A line that starts with `model: <slug>` overrides the model. `reasoning: high` or `reasoning: low` overrides the effort. On an issue, Codex works on `codex/issue-<number>`, runs `./tools/run_tests.sh`, and the workflow opens a pull request that says `Closes #<number>`. If GitHub Actions is not allowed to open pull requests, the workflow comments on the issue with a compare link and still succeeds. On a pull request comment, it updates that pull request's branch. Because the pull request is opened with the GitHub token, the workflow then starts CI with `workflow_dispatch` so the preview deploy still runs.
 
 When that workflow starts you, follow this file and `CLAUDE.md`. Commit the work and leave pushing and the pull request to the workflow. Do not read or print `~/.codex/auth.json`.
 
