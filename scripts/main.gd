@@ -1,5 +1,6 @@
 extends Node3D
 ## Starting view of the settlement island.
 ##
-## Gameplay arrives in later tasks. This scene only has to show a place:
-## ground, a directional light, a sky, and a camera.
+## Further gameplay systems arrive in later tasks. This scene shows a
+## place to stand: ground, a directional light, a sky, and a player that
+## can walk around and look with the camera.
