@@ -74,3 +74,14 @@ On the first deploy, the workflow runs `wrangler pages project create town-build
 The production site is [https://town-builder-7vg.pages.dev/](https://town-builder-7vg.pages.dev/). That hostname is the one Pages assigned to the `town-builder` project. Preview deploys are branch aliases of the same project, and the pull request comment links the exact URL Wrangler returns. Attach a custom domain from the Pages project when you want one.
 
 No `_headers` file is required for this build. Leave `variant/thread_support` set to `false` in `export_presets.cfg`.
+
+## Ask Claude
+
+Superpantman92 can write `@claude` and a request in a new issue, an issue comment, a pull request review, or a pull request line comment. GitHub Actions then runs Claude Code. The workflow uses the repository secret `CLAUDE_CODE_OAUTH_TOKEN`, which is the owner's Claude subscription. It does not use an Anthropic API key, and a comment from anyone else does not start a run.
+
+Sonnet is the default model. Put `model: opus` in the same message to use Opus. Only one Claude job runs at a time. A run stops after 30 turns or 30 minutes. Claude follows `AGENTS.md` and `CLAUDE.md`, and it can push a branch and open a pull request.
+
+```text
+@claude add a wood pile on the island, with a test
+model: opus
+```
