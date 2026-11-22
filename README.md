@@ -1,1 +1,74 @@
-# town-builder
+# Town Builder
+
+A 3D low-poly town builder. You lead a settlement: gather resources, raise buildings, and expand the town. The target feel is Valheim's place and pace mixed with Age of Empires' growth, drawn in a stylised low-poly look with roughly Overwatch-level readability.
+
+This repository is the foundation. Opening it shows a small island, a directional light, a sky, and a camera. Gameplay comes in later changes. Agents working in this repo should follow [AGENTS.md](AGENTS.md).
+
+## Requirements
+
+- [Godot 4.7.2](https://godotengine.org/download/archive/4.7.2-stable/) standard (GDScript). The version is pinned in `.godot-version`.
+- Git.
+
+## Open the project
+
+1. Install Godot 4.7.2 and put the `godot` binary on your `PATH`, or set `GODOT` to it.
+2. Open this folder in the Godot project manager, or run:
+
+```bash
+godot --path . --editor
+```
+
+The main scene is `scenes/main.tscn`. Press Play to see the island.
+
+## Tests
+
+[GUT](https://github.com/bitwes/Gut) 9.7.1 is vendored in `addons/gut`. From the repo root:
+
+```bash
+./tools/run_tests.sh
+```
+
+That imports the project headless and runs every `test_*.gd` script under `tests/`. The command fails if a test fails or if no test ran.
+
+## Layout
+
+- `scenes/` and `scripts/` — game scenes and GDScript
+- `assets/` — art, audio, fonts
+- `tests/` — GUT tests
+- `tools/` — `run_tests.sh` and `export_web.sh`
+- `addons/gut/` — test runner, left unmodified
+
+## Continuous integration
+
+`.github/workflows/ci.yml` runs on pull requests and on pushes to `main`:
+
+1. Install Godot 4.7.2 and the matching export templates.
+2. Import the project and run the tests.
+3. Export a **single-threaded** web build to `build/web` and upload it as the `web` artifact.
+
+Single-threaded is deliberate. A threaded web export needs `Cross-Origin-Opener-Policy` and `Cross-Origin-Embedder-Policy` headers, which plain static hosts do not send. This build does not need those headers. `./tools/export_web.sh` is the same export locally.
+
+## Deploy to Cloudflare Pages
+
+The deploy job publishes the web artifact with Wrangler to the Cloudflare Pages project named `town-builder`. It runs only when **both** repository secrets exist. Until they do, the job prints a notice and succeeds, so CI stays green. Nothing is deployed and no preview comment is posted.
+
+Add the secrets under **Settings → Secrets and variables → Actions → New repository secret**:
+
+| Secret | Value |
+| --- | --- |
+| `CLOUDFLARE_API_TOKEN` | API token with **Account → Cloudflare Pages → Edit** on the account that should host the game. Create it at [Cloudflare API Tokens](https://dash.cloudflare.com/profile/api-tokens): Custom token, that permission, then include your account under Account Resources. That permission lets the workflow create the Pages project. |
+| `CLOUDFLARE_ACCOUNT_ID` | The account ID from the Cloudflare dashboard (Workers & Pages, or any zone overview, right-hand side). |
+
+What runs once those secrets exist:
+
+| Event | Deploy |
+| --- | --- |
+| Push to `main` | Production deployment. The Pages production branch is `main`, so the live site updates. |
+| Pull request from this repository | Preview deployment of the pull request branch. The workflow posts one comment on the PR with the preview URL, and updates that same comment on later pushes. |
+| Pull request from a fork | Deploy is skipped. |
+
+On the first deploy, the workflow runs `wrangler pages project create town-builder --production-branch main` when that project is not already in the account. Later deploys see that the name exists and continue. You can create it yourself instead: Pages project name `town-builder`, production branch `main`, and **Direct Upload** rather than a Git connection. A Git connection would build the repository a second time and fight this workflow.
+
+After the first production deploy, the game is at `https://town-builder.pages.dev` unless that subdomain is already taken. Preview URLs are branch deploys; the PR comment links the exact URL Wrangler returns (typically `https://<branch>.town-builder.pages.dev`). Attach a custom domain from the Pages project when you want one.
+
+No `_headers` file is required for this build. Leave `variant/thread_support` set to `false` in `export_presets.cfg`.
