@@ -85,3 +85,25 @@ Sonnet is the default model. Put `model: opus` in the same message to use Opus. 
 @claude add a wood pile on the island, with a test
 model: opus
 ```
+
+## Ask Codex
+
+Superpantman92 can write `/codex` and a request in a new issue, an issue comment, or a pull request line comment. Use `/codex`, not `@codex`. The `@codex` mention is claimed by the ChatGPT Codex Connector, which this repository does not use. GitHub Actions then runs the Codex CLI with the repository secret `CODEX_AUTH_JSON`. That secret is the ChatGPT sign-in file from `codex login`. The workflow does not use an OpenAI API key, and a comment from anyone else does not start a run.
+
+The default model is GPT-5-Codex (`gpt-5-codex`) with reasoning `medium`. Add `model: some-model-slug` or `reasoning: high` (or `low`) in the same message to override it. Only one Codex job runs at a time, and it stops after 30 minutes. Codex follows `AGENTS.md` and `CLAUDE.md`. On an issue it pushes `codex/issue-<number>` and opens a pull request that closes the issue. On a pull request comment it updates that branch. The workflow then starts CI, because a pull request opened by the GitHub token does not start it on its own.
+
+```text
+/codex add a wood pile on the island, with a test
+reasoning: high
+```
+
+### Refresh `CODEX_AUTH_JSON`
+
+The secret is the raw JSON from the ChatGPT login file, not an API key. On Windows that file is `%USERPROFILE%\.codex\auth.json`.
+
+1. Install the Codex CLI (`npm install -g @openai/codex`) if `codex` is not already on your PATH. The Codex desktop app shares a login with the CLI only when credentials are stored in that file.
+2. Create `%USERPROFILE%\.codex\config.toml` if needed and set `cli_auth_credentials_store = "file"`. Without that, Windows often keeps the login in Credential Manager and `auth.json` is missing even when the desktop app is signed in.
+3. In a terminal, run `codex login` and choose ChatGPT, not an API key. If the desktop app is already signed in and `auth.json` already contains `"auth_mode": "chatgpt"` and a `refresh_token`, you can skip this step.
+4. Open the file, confirm those two fields, and paste the whole file into the `CODEX_AUTH_JSON` Actions secret. Do not paste the file into chat or commit it.
+
+Codex refreshes the access token while a job runs and writes the new tokens back to `auth.json` on the runner. GitHub-hosted runners are wiped after the job, so that refreshed file is not kept. The refresh token in the secret is reused next time. If a run starts failing with 401, or you sign in again on your PC (which can rotate the refresh token), replace the secret with the new file. Do not use the same `auth.json` in CI and on your PC at the same time. This repository is private; do not copy this secret into a public repository.

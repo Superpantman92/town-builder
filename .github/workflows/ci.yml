@@ -4,6 +4,9 @@ on:
   push:
     branches: [main]
   pull_request:
+  # Codex opens pull requests with GITHUB_TOKEN, which does not start this
+  # workflow. The Codex workflow dispatches it on the new branch instead.
+  workflow_dispatch:
 
 # Artifact upload needs actions: write. Deploy adds its own permissions.
 permissions:
@@ -27,6 +30,7 @@ jobs:
         run: |
           python3 tools/test_pack_web.py
           ./tools/test_claude_model.sh
+          ./tools/test_codex_settings.sh
 
       - name: Read Godot version
         id: godot-version
@@ -61,6 +65,7 @@ jobs:
     # the preview comment would point at a build we did not publish.
     if: >-
       (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+      github.event_name == 'workflow_dispatch' ||
       (github.event_name == 'pull_request' &&
         github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
@@ -104,6 +109,13 @@ jobs:
             fi
             branch="$HEAD_REF"
             echo "environment=preview" >> "$GITHUB_OUTPUT"
+          elif [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            branch="$GITHUB_REF_NAME"
+            if [ "$branch" = "main" ]; then
+              echo "environment=production" >> "$GITHUB_OUTPUT"
+            else
+              echo "environment=preview" >> "$GITHUB_OUTPUT"
+            fi
           else
             branch="main"
             echo "environment=production" >> "$GITHUB_OUTPUT"
@@ -154,12 +166,33 @@ jobs:
           command: pages deploy build/web --project-name=${{ env.PAGES_PROJECT }} --branch=${{ steps.target.outputs.branch }} --commit-hash=${{ github.sha }} --commit-dirty=true
           gitHubToken: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Resolve preview pull request
+        id: preview-pr
+        if: steps.cloudflare.outputs.configured == 'true' && steps.target.outputs.environment == 'preview'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            echo "number=${PR_NUMBER}" >> "$GITHUB_OUTPUT"
+            echo "sha=${PR_SHA}" >> "$GITHUB_OUTPUT"
+          else
+            number="$(gh pr list --head "$GITHUB_REF_NAME" --state open --json number --jq '.[0].number')"
+            echo "number=${number}" >> "$GITHUB_OUTPUT"
+            echo "sha=${GITHUB_SHA}" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Comment preview URL
-        if: steps.cloudflare.outputs.configured == 'true' && github.event_name == 'pull_request'
+        if: steps.preview-pr.outcome == 'success' && steps.preview-pr.outputs.number != ''
         uses: actions/github-script@v9
         env:
           PREVIEW_URL: ${{ steps.publish.outputs.pages-deployment-alias-url }}
           DEPLOYMENT_URL: ${{ steps.publish.outputs.deployment-url }}
+          PR_NUMBER: ${{ steps.preview-pr.outputs.number }}
+          HEAD_SHA: ${{ steps.preview-pr.outputs.sha }}
         with:
           script: |
             const marker = "<!-- town-builder-preview -->";
@@ -171,7 +204,7 @@ jobs:
               return;
             }
 
-            const sha = context.payload.pull_request.head.sha;
+            const sha = process.env.HEAD_SHA;
             const lines = [
               marker,
               "### Town Builder preview",
@@ -188,7 +221,7 @@ jobs:
             const body = lines.join("\n");
 
             const { owner, repo } = context.repo;
-            const issue_number = context.issue.number;
+            const issue_number = Number(process.env.PR_NUMBER);
             const comments = await github.paginate(github.rest.issues.listComments, {
               owner,
               repo,
