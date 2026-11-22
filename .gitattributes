@@ -13,6 +13,7 @@
 *.yml text eol=lf
 *.yaml text eol=lf
 *.svg text eol=lf
+assets/**/*.obj text eol=lf
 *.sh text eol=lf
 *.html text eol=lf
 *.js text eol=lf
@@ -36,6 +37,5 @@
 *.gltf binary
 *.fbx binary
 *.blend binary
-*.obj binary
 *.pck binary
 *.wasm binary

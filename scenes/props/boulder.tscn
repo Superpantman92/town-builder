@@ -1,0 +1,14 @@
+[gd_scene format=3]
+
+[ext_resource type="ArrayMesh" path="res://assets/props/boulder.obj" id="1_boulder"]
+[ext_resource type="Script" path="res://scripts/mesh_collision.gd" id="2_collision"]
+
+[node name="Boulder" type="StaticBody3D" groups=["rocks"]]
+
+[node name="Mesh" type="MeshInstance3D" parent="."]
+mesh = ExtResource("1_boulder")
+
+[node name="Collision" type="CollisionShape3D" parent="." node_paths=PackedStringArray("source_mesh")]
+script = ExtResource("2_collision")
+source_mesh = NodePath("../Mesh")
+convex = true

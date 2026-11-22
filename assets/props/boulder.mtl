@@ -1,0 +1,8 @@
+newmtl Slate
+Kd 0.39 0.43 0.46
+
+newmtl SlateLight
+Kd 0.46 0.50 0.53
+
+newmtl SlateShade
+Kd 0.34 0.37 0.40
