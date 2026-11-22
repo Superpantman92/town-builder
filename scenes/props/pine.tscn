@@ -1,0 +1,73 @@
+[gd_scene format=3]
+
+[sub_resource type="StandardMaterial3D" id="Material_bark"]
+albedo_color = Color(0.36, 0.22, 0.13, 1)
+
+[sub_resource type="CylinderMesh" id="Mesh_trunk"]
+material = SubResource("Material_bark")
+top_radius = 0.14
+bottom_radius = 0.29
+height = 2.58
+radial_segments = 6
+rings = 0
+
+[sub_resource type="CylinderShape3D" id="Shape_trunk"]
+height = 2.58
+radius = 0.24
+
+[sub_resource type="StandardMaterial3D" id="Material_lower_needles"]
+albedo_color = Color(0.16, 0.34, 0.23, 1)
+
+[sub_resource type="CylinderMesh" id="Mesh_lower_crown"]
+material = SubResource("Material_lower_needles")
+top_radius = 0.23
+bottom_radius = 1.38
+height = 1.73
+radial_segments = 6
+rings = 0
+
+[sub_resource type="StandardMaterial3D" id="Material_middle_needles"]
+albedo_color = Color(0.19, 0.41, 0.27, 1)
+
+[sub_resource type="CylinderMesh" id="Mesh_middle_crown"]
+material = SubResource("Material_middle_needles")
+top_radius = 0.14
+bottom_radius = 1.11
+height = 1.59
+radial_segments = 6
+rings = 0
+
+[sub_resource type="StandardMaterial3D" id="Material_upper_needles"]
+albedo_color = Color(0.23, 0.47, 0.29, 1)
+
+[sub_resource type="CylinderMesh" id="Mesh_upper_crown"]
+material = SubResource("Material_upper_needles")
+top_radius = 0.0
+bottom_radius = 0.79
+height = 1.76
+radial_segments = 6
+rings = 0
+
+[node name="Pine" type="StaticBody3D" groups=["trees"]]
+
+[node name="Trunk" type="MeshInstance3D" parent="."]
+position = Vector3(0, 1.16, 0)
+mesh = SubResource("Mesh_trunk")
+
+[node name="Collision" type="CollisionShape3D" parent="."]
+position = Vector3(0, 1.16, 0)
+shape = SubResource("Shape_trunk")
+
+[node name="LowerCrown" type="MeshInstance3D" parent="."]
+position = Vector3(0, 2.94, 0)
+mesh = SubResource("Mesh_lower_crown")
+
+[node name="MiddleCrown" type="MeshInstance3D" parent="."]
+position = Vector3(0, 3.65, 0)
+rotation = Vector3(0, 0.3, 0)
+mesh = SubResource("Mesh_middle_crown")
+
+[node name="UpperCrown" type="MeshInstance3D" parent="."]
+position = Vector3(0, 4.43, 0)
+rotation = Vector3(0, 0.55, 0)
+mesh = SubResource("Mesh_upper_crown")
