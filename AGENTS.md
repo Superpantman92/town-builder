@@ -57,11 +57,13 @@ GUT reads `.gutconfig.json`. Add new tests as `res://tests/test_<feature>.gd` ex
 
 The shipping build is a **single-threaded** HTML5 export (`variant/thread_support=false`). That build runs on a static host, including Cloudflare Pages, without `Cross-Origin-Opener-Policy` or `Cross-Origin-Embedder-Policy` headers. Leave thread support off.
 
+Cloudflare Pages rejects any file larger than 25 MiB. Godot's `index.wasm` is about 38 MiB, so `./tools/export_web.sh` runs `tools/pack_web_for_pages.py`, which replaces it with `index.wasm.gz`. `tools/godot_wasm_loader.js` is copied into the export and decompresses that file in the browser when the engine requests `index.wasm`. Keep that loader in front of `index.js`. Do not upload the uncompressed wasm.
+
 ```bash
 ./tools/export_web.sh
 ```
 
-writes `build/web/`. The script checks that `index.html` contains `GODOT_THREADS_ENABLED = false`.
+writes `build/web/`. The script checks that `index.html` contains `GODOT_THREADS_ENABLED = false` and that every published file is within the Pages size limit. `python3 tools/test_pack_web.py` covers the packer without launching Godot.
 
 GitHub Actions (`.github/workflows/ci.yml`) runs on every pull request and every push to `main`:
 

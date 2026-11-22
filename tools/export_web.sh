@@ -30,4 +30,7 @@ if ! grep -q "const GODOT_THREADS_ENABLED = false;" "$out/index.html"; then
   exit 1
 fi
 
+# Pages rejects index.wasm (about 38 MiB). Pack it as gzip under 25 MiB.
+python3 "$root/tools/pack_web_for_pages.py" "$out"
+
 echo "Web export is ready in ${out}"

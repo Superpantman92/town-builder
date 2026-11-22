@@ -48,6 +48,8 @@ That imports the project headless and runs every `test_*.gd` script under `tests
 
 Single-threaded is deliberate. A threaded web export needs `Cross-Origin-Opener-Policy` and `Cross-Origin-Embedder-Policy` headers, which plain static hosts do not send. This build does not need those headers. `./tools/export_web.sh` is the same export locally.
 
+Cloudflare Pages accepts files up to 25 MiB. The Godot engine wasm is larger than that, so the export step gzip-compresses `index.wasm` and the page decompresses it in the browser before the engine starts. The published folder does not contain the uncompressed wasm.
+
 ## Deploy to Cloudflare Pages
 
 The deploy job publishes the web artifact with Wrangler to the Cloudflare Pages project named `town-builder`. It runs only when **both** repository secrets exist. Until they do, the job prints a notice and succeeds, so CI stays green. Nothing is deployed and no preview comment is posted.
@@ -69,6 +71,6 @@ What runs once those secrets exist:
 
 On the first deploy, the workflow runs `wrangler pages project create town-builder --production-branch main` when that project is not already in the account. Later deploys see that the name exists and continue. You can create it yourself instead: Pages project name `town-builder`, production branch `main`, and **Direct Upload** rather than a Git connection. A Git connection would build the repository a second time and fight this workflow.
 
-After the first production deploy, the game is at `https://town-builder.pages.dev` unless that subdomain is already taken. Preview URLs are branch deploys; the PR comment links the exact URL Wrangler returns (typically `https://<branch>.town-builder.pages.dev`). Attach a custom domain from the Pages project when you want one.
+The production site is [https://town-builder-7vg.pages.dev/](https://town-builder-7vg.pages.dev/). That hostname is the one Pages assigned to the `town-builder` project. Preview deploys are branch aliases of the same project, and the pull request comment links the exact URL Wrangler returns. Attach a custom domain from the Pages project when you want one.
 
 No `_headers` file is required for this build. Leave `variant/thread_support` set to `false` in `export_presets.cfg`.
