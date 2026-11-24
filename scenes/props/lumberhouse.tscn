@@ -1,0 +1,195 @@
+[gd_scene load_steps=9 format=3]
+
+[ext_resource type="Script" path="res://scripts/lumberhouse.gd" id="1_lumberhouse"]
+
+[sub_resource type="BoxShape3D" id="RackFootprint"]
+size = Vector3(3.26, 1.45, 1.25)
+
+[sub_resource type="BoxMesh" id="TimberCube"]
+
+[sub_resource type="StandardMaterial3D" id="Post"]
+albedo_color = Color(0.31, 0.17, 0.08, 1)
+
+[sub_resource type="StandardMaterial3D" id="Plank"]
+albedo_color = Color(0.58, 0.35, 0.17, 1)
+
+[sub_resource type="StandardMaterial3D" id="Roof"]
+albedo_color = Color(0.22, 0.29, 0.24, 1)
+
+[sub_resource type="StandardMaterial3D" id="RoofTrim"]
+albedo_color = Color(0.35, 0.42, 0.3, 1)
+
+[sub_resource type="StandardMaterial3D" id="Sign"]
+albedo_color = Color(0.48, 0.18, 0.09, 1)
+
+[node name="Lumberhouse" type="StaticBody3D"]
+script = ExtResource("1_lumberhouse")
+
+[node name="Collision" type="CollisionShape3D" parent="."]
+position = Vector3(0, 0.725, 0)
+shape = SubResource("RackFootprint")
+
+[node name="DeliveryPoint" type="Marker3D" parent="."]
+position = Vector3(0, 0, 1.32)
+
+[node name="Stack" type="Node3D" parent="."]
+
+[node name="RackDeck" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.14, 0)
+scale = Vector3(3.16, 0.15, 1.12)
+mesh = SubResource("TimberCube")
+material_override = SubResource("Plank")
+
+[node name="LeftRackUpright" type="MeshInstance3D" parent="."]
+position = Vector3(-1.48, 0.75, 0.36)
+scale = Vector3(0.12, 1.35, 0.15)
+mesh = SubResource("TimberCube")
+material_override = SubResource("Post")
+
+[node name="LeftRackRail" type="MeshInstance3D" parent="."]
+position = Vector3(-1.48, 0.21, 0)
+scale = Vector3(0.18, 0.12, 1.05)
+mesh = SubResource("TimberCube")
+material_override = SubResource("Post")
+
+[node name="DividerRackUpright" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.75, 0.36)
+scale = Vector3(0.12, 1.35, 0.15)
+mesh = SubResource("TimberCube")
+material_override = SubResource("Post")
+
+[node name="DividerRackRail" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.21, 0)
+scale = Vector3(0.18, 0.12, 1.05)
+mesh = SubResource("TimberCube")
+material_override = SubResource("Post")
+
+[node name="RightRackUpright" type="MeshInstance3D" parent="."]
+position = Vector3(1.48, 0.75, 0.36)
+scale = Vector3(0.12, 1.35, 0.15)
+mesh = SubResource("TimberCube")
+material_override = SubResource("Post")
+
+[node name="RightRackRail" type="MeshInstance3D" parent="."]
+position = Vector3(1.48, 0.21, 0)
+scale = Vector3(0.18, 0.12, 1.05)
+mesh = SubResource("TimberCube")
+material_override = SubResource("Post")
+
+[node name="BackSlat1" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.29, -0.51)
+scale = Vector3(3.12, 0.19, 0.13)
+mesh = SubResource("TimberCube")
+material_override = SubResource("Plank")
+
+[node name="BackSlat2" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.53, -0.51)
+scale = Vector3(3.12, 0.19, 0.13)
+mesh = SubResource("TimberCube")
+material_override = SubResource("Plank")
+
+[node name="BackSlat3" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.77, -0.51)
+scale = Vector3(3.12, 0.19, 0.13)
+mesh = SubResource("TimberCube")
+material_override = SubResource("Plank")
+
+[node name="BackSlat4" type="MeshInstance3D" parent="."]
+position = Vector3(0, 1.01, -0.51)
+scale = Vector3(3.12, 0.19, 0.13)
+mesh = SubResource("TimberCube")
+material_override = SubResource("Plank")
+
+[node name="LeftFrontPost" type="MeshInstance3D" parent="."]
+position = Vector3(-1.51, 1.09, 0.5)
+scale = Vector3(0.21, 2.18, 0.22)
+mesh = SubResource("TimberCube")
+material_override = SubResource("Post")
+
+[node name="LeftRearPost" type="MeshInstance3D" parent="."]
+position = Vector3(-1.51, 0.94, -0.51)
+scale = Vector3(0.21, 1.88, 0.22)
+mesh = SubResource("TimberCube")
+material_override = SubResource("Post")
+
+[node name="RightFrontPost" type="MeshInstance3D" parent="."]
+position = Vector3(1.51, 1.09, 0.5)
+scale = Vector3(0.21, 2.18, 0.22)
+mesh = SubResource("TimberCube")
+material_override = SubResource("Post")
+
+[node name="RightRearPost" type="MeshInstance3D" parent="."]
+position = Vector3(1.51, 0.94, -0.51)
+scale = Vector3(0.21, 1.88, 0.22)
+mesh = SubResource("TimberCube")
+material_override = SubResource("Post")
+
+[node name="FrontBeam" type="MeshInstance3D" parent="."]
+position = Vector3(0, 2.01, 0.51)
+scale = Vector3(3.34, 0.21, 0.21)
+mesh = SubResource("TimberCube")
+material_override = SubResource("Post")
+
+[node name="RearBeam" type="MeshInstance3D" parent="."]
+position = Vector3(0, 1.73, -0.51)
+scale = Vector3(3.34, 0.2, 0.2)
+mesh = SubResource("TimberCube")
+material_override = SubResource("Post")
+
+[node name="Awning" type="MeshInstance3D" parent="."]
+position = Vector3(0, 2.06, 0)
+rotation = Vector3(-0.26, 0, 0)
+scale = Vector3(3.62, 0.14, 1.56)
+mesh = SubResource("TimberCube")
+material_override = SubResource("Roof")
+
+[node name="AwningBatten1" type="MeshInstance3D" parent="."]
+position = Vector3(-1.72, 2.14, -0.023)
+rotation = Vector3(-0.26, 0, 0)
+scale = Vector3(0.09, 0.06, 1.57)
+mesh = SubResource("TimberCube")
+material_override = SubResource("RoofTrim")
+
+[node name="AwningBatten2" type="MeshInstance3D" parent="."]
+position = Vector3(-0.86, 2.14, -0.023)
+rotation = Vector3(-0.26, 0, 0)
+scale = Vector3(0.09, 0.06, 1.57)
+mesh = SubResource("TimberCube")
+material_override = SubResource("RoofTrim")
+
+[node name="AwningBatten3" type="MeshInstance3D" parent="."]
+position = Vector3(0, 2.14, -0.023)
+rotation = Vector3(-0.26, 0, 0)
+scale = Vector3(0.09, 0.06, 1.57)
+mesh = SubResource("TimberCube")
+material_override = SubResource("RoofTrim")
+
+[node name="AwningBatten4" type="MeshInstance3D" parent="."]
+position = Vector3(0.86, 2.14, -0.023)
+rotation = Vector3(-0.26, 0, 0)
+scale = Vector3(0.09, 0.06, 1.57)
+mesh = SubResource("TimberCube")
+material_override = SubResource("RoofTrim")
+
+[node name="AwningBatten5" type="MeshInstance3D" parent="."]
+position = Vector3(1.72, 2.14, -0.023)
+rotation = Vector3(-0.26, 0, 0)
+scale = Vector3(0.09, 0.06, 1.57)
+mesh = SubResource("TimberCube")
+material_override = SubResource("RoofTrim")
+
+[node name="FullPlaque" type="MeshInstance3D" parent="."]
+visible = false
+position = Vector3(0, 1.68, 0.54)
+scale = Vector3(0.86, 0.29, 0.09)
+mesh = SubResource("TimberCube")
+material_override = SubResource("Sign")
+
+[node name="Full" type="Label3D" parent="."]
+visible = false
+position = Vector3(0, 1.68, 0.596)
+modulate = Color(1, 0.9, 0.65, 1)
+font_size = 56
+outline_size = 0
+pixel_size = 0.004
+text = "FULL"

@@ -36,8 +36,12 @@ func test_chute_moves_a_pile_log_to_spendable_wood_through_player_interaction() 
 	assert_eq(town.sim.hub_wood, 0)
 
 	town.sim.add_pile_wood(1)
-	var pile: DropOff = town.get_node("DropOff") as DropOff
-	pile.interact(player)
+	var pile: Lumberhouse = town.get_node("Lumberhouse") as Lumberhouse
+	player.global_position = pile.delivery_position()
+	player.interactor.update_target(player, null)
+	assert_eq(player.interactor.current_target, pile)
+	assert_eq(player.current_prompt_text(), "[E] Take log")
+	player.try_interact()
 	assert_eq(town.sim.pile_wood, 0)
 	assert_eq(town.sim.hub_wood, 0)
 	player.global_position = chute.global_position + Vector3(0.0, -1.23, 0.8)
@@ -51,7 +55,7 @@ func test_chute_moves_a_pile_log_to_spendable_wood_through_player_interaction() 
 	assert_eq(town.sim.pile_wood, 0)
 	assert_eq(pile.stack.get_child_count(), 0)
 	assert_eq((main.get_node("Hud/WoodCounter") as Label).text, "Wood: 1")
-	assert_eq((board.get_node("Totals") as Label3D).text, "Wood 1    Workers 1/4")
+	assert_eq((board.get_node("Totals") as Label3D).text, "Wood 1    Workers 1/4\nLumberhouse: 0/40")
 	assert_true((chute.get_node("DepositDust") as CPUParticles3D).emitting)
 	assert_true((chute.get_node("Thunk") as AudioStreamPlayer3D).playing)
 
@@ -178,7 +182,7 @@ func test_spawn_button_charges_only_success_and_binds_each_paid_worker() -> void
 		assert_eq(town.sim.hub_wood, cost * (5 - slot))
 		assert_true((button.get_node("PressSound") as AudioStreamPlayer3D).playing)
 		assert_eq((board.get_node("Totals") as Label3D).text,
-			"Wood %d    Workers %d/4" % [town.sim.hub_wood, slot])
+			"Wood %d    Workers %d/4\nLumberhouse: 10/40" % [town.sim.hub_wood, slot])
 	assert_false(town.sim.can_haul(lumberjack.agent))
 	assert_true(player.is_sword_drawn)
 	var cap: MeshInstance3D = button.get_node("Cap") as MeshInstance3D
@@ -199,9 +203,9 @@ func test_spawn_button_charges_only_success_and_binds_each_paid_worker() -> void
 
 func test_autopilot_lever_updates_the_live_destination_and_tracks_external_changes() -> void:
 	var worker: WorkerAgent = town.sim.workers[0]
-	var pile: DropOff = town.get_node("DropOff") as DropOff
+	var pile: Lumberhouse = town.get_node("Lumberhouse") as Lumberhouse
 	assert_false(town.sim.autopilot)
-	assert_eq(town.sim.carrier_destination(worker), pile.global_position)
+	assert_eq(town.sim.carrier_destination(worker), pile.delivery_position())
 	assert_eq(lever.prompt_text(player), "[E] Autopilot on")
 
 	player.interactor.current_target = lever
@@ -214,7 +218,7 @@ func test_autopilot_lever_updates_the_live_destination_and_tracks_external_chang
 	assert_almost_eq((lever.get_node("Handle") as Node3D).rotation_degrees.z, 35.0, 0.1)
 
 	town.sim.set_autopilot(false)
-	assert_eq(town.sim.carrier_destination(worker), pile.global_position)
+	assert_eq(town.sim.carrier_destination(worker), pile.delivery_position())
 	assert_eq((board.get_node("Autopilot") as Label3D).text, "Autopilot OFF")
 	await wait_seconds(0.25)
 	assert_almost_eq((lever.get_node("Handle") as Node3D).rotation_degrees.z, -35.0, 0.1)
@@ -242,14 +246,14 @@ func test_spawned_carriers_deliver_from_both_zones_in_the_live_scene() -> void:
 	assert_eq(town.sim.hub_wood, 0)
 
 	lever.interact(player)
-	var pile_before: int = town.sim.pile_wood
 	var inside_before: int = inside_deliveries.size()
 	var outside_before: int = outside_deliveries.size()
 	await wait_until(func() -> bool:
 		return inside_deliveries.size() > inside_before and outside_deliveries.size() > outside_before, 95.0)
 	assert_gt(inside_deliveries.size(), inside_before, "The inside carrier reached the chute")
 	assert_gt(outside_deliveries.size(), outside_before, "The outside carrier reached the chute")
-	assert_eq(town.sim.pile_wood, pile_before)
+	await wait_until(func() -> bool: return town.sim.pile_wood == 0, 95.0)
+	assert_eq(town.sim.pile_wood, 0, "Autopilot drains the lumberhouse")
 	assert_gte(town.sim.hub_wood, 2)
 
 

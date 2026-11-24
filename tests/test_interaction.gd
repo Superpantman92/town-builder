@@ -1,7 +1,7 @@
 extends GutTest
 ## The player's "E" interaction system: targeting, pickup, drop, and delivery.
 ##
-## Reuses `main.tscn`'s wired Town / HubEconomy / HarvestableTree / DropOff so
+## Reuses `main.tscn`'s wired Town / HubEconomy / HarvestableTree / Lumberhouse so
 ## these tests exercise the same authoritative records the lumberjack uses.
 
 const MAIN_SCENE: PackedScene = preload("res://scenes/main.tscn")
@@ -86,7 +86,7 @@ func test_picking_up_a_ground_log_sets_carried_state_without_changing_stock() ->
 
 
 func test_taking_from_the_pile_decrements_stock_and_fails_when_empty() -> void:
-	var drop_off: DropOff = town.get_node("DropOff") as DropOff
+	var drop_off: Lumberhouse = town.get_node("Lumberhouse") as Lumberhouse
 	assert_false(drop_off.can_interact(player), "Nothing to take from an empty pile")
 
 	town.sim.add_pile_wood(2)
@@ -160,7 +160,7 @@ func test_dropped_log_is_passable_and_targetable_by_e() -> void:
 
 
 func test_delivering_to_the_pile_increments_stock_and_clears_carried_state() -> void:
-	var drop_off: DropOff = town.get_node("DropOff") as DropOff
+	var drop_off: Lumberhouse = town.get_node("Lumberhouse") as Lumberhouse
 	player.pick_up_log()
 	var stock_before: int = town.sim.pile_wood
 
@@ -169,6 +169,20 @@ func test_delivering_to_the_pile_increments_stock_and_clears_carried_state() -> 
 	assert_eq(town.sim.pile_wood, stock_before + 1)
 	assert_eq(town.sim.hub_wood, 0)
 	assert_false(player.is_carrying())
+
+
+func test_full_lumberhouse_leaves_the_players_log_in_hand() -> void:
+	var lumberhouse: Lumberhouse = town.get_node("Lumberhouse") as Lumberhouse
+	town.sim.add_pile_wood(town.sim.pile_capacity)
+	player.pick_up_log()
+	player.global_position = lumberhouse.delivery_position()
+	player.interactor.update_target(player, null)
+	assert_eq(player.interactor.current_target, lumberhouse)
+	assert_eq(player.current_prompt_text(), "Lumberhouse full")
+	player.try_interact()
+	assert_true(player.is_carrying())
+	assert_eq(town.sim.pile_wood, town.sim.pile_capacity)
+	assert_eq(town.sim.hub_wood, 0)
 
 
 func test_carrying_wood_blocks_drawing_the_sword_without_dropping_it() -> void:
@@ -205,6 +219,6 @@ func test_prompt_text_follows_context() -> void:
 	player.pick_up_log()
 	assert_eq(player.current_prompt_text(), "[E] Drop log")
 
-	var drop_off: DropOff = town.get_node("DropOff") as DropOff
+	var drop_off: Lumberhouse = town.get_node("Lumberhouse") as Lumberhouse
 	player.interactor.current_target = drop_off
 	assert_eq(player.current_prompt_text(), "[E] Deliver log")

@@ -1,7 +1,7 @@
 class_name Interactable
 extends RefCounted
 ## Shared "press E" contract for anything the player (or later, a hub button
-## or lever) can act on: ground logs and the log pile today.
+## or lever) can act on, including ground logs and the lumberhouse.
 ##
 ## GDScript has no interface keyword, so an implementer is any node that
 ## joins `GROUP` in `_ready()` and defines three duck-typed methods:

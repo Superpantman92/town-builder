@@ -2,7 +2,7 @@ class_name HubEconomy
 extends TownSim
 ## Town simulation for the hub controls and assigned workers.
 ## Inherited stock.wood remains the legacy total for unassigned lumberjacks.
-## Hub controls and the stock board use hub_wood. The staging pile uses pile_wood.
+## Hub controls spend hub_wood. The lumberhouse stages wood in pile_wood.
 
 signal pile_wood_changed(total: int)
 signal hub_wood_changed(total: int)
@@ -10,6 +10,7 @@ signal autopilot_changed(enabled: bool)
 signal board_changed(snapshot: HubStockSnapshot)
 
 const SPAWN_WORKER_WOOD_COST: int = 10
+const DEFAULT_PILE_CAPACITY: int = 40
 const DEFAULT_TAX_POT_CAP: int = 50
 const DEFAULT_TAX_RATE: float = 1.0 / 20.0
 
@@ -42,6 +43,16 @@ var hub_gold: int:
 var pile_wood: int:
 	get:
 		return _pile_stock.wood
+var pile_capacity: int = DEFAULT_PILE_CAPACITY:
+	set(value):
+		# Capacity changes preserve wood already stored.
+		var capacity: int = maxi(value, maxi(pile_wood, 1))
+		if capacity != pile_capacity:
+			pile_capacity = capacity
+			_emit_board_changed()
+var pile_full: bool:
+	get:
+		return pile_wood >= pile_capacity
 var autopilot: bool:
 	get:
 		return _autopilot
@@ -65,7 +76,7 @@ var _tax_remainder: float = 0.0
 
 func _init() -> void:
 	_hub_stock.wood_changed.connect(_on_hub_wood_changed)
-	_pile_stock.wood_changed.connect(pile_wood_changed.emit)
+	_pile_stock.wood_changed.connect(_on_pile_wood_changed)
 
 
 func deposit_at_hub(amount: int) -> int:
@@ -83,8 +94,10 @@ func collect_taxes() -> int:
 	return collected
 
 
-func add_pile_wood(amount: int) -> void:
-	_pile_stock.add_wood(amount)
+func add_pile_wood(amount: int) -> int:
+	var added: int = clampi(amount, 0, pile_capacity - pile_wood)
+	_pile_stock.add_wood(added)
+	return added
 
 
 func try_take_pile_wood(amount: int) -> int:
@@ -102,9 +115,7 @@ func set_autopilot(enabled: bool) -> void:
 func apply_carrier_deposit(amount: int) -> int:
 	if autopilot:
 		return deposit_at_hub(amount)
-	var added: int = maxi(amount, 0)
-	add_pile_wood(added)
-	return added
+	return add_pile_wood(amount)
 
 
 ## A solo chopper can finish a trip it started before the inside carrier arrived.
@@ -116,7 +127,9 @@ func carrier_destination(worker: WorkerAgent) -> Vector3:
 
 
 func board_snapshot() -> HubStockSnapshot:
-	return HubStockSnapshot.new(hub_wood, workers.size(), MAX_WORKERS, autopilot, hub_gold, tax_pot)
+	return HubStockSnapshot.new(
+		hub_wood, workers.size(), MAX_WORKERS, autopilot, hub_gold, tax_pot, pile_wood, pile_capacity
+	)
 
 
 ## Keeps the usual unassigned lumberjack behaviour.
@@ -187,6 +200,8 @@ func claim_nearest_tree(worker: WorkerAgent) -> TreeRecord:
 	var job: HubWorkerJob = worker_job(worker)
 	if job == null:
 		return super.claim_nearest_tree(worker)
+	if pile_full:
+		return null
 	return job.claim_nearest_tree(self, worker)
 
 
@@ -219,6 +234,11 @@ func _accrue_taxes(delta: float) -> void:
 
 func _on_hub_wood_changed(total: int) -> void:
 	hub_wood_changed.emit(total)
+	_emit_board_changed()
+
+
+func _on_pile_wood_changed(total: int) -> void:
+	pile_wood_changed.emit(total)
 	_emit_board_changed()
 
 

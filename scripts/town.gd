@@ -1,6 +1,6 @@
 class_name Town
 extends Node3D
-## Owns the hub economy and binds the town's trees, pile, hall, and workers to it.
+## Owns the hub economy and binds the town's trees, lumberhouse, hall, and workers to it.
 
 signal wood_changed(total: int)
 
@@ -21,6 +21,7 @@ const WORKER_SCENE: PackedScene = preload("res://scenes/peasant_worker.tscn")
 
 var sim: HubEconomy = HubEconomy.new()
 var _worker_views: Array[PeasantWorker] = []
+var _lumberhouse: Lumberhouse
 
 
 func _ready() -> void:
@@ -38,11 +39,11 @@ func _ready() -> void:
 			tree_view.bind(sim.add_tree(
 				tree_view.global_position, tree_view.wood_yield, tree_view.regrow_seconds
 			))
-		elif child is DropOff:
-			var drop_off: DropOff = child as DropOff
-			sim.pile_position = drop_off.global_position
-			sim.drop_off_reach = drop_off.reach
-			drop_off.bind(sim)
+		elif child is Lumberhouse:
+			_lumberhouse = child as Lumberhouse
+			sim.pile_position = _lumberhouse.delivery_position()
+			sim.drop_off_reach = _lumberhouse.reach
+			_lumberhouse.bind(sim)
 		elif child is PeasantWorker:
 			var worker_view: PeasantWorker = child as PeasantWorker
 			var agent: WorkerAgent = WorkerAgent.new(0, worker_view.global_position)
@@ -50,9 +51,23 @@ func _ready() -> void:
 				_bind_worker(worker_view, agent)
 	if hall != null:
 		sim.hub_position = hall.delivery_position()
-		sim.yard_detour = hall.worker_detour
 		hall.bind(sim, _try_spawn_worker)
+	sim.yard_detour = _worker_detour
 	sim.hub_wood_changed.connect(wood_changed.emit)
+
+
+func _worker_detour(from: Vector3, to: Vector3) -> Array[Vector3]:
+	var points: Array[Vector3] = hall.worker_detour(from, to) if hall != null else []
+	points.append(to)
+	var result: Array[Vector3] = []
+	var start: Vector3 = from
+	for point: Vector3 in points:
+		if _lumberhouse != null:
+			result.append_array(_lumberhouse.worker_detour(start, point))
+		result.append(point)
+		start = point
+	result.pop_back()
+	return result
 
 
 func _try_spawn_worker() -> HubEconomy.SpawnStatus:
