@@ -3,9 +3,13 @@ extends StaticBody3D
 ## E highlights the physical readout. The display stays current through the sim signal.
 
 const READOUT_COLOR: Color = Color(1.0, 0.9, 0.65)
+const LOCKED_COLOR: Color = Color(0.68, 0.71, 0.69)
+const GOLD_COLOR: Color = Color(1.0, 0.77, 0.32)
 
 @onready var _totals: Label3D = $Totals
-@onready var _locked: Label3D = $Locked
+@onready var _iron: Label3D = $Iron
+@onready var _gold: Label3D = $Gold
+@onready var _food: Label3D = $Food
 @onready var _autopilot: Label3D = $Autopilot
 @onready var _needle: Node3D = $Dial/Needle
 
@@ -41,8 +45,9 @@ func interact(_actor: Node) -> void:
 
 func _show_snapshot(snapshot: HubStockSnapshot) -> void:
 	_totals.text = "Wood %d    Workers %s" % [snapshot.wood, snapshot.worker_display]
-	_locked.text = "Iron %d   Gold %d   Food %d  ·  Locked" % [
-		snapshot.iron.value, snapshot.gold.value, snapshot.food.value,
-	]
+	_iron.text = "Iron %d" % snapshot.iron.value
+	_gold.text = "Gold %d" % snapshot.gold.value
+	_gold.modulate = GOLD_COLOR if snapshot.gold.unlocked else LOCKED_COLOR
+	_food.text = "Food %d" % snapshot.food.value
 	_autopilot.text = "Autopilot %s" % ("ON" if snapshot.autopilot else "OFF")
 	_needle.rotation_degrees.z = -48.0 if snapshot.autopilot else 48.0

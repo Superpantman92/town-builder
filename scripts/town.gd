@@ -15,12 +15,17 @@ const WORKER_SCENE: PackedScene = preload("res://scenes/peasant_worker.tscn")
 @export var gate_inside_depth: float = 1.0
 ## How far outside the gate workers walk before turning toward a tree.
 @export var gate_outside_depth: float = 1.5
+## Coins generated per worker per second.
+@export_range(0.0, 1.0, 0.005, "or_greater") var tax_rate: float = HubEconomy.DEFAULT_TAX_RATE
+@export_range(1, 100, 1, "or_greater") var tax_pot_cap: int = HubEconomy.DEFAULT_TAX_POT_CAP
 
 var sim: HubEconomy = HubEconomy.new()
 var _worker_views: Array[PeasantWorker] = []
 
 
 func _ready() -> void:
+	sim.tax_rate = tax_rate
+	sim.tax_pot_cap = tax_pot_cap
 	if perimeter != null:
 		sim.set_yard(
 			perimeter.is_inside_perimeter,
