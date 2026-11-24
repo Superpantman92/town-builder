@@ -93,26 +93,32 @@ perimeter = NodePath("../PerimeterWalls")
 leader = NodePath("../Player")
 
 [node name="DropOff" parent="Town" instance=ExtResource("6_drop_off")]
-position = Vector3(-1.6, 2.2, 1.4)
+position = Vector3(-0.8, 2.2, -14.8)
 
 [node name="HarvestableTreeEast" parent="Town" instance=ExtResource("5_tree")]
 position = Vector3(6, 2.2, 22)
+rotation = Vector3(0, -0.55, 0)
+use_authored_fall_direction = true
 
 [node name="HarvestableTreeWest" parent="Town" instance=ExtResource("5_tree")]
 position = Vector3(-6, 2.2, 22)
-rotation = Vector3(0, 0.6, 0)
+rotation = Vector3(0, -2.59, 0)
+use_authored_fall_direction = true
 
 [node name="HarvestableTreeYard" parent="Town" instance=ExtResource("5_tree")]
-position = Vector3(3.1, 2.2, -2.8)
-rotation = Vector3(0, -0.4, 0)
+position = Vector3(6, 2.2, -13.5)
+rotation = Vector3(0, -3, 0)
+use_authored_fall_direction = true
 
 [node name="HarvestableTreeYardWest" parent="Town" instance=ExtResource("5_tree")]
-position = Vector3(-6, 2.2, -3)
-rotation = Vector3(0, 0.8, 0)
+position = Vector3(-14, 2.2, 4.7)
+rotation = Vector3(0, 0.72, 0)
+use_authored_fall_direction = true
 
 [node name="HarvestableTreeYardEast" parent="Town" instance=ExtResource("5_tree")]
-position = Vector3(8, 2.2, 3.5)
-rotation = Vector3(0, 1.4, 0)
+position = Vector3(14.8, 2.2, 1.4)
+rotation = Vector3(0, 2.5, 0)
+use_authored_fall_direction = true
 
 [node name="Lumberjack" parent="Town" instance=ExtResource("7_worker")]
 position = Vector3(-0.4, 2.25, 2.2)

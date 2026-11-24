@@ -11,19 +11,29 @@ signal task_changed(task: Task)
 signal deposited(amount: int)
 
 ## Lumberjack loop. Tasks are data so later jobs can reuse the same agent.
-enum Task { IDLE, WALK_TO_TREE, CHOP, WALK_TO_DROP_OFF, DEPOSIT }
+enum Task {
+	IDLE, WALK_TO_TREE, CHOP, FALL, BUCK, PICK_UP_LOGS, WALK_TO_DROP_OFF, DEPOSIT, RETURN_FOR_LOGS,
+}
+
+const DEFAULT_CHOP_SECONDS: float = 5.5
+const DEFAULT_BUCK_SECONDS: float = 4.0
+const DEFAULT_CARRY_BUNDLE_SIZE: int = 1
 
 ## Distance at which an intermediate waypoint (such as the gate) counts as reached.
 const WAYPOINT_REACH: float = 0.3
+const WORK_SITE_REACH: float = 0.12
 
 var id: int = 0
 var task: Task = Task.IDLE
 var position: Vector3 = Vector3.ZERO
 var target_tree: TreeRecord = null
 var carried_wood: int = 0
-## Seconds spent in the current task. Drives the chop and deposit timers.
+## Seconds spent in the current task.
 var task_time: float = 0.0
-var chop_seconds: float = 2.0
+var chop_seconds: float = DEFAULT_CHOP_SECONDS
+var buck_seconds: float = DEFAULT_BUCK_SECONDS
+var carry_bundle_size: int = DEFAULT_CARRY_BUNDLE_SIZE
+var pickup_seconds: float = 0.4
 var deposit_seconds: float = 0.5
 
 var _route: Array[Vector3] = []
@@ -36,7 +46,7 @@ func _init(agent_id: int = 0, start_position: Vector3 = Vector3.ZERO) -> void:
 
 
 func is_walking() -> bool:
-	return task == Task.WALK_TO_TREE or task == Task.WALK_TO_DROP_OFF
+	return task in [Task.WALK_TO_TREE, Task.WALK_TO_DROP_OFF, Task.RETURN_FOR_LOGS]
 
 
 ## The point the body should steer toward, or the current position when standing still.
@@ -50,11 +60,8 @@ func remaining_route() -> Array[Vector3]:
 	return _route.duplicate()
 
 
-## 0..1 progress through the chop, for presentation.
-func chop_progress() -> float:
-	if task != Task.CHOP or chop_seconds <= 0.0:
-		return 0.0
-	return clampf(task_time / chop_seconds, 0.0, 1.0)
+func is_chopping() -> bool:
+	return task == Task.CHOP or task == Task.BUCK
 
 
 func advance(sim: TownSim, delta: float) -> void:
@@ -70,7 +77,21 @@ func advance(sim: TownSim, delta: float) -> void:
 				_set_task(Task.CHOP)
 		Task.CHOP:
 			if task_time >= chop_seconds:
-				_finish_chop(sim)
+				target_tree.begin_fall(position)
+				_set_task(Task.FALL)
+		Task.FALL:
+			if target_tree.growth_stage != TreeRecord.GrowthStage.FALLING:
+				_set_task(Task.BUCK)
+		Task.BUCK:
+			if task_time >= buck_seconds:
+				target_tree.buck()
+				_set_task(Task.PICK_UP_LOGS)
+		Task.RETURN_FOR_LOGS:
+			if _follow_route():
+				_set_task(Task.PICK_UP_LOGS)
+		Task.PICK_UP_LOGS:
+			if task_time >= pickup_seconds:
+				_pick_up_logs(sim)
 		Task.WALK_TO_DROP_OFF:
 			if _follow_route():
 				_set_task(Task.DEPOSIT)
@@ -84,18 +105,22 @@ func _find_work(sim: TownSim) -> void:
 	if tree == null:
 		return
 	target_tree = tree
-	_start_route(sim, tree.position, tree.reach)
+	_route_to_work_site(sim)
 	_set_task(Task.WALK_TO_TREE)
 
 
-func _finish_chop(sim: TownSim) -> void:
-	var tree: TreeRecord = target_tree
-	target_tree = null
-	var wood: int = tree.chop() if tree != null else 0
-	if wood <= 0:
+func _route_to_work_site(sim: TownSim) -> void:
+	var work_site: Vector3 = target_tree.work_position(position)
+	var reach: float = target_tree.reach if work_site == target_tree.position else WORK_SITE_REACH
+	_start_route(sim, work_site, reach)
+
+
+func _pick_up_logs(sim: TownSim) -> void:
+	carried_wood = target_tree.take_logs(maxi(carry_bundle_size, 1))
+	if carried_wood == 0:
+		_release_tree()
 		_set_task(Task.IDLE)
 		return
-	carried_wood += wood
 	_start_route(sim, sim.drop_off_position, sim.drop_off_reach)
 	_set_task(Task.WALK_TO_DROP_OFF)
 
@@ -105,7 +130,12 @@ func _deposit(sim: TownSim) -> void:
 	carried_wood = 0
 	sim.stock.add_wood(amount)
 	deposited.emit(amount)
-	_set_task(Task.IDLE)
+	if target_tree.ground_logs > 0:
+		_route_to_work_site(sim)
+		_set_task(Task.RETURN_FOR_LOGS)
+	else:
+		_release_tree()
+		_set_task(Task.IDLE)
 
 
 func _release_tree() -> void:

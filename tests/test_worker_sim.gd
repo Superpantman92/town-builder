@@ -21,70 +21,128 @@ func walk_to_end(worker: WorkerAgent) -> void:
 		sim.advance(0.0)
 
 
+func finish_bucking(worker: WorkerAgent) -> void:
+	sim.advance(worker.chop_seconds)
+	sim.advance(worker.target_tree.fall_seconds)
+	sim.advance(worker.buck_seconds)
+
+
 func run_one_loop(worker: WorkerAgent) -> void:
 	sim.advance(0.0)
 	walk_to_end(worker)
-	sim.advance(worker.chop_seconds)
-	walk_to_end(worker)
-	sim.advance(worker.deposit_seconds)
+	finish_bucking(worker)
+	while worker.task == WorkerAgent.Task.PICK_UP_LOGS:
+		sim.advance(worker.pickup_seconds)
+		walk_to_end(worker)
+		sim.advance(worker.deposit_seconds)
+		walk_to_end(worker)
 
 
-func test_worker_follows_task_flow_from_chop_to_deposit() -> void:
-	var tree: TreeRecord = sim.add_tree(TREE_POSITION, 1)
+func test_worker_fells_bucks_and_deposits_three_logs_in_separate_trips() -> void:
+	var tree: TreeRecord = sim.add_tree(TREE_POSITION)
 	var worker: WorkerAgent = sim.add_worker(DROP_OFF)
+	watch_signals(sim.stock)
 	assert_eq(worker.task, WorkerAgent.Task.IDLE)
+	assert_gt(worker.chop_seconds, 2.0)
+	assert_eq(tree.wood_yield, 3)
+	assert_eq(worker.carry_bundle_size, 1)
 
 	sim.advance(0.0)
-	assert_eq(worker.task, WorkerAgent.Task.WALK_TO_TREE, "Idle worker heads for a standing tree")
+	assert_eq(worker.task, WorkerAgent.Task.WALK_TO_TREE)
 	assert_eq(worker.target_tree, tree)
-	assert_eq(tree.claimed_by, worker.id, "The tree is claimed so no one else takes it")
+	assert_eq(tree.claimed_by, worker.id)
 
 	walk_to_end(worker)
-	assert_eq(worker.task, WorkerAgent.Task.CHOP, "Arriving at the tree starts the chop")
+	assert_eq(worker.task, WorkerAgent.Task.CHOP)
 	sim.advance(worker.chop_seconds * 0.5)
-	assert_eq(worker.task, WorkerAgent.Task.CHOP, "Chopping takes time")
+	assert_eq(worker.task, WorkerAgent.Task.CHOP)
 	assert_false(tree.is_spent)
 
 	sim.advance(worker.chop_seconds * 0.5)
-	assert_true(tree.is_spent, "Finishing the chop fells the tree")
-	assert_eq(worker.carried_wood, 1, "The worker carries the tree's wood")
-	assert_eq(worker.task, WorkerAgent.Task.WALK_TO_DROP_OFF)
-	assert_eq(sim.stock.wood, 0, "Wood only counts once deposited")
-
-	walk_to_end(worker)
-	assert_eq(worker.task, WorkerAgent.Task.DEPOSIT)
-	sim.advance(worker.deposit_seconds)
-	assert_eq(worker.task, WorkerAgent.Task.IDLE, "The worker returns to idle after depositing")
+	assert_eq(worker.task, WorkerAgent.Task.FALL)
+	assert_eq(tree.growth_stage, TreeRecord.GrowthStage.FALLING)
+	assert_true(tree.has_fallen_trunk)
+	assert_eq(tree.ground_logs, 0)
 	assert_eq(worker.carried_wood, 0)
+	sim.advance(tree.fall_seconds * 0.5)
+	assert_eq(worker.task, WorkerAgent.Task.FALL, "The worker waits for the trunk to land")
+	assert_almost_eq(tree.fall_progress, 0.5, 0.001)
+	sim.advance(tree.fall_seconds * 0.5)
+	assert_eq(tree.growth_stage, TreeRecord.GrowthStage.STUMP)
+	assert_eq(worker.task, WorkerAgent.Task.BUCK)
+	sim.advance(worker.buck_seconds * 0.5)
+	assert_eq(worker.task, WorkerAgent.Task.BUCK)
+	assert_true(tree.has_fallen_trunk)
+	assert_eq(tree.ground_logs, 0)
+	sim.advance(worker.buck_seconds * 0.5)
+	assert_eq(worker.task, WorkerAgent.Task.PICK_UP_LOGS)
+	assert_false(tree.has_fallen_trunk)
+	assert_eq(tree.ground_logs, 3)
+
+	for deposited_total: int in range(1, 4):
+		assert_eq(worker.target_tree, tree)
+		sim.advance(worker.pickup_seconds)
+		assert_eq(worker.task, WorkerAgent.Task.WALK_TO_DROP_OFF)
+		assert_eq(worker.carried_wood, 1)
+		assert_eq(tree.ground_logs, 3 - deposited_total)
+		assert_eq(sim.stock.wood, deposited_total - 1)
+		walk_to_end(worker)
+		assert_eq(worker.task, WorkerAgent.Task.DEPOSIT)
+		assert_eq(sim.stock.wood, deposited_total - 1)
+		sim.advance(worker.deposit_seconds)
+		assert_eq(sim.stock.wood, deposited_total)
+		assert_signal_emitted_with_parameters(sim.stock, "wood_changed", [deposited_total])
+		assert_eq(worker.carried_wood, 0)
+		if deposited_total < 3:
+			assert_eq(worker.task, WorkerAgent.Task.RETURN_FOR_LOGS)
+			assert_eq(tree.claimed_by, worker.id)
+			walk_to_end(worker)
+			assert_eq(worker.task, WorkerAgent.Task.PICK_UP_LOGS)
+
+	assert_eq(worker.task, WorkerAgent.Task.IDLE)
+	assert_null(worker.target_tree)
+	assert_eq(tree.claimed_by, TreeRecord.UNCLAIMED)
 
 
-func test_deposit_increases_wood_stock_by_tree_yield() -> void:
-	sim.add_tree(TREE_POSITION, 3)
+func test_bundle_picks_up_only_remaining_logs_on_final_trip() -> void:
+	var tree: TreeRecord = sim.add_tree(TREE_POSITION, 5)
 	var worker: WorkerAgent = sim.add_worker(DROP_OFF)
-	watch_signals(sim.stock)
+	worker.carry_bundle_size = 3
+	watch_signals(worker)
 	run_one_loop(worker)
-	assert_eq(sim.stock.wood, 3)
-	assert_signal_emitted_with_parameters(sim.stock, "wood_changed", [3])
+	assert_signal_emit_count(worker, "deposited", 2)
+	assert_signal_emitted_with_parameters(worker, "deposited", [3], 0)
+	assert_signal_emitted_with_parameters(worker, "deposited", [2], 1)
+	assert_eq(tree.ground_logs, 0)
+	assert_eq(sim.stock.wood, 5)
 
 
-func test_tree_regrows_and_yields_wood_again() -> void:
+func test_tree_regrows_even_with_logs_on_the_ground() -> void:
 	var tree: TreeRecord = sim.add_tree(TREE_POSITION, 2, 16.0)
-	assert_eq(tree.chop(), 2)
+	tree.begin_fall(DROP_OFF)
+	assert_false(tree.is_available(), "A falling tree cannot be claimed")
+	sim.advance(tree.fall_seconds)
+	assert_eq(tree.growth_stage, TreeRecord.GrowthStage.STUMP)
+	tree.buck()
 	sim.advance(7.0)
 	assert_eq(tree.growth_stage, TreeRecord.GrowthStage.STUMP)
-	assert_eq(tree.chop(), 0, "A stump gives no more wood")
 	assert_false(tree.is_available(), "A stump cannot be claimed")
 	sim.advance(1.0)
 	assert_eq(tree.growth_stage, TreeRecord.GrowthStage.SAPLING)
+	assert_eq(tree.ground_logs, 2)
 	assert_false(tree.is_available(), "A sapling cannot be claimed")
 	sim.advance(7.0)
 	assert_true(tree.is_spent, "The tree is still growing before the delay ends")
 	sim.advance(1.0)
 	assert_eq(tree.growth_stage, TreeRecord.GrowthStage.STANDING)
-	assert_true(tree.is_available(), "The tree can be claimed again after the full delay")
-	assert_eq(tree.chop(), 2, "A regrown tree keeps its yield")
-	sim.advance(1.0)
-	assert_eq(tree.growth_stage, TreeRecord.GrowthStage.STUMP, "Each chop restarts the timer")
+	assert_false(tree.is_available(), "An unfinished harvest still occupies the site")
+	assert_eq(tree.take_logs(2), 2)
+	assert_true(tree.is_available())
+	tree.begin_fall(DROP_OFF)
+	sim.advance(tree.fall_seconds)
+	tree.buck()
+	assert_eq(tree.ground_logs, 2, "A regrown tree keeps its yield")
+	assert_eq(tree.growth_stage, TreeRecord.GrowthStage.STUMP, "Each fall restarts the timer")
 
 
 func test_worker_starts_another_loop_while_trees_stand() -> void:
@@ -115,7 +173,10 @@ func test_worker_reserves_last_inside_tree_until_another_regrows() -> void:
 	var recovering: TreeRecord = sim.add_tree(Vector3.LEFT, 1, 16.0)
 	var reserve: TreeRecord = sim.add_tree(Vector3.LEFT * 4.0)
 	var worker: WorkerAgent = sim.add_worker(Vector3.LEFT)
-	recovering.chop()
+	recovering.begin_fall(worker.position)
+	sim.advance(recovering.fall_seconds)
+	recovering.buck()
+	recovering.take_logs(1)
 
 	sim.advance(8.0)
 	assert_eq(worker.task, WorkerAgent.Task.IDLE, "The worker waits in the yard while the sapling grows")
@@ -155,7 +216,8 @@ func test_second_worker_does_not_break_the_first() -> void:
 
 	walk_to_end(first)
 	walk_to_end(second)
-	sim.advance(first.chop_seconds)
+	finish_bucking(first)
+	sim.advance(first.pickup_seconds)
 	walk_to_end(first)
 	walk_to_end(second)
 	sim.advance(first.deposit_seconds)

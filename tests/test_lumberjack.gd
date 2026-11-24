@@ -36,6 +36,7 @@ func test_main_has_one_lumberjack_trees_and_a_drop_off_inside_the_walls() -> voi
 	assert_eq(town.sim.workers.size(), 1)
 	assert_eq(workers()[0].agent, town.sim.workers[0], "The body is bound to its sim agent")
 	assert_true(walls.is_inside_perimeter(workers()[0].global_position), "The worker starts inside")
+	assert_true(walls.is_inside_perimeter(player.global_position), "The player spawns inside")
 	var inside_count: int = 0
 	var outside_count: int = 0
 	for child: Node in town.get_children():
@@ -44,6 +45,17 @@ func test_main_has_one_lumberjack_trees_and_a_drop_off_inside_the_walls() -> voi
 			assert_has(town.sim.trees, tree_view.record, "The tree is registered with the sim")
 			if walls.is_inside_perimeter(tree_view.global_position):
 				inside_count += 1
+				_assert_edge_clearance(tree_view.global_position)
+				for side: float in [-1.0, 1.0]:
+					var tree: TreeRecord = tree_view.record
+					var lateral: Vector3 = tree.preferred_fall_direction.cross(Vector3.UP)
+					var stance: Vector3 = tree.work_position(tree.position + lateral * side)
+					assert_true(walls.is_inside_perimeter(stance))
+					assert_lt((stance - tree.position).dot(tree.preferred_fall_direction), 0.0,
+						"The tree falls away from the worker")
+					# The crown spans about 1.3 m on either side as the tree topples.
+					var crown_edge: Vector3 = tree.position + tree.preferred_fall_direction * 3.5
+					assert_true(walls.is_inside_perimeter(crown_edge + lateral * side * 1.3))
 			else:
 				outside_count += 1
 				var local_position: Vector3 = walls.to_local(tree_view.global_position)
@@ -55,6 +67,15 @@ func test_main_has_one_lumberjack_trees_and_a_drop_off_inside_the_walls() -> voi
 	var drop_off: DropOff = town.get_node("DropOff") as DropOff
 	assert_true(walls.is_inside_perimeter(drop_off.global_position), "The drop-off is inside the walls")
 	assert_eq(town.sim.drop_off_position, drop_off.global_position)
+	_assert_edge_clearance(drop_off.global_position)
+
+
+func _assert_edge_clearance(world_position: Vector3) -> void:
+	var local: Vector3 = walls.to_local(world_position)
+	assert_between(Vector2(local.x, local.z).length(), 14.0, 15.5)
+	if local.z > 0.0:
+		var scatter: ScatteredProps = main.get_node("ScatteredProps") as ScatteredProps
+		assert_gt(absf(local.x), scatter.gate_lane_half_width, "The gate sector is clear")
 
 
 func test_tree_view_shows_growth_stages_and_restores_the_trunk_collider() -> void:
@@ -66,21 +87,41 @@ func test_tree_view_shows_growth_stages_and_restores_the_trunk_collider() -> voi
 	var full_center: Vector3 = tree_view.trunk_collision.position
 	assert_eq(tree_view.record.regrow_seconds, tree_view.regrow_seconds)
 
-	tree_view.record.chop()
-	assert_true(tree_view.stump.visible, "A spent tree shows its stump")
+	var record: TreeRecord = tree_view.record
+	assert_eq(record.fall_seconds, tree_view.fall_seconds)
+	assert_not_null(tree_view.impact.stream, "The tree has a local impact sound")
+	record.begin_fall(Vector3.ZERO)
+	assert_true(tree_view.fallen_trunk.visible, "The tree stays visible during the fall")
+	assert_false(tree_view.standing.visible)
+	assert_true(tree_view.stump.visible, "Felling exposes the stump")
 	assert_false(other.stump.visible, "Felling one tree leaves the other standing")
 	assert_lt(shape.height, full_height, "The stump has a low collider")
 	assert_eq(other_shape.height, full_height, "Other trees keep their colliders")
 
+	record.advance(tree_view.fall_seconds * 0.5)
+	assert_between(tree_view.fallen_trunk.rotation.z, -PI * 0.5, 0.0)
+	record.advance(tree_view.fall_seconds * 0.5)
+	assert_almost_eq(tree_view.fallen_trunk.rotation.z, -PI * 0.5, 0.001)
+	assert_true(tree_view.impact.playing, "The thud starts on impact")
+	assert_true(tree_view.fallen_trunk.visible, "The trunk stays on the ground during bucking")
+	assert_eq(tree_view.ground_logs.get_child_count(), 0)
+	record.buck()
+	assert_false(tree_view.fallen_trunk.visible)
+	assert_eq(tree_view.ground_logs.get_child_count(), record.wood_yield)
+	record.take_logs(1)
+	assert_eq(tree_view.ground_logs.get_child_count(), record.wood_yield - 1)
+
 	var half_delay: float = tree_view.regrow_seconds * 0.5
-	town.sim.advance(half_delay)
+	record.advance(half_delay)
 	assert_false(tree_view.stump.visible)
 	assert_true(tree_view.standing.visible, "The sapling is visible halfway through the delay")
 	assert_between(tree_view.standing.scale.y, 0.1, 0.6)
 	assert_eq(tree_view.standing.rotation.z, 0.0, "The sapling is upright")
 	assert_lt(shape.height, full_height)
 
-	town.sim.advance(half_delay)
+	assert_eq(tree_view.ground_logs.get_child_count(), record.wood_yield - 1,
+		"The sapling and the remaining logs coexist")
+	record.advance(half_delay)
 	assert_true(tree_view.standing.visible)
 	assert_eq(tree_view.standing.scale, Vector3.ONE)
 	assert_eq(shape.height, full_height, "The standing collider is restored")
@@ -104,27 +145,31 @@ func test_planned_routes_avoid_the_palisade() -> void:
 	var worker: PeasantWorker = workers()[0]
 	var drop_off: Vector3 = town.sim.drop_off_position
 	for tree: TreeRecord in town.sim.trees:
+		var inside: bool = walls.is_inside_perimeter(tree.position)
 		var drop_reach: float = town.sim.drop_off_reach
-		for leg: Array in [[drop_off, tree.position, drop_reach, tree.reach],
-				[tree.position, drop_off, tree.reach, drop_reach]]:
-			var points: Array[Vector3] = [leg[0]]
-			points.append_array(town.sim.plan_route(leg[0], leg[1]))
-			if walls.is_inside_perimeter(tree.position):
-				assert_eq(points.size(), 2, "Inside trees have a direct route")
-			else:
-				assert_eq(points.size(), 4, "Crossing the wall routes through both gate points")
-			# The worker starts and stops at reach distance from the drop-off and the tree.
-			for index: int in points.size() - 1:
-				var from: Vector3 = points[index]
-				var to: Vector3 = points[index + 1]
-				var start: Vector3 = from.move_toward(to, leg[2]) if index == 0 else from
-				var end: Vector3 = to.move_toward(from, leg[3] - 0.05) if index == points.size() - 2 else to
-				start.y = 2.3
-				end.y = 2.3
-				var hit: KinematicCollision3D = KinematicCollision3D.new()
-				var blocked: bool = worker.test_move(Transform3D(Basis.IDENTITY, start), end - start, hit)
-				assert_false(blocked, "Route leg %s -> %s is clear (hit %s)" % [
-					start, end, hit.get_collider() if blocked else null])
+		var sites: Array[Vector3] = []
+		if inside:
+			var lateral: Vector3 = tree.preferred_fall_direction.cross(Vector3.UP)
+			sites.append(tree.work_position(tree.position + lateral))
+			sites.append(tree.work_position(tree.position - lateral))
+		else:
+			sites.append(tree.work_position(drop_off))
+		for site: Vector3 in sites:
+			for leg: Array in [[drop_off, site, drop_reach, 0.0], [site, drop_off, 0.0, drop_reach]]:
+				var points: Array[Vector3] = [leg[0]]
+				points.append_array(town.sim.plan_route(leg[0], leg[1]))
+				assert_eq(points.size(), 2 if inside else 4, "Only outside routes use the gate")
+				for index: int in points.size() - 1:
+					var from: Vector3 = points[index]
+					var to: Vector3 = points[index + 1]
+					var start: Vector3 = from.move_toward(to, leg[2]) if index == 0 else from
+					var end: Vector3 = to.move_toward(from, leg[3]) if index == points.size() - 2 else to
+					start.y = 2.3
+					end.y = 2.3
+					var hit: KinematicCollision3D = KinematicCollision3D.new()
+					var blocked: bool = worker.test_move(Transform3D(Basis.IDENTITY, start), end - start, hit)
+					assert_false(blocked, "Route leg %s -> %s is clear (hit %s)" % [
+						start, end, hit.get_collider() if blocked else null])
 	var outside_tree: HarvestableTree = town.get_node("HarvestableTreeWest") as HarvestableTree
 	var straight_start: Vector3 = drop_off.move_toward(
 		outside_tree.global_position, town.sim.drop_off_reach
@@ -136,16 +181,41 @@ func test_planned_routes_avoid_the_palisade() -> void:
 	assert_eq(hit.get_collider(), walls, "A direct route to the west tree hits the wall")
 
 
+func test_drop_off_stack_tracks_stock_up_to_four_layers() -> void:
+	var drop_off: DropOff = town.get_node("DropOff") as DropOff
+	var stock: TownStock = town.sim.stock
+	assert_eq(drop_off.stack.get_child_count(), 0, "The pad starts empty")
+	for total: int in range(1, DropOff.MAX_VISIBLE_LOGS + 2):
+		stock.add_wood(1)
+		assert_eq(drop_off.stack.get_child_count(), mini(total, DropOff.MAX_VISIBLE_LOGS))
+	assert_gt((drop_off.stack.get_child(3) as Node3D).position.y,
+		(drop_off.stack.get_child(0) as Node3D).position.y, "The stack builds upward")
+
+
 func test_lumberjack_keeps_harvesting_after_regrowth_without_leaving_the_yard() -> void:
-	Engine.time_scale = 4.0
+	Engine.time_scale = 8.0
 	var worker: PeasantWorker = workers()[0]
+	var drop_off: DropOff = town.get_node("DropOff") as DropOff
+	var harvests: Dictionary[TreeRecord, int] = {}
+	var deposits: Array[int] = []
 	var saw_outside: Array[bool] = [false]
 	var track: Callable = func() -> void:
 		if not walls.is_inside_perimeter(worker.global_position):
 			saw_outside[0] = true
 	get_tree().physics_frame.connect(track)
-	await wait_until(func() -> bool: return town.sim.stock.wood >= 4, 65.0)
+	worker.agent.task_changed.connect(func(task: WorkerAgent.Task) -> void:
+		if task == WorkerAgent.Task.FALL:
+			var target: TreeRecord = worker.agent.target_tree
+			harvests[target] = harvests.get(target, 0) + 1
+	)
+	worker.agent.deposited.connect(func(amount: int) -> void: deposits.append(amount))
+	# Three trees at three logs each can supply nine logs before any repeat harvest.
+	await wait_until(func() -> bool: return town.sim.stock.wood >= 10, 210.0)
 	get_tree().physics_frame.disconnect(track)
-	assert_gte(town.sim.stock.wood, 4, "Four logs from three yard trees require a repeat harvest")
+	assert_gte(town.sim.stock.wood, 10, "The worker completed a deposit after a repeat harvest")
+	assert_gt(harvests.size(), 1, "The lumberjack harvested multiple trees")
+	assert_has(harvests.values(), 2, "A tree was felled again after regrowth")
 	assert_false(saw_outside[0], "The lumberjack stayed inside for the whole run")
+	assert_eq(deposits.size(), town.sim.stock.wood, "Each trip deposited one log")
+	assert_eq(drop_off.stack.get_child_count(), mini(town.sim.stock.wood, DropOff.MAX_VISIBLE_LOGS))
 	assert_eq((main.get_node("Hud/WoodCounter") as Label).text, "Wood: %d" % town.sim.stock.wood)
