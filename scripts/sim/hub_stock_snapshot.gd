@@ -10,6 +10,7 @@ class ResourceSlot:
 
 
 var wood: int
+var stone: int
 var worker_count: int
 var worker_cap: int
 var worker_display: String:
@@ -21,8 +22,11 @@ var gold: ResourceSlot = ResourceSlot.new()
 var food: ResourceSlot = ResourceSlot.new()
 
 
-func _init(spendable_wood: int, count: int, cap: int, autopilot_enabled: bool) -> void:
+func _init(
+	spendable_wood: int, spendable_stone: int, count: int, cap: int, autopilot_enabled: bool
+) -> void:
 	wood = spendable_wood
+	stone = spendable_stone
 	worker_count = count
 	worker_cap = cap
 	autopilot = autopilot_enabled

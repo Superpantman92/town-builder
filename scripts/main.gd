@@ -1,4 +1,21 @@
 extends Node3D
+## Besides the ground collision, spawns the mineable rocks as plain children
+## of `Main` so `scenes/main.tscn` itself needs no authored content for them.
+## Positions sit inside the free band `ScatteredProps` already keeps clear of
+## decorative scatter (within its `clearing_radius`), so none overlap the
+## hall, pile, inside trees, lumberjack, gate lane, or the forest beyond.
+
+const MINEABLE_ROCK: PackedScene = preload("res://scenes/props/mineable_rock.tscn")
+## Two sit inside the palisade (`inner_radius` 17.25); the rest sit in the
+## 17.25-32 m band that is clear of both the yard props and the decorative
+## scatter (`clearing_radius` 32).
+const MINEABLE_ROCK_POSITIONS: Array[Vector3] = [
+	Vector3(11.0, 2.2, -10.0),
+	Vector3(-10.0, 2.2, -11.0),
+	Vector3(22.0, 2.2, 2.0),
+	Vector3(-24.0, 2.2, -6.0),
+	Vector3(6.0, 2.2, -27.0),
+]
 
 @onready var island: MeshInstance3D = $Island
 @onready var ground: StaticBody3D = $Ground
@@ -8,3 +25,11 @@ extends Node3D
 func _ready() -> void:
 	ground.transform = island.transform
 	ground_shape.shape = island.mesh.create_trimesh_shape()
+	_spawn_mineable_rocks()
+
+
+func _spawn_mineable_rocks() -> void:
+	for rock_position: Vector3 in MINEABLE_ROCK_POSITIONS:
+		var rock: Node3D = MINEABLE_ROCK.instantiate() as Node3D
+		rock.position = rock_position
+		add_child(rock)

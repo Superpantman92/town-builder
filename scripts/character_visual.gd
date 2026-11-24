@@ -48,8 +48,10 @@ const LANDING_SECONDS: float = 0.15
 var chopping: bool = false
 ## 0 = axe raised overhead, 1 = axe struck down. Only used while `chopping`.
 var chop_swing: float = 0.0
-## Set by the owner: true while a log is held.
+## Set by the owner: true while a log or stone chunk is held.
 var carrying: bool = false
+## Set by the owner: which carried mesh to show while `carrying` is true.
+var carrying_stone: bool = false
 
 ## True only once the sword has fully finished drawing. Fires `sword_drawn_changed`.
 var is_sword_drawn: bool:
@@ -72,6 +74,7 @@ var _landing_time: float = 0.0
 @onready var arm_right: Node3D = $Rig/ArmRight
 @onready var axe: Node3D = $Rig/ArmRight/Axe
 @onready var carried_log: Node3D = $Rig/CarriedLog
+@onready var carried_stone: Node3D = $Rig/CarriedStone
 @onready var straw_hat: Node3D = $Rig/StrawHat
 @onready var crown: Node3D = $Rig/Crown
 @onready var cape: Node3D = $Rig/Cape
@@ -113,7 +116,8 @@ func apply_look() -> void:
 	cape.visible = show_cape
 	axe.visible = show_axe
 	sword.visible = show_sword
-	carried_log.visible = carrying
+	carried_log.visible = carrying and not carrying_stone
+	carried_stone.visible = carrying and carrying_stone
 
 
 ## Picks idle, walk, or run from a horizontal speed in metres per second.
@@ -178,7 +182,8 @@ func update_motion(horizontal_speed: float, delta: float, airborne: bool = false
 		arm_right.rotation.x = lerp_angle(arm_right.rotation.x, sword_ready_pose, blend)
 	else:
 		arm_right.rotation.x = lerp_angle(arm_right.rotation.x, right_target, blend)
-	carried_log.visible = carrying
+	carried_log.visible = carrying and not carrying_stone
+	carried_stone.visible = carrying and carrying_stone
 
 
 func _tint(node: Node, color: Color) -> void:

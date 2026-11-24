@@ -84,6 +84,23 @@ func test_hub_deposit_and_pile_withdrawals_use_separate_totals() -> void:
 	assert_signal_emit_count(hub, "board_changed", 3)
 
 
+func test_stone_deposit_increments_stone_only_and_updates_the_board() -> void:
+	watch_signals(hub)
+	assert_eq(hub.deposit_stone_at_hub(-1), 0)
+	assert_eq(hub.deposit_stone_at_hub(4), 4)
+	assert_eq(hub.hub_stone, 4)
+	assert_eq(hub.hub_wood, 0)
+	assert_signal_emitted_with_parameters(hub, "hub_stone_changed", [4], 0)
+	assert_signal_emit_count(hub, "board_changed", 1)
+
+	hub.deposit_at_hub(5)
+	assert_eq(hub.hub_wood, 5)
+	assert_eq(hub.hub_stone, 4, "Wood deposits do not touch stone")
+	var snapshot: HubStockSnapshot = hub.board_snapshot()
+	assert_eq(snapshot.wood, 5)
+	assert_eq(snapshot.stone, 4)
+
+
 func test_free_registration_assigns_existing_first_worker_in_place() -> void:
 	var worker: WorkerAgent = hub.add_worker(PILE)
 	assert_null(hub.worker_job(worker))

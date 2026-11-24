@@ -52,8 +52,9 @@ func interact_position() -> Vector3:
 	return global_position
 
 
+## Wood only: a stone chunk in hand must not be mistaken for a log delivery.
 static func _is_carrying(actor: Node) -> bool:
-	return actor.has_method("is_carrying") and bool(actor.call("is_carrying"))
+	return "carried_wood" in actor and int(actor.get("carried_wood")) > 0
 
 
 static func _actor_can_carry(actor: Node) -> bool:
