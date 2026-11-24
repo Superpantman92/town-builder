@@ -3,6 +3,7 @@ extends GutTest
 
 const MAIN_SCENE: PackedScene = preload("res://scenes/main.tscn")
 const WORKER_SCENE: PackedScene = preload("res://scenes/peasant_worker.tscn")
+const BROADLEAF: PackedScene = preload("res://assets/models/nature/tree_broadleaf.glb")
 
 var main: Node3D
 var town: Town
@@ -39,13 +40,24 @@ func test_main_has_one_lumberjack_trees_and_a_drop_off_inside_the_walls() -> voi
 	assert_true(walls.is_inside_perimeter(player.global_position), "The player spawns inside")
 	var inside_count: int = 0
 	var outside_count: int = 0
+	var trees: Array[HarvestableTree] = []
+	var drop_off: DropOff = town.get_node("DropOff") as DropOff
+	var scatter: ScatteredProps = main.get_node("ScatteredProps") as ScatteredProps
 	for child: Node in town.get_children():
 		if child is HarvestableTree:
 			var tree_view: HarvestableTree = child as HarvestableTree
+			trees.append(tree_view)
 			assert_has(town.sim.trees, tree_view.record, "The tree is registered with the sim")
+			var local: Vector3 = walls.to_local(tree_view.global_position)
+			var canopy: float = ScatteredProps.CANOPY_RADIUS
+			var radius: float = Vector2(local.x, local.z).length()
+			assert_gt(tree_view.global_position.distance_to(drop_off.global_position), canopy + 0.6)
+			if local.z + canopy > 0.0:
+				assert_gt(absf(local.x) - canopy, scatter.gate_lane_half_width, "The gate lane is clear")
 			if walls.is_inside_perimeter(tree_view.global_position):
 				inside_count += 1
-				_assert_edge_clearance(tree_view.global_position)
+				assert_between(radius, 12.0, walls.inner_radius - canopy)
+				_assert_fall_clears_walls_and_pile(tree_view, drop_off.global_position)
 				for side: float in [-1.0, 1.0]:
 					var tree: TreeRecord = tree_view.record
 					var lateral: Vector3 = tree.preferred_fall_direction.cross(Vector3.UP)
@@ -53,29 +65,37 @@ func test_main_has_one_lumberjack_trees_and_a_drop_off_inside_the_walls() -> voi
 					assert_true(walls.is_inside_perimeter(stance))
 					assert_lt((stance - tree.position).dot(tree.preferred_fall_direction), 0.0,
 						"The tree falls away from the worker")
-					# The crown spans about 1.3 m on either side as the tree topples.
-					var crown_edge: Vector3 = tree.position + tree.preferred_fall_direction * 3.5
-					assert_true(walls.is_inside_perimeter(crown_edge + lateral * side * 1.3))
 			else:
 				outside_count += 1
-				var local_position: Vector3 = walls.to_local(tree_view.global_position)
-				assert_gt(Vector2(local_position.x, local_position.z).length(), walls.inner_radius)
-				assert_gt(local_position.z, walls.gate_center.z, "Outside trees are past the gate line")
+				assert_gt(radius - canopy, walls.inner_radius)
+				assert_gt(local.z - canopy, walls.gate_center.z, "Outside trees are past the gate line")
 	assert_eq(inside_count, 3, "Three harvestable trees grow inside")
 	assert_gt(outside_count, 0, "At least one harvestable tree grows outside")
 	assert_eq(town.sim.standing_tree_count(), inside_count + outside_count)
-	var drop_off: DropOff = town.get_node("DropOff") as DropOff
 	assert_true(walls.is_inside_perimeter(drop_off.global_position), "The drop-off is inside the walls")
 	assert_eq(town.sim.drop_off_position, drop_off.global_position)
-	_assert_edge_clearance(drop_off.global_position)
+	for index: int in trees.size():
+		for other: int in range(index + 1, trees.size()):
+			assert_gt(trees[index].global_position.distance_to(trees[other].global_position),
+				ScatteredProps.CANOPY_RADIUS * 2.0, "Standing canopies have space between them")
 
 
-func _assert_edge_clearance(world_position: Vector3) -> void:
-	var local: Vector3 = walls.to_local(world_position)
-	assert_between(Vector2(local.x, local.z).length(), 14.0, 15.5)
-	if local.z > 0.0:
-		var scatter: ScatteredProps = main.get_node("ScatteredProps") as ScatteredProps
-		assert_gt(absf(local.x), scatter.gate_lane_half_width, "The gate sector is clear")
+func _assert_fall_clears_walls_and_pile(tree: HarvestableTree, pile: Vector3) -> void:
+	var model: MeshInstance3D = tree.toppling.get_node("Broadleaf/Tree") as MeshInstance3D
+	var vertices: PackedVector3Array = model.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var furthest: float = 0.0
+	var nearest_pile: float = INF
+	for step: int in range(13):
+		var angle: float = -PI * 0.5 * step / 12.0
+		for vertex: Vector3 in vertices:
+			var world: Vector3 = tree.to_global(
+				(vertex * model.get_parent_node_3d().scale).rotated(Vector3.BACK, angle)
+			)
+			var local: Vector3 = walls.to_local(world)
+			furthest = maxf(furthest, Vector2(local.x, local.z).length())
+			nearest_pile = minf(nearest_pile, Vector2(world.x - pile.x, world.z - pile.z).length())
+	assert_lt(furthest, walls.inner_radius, "The whole topple clears the walls")
+	assert_gt(nearest_pile, 0.6, "The whole topple clears the log pad")
 
 
 func test_tree_view_shows_growth_stages_and_restores_the_trunk_collider() -> void:
@@ -84,14 +104,25 @@ func test_tree_view_shows_growth_stages_and_restores_the_trunk_collider() -> voi
 	var shape: CylinderShape3D = tree_view.trunk_collision.shape as CylinderShape3D
 	var other_shape: CylinderShape3D = other.trunk_collision.shape as CylinderShape3D
 	var full_height: float = shape.height
+	var full_radius: float = shape.radius
 	var full_center: Vector3 = tree_view.trunk_collision.position
 	assert_eq(tree_view.record.regrow_seconds, tree_view.regrow_seconds)
+	assert_between(full_height, 2.4, 2.9)
+	assert_between(full_radius, 0.6, 0.7)
+	var broadleaf: Node3D = tree_view.standing.get_node("Broadleaf") as Node3D
+	var mesh_view: MeshInstance3D = broadleaf.get_node("Tree") as MeshInstance3D
+	var falling_view: MeshInstance3D = tree_view.toppling.get_node("Broadleaf/Tree") as MeshInstance3D
+	assert_eq(broadleaf.scene_file_path, BROADLEAF.resource_path)
+	assert_eq(falling_view.mesh, mesh_view.mesh)
+	assert_almost_eq(mesh_view.get_aabb().size.y * broadleaf.scale.y, 8.0, 0.1)
+	assert_eq(tree_view.standing.global_position, falling_view.global_position)
 
 	var record: TreeRecord = tree_view.record
 	assert_eq(record.fall_seconds, tree_view.fall_seconds)
 	assert_not_null(tree_view.impact.stream, "The tree has a local impact sound")
 	record.begin_fall(Vector3.ZERO)
-	assert_true(tree_view.fallen_trunk.visible, "The tree stays visible during the fall")
+	assert_true(tree_view.toppling.visible, "The broadleaf stays visible during the fall")
+	assert_false(tree_view.fallen_trunk.visible)
 	assert_false(tree_view.standing.visible)
 	assert_true(tree_view.stump.visible, "Felling exposes the stump")
 	assert_false(other.stump.visible, "Felling one tree leaves the other standing")
@@ -99,9 +130,12 @@ func test_tree_view_shows_growth_stages_and_restores_the_trunk_collider() -> voi
 	assert_eq(other_shape.height, full_height, "Other trees keep their colliders")
 
 	record.advance(tree_view.fall_seconds * 0.5)
-	assert_between(tree_view.fallen_trunk.rotation.z, -PI * 0.5, 0.0)
+	assert_almost_eq(tree_view.toppling.rotation.z, -PI * 0.125, 0.001)
+	assert_eq(falling_view.global_position, tree_view.global_position, "The base stays fixed")
+	assert_almost_eq(tree_view.fall_site.global_basis.x, record.fall_direction, Vector3.ONE * 0.001)
 	record.advance(tree_view.fall_seconds * 0.5)
-	assert_almost_eq(tree_view.fallen_trunk.rotation.z, -PI * 0.5, 0.001)
+	assert_almost_eq(tree_view.toppling.rotation.z, -PI * 0.5, 0.001)
+	assert_false(tree_view.toppling.visible)
 	assert_true(tree_view.impact.playing, "The thud starts on impact")
 	assert_true(tree_view.fallen_trunk.visible, "The trunk stays on the ground during bucking")
 	assert_eq(tree_view.ground_logs.get_child_count(), 0)
@@ -118,6 +152,7 @@ func test_tree_view_shows_growth_stages_and_restores_the_trunk_collider() -> voi
 	assert_between(tree_view.standing.scale.y, 0.1, 0.6)
 	assert_eq(tree_view.standing.rotation.z, 0.0, "The sapling is upright")
 	assert_lt(shape.height, full_height)
+	assert_lt(shape.radius, full_radius)
 
 	assert_eq(tree_view.ground_logs.get_child_count(), record.wood_yield - 1,
 		"The sapling and the remaining logs coexist")
@@ -125,6 +160,7 @@ func test_tree_view_shows_growth_stages_and_restores_the_trunk_collider() -> voi
 	assert_true(tree_view.standing.visible)
 	assert_eq(tree_view.standing.scale, Vector3.ONE)
 	assert_eq(shape.height, full_height, "The standing collider is restored")
+	assert_eq(shape.radius, full_radius)
 	assert_eq(tree_view.trunk_collision.position, full_center)
 
 
