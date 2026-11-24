@@ -128,6 +128,29 @@ func test_delivering_to_the_pile_increments_stock_and_clears_carried_state() -> 
 	assert_false(player.is_carrying())
 
 
+func test_carrying_wood_blocks_drawing_the_sword_without_dropping_it() -> void:
+	player.pick_up_log()
+	assert_true(player.is_carrying())
+
+	assert_false(player.try_draw_sword(), "Drawing while carrying is ignored")
+	assert_false(player.is_sword_drawn)
+	assert_true(player.is_carrying(), "The wood is not dropped")
+	assert_eq(player.carried_wood, 1)
+
+
+func test_picking_up_wood_auto_sheathes_the_sword() -> void:
+	player.visual.try_draw_sword()
+	for i: int in 60:
+		player.visual.sword.update(1.0 / 60.0)
+	assert_true(player.is_sword_drawn)
+
+	player.pick_up_log()
+
+	assert_false(player.is_sword_drawn, "Picking up wood snaps the sword back to sheathed")
+	assert_eq(player.visual.sword.state, Sword.State.SHEATHED)
+	assert_true(player.is_carrying())
+
+
 func test_prompt_text_follows_context() -> void:
 	assert_eq(player.current_prompt_text(), "", "Nothing to do with empty hands and no target")
 

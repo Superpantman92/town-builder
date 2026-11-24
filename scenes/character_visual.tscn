@@ -1,6 +1,9 @@
-[gd_scene load_steps=29 format=3]
+[gd_scene load_steps=35 format=3]
 
 [ext_resource type="Script" path="res://scripts/character_visual.gd" id="1_visual"]
+[ext_resource type="Script" path="res://scripts/sword.gd" id="2_sword"]
+[ext_resource type="AudioStream" path="res://assets/audio/sword_draw.wav" id="3_sword_draw"]
+[ext_resource type="AudioStream" path="res://assets/audio/sword_sheathe.wav" id="4_sword_sheathe"]
 
 [sub_resource type="StandardMaterial3D" id="Mat_skin"]
 resource_local_to_scene = true
@@ -118,6 +121,15 @@ top_radius = 0.1
 bottom_radius = 0.11
 height = 0.8
 radial_segments = 6
+
+[sub_resource type="BoxMesh" id="Mesh_sword_grip"]
+size = Vector3(0.05, 0.05, 0.22)
+
+[sub_resource type="BoxMesh" id="Mesh_sword_crossguard"]
+size = Vector3(0.3, 0.05, 0.05)
+
+[sub_resource type="BoxMesh" id="Mesh_sword_blade"]
+size = Vector3(0.06, 0.14, 0.5)
 
 [node name="CharacterVisual" type="Node3D"]
 script = ExtResource("1_visual")
@@ -281,3 +293,36 @@ position = Vector3(0, 1.18, 0.45)
 rotation = Vector3(0, 0, 1.5707964)
 material_override = SubResource("Mat_wood")
 mesh = SubResource("Mesh_log")
+
+[node name="HipSocket" type="Node3D" parent="Rig"]
+position = Vector3(0.26, 0.82, -0.02)
+rotation = Vector3(1.45, 0, 0.25)
+
+[node name="Sword" type="Node3D" parent="Rig"]
+visible = false
+script = ExtResource("2_sword")
+
+[node name="Grip" type="MeshInstance3D" parent="Rig/Sword"]
+position = Vector3(0, 0, 0.11)
+material_override = SubResource("Mat_wood")
+mesh = SubResource("Mesh_sword_grip")
+
+[node name="Crossguard" type="MeshInstance3D" parent="Rig/Sword"]
+position = Vector3(0, 0, 0.24)
+material_override = SubResource("Mat_metal")
+mesh = SubResource("Mesh_sword_crossguard")
+
+[node name="Blade" type="MeshInstance3D" parent="Rig/Sword"]
+position = Vector3(0, 0, 0.52)
+material_override = SubResource("Mat_metal")
+mesh = SubResource("Mesh_sword_blade")
+
+[node name="DrawSound" type="AudioStreamPlayer3D" parent="Rig/Sword"]
+stream = ExtResource("3_sword_draw")
+unit_size = 4.0
+max_distance = 30.0
+
+[node name="SheatheSound" type="AudioStreamPlayer3D" parent="Rig/Sword"]
+stream = ExtResource("4_sword_sheathe")
+unit_size = 4.0
+max_distance = 30.0

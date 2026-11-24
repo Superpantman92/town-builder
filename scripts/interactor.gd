@@ -2,7 +2,7 @@ class_name Interactor
 extends RefCounted
 ## Finds the one `Interactable` the player's `E` acts on.
 ##
-## Prefers a ray through the centred crosshair from the active camera; falls
+## Prefers a ray through the camera's view centre (no crosshair is drawn); falls
 ## back to the nearest valid candidate within `range` when the ray misses or
 ## hits nothing interactable. `current_target` is exposed read-only so the
 ## HUD prompt and tests do not need a GPU eyeball test.
