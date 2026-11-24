@@ -1,13 +1,17 @@
 class_name TownStock
 extends RefCounted
-## Session-only town resource totals. Presentation listens to `wood_changed`
-## and `stone_changed`.
+## Session-only town resource totals.
 
 signal wood_changed(total: int)
 signal stone_changed(total: int)
 
 var wood: int = 0
 var stone: int = 0
+var gold: int = 0
+
+
+func add_gold(amount: int) -> void:
+	gold += maxi(amount, 0)
 
 
 func add_wood(amount: int) -> void:

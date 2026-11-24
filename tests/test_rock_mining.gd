@@ -4,7 +4,7 @@ extends GutTest
 
 const ROCK_SCENE: PackedScene = preload("res://scenes/props/mineable_rock.tscn")
 const PLAYER_SCENE: PackedScene = preload("res://scenes/player.tscn")
-const DROP_OFF_SCENE: PackedScene = preload("res://scenes/props/drop_off.tscn")
+const LUMBERHOUSE_SCENE: PackedScene = preload("res://scenes/props/lumberhouse.tscn")
 
 var rock: MineableRock
 var player: Player
@@ -172,17 +172,19 @@ func test_depositing_a_carried_chunk_increments_hub_stone_only() -> void:
 	assert_false(player.is_carrying())
 
 
-func test_log_pile_does_not_accept_or_consume_a_carried_stone_chunk() -> void:
-	var drop_off: DropOff = DROP_OFF_SCENE.instantiate() as DropOff
-	add_child_autofree(drop_off)
+func test_lumberhouse_does_not_accept_or_consume_a_carried_stone_chunk() -> void:
+	var lumberhouse: Lumberhouse = LUMBERHOUSE_SCENE.instantiate() as Lumberhouse
+	add_child_autofree(lumberhouse)
 	var hub: HubEconomy = HubEconomy.new()
-	drop_off.bind(hub)
+	lumberhouse.bind(hub)
 	hub.add_pile_wood(2)
 
 	player.pick_up_stone()
-	assert_false(drop_off.can_interact(player), "The log pile only ever handles wood, even with stock in it")
+	assert_false(
+		lumberhouse.can_interact(player), "The lumberhouse only ever handles wood, even with stock in it"
+	)
 
-	drop_off.interact(player)
+	lumberhouse.interact(player)
 
 	assert_eq(hub.pile_wood, 2, "The pile is untouched by a stone delivery attempt")
 	assert_eq(player.carried_stone, 1, "The chunk is not consumed")

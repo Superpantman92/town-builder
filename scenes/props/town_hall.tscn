@@ -1,14 +1,16 @@
-[gd_scene load_steps=33 format=3]
+[gd_scene load_steps=48 format=3]
 
 [ext_resource type="Script" path="res://scripts/town_hall.gd" id="town_hall"]
 [ext_resource type="Script" path="res://scripts/deposit_chute.gd" id="deposit_chute"]
 [ext_resource type="Script" path="res://scripts/spawn_worker_button.gd" id="spawn_worker_button"]
 [ext_resource type="Script" path="res://scripts/autopilot_lever.gd" id="autopilot_lever"]
 [ext_resource type="Script" path="res://scripts/stock_board.gd" id="stock_board"]
+[ext_resource type="Script" path="res://scripts/tax_pot.gd" id="tax_pot"]
 [ext_resource type="AudioStream" path="res://assets/audio/tree_thud.wav" id="tree_thud"]
 [ext_resource type="AudioStream" path="res://assets/audio/log_pickup.wav" id="log_pickup"]
 [ext_resource type="AudioStream" path="res://assets/audio/sword_sheathe.wav" id="sword_sheathe"]
 [ext_resource type="AudioStream" path="res://assets/audio/spawn_reject.wav" id="spawn_reject"]
+[ext_resource type="AudioStream" path="res://assets/audio/coin_jingle.wav" id="coin_jingle"]
 
 [sub_resource type="StandardMaterial3D" id="Timber"]
 albedo_color = Color(0.28, 0.145, 0.085, 1)
@@ -74,14 +76,8 @@ height = 1
 radial_segments = 12
 rings = 0
 
-[sub_resource type="PrismMesh" id="Gable"]
-size = Vector3(5.62, 1.14, 4.43)
-
-[sub_resource type="BoxShape3D" id="HallShape"]
-size = Vector3(5.68, 3.36, 4.4)
-
 [sub_resource type="BoxShape3D" id="ConsoleShape"]
-size = Vector3(4.28, 1.15, 0.94)
+size = Vector3(4.72, 1.16, 1.56)
 
 [sub_resource type="BoxShape3D" id="ChuteShape"]
 size = Vector3(1.04, 0.38, 0.62)
@@ -90,507 +86,514 @@ size = Vector3(1.04, 0.38, 0.62)
 size = Vector3(0.58, 0.46, 0.24)
 
 [sub_resource type="BoxShape3D" id="LeverShape"]
-size = Vector3(0.7, 0.62, 0.35)
+size = Vector3(0.7, 0.62, 0.48)
 
 [sub_resource type="BoxShape3D" id="BoardShape"]
-size = Vector3(3.46, 0.92, 0.19)
+size = Vector3(3.62, 0.92, 0.2)
 
 [sub_resource type="BoxMesh" id="DustChip"]
 size = Vector3(0.065, 0.065, 0.065)
 material = SubResource("LightBoards")
 
+[sub_resource type="StandardMaterial3D" id="Paper"]
+albedo_color = Color(0.88, 0.76, 0.54, 1)
+roughness = 0.89
+
+[sub_resource type="StandardMaterial3D" id="LanternGlass"]
+albedo_color = Color(1, 0.64, 0.27, 1)
+emission_enabled = true
+emission = Color(1, 0.47, 0.13, 1)
+emission_energy_multiplier = 0.65
+
+[sub_resource type="StandardMaterial3D" id="Clay"]
+albedo_color = Color(0.56, 0.22, 0.13, 1)
+roughness = 0.94
+
+[sub_resource type="StandardMaterial3D" id="GlazedRim"]
+albedo_color = Color(0.68, 0.32, 0.19, 1)
+roughness = 0.79
+
+[sub_resource type="StandardMaterial3D" id="PotInterior"]
+albedo_color = Color(0.27, 0.094, 0.057, 1)
+cull_mode = 1
+roughness = 0.94
+
+[sub_resource type="StandardMaterial3D" id="CoinMetal"]
+albedo_color = Color(1, 0.68, 0.14, 1)
+metallic = 0.3
+roughness = 0.37
+emission_enabled = true
+emission = Color(0.24, 0.12, 0.012, 1)
+
+[sub_resource type="StandardMaterial3D" id="CoinEdge"]
+albedo_color = Color(0.78, 0.4, 0.075, 1)
+metallic = 0.26
+roughness = 0.43
+
+[sub_resource type="CylinderShape3D" id="PotShape"]
+height = 0.51
+radius = 0.39
+
+[sub_resource type="CylinderMesh" id="PotBelly"]
+top_radius = 0.39
+bottom_radius = 0.245
+height = 0.23
+radial_segments = 16
+rings = 0
+cap_top = false
+
+[sub_resource type="CylinderMesh" id="PotShoulder"]
+top_radius = 0.319
+bottom_radius = 0.39
+height = 0.222
+radial_segments = 16
+rings = 0
+cap_top = false
+cap_bottom = false
+
+[sub_resource type="CylinderMesh" id="PotBowl"]
+top_radius = 0.28
+bottom_radius = 0.185
+height = 0.38
+radial_segments = 16
+rings = 0
+cap_top = false
+
+[sub_resource type="TorusMesh" id="PotRim"]
+inner_radius = 0.275
+outer_radius = 0.355
+rings = 16
+ring_segments = 8
+
+[sub_resource type="CylinderMesh" id="CoinBed"]
+top_radius = 0.253
+bottom_radius = 0.23
+height = 0.09
+radial_segments = 16
+rings = 0
+material = SubResource("CoinEdge")
+
+[sub_resource type="CylinderMesh" id="Coin"]
+top_radius = 0.073
+bottom_radius = 0.073
+height = 0.028
+radial_segments = 16
+rings = 0
+material = SubResource("CoinMetal")
+
+[sub_resource type="CylinderMesh" id="CoinStamp"]
+top_radius = 0.049
+bottom_radius = 0.049
+height = 0.007
+radial_segments = 16
+rings = 0
+material = SubResource("CoinEdge")
+
 [node name="TownHall" type="Node3D"]
 script = ExtResource("town_hall")
 
-[node name="Hall" type="StaticBody3D" parent="."]
-position = Vector3(0, 0, -2.15)
+[node name="Awning" type="Node3D" parent="."]
+position = Vector3(0, 3.03, 1.02)
+rotation = Vector3(-0.18, 0, 0)
 
-[node name="Collision" type="CollisionShape3D" parent="Hall"]
-position = Vector3(0, 1.68, 0)
-shape = SubResource("HallShape")
-
-[node name="Foundation" type="MeshInstance3D" parent="Hall"]
-position = Vector3(0, 0.14, 0)
+[node name="Plank1" type="MeshInstance3D" parent="Awning"]
+position = Vector3(-2.28, 0, 0)
+scale = Vector3(0.45, 0.15, 2.32)
 mesh = SubResource("Cube")
-scale = Vector3(5.78, 0.28, 4.5)
+material_override = SubResource("Roof")
+
+[node name="Plank2" type="MeshInstance3D" parent="Awning"]
+position = Vector3(-1.824, 0, 0.015)
+scale = Vector3(0.45, 0.15, 2.32)
+mesh = SubResource("Cube")
+material_override = SubResource("RoofTrim")
+
+[node name="Plank3" type="MeshInstance3D" parent="Awning"]
+position = Vector3(-1.368, 0, 0)
+scale = Vector3(0.45, 0.15, 2.32)
+mesh = SubResource("Cube")
+material_override = SubResource("Roof")
+
+[node name="Plank4" type="MeshInstance3D" parent="Awning"]
+position = Vector3(-0.912, 0, 0)
+scale = Vector3(0.45, 0.15, 2.32)
+mesh = SubResource("Cube")
+material_override = SubResource("Roof")
+
+[node name="Plank5" type="MeshInstance3D" parent="Awning"]
+position = Vector3(-0.456, 0, 0.015)
+scale = Vector3(0.45, 0.15, 2.32)
+mesh = SubResource("Cube")
+material_override = SubResource("RoofTrim")
+
+[node name="Plank6" type="MeshInstance3D" parent="Awning"]
+position = Vector3(0.0, 0, 0)
+scale = Vector3(0.45, 0.15, 2.32)
+mesh = SubResource("Cube")
+material_override = SubResource("Roof")
+
+[node name="Plank7" type="MeshInstance3D" parent="Awning"]
+position = Vector3(0.456, 0, 0)
+scale = Vector3(0.45, 0.15, 2.32)
+mesh = SubResource("Cube")
+material_override = SubResource("RoofTrim")
+
+[node name="Plank8" type="MeshInstance3D" parent="Awning"]
+position = Vector3(0.912, 0, 0.015)
+scale = Vector3(0.45, 0.15, 2.32)
+mesh = SubResource("Cube")
+material_override = SubResource("Roof")
+
+[node name="Plank9" type="MeshInstance3D" parent="Awning"]
+position = Vector3(1.368, 0, 0)
+scale = Vector3(0.45, 0.15, 2.32)
+mesh = SubResource("Cube")
+material_override = SubResource("Roof")
+
+[node name="Plank10" type="MeshInstance3D" parent="Awning"]
+position = Vector3(1.824, 0, 0)
+scale = Vector3(0.45, 0.15, 2.32)
+mesh = SubResource("Cube")
+material_override = SubResource("RoofTrim")
+
+[node name="Plank11" type="MeshInstance3D" parent="Awning"]
+position = Vector3(2.28, 0, 0.015)
+scale = Vector3(0.45, 0.15, 2.32)
+mesh = SubResource("Cube")
+material_override = SubResource("Roof")
+
+[node name="FrontFascia" type="MeshInstance3D" parent="Awning"]
+position = Vector3(0, -0.045, 1.155)
+scale = Vector3(5.1, 0.22, 0.105)
+mesh = SubResource("Cube")
+material_override = SubResource("LightBoards")
+
+[node name="BackFascia" type="MeshInstance3D" parent="Awning"]
+position = Vector3(0, -0.045, -1.16)
+scale = Vector3(5.1, 0.2, 0.105)
+mesh = SubResource("Cube")
+material_override = SubResource("Timber")
+
+[node name="FrontRail" type="MeshInstance3D" parent="Awning"]
+position = Vector3(0, -0.194, 0.81)
+scale = Vector3(4.64, 0.21, 0.18)
+mesh = SubResource("Cube")
+material_override = SubResource("Timber")
+
+[node name="RearRail" type="MeshInstance3D" parent="Awning"]
+position = Vector3(0, -0.165, -0.68)
+scale = Vector3(4.64, 0.23, 0.23)
+mesh = SubResource("Cube")
+material_override = SubResource("Timber")
+
+[node name="LeftPost" type="MeshInstance3D" parent="."]
+position = Vector3(-2.21, 1.42, 0.32)
+scale = Vector3(0.27, 2.84, 0.28)
+mesh = SubResource("Cube")
+material_override = SubResource("Timber")
+
+[node name="LeftPostFoot" type="MeshInstance3D" parent="."]
+position = Vector3(-2.21, 0.115, 0.32)
+scale = Vector3(0.295, 0.23, 0.29)
+mesh = SubResource("Cube")
 material_override = SubResource("Stone")
 
-[node name="Walls" type="MeshInstance3D" parent="Hall"]
-position = Vector3(0, 1.65, 0)
+[node name="LeftRafter" type="MeshInstance3D" parent="Awning"]
+position = Vector3(-2.21, -0.152, 0)
+scale = Vector3(0.22, 0.22, 2.26)
 mesh = SubResource("Cube")
-scale = Vector3(5.54, 2.87, 4.24)
-material_override = SubResource("Boards")
-
-[node name="FrontCourse0" type="MeshInstance3D" parent="Hall"]
-position = Vector3(0, 0.53, 2.098)
-mesh = SubResource("Cube")
-scale = Vector3(5.58, 0.445, 0.135)
-material_override = SubResource("Boards")
-
-[node name="BackCourse0" type="MeshInstance3D" parent="Hall"]
-position = Vector3(0, 0.53, -2.098)
-mesh = SubResource("Cube")
-scale = Vector3(5.58, 0.445, 0.135)
-material_override = SubResource("LightBoards")
-
-[node name="LeftCourse0" type="MeshInstance3D" parent="Hall"]
-position = Vector3(-2.77, 0.53, 0)
-mesh = SubResource("Cube")
-scale = Vector3(0.14, 0.445, 4.19)
-material_override = SubResource("Boards")
-
-[node name="RightCourse0" type="MeshInstance3D" parent="Hall"]
-position = Vector3(2.77, 0.53, 0)
-mesh = SubResource("Cube")
-scale = Vector3(0.14, 0.445, 4.19)
-material_override = SubResource("Boards")
-
-[node name="FrontCourse1" type="MeshInstance3D" parent="Hall"]
-position = Vector3(0, 1.01, 2.098)
-mesh = SubResource("Cube")
-scale = Vector3(5.58, 0.445, 0.135)
-material_override = SubResource("LightBoards")
-
-[node name="BackCourse1" type="MeshInstance3D" parent="Hall"]
-position = Vector3(0, 1.01, -2.098)
-mesh = SubResource("Cube")
-scale = Vector3(5.58, 0.445, 0.135)
-material_override = SubResource("Boards")
-
-[node name="LeftCourse1" type="MeshInstance3D" parent="Hall"]
-position = Vector3(-2.77, 1.01, 0)
-mesh = SubResource("Cube")
-scale = Vector3(0.14, 0.445, 4.19)
-material_override = SubResource("Boards")
-
-[node name="RightCourse1" type="MeshInstance3D" parent="Hall"]
-position = Vector3(2.77, 1.01, 0)
-mesh = SubResource("Cube")
-scale = Vector3(0.14, 0.445, 4.19)
-material_override = SubResource("Boards")
-
-[node name="FrontCourse2" type="MeshInstance3D" parent="Hall"]
-position = Vector3(0, 1.49, 2.098)
-mesh = SubResource("Cube")
-scale = Vector3(5.58, 0.445, 0.135)
-material_override = SubResource("Boards")
-
-[node name="BackCourse2" type="MeshInstance3D" parent="Hall"]
-position = Vector3(0, 1.49, -2.098)
-mesh = SubResource("Cube")
-scale = Vector3(5.58, 0.445, 0.135)
-material_override = SubResource("Boards")
-
-[node name="LeftCourse2" type="MeshInstance3D" parent="Hall"]
-position = Vector3(-2.77, 1.49, 0)
-mesh = SubResource("Cube")
-scale = Vector3(0.14, 0.445, 4.19)
-material_override = SubResource("LightBoards")
-
-[node name="RightCourse2" type="MeshInstance3D" parent="Hall"]
-position = Vector3(2.77, 1.49, 0)
-mesh = SubResource("Cube")
-scale = Vector3(0.14, 0.445, 4.19)
-material_override = SubResource("LightBoards")
-
-[node name="FrontCourse3" type="MeshInstance3D" parent="Hall"]
-position = Vector3(0, 1.97, 2.098)
-mesh = SubResource("Cube")
-scale = Vector3(5.58, 0.445, 0.135)
-material_override = SubResource("Boards")
-
-[node name="BackCourse3" type="MeshInstance3D" parent="Hall"]
-position = Vector3(0, 1.97, -2.098)
-mesh = SubResource("Cube")
-scale = Vector3(5.58, 0.445, 0.135)
-material_override = SubResource("LightBoards")
-
-[node name="LeftCourse3" type="MeshInstance3D" parent="Hall"]
-position = Vector3(-2.77, 1.97, 0)
-mesh = SubResource("Cube")
-scale = Vector3(0.14, 0.445, 4.19)
-material_override = SubResource("Boards")
-
-[node name="RightCourse3" type="MeshInstance3D" parent="Hall"]
-position = Vector3(2.77, 1.97, 0)
-mesh = SubResource("Cube")
-scale = Vector3(0.14, 0.445, 4.19)
-material_override = SubResource("Boards")
-
-[node name="FrontCourse4" type="MeshInstance3D" parent="Hall"]
-position = Vector3(0, 2.45, 2.098)
-mesh = SubResource("Cube")
-scale = Vector3(5.58, 0.445, 0.135)
-material_override = SubResource("LightBoards")
-
-[node name="BackCourse4" type="MeshInstance3D" parent="Hall"]
-position = Vector3(0, 2.45, -2.098)
-mesh = SubResource("Cube")
-scale = Vector3(5.58, 0.445, 0.135)
-material_override = SubResource("Boards")
-
-[node name="LeftCourse4" type="MeshInstance3D" parent="Hall"]
-position = Vector3(-2.77, 2.45, 0)
-mesh = SubResource("Cube")
-scale = Vector3(0.14, 0.445, 4.19)
-material_override = SubResource("Boards")
-
-[node name="RightCourse4" type="MeshInstance3D" parent="Hall"]
-position = Vector3(2.77, 2.45, 0)
-mesh = SubResource("Cube")
-scale = Vector3(0.14, 0.445, 4.19)
-material_override = SubResource("Boards")
-
-[node name="FrontCourse5" type="MeshInstance3D" parent="Hall"]
-position = Vector3(0, 2.93, 2.098)
-mesh = SubResource("Cube")
-scale = Vector3(5.58, 0.445, 0.135)
-material_override = SubResource("Boards")
-
-[node name="BackCourse5" type="MeshInstance3D" parent="Hall"]
-position = Vector3(0, 2.93, -2.098)
-mesh = SubResource("Cube")
-scale = Vector3(5.58, 0.445, 0.135)
-material_override = SubResource("Boards")
-
-[node name="LeftCourse5" type="MeshInstance3D" parent="Hall"]
-position = Vector3(-2.77, 2.93, 0)
-mesh = SubResource("Cube")
-scale = Vector3(0.14, 0.445, 4.19)
-material_override = SubResource("LightBoards")
-
-[node name="RightCourse5" type="MeshInstance3D" parent="Hall"]
-position = Vector3(2.77, 2.93, 0)
-mesh = SubResource("Cube")
-scale = Vector3(0.14, 0.445, 4.19)
-material_override = SubResource("LightBoards")
-
-[node name="FrontLeftPost" type="MeshInstance3D" parent="Hall"]
-position = Vector3(-2.71, 1.62, 2.08)
-mesh = SubResource("Cube")
-scale = Vector3(0.27, 2.94, 0.29)
 material_override = SubResource("Timber")
 
-[node name="BackLeftPost" type="MeshInstance3D" parent="Hall"]
-position = Vector3(-2.71, 1.62, -2.08)
+[node name="LeftKneeBrace" type="MeshInstance3D" parent="."]
+position = Vector3(-2.21, 2.58, 0.77)
+rotation = Vector3(1.05, 0, 0)
+scale = Vector3(0.174, 1.16, 0.17)
 mesh = SubResource("Cube")
-scale = Vector3(0.27, 2.94, 0.29)
-material_override = SubResource("Timber")
-
-[node name="LeftEave" type="MeshInstance3D" parent="Hall"]
-position = Vector3(-2.71, 3.02, 0)
-mesh = SubResource("Cube")
-scale = Vector3(0.24, 0.29, 4.58)
-material_override = SubResource("Timber")
-
-[node name="LeftBrace" type="MeshInstance3D" parent="Hall"]
-position = Vector3(-2.3577, 2.67, 2.22)
-mesh = SubResource("Cube")
-scale = Vector3(0.18, 0.79, 0.15)
-material_override = SubResource("Timber")
-rotation = Vector3(0, 0, 0.76)
-
-[node name="LeftWindowFrame" type="MeshInstance3D" parent="Hall"]
-position = Vector3(-1.6802, 1.97, 2.205)
-mesh = SubResource("Cube")
-scale = Vector3(0.87, 0.8, 0.13)
-material_override = SubResource("Timber")
-
-[node name="LeftWindow" type="MeshInstance3D" parent="Hall"]
-position = Vector3(-1.6802, 1.97, 2.28)
-mesh = SubResource("Cube")
-scale = Vector3(0.66, 0.58, 0.07)
-material_override = SubResource("Display")
-
-[node name="LeftWindowMullion" type="MeshInstance3D" parent="Hall"]
-position = Vector3(-1.6802, 1.97, 2.325)
-mesh = SubResource("Cube")
-scale = Vector3(0.07, 0.61, 0.06)
-material_override = SubResource("Brass")
-
-[node name="FrontRightPost" type="MeshInstance3D" parent="Hall"]
-position = Vector3(2.71, 1.62, 2.08)
-mesh = SubResource("Cube")
-scale = Vector3(0.27, 2.94, 0.29)
-material_override = SubResource("Timber")
-
-[node name="BackRightPost" type="MeshInstance3D" parent="Hall"]
-position = Vector3(2.71, 1.62, -2.08)
-mesh = SubResource("Cube")
-scale = Vector3(0.27, 2.94, 0.29)
-material_override = SubResource("Timber")
-
-[node name="RightEave" type="MeshInstance3D" parent="Hall"]
-position = Vector3(2.71, 3.02, 0)
-mesh = SubResource("Cube")
-scale = Vector3(0.24, 0.29, 4.58)
-material_override = SubResource("Timber")
-
-[node name="RightBrace" type="MeshInstance3D" parent="Hall"]
-position = Vector3(2.3577, 2.67, 2.22)
-mesh = SubResource("Cube")
-scale = Vector3(0.18, 0.79, 0.15)
-material_override = SubResource("Timber")
-rotation = Vector3(0, 0, -0.76)
-
-[node name="RightWindowFrame" type="MeshInstance3D" parent="Hall"]
-position = Vector3(1.6802, 1.97, 2.205)
-mesh = SubResource("Cube")
-scale = Vector3(0.87, 0.8, 0.13)
-material_override = SubResource("Timber")
-
-[node name="RightWindow" type="MeshInstance3D" parent="Hall"]
-position = Vector3(1.6802, 1.97, 2.28)
-mesh = SubResource("Cube")
-scale = Vector3(0.66, 0.58, 0.07)
-material_override = SubResource("Display")
-
-[node name="RightWindowMullion" type="MeshInstance3D" parent="Hall"]
-position = Vector3(1.6802, 1.97, 2.325)
-mesh = SubResource("Cube")
-scale = Vector3(0.07, 0.61, 0.06)
-material_override = SubResource("Brass")
-
-[node name="FrontBeam" type="MeshInstance3D" parent="Hall"]
-position = Vector3(0, 3.03, 2.19)
-mesh = SubResource("Cube")
-scale = Vector3(5.69, 0.27, 0.24)
-material_override = SubResource("Timber")
-
-[node name="BackBeam" type="MeshInstance3D" parent="Hall"]
-position = Vector3(0, 3.03, -2.19)
-mesh = SubResource("Cube")
-scale = Vector3(5.69, 0.27, 0.24)
-material_override = SubResource("Timber")
-
-[node name="DoorFrame" type="MeshInstance3D" parent="Hall"]
-position = Vector3(0, 1.29, 2.2)
-mesh = SubResource("Cube")
-scale = Vector3(1.45, 2.34, 0.19)
-material_override = SubResource("Timber")
-
-[node name="Door" type="MeshInstance3D" parent="Hall"]
-position = Vector3(0, 1.22, 2.31)
-mesh = SubResource("Cube")
-scale = Vector3(1.17, 2.09, 0.07)
 material_override = SubResource("EndGrain")
 
-[node name="DoorLintel" type="MeshInstance3D" parent="Hall"]
-position = Vector3(0, 2.46, 2.32)
+[node name="LeftPeg" type="MeshInstance3D" parent="."]
+position = Vector3(-2.21, 2.35, 0.464)
+rotation = Vector3(0, 0, 0.2)
+scale = Vector3(0.085, 0.085, 0.03)
 mesh = SubResource("Cube")
-scale = Vector3(1.58, 0.17, 0.16)
-material_override = SubResource("LightBoards")
+material_override = SubResource("Brass")
 
-[node name="Gable" type="MeshInstance3D" parent="Hall"]
-position = Vector3(0, 3.63, 0)
-mesh = SubResource("Gable")
+[node name="RightPost" type="MeshInstance3D" parent="."]
+position = Vector3(2.21, 1.42, 0.32)
+scale = Vector3(0.27, 2.84, 0.28)
+mesh = SubResource("Cube")
+material_override = SubResource("Timber")
+
+[node name="RightPostFoot" type="MeshInstance3D" parent="."]
+position = Vector3(2.21, 0.115, 0.32)
+scale = Vector3(0.295, 0.23, 0.29)
+mesh = SubResource("Cube")
+material_override = SubResource("Stone")
+
+[node name="RightRafter" type="MeshInstance3D" parent="Awning"]
+position = Vector3(2.21, -0.152, 0)
+scale = Vector3(0.22, 0.22, 2.26)
+mesh = SubResource("Cube")
+material_override = SubResource("Timber")
+
+[node name="RightKneeBrace" type="MeshInstance3D" parent="."]
+position = Vector3(2.21, 2.58, 0.77)
+rotation = Vector3(1.05, 0, 0)
+scale = Vector3(0.174, 1.16, 0.17)
+mesh = SubResource("Cube")
 material_override = SubResource("EndGrain")
 
-[node name="LeftRoof" type="Node3D" parent="Hall"]
-position = Vector3(-1.55, 3.63, 0)
-rotation = Vector3(0, 0, 0.389)
-
-[node name="Roof" type="MeshInstance3D" parent="Hall/LeftRoof"]
-position = Vector3(0, 0, 0)
+[node name="RightPeg" type="MeshInstance3D" parent="."]
+position = Vector3(2.21, 2.35, 0.464)
+rotation = Vector3(0, 0, 0.2)
+scale = Vector3(0.085, 0.085, 0.03)
 mesh = SubResource("Cube")
-scale = Vector3(3.4, 0.22, 5.06)
-material_override = SubResource("Roof")
-
-[node name="Seam0" type="MeshInstance3D" parent="Hall/LeftRoof"]
-position = Vector3(0, 0.123, -2.14)
-mesh = SubResource("Cube")
-scale = Vector3(3.41, 0.055, 0.072)
-material_override = SubResource("RoofTrim")
-
-[node name="Seam1" type="MeshInstance3D" parent="Hall/LeftRoof"]
-position = Vector3(0, 0.123, -1.53)
-mesh = SubResource("Cube")
-scale = Vector3(3.41, 0.055, 0.072)
-material_override = SubResource("RoofTrim")
-
-[node name="Seam2" type="MeshInstance3D" parent="Hall/LeftRoof"]
-position = Vector3(0, 0.123, -0.92)
-mesh = SubResource("Cube")
-scale = Vector3(3.41, 0.055, 0.072)
-material_override = SubResource("RoofTrim")
-
-[node name="Seam3" type="MeshInstance3D" parent="Hall/LeftRoof"]
-position = Vector3(0, 0.123, -0.31)
-mesh = SubResource("Cube")
-scale = Vector3(3.41, 0.055, 0.072)
-material_override = SubResource("RoofTrim")
-
-[node name="Seam4" type="MeshInstance3D" parent="Hall/LeftRoof"]
-position = Vector3(0, 0.123, 0.3)
-mesh = SubResource("Cube")
-scale = Vector3(3.41, 0.055, 0.072)
-material_override = SubResource("RoofTrim")
-
-[node name="Seam5" type="MeshInstance3D" parent="Hall/LeftRoof"]
-position = Vector3(0, 0.123, 0.91)
-mesh = SubResource("Cube")
-scale = Vector3(3.41, 0.055, 0.072)
-material_override = SubResource("RoofTrim")
-
-[node name="Seam6" type="MeshInstance3D" parent="Hall/LeftRoof"]
-position = Vector3(0, 0.123, 1.52)
-mesh = SubResource("Cube")
-scale = Vector3(3.41, 0.055, 0.072)
-material_override = SubResource("RoofTrim")
-
-[node name="Seam7" type="MeshInstance3D" parent="Hall/LeftRoof"]
-position = Vector3(0, 0.123, 2.13)
-mesh = SubResource("Cube")
-scale = Vector3(3.41, 0.055, 0.072)
-material_override = SubResource("RoofTrim")
-
-[node name="FrontFascia" type="MeshInstance3D" parent="Hall/LeftRoof"]
-position = Vector3(0, 0, 2.51)
-mesh = SubResource("Cube")
-scale = Vector3(3.51, 0.28, 0.14)
-material_override = SubResource("Timber")
-
-[node name="BackFascia" type="MeshInstance3D" parent="Hall/LeftRoof"]
-position = Vector3(0, 0, -2.51)
-mesh = SubResource("Cube")
-scale = Vector3(3.51, 0.28, 0.14)
-material_override = SubResource("Timber")
-
-[node name="RightRoof" type="Node3D" parent="Hall"]
-position = Vector3(1.55, 3.63, 0)
-rotation = Vector3(0, 0, -0.389)
-
-[node name="Roof" type="MeshInstance3D" parent="Hall/RightRoof"]
-position = Vector3(0, 0, 0)
-mesh = SubResource("Cube")
-scale = Vector3(3.4, 0.22, 5.06)
-material_override = SubResource("Roof")
-
-[node name="Seam0" type="MeshInstance3D" parent="Hall/RightRoof"]
-position = Vector3(0, 0.123, -2.14)
-mesh = SubResource("Cube")
-scale = Vector3(3.41, 0.055, 0.072)
-material_override = SubResource("RoofTrim")
-
-[node name="Seam1" type="MeshInstance3D" parent="Hall/RightRoof"]
-position = Vector3(0, 0.123, -1.53)
-mesh = SubResource("Cube")
-scale = Vector3(3.41, 0.055, 0.072)
-material_override = SubResource("RoofTrim")
-
-[node name="Seam2" type="MeshInstance3D" parent="Hall/RightRoof"]
-position = Vector3(0, 0.123, -0.92)
-mesh = SubResource("Cube")
-scale = Vector3(3.41, 0.055, 0.072)
-material_override = SubResource("RoofTrim")
-
-[node name="Seam3" type="MeshInstance3D" parent="Hall/RightRoof"]
-position = Vector3(0, 0.123, -0.31)
-mesh = SubResource("Cube")
-scale = Vector3(3.41, 0.055, 0.072)
-material_override = SubResource("RoofTrim")
-
-[node name="Seam4" type="MeshInstance3D" parent="Hall/RightRoof"]
-position = Vector3(0, 0.123, 0.3)
-mesh = SubResource("Cube")
-scale = Vector3(3.41, 0.055, 0.072)
-material_override = SubResource("RoofTrim")
-
-[node name="Seam5" type="MeshInstance3D" parent="Hall/RightRoof"]
-position = Vector3(0, 0.123, 0.91)
-mesh = SubResource("Cube")
-scale = Vector3(3.41, 0.055, 0.072)
-material_override = SubResource("RoofTrim")
-
-[node name="Seam6" type="MeshInstance3D" parent="Hall/RightRoof"]
-position = Vector3(0, 0.123, 1.52)
-mesh = SubResource("Cube")
-scale = Vector3(3.41, 0.055, 0.072)
-material_override = SubResource("RoofTrim")
-
-[node name="Seam7" type="MeshInstance3D" parent="Hall/RightRoof"]
-position = Vector3(0, 0.123, 2.13)
-mesh = SubResource("Cube")
-scale = Vector3(3.41, 0.055, 0.072)
-material_override = SubResource("RoofTrim")
-
-[node name="FrontFascia" type="MeshInstance3D" parent="Hall/RightRoof"]
-position = Vector3(0, 0, 2.51)
-mesh = SubResource("Cube")
-scale = Vector3(3.51, 0.28, 0.14)
-material_override = SubResource("Timber")
-
-[node name="BackFascia" type="MeshInstance3D" parent="Hall/RightRoof"]
-position = Vector3(0, 0, -2.51)
-mesh = SubResource("Cube")
-scale = Vector3(3.51, 0.28, 0.14)
-material_override = SubResource("Timber")
-
-[node name="Ridge" type="MeshInstance3D" parent="Hall"]
-position = Vector3(0, 4.32, 0)
-mesh = SubResource("Cube")
-scale = Vector3(0.25, 0.21, 5.17)
-material_override = SubResource("RoofTrim")
-
-[node name="HallSign" type="MeshInstance3D" parent="Hall"]
-position = Vector3(0, 3.33, 2.26)
-mesh = SubResource("Cube")
-scale = Vector3(1.91, 0.43, 0.2)
-material_override = SubResource("Timber")
-
-[node name="HallTitle" type="Label3D" parent="Hall"]
-position = Vector3(0, 3.33, 2.37)
-text = "TOWN HALL"
-font_size = 46
-pixel_size = 0.005
-outline_size = 0
-modulate = Color(1, 0.9, 0.65, 1)
+material_override = SubResource("Brass")
 
 [node name="Console" type="StaticBody3D" parent="."]
-position = Vector3(0, 0, 1.12)
+position = Vector3(0, 0, 0.95)
 
 [node name="Collision" type="CollisionShape3D" parent="Console"]
-position = Vector3(0, 0.575, 0)
+position = Vector3(0, 0.58, 0)
 shape = SubResource("ConsoleShape")
 
-[node name="CounterBody" type="MeshInstance3D" parent="Console"]
-position = Vector3(0, 0.54, 0)
+[node name="BackPanel" type="MeshInstance3D" parent="Console"]
+position = Vector3(0, 0.61, -0.57)
+scale = Vector3(4.48, 0.94, 0.13)
 mesh = SubResource("Cube")
-scale = Vector3(4.11, 0.98, 0.83)
 material_override = SubResource("EndGrain")
 
-[node name="Countertop" type="MeshInstance3D" parent="Console"]
-position = Vector3(0, 1.09, 0)
+[node name="FrontApron" type="MeshInstance3D" parent="Console"]
+position = Vector3(0, 0.9, 0.674)
+scale = Vector3(4.65, 0.3, 0.17)
 mesh = SubResource("Cube")
-scale = Vector3(4.29, 0.14, 0.94)
+material_override = SubResource("Timber")
+
+[node name="LowerShelf" type="MeshInstance3D" parent="Console"]
+position = Vector3(0, 0.205, 0.02)
+scale = Vector3(4.46, 0.14, 1.18)
+mesh = SubResource("Cube")
+material_override = SubResource("Boards")
+
+[node name="ShelfTrim" type="MeshInstance3D" parent="Console"]
+position = Vector3(0, 0.226, 0.62)
+scale = Vector3(4.54, 0.14, 0.12)
+mesh = SubResource("Cube")
 material_override = SubResource("LightBoards")
 
-[node name="KickPlate" type="MeshInstance3D" parent="Console"]
-position = Vector3(0, 0.16, 0.426)
+[node name="SidePanelLeft" type="MeshInstance3D" parent="Console"]
+position = Vector3(-2.23, 0.51, 0.03)
+scale = Vector3(0.17, 0.92, 1.21)
 mesh = SubResource("Cube")
-scale = Vector3(4.11, 0.17, 0.09)
+material_override = SubResource("Boards")
+
+[node name="SidePanelRight" type="MeshInstance3D" parent="Console"]
+position = Vector3(2.23, 0.51, 0.03)
+scale = Vector3(0.17, 0.92, 1.21)
+mesh = SubResource("Cube")
+material_override = SubResource("Boards")
+
+[node name="ShelfDivider" type="MeshInstance3D" parent="Console"]
+position = Vector3(-0.32, 0.56, 0.035)
+scale = Vector3(0.14, 0.68, 1.09)
+mesh = SubResource("Cube")
+material_override = SubResource("EndGrain")
+
+[node name="LeftLeg" type="MeshInstance3D" parent="Console"]
+position = Vector3(-2.23, 0.51, 0.64)
+scale = Vector3(0.24, 1.02, 0.22)
+mesh = SubResource("Cube")
 material_override = SubResource("Timber")
 
-[node name="LeftUpright" type="MeshInstance3D" parent="Console"]
-position = Vector3(-2.03, 0.62, 0.42)
+[node name="RightLeg" type="MeshInstance3D" parent="Console"]
+position = Vector3(2.23, 0.51, 0.64)
+scale = Vector3(0.24, 1.02, 0.22)
 mesh = SubResource("Cube")
-scale = Vector3(0.14, 0.91, 0.13)
 material_override = SubResource("Timber")
 
-[node name="MiddleUpright" type="MeshInstance3D" parent="Console"]
-position = Vector3(-0.88, 0.62, 0.42)
+[node name="Countertop" type="MeshInstance3D" parent="Console"]
+position = Vector3(0, 1.08, 0)
+scale = Vector3(4.72, 0.16, 1.56)
 mesh = SubResource("Cube")
-scale = Vector3(0.14, 0.91, 0.13)
-material_override = SubResource("Timber")
+material_override = SubResource("LightBoards")
 
-[node name="RightUpright" type="MeshInstance3D" parent="Console"]
-position = Vector3(2.03, 0.62, 0.42)
+[node name="FrontEdge" type="MeshInstance3D" parent="Console"]
+position = Vector3(0, 1.09, 0.758)
+scale = Vector3(4.72, 0.14, 0.043)
 mesh = SubResource("Cube")
-scale = Vector3(0.14, 0.91, 0.13)
-material_override = SubResource("Timber")
+material_override = SubResource("Boards")
+
+[node name="PlankJoinA" type="MeshInstance3D" parent="Console"]
+position = Vector3(0, 1.16, -0.41)
+scale = Vector3(4.66, 0.002, 0.012)
+mesh = SubResource("Cube")
+material_override = SubResource("Boards")
+
+[node name="PlankJoinB" type="MeshInstance3D" parent="Console"]
+position = Vector3(0, 1.16, -0.025)
+scale = Vector3(4.66, 0.002, 0.01)
+mesh = SubResource("Cube")
+material_override = SubResource("Boards")
+
+[node name="PlankJoinC" type="MeshInstance3D" parent="Console"]
+position = Vector3(0, 1.16, 0.355)
+scale = Vector3(4.66, 0.002, 0.012)
+mesh = SubResource("Cube")
+material_override = SubResource("Boards")
+
+[node name="Lantern" type="Node3D" parent="Console"]
+position = Vector3(-2.07, 2.21, -0.06)
+
+[node name="Hanger" type="MeshInstance3D" parent="Console/Lantern"]
+position = Vector3(0, 0.52, 0)
+scale = Vector3(0.05, 0.6, 0.05)
+mesh = SubResource("Cube")
+material_override = SubResource("Iron")
+
+[node name="Crown" type="MeshInstance3D" parent="Console/Lantern"]
+position = Vector3(0, 0.244, 0)
+scale = Vector3(0.32, 0.095, 0.32)
+mesh = SubResource("Cube")
+material_override = SubResource("Iron")
+
+[node name="Vent" type="MeshInstance3D" parent="Console/Lantern"]
+position = Vector3(0, 0.303, 0)
+scale = Vector3(0.15, 0.053, 0.15)
+mesh = SubResource("Cube")
+material_override = SubResource("Brass")
+
+[node name="Glass" type="MeshInstance3D" parent="Console/Lantern"]
+position = Vector3(0, 0.082, 0)
+scale = Vector3(0.22, 0.293, 0.22)
+mesh = SubResource("Cube")
+material_override = SubResource("LanternGlass")
+
+[node name="Foot" type="MeshInstance3D" parent="Console/Lantern"]
+position = Vector3(0, -0.069, 0)
+scale = Vector3(0.32, 0.085, 0.32)
+mesh = SubResource("Cube")
+material_override = SubResource("Iron")
+
+[node name="LeftRearStile" type="MeshInstance3D" parent="Console/Lantern"]
+position = Vector3(-0.13, 0.09, -0.13)
+scale = Vector3(0.035, 0.34, 0.035)
+mesh = SubResource("Cube")
+material_override = SubResource("Iron")
+
+[node name="LeftFrontStile" type="MeshInstance3D" parent="Console/Lantern"]
+position = Vector3(-0.13, 0.09, 0.13)
+scale = Vector3(0.035, 0.34, 0.035)
+mesh = SubResource("Cube")
+material_override = SubResource("Iron")
+
+[node name="RightRearStile" type="MeshInstance3D" parent="Console/Lantern"]
+position = Vector3(0.13, 0.09, -0.13)
+scale = Vector3(0.035, 0.34, 0.035)
+mesh = SubResource("Cube")
+material_override = SubResource("Iron")
+
+[node name="RightFrontStile" type="MeshInstance3D" parent="Console/Lantern"]
+position = Vector3(0.13, 0.09, 0.13)
+scale = Vector3(0.035, 0.34, 0.035)
+mesh = SubResource("Cube")
+material_override = SubResource("Iron")
+
+[node name="Ledger" type="Node3D" parent="Console"]
+position = Vector3(-0.53, 1.164, -0.015)
+rotation = Vector3(0, -0.16, 0)
+
+[node name="Cover" type="MeshInstance3D" parent="Console/Ledger"]
+position = Vector3(0, 0.016, 0)
+scale = Vector3(0.56, 0.032, 0.35)
+mesh = SubResource("Cube")
+material_override = SubResource("Roof")
+
+[node name="LeftPages" type="MeshInstance3D" parent="Console/Ledger"]
+position = Vector3(-0.127, 0.06, 0)
+rotation = Vector3(0, 0, -0.07)
+scale = Vector3(0.247, 0.058, 0.313)
+mesh = SubResource("Cube")
+material_override = SubResource("Paper")
+
+[node name="LeftRule1" type="MeshInstance3D" parent="Console/Ledger"]
+position = Vector3(-0.132, 0.09, -0.055)
+rotation = Vector3(0, 0, -0.07)
+scale = Vector3(0.145, 0.003, 0.013)
+mesh = SubResource("Cube")
+material_override = SubResource("Boards")
+
+[node name="LeftRule2" type="MeshInstance3D" parent="Console/Ledger"]
+position = Vector3(-0.132, 0.09, 0.003)
+rotation = Vector3(0, 0, -0.07)
+scale = Vector3(0.145, 0.003, 0.013)
+mesh = SubResource("Cube")
+material_override = SubResource("Boards")
+
+[node name="LeftRule3" type="MeshInstance3D" parent="Console/Ledger"]
+position = Vector3(-0.132, 0.09, 0.06)
+rotation = Vector3(0, 0, -0.07)
+scale = Vector3(0.145, 0.003, 0.013)
+mesh = SubResource("Cube")
+material_override = SubResource("Boards")
+
+[node name="RightPages" type="MeshInstance3D" parent="Console/Ledger"]
+position = Vector3(0.127, 0.06, 0)
+rotation = Vector3(0, 0, 0.07)
+scale = Vector3(0.247, 0.058, 0.313)
+mesh = SubResource("Cube")
+material_override = SubResource("Paper")
+
+[node name="RightRule1" type="MeshInstance3D" parent="Console/Ledger"]
+position = Vector3(0.132, 0.09, -0.055)
+rotation = Vector3(0, 0, 0.07)
+scale = Vector3(0.145, 0.003, 0.013)
+mesh = SubResource("Cube")
+material_override = SubResource("Boards")
+
+[node name="RightRule2" type="MeshInstance3D" parent="Console/Ledger"]
+position = Vector3(0.132, 0.09, 0.003)
+rotation = Vector3(0, 0, 0.07)
+scale = Vector3(0.145, 0.003, 0.013)
+mesh = SubResource("Cube")
+material_override = SubResource("Boards")
+
+[node name="RightRule3" type="MeshInstance3D" parent="Console/Ledger"]
+position = Vector3(0.132, 0.09, 0.06)
+rotation = Vector3(0, 0, 0.07)
+scale = Vector3(0.145, 0.003, 0.013)
+mesh = SubResource("Cube")
+material_override = SubResource("Boards")
+
+[node name="Tools" type="Node3D" parent="Console"]
+position = Vector3(1.88, 1.197, -0.24)
+rotation = Vector3(0, -0.37, 0)
+
+[node name="HammerHandle" type="MeshInstance3D" parent="Console/Tools"]
+position = Vector3(0, 0, 0.014)
+scale = Vector3(0.067, 0.065, 0.29)
+mesh = SubResource("Cube")
+material_override = SubResource("Boards")
+
+[node name="HammerHead" type="MeshInstance3D" parent="Console/Tools"]
+position = Vector3(0, 0.025, -0.115)
+scale = Vector3(0.236, 0.1, 0.087)
+mesh = SubResource("Cube")
+material_override = SubResource("Iron")
+
+[node name="FileHandle" type="MeshInstance3D" parent="Console/Tools"]
+position = Vector3(0.176, -0.005, 0.137)
+scale = Vector3(0.062, 0.063, 0.11)
+mesh = SubResource("Cube")
+material_override = SubResource("Grip")
+
+[node name="File" type="MeshInstance3D" parent="Console/Tools"]
+position = Vector3(0.176, -0.016, -0.018)
+scale = Vector3(0.04, 0.037, 0.226)
+mesh = SubResource("Cube")
+material_override = SubResource("Iron")
 
 [node name="Chute" type="StaticBody3D" parent="Console"]
-position = Vector3(-1.53, 1.23, 0.32)
+position = Vector3(-1.53, 1.23, 0.66)
 collision_layer = 2
 collision_mask = 0
 script = ExtResource("deposit_chute")
@@ -669,7 +672,8 @@ scale_amount_max = 1.0
 mesh = SubResource("DustChip")
 
 [node name="SpawnButton" type="StaticBody3D" parent="Console"]
-position = Vector3(0.03, 0.84, 0.53)
+position = Vector3(-0.53, 1.31, 0.48)
+rotation = Vector3(-0.52, 0, 0)
 collision_layer = 2
 collision_mask = 0
 script = ExtResource("spawn_worker_button")
@@ -682,7 +686,7 @@ shape = SubResource("ButtonShape")
 [node name="Faceplate" type="MeshInstance3D" parent="Console/SpawnButton"]
 position = Vector3(0, -0.05, -0.045)
 mesh = SubResource("Cube")
-scale = Vector3(1.27, 0.67, 0.105)
+scale = Vector3(0.86, 0.56, 0.135)
 material_override = SubResource("Display")
 
 [node name="Bezel" type="MeshInstance3D" parent="Console/SpawnButton"]
@@ -699,14 +703,6 @@ scale = Vector3(0.425, 0.16, 0.425)
 material_override = SubResource("Red")
 rotation = Vector3(1.5707963, 0, 0)
 
-[node name="Title" type="Label3D" parent="Console/SpawnButton"]
-position = Vector3(0, -0.3, 0.015)
-text = "SPAWN WORKER"
-font_size = 34
-pixel_size = 0.004
-outline_size = 0
-modulate = Color(1, 0.9, 0.65, 1)
-
 [node name="PressSound" type="AudioStreamPlayer3D" parent="Console/SpawnButton"]
 stream = ExtResource("log_pickup")
 pitch_scale = 1.45
@@ -721,8 +717,17 @@ volume_db = -7.0
 unit_size = 3.0
 max_distance = 14.0
 
+[node name="SpawnLabel" type="Label3D" parent="Console"]
+position = Vector3(-0.46, 0.9, 0.765)
+text = "SPAWN WORKER"
+font_size = 34
+pixel_size = 0.0041
+outline_size = 0
+modulate = Color(1, 0.9, 0.65, 1)
+
 [node name="AutopilotLever" type="StaticBody3D" parent="Console"]
-position = Vector3(1.5, 0.79, 0.54)
+position = Vector3(1.65, 1.23, 0.34)
+rotation = Vector3(-0.19, 0, 0)
 collision_layer = 2
 collision_mask = 0
 script = ExtResource("autopilot_lever")
@@ -734,7 +739,7 @@ shape = SubResource("LeverShape")
 [node name="Faceplate" type="MeshInstance3D" parent="Console/AutopilotLever"]
 position = Vector3(0, 0.06, -0.032)
 mesh = SubResource("Cube")
-scale = Vector3(1.03, 0.91, 0.128)
+scale = Vector3(0.78, 0.27, 0.17)
 material_override = SubResource("Display")
 
 [node name="Pivot" type="MeshInstance3D" parent="Console/AutopilotLever"]
@@ -761,14 +766,6 @@ scale = Vector3(0.16, 0.29, 0.16)
 material_override = SubResource("Grip")
 rotation = Vector3(0, 0, 1.5707963)
 
-[node name="Title" type="Label3D" parent="Console/AutopilotLever"]
-position = Vector3(0, -0.27, 0.04)
-text = "AUTOPILOT"
-font_size = 34
-pixel_size = 0.0044
-outline_size = 0
-modulate = Color(1, 0.9, 0.65, 1)
-
 [node name="Click" type="AudioStreamPlayer3D" parent="Console/AutopilotLever"]
 stream = ExtResource("sword_sheathe")
 pitch_scale = 1.42
@@ -776,8 +773,190 @@ volume_db = -10.0
 unit_size = 3.0
 max_distance = 14.0
 
+[node name="AutopilotLabel" type="Label3D" parent="Console"]
+position = Vector3(1.65, 0.9, 0.765)
+text = "AUTOPILOT"
+font_size = 38
+pixel_size = 0.0041
+outline_size = 0
+modulate = Color(1, 0.9, 0.65, 1)
+
+[node name="TaxPot" type="StaticBody3D" parent="Console"]
+position = Vector3(0.55, 1.16, 0.46)
+collision_layer = 2
+collision_mask = 0
+script = ExtResource("tax_pot")
+
+[node name="Collision" type="CollisionShape3D" parent="Console/TaxPot"]
+position = Vector3(0, 0.255, 0)
+shape = SubResource("PotShape")
+
+[node name="Belly" type="MeshInstance3D" parent="Console/TaxPot"]
+position = Vector3(0, 0.115, 0)
+scale = Vector3(1, 1, 1)
+mesh = SubResource("PotBelly")
+material_override = SubResource("Clay")
+
+[node name="Shoulder" type="MeshInstance3D" parent="Console/TaxPot"]
+position = Vector3(0, 0.341, 0)
+scale = Vector3(1, 1, 1)
+mesh = SubResource("PotShoulder")
+material_override = SubResource("Clay")
+
+[node name="Bowl" type="MeshInstance3D" parent="Console/TaxPot"]
+position = Vector3(0, 0.267, 0)
+scale = Vector3(1, 1, 1)
+mesh = SubResource("PotBowl")
+material_override = SubResource("PotInterior")
+
+[node name="Rim" type="MeshInstance3D" parent="Console/TaxPot"]
+position = Vector3(0, 0.451, 0)
+scale = Vector3(1, 1, 1)
+mesh = SubResource("PotRim")
+material_override = SubResource("GlazedRim")
+
+[node name="Band" type="MeshInstance3D" parent="Console/TaxPot"]
+position = Vector3(0, 0.229, 0)
+scale = Vector3(1.115, 0.42, 1.115)
+mesh = SubResource("PotRim")
+material_override = SubResource("GlazedRim")
+
+[node name="Mouth" type="Marker3D" parent="Console/TaxPot"]
+position = Vector3(0, 0.451, 0)
+
+[node name="Count" type="Label3D" parent="Console/TaxPot"]
+position = Vector3(0, -0.26, 0.305)
+text = "Taxes 0"
+font_size = 43
+pixel_size = 0.0041
+outline_size = 0
+modulate = Color(1, 0.77, 0.32, 1)
+
+[node name="CoinPile" type="Node3D" parent="Console/TaxPot"]
+visible = false
+
+[node name="Bed" type="MeshInstance3D" parent="Console/TaxPot/CoinPile"]
+position = Vector3(0, -0.075, 0)
+scale = Vector3(1, 1, 1)
+mesh = SubResource("CoinBed")
+
+[node name="Coins" type="Node3D" parent="Console/TaxPot/CoinPile"]
+
+[node name="Coin1" type="MeshInstance3D" parent="Console/TaxPot/CoinPile/Coins"]
+position = Vector3(0.021, 0.018, 0.012)
+rotation = Vector3(0.12, 0, 0.05)
+scale = Vector3(1, 1, 1)
+mesh = SubResource("Coin")
+
+[node name="Stamp" type="MeshInstance3D" parent="Console/TaxPot/CoinPile/Coins/Coin1"]
+position = Vector3(0, 0.014, 0)
+scale = Vector3(1, 1, 1)
+mesh = SubResource("CoinStamp")
+
+[node name="Coin2" type="MeshInstance3D" parent="Console/TaxPot/CoinPile/Coins"]
+position = Vector3(-0.086, 0.012, 0.062)
+rotation = Vector3(-0.17, 0, 0.06)
+scale = Vector3(1, 1, 1)
+mesh = SubResource("Coin")
+
+[node name="Stamp" type="MeshInstance3D" parent="Console/TaxPot/CoinPile/Coins/Coin2"]
+position = Vector3(0, 0.014, 0)
+scale = Vector3(1, 1, 1)
+mesh = SubResource("CoinStamp")
+
+[node name="Coin3" type="MeshInstance3D" parent="Console/TaxPot/CoinPile/Coins"]
+position = Vector3(0.109, 0.022, -0.06)
+rotation = Vector3(0.2, 0, -0.078)
+scale = Vector3(1, 1, 1)
+mesh = SubResource("Coin")
+
+[node name="Stamp" type="MeshInstance3D" parent="Console/TaxPot/CoinPile/Coins/Coin3"]
+position = Vector3(0, 0.014, 0)
+scale = Vector3(1, 1, 1)
+mesh = SubResource("CoinStamp")
+
+[node name="Coin4" type="MeshInstance3D" parent="Console/TaxPot/CoinPile/Coins"]
+position = Vector3(-0.114, 0.016, -0.075)
+rotation = Vector3(0.27, 0, -0.2)
+scale = Vector3(1, 1, 1)
+mesh = SubResource("Coin")
+
+[node name="Stamp" type="MeshInstance3D" parent="Console/TaxPot/CoinPile/Coins/Coin4"]
+position = Vector3(0, 0.014, 0)
+scale = Vector3(1, 1, 1)
+mesh = SubResource("CoinStamp")
+
+[node name="Coin5" type="MeshInstance3D" parent="Console/TaxPot/CoinPile/Coins"]
+position = Vector3(0.087, 0.012, 0.11)
+rotation = Vector3(-0.15, 0, 0.14)
+scale = Vector3(1, 1, 1)
+mesh = SubResource("Coin")
+
+[node name="Stamp" type="MeshInstance3D" parent="Console/TaxPot/CoinPile/Coins/Coin5"]
+position = Vector3(0, 0.014, 0)
+scale = Vector3(1, 1, 1)
+mesh = SubResource("CoinStamp")
+
+[node name="Coin6" type="MeshInstance3D" parent="Console/TaxPot/CoinPile/Coins"]
+position = Vector3(-0.03, 0.061, -0.077)
+rotation = Vector3(0.09, 0, 0.24)
+scale = Vector3(1, 1, 1)
+mesh = SubResource("Coin")
+
+[node name="Stamp" type="MeshInstance3D" parent="Console/TaxPot/CoinPile/Coins/Coin6"]
+position = Vector3(0, 0.014, 0)
+scale = Vector3(1, 1, 1)
+mesh = SubResource("CoinStamp")
+
+[node name="Coin7" type="MeshInstance3D" parent="Console/TaxPot/CoinPile/Coins"]
+position = Vector3(-0.012, 0.029, 0.158)
+rotation = Vector3(-0.28, 0, 0.11)
+scale = Vector3(1, 1, 1)
+mesh = SubResource("Coin")
+
+[node name="Stamp" type="MeshInstance3D" parent="Console/TaxPot/CoinPile/Coins/Coin7"]
+position = Vector3(0, 0.014, 0)
+scale = Vector3(1, 1, 1)
+mesh = SubResource("CoinStamp")
+
+[node name="Coin8" type="MeshInstance3D" parent="Console/TaxPot/CoinPile/Coins"]
+position = Vector3(0.16, 0.022, 0.055)
+rotation = Vector3(0.24, 0, 0.38)
+scale = Vector3(1, 1, 1)
+mesh = SubResource("Coin")
+
+[node name="Stamp" type="MeshInstance3D" parent="Console/TaxPot/CoinPile/Coins/Coin8"]
+position = Vector3(0, 0.014, 0)
+scale = Vector3(1, 1, 1)
+mesh = SubResource("CoinStamp")
+
+[node name="CoinJingle" type="AudioStreamPlayer3D" parent="Console/TaxPot"]
+position = Vector3(0, 0.4, 0)
+stream = ExtResource("coin_jingle")
+volume_db = -6.5
+unit_size = 3.0
+max_distance = 14.0
+
+[node name="CoinPop" type="CPUParticles3D" parent="Console/TaxPot"]
+position = Vector3(0, 0.48, 0)
+emitting = false
+amount = 12
+lifetime = 0.64
+one_shot = true
+explosiveness = 1.0
+direction = Vector3(0, 1, 0.2)
+spread = 45.0
+gravity = Vector3(0, -5.7, 0)
+initial_velocity_min = 1.3
+initial_velocity_max = 2.6
+angular_velocity_min = -500.0
+angular_velocity_max = 500.0
+scale_amount_min = 0.48
+scale_amount_max = 0.78
+mesh = SubResource("Coin")
+
 [node name="StockBoard" type="StaticBody3D" parent="Console"]
-position = Vector3(0.22, 1.87, -0.19)
+position = Vector3(0.06, 1.8, -0.24)
 collision_layer = 2
 collision_mask = 0
 script = ExtResource("stock_board")
@@ -789,45 +968,80 @@ shape = SubResource("BoardShape")
 [node name="Frame" type="MeshInstance3D" parent="Console/StockBoard"]
 position = Vector3(0, 0, 0)
 mesh = SubResource("Cube")
-scale = Vector3(3.46, 0.92, 0.17)
+scale = Vector3(3.62, 0.92, 0.17)
 material_override = SubResource("Timber")
 
 [node name="Panel" type="MeshInstance3D" parent="Console/StockBoard"]
 position = Vector3(0, 0, 0.089)
 mesh = SubResource("Cube")
-scale = Vector3(3.3, 0.77, 0.045)
+scale = Vector3(3.45, 0.77, 0.045)
 material_override = SubResource("Display")
 
 [node name="LeftSupport" type="MeshInstance3D" parent="Console/StockBoard"]
-position = Vector3(-1.53, -0.59, -0.045)
+position = Vector3(-1.53, -0.55, -0.045)
 mesh = SubResource("Cube")
-scale = Vector3(0.14, 0.56, 0.19)
+scale = Vector3(0.14, 0.28, 0.19)
 material_override = SubResource("Timber")
 
 [node name="RightSupport" type="MeshInstance3D" parent="Console/StockBoard"]
-position = Vector3(1.53, -0.59, -0.045)
+position = Vector3(1.53, -0.55, -0.045)
 mesh = SubResource("Cube")
-scale = Vector3(0.14, 0.56, 0.19)
+scale = Vector3(0.14, 0.28, 0.19)
 material_override = SubResource("Timber")
 
 [node name="Totals" type="Label3D" parent="Console/StockBoard"]
-position = Vector3(-0.29, 0.196, 0.12)
+position = Vector3(-0.37, 0.221, 0.12)
 text = ""
-font_size = 52
-pixel_size = 0.0042
+font_size = 40
+pixel_size = 0.0034
+line_spacing = -2.0
 outline_size = 0
 modulate = Color(1, 0.9, 0.65, 1)
 
-[node name="Locked" type="Label3D" parent="Console/StockBoard"]
-position = Vector3(-0.29, -0.043, 0.12)
-text = ""
-font_size = 38
-pixel_size = 0.0039
+[node name="IronReadout" type="MeshInstance3D" parent="Console/StockBoard"]
+position = Vector3(-1.11, -0.043, 0.114)
+scale = Vector3(0.7, 0.2, 0.014)
+mesh = SubResource("Cube")
+material_override = SubResource("Iron")
+
+[node name="Iron" type="Label3D" parent="Console/StockBoard"]
+position = Vector3(-1.11, -0.043, 0.123)
+text = "Iron 0"
+font_size = 40
+pixel_size = 0.0038
+outline_size = 0
+modulate = Color(0.68, 0.71, 0.69, 1)
+
+[node name="GoldReadout" type="MeshInstance3D" parent="Console/StockBoard"]
+position = Vector3(-0.37, -0.043, 0.114)
+scale = Vector3(0.7, 0.2, 0.014)
+mesh = SubResource("Cube")
+material_override = SubResource("Iron")
+
+[node name="Gold" type="Label3D" parent="Console/StockBoard"]
+position = Vector3(-0.37, -0.043, 0.123)
+text = "Gold 0"
+font_size = 40
+pixel_size = 0.0038
+outline_size = 0
+modulate = Color(0.68, 0.71, 0.69, 1)
+
+[node name="FoodReadout" type="MeshInstance3D" parent="Console/StockBoard"]
+position = Vector3(0.37, -0.043, 0.114)
+scale = Vector3(0.7, 0.2, 0.014)
+mesh = SubResource("Cube")
+material_override = SubResource("Iron")
+
+[node name="Food" type="Label3D" parent="Console/StockBoard"]
+position = Vector3(0.37, -0.043, 0.123)
+text = "Food 0"
+font_size = 40
+pixel_size = 0.0038
 outline_size = 0
 modulate = Color(0.68, 0.71, 0.69, 1)
 
 [node name="Autopilot" type="Label3D" parent="Console/StockBoard"]
-position = Vector3(-0.29, -0.245, 0.12)
+position = Vector3(-0.37, -0.245, 0.12)
 text = ""
 font_size = 34
 pixel_size = 0.0037

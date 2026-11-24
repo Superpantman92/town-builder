@@ -9,6 +9,7 @@ var chute: DepositChute
 var button: SpawnWorkerButton
 var lever: AutopilotLever
 var board: StockBoard
+var pot: TaxPot
 
 
 func before_each() -> void:
@@ -20,6 +21,7 @@ func before_each() -> void:
 	button = town.hall.get_node("Console/SpawnButton") as SpawnWorkerButton
 	lever = town.hall.get_node("Console/AutopilotLever") as AutopilotLever
 	board = town.hall.get_node("Console/StockBoard") as StockBoard
+	pot = town.hall.get_node("Console/TaxPot") as TaxPot
 	player.set_physics_process(false)
 	town.set_physics_process(false)
 
@@ -34,8 +36,12 @@ func test_chute_moves_a_pile_log_to_spendable_wood_through_player_interaction() 
 	assert_eq(town.sim.hub_wood, 0)
 
 	town.sim.add_pile_wood(1)
-	var pile: DropOff = town.get_node("DropOff") as DropOff
-	pile.interact(player)
+	var pile: Lumberhouse = town.get_node("Lumberhouse") as Lumberhouse
+	player.global_position = pile.delivery_position()
+	player.interactor.update_target(player, null)
+	assert_eq(player.interactor.current_target, pile)
+	assert_eq(player.current_prompt_text(), "[E] Take log")
+	player.try_interact()
 	assert_eq(town.sim.pile_wood, 0)
 	assert_eq(town.sim.hub_wood, 0)
 	player.global_position = chute.global_position + Vector3(0.0, -1.23, 0.8)
@@ -49,7 +55,7 @@ func test_chute_moves_a_pile_log_to_spendable_wood_through_player_interaction() 
 	assert_eq(town.sim.pile_wood, 0)
 	assert_eq(pile.stack.get_child_count(), 0)
 	assert_eq((main.get_node("Hud/WoodCounter") as Label).text, "Wood: 1")
-	assert_eq((board.get_node("Totals") as Label3D).text, "Wood 1    Workers 1/4")
+	assert_eq((board.get_node("Totals") as Label3D).text, "Wood 1    Workers 1/4\nLumberhouse: 0/40")
 	assert_true((chute.get_node("DepositDust") as CPUParticles3D).emitting)
 	assert_true((chute.get_node("Thunk") as AudioStreamPlayer3D).playing)
 
@@ -59,7 +65,7 @@ func test_console_controls_are_available_to_the_camera_centre_ray() -> void:
 	add_child_autofree(camera)
 	camera.make_current()
 	await wait_physics_frames(2)
-	for control: Node3D in [chute, button, lever, board]:
+	for control: Node3D in [chute, button, lever, pot, board]:
 		assert_true(control.is_in_group(Interactable.GROUP))
 		assert_true(Interactable.supports(control))
 		var target: Vector3 = Interactable.position_of(control)
@@ -68,7 +74,13 @@ func test_console_controls_are_available_to_the_camera_centre_ray() -> void:
 		if control == board:
 			assert_lt(player.global_position.distance_to(Interactable.position_of(button)),
 				player.global_position.distance_to(target))
-		camera.look_at_from_position(target + Vector3(0.0, 0.0, 3.0), target)
+		camera.look_at_from_position(target + Vector3(0.0, 0.65, 3.0), target)
+		var ray: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(
+			camera.global_position, target - camera.global_transform.basis.z * 0.25
+		)
+		ray.exclude = [player.get_rid()]
+		var hit: Dictionary = camera.get_world_3d().direct_space_state.intersect_ray(ray)
+		assert_same(hit.get("collider"), control, "%s is directly targetable" % control.name)
 		if control == chute:
 			player.pick_up_log()
 		player.interactor.update_target(player, camera)
@@ -78,7 +90,63 @@ func test_console_controls_are_available_to_the_camera_centre_ray() -> void:
 	assert_false(main.has_node("Hud/Crosshair"))
 	player.try_interact()
 	assert_eq((board.get_node("Totals") as Label3D).modulate, Color.WHITE)
-	assert_eq((board.get_node("Locked") as Label3D).text, "Iron 0   Gold 0   Food 0  ·  Locked")
+	assert_eq((board.get_node("Iron") as Label3D).text, "Iron 0")
+	assert_eq((board.get_node("Gold") as Label3D).text, "Gold 0")
+	assert_eq((board.get_node("Food") as Label3D).text, "Food 0")
+
+
+func test_tax_pot_fills_and_collects_through_player_interaction() -> void:
+	var pile: Node3D = pot.get_node("CoinPile") as Node3D
+	var gold: Label3D = board.get_node("Gold") as Label3D
+	var iron: Label3D = board.get_node("Iron") as Label3D
+	var food: Label3D = board.get_node("Food") as Label3D
+	var jingle: AudioStreamPlayer3D = pot.get_node("CoinJingle") as AudioStreamPlayer3D
+	var pop: CPUParticles3D = pot.get_node("CoinPop") as CPUParticles3D
+	assert_eq(pot.collision_mask, 0)
+	assert_eq(pot.collision_layer & player.collision_mask, 0)
+	var worker: PeasantWorker = town.get_node("Lumberjack") as PeasantWorker
+	assert_eq(pot.collision_layer & worker.collision_mask, 0)
+
+	player.interactor.current_target = pot
+	assert_eq(player.current_prompt_text(), "Tax pot is empty")
+	player.try_interact()
+	assert_false(pile.visible)
+	assert_false(jingle.playing)
+	assert_false(pop.emitting)
+	assert_eq(gold.modulate, iron.modulate)
+
+	town.sim.advance(20.0)
+	assert_true(pile.visible)
+	var first_coin_height: float = pile.position.y
+	town.sim.advance(20.0 * 49)
+	assert_eq(town.sim.tax_pot, 50)
+	assert_gt(pile.position.y, first_coin_height)
+	assert_eq((pot.get_node("Count") as Label3D).text, "Taxes 50")
+	assert_eq(gold.text, "Gold 0")
+	assert_eq(player.current_prompt_text(), "[E] Collect taxes")
+
+	player.try_interact()
+	assert_false(pile.visible)
+	assert_true(jingle.playing)
+	assert_true(pop.emitting)
+	assert_eq(town.sim.hub_gold, 50)
+	assert_eq((pot.get_node("Count") as Label3D).text, "Taxes 0")
+	assert_eq(gold.text, "Gold 50")
+	assert_ne(gold.modulate, iron.modulate)
+	assert_eq(iron.modulate, food.modulate)
+
+
+func test_worker_detour_routes_around_bench_while_the_front_approach_stays_clear() -> void:
+	var delivery: Vector3 = town.hall.delivery_position()
+	assert_true(town.hall.worker_detour(town.hall.worker_spawn.global_position, delivery).is_empty())
+	var local_delivery: Vector3 = town.hall.to_local(delivery)
+	var behind: Vector3 = town.hall.to_global(Vector3(local_delivery.x, 0.0, -1.0))
+	var route: Array[Vector3] = town.hall.worker_detour(behind, delivery)
+	assert_eq(route.size(), 2)
+	var bench: CollisionShape3D = town.hall.get_node("Console/Collision") as CollisionShape3D
+	var bench_left: float = bench.global_position.x - (bench.shape as BoxShape3D).size.x / 2.0
+	for waypoint: Vector3 in route:
+		assert_lt(waypoint.x, bench_left)
 
 
 func test_spawn_button_charges_only_success_and_binds_each_paid_worker() -> void:
@@ -114,7 +182,7 @@ func test_spawn_button_charges_only_success_and_binds_each_paid_worker() -> void
 		assert_eq(town.sim.hub_wood, cost * (5 - slot))
 		assert_true((button.get_node("PressSound") as AudioStreamPlayer3D).playing)
 		assert_eq((board.get_node("Totals") as Label3D).text,
-			"Wood %d    Workers %d/4" % [town.sim.hub_wood, slot])
+			"Wood %d    Workers %d/4\nLumberhouse: 10/40" % [town.sim.hub_wood, slot])
 	assert_false(town.sim.can_haul(lumberjack.agent))
 	assert_true(player.is_sword_drawn)
 	var cap: MeshInstance3D = button.get_node("Cap") as MeshInstance3D
@@ -135,9 +203,9 @@ func test_spawn_button_charges_only_success_and_binds_each_paid_worker() -> void
 
 func test_autopilot_lever_updates_the_live_destination_and_tracks_external_changes() -> void:
 	var worker: WorkerAgent = town.sim.workers[0]
-	var pile: DropOff = town.get_node("DropOff") as DropOff
+	var pile: Lumberhouse = town.get_node("Lumberhouse") as Lumberhouse
 	assert_false(town.sim.autopilot)
-	assert_eq(town.sim.carrier_destination(worker), pile.global_position)
+	assert_eq(town.sim.carrier_destination(worker), pile.delivery_position())
 	assert_eq(lever.prompt_text(player), "[E] Autopilot on")
 
 	player.interactor.current_target = lever
@@ -150,7 +218,7 @@ func test_autopilot_lever_updates_the_live_destination_and_tracks_external_chang
 	assert_almost_eq((lever.get_node("Handle") as Node3D).rotation_degrees.z, 35.0, 0.1)
 
 	town.sim.set_autopilot(false)
-	assert_eq(town.sim.carrier_destination(worker), pile.global_position)
+	assert_eq(town.sim.carrier_destination(worker), pile.delivery_position())
 	assert_eq((board.get_node("Autopilot") as Label3D).text, "Autopilot OFF")
 	await wait_seconds(0.25)
 	assert_almost_eq((lever.get_node("Handle") as Node3D).rotation_degrees.z, -35.0, 0.1)
@@ -178,14 +246,14 @@ func test_spawned_carriers_deliver_from_both_zones_in_the_live_scene() -> void:
 	assert_eq(town.sim.hub_wood, 0)
 
 	lever.interact(player)
-	var pile_before: int = town.sim.pile_wood
 	var inside_before: int = inside_deliveries.size()
 	var outside_before: int = outside_deliveries.size()
 	await wait_until(func() -> bool:
 		return inside_deliveries.size() > inside_before and outside_deliveries.size() > outside_before, 95.0)
 	assert_gt(inside_deliveries.size(), inside_before, "The inside carrier reached the chute")
 	assert_gt(outside_deliveries.size(), outside_before, "The outside carrier reached the chute")
-	assert_eq(town.sim.pile_wood, pile_before)
+	await wait_until(func() -> bool: return town.sim.pile_wood == 0, 95.0)
+	assert_eq(town.sim.pile_wood, 0, "Autopilot drains the lumberhouse")
 	assert_gte(town.sim.hub_wood, 2)
 
 

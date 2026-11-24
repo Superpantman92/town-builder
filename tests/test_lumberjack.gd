@@ -41,7 +41,7 @@ func test_main_has_one_lumberjack_trees_and_a_drop_off_inside_the_walls() -> voi
 	var inside_count: int = 0
 	var outside_count: int = 0
 	var trees: Array[HarvestableTree] = []
-	var drop_off: DropOff = town.get_node("DropOff") as DropOff
+	var drop_off: Lumberhouse = town.get_node("Lumberhouse") as Lumberhouse
 	var scatter: ScatteredProps = main.get_node("ScatteredProps") as ScatteredProps
 	for child: Node in town.get_children():
 		if child is HarvestableTree:
@@ -73,7 +73,7 @@ func test_main_has_one_lumberjack_trees_and_a_drop_off_inside_the_walls() -> voi
 	assert_gt(outside_count, 0, "At least one harvestable tree grows outside")
 	assert_eq(town.sim.standing_tree_count(), inside_count + outside_count)
 	assert_true(walls.is_inside_perimeter(drop_off.global_position), "The drop-off is inside the walls")
-	assert_eq(town.sim.drop_off_position, drop_off.global_position)
+	assert_eq(town.sim.drop_off_position, drop_off.delivery_position())
 	for index: int in trees.size():
 		for other: int in range(index + 1, trees.size()):
 			assert_gt(trees[index].global_position.distance_to(trees[other].global_position),
@@ -220,20 +220,49 @@ func test_planned_routes_avoid_the_palisade_and_hall() -> void:
 	assert_eq(hit.get_collider(), walls, "A direct route to the west tree hits the wall")
 
 
-func test_drop_off_stack_tracks_stock_up_to_four_layers() -> void:
-	var drop_off: DropOff = town.get_node("DropOff") as DropOff
-	assert_eq(drop_off.stack.get_child_count(), 0, "The pad starts empty")
-	for total: int in range(1, DropOff.MAX_VISIBLE_LOGS + 2):
-		town.sim.add_pile_wood(1)
-		assert_eq(drop_off.stack.get_child_count(), mini(total, DropOff.MAX_VISIBLE_LOGS))
-	assert_gt((drop_off.stack.get_child(3) as Node3D).position.y,
-		(drop_off.stack.get_child(0) as Node3D).position.y, "The stack builds upward")
+func test_lumberhouse_racks_fill_through_capacity_and_show_full() -> void:
+	var lumberhouse: Lumberhouse = town.get_node("Lumberhouse") as Lumberhouse
+	assert_eq(lumberhouse.capacity, 40)
+	assert_eq(lumberhouse.stack.get_child_count(), 0)
+	assert_false(lumberhouse.full_sign.visible)
+	for total: int in range(1, lumberhouse.capacity + 1):
+		assert_eq(town.sim.add_pile_wood(1), 1)
+		assert_eq(lumberhouse.stack.get_child_count(), total)
+		assert_eq(lumberhouse.full_sign.visible, total == lumberhouse.capacity)
+	assert_gt((lumberhouse.stack.get_child(10) as Node3D).position.y,
+		(lumberhouse.stack.get_child(0) as Node3D).position.y, "The stack builds upward")
+	assert_eq(town.sim.add_pile_wood(1), 0)
+	assert_eq(town.sim.try_take_pile_wood(1), 1)
+	assert_eq(lumberhouse.stack.get_child_count(), 39)
+	assert_false(lumberhouse.full_sign.visible)
+
+
+func test_worker_routes_around_the_solid_lumberhouse_from_behind() -> void:
+	await wait_physics_frames(2)
+	var worker: PeasantWorker = workers()[0]
+	var lumberhouse: Lumberhouse = town.get_node("Lumberhouse") as Lumberhouse
+	var start: Vector3 = lumberhouse.global_position + Vector3(0.0, 0.1, -1.46)
+	var finish: Vector3 = lumberhouse.delivery_position() + Vector3.UP * 0.1
+	var hit: KinematicCollision3D = KinematicCollision3D.new()
+	assert_true(worker.test_move(Transform3D(Basis.IDENTITY, start), finish - start, hit))
+	assert_eq(hit.get_collider(), lumberhouse)
+
+	var route: Array[Vector3] = town.sim.plan_route(start, finish)
+	assert_gt(route.size(), 1)
+	assert_eq(route.back(), finish)
+	for waypoint: Vector3 in route:
+		assert_true(walls.is_inside_perimeter(waypoint))
+		var point: Vector3 = Vector3(waypoint.x, start.y, waypoint.z)
+		var blocked: bool = worker.test_move(Transform3D(Basis.IDENTITY, start), point - start, hit)
+		assert_false(blocked, "Route leg %s -> %s is clear (hit %s)" % [
+			start, point, hit.get_collider() if blocked else null])
+		start = point
 
 
 func test_lumberjack_keeps_harvesting_after_regrowth_without_leaving_the_yard() -> void:
 	Engine.time_scale = 8.0
 	var worker: PeasantWorker = workers()[0]
-	var drop_off: DropOff = town.get_node("DropOff") as DropOff
+	var drop_off: Lumberhouse = town.get_node("Lumberhouse") as Lumberhouse
 	var harvests: Dictionary[TreeRecord, int] = {}
 	var deposits: Array[int] = []
 	var saw_outside: Array[bool] = [false]
@@ -255,6 +284,6 @@ func test_lumberjack_keeps_harvesting_after_regrowth_without_leaving_the_yard() 
 	assert_has(harvests.values(), 2, "A tree was felled again after regrowth")
 	assert_false(saw_outside[0], "The lumberjack stayed inside for the whole run")
 	assert_eq(deposits.size(), town.sim.pile_wood, "Each trip deposited one log")
-	assert_eq(drop_off.stack.get_child_count(), mini(town.sim.pile_wood, DropOff.MAX_VISIBLE_LOGS))
+	assert_eq(drop_off.stack.get_child_count(), town.sim.pile_wood)
 	assert_eq(town.sim.hub_wood, 0)
 	assert_eq((main.get_node("Hud/WoodCounter") as Label).text, "Wood: 0")

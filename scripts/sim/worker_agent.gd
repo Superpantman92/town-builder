@@ -13,6 +13,7 @@ signal deposited(amount: int)
 ## Lumberjack loop. Tasks are data so later jobs can reuse the same agent.
 enum Task {
 	IDLE, WALK_TO_TREE, CHOP, FALL, BUCK, PICK_UP_LOGS, WALK_TO_DROP_OFF, DEPOSIT, RETURN_FOR_LOGS,
+	FETCH_STAGED_LOG,
 }
 
 const DEFAULT_CHOP_SECONDS: float = 5.5
@@ -46,7 +47,7 @@ func _init(agent_id: int = 0, start_position: Vector3 = Vector3.ZERO) -> void:
 
 
 func is_walking() -> bool:
-	return task in [Task.WALK_TO_TREE, Task.WALK_TO_DROP_OFF, Task.RETURN_FOR_LOGS]
+	return task in [Task.WALK_TO_TREE, Task.WALK_TO_DROP_OFF, Task.RETURN_FOR_LOGS, Task.FETCH_STAGED_LOG]
 
 
 ## The point the body should steer toward, or the current position when standing still.
