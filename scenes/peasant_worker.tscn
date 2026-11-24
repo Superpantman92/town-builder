@@ -1,0 +1,127 @@
+[gd_scene load_steps=17 format=3]
+
+[ext_resource type="Script" path="res://scripts/peasant_worker.gd" id="1_worker"]
+
+[sub_resource type="CapsuleShape3D" id="Shape_body"]
+radius = 0.3
+height = 1.5
+
+[sub_resource type="StandardMaterial3D" id="Material_tunic"]
+albedo_color = Color(0.45, 0.55, 0.24, 1)
+roughness = 0.8
+
+[sub_resource type="StandardMaterial3D" id="Material_skin"]
+albedo_color = Color(0.93, 0.74, 0.58, 1)
+
+[sub_resource type="StandardMaterial3D" id="Material_straw"]
+albedo_color = Color(0.88, 0.76, 0.4, 1)
+
+[sub_resource type="StandardMaterial3D" id="Material_wood"]
+albedo_color = Color(0.5, 0.32, 0.16, 1)
+
+[sub_resource type="StandardMaterial3D" id="Material_metal"]
+albedo_color = Color(0.62, 0.64, 0.68, 1)
+metallic = 0.4
+roughness = 0.4
+
+[sub_resource type="CapsuleMesh" id="Mesh_body"]
+material = SubResource("Material_tunic")
+radius = 0.3
+height = 1.1
+
+[sub_resource type="SphereMesh" id="Mesh_head"]
+material = SubResource("Material_skin")
+radius = 0.24
+height = 0.46
+radial_segments = 10
+rings = 6
+
+[sub_resource type="SphereMesh" id="Mesh_nose"]
+material = SubResource("Material_skin")
+radius = 0.07
+height = 0.12
+radial_segments = 6
+rings = 3
+
+[sub_resource type="CylinderMesh" id="Mesh_brim"]
+material = SubResource("Material_straw")
+top_radius = 0.38
+bottom_radius = 0.38
+height = 0.04
+radial_segments = 10
+
+[sub_resource type="CylinderMesh" id="Mesh_hat_top"]
+material = SubResource("Material_straw")
+top_radius = 0.14
+bottom_radius = 0.2
+height = 0.16
+radial_segments = 10
+
+[sub_resource type="BoxMesh" id="Mesh_arm"]
+material = SubResource("Material_tunic")
+size = Vector3(0.12, 0.5, 0.12)
+
+[sub_resource type="BoxMesh" id="Mesh_handle"]
+material = SubResource("Material_wood")
+size = Vector3(0.05, 0.05, 0.6)
+
+[sub_resource type="BoxMesh" id="Mesh_axe_head"]
+material = SubResource("Material_metal")
+size = Vector3(0.04, 0.22, 0.14)
+
+[sub_resource type="CylinderMesh" id="Mesh_log"]
+material = SubResource("Material_wood")
+top_radius = 0.1
+bottom_radius = 0.11
+height = 0.8
+radial_segments = 6
+
+[node name="PeasantWorker" type="CharacterBody3D"]
+script = ExtResource("1_worker")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+position = Vector3(0, 0.75, 0)
+shape = SubResource("Shape_body")
+
+[node name="Visual" type="Node3D" parent="."]
+
+[node name="Body" type="MeshInstance3D" parent="Visual"]
+position = Vector3(0, 0.6, 0)
+mesh = SubResource("Mesh_body")
+
+[node name="Head" type="MeshInstance3D" parent="Visual"]
+position = Vector3(0, 1.36, 0)
+mesh = SubResource("Mesh_head")
+
+[node name="Nose" type="MeshInstance3D" parent="Visual"]
+position = Vector3(0, 1.34, 0.23)
+mesh = SubResource("Mesh_nose")
+
+[node name="HatBrim" type="MeshInstance3D" parent="Visual"]
+position = Vector3(0, 1.52, 0)
+mesh = SubResource("Mesh_brim")
+
+[node name="HatTop" type="MeshInstance3D" parent="Visual"]
+position = Vector3(0, 1.62, 0)
+mesh = SubResource("Mesh_hat_top")
+
+[node name="AxeArm" type="Node3D" parent="Visual"]
+position = Vector3(0.33, 0.98, 0.02)
+
+[node name="Arm" type="MeshInstance3D" parent="Visual/AxeArm"]
+position = Vector3(0, -0.22, 0)
+mesh = SubResource("Mesh_arm")
+
+[node name="Handle" type="MeshInstance3D" parent="Visual/AxeArm"]
+position = Vector3(0, -0.46, 0.22)
+mesh = SubResource("Mesh_handle")
+
+[node name="AxeHead" type="MeshInstance3D" parent="Visual/AxeArm"]
+position = Vector3(0, -0.5, 0.47)
+mesh = SubResource("Mesh_axe_head")
+
+[node name="CarriedLog" type="MeshInstance3D" parent="Visual"]
+visible = false
+position = Vector3(0, 1.12, -0.24)
+rotation = Vector3(0, 0, 1.5707964)
+mesh = SubResource("Mesh_log")
