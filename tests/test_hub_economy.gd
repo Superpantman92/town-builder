@@ -75,13 +75,148 @@ func test_hub_deposit_and_pile_withdrawals_use_separate_totals() -> void:
 	assert_signal_emitted_with_parameters(hub, "pile_wood_changed", [2], 1)
 	assert_signal_emitted_with_parameters(hub, "pile_wood_changed", [0], 2)
 	assert_signal_emit_count(hub, "pile_wood_changed", 3)
-	assert_signal_emit_count(hub, "board_changed", 1)
+	assert_signal_emit_count(hub, "board_changed", 4)
 
 	hub.set_autopilot(true)
 	assert_eq(hub.apply_carrier_deposit(3), 3)
 	assert_eq(hub.hub_wood, 10)
 	assert_eq(hub.pile_wood, 0)
+	assert_signal_emit_count(hub, "board_changed", 6)
+
+
+func test_lumberhouse_clamps_puts_and_reports_capacity_and_full_state_on_the_board() -> void:
+	assert_eq(hub.pile_capacity, 40)
+	watch_signals(hub)
+	assert_eq(hub.try_take_pile_wood(1), 0)
+	assert_eq(hub.add_pile_wood(0), 0)
+	assert_eq(hub.add_pile_wood(100), 40)
+	assert_eq(hub.apply_carrier_deposit(2), 0)
+	assert_eq(hub.hub_wood, 0)
+	var full: HubStockSnapshot = get_signal_parameters(hub, "board_changed", 0)[0]
+	assert_eq(full.pile_wood, 40)
+	assert_eq(full.pile_capacity, 40)
+	assert_true(full.pile_full)
+
+	hub.pile_capacity = 41
+	var expanded: HubStockSnapshot = get_signal_parameters(hub, "board_changed", 1)[0]
+	assert_eq(expanded.pile_wood, 40)
+	assert_eq(expanded.pile_capacity, 41)
+	assert_false(expanded.pile_full)
+	assert_eq(hub.try_take_pile_wood(1), 1)
+	assert_eq(hub.board_snapshot().pile_wood, 39)
 	assert_signal_emit_count(hub, "board_changed", 3)
+
+
+func test_loaded_carrier_waits_at_full_lumberhouse_and_keeps_any_overflow() -> void:
+	_register_starting_worker()
+	hub.deposit_at_hub(10)
+	var carrier: WorkerAgent = _spawn_worker(INSIDE_SITE)
+	carrier.carry_bundle_size = 2
+	var tree: TreeRecord = _prepare_ground_logs(INSIDE_SITE)
+	hub.pile_capacity = 2
+	hub.add_pile_wood(1)
+	hub.advance(0.0)
+	_walk_to_end(carrier)
+	hub.advance(carrier.pickup_seconds)
+	assert_eq(carrier.carried_wood, 2)
+	_walk_to_end(carrier)
+	watch_signals(carrier)
+	hub.advance(carrier.deposit_seconds)
+	assert_eq(hub.pile_wood, 2)
+	assert_eq(carrier.carried_wood, 1)
+	assert_eq(carrier.position, PILE)
+	assert_false(carrier.is_walking())
+	assert_eq(tree.claimed_by, TreeRecord.UNCLAIMED)
+	assert_signal_emitted_with_parameters(carrier, "deposited", [1])
+	hub.advance(carrier.deposit_seconds)
+	assert_eq(carrier.carried_wood, 1)
+	assert_eq(hub.hub_wood, 0)
+	assert_signal_emit_count(carrier, "deposited", 1)
+
+	assert_eq(hub.try_take_pile_wood(1), 1)
+	hub.advance(carrier.deposit_seconds)
+	assert_eq(hub.pile_wood, 2)
+	assert_eq(carrier.carried_wood, 0)
+	assert_eq(carrier.task, WorkerAgent.Task.IDLE)
+	assert_eq(tree.ground_logs, 1)
+
+
+func test_autopilot_carrier_fetches_staged_logs_at_the_rack_one_per_trip() -> void:
+	_register_starting_worker()
+	hub.deposit_at_hub(10)
+	var carrier: WorkerAgent = _spawn_worker(CHUTE)
+	carrier.carry_bundle_size = 2
+	hub.add_pile_wood(2)
+	hub.advance(0.0)
+	assert_eq(carrier.task, WorkerAgent.Task.IDLE)
+	hub.set_autopilot(true)
+	for remaining: int in [1, 0]:
+		hub.advance(0.0)
+		assert_eq(carrier.remaining_route(), [PILE] as Array[Vector3])
+		assert_eq(carrier.carried_wood, 0)
+		assert_eq(hub.pile_wood, remaining + 1, "Stock stays on the rack until the carrier arrives")
+		_walk_to_end(carrier)
+		assert_eq(hub.pile_wood, remaining)
+		assert_eq(carrier.carried_wood, 1)
+		assert_eq(hub.hub_wood, 1 - remaining, "A loaded carrier has yet to deposit")
+		assert_eq(carrier.current_waypoint(), CHUTE)
+		_walk_to_end(carrier)
+		hub.advance(carrier.deposit_seconds)
+		assert_eq(hub.hub_wood, 2 - remaining)
+	hub.advance(0.0)
+	assert_eq(carrier.task, WorkerAgent.Task.IDLE)
+
+
+func test_full_lumberhouse_lets_solo_chopper_finish_tree_and_resumes_after_a_take() -> void:
+	var chopper: WorkerAgent = _register_starting_worker()
+	var first: TreeRecord = hub.add_tree(INSIDE_SITE)
+	var second: TreeRecord = hub.add_tree(INSIDE_SITE + Vector3.RIGHT * 3.0)
+	hub.add_tree(INSIDE_SITE + Vector3.RIGHT * 6.0)
+	hub.advance(0.0)
+	assert_same(chopper.target_tree, first)
+	_walk_to_end(chopper)
+	assert_eq(chopper.task, WorkerAgent.Task.CHOP)
+	hub.add_pile_wood(hub.pile_capacity)
+	_finish_bucking(chopper)
+	assert_eq(first.ground_logs, first.wood_yield)
+	assert_eq(first.claimed_by, TreeRecord.UNCLAIMED)
+	hub.advance(0.0)
+	assert_eq(chopper.task, WorkerAgent.Task.IDLE)
+	assert_eq(second.claimed_by, TreeRecord.UNCLAIMED)
+	assert_eq(chopper.carried_wood, 0)
+
+	hub.try_take_pile_wood(1)
+	hub.advance(0.0)
+	assert_same(chopper.target_tree, first, "The solo chopper resumes hauling its bucked logs")
+	_walk_to_end(chopper)
+	hub.advance(chopper.pickup_seconds)
+	_walk_to_end(chopper)
+	hub.advance(chopper.deposit_seconds)
+	assert_true(hub.pile_full)
+	assert_eq(chopper.task, WorkerAgent.Task.IDLE)
+
+	first.take_logs(first.ground_logs)
+	hub.try_take_pile_wood(1)
+	hub.advance(0.0)
+	assert_same(chopper.target_tree, second, "An open slot lets the chopper claim another tree")
+
+
+func test_solo_chopper_drains_full_lumberhouse_when_autopilot_turns_on() -> void:
+	var chopper: WorkerAgent = _register_starting_worker()
+	var tree: TreeRecord = hub.add_tree(INSIDE_SITE)
+	hub.pile_capacity = 1
+	hub.add_pile_wood(1)
+	hub.set_autopilot(true)
+	hub.advance(0.0)
+	assert_eq(chopper.task, WorkerAgent.Task.FETCH_STAGED_LOG)
+	assert_eq(tree.claimed_by, TreeRecord.UNCLAIMED)
+	_walk_to_end(chopper)
+	assert_false(hub.pile_full)
+	_walk_to_end(chopper)
+	hub.advance(chopper.deposit_seconds)
+	assert_eq(hub.hub_wood, 1)
+	hub.advance(0.0)
+	assert_same(chopper.target_tree, tree)
 
 
 func test_free_registration_assigns_existing_first_worker_in_place() -> void:
@@ -132,7 +267,7 @@ func test_paid_spawns_assign_all_four_slots_and_enforce_the_cap() -> void:
 
 func test_spawn_fails_on_short_hub_stock_even_with_a_full_pile() -> void:
 	hub.deposit_at_hub(9)
-	hub.add_pile_wood(20)
+	hub.add_pile_wood(hub.pile_capacity)
 	hub.stock.add_wood(20)
 	watch_signals(hub)
 	var result: HubEconomy.SpawnResult = hub.try_spawn_worker(PILE)
@@ -140,7 +275,7 @@ func test_spawn_fails_on_short_hub_stock_even_with_a_full_pile() -> void:
 	assert_null(result.worker)
 	assert_eq(hub.workers.size(), 0)
 	assert_eq(hub.hub_wood, 9)
-	assert_eq(hub.pile_wood, 20)
+	assert_eq(hub.pile_wood, hub.pile_capacity)
 	assert_eq(hub.stock.wood, 20)
 	assert_signal_emit_count(hub, "board_changed", 0)
 

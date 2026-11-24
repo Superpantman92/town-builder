@@ -44,7 +44,9 @@ func interact(_actor: Node) -> void:
 
 
 func _show_snapshot(snapshot: HubStockSnapshot) -> void:
-	_totals.text = "Wood %d    Workers %s" % [snapshot.wood, snapshot.worker_display]
+	_totals.text = "Wood %d    Workers %s\nLumberhouse: %d/%d" % [
+		snapshot.wood, snapshot.worker_display, snapshot.pile_wood, snapshot.pile_capacity,
+	]
 	_iron.text = "Iron %d" % snapshot.iron.value
 	_gold.text = "Gold %d" % snapshot.gold.value
 	_gold.modulate = GOLD_COLOR if snapshot.gold.unlocked else LOCKED_COLOR

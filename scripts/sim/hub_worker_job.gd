@@ -43,22 +43,39 @@ func claim_nearest_tree(sim: TownSim, worker: WorkerAgent) -> TreeRecord:
 
 func advance(sim: HubEconomy, worker: WorkerAgent, delta: float) -> void:
 	var can_haul: bool = sim.can_haul(worker)
+	var storage_blocks_hauling: bool = sim.pile_full and not sim.autopilot
 	match worker.task:
 		WorkerAgent.Task.IDLE:
+			if can_haul and sim.autopilot and sim.pile_wood > 0:
+				worker._start_route(sim, sim.pile_position, sim.drop_off_reach)
+				worker._set_task(WorkerAgent.Task.FETCH_STAGED_LOG)
+				return
+			if can_haul and not storage_blocks_hauling and _find_ground_logs(sim, worker):
+				return
 			if role == Role.CARRIER:
-				_find_ground_logs(sim, worker)
+				return
+		WorkerAgent.Task.FETCH_STAGED_LOG:
+			if not can_haul or not sim.autopilot or sim.pile_wood == 0:
+				_finish_work(worker)
+			elif worker._follow_route():
+				worker.carried_wood = sim.try_take_pile_wood(1)
+				_start_delivery(sim, worker, sim.hub_position)
+			return
+		WorkerAgent.Task.WALK_TO_TREE:
+			if sim.pile_full:
+				_finish_work(worker)
 				return
 		WorkerAgent.Task.BUCK:
-			if not can_haul and worker.task_time + delta >= worker.buck_seconds:
+			if (not can_haul or storage_blocks_hauling) and worker.task_time + delta >= worker.buck_seconds:
 				worker.target_tree.buck()
 				_finish_work(worker)
 				return
 		WorkerAgent.Task.RETURN_FOR_LOGS:
-			if not can_haul:
+			if not can_haul or storage_blocks_hauling:
 				_finish_work(worker)
 				return
 		WorkerAgent.Task.PICK_UP_LOGS:
-			if not can_haul:
+			if not can_haul or storage_blocks_hauling:
 				_finish_work(worker)
 			else:
 				worker.task_time += delta
@@ -73,6 +90,9 @@ func advance(sim: HubEconomy, worker: WorkerAgent, delta: float) -> void:
 				_start_delivery(sim, worker, destination)
 				return
 			if worker.task == WorkerAgent.Task.DEPOSIT:
+				if storage_blocks_hauling:
+					worker._release_tree()
+					return
 				worker.task_time += delta
 				if worker.task_time >= worker.deposit_seconds:
 					_deposit(sim, worker)
@@ -80,7 +100,7 @@ func advance(sim: HubEconomy, worker: WorkerAgent, delta: float) -> void:
 	worker.advance(sim, delta)
 
 
-func _find_ground_logs(sim: TownSim, worker: WorkerAgent) -> void:
+func _find_ground_logs(sim: TownSim, worker: WorkerAgent) -> bool:
 	var nearest: TreeRecord = null
 	var nearest_distance: float = INF
 	for tree: TreeRecord in sim.trees:
@@ -90,11 +110,13 @@ func _find_ground_logs(sim: TownSim, worker: WorkerAgent) -> void:
 		if distance < nearest_distance:
 			nearest = tree
 			nearest_distance = distance
-	if nearest != null:
-		nearest.claimed_by = worker.id
-		worker.target_tree = nearest
-		worker._route_to_work_site(sim)
-		worker._set_task(WorkerAgent.Task.RETURN_FOR_LOGS)
+	if nearest == null:
+		return false
+	nearest.claimed_by = worker.id
+	worker.target_tree = nearest
+	worker._route_to_work_site(sim)
+	worker._set_task(WorkerAgent.Task.RETURN_FOR_LOGS)
+	return true
 
 
 func _pick_up_logs(sim: HubEconomy, worker: WorkerAgent) -> void:
@@ -112,11 +134,15 @@ func _start_delivery(sim: TownSim, worker: WorkerAgent, destination: Vector3) ->
 
 
 func _deposit(sim: HubEconomy, worker: WorkerAgent) -> void:
-	var amount: int = worker.carried_wood
-	worker.carried_wood = 0
-	sim.apply_carrier_deposit(amount)
-	worker.deposited.emit(amount)
-	if sim.can_haul(worker) and worker.target_tree != null and worker.target_tree.ground_logs > 0:
+	var deposited: int = sim.apply_carrier_deposit(worker.carried_wood)
+	worker.carried_wood -= deposited
+	if deposited > 0:
+		worker.deposited.emit(deposited)
+	if worker.carried_wood > 0:
+		worker._release_tree()
+		return
+	if (sim.autopilot or not sim.pile_full) and sim.can_haul(worker) \
+			and worker.target_tree != null and worker.target_tree.ground_logs > 0:
 		worker._route_to_work_site(sim)
 		worker._set_task(WorkerAgent.Task.RETURN_FOR_LOGS)
 	else:
