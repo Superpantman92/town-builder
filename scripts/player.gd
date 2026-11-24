@@ -6,6 +6,8 @@ extends CharacterBody3D
 ## player. The visual body turns to face the direction the player is moving and
 ## plays a walk or run cycle from the horizontal speed.
 
+const DROPPED_LOG_SCENE: PackedScene = preload("res://scenes/props/dropped_log.tscn")
+
 @export var walk_speed: float = 4.5
 @export var sprint_speed: float = 7.5
 @export var turn_speed: float = 10.0
@@ -14,12 +16,18 @@ extends CharacterBody3D
 @export var min_pitch_degrees: float = -40.0
 @export var max_pitch_degrees: float = 70.0
 @export var fall_reset_y: float = -15.0
+## How many logs the player can carry at once.
+@export var carry_capacity: int = 1
 
 @onready var camera_rig: Node3D = $CameraRig
 @onready var camera_pitch: Node3D = $CameraRig/CameraPitch
 @onready var visual: CharacterVisual = $Visual
+@onready var pickup_sound: AudioStreamPlayer3D = $PickupSound
+@onready var place_sound: AudioStreamPlayer3D = $PlaceSound
 
 var spawn_position: Vector3
+var carried_wood: int = 0
+var interactor: Interactor = Interactor.new()
 
 
 func _ready() -> void:
@@ -76,6 +84,10 @@ func _physics_process(delta: float) -> void:
 
 	reset_if_fallen()
 
+	interactor.update_target(self, get_viewport().get_camera_3d())
+	if Input.is_action_just_pressed("interact"):
+		try_interact()
+
 
 func horizontal_speed() -> float:
 	return Vector2(velocity.x, velocity.z).length()
@@ -85,3 +97,55 @@ func reset_if_fallen() -> void:
 	if global_position.y < fall_reset_y:
 		global_position = spawn_position
 		velocity = Vector3.ZERO
+
+
+func is_carrying() -> bool:
+	return carried_wood > 0
+
+
+func can_carry_more() -> bool:
+	return carried_wood < carry_capacity
+
+
+## Called by an `Interactable` ground log or pile when the player takes one.
+func pick_up_log() -> void:
+	carried_wood += 1
+	visual.carrying = is_carrying()
+	pickup_sound.play()
+
+
+## Called by an `Interactable` pile (or the player's own drop) to let go of
+## one log. Returns how many were actually dropped (0 with empty hands).
+func drop_log() -> int:
+	if carried_wood <= 0:
+		return 0
+	carried_wood -= 1
+	visual.carrying = is_carrying()
+	place_sound.play()
+	return 1
+
+
+## The HUD prompt for whatever `E` would currently do, or "" when there is
+## nothing to do.
+func current_prompt_text() -> String:
+	var target: Node = interactor.current_target
+	if target != null:
+		return target.call("prompt_text", self) as String
+	return "[E] Drop log" if is_carrying() else ""
+
+
+func try_interact() -> void:
+	var target: Node = interactor.current_target
+	if target != null:
+		target.call("interact", self)
+		return
+	if is_carrying():
+		_drop_at_feet()
+
+
+func _drop_at_feet() -> void:
+	if drop_log() <= 0:
+		return
+	var dropped: Node3D = DROPPED_LOG_SCENE.instantiate() as Node3D
+	get_parent().add_child(dropped)
+	dropped.global_position = global_position

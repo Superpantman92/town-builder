@@ -15,12 +15,54 @@ const MAX_VISIBLE_LOGS: int = 12
 var _stock: TownStock
 
 
+func _ready() -> void:
+	add_to_group(Interactable.GROUP)
+
+
 func bind(stock: TownStock) -> void:
 	if _stock != null:
 		_stock.wood_changed.disconnect(_show_stock)
 	_stock = stock
 	_stock.wood_changed.connect(_show_stock)
 	_show_stock(_stock.wood)
+
+
+## A carrying actor always delivers here; an empty-handed one takes a log
+## when the pile has stock. Stock is the single source of truth both the
+## player and the lumberjack's deposits go through.
+func can_interact(actor: Node) -> bool:
+	if _is_carrying(actor):
+		return true
+	return _stock != null and _stock.wood > 0 and _actor_can_carry(actor)
+
+
+func prompt_text(actor: Node) -> String:
+	return "[E] Deliver log" if _is_carrying(actor) else "[E] Take log"
+
+
+func interact(actor: Node) -> void:
+	if _is_carrying(actor):
+		if actor.has_method("drop_log"):
+			var amount: int = int(actor.call("drop_log"))
+			if amount > 0 and _stock != null:
+				_stock.add_wood(amount)
+		return
+	if _stock == null or not actor.has_method("pick_up_log"):
+		return
+	if _stock.try_take_wood(1) > 0:
+		actor.call("pick_up_log")
+
+
+func interact_position() -> Vector3:
+	return global_position
+
+
+static func _is_carrying(actor: Node) -> bool:
+	return actor.has_method("is_carrying") and bool(actor.call("is_carrying"))
+
+
+static func _actor_can_carry(actor: Node) -> bool:
+	return not actor.has_method("can_carry_more") or bool(actor.call("can_carry_more"))
 
 
 func _show_stock(total: int) -> void:
