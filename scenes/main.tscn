@@ -1,8 +1,13 @@
-[gd_scene load_steps=34 format=3 uid="uid://bgfcph1ylperr"]
+[gd_scene load_steps=40 format=3 uid="uid://bgfcph1ylperr"]
 
 [ext_resource type="Script" uid="uid://dvtngapa6e6kj" path="res://scripts/main.gd" id="1_o5qli"]
 [ext_resource type="PackedScene" path="res://scenes/player.tscn" id="2_player"]
 [ext_resource type="PackedScene" path="res://scenes/perimeter_walls.tscn" id="3_perimeter"]
+[ext_resource type="Script" path="res://scripts/town.gd" id="4_town"]
+[ext_resource type="PackedScene" path="res://scenes/props/harvestable_tree.tscn" id="5_tree"]
+[ext_resource type="PackedScene" path="res://scenes/props/drop_off.tscn" id="6_drop_off"]
+[ext_resource type="PackedScene" path="res://scenes/peasant_worker.tscn" id="7_worker"]
+[ext_resource type="Script" path="res://scripts/wood_counter.gd" id="8_wood_counter"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_0wfyh"]
 sky_top_color = Color(0.31, 0.52, 0.82, 1)
@@ -144,6 +149,11 @@ bottom_radius = 1.25
 height = 2.5
 radial_segments = 6
 
+[sub_resource type="LabelSettings" id="LabelSettings_wood"]
+font_size = 28
+outline_size = 8
+outline_color = Color(0.1, 0.07, 0.04, 1)
+
 [node name="Main" type="Node3D" unique_id=1983242645]
 script = ExtResource("1_o5qli")
 
@@ -169,6 +179,36 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4, 4)
 
 [node name="PerimeterWalls" parent="." instance=ExtResource("3_perimeter")]
 position = Vector3(-0.55, 2.2, 2.875)
+
+[node name="Town" type="Node3D" parent="." node_paths=PackedStringArray("perimeter", "leader")]
+script = ExtResource("4_town")
+perimeter = NodePath("../PerimeterWalls")
+leader = NodePath("../Player")
+
+[node name="DropOff" parent="Town" instance=ExtResource("6_drop_off")]
+position = Vector3(-1.6, 2.2, 1.4)
+
+[node name="HarvestableTreeEast" parent="Town" instance=ExtResource("5_tree")]
+position = Vector3(3.6, 2.2, 6.2)
+
+[node name="HarvestableTreeWest" parent="Town" instance=ExtResource("5_tree")]
+position = Vector3(-4.4, 2.2, 6)
+rotation = Vector3(0, 0.6, 0)
+
+[node name="Lumberjack" parent="Town" instance=ExtResource("7_worker")]
+position = Vector3(-0.4, 2.25, 2.2)
+
+[node name="Hud" type="CanvasLayer" parent="."]
+
+[node name="WoodCounter" type="Label" parent="Hud" node_paths=PackedStringArray("town")]
+offset_left = 20.0
+offset_top = 16.0
+offset_right = 260.0
+offset_bottom = 60.0
+text = "Wood: 0"
+label_settings = SubResource("LabelSettings_wood")
+script = ExtResource("8_wood_counter")
+town = NodePath("../../Town")
 
 [node name="Water" type="MeshInstance3D" parent="." unique_id=2130572548]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.15, 0)
