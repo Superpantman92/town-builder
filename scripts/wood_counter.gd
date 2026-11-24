@@ -9,7 +9,7 @@ func _ready() -> void:
 	show_total(0)
 	if town != null:
 		town.wood_changed.connect(show_total)
-		show_total(town.sim.stock.wood)
+		show_total(town.sim.hub_wood)
 
 
 func show_total(total: int) -> void:

@@ -1,9 +1,9 @@
 class_name DropOff
 extends StaticBody3D
-## A log pad whose stack follows the town's wood stock.
+## A staging pad whose stack follows the economy's pile wood.
 
 const CUT_LOG: PackedScene = preload("res://scenes/props/cut_log.tscn")
-## The pad shows four layers of three logs. Stock and the HUD can grow past this cap.
+## The pad shows four layers of three logs. Pile wood can grow past this cap.
 const LOGS_PER_LAYER: int = 3
 const MAX_VISIBLE_LOGS: int = 12
 
@@ -12,28 +12,27 @@ const MAX_VISIBLE_LOGS: int = 12
 
 @onready var stack: Node3D = $Stack
 
-var _stock: TownStock
+var _economy: HubEconomy
 
 
 func _ready() -> void:
 	add_to_group(Interactable.GROUP)
 
 
-func bind(stock: TownStock) -> void:
-	if _stock != null:
-		_stock.wood_changed.disconnect(_show_stock)
-	_stock = stock
-	_stock.wood_changed.connect(_show_stock)
-	_show_stock(_stock.wood)
+func bind(economy: HubEconomy) -> void:
+	if _economy != null:
+		_economy.pile_wood_changed.disconnect(_show_stock)
+	_economy = economy
+	_economy.pile_wood_changed.connect(_show_stock)
+	_show_stock(_economy.pile_wood)
 
 
-## A carrying actor always delivers here; an empty-handed one takes a log
-## when the pile has stock. Stock is the single source of truth both the
-## player and the lumberjack's deposits go through.
 func can_interact(actor: Node) -> bool:
+	if _economy == null:
+		return false
 	if _is_carrying(actor):
-		return true
-	return _stock != null and _stock.wood > 0 and _actor_can_carry(actor)
+		return actor.has_method("drop_log")
+	return _economy.pile_wood > 0 and actor.has_method("pick_up_log") and _actor_can_carry(actor)
 
 
 func prompt_text(actor: Node) -> String:
@@ -41,15 +40,11 @@ func prompt_text(actor: Node) -> String:
 
 
 func interact(actor: Node) -> void:
+	if not can_interact(actor):
+		return
 	if _is_carrying(actor):
-		if actor.has_method("drop_log"):
-			var amount: int = int(actor.call("drop_log"))
-			if amount > 0 and _stock != null:
-				_stock.add_wood(amount)
-		return
-	if _stock == null or not actor.has_method("pick_up_log"):
-		return
-	if _stock.try_take_wood(1) > 0:
+		_economy.add_pile_wood(int(actor.call("drop_log")))
+	elif _economy.try_take_pile_wood(1) > 0:
 		actor.call("pick_up_log")
 
 
