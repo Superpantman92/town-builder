@@ -78,15 +78,36 @@ func test_scatter_keeps_the_clearing_and_gate_lane_open() -> void:
 		assert_gt(closest, walls.inner_radius + 4.0, "There is room to walk around the walls")
 		assert_gt(closest, scatter.clearing_radius, "The clearing includes the gate and harvest routes")
 		assert_gt(closest_to_lane, scatter.gate_lane_half_width, "The lane stays open past the gate")
+	for center: Vector3 in _obstacle_centers(scatter, true):
+		var spot: Vector2 = Vector2(center.x, center.z)
+		var radius: float = ScatteredProps.CANOPY_RADIUS * center.y * 2.0 / ScatteredProps.TRUNK_HEIGHT
+		if spot.length() <= scatter.clearing_radius + radius:
+			fail_test("A decorative canopy reaches the clearing at %s" % spot)
+		if spot.y >= 0.0 and absf(spot.x) <= scatter.gate_lane_half_width + radius:
+			fail_test("A decorative canopy reaches the gate lane at %s" % spot)
 
 
 func test_scattered_props_use_multimeshes_and_stop_the_player_capsule() -> void:
 	await wait_physics_frames(2)
 	var trunks: PackedVector3Array = _obstacle_centers(scatter, true)
 	var rocks: PackedVector3Array = _obstacle_centers(scatter, false)
-	assert_eq(_instance_count("Trunks"), trunks.size())
-	assert_eq(_instance_count("Crowns"), 2 * trunks.size())
+	assert_eq(_instance_count("Trees"), trunks.size())
 	assert_eq(_instance_count("Rocks"), rocks.size())
+	var harvest_tree: HarvestableTree = main.get_node("Town/HarvestableTreeYard") as HarvestableTree
+	var harvest_mesh: MeshInstance3D = harvest_tree.standing.get_node("Broadleaf/Tree") as MeshInstance3D
+	for patch: StaticBody3D in scatter.get_children():
+		var batch: MultiMeshInstance3D = patch.get_node_or_null("Trees") as MultiMeshInstance3D
+		if batch == null:
+			continue
+		assert_eq(batch.multimesh.mesh, harvest_mesh.mesh, "Patches share the harvestable mesh and its material")
+		for owner_id: int in patch.get_shape_owners():
+			var shape: CylinderShape3D = patch.shape_owner_get_shape(owner_id, 0) as CylinderShape3D
+			if shape == null:
+				continue
+			var size: float = shape.height / ScatteredProps.TRUNK_HEIGHT
+			assert_between(size, 0.85, 1.15)
+			assert_almost_eq(shape.radius, ScatteredProps.TRUNK_RADIUS * size, 0.001)
+			assert_almost_eq(patch.shape_owner_get_transform(owner_id).origin.y, shape.height * 0.5, 0.001)
 
 	for centers: PackedVector3Array in [trunks, rocks]:
 		var center: Vector3 = scatter.to_global(centers[centers.size() >> 1])
@@ -101,6 +122,23 @@ func test_scattered_props_use_multimeshes_and_stop_the_player_capsule() -> void:
 		var collision: KinematicCollision3D = KinematicCollision3D.new()
 		assert_true(player.test_move(Transform3D(Basis.IDENTITY, start), Vector3.LEFT * 1.85, collision))
 		assert_eq(collision.get_collider(), collider, "The scattered obstacle stops the leader")
+		if centers == trunks:
+			assert_false(player.test_move(Transform3D(Basis.IDENTITY, start), Vector3.BACK * 0.75),
+				"The player can walk below the foliage beside the trunk")
+
+
+func test_broadleaf_material_imports_mipmapped_embedded_textures() -> void:
+	var tree: HarvestableTree = main.get_node("Town/HarvestableTreeYard") as HarvestableTree
+	var view: MeshInstance3D = tree.standing.get_node("Broadleaf/Tree") as MeshInstance3D
+	var material: StandardMaterial3D = view.mesh.surface_get_material(0) as StandardMaterial3D
+	assert_not_null(material)
+	if material == null:
+		return
+	for texture: Texture2D in [material.albedo_texture, material.normal_texture, material.roughness_texture]:
+		assert_not_null(texture)
+		if texture != null:
+			assert_eq(texture.get_size(), Vector2(1024.0, 1024.0))
+			assert_true(texture.get_image().has_mipmaps())
 
 
 func _obstacle_centers(props: ScatteredProps, trees: bool) -> PackedVector3Array:

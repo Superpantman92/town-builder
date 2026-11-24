@@ -3,10 +3,14 @@ class_name ScatteredProps
 extends Node3D
 ## Jittered woodland grouped into patches for render culling and static collision.
 
+const BROADLEAF: PackedScene = preload("res://assets/models/nature/tree_broadleaf.glb")
 const CELL_SIZE: float = 7.0
 const PATCH_CELLS: int = 5
-const TRUNK_HEIGHT: float = 1.8
-const TRUNK_RADIUS: float = 0.27
+const TREE_SCALE: float = 4.2
+# Scaled mesh dimensions. The trunk cylinder fits the main shaft inside the flared roots.
+const TRUNK_HEIGHT: float = 2.65
+const TRUNK_RADIUS: float = 0.68
+const CANOPY_RADIUS: float = 3.85
 const ROCK_RADIUS: float = 0.9
 const ROCK_CENTER_HEIGHT: float = 0.42
 
@@ -14,28 +18,30 @@ const ROCK_CENTER_HEIGHT: float = 0.42
 @export var scatter_radius: float = 117.0
 @export var clearing_radius: float = 18.0
 @export var gate_lane_half_width: float = 3.2
-@export var trunk_mesh: Mesh
-@export var crown_mesh: Mesh
 @export var rock_mesh: Mesh
 
 
 func _ready() -> void:
+	# Harvestable trees instance this same resource. The forest extracts its mesh once.
+	var broadleaf: Node3D = BROADLEAF.instantiate() as Node3D
+	var tree_mesh: Mesh = (broadleaf.get_node("Tree") as MeshInstance3D).mesh
+	broadleaf.free()
 	var random: RandomNumberGenerator = RandomNumberGenerator.new()
 	random.seed = scatter_seed
 	var cell_limit: int = ceili(scatter_radius / CELL_SIZE)
 	for x: int in range(-cell_limit, cell_limit + 1, PATCH_CELLS):
 		for z: int in range(-cell_limit, cell_limit + 1, PATCH_CELLS):
-			_add_patch(random, Vector2i(x, z), Vector2i(
+			_add_patch(random, tree_mesh, Vector2i(x, z), Vector2i(
 				mini(x + PATCH_CELLS, cell_limit + 1), mini(z + PATCH_CELLS, cell_limit + 1)
 			))
 
 
-func _add_patch(random: RandomNumberGenerator, first_cell: Vector2i, end_cell: Vector2i) -> void:
+func _add_patch(
+	random: RandomNumberGenerator, tree_mesh: Mesh, first_cell: Vector2i, end_cell: Vector2i
+) -> void:
 	var obstacles: StaticBody3D = StaticBody3D.new()
-	var trunks: Array[Transform3D] = []
-	var crowns: Array[Transform3D] = []
+	var trees: Array[Transform3D] = []
 	var rocks: Array[Transform3D] = []
-	var leaf_colors: Array[Color] = []
 	var rock_colors: Array[Color] = []
 
 	for x: int in range(first_cell.x, end_cell.x):
@@ -43,31 +49,27 @@ func _add_patch(random: RandomNumberGenerator, first_cell: Vector2i, end_cell: V
 			var spot: Vector2 = Vector2(x, z) * CELL_SIZE + Vector2(
 				random.randf_range(-2.1, 2.1), random.randf_range(-2.1, 2.1)
 			)
-			if not _can_place(spot):
+			if spot.length_squared() >= scatter_radius * scatter_radius:
 				continue
 
 			var roll: float = random.randf()
 			var angle: float = random.randf_range(0.0, TAU)
-			var size: float = random.randf_range(0.7, 1.45)
+			var size_roll: float = random.randf()
 			var base: Vector3 = Vector3(spot.x, 0.0, spot.y)
-			var pose: Transform3D = Transform3D(Basis(Vector3.UP, angle).scaled(Vector3.ONE * size), base)
 			if roll < 0.58:
-				var trunk: Transform3D = pose.translated_local(Vector3.UP * (TRUNK_HEIGHT * 0.5))
-				trunks.append(trunk)
-				crowns.append(pose.translated_local(Vector3.UP * 2.35))
-				crowns.append(pose * Transform3D(
-					Basis(Vector3.UP, 0.32).scaled(Vector3.ONE * 0.74),
-					Vector3(0.08, 3.5, -0.08)
-				))
-				var leaves: Color = Color(0.19, 0.42, 0.26).lerp(Color(0.43, 0.61, 0.24), random.randf())
-				leaf_colors.append(leaves)
-				leaf_colors.append(leaves.lightened(0.07))
+				var size: float = lerpf(0.85, 1.15, size_roll)
+				# Thin the woodland while keeping the same share of cells reserved for rocks.
+				if roll >= 0.45 or not _can_place(spot, CANOPY_RADIUS * size):
+					continue
+				var tree_basis: Basis = Basis(Vector3.UP, angle).scaled(Vector3.ONE * TREE_SCALE * size)
+				trees.append(Transform3D(tree_basis, base))
 
 				var tree_shape: CylinderShape3D = CylinderShape3D.new()
 				tree_shape.radius = TRUNK_RADIUS * size
 				tree_shape.height = TRUNK_HEIGHT * size
-				_add_shape(obstacles, tree_shape, trunk.origin)
-			elif roll < 0.76:
+				_add_shape(obstacles, tree_shape, base + Vector3.UP * tree_shape.height * 0.5)
+			elif roll < 0.76 and _can_place(spot):
+				var size: float = lerpf(0.7, 1.45, size_roll)
 				var center: Vector3 = base + Vector3.UP * ROCK_CENTER_HEIGHT * size
 				var rock_pose: Basis = Basis.from_euler(Vector3(0.24, angle, -0.3))
 				rocks.append(Transform3D(rock_pose.scaled(Vector3.ONE * size), center))
@@ -82,18 +84,16 @@ func _add_patch(random: RandomNumberGenerator, first_cell: Vector2i, end_cell: V
 		return
 
 	add_child(obstacles)
-	_add_batch(obstacles, &"Trunks", trunk_mesh, trunks)
-	_add_batch(obstacles, &"Crowns", crown_mesh, crowns, leaf_colors)
+	_add_batch(obstacles, &"Trees", tree_mesh, trees)
 	_add_batch(obstacles, &"Rocks", rock_mesh, rocks, rock_colors)
 
 
-func _can_place(spot: Vector2) -> bool:
-	var distance_squared: float = spot.length_squared()
+func _can_place(spot: Vector2, canopy_radius: float = 0.0) -> bool:
+	var clearance: float = clearing_radius + canopy_radius
 	# Keep the town and nearby harvest routes clear, with a lane continuing past the gate.
 	return (
-		distance_squared < scatter_radius * scatter_radius
-		and distance_squared > clearing_radius * clearing_radius
-		and (spot.y < 0.0 or absf(spot.x) > gate_lane_half_width)
+		spot.length_squared() > clearance * clearance
+		and (spot.y < 0.0 or absf(spot.x) > gate_lane_half_width + canopy_radius)
 	)
 
 
@@ -125,4 +125,6 @@ func _add_batch(
 	var view: MultiMeshInstance3D = MultiMeshInstance3D.new()
 	view.name = batch_name
 	view.multimesh = batch
+	if batch_name == &"Trees":
+		view.lod_bias = 0.6
 	patch.add_child(view)

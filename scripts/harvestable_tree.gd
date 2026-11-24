@@ -1,9 +1,10 @@
 class_name HarvestableTree
 extends StaticBody3D
-## Presents regrowth, the toppling trunk, and logs at a tree's harvest site.
+## Presents regrowth, the toppling tree, and logs at its harvest site.
 
 const CUT_LOG: PackedScene = preload("res://scenes/props/cut_log.tscn")
-const CUT_HEIGHT: float = 0.38
+const SAPLING_SCALE: float = 0.35
+const STUMP_HEIGHT: float = 0.4
 
 @export_range(1, 12) var wood_yield: int = TreeRecord.DEFAULT_WOOD_YIELD
 @export_range(0.1, 10.0, 0.1, "or_greater", "suffix:s")
@@ -17,27 +18,19 @@ var regrow_seconds: float = TreeRecord.DEFAULT_REGROW_SECONDS
 @onready var stump: Node3D = $Stump
 @onready var trunk_collision: CollisionShape3D = $TrunkCollision
 @onready var fall_site: Node3D = $FallSite
+@onready var toppling: Node3D = $FallSite/Toppling
+@onready var fallen_trunk: MeshInstance3D = $FallSite/FallenTrunk
 @onready var ground_logs: Node3D = $FallSite/GroundLogs
 @onready var impact: AudioStreamPlayer3D = $Impact
 @onready var _trunk_shape: CylinderShape3D = trunk_collision.shape as CylinderShape3D
 @onready var _standing_height: float = _trunk_shape.height
-@onready var _standing_center_y: float = trunk_collision.position.y
+@onready var _standing_radius: float = _trunk_shape.radius
 
 var record: TreeRecord
-var fallen_trunk: Node3D
-var _fallen_crowns: Array[Node3D]
 
 
 func _ready() -> void:
 	add_to_group(Interactable.GROUP)
-	fallen_trunk = standing.duplicate() as Node3D
-	fallen_trunk.name = "FallenTrunk"
-	fallen_trunk.position.y = CUT_HEIGHT
-	for part: Node3D in fallen_trunk.get_children():
-		part.position.y -= CUT_HEIGHT
-	_fallen_crowns = [fallen_trunk.get_node("CrownLow"), fallen_trunk.get_node("CrownHigh")]
-	fallen_trunk.hide()
-	fall_site.add_child(fallen_trunk)
 
 
 func bind(tree_record: TreeRecord) -> void:
@@ -63,25 +56,24 @@ func _on_growth_changed(stage: TreeRecord.GrowthStage) -> void:
 
 
 func _show_growth(stage: TreeRecord.GrowthStage) -> void:
-	var full_grown: bool = stage == TreeRecord.GrowthStage.STANDING
+	var size: float = SAPLING_SCALE if stage == TreeRecord.GrowthStage.SAPLING else 1.0
 	stump.visible = stage == TreeRecord.GrowthStage.FALLING or stage == TreeRecord.GrowthStage.STUMP
 	standing.visible = not stump.visible
-	standing.scale = Vector3.ONE if full_grown else Vector3.ONE * 0.35
-	trunk_collision.position.y = _standing_center_y if full_grown else 0.2
-	_trunk_shape.height = _standing_height if full_grown else 0.4
+	standing.scale = Vector3.ONE * size
+	_trunk_shape.radius = _standing_radius * size
+	_trunk_shape.height = STUMP_HEIGHT if stump.visible else _standing_height * size
+	trunk_collision.position.y = _trunk_shape.height * 0.5
 
 
 func _show_harvest() -> void:
 	var direction: Vector3 = global_basis.inverse() * record.fall_direction
 	fall_site.rotation.y = atan2(-direction.z, direction.x)
-	fallen_trunk.visible = record.has_fallen_trunk
-	fallen_trunk.rotation.z = Tween.interpolate_value(
+	toppling.visible = record.has_fallen_trunk and record.fall_progress < 1.0
+	# On impact, show a short log so the worker stays visible while bucking.
+	fallen_trunk.visible = record.has_fallen_trunk and not toppling.visible
+	toppling.rotation.z = Tween.interpolate_value(
 		0.0, -PI * 0.5, record.fall_progress, 1.0, Tween.TRANS_QUAD, Tween.EASE_IN
 	)
-	# The branches compress on impact, exposing the worker above the fallen crown.
-	var compression: float = smoothstep(0.75, 1.0, record.fall_progress)
-	for crown: Node3D in _fallen_crowns:
-		crown.scale.x = lerpf(1.0, 0.38, compression)
 	while ground_logs.get_child_count() > record.ground_logs:
 		var log_view: Node = ground_logs.get_child(-1)
 		ground_logs.remove_child(log_view)
