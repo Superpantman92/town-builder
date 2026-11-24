@@ -1,0 +1,126 @@
+extends GutTest
+
+const MAIN_SCENE: PackedScene = preload("res://scenes/main.tscn")
+const SCATTER_SCENE: PackedScene = preload("res://scenes/props/scattered_props.tscn")
+
+var main: Node3D
+var scatter: ScatteredProps
+var player: Player
+
+
+func before_each() -> void:
+	main = MAIN_SCENE.instantiate() as Node3D
+	add_child_autofree(main)
+	scatter = main.get_node("ScatteredProps") as ScatteredProps
+	player = main.get_node("Player") as Player
+	player.set_physics_process(false)
+
+
+func test_ground_collision_matches_the_larger_mesh_at_the_rim() -> void:
+	await wait_physics_frames(2)
+	var island: MeshInstance3D = main.get_node("Island") as MeshInstance3D
+	var mesh: CylinderMesh = island.mesh as CylinderMesh
+	var ground: StaticBody3D = main.get_node("Ground") as StaticBody3D
+	assert_between(mesh.top_radius * 2.0, 200.0, 300.0)
+	var top_y: float = island.global_position.y + mesh.height * 0.5
+	for angle: float in [0.0, PI / 7.0, PI / 3.0]:
+		var outward: Vector3 = Vector3.BACK.rotated(Vector3.UP, angle)
+		var edge: Vector3 = outward * (mesh.top_radius - 0.1)
+		var hit: Dictionary = _ray(edge + Vector3.UP * 6.0, edge - Vector3.UP * 4.0)
+		assert_eq(hit.get("collider"), ground, "A point near the visual rim has ground beneath it")
+		if not hit.is_empty():
+			assert_almost_eq((hit["position"] as Vector3).y, top_y, 0.01)
+		var beyond: Vector3 = outward * (mesh.bottom_radius + 0.2)
+		assert_true(_ray(beyond + Vector3.UP * 6.0, beyond - Vector3.UP * 4.0).is_empty())
+
+
+func test_player_can_walk_over_the_rim_and_respawn() -> void:
+	var island: MeshInstance3D = main.get_node("Island") as MeshInstance3D
+	var radius: float = (island.mesh as CylinderMesh).top_radius
+	player.global_position = Vector3(0.0, 2.35, radius - 2.5)
+	player.set_physics_process(true)
+	Input.action_press(&"move_back")
+	await wait_until(func() -> bool: return player.global_position.z < 10.0, 5.0)
+	Input.action_release(&"move_back")
+	assert_lt(player.global_position.distance_to(player.spawn_position), 1.0,
+		"The leader walked off the rim and returned to the spawn")
+
+
+func test_same_seed_reproduces_tree_and_rock_layouts() -> void:
+	var copy: ScatteredProps = SCATTER_SCENE.instantiate() as ScatteredProps
+	copy.scatter_seed = scatter.scatter_seed
+	copy.scatter_radius = scatter.scatter_radius
+	add_child_autofree(copy)
+	var different: ScatteredProps = SCATTER_SCENE.instantiate() as ScatteredProps
+	different.scatter_seed = scatter.scatter_seed + 1
+	different.scatter_radius = scatter.scatter_radius
+	add_child_autofree(different)
+	for trees: bool in [true, false]:
+		var original: PackedVector3Array = _obstacle_centers(scatter, trees)
+		assert_gt(original.size(), 0)
+		assert_eq(original, _obstacle_centers(copy, trees))
+		assert_true(original != _obstacle_centers(different, trees), "A different seed changes the layout")
+
+
+func test_scatter_keeps_the_clearing_and_gate_lane_open() -> void:
+	var town: Town = main.get_node("Town") as Town
+	var walls: PerimeterWalls = town.perimeter
+	for trees: bool in [true, false]:
+		var closest: float = INF
+		var closest_to_lane: float = INF
+		for position: Vector3 in _obstacle_centers(scatter, trees):
+			var flat: Vector2 = Vector2(position.x, position.z)
+			closest = minf(closest, flat.length())
+			if position.z >= 0.0:
+				closest_to_lane = minf(closest_to_lane, absf(position.x))
+		assert_gt(closest, walls.inner_radius + 4.0, "There is room to walk around the walls")
+		assert_gt(closest, scatter.clearing_radius, "The clearing includes the gate and harvest routes")
+		assert_gt(closest_to_lane, scatter.gate_lane_half_width, "The lane stays open past the gate")
+
+
+func test_scattered_props_use_multimeshes_and_stop_the_player_capsule() -> void:
+	await wait_physics_frames(2)
+	var trunks: PackedVector3Array = _obstacle_centers(scatter, true)
+	var rocks: PackedVector3Array = _obstacle_centers(scatter, false)
+	assert_eq(_instance_count("Trunks"), trunks.size())
+	assert_eq(_instance_count("Crowns"), 2 * trunks.size())
+	assert_eq(_instance_count("Rocks"), rocks.size())
+
+	for centers: PackedVector3Array in [trunks, rocks]:
+		var center: Vector3 = scatter.to_global(centers[centers.size() >> 1])
+		var hit: Dictionary = _ray(center + Vector3.UP * 3.0, center)
+		var collider: StaticBody3D = hit.get("collider") as StaticBody3D
+		assert_not_null(collider, "A ray queries the obstacle at %s" % center)
+		if collider == null:
+			continue
+		assert_eq(collider.get_parent(), scatter)
+		var start: Vector3 = center + Vector3.RIGHT * 1.85
+		start.y = scatter.global_position.y + 0.08
+		var collision: KinematicCollision3D = KinematicCollision3D.new()
+		assert_true(player.test_move(Transform3D(Basis.IDENTITY, start), Vector3.LEFT * 1.85, collision))
+		assert_eq(collision.get_collider(), collider, "The scattered obstacle stops the leader")
+
+
+func _obstacle_centers(props: ScatteredProps, trees: bool) -> PackedVector3Array:
+	var centers: PackedVector3Array = []
+	for child: Node in props.get_children():
+		if child is StaticBody3D:
+			var body: StaticBody3D = child as StaticBody3D
+			for owner_id: int in body.get_shape_owners():
+				var shape: Shape3D = body.shape_owner_get_shape(owner_id, 0)
+				if (shape is CylinderShape3D) == trees:
+					centers.append(body.shape_owner_get_transform(owner_id).origin)
+	return centers
+
+
+func _instance_count(batch_name: String) -> int:
+	var count: int = 0
+	for patch: Node in scatter.get_children():
+		var batch: MultiMeshInstance3D = patch.get_node_or_null(batch_name) as MultiMeshInstance3D
+		if batch != null:
+			count += batch.multimesh.instance_count
+	return count
+
+
+func _ray(from: Vector3, to: Vector3) -> Dictionary:
+	return main.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, to))
