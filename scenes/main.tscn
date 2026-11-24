@@ -1,4 +1,4 @@
-[gd_scene load_steps=21 format=3 uid="uid://bgfcph1ylperr"]
+[gd_scene load_steps=22 format=3 uid="uid://bgfcph1ylperr"]
 
 [ext_resource type="Script" uid="uid://dvtngapa6e6kj" path="res://scripts/main.gd" id="1_o5qli"]
 [ext_resource type="PackedScene" path="res://scenes/player.tscn" id="2_player"]
@@ -10,6 +10,7 @@
 [ext_resource type="Script" path="res://scripts/wood_counter.gd" id="8_wood_counter"]
 [ext_resource type="PackedScene" path="res://scenes/props/scattered_props.tscn" id="9_scatter"]
 [ext_resource type="Script" path="res://scripts/interact_prompt.gd" id="11_interact_prompt"]
+[ext_resource type="PackedScene" path="res://scenes/props/town_hall.tscn" id="12_town_hall"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_0wfyh"]
 sky_top_color = Color(0.31, 0.52, 0.82, 1)
@@ -87,10 +88,14 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4, 4)
 [node name="PerimeterWalls" parent="." instance=ExtResource("3_perimeter")]
 position = Vector3(0, 2.2, 0)
 
-[node name="Town" type="Node3D" parent="." node_paths=PackedStringArray("perimeter", "leader")]
+[node name="Town" type="Node3D" parent="." node_paths=PackedStringArray("perimeter", "leader", "hall")]
 script = ExtResource("4_town")
 perimeter = NodePath("../PerimeterWalls")
 leader = NodePath("../Player")
+hall = NodePath("TownHall")
+
+[node name="TownHall" parent="Town" instance=ExtResource("12_town_hall")]
+position = Vector3(0, 2.2, 0)
 
 [node name="DropOff" parent="Town" instance=ExtResource("6_drop_off")]
 position = Vector3(-0.8, 2.2, -14.8)
@@ -121,7 +126,7 @@ rotation = Vector3(0, -1.34, 0)
 use_authored_fall_direction = true
 
 [node name="Lumberjack" parent="Town" instance=ExtResource("7_worker")]
-position = Vector3(-0.4, 2.25, 2.2)
+position = Vector3(-1.9, 2.25, 3.4)
 
 [node name="Hud" type="CanvasLayer" parent="."]
 

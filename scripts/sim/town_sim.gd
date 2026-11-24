@@ -19,6 +19,8 @@ var drop_off_reach: float = 0.9
 var _is_inside_yard: Callable = func(_point: Vector3) -> bool: return false
 var _gate_inside: Vector3 = Vector3.ZERO
 var _gate_outside: Vector3 = Vector3.ZERO
+## Optional scene-provided detour for a route segment that touches the yard.
+var yard_detour: Callable
 
 
 ## Routes between the yard and the outside go through these two gate points.
@@ -110,4 +112,14 @@ func plan_route(from: Vector3, to: Vector3) -> Array[Vector3]:
 			route.append(_gate_outside)
 			route.append(_gate_inside)
 	route.append(to)
-	return route
+	if not yard_detour.is_valid():
+		return route
+	var detoured: Array[Vector3] = []
+	var start: Vector3 = from
+	for point: Vector3 in route:
+		if is_inside_yard(start) or is_inside_yard(point):
+			var corners: Array[Vector3] = yard_detour.call(start, point)
+			detoured.append_array(corners)
+		detoured.append(point)
+		start = point
+	return detoured

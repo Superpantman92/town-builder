@@ -1,7 +1,7 @@
 extends GutTest
 ## The player's "E" interaction system: targeting, pickup, drop, and delivery.
 ##
-## Reuses `main.tscn`'s wired Town / TownStock / HarvestableTree / DropOff so
+## Reuses `main.tscn`'s wired Town / HubEconomy / HarvestableTree / DropOff so
 ## these tests exercise the same authoritative records the lumberjack uses.
 
 const MAIN_SCENE: PackedScene = preload("res://scenes/main.tscn")
@@ -79,7 +79,8 @@ func test_picking_up_a_ground_log_sets_carried_state_without_changing_stock() ->
 	assert_true(player.is_carrying())
 	assert_eq(player.carried_wood, 1)
 	assert_eq(tree_view.record.ground_logs, starting_logs - 1)
-	assert_eq(town.sim.stock.wood, 0, "Ground logs are not yet in the pile")
+	assert_eq(town.sim.pile_wood, 0, "Ground logs are not yet in the pile")
+	assert_eq(town.sim.hub_wood, 0)
 	assert_false(tree_view.can_interact(player), "The player is now at capacity")
 
 
@@ -87,28 +88,28 @@ func test_taking_from_the_pile_decrements_stock_and_fails_when_empty() -> void:
 	var drop_off: DropOff = town.get_node("DropOff") as DropOff
 	assert_false(drop_off.can_interact(player), "Nothing to take from an empty pile")
 
-	town.sim.stock.add_wood(2)
+	town.sim.add_pile_wood(2)
 	assert_true(drop_off.can_interact(player))
 	drop_off.interact(player)
 
-	assert_eq(town.sim.stock.wood, 1)
+	assert_eq(town.sim.pile_wood, 1)
 	assert_true(player.is_carrying())
 	assert_eq(player.carried_wood, 1)
 
 	player.drop_log()
-	town.sim.stock.wood = 0
+	town.sim.try_take_pile_wood(1)
 	assert_false(drop_off.can_interact(player), "An empty pile cannot be taken from")
 
 
 func test_dropping_spawns_a_ground_log_without_changing_stock() -> void:
 	player.pick_up_log()
 	player.global_position = Vector3(3.0, 2.2, 5.0)
-	var stock_before: int = town.sim.stock.wood
+	var stock_before: int = town.sim.pile_wood
 
 	player.try_interact()
 
 	assert_false(player.is_carrying())
-	assert_eq(town.sim.stock.wood, stock_before)
+	assert_eq(town.sim.pile_wood, stock_before)
 	var found: Node = null
 	for child: Node in main.get_children():
 		if child is DroppedLog:
@@ -120,11 +121,12 @@ func test_dropping_spawns_a_ground_log_without_changing_stock() -> void:
 func test_delivering_to_the_pile_increments_stock_and_clears_carried_state() -> void:
 	var drop_off: DropOff = town.get_node("DropOff") as DropOff
 	player.pick_up_log()
-	var stock_before: int = town.sim.stock.wood
+	var stock_before: int = town.sim.pile_wood
 
 	drop_off.interact(player)
 
-	assert_eq(town.sim.stock.wood, stock_before + 1)
+	assert_eq(town.sim.pile_wood, stock_before + 1)
+	assert_eq(town.sim.hub_wood, 0)
 	assert_false(player.is_carrying())
 
 

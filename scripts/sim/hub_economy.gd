@@ -1,10 +1,11 @@
 class_name HubEconomy
 extends TownSim
-## Opt-in town simulation for the hub controls. The hall can use this as its TownSim.
+## Town simulation for the hub controls and assigned workers.
 ## Inherited stock.wood remains the legacy total for unassigned lumberjacks.
 ## Hub controls and the stock board use hub_wood. The staging pile uses pile_wood.
 
 signal pile_wood_changed(total: int)
+signal hub_wood_changed(total: int)
 signal autopilot_changed(enabled: bool)
 signal board_changed(snapshot: HubStockSnapshot)
 
@@ -176,7 +177,8 @@ func advance(delta: float) -> void:
 			job.advance(self, worker, delta)
 
 
-func _on_hub_wood_changed(_total: int) -> void:
+func _on_hub_wood_changed(total: int) -> void:
+	hub_wood_changed.emit(total)
 	_emit_board_changed()
 
 

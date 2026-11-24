@@ -176,7 +176,7 @@ func test_worker_scene_can_be_instanced_twice() -> void:
 	assert_eq(sim.workers.size(), 2)
 
 
-func test_planned_routes_avoid_the_palisade() -> void:
+func test_planned_routes_avoid_the_palisade_and_hall() -> void:
 	await wait_physics_frames(2)
 	var worker: PeasantWorker = workers()[0]
 	var drop_off: Vector3 = town.sim.drop_off_position
@@ -194,7 +194,11 @@ func test_planned_routes_avoid_the_palisade() -> void:
 			for leg: Array in [[drop_off, site, drop_reach, 0.0], [site, drop_off, 0.0, drop_reach]]:
 				var points: Array[Vector3] = [leg[0]]
 				points.append_array(town.sim.plan_route(leg[0], leg[1]))
-				assert_eq(points.size(), 2 if inside else 4, "Only outside routes use the gate")
+				assert_eq(
+					points.has(walls.gate_point(-town.gate_inside_depth)), not inside,
+					"Only outside routes use the gate"
+				)
+				assert_eq(points.has(walls.gate_point(town.gate_outside_depth)), not inside)
 				for index: int in points.size() - 1:
 					var from: Vector3 = points[index]
 					var to: Vector3 = points[index + 1]
@@ -207,9 +211,8 @@ func test_planned_routes_avoid_the_palisade() -> void:
 					assert_false(blocked, "Route leg %s -> %s is clear (hit %s)" % [
 						start, end, hit.get_collider() if blocked else null])
 	var outside_tree: HarvestableTree = town.get_node("HarvestableTreeWest") as HarvestableTree
-	var straight_start: Vector3 = drop_off.move_toward(
-		outside_tree.global_position, town.sim.drop_off_reach
-	) + Vector3.UP * 0.1
+	var inside_tree: HarvestableTree = town.get_node("HarvestableTreeYardWest") as HarvestableTree
+	var straight_start: Vector3 = inside_tree.global_position + Vector3(0.0, 0.1, 1.3)
 	var straight: Vector3 = outside_tree.global_position - straight_start
 	straight.y = 0.0
 	var hit: KinematicCollision3D = KinematicCollision3D.new()
@@ -219,10 +222,9 @@ func test_planned_routes_avoid_the_palisade() -> void:
 
 func test_drop_off_stack_tracks_stock_up_to_four_layers() -> void:
 	var drop_off: DropOff = town.get_node("DropOff") as DropOff
-	var stock: TownStock = town.sim.stock
 	assert_eq(drop_off.stack.get_child_count(), 0, "The pad starts empty")
 	for total: int in range(1, DropOff.MAX_VISIBLE_LOGS + 2):
-		stock.add_wood(1)
+		town.sim.add_pile_wood(1)
 		assert_eq(drop_off.stack.get_child_count(), mini(total, DropOff.MAX_VISIBLE_LOGS))
 	assert_gt((drop_off.stack.get_child(3) as Node3D).position.y,
 		(drop_off.stack.get_child(0) as Node3D).position.y, "The stack builds upward")
@@ -246,12 +248,13 @@ func test_lumberjack_keeps_harvesting_after_regrowth_without_leaving_the_yard() 
 	)
 	worker.agent.deposited.connect(func(amount: int) -> void: deposits.append(amount))
 	# Three trees at three logs each can supply nine logs before any repeat harvest.
-	await wait_until(func() -> bool: return town.sim.stock.wood >= 10, 210.0)
+	await wait_until(func() -> bool: return town.sim.pile_wood >= 10, 210.0)
 	get_tree().physics_frame.disconnect(track)
-	assert_gte(town.sim.stock.wood, 10, "The worker completed a deposit after a repeat harvest")
+	assert_gte(town.sim.pile_wood, 10, "The worker completed a deposit after a repeat harvest")
 	assert_gt(harvests.size(), 1, "The lumberjack harvested multiple trees")
 	assert_has(harvests.values(), 2, "A tree was felled again after regrowth")
 	assert_false(saw_outside[0], "The lumberjack stayed inside for the whole run")
-	assert_eq(deposits.size(), town.sim.stock.wood, "Each trip deposited one log")
-	assert_eq(drop_off.stack.get_child_count(), mini(town.sim.stock.wood, DropOff.MAX_VISIBLE_LOGS))
-	assert_eq((main.get_node("Hud/WoodCounter") as Label).text, "Wood: %d" % town.sim.stock.wood)
+	assert_eq(deposits.size(), town.sim.pile_wood, "Each trip deposited one log")
+	assert_eq(drop_off.stack.get_child_count(), mini(town.sim.pile_wood, DropOff.MAX_VISIBLE_LOGS))
+	assert_eq(town.sim.hub_wood, 0)
+	assert_eq((main.get_node("Hud/WoodCounter") as Label).text, "Wood: 0")
