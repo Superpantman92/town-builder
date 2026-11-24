@@ -1,0 +1,132 @@
+class_name HubWorkerJob
+extends RefCounted
+## Applies a hub worker's role and zone using the existing agent tasks and routes.
+
+enum Zone { INSIDE, OUTSIDE }
+enum Role { CHOPPER, CARRIER }
+
+var zone: Zone
+var role: Role
+var _delivery_position: Vector3
+
+
+func _init(work_zone: Zone, work_role: Role) -> void:
+	zone = work_zone
+	role = work_role
+
+
+func claim_nearest_tree(sim: TownSim, worker: WorkerAgent) -> TreeRecord:
+	if role != Role.CHOPPER:
+		return null
+	var nearest: TreeRecord = null
+	var nearest_distance: float = INF
+	var available: int = 0
+	var recovering_or_claimed: bool = false
+	for tree: TreeRecord in sim.trees:
+		if not _in_zone(sim, tree):
+			continue
+		if not tree.is_available():
+			recovering_or_claimed = true
+			continue
+		available += 1
+		var distance: float = worker.position.distance_squared_to(tree.position)
+		if distance < nearest_distance:
+			nearest = tree
+			nearest_distance = distance
+	# Keep the last available inside tree until the yard supply recovers.
+	if zone == Zone.INSIDE and recovering_or_claimed and available <= 1:
+		return null
+	if nearest != null:
+		nearest.claimed_by = worker.id
+	return nearest
+
+
+func advance(sim: HubEconomy, worker: WorkerAgent, delta: float) -> void:
+	var can_haul: bool = sim.can_haul(worker)
+	match worker.task:
+		WorkerAgent.Task.IDLE:
+			if role == Role.CARRIER:
+				_find_ground_logs(sim, worker)
+				return
+		WorkerAgent.Task.BUCK:
+			if not can_haul and worker.task_time + delta >= worker.buck_seconds:
+				worker.target_tree.buck()
+				_finish_work(worker)
+				return
+		WorkerAgent.Task.RETURN_FOR_LOGS:
+			if not can_haul:
+				_finish_work(worker)
+				return
+		WorkerAgent.Task.PICK_UP_LOGS:
+			if not can_haul:
+				_finish_work(worker)
+			else:
+				worker.task_time += delta
+				if worker.task_time >= worker.pickup_seconds:
+					_pick_up_logs(sim, worker)
+			return
+		WorkerAgent.Task.WALK_TO_DROP_OFF, WorkerAgent.Task.DEPOSIT:
+			if not can_haul:
+				worker._release_tree()
+			var destination: Vector3 = sim.carrier_destination(worker)
+			if destination != _delivery_position:
+				_start_delivery(sim, worker, destination)
+				return
+			if worker.task == WorkerAgent.Task.DEPOSIT:
+				worker.task_time += delta
+				if worker.task_time >= worker.deposit_seconds:
+					_deposit(sim, worker)
+				return
+	worker.advance(sim, delta)
+
+
+func _find_ground_logs(sim: TownSim, worker: WorkerAgent) -> void:
+	var nearest: TreeRecord = null
+	var nearest_distance: float = INF
+	for tree: TreeRecord in sim.trees:
+		if tree.ground_logs <= 0 or tree.claimed_by != TreeRecord.UNCLAIMED or not _in_zone(sim, tree):
+			continue
+		var distance: float = worker.position.distance_squared_to(tree.position)
+		if distance < nearest_distance:
+			nearest = tree
+			nearest_distance = distance
+	if nearest != null:
+		nearest.claimed_by = worker.id
+		worker.target_tree = nearest
+		worker._route_to_work_site(sim)
+		worker._set_task(WorkerAgent.Task.RETURN_FOR_LOGS)
+
+
+func _pick_up_logs(sim: HubEconomy, worker: WorkerAgent) -> void:
+	worker.carried_wood = worker.target_tree.take_logs(maxi(worker.carry_bundle_size, 1))
+	if worker.carried_wood == 0:
+		_finish_work(worker)
+		return
+	_start_delivery(sim, worker, sim.carrier_destination(worker))
+
+
+func _start_delivery(sim: TownSim, worker: WorkerAgent, destination: Vector3) -> void:
+	_delivery_position = destination
+	worker._start_route(sim, destination, sim.drop_off_reach)
+	worker._set_task(WorkerAgent.Task.WALK_TO_DROP_OFF)
+
+
+func _deposit(sim: HubEconomy, worker: WorkerAgent) -> void:
+	var amount: int = worker.carried_wood
+	worker.carried_wood = 0
+	sim.apply_carrier_deposit(amount)
+	worker.deposited.emit(amount)
+	if sim.can_haul(worker) and worker.target_tree != null and worker.target_tree.ground_logs > 0:
+		worker._route_to_work_site(sim)
+		worker._set_task(WorkerAgent.Task.RETURN_FOR_LOGS)
+	else:
+		_finish_work(worker)
+
+
+func _finish_work(worker: WorkerAgent) -> void:
+	worker._release_tree()
+	worker._set_task(WorkerAgent.Task.IDLE)
+
+
+func _in_zone(sim: TownSim, tree: TreeRecord) -> bool:
+	return sim.is_inside_yard(tree.position) == (zone == Zone.INSIDE)

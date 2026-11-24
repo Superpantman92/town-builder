@@ -1,0 +1,325 @@
+extends GutTest
+## Hub rules with explicit positions and time, without scene nodes.
+
+const PILE: Vector3 = Vector3(-3.0, 0.0, 0.0)
+const CHUTE: Vector3 = Vector3(4.0, 0.0, 1.0)
+const GATE_INSIDE: Vector3 = Vector3(0.0, 0.0, 4.0)
+const GATE_OUTSIDE: Vector3 = Vector3(0.0, 0.0, 6.0)
+const INSIDE_SITE: Vector3 = Vector3(2.0, 0.0, 3.0)
+const OUTSIDE_SITE: Vector3 = Vector3(2.0, 0.0, 8.0)
+
+var hub: HubEconomy
+
+
+func before_each() -> void:
+	hub = HubEconomy.new()
+	hub.set_yard(func(point: Vector3) -> bool: return point.z < 5.0, GATE_INSIDE, GATE_OUTSIDE)
+	hub.pile_position = PILE
+	hub.hub_position = CHUTE
+
+
+func _spawn_worker(position: Vector3 = PILE) -> WorkerAgent:
+	var result: HubEconomy.SpawnResult = hub.try_spawn_worker(position)
+	assert_eq(result.status, HubEconomy.SpawnStatus.SUCCESS)
+	return result.worker
+
+
+func _register_starting_worker() -> WorkerAgent:
+	var worker: WorkerAgent = WorkerAgent.new(0, PILE)
+	assert_true(hub.register_starting_worker(worker))
+	return worker
+
+
+func _walk_to_end(worker: WorkerAgent) -> void:
+	for step: int in 10:
+		if not worker.is_walking():
+			return
+		worker.position = worker.current_waypoint()
+		hub.advance(0.0)
+	fail_test("The worker did not finish walking")
+
+
+func _finish_bucking(worker: WorkerAgent) -> void:
+	hub.advance(worker.chop_seconds)
+	hub.advance(worker.target_tree.fall_seconds)
+	hub.advance(worker.buck_seconds)
+
+
+func _prepare_ground_logs(position: Vector3) -> TreeRecord:
+	var tree: TreeRecord = hub.add_tree(position)
+	tree.begin_fall(PILE)
+	tree.advance(tree.fall_seconds)
+	tree.buck()
+	return tree
+
+
+func test_hub_deposit_and_pile_withdrawals_use_separate_totals() -> void:
+	watch_signals(hub)
+	assert_eq(hub.deposit_at_hub(-1), 0)
+	assert_eq(hub.deposit_at_hub(7), 7)
+	assert_eq(hub.hub_wood, 7)
+
+	assert_false(hub.autopilot)
+	assert_eq(hub.apply_carrier_deposit(4), 4)
+	assert_eq(hub.pile_wood, 4)
+	assert_eq(hub.hub_wood, 7)
+	assert_signal_emitted_with_parameters(hub, "pile_wood_changed", [4], 0)
+
+	hub.add_pile_wood(-1)
+	assert_eq(hub.try_take_pile_wood(-1), 0)
+	assert_eq(hub.try_take_pile_wood(2), 2)
+	assert_eq(hub.try_take_pile_wood(100), 2)
+	assert_eq(hub.try_take_pile_wood(1), 0)
+	assert_eq(hub.pile_wood, 0)
+	assert_eq(hub.hub_wood, 7)
+	assert_signal_emitted_with_parameters(hub, "pile_wood_changed", [2], 1)
+	assert_signal_emitted_with_parameters(hub, "pile_wood_changed", [0], 2)
+	assert_signal_emit_count(hub, "pile_wood_changed", 3)
+	assert_signal_emit_count(hub, "board_changed", 1)
+
+	hub.set_autopilot(true)
+	assert_eq(hub.apply_carrier_deposit(3), 3)
+	assert_eq(hub.hub_wood, 10)
+	assert_eq(hub.pile_wood, 0)
+	assert_signal_emit_count(hub, "board_changed", 3)
+
+
+func test_free_registration_assigns_existing_first_worker_in_place() -> void:
+	var worker: WorkerAgent = hub.add_worker(PILE)
+	assert_null(hub.worker_job(worker))
+	assert_true(hub.register_starting_worker(worker))
+	assert_true(hub.register_starting_worker(worker))
+	assert_eq(hub.workers.size(), 1)
+	assert_same(hub.workers[0], worker)
+	assert_eq(worker.id, 0)
+	assert_eq(hub.worker_job(worker).role, HubWorkerJob.Role.CHOPPER)
+	assert_eq(hub.worker_job(worker).zone, HubWorkerJob.Zone.INSIDE)
+	assert_eq(hub.hub_wood, 0)
+	assert_true(hub.can_haul(worker))
+	assert_false(hub.register_starting_worker(WorkerAgent.new(0, PILE)))
+
+
+func test_paid_spawns_assign_all_four_slots_and_enforce_the_cap() -> void:
+	hub.deposit_at_hub(50)
+	watch_signals(hub)
+	var zones: Array[HubWorkerJob.Zone] = [
+		HubWorkerJob.Zone.INSIDE, HubWorkerJob.Zone.INSIDE,
+		HubWorkerJob.Zone.OUTSIDE, HubWorkerJob.Zone.OUTSIDE,
+	]
+	var roles: Array[HubWorkerJob.Role] = [
+		HubWorkerJob.Role.CHOPPER, HubWorkerJob.Role.CARRIER,
+		HubWorkerJob.Role.CHOPPER, HubWorkerJob.Role.CARRIER,
+	]
+	for index: int in TownSim.MAX_WORKERS:
+		var worker: WorkerAgent = _spawn_worker(CHUTE)
+		assert_same(hub.workers[index], worker)
+		assert_eq(worker.id, index)
+		assert_eq(worker.position, CHUTE)
+		assert_eq(hub.worker_job(worker).zone, zones[index])
+		assert_eq(hub.worker_job(worker).role, roles[index])
+		assert_eq(hub.hub_wood, 50 - 10 * (index + 1))
+		var snapshot: HubStockSnapshot = get_signal_parameters(hub, "board_changed", index)[0]
+		assert_eq(snapshot.worker_count, index + 1)
+		assert_eq(snapshot.wood, hub.hub_wood)
+
+	var capped: HubEconomy.SpawnResult = hub.try_spawn_worker(PILE)
+	assert_eq(capped.status, HubEconomy.SpawnStatus.AT_CAP)
+	assert_null(capped.worker)
+	assert_eq(hub.hub_wood, 10)
+	assert_eq(hub.workers.size(), TownSim.MAX_WORKERS)
+	assert_signal_emit_count(hub, "board_changed", TownSim.MAX_WORKERS)
+
+
+func test_spawn_fails_on_short_hub_stock_even_with_a_full_pile() -> void:
+	hub.deposit_at_hub(9)
+	hub.add_pile_wood(20)
+	hub.stock.add_wood(20)
+	watch_signals(hub)
+	var result: HubEconomy.SpawnResult = hub.try_spawn_worker(PILE)
+	assert_eq(result.status, HubEconomy.SpawnStatus.NOT_ENOUGH_WOOD)
+	assert_null(result.worker)
+	assert_eq(hub.workers.size(), 0)
+	assert_eq(hub.hub_wood, 9)
+	assert_eq(hub.pile_wood, 20)
+	assert_eq(hub.stock.wood, 20)
+	assert_signal_emit_count(hub, "board_changed", 0)
+
+
+func test_board_snapshots_update_when_the_roster_or_autopilot_changes() -> void:
+	var initial: HubStockSnapshot = hub.board_snapshot()
+	watch_signals(hub)
+	_register_starting_worker()
+	hub.set_autopilot(true)
+	hub.set_autopilot(true)
+	hub.autopilot = false
+	assert_signal_emitted_with_parameters(hub, "autopilot_changed", [true], 0)
+	assert_signal_emitted_with_parameters(hub, "autopilot_changed", [false], 1)
+	assert_signal_emit_count(hub, "autopilot_changed", 2)
+	assert_signal_emit_count(hub, "board_changed", 3)
+	var registered: HubStockSnapshot = get_signal_parameters(hub, "board_changed", 0)[0]
+	var enabled: HubStockSnapshot = get_signal_parameters(hub, "board_changed", 1)[0]
+	assert_eq(initial.worker_display, "0/4")
+	assert_eq(registered.worker_display, "1/4")
+	assert_eq(enabled.worker_display, "1/4")
+	assert_false(registered.autopilot)
+	assert_true(enabled.autopilot)
+	assert_false(hub.board_snapshot().autopilot)
+	assert_eq(enabled.wood, 0)
+	var locked: Array[HubStockSnapshot.ResourceSlot] = [enabled.iron, enabled.gold, enabled.food]
+	for slot: HubStockSnapshot.ResourceSlot in locked:
+		assert_eq(slot.value, 0)
+		assert_false(slot.unlocked)
+
+
+func test_solo_chopper_hauls_its_own_logs_to_the_pile_then_the_chute() -> void:
+	var worker: WorkerAgent = _register_starting_worker()
+	var tree: TreeRecord = hub.add_tree(INSIDE_SITE)
+	hub.advance(0.0)
+	assert_same(worker.target_tree, tree)
+	_walk_to_end(worker)
+	_finish_bucking(worker)
+	assert_eq(worker.task, WorkerAgent.Task.PICK_UP_LOGS)
+	assert_eq(hub.carrier_destination(worker), PILE)
+	hub.advance(worker.pickup_seconds)
+	_walk_to_end(worker)
+	hub.advance(worker.deposit_seconds)
+	assert_eq(worker.task, WorkerAgent.Task.RETURN_FOR_LOGS)
+	assert_eq(tree.ground_logs, 2)
+	assert_eq(hub.pile_wood, 1)
+	assert_eq(hub.hub_wood, 0)
+
+	hub.set_autopilot(true)
+	_walk_to_end(worker)
+	hub.advance(worker.pickup_seconds)
+	assert_eq(worker.current_waypoint(), CHUTE)
+	_walk_to_end(worker)
+	hub.advance(worker.deposit_seconds)
+	assert_eq(hub.hub_wood, 1)
+	assert_eq(hub.pile_wood, 1)
+
+
+func test_inside_carrier_takes_over_ground_logs_while_solo_chopper_finishes_its_trip() -> void:
+	var chopper: WorkerAgent = _register_starting_worker()
+	var tree: TreeRecord = hub.add_tree(INSIDE_SITE)
+	hub.advance(0.0)
+	_walk_to_end(chopper)
+	_finish_bucking(chopper)
+	hub.advance(chopper.pickup_seconds)
+	assert_eq(chopper.carried_wood, 1)
+
+	hub.deposit_at_hub(10)
+	var carrier: WorkerAgent = _spawn_worker(tree.position)
+	assert_false(hub.can_haul(chopper))
+	assert_true(hub.can_haul(carrier))
+	hub.advance(0.0)
+	assert_null(chopper.target_tree)
+	assert_same(carrier.target_tree, tree)
+	assert_eq(tree.claimed_by, carrier.id)
+	_walk_to_end(chopper)
+	hub.advance(chopper.deposit_seconds)
+	assert_eq(chopper.task, WorkerAgent.Task.IDLE)
+	assert_eq(hub.pile_wood, 1)
+	assert_eq(hub.hub_wood, 0)
+	assert_eq(carrier.carried_wood, 1)
+	assert_eq(tree.ground_logs, 1)
+	_walk_to_end(carrier)
+	hub.advance(carrier.deposit_seconds)
+	assert_eq(hub.pile_wood, 2)
+	assert_eq(hub.hub_wood, 0)
+
+
+func test_fully_staffed_choppers_leave_ground_logs_and_carriers_haul_in_their_zones() -> void:
+	hub.deposit_at_hub(40)
+	var inside_chopper: WorkerAgent = _spawn_worker()
+	var inside_carrier: WorkerAgent = _spawn_worker(OUTSIDE_SITE)
+	var outside_chopper: WorkerAgent = _spawn_worker()
+	var outside_carrier: WorkerAgent = _spawn_worker(INSIDE_SITE)
+	var inside_tree: TreeRecord = hub.add_tree(INSIDE_SITE)
+	var outside_tree: TreeRecord = hub.add_tree(OUTSIDE_SITE)
+
+	hub.advance(0.0)
+	assert_same(inside_chopper.target_tree, inside_tree)
+	assert_same(outside_chopper.target_tree, outside_tree)
+	assert_eq(inside_carrier.task, WorkerAgent.Task.IDLE)
+	assert_eq(outside_carrier.task, WorkerAgent.Task.IDLE)
+	assert_eq(outside_chopper.remaining_route(), [GATE_INSIDE, GATE_OUTSIDE, OUTSIDE_SITE] as Array[Vector3])
+	_walk_to_end(inside_chopper)
+	_walk_to_end(outside_chopper)
+	_finish_bucking(outside_chopper)
+	assert_eq(inside_chopper.task, WorkerAgent.Task.IDLE)
+	assert_eq(outside_chopper.task, WorkerAgent.Task.IDLE)
+	assert_eq(inside_chopper.carried_wood, 0)
+	assert_eq(outside_chopper.carried_wood, 0)
+	assert_gt(inside_tree.ground_logs, 0)
+	assert_gt(outside_tree.ground_logs, 0)
+
+	hub.advance(0.0)
+	assert_same(inside_carrier.target_tree, inside_tree)
+	assert_same(outside_carrier.target_tree, outside_tree)
+	assert_true(hub.is_inside_yard(inside_carrier.target_tree.position))
+	assert_false(hub.is_inside_yard(outside_carrier.target_tree.position))
+	assert_eq(inside_carrier.remaining_route(), [GATE_OUTSIDE, GATE_INSIDE, INSIDE_SITE] as Array[Vector3])
+	assert_eq(outside_carrier.remaining_route(), [GATE_INSIDE, GATE_OUTSIDE, OUTSIDE_SITE] as Array[Vector3])
+
+
+func test_inside_chopper_reserves_last_inside_tree_while_outside_chopper_can_work() -> void:
+	var inside_chopper: WorkerAgent = _register_starting_worker()
+	hub.deposit_at_hub(20)
+	_spawn_worker()
+	var outside_chopper: WorkerAgent = _spawn_worker()
+	var recovering: TreeRecord = _prepare_ground_logs(INSIDE_SITE)
+	recovering.take_logs(recovering.ground_logs)
+	var reserve: TreeRecord = hub.add_tree(Vector3(12.0, 0.0, 0.0))
+	var outside: TreeRecord = hub.add_tree(OUTSIDE_SITE)
+
+	hub.advance(0.0)
+	assert_eq(inside_chopper.task, WorkerAgent.Task.IDLE)
+	assert_true(reserve.is_available())
+	assert_same(outside_chopper.target_tree, outside)
+	hub.advance(recovering.regrow_seconds)
+	assert_same(inside_chopper.target_tree, recovering)
+
+
+func test_autopilot_redirects_loaded_carrier_at_old_destination_before_deposit() -> void:
+	hub.deposit_at_hub(40)
+	for slot: int in 3:
+		_spawn_worker()
+	var carrier: WorkerAgent = _spawn_worker(OUTSIDE_SITE)
+	_prepare_ground_logs(OUTSIDE_SITE)
+	assert_eq(hub.carrier_destination(carrier), PILE)
+	hub.advance(0.0)
+	_walk_to_end(carrier)
+	hub.advance(carrier.pickup_seconds)
+	assert_eq(carrier.remaining_route(), [GATE_OUTSIDE, GATE_INSIDE, PILE] as Array[Vector3])
+	_walk_to_end(carrier)
+	assert_eq(carrier.task, WorkerAgent.Task.DEPOSIT)
+
+	hub.set_autopilot(true)
+	assert_eq(hub.carrier_destination(carrier), CHUTE)
+	hub.advance(carrier.deposit_seconds)
+	assert_eq(carrier.carried_wood, 1)
+	assert_eq(hub.hub_wood, 0)
+	assert_eq(hub.pile_wood, 0)
+	assert_eq(carrier.current_waypoint(), CHUTE)
+	_walk_to_end(carrier)
+	hub.advance(carrier.deposit_seconds)
+	assert_eq(carrier.carried_wood, 0)
+	assert_eq(hub.hub_wood, 1)
+	assert_eq(hub.pile_wood, 0)
+
+
+func test_unassigned_worker_in_hub_sim_keeps_old_stock_and_drop_off() -> void:
+	hub.set_autopilot(true)
+	var worker: WorkerAgent = hub.add_worker(PILE)
+	var tree: TreeRecord = hub.add_tree(INSIDE_SITE, 1)
+	hub.advance(0.0)
+	assert_same(worker.target_tree, tree)
+	_walk_to_end(worker)
+	_finish_bucking(worker)
+	hub.advance(worker.pickup_seconds)
+	assert_eq(worker.current_waypoint(), PILE)
+	_walk_to_end(worker)
+	hub.advance(worker.deposit_seconds)
+	assert_eq(hub.stock.wood, 1)
+	assert_eq(hub.hub_wood, 0)
+	assert_eq(hub.pile_wood, 0)
