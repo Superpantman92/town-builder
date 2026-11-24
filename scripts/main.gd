@@ -1,6 +1,10 @@
 extends Node3D
-## Starting view of the settlement island.
-##
-## Further gameplay systems arrive in later tasks. This scene shows a
-## place to stand: ground, a directional light, a sky, and a player that
-## can walk around and look with the camera.
+
+@onready var island: MeshInstance3D = $Island
+@onready var ground: StaticBody3D = $Ground
+@onready var ground_shape: CollisionShape3D = $Ground/CollisionShape3D
+
+
+func _ready() -> void:
+	ground.transform = island.transform
+	ground_shape.shape = island.mesh.create_trimesh_shape()

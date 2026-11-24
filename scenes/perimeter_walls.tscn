@@ -1,192 +1,34 @@
-[gd_scene load_steps=13 format=3]
+[gd_scene load_steps=6 format=3]
 
 [ext_resource type="Script" path="res://scripts/perimeter_walls.gd" id="1_perimeter"]
-[ext_resource type="PackedScene" path="res://scenes/palisade_panel.tscn" id="2_panel"]
 
-[sub_resource type="BoxShape3D" id="Shape_back"]
-size = Vector3(4.66, 1.72, 0.46)
+[sub_resource type="StandardMaterial3D" id="Material_wood"]
+vertex_color_use_as_albedo = true
+albedo_color = Color(0.51, 0.31, 0.16, 1)
+roughness = 1.0
 
-[sub_resource type="BoxShape3D" id="Shape_side"]
-size = Vector3(0.46, 1.72, 5.25)
+[sub_resource type="StandardMaterial3D" id="Material_cut_wood"]
+vertex_color_use_as_albedo = true
+albedo_color = Color(0.76, 0.53, 0.31, 1)
+roughness = 1.0
 
-[sub_resource type="BoxShape3D" id="Shape_front"]
-size = Vector3(1.34, 1.72, 0.46)
+[sub_resource type="CylinderMesh" id="Mesh_shaft"]
+material = SubResource("Material_wood")
+top_radius = 0.22
+bottom_radius = 0.245
+height = 1.0
+radial_segments = 7
+cap_top = false
 
-[sub_resource type="BoxShape3D" id="Shape_gate_post"]
-size = Vector3(0.42, 2.1, 0.42)
-
-[sub_resource type="StandardMaterial3D" id="Material_post"]
-albedo_color = Color(0.37, 0.2, 0.1, 1)
-
-[sub_resource type="StandardMaterial3D" id="Material_wrap"]
-albedo_color = Color(0.78, 0.59, 0.32, 1)
-
-[sub_resource type="BoxMesh" id="Mesh_corner_post"]
-material = SubResource("Material_post")
-size = Vector3(0.43, 1.8, 0.43)
-
-[sub_resource type="BoxMesh" id="Mesh_gate_post"]
-material = SubResource("Material_post")
-size = Vector3(0.4, 2.14, 0.4)
-
-[sub_resource type="CylinderMesh" id="Mesh_gate_cap"]
-material = SubResource("Material_post")
-top_radius = 0.15
-bottom_radius = 0.296
-height = 0.24
-radial_segments = 4
-rings = 0
-
-[sub_resource type="BoxMesh" id="Mesh_gate_wrap"]
-material = SubResource("Material_wrap")
-size = Vector3(0.42, 0.095, 0.42)
+[sub_resource type="CylinderMesh" id="Mesh_point"]
+material = SubResource("Material_cut_wood")
+top_radius = 0.0
+bottom_radius = 0.22
+height = 0.34
+radial_segments = 7
+cap_bottom = false
 
 [node name="PerimeterWalls" type="StaticBody3D"]
 script = ExtResource("1_perimeter")
-yard_footprint = Rect2(-1.87, -2.395, 3.74, 4.79)
-
-[node name="BackCollision" type="CollisionShape3D" parent="."]
-position = Vector3(0, 0.86, -2.625)
-shape = SubResource("Shape_back")
-
-[node name="LeftCollision" type="CollisionShape3D" parent="."]
-position = Vector3(-2.1, 0.86, 0)
-shape = SubResource("Shape_side")
-
-[node name="RightCollision" type="CollisionShape3D" parent="."]
-position = Vector3(2.1, 0.86, 0)
-shape = SubResource("Shape_side")
-
-[node name="FrontLeftCollision" type="CollisionShape3D" parent="."]
-position = Vector3(-1.66, 0.86, 2.625)
-shape = SubResource("Shape_front")
-
-[node name="FrontRightCollision" type="CollisionShape3D" parent="."]
-position = Vector3(1.66, 0.86, 2.625)
-shape = SubResource("Shape_front")
-
-[node name="LeftGatePostCollision" type="CollisionShape3D" parent="."]
-position = Vector3(-1.2, 1.05, 2.625)
-shape = SubResource("Shape_gate_post")
-
-[node name="RightGatePostCollision" type="CollisionShape3D" parent="."]
-position = Vector3(1.2, 1.05, 2.625)
-shape = SubResource("Shape_gate_post")
-
-[node name="Back" type="Node3D" parent="."]
-
-[node name="Panel1" parent="Back" instance=ExtResource("2_panel")]
-position = Vector3(-1.575, 0, -2.625)
-
-[node name="Panel2" parent="Back" instance=ExtResource("2_panel")]
-position = Vector3(-0.525, 0, -2.625)
-
-[node name="Panel3" parent="Back" instance=ExtResource("2_panel")]
-position = Vector3(0.525, 0, -2.625)
-
-[node name="Panel4" parent="Back" instance=ExtResource("2_panel")]
-position = Vector3(1.575, 0, -2.625)
-
-[node name="Left" type="Node3D" parent="."]
-
-[node name="Panel1" parent="Left" instance=ExtResource("2_panel")]
-position = Vector3(-2.1, 0, -2.1)
-rotation = Vector3(0, 1.5707963, 0)
-
-[node name="Panel2" parent="Left" instance=ExtResource("2_panel")]
-position = Vector3(-2.1, 0, -1.05)
-rotation = Vector3(0, 1.5707963, 0)
-
-[node name="Panel3" parent="Left" instance=ExtResource("2_panel")]
-position = Vector3(-2.1, 0, 0)
-rotation = Vector3(0, 1.5707963, 0)
-
-[node name="Panel4" parent="Left" instance=ExtResource("2_panel")]
-position = Vector3(-2.1, 0, 1.05)
-rotation = Vector3(0, 1.5707963, 0)
-
-[node name="Panel5" parent="Left" instance=ExtResource("2_panel")]
-position = Vector3(-2.1, 0, 2.1)
-rotation = Vector3(0, 1.5707963, 0)
-
-[node name="Right" type="Node3D" parent="."]
-
-[node name="Panel1" parent="Right" instance=ExtResource("2_panel")]
-position = Vector3(2.1, 0, -2.1)
-rotation = Vector3(0, -1.5707963, 0)
-
-[node name="Panel2" parent="Right" instance=ExtResource("2_panel")]
-position = Vector3(2.1, 0, -1.05)
-rotation = Vector3(0, -1.5707963, 0)
-
-[node name="Panel3" parent="Right" instance=ExtResource("2_panel")]
-position = Vector3(2.1, 0, 0)
-rotation = Vector3(0, -1.5707963, 0)
-
-[node name="Panel4" parent="Right" instance=ExtResource("2_panel")]
-position = Vector3(2.1, 0, 1.05)
-rotation = Vector3(0, -1.5707963, 0)
-
-[node name="Panel5" parent="Right" instance=ExtResource("2_panel")]
-position = Vector3(2.1, 0, 2.1)
-rotation = Vector3(0, -1.5707963, 0)
-
-[node name="Front" type="Node3D" parent="."]
-
-[node name="Panel1" parent="Front" instance=ExtResource("2_panel")]
-position = Vector3(-1.575, 0, 2.625)
-rotation = Vector3(0, 3.1415927, 0)
-
-[node name="Panel2" parent="Front" instance=ExtResource("2_panel")]
-position = Vector3(1.575, 0, 2.625)
-rotation = Vector3(0, 3.1415927, 0)
-
-[node name="BackLeftCorner" type="MeshInstance3D" parent="."]
-position = Vector3(-2.1, 0.86, -2.625)
-mesh = SubResource("Mesh_corner_post")
-
-[node name="BackRightCorner" type="MeshInstance3D" parent="."]
-position = Vector3(2.1, 0.86, -2.625)
-mesh = SubResource("Mesh_corner_post")
-
-[node name="FrontLeftCorner" type="MeshInstance3D" parent="."]
-position = Vector3(-2.1, 0.86, 2.625)
-mesh = SubResource("Mesh_corner_post")
-
-[node name="FrontRightCorner" type="MeshInstance3D" parent="."]
-position = Vector3(2.1, 0.86, 2.625)
-mesh = SubResource("Mesh_corner_post")
-
-[node name="LeftGatePost" type="MeshInstance3D" parent="."]
-position = Vector3(-1.2, 1.03, 2.625)
-mesh = SubResource("Mesh_gate_post")
-
-[node name="Cap" type="MeshInstance3D" parent="LeftGatePost"]
-position = Vector3(0, 1.19, 0)
-rotation = Vector3(0, 0.7853982, 0)
-mesh = SubResource("Mesh_gate_cap")
-
-[node name="UpperWrap" type="MeshInstance3D" parent="LeftGatePost"]
-position = Vector3(0, 0.9, 0)
-mesh = SubResource("Mesh_gate_wrap")
-
-[node name="LowerWrap" type="MeshInstance3D" parent="LeftGatePost"]
-position = Vector3(0, 0.73, 0)
-mesh = SubResource("Mesh_gate_wrap")
-
-[node name="RightGatePost" type="MeshInstance3D" parent="."]
-position = Vector3(1.2, 1.03, 2.625)
-mesh = SubResource("Mesh_gate_post")
-
-[node name="Cap" type="MeshInstance3D" parent="RightGatePost"]
-position = Vector3(0, 1.19, 0)
-rotation = Vector3(0, 0.7853982, 0)
-mesh = SubResource("Mesh_gate_cap")
-
-[node name="UpperWrap" type="MeshInstance3D" parent="RightGatePost"]
-position = Vector3(0, 0.9, 0)
-mesh = SubResource("Mesh_gate_wrap")
-
-[node name="LowerWrap" type="MeshInstance3D" parent="RightGatePost"]
-position = Vector3(0, 0.73, 0)
-mesh = SubResource("Mesh_gate_wrap")
+shaft_mesh = SubResource("Mesh_shaft")
+point_mesh = SubResource("Mesh_point")

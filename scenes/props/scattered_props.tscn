@@ -1,0 +1,42 @@
+[gd_scene load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://scripts/scattered_props.gd" id="1_scatter"]
+
+[sub_resource type="StandardMaterial3D" id="Material_bark"]
+albedo_color = Color(0.41, 0.26, 0.14, 1)
+roughness = 1.0
+
+[sub_resource type="StandardMaterial3D" id="Material_needles"]
+vertex_color_use_as_albedo = true
+roughness = 1.0
+
+[sub_resource type="StandardMaterial3D" id="Material_rock"]
+vertex_color_use_as_albedo = true
+roughness = 0.95
+
+[sub_resource type="CylinderMesh" id="Mesh_trunk"]
+material = SubResource("Material_bark")
+top_radius = 0.17
+bottom_radius = 0.29
+height = 1.8
+radial_segments = 6
+
+[sub_resource type="CylinderMesh" id="Mesh_crown"]
+material = SubResource("Material_needles")
+top_radius = 0.04
+bottom_radius = 1.6
+height = 2.4
+radial_segments = 6
+
+[sub_resource type="SphereMesh" id="Mesh_rock"]
+material = SubResource("Material_rock")
+radius = 0.9
+height = 1.8
+radial_segments = 7
+rings = 3
+
+[node name="ScatteredProps" type="Node3D"]
+script = ExtResource("1_scatter")
+trunk_mesh = SubResource("Mesh_trunk")
+crown_mesh = SubResource("Mesh_crown")
+rock_mesh = SubResource("Mesh_rock")

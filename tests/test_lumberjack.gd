@@ -36,8 +36,18 @@ func test_main_has_one_lumberjack_trees_and_a_drop_off_inside_the_walls() -> voi
 	assert_eq(town.sim.workers.size(), 1)
 	assert_eq(workers()[0].agent, town.sim.workers[0], "The body is bound to its sim agent")
 	assert_gt(town.sim.standing_tree_count(), 0, "At least one harvestable tree stands")
-	for tree: TreeRecord in town.sim.trees:
-		assert_false(walls.is_inside_perimeter(tree.position), "Harvestable trees grow outside the walls")
+	var inside_count: int = 0
+	var outside_count: int = 0
+	for child: Node in town.get_children():
+		if child is HarvestableTree:
+			var tree_view: HarvestableTree = child as HarvestableTree
+			assert_has(town.sim.trees, tree_view.record, "The tree is registered with the sim")
+			if walls.is_inside_perimeter(tree_view.global_position):
+				inside_count += 1
+			else:
+				outside_count += 1
+	assert_gt(inside_count, 0, "At least one harvestable tree grows inside")
+	assert_gt(outside_count, 0, "At least one harvestable tree grows outside")
 	var drop_off: DropOff = town.get_node("DropOff") as DropOff
 	assert_true(walls.is_inside_perimeter(drop_off.global_position), "The drop-off is inside the walls")
 	assert_eq(town.sim.drop_off_position, drop_off.global_position)
@@ -74,7 +84,10 @@ func test_planned_routes_avoid_the_palisade() -> void:
 				[tree.position, drop_off, tree.reach, drop_reach]]:
 			var points: Array[Vector3] = [leg[0]]
 			points.append_array(town.sim.plan_route(leg[0], leg[1]))
-			assert_eq(points.size(), 4, "Crossing the wall routes through both gate points")
+			if walls.is_inside_perimeter(tree.position):
+				assert_eq(points.size(), 2, "Inside trees have a direct route")
+			else:
+				assert_eq(points.size(), 4, "Crossing the wall routes through both gate points")
 			# The worker starts and stops at reach distance from the drop-off and the tree.
 			for index: int in points.size() - 1:
 				var from: Vector3 = points[index]
@@ -87,14 +100,18 @@ func test_planned_routes_avoid_the_palisade() -> void:
 				var blocked: bool = worker.test_move(Transform3D(Basis.IDENTITY, start), end - start, hit)
 				assert_false(blocked, "Route leg %s -> %s is clear (hit %s)" % [
 					start, end, hit.get_collider() if blocked else null])
-	var straight_start: Vector3 = drop_off + Vector3(0.0, 0.1, 0.0)
-	var straight: Vector3 = town.sim.trees[0].position - drop_off
+	var outside_tree: HarvestableTree = town.get_node("HarvestableTreeWest") as HarvestableTree
+	var straight_start: Vector3 = drop_off.move_toward(
+		outside_tree.global_position, town.sim.drop_off_reach
+	) + Vector3.UP * 0.1
+	var straight: Vector3 = outside_tree.global_position - straight_start
 	straight.y = 0.0
-	assert_true(worker.test_move(Transform3D(Basis.IDENTITY, straight_start), straight),
-		"A straight line from the drop-off to a tree would hit the wall")
+	var hit: KinematicCollision3D = KinematicCollision3D.new()
+	assert_true(worker.test_move(Transform3D(Basis.IDENTITY, straight_start), straight, hit))
+	assert_eq(hit.get_collider(), walls, "A direct route to the west tree hits the wall")
 
 
-func test_lumberjack_runs_a_full_loop_without_input() -> void:
+func test_lumberjack_harvests_all_trees_and_uses_the_gate() -> void:
 	Engine.time_scale = 4.0
 	var worker: PeasantWorker = workers()[0]
 	var saw_outside: Array[bool] = [false]
@@ -108,13 +125,16 @@ func test_lumberjack_runs_a_full_loop_without_input() -> void:
 			cross_points.append(worker.global_position)
 			was_inside[0] = inside
 	get_tree().physics_frame.connect(track)
-	await wait_until(func() -> bool: return town.sim.stock.wood >= 1, 15.0)
+	await wait_until(func() -> bool: return town.sim.stock.wood >= 3, 45.0)
 	get_tree().physics_frame.disconnect(track)
-	assert_eq(town.sim.stock.wood, 1, "The lumberjack deposited one log")
-	assert_eq(town.sim.trees.size() - town.sim.standing_tree_count(), 1, "One tree is spent")
+	assert_eq(town.sim.stock.wood, 3, "The lumberjack deposited a log from each tree")
+	var yard_tree: HarvestableTree = town.get_node("HarvestableTreeYard") as HarvestableTree
+	assert_true(yard_tree.record.is_spent)
+	assert_eq(town.sim.standing_tree_count(), 0, "All three trees are spent")
 	assert_true(saw_outside[0], "The lumberjack left the yard")
-	assert_eq(cross_points.size(), 2, "Out and back in once")
+	assert_eq(cross_points.size(), 4, "Out and back once for each outside tree")
 	var gate: Vector3 = walls.gate_point(0.0)
 	for point: Vector3 in cross_points:
-		assert_lt(absf(point.x - gate.x), 1.0, "Crossed the wall line at the gate: %s" % point)
-	assert_eq((main.get_node("Hud/WoodCounter") as Label).text, "Wood: 1", "The counter follows the stock")
+		assert_lt(Vector2(point.x - gate.x, point.z - gate.z).length(), 1.0,
+			"Crossed the wall line at the gate: %s" % point)
+	assert_eq((main.get_node("Hud/WoodCounter") as Label).text, "Wood: 3", "The counter follows the stock")
