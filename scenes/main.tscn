@@ -95,15 +95,23 @@ leader = NodePath("../Player")
 position = Vector3(-1.6, 2.2, 1.4)
 
 [node name="HarvestableTreeEast" parent="Town" instance=ExtResource("5_tree")]
-position = Vector3(3.6, 2.2, 9.2)
+position = Vector3(6, 2.2, 22)
 
 [node name="HarvestableTreeWest" parent="Town" instance=ExtResource("5_tree")]
-position = Vector3(-4.4, 2.2, 9.5)
+position = Vector3(-6, 2.2, 22)
 rotation = Vector3(0, 0.6, 0)
 
 [node name="HarvestableTreeYard" parent="Town" instance=ExtResource("5_tree")]
 position = Vector3(3.1, 2.2, -2.8)
 rotation = Vector3(0, -0.4, 0)
+
+[node name="HarvestableTreeYardWest" parent="Town" instance=ExtResource("5_tree")]
+position = Vector3(-6, 2.2, -3)
+rotation = Vector3(0, 0.8, 0)
+
+[node name="HarvestableTreeYardEast" parent="Town" instance=ExtResource("5_tree")]
+position = Vector3(8, 2.2, 3.5)
+rotation = Vector3(0, 1.4, 0)
 
 [node name="Lumberjack" parent="Town" instance=ExtResource("7_worker")]
 position = Vector3(-0.4, 2.25, 2.2)
@@ -141,3 +149,4 @@ mesh = SubResource("CylinderMesh_choun")
 [node name="ScatteredProps" parent="." instance=ExtResource("9_scatter")]
 position = Vector3(0, 2.2, 0)
 scatter_radius = 117.0
+clearing_radius = 26.0

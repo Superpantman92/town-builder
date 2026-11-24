@@ -29,7 +29,9 @@ func _ready() -> void:
 	for child: Node in get_children():
 		if child is HarvestableTree:
 			var tree_view: HarvestableTree = child as HarvestableTree
-			tree_view.bind(sim.add_tree(tree_view.global_position, tree_view.wood_yield))
+			tree_view.bind(sim.add_tree(
+				tree_view.global_position, tree_view.wood_yield, tree_view.regrow_seconds
+			))
 		elif child is DropOff:
 			var drop_off: DropOff = child as DropOff
 			sim.drop_off_position = drop_off.global_position

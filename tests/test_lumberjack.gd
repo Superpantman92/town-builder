@@ -35,7 +35,7 @@ func test_main_has_one_lumberjack_trees_and_a_drop_off_inside_the_walls() -> voi
 	assert_eq(workers().size(), 1, "Exactly one worker ships in the scene")
 	assert_eq(town.sim.workers.size(), 1)
 	assert_eq(workers()[0].agent, town.sim.workers[0], "The body is bound to its sim agent")
-	assert_gt(town.sim.standing_tree_count(), 0, "At least one harvestable tree stands")
+	assert_true(walls.is_inside_perimeter(workers()[0].global_position), "The worker starts inside")
 	var inside_count: int = 0
 	var outside_count: int = 0
 	for child: Node in town.get_children():
@@ -46,20 +46,45 @@ func test_main_has_one_lumberjack_trees_and_a_drop_off_inside_the_walls() -> voi
 				inside_count += 1
 			else:
 				outside_count += 1
-	assert_gt(inside_count, 0, "At least one harvestable tree grows inside")
+				var local_position: Vector3 = walls.to_local(tree_view.global_position)
+				assert_gt(Vector2(local_position.x, local_position.z).length(), walls.inner_radius)
+				assert_gt(local_position.z, walls.gate_center.z, "Outside trees are past the gate line")
+	assert_eq(inside_count, 3, "Three harvestable trees grow inside")
 	assert_gt(outside_count, 0, "At least one harvestable tree grows outside")
+	assert_eq(town.sim.standing_tree_count(), inside_count + outside_count)
 	var drop_off: DropOff = town.get_node("DropOff") as DropOff
 	assert_true(walls.is_inside_perimeter(drop_off.global_position), "The drop-off is inside the walls")
 	assert_eq(town.sim.drop_off_position, drop_off.global_position)
 
 
-func test_tree_view_shows_a_stump_when_spent() -> void:
-	var tree_view: HarvestableTree = town.get_node("HarvestableTreeEast") as HarvestableTree
-	assert_false(tree_view.stump.visible)
+func test_tree_view_shows_growth_stages_and_restores_the_trunk_collider() -> void:
+	var tree_view: HarvestableTree = town.get_node("HarvestableTreeYard") as HarvestableTree
+	var other: HarvestableTree = town.get_node("HarvestableTreeYardWest") as HarvestableTree
+	var shape: CylinderShape3D = tree_view.trunk_collision.shape as CylinderShape3D
+	var other_shape: CylinderShape3D = other.trunk_collision.shape as CylinderShape3D
+	var full_height: float = shape.height
+	var full_center: Vector3 = tree_view.trunk_collision.position
+	assert_eq(tree_view.record.regrow_seconds, tree_view.regrow_seconds)
+
 	tree_view.record.chop()
 	assert_true(tree_view.stump.visible, "A spent tree shows its stump")
-	var other: HarvestableTree = town.get_node("HarvestableTreeWest") as HarvestableTree
 	assert_false(other.stump.visible, "Felling one tree leaves the other standing")
+	assert_lt(shape.height, full_height, "The stump has a low collider")
+	assert_eq(other_shape.height, full_height, "Other trees keep their colliders")
+
+	var half_delay: float = tree_view.regrow_seconds * 0.5
+	town.sim.advance(half_delay)
+	assert_false(tree_view.stump.visible)
+	assert_true(tree_view.standing.visible, "The sapling is visible halfway through the delay")
+	assert_between(tree_view.standing.scale.y, 0.1, 0.6)
+	assert_eq(tree_view.standing.rotation.z, 0.0, "The sapling is upright")
+	assert_lt(shape.height, full_height)
+
+	town.sim.advance(half_delay)
+	assert_true(tree_view.standing.visible)
+	assert_eq(tree_view.standing.scale, Vector3.ONE)
+	assert_eq(shape.height, full_height, "The standing collider is restored")
+	assert_eq(tree_view.trunk_collision.position, full_center)
 
 
 func test_worker_scene_can_be_instanced_twice() -> void:
@@ -111,30 +136,16 @@ func test_planned_routes_avoid_the_palisade() -> void:
 	assert_eq(hit.get_collider(), walls, "A direct route to the west tree hits the wall")
 
 
-func test_lumberjack_harvests_all_trees_and_uses_the_gate() -> void:
+func test_lumberjack_keeps_harvesting_after_regrowth_without_leaving_the_yard() -> void:
 	Engine.time_scale = 4.0
 	var worker: PeasantWorker = workers()[0]
 	var saw_outside: Array[bool] = [false]
-	var cross_points: Array[Vector3] = []
-	var was_inside: Array[bool] = [walls.is_inside_perimeter(worker.global_position)]
 	var track: Callable = func() -> void:
-		var inside: bool = walls.is_inside_perimeter(worker.global_position)
-		if not inside:
+		if not walls.is_inside_perimeter(worker.global_position):
 			saw_outside[0] = true
-		if inside != was_inside[0]:
-			cross_points.append(worker.global_position)
-			was_inside[0] = inside
 	get_tree().physics_frame.connect(track)
-	await wait_until(func() -> bool: return town.sim.stock.wood >= 3, 45.0)
+	await wait_until(func() -> bool: return town.sim.stock.wood >= 4, 65.0)
 	get_tree().physics_frame.disconnect(track)
-	assert_eq(town.sim.stock.wood, 3, "The lumberjack deposited a log from each tree")
-	var yard_tree: HarvestableTree = town.get_node("HarvestableTreeYard") as HarvestableTree
-	assert_true(yard_tree.record.is_spent)
-	assert_eq(town.sim.standing_tree_count(), 0, "All three trees are spent")
-	assert_true(saw_outside[0], "The lumberjack left the yard")
-	assert_eq(cross_points.size(), 4, "Out and back once for each outside tree")
-	var gate: Vector3 = walls.gate_point(0.0)
-	for point: Vector3 in cross_points:
-		assert_lt(Vector2(point.x - gate.x, point.z - gate.z).length(), 1.0,
-			"Crossed the wall line at the gate: %s" % point)
-	assert_eq((main.get_node("Hud/WoodCounter") as Label).text, "Wood: 3", "The counter follows the stock")
+	assert_gte(town.sim.stock.wood, 4, "Four logs from three yard trees require a repeat harvest")
+	assert_false(saw_outside[0], "The lumberjack stayed inside for the whole run")
+	assert_eq((main.get_node("Hud/WoodCounter") as Label).text, "Wood: %d" % town.sim.stock.wood)

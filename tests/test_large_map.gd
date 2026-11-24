@@ -50,10 +50,12 @@ func test_same_seed_reproduces_tree_and_rock_layouts() -> void:
 	var copy: ScatteredProps = SCATTER_SCENE.instantiate() as ScatteredProps
 	copy.scatter_seed = scatter.scatter_seed
 	copy.scatter_radius = scatter.scatter_radius
+	copy.clearing_radius = scatter.clearing_radius
 	add_child_autofree(copy)
 	var different: ScatteredProps = SCATTER_SCENE.instantiate() as ScatteredProps
 	different.scatter_seed = scatter.scatter_seed + 1
 	different.scatter_radius = scatter.scatter_radius
+	different.clearing_radius = scatter.clearing_radius
 	add_child_autofree(different)
 	for trees: bool in [true, false]:
 		var original: PackedVector3Array = _obstacle_centers(scatter, trees)
