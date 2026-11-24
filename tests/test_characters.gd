@@ -1,5 +1,5 @@
 extends GutTest
-## Shared humanoid visual, its walk / run / idle cycle, and the crosshair HUD.
+## Shared humanoid visual and its walk / run / idle cycle.
 
 const VISUAL_SCENE: PackedScene = preload("res://scenes/character_visual.tscn")
 const PLAYER_SCENE: PackedScene = preload("res://scenes/player.tscn")
@@ -38,6 +38,8 @@ func test_leader_and_peasant_share_the_visual_with_different_looks() -> void:
 	assert_eq(leader.visual.hat_style, CharacterVisual.HatStyle.CROWN)
 	assert_true(peasant.visual.axe.visible, "The peasant carries an axe")
 	assert_false(leader.visual.axe.visible)
+	assert_true(leader.visual.sword.visible, "The leader carries a sword")
+	assert_false(peasant.visual.sword.visible, "Peasants do not carry swords")
 	var leader_shirt: StandardMaterial3D = (leader.visual.get_node("Rig/Torso") as MeshInstance3D).material_override
 	var peasant_shirt: StandardMaterial3D = (peasant.visual.get_node("Rig/Torso") as MeshInstance3D).material_override
 	assert_ne(leader_shirt, peasant_shirt, "Each instance owns its clothes material")
@@ -105,15 +107,24 @@ func test_peasant_chop_and_carry_poses() -> void:
 		assert_eq(peasant.visual.chop_swing, 1.0, "The axe has swung down")
 
 
-func test_crosshair_shows_only_while_the_mouse_is_captured() -> void:
+func test_crosshair_is_gone_from_the_main_hud() -> void:
 	var main: Node3D = MAIN_SCENE.instantiate() as Node3D
 	add_child_autofree(main)
 	(main.get_node("Player") as Player).set_physics_process(false)
-	var crosshair: Crosshair = main.get_node("Hud/Crosshair") as Crosshair
-	assert_eq(crosshair.mouse_filter, Control.MOUSE_FILTER_IGNORE, "The crosshair never eats clicks")
-	crosshair.show_for_mouse_mode(Input.MOUSE_MODE_CAPTURED)
-	assert_true(crosshair.visible)
-	crosshair.show_for_mouse_mode(Input.MOUSE_MODE_VISIBLE)
-	assert_false(crosshair.visible)
-	var anchors: Vector2 = Vector2(crosshair.anchor_left, crosshair.anchor_top)
-	assert_eq(anchors, Vector2(0.5, 0.5), "The crosshair is centred")
+	assert_null(main.get_node_or_null("Hud/Crosshair"), "The HUD crosshair has been removed")
+
+
+func test_legs_still_swing_while_the_sword_is_drawn() -> void:
+	visual.show_sword = true
+	visual.apply_look()
+	visual.sword.start_draw()
+	for i: int in 60:
+		visual.update_motion(0.0, 1.0 / 60.0)
+	assert_true(visual.is_sword_drawn, "The draw finishes within a second")
+	for i: int in 20:
+		visual.update_motion(3.0, 1.0 / 60.0)
+	assert_true(visual.is_moving())
+	assert_gt(absf(visual.leg_left.rotation.x), 0.05, "Legs still swing while the sword is drawn")
+	assert_almost_eq(
+		visual.arm_right.rotation.x, visual.sword_ready_pose, 0.1, "The sword arm holds the ready pose"
+	)

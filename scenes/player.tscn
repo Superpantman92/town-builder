@@ -36,6 +36,7 @@ hat_color = Color(0.95, 0.75, 0.2, 1)
 cape_color = Color(0.72, 0.16, 0.16, 1)
 hat_style = 2
 show_cape = true
+show_sword = true
 
 [node name="CameraRig" type="Node3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.6, 0)

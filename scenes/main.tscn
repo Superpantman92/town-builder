@@ -9,7 +9,6 @@
 [ext_resource type="PackedScene" path="res://scenes/peasant_worker.tscn" id="7_worker"]
 [ext_resource type="Script" path="res://scripts/wood_counter.gd" id="8_wood_counter"]
 [ext_resource type="PackedScene" path="res://scenes/props/scattered_props.tscn" id="9_scatter"]
-[ext_resource type="Script" path="res://scripts/crosshair.gd" id="10_crosshair"]
 [ext_resource type="Script" path="res://scripts/interact_prompt.gd" id="11_interact_prompt"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_0wfyh"]
@@ -135,16 +134,6 @@ text = "Wood: 0"
 label_settings = SubResource("LabelSettings_wood")
 script = ExtResource("8_wood_counter")
 town = NodePath("../../Town")
-
-[node name="Crosshair" type="Control" parent="Hud"]
-layout_mode = 3
-anchors_preset = 8
-anchor_left = 0.5
-anchor_top = 0.5
-anchor_right = 0.5
-anchor_bottom = 0.5
-mouse_filter = 2
-script = ExtResource("10_crosshair")
 
 [node name="InteractPrompt" type="Label" parent="Hud" node_paths=PackedStringArray("player")]
 layout_mode = 1

@@ -6,7 +6,9 @@ extends Node3D
 ## Owners call `update_motion()` every physics frame with their horizontal
 ## speed. Clothes are recoloured from the exported colours so the town leader
 ## and the peasants can share this one scene. The peasant also drives the
-## `chopping` / `chop_swing` and `carrying` poses.
+## `chopping` / `chop_swing` and `carrying` poses. The leader's placeholder
+## `Sword` (see `scripts/sword.gd`) travels between a hip scabbard and the
+## right hand; `show_sword` keeps it off the peasants.
 
 enum Locomotion { IDLE, WALK, RUN }
 enum HatStyle { NONE, STRAW, CROWN }
@@ -21,6 +23,7 @@ enum HatStyle { NONE, STRAW, CROWN }
 @export var hat_style: HatStyle = HatStyle.NONE
 @export var show_cape: bool = false
 @export var show_axe: bool = false
+@export var show_sword: bool = false
 
 @export_group("Motion")
 ## Below this horizontal speed (m/s) the character stands idle.
@@ -36,6 +39,8 @@ enum HatStyle { NONE, STRAW, CROWN }
 @export var run_bob: float = 0.08
 @export var run_lean: float = 0.12
 @export var blend_speed: float = 10.0
+## Right arm rest angle (radians) while the sword is drawn, drawing, or sheathing.
+@export var sword_ready_pose: float = -1.0
 
 ## Set by the owner: true while the axe is swinging.
 var chopping: bool = false
@@ -43,6 +48,12 @@ var chopping: bool = false
 var chop_swing: float = 0.0
 ## Set by the owner: true while a log is held.
 var carrying: bool = false
+
+## True only once the sword has fully finished drawing. Fires `sword_drawn_changed`.
+var is_sword_drawn: bool:
+	get: return sword.is_sword_drawn
+
+signal sword_drawn_changed(is_drawn: bool)
 
 var locomotion: Locomotion = Locomotion.IDLE
 var stride_phase: float = 0.0
@@ -60,10 +71,27 @@ var _idle_time: float = 0.0
 @onready var straw_hat: Node3D = $Rig/StrawHat
 @onready var crown: Node3D = $Rig/Crown
 @onready var cape: Node3D = $Rig/Cape
+@onready var sword: Sword = $Rig/Sword
 
 
 func _ready() -> void:
 	apply_look()
+	sword.drawn_state_changed.connect(func(is_drawn: bool) -> void: sword_drawn_changed.emit(is_drawn))
+
+
+## Starts the draw animation. Returns false (no-op) if not fully sheathed.
+func try_draw_sword() -> bool:
+	return sword.start_draw()
+
+
+## Starts the sheathe animation. Returns false (no-op) if not fully drawn.
+func try_sheathe_sword() -> bool:
+	return sword.start_sheathe()
+
+
+## Snaps straight to sheathed, skipping any in-progress draw or sheathe.
+func force_sheathe_sword() -> void:
+	sword.force_sheathe()
 
 
 func apply_look() -> void:
@@ -80,6 +108,7 @@ func apply_look() -> void:
 	crown.visible = hat_style == HatStyle.CROWN
 	cape.visible = show_cape
 	axe.visible = show_axe
+	sword.visible = show_sword
 	carried_log.visible = carrying
 
 
@@ -98,6 +127,7 @@ func is_moving() -> bool:
 
 ## Advances the limb cycle. Call once per physics frame.
 func update_motion(horizontal_speed: float, delta: float) -> void:
+	sword.update(delta)
 	locomotion = locomotion_for_speed(horizontal_speed)
 	var running: bool = locomotion == Locomotion.RUN
 	var blend: float = clampf(delta * blend_speed, 0.0, 1.0)
@@ -125,8 +155,11 @@ func update_motion(horizontal_speed: float, delta: float) -> void:
 	if chopping:
 		left_target = -0.9
 	arm_left.rotation.x = lerp_angle(arm_left.rotation.x, left_target, blend)
+	var sword_busy: bool = show_sword and sword.state != Sword.State.SHEATHED
 	if chopping:
 		arm_right.rotation.x = lerpf(-2.4, -0.7, chop_swing)
+	elif sword_busy:
+		arm_right.rotation.x = lerp_angle(arm_right.rotation.x, sword_ready_pose, blend)
 	else:
 		arm_right.rotation.x = lerp_angle(arm_right.rotation.x, right_target, blend)
 	carried_log.visible = carrying

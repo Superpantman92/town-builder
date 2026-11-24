@@ -25,6 +25,12 @@ const DROPPED_LOG_SCENE: PackedScene = preload("res://scenes/props/dropped_log.t
 @onready var pickup_sound: AudioStreamPlayer3D = $PickupSound
 @onready var place_sound: AudioStreamPlayer3D = $PlaceSound
 
+## True only once the sword has fully finished drawing. Fires `sword_drawn_changed`.
+var is_sword_drawn: bool:
+	get: return visual.is_sword_drawn
+
+signal sword_drawn_changed(is_drawn: bool)
+
 var spawn_position: Vector3
 var carried_wood: int = 0
 var interactor: Interactor = Interactor.new()
@@ -33,6 +39,7 @@ var interactor: Interactor = Interactor.new()
 func _ready() -> void:
 	spawn_position = global_position
 	visual.run_threshold = (walk_speed + sprint_speed) * 0.5
+	visual.sword_drawn_changed.connect(func(is_drawn: bool) -> void: sword_drawn_changed.emit(is_drawn))
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -50,6 +57,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	elif event.is_action_pressed("ui_cancel"):
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	elif event.is_action_pressed("draw_sword") and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		try_draw_sword()
+	elif event.is_action_pressed("sheathe_sword") and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		visual.try_sheathe_sword()
 
 
 func movement_direction() -> Vector3:
@@ -107,10 +118,19 @@ func can_carry_more() -> bool:
 	return carried_wood < carry_capacity
 
 
+## Carrying wood takes both hands, so drawing is blocked while carrying and
+## the wheel input is simply ignored (the wood is never dropped for this).
+func try_draw_sword() -> bool:
+	if is_carrying():
+		return false
+	return visual.try_draw_sword()
+
+
 ## Called by an `Interactable` ground log or pile when the player takes one.
 func pick_up_log() -> void:
 	carried_wood += 1
 	visual.carrying = is_carrying()
+	visual.force_sheathe_sword()
 	pickup_sound.play()
 
 
