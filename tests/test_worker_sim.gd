@@ -54,7 +54,7 @@ func test_worker_follows_task_flow_from_chop_to_deposit() -> void:
 	walk_to_end(worker)
 	assert_eq(worker.task, WorkerAgent.Task.DEPOSIT)
 	sim.advance(worker.deposit_seconds)
-	assert_eq(worker.task, WorkerAgent.Task.IDLE, "No trees left, so the worker idles")
+	assert_eq(worker.task, WorkerAgent.Task.IDLE, "The worker returns to idle after depositing")
 	assert_eq(worker.carried_wood, 0)
 
 
@@ -67,15 +67,24 @@ func test_deposit_increases_wood_stock_by_tree_yield() -> void:
 	assert_signal_emitted_with_parameters(sim.stock, "wood_changed", [3])
 
 
-func test_spent_tree_rejects_a_further_chop() -> void:
-	var tree: TreeRecord = sim.add_tree(TREE_POSITION, 2)
+func test_tree_regrows_and_yields_wood_again() -> void:
+	var tree: TreeRecord = sim.add_tree(TREE_POSITION, 2, 16.0)
 	assert_eq(tree.chop(), 2)
-	assert_true(tree.is_spent)
-	assert_eq(tree.chop(), 0, "A spent tree gives no more wood")
-	assert_false(tree.is_available(), "A spent tree cannot be claimed")
-	var worker: WorkerAgent = sim.add_worker(DROP_OFF)
+	sim.advance(7.0)
+	assert_eq(tree.growth_stage, TreeRecord.GrowthStage.STUMP)
+	assert_eq(tree.chop(), 0, "A stump gives no more wood")
+	assert_false(tree.is_available(), "A stump cannot be claimed")
 	sim.advance(1.0)
-	assert_eq(worker.task, WorkerAgent.Task.IDLE, "There is nothing left to chop")
+	assert_eq(tree.growth_stage, TreeRecord.GrowthStage.SAPLING)
+	assert_false(tree.is_available(), "A sapling cannot be claimed")
+	sim.advance(7.0)
+	assert_true(tree.is_spent, "The tree is still growing before the delay ends")
+	sim.advance(1.0)
+	assert_eq(tree.growth_stage, TreeRecord.GrowthStage.STANDING)
+	assert_true(tree.is_available(), "The tree can be claimed again after the full delay")
+	assert_eq(tree.chop(), 2, "A regrown tree keeps its yield")
+	sim.advance(1.0)
+	assert_eq(tree.growth_stage, TreeRecord.GrowthStage.STUMP, "Each chop restarts the timer")
 
 
 func test_worker_starts_another_loop_while_trees_stand() -> void:
@@ -85,9 +94,51 @@ func test_worker_starts_another_loop_while_trees_stand() -> void:
 	run_one_loop(worker)
 	run_one_loop(worker)
 	assert_eq(sim.stock.wood, 2)
-	assert_eq(sim.standing_tree_count(), 0, "Trees do not respawn")
+	assert_eq(sim.standing_tree_count(), 0, "Both trees are still regrowing")
 	sim.advance(1.0)
 	assert_eq(worker.task, WorkerAgent.Task.IDLE)
+
+
+func test_claim_prefers_the_nearest_inside_tree_over_a_closer_outside_tree() -> void:
+	sim.set_yard(func(point: Vector3) -> bool: return point.x < 0.0, Vector3.ZERO, Vector3.ZERO)
+	var outside: TreeRecord = sim.add_tree(Vector3.RIGHT)
+	sim.add_tree(Vector3.LEFT * 8.0)
+	var nearest_inside: TreeRecord = sim.add_tree(Vector3.LEFT * 4.0)
+	var worker: WorkerAgent = sim.add_worker(DROP_OFF)
+	assert_eq(sim.claim_nearest_tree(worker), nearest_inside)
+	assert_true(outside.is_available())
+
+
+func test_worker_reserves_last_inside_tree_until_another_regrows() -> void:
+	sim.set_yard(func(point: Vector3) -> bool: return point.x < 0.0, Vector3.ZERO, Vector3.ZERO)
+	var outside: TreeRecord = sim.add_tree(Vector3.RIGHT)
+	var recovering: TreeRecord = sim.add_tree(Vector3.LEFT, 1, 16.0)
+	var reserve: TreeRecord = sim.add_tree(Vector3.LEFT * 4.0)
+	var worker: WorkerAgent = sim.add_worker(Vector3.LEFT)
+	recovering.chop()
+
+	sim.advance(8.0)
+	assert_eq(worker.task, WorkerAgent.Task.IDLE, "The worker waits in the yard while the sapling grows")
+	assert_null(worker.target_tree)
+	assert_true(reserve.is_available(), "The last standing inside tree stays available")
+	assert_true(outside.is_available(), "The worker leaves outside trees alone during regrowth")
+
+	sim.advance(8.0)
+	assert_eq(worker.target_tree, recovering, "The worker can claim an inside tree once the supply recovers")
+	assert_eq(worker.task, WorkerAgent.Task.WALK_TO_TREE)
+
+
+func test_pending_inside_claim_keeps_a_second_worker_from_taking_the_reserve() -> void:
+	sim.set_yard(func(point: Vector3) -> bool: return point.x < 0.0, Vector3.ZERO, Vector3.ZERO)
+	var first_tree: TreeRecord = sim.add_tree(Vector3.LEFT)
+	var reserve: TreeRecord = sim.add_tree(Vector3.LEFT * 4.0)
+	var first: WorkerAgent = sim.add_worker(Vector3.LEFT)
+	var second: WorkerAgent = sim.add_worker(Vector3.LEFT)
+
+	sim.advance(0.0)
+	assert_eq(first.target_tree, first_tree)
+	assert_eq(second.task, WorkerAgent.Task.IDLE)
+	assert_true(reserve.is_available())
 
 
 func test_second_worker_does_not_break_the_first() -> void:

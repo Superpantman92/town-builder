@@ -8,7 +8,7 @@ const GATE_POST_SCALE: float = 1.3
 const STAKE_SPACING: float = 0.45
 const BASE_DEPTH: float = 0.08
 
-@export_range(3.0, 20.0, 0.05) var inner_radius: float = 5.75
+@export_range(3.0, 30.0, 0.05) var inner_radius: float = 17.25
 @export var shaft_mesh: CylinderMesh
 @export var point_mesh: CylinderMesh
 

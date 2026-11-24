@@ -23,14 +23,17 @@ func test_main_instances_the_standalone_perimeter_scene() -> void:
 
 
 func test_perimeter_uses_a_horizontal_radius_and_the_gate_line() -> void:
+	assert_eq(walls.inner_radius, 17.25)
 	assert_true(walls.is_inside_perimeter(player.global_position), "Spawn is inside the yard")
 	assert_true(walls.is_inside_perimeter(walls.global_position + Vector3.UP * 100.0))
-	assert_true(walls.is_inside_perimeter(walls.to_global(Vector3(-3.5, 0.0, -3.5))))
-	assert_false(walls.is_inside_perimeter(walls.to_global(Vector3(-4.5, 0.0, -4.5))),
+	assert_true(walls.is_inside_perimeter(walls.to_global(Vector3(-12.0, 0.0, -12.0))))
+	assert_false(walls.is_inside_perimeter(walls.to_global(Vector3(-13.0, 0.0, -13.0))),
 		"A diagonal point with both coordinates below the radius is still outside the circle")
 	assert_true(walls.is_inside_perimeter(walls.gate_point(-1.0)))
 	assert_false(walls.is_inside_perimeter(walls.gate_point(1.5)), "Beyond the gate on the grass")
+	assert_eq(walls.gate_outward, Vector3.BACK)
 	assert_eq(walls.gate_point(0.0), walls.to_global(walls.gate_center))
+	assert_almost_eq(walls.gate_center.z, walls.inner_radius, 0.25, "The gate follows the enlarged ring")
 
 
 func test_solid_ring_stops_the_player_capsule() -> void:

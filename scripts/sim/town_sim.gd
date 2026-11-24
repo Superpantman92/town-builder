@@ -28,8 +28,10 @@ func set_yard(is_inside: Callable, gate_inside: Vector3, gate_outside: Vector3) 
 	_gate_outside = gate_outside
 
 
-func add_tree(position: Vector3, wood_yield: int = 1) -> TreeRecord:
-	var tree: TreeRecord = TreeRecord.new(position, wood_yield)
+func add_tree(
+	position: Vector3, wood_yield: int = 1, regrow_seconds: float = TreeRecord.DEFAULT_REGROW_SECONDS
+) -> TreeRecord:
+	var tree: TreeRecord = TreeRecord.new(position, wood_yield, regrow_seconds)
 	trees.append(tree)
 	return tree
 
@@ -45,6 +47,8 @@ func add_worker(position: Vector3) -> WorkerAgent:
 
 
 func advance(delta: float) -> void:
+	for tree: TreeRecord in trees:
+		tree.advance(delta)
 	for worker: WorkerAgent in workers:
 		worker.advance(self, delta)
 
@@ -58,18 +62,34 @@ func standing_tree_count() -> int:
 
 
 func claim_nearest_tree(worker: WorkerAgent) -> TreeRecord:
-	var best: TreeRecord = null
-	var best_distance: float = INF
+	var nearest_inside: TreeRecord = null
+	var nearest_outside: TreeRecord = null
+	var inside_distance: float = INF
+	var outside_distance: float = INF
+	var available_inside: int = 0
+	var inside_recovering_or_claimed: bool = false
 	for tree: TreeRecord in trees:
-		if not tree.is_available():
-			continue
+		var inside: bool = is_inside_yard(tree.position)
 		var distance: float = worker.position.distance_squared_to(tree.position)
-		if distance < best_distance:
-			best = tree
-			best_distance = distance
-	if best != null:
-		best.claimed_by = worker.id
-	return best
+		if inside:
+			if not tree.is_available():
+				inside_recovering_or_claimed = true
+				continue
+			available_inside += 1
+			if distance < inside_distance:
+				nearest_inside = tree
+				inside_distance = distance
+		elif tree.is_available() and distance < outside_distance:
+			nearest_outside = tree
+			outside_distance = distance
+	# An existing claim can also turn into a stump before the next tree regrows.
+	# Keep one tree available and wait for the yard supply instead of going outside.
+	if inside_recovering_or_claimed and available_inside <= 1:
+		return null
+	var target: TreeRecord = nearest_inside if nearest_inside != null else nearest_outside
+	if target != null:
+		target.claimed_by = worker.id
+	return target
 
 
 func is_inside_yard(point: Vector3) -> bool:
