@@ -3,7 +3,8 @@ extends CharacterBody3D
 ## Third-person town leader movement: simple and readable.
 ##
 ## Movement is relative to the camera rig, which the mouse orbits around the
-## player. The visual body turns to face the direction the player is moving.
+## player. The visual body turns to face the direction the player is moving and
+## plays a walk or run cycle from the horizontal speed.
 
 @export var walk_speed: float = 4.5
 @export var sprint_speed: float = 7.5
@@ -16,13 +17,14 @@ extends CharacterBody3D
 
 @onready var camera_rig: Node3D = $CameraRig
 @onready var camera_pitch: Node3D = $CameraRig/CameraPitch
-@onready var visual: Node3D = $Visual
+@onready var visual: CharacterVisual = $Visual
 
 var spawn_position: Vector3
 
 
 func _ready() -> void:
 	spawn_position = global_position
+	visual.run_threshold = (walk_speed + sprint_speed) * 0.5
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -70,8 +72,13 @@ func _physics_process(delta: float) -> void:
 	if direction.length() > 0.01:
 		var target_angle := atan2(direction.x, direction.z)
 		visual.rotation.y = lerp_angle(visual.rotation.y, target_angle, delta * turn_speed)
+	visual.update_motion(horizontal_speed(), delta)
 
 	reset_if_fallen()
+
+
+func horizontal_speed() -> float:
+	return Vector2(velocity.x, velocity.z).length()
 
 
 func reset_if_fallen() -> void:

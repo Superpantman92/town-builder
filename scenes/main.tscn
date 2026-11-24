@@ -1,4 +1,4 @@
-[gd_scene load_steps=20 format=3 uid="uid://bgfcph1ylperr"]
+[gd_scene load_steps=21 format=3 uid="uid://bgfcph1ylperr"]
 
 [ext_resource type="Script" uid="uid://dvtngapa6e6kj" path="res://scripts/main.gd" id="1_o5qli"]
 [ext_resource type="PackedScene" path="res://scenes/player.tscn" id="2_player"]
@@ -9,6 +9,7 @@
 [ext_resource type="PackedScene" path="res://scenes/peasant_worker.tscn" id="7_worker"]
 [ext_resource type="Script" path="res://scripts/wood_counter.gd" id="8_wood_counter"]
 [ext_resource type="PackedScene" path="res://scenes/props/scattered_props.tscn" id="9_scatter"]
+[ext_resource type="Script" path="res://scripts/crosshair.gd" id="10_crosshair"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_0wfyh"]
 sky_top_color = Color(0.31, 0.52, 0.82, 1)
@@ -127,6 +128,16 @@ text = "Wood: 0"
 label_settings = SubResource("LabelSettings_wood")
 script = ExtResource("8_wood_counter")
 town = NodePath("../../Town")
+
+[node name="Crosshair" type="Control" parent="Hud"]
+layout_mode = 3
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+mouse_filter = 2
+script = ExtResource("10_crosshair")
 
 [node name="Water" type="MeshInstance3D" parent="." unique_id=2130572548]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.15, 0)

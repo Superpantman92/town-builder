@@ -10,9 +10,7 @@ extends CharacterBody3D
 @export var gravity: float = 18.0
 @export var chop_swings_per_second: float = 2.5
 
-@onready var visual: Node3D = $Visual
-@onready var axe_arm: Node3D = $Visual/AxeArm
-@onready var carried_log: Node3D = $Visual/CarriedLog
+@onready var visual: CharacterVisual = $Visual
 
 var agent: WorkerAgent
 
@@ -49,9 +47,8 @@ func _update_visual(direction: Vector3, delta: float) -> void:
 	facing.y = 0.0
 	if facing.length() > 0.01:
 		visual.rotation.y = lerp_angle(visual.rotation.y, atan2(facing.x, facing.z), delta * turn_speed)
-	carried_log.visible = agent.carried_wood > 0
-	if agent.task == WorkerAgent.Task.CHOP:
-		var swing: float = absf(sin(agent.task_time * PI * chop_swings_per_second))
-		axe_arm.rotation.x = lerpf(-2.4, -0.7, swing)
-	else:
-		axe_arm.rotation.x = lerp_angle(axe_arm.rotation.x, 0.0, delta * turn_speed)
+	visual.carrying = agent.carried_wood > 0
+	visual.chopping = agent.task == WorkerAgent.Task.CHOP
+	if visual.chopping:
+		visual.chop_swing = absf(sin(agent.task_time * PI * chop_swings_per_second))
+	visual.update_motion(Vector2(velocity.x, velocity.z).length(), delta)

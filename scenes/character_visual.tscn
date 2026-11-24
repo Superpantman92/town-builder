@@ -1,0 +1,283 @@
+[gd_scene load_steps=29 format=3]
+
+[ext_resource type="Script" path="res://scripts/character_visual.gd" id="1_visual"]
+
+[sub_resource type="StandardMaterial3D" id="Mat_skin"]
+resource_local_to_scene = true
+albedo_color = Color(0.93, 0.74, 0.58, 1)
+roughness = 0.8
+
+[sub_resource type="StandardMaterial3D" id="Mat_shirt"]
+resource_local_to_scene = true
+albedo_color = Color(0.26, 0.46, 0.64, 1)
+roughness = 0.8
+
+[sub_resource type="StandardMaterial3D" id="Mat_pants"]
+resource_local_to_scene = true
+albedo_color = Color(0.36, 0.27, 0.2, 1)
+roughness = 0.9
+
+[sub_resource type="StandardMaterial3D" id="Mat_boots"]
+resource_local_to_scene = true
+albedo_color = Color(0.22, 0.15, 0.1, 1)
+roughness = 0.9
+
+[sub_resource type="StandardMaterial3D" id="Mat_hat"]
+resource_local_to_scene = true
+albedo_color = Color(0.95, 0.75, 0.2, 1)
+roughness = 0.7
+
+[sub_resource type="StandardMaterial3D" id="Mat_cape"]
+resource_local_to_scene = true
+albedo_color = Color(0.7, 0.18, 0.16, 1)
+roughness = 0.9
+
+[sub_resource type="StandardMaterial3D" id="Mat_eye"]
+albedo_color = Color(0.08, 0.07, 0.07, 1)
+
+[sub_resource type="StandardMaterial3D" id="Mat_wood"]
+albedo_color = Color(0.5, 0.32, 0.16, 1)
+roughness = 0.9
+
+[sub_resource type="StandardMaterial3D" id="Mat_metal"]
+albedo_color = Color(0.62, 0.64, 0.68, 1)
+metallic = 0.4
+roughness = 0.4
+
+[sub_resource type="BoxMesh" id="Mesh_torso"]
+size = Vector3(0.52, 0.58, 0.32)
+
+[sub_resource type="BoxMesh" id="Mesh_hips"]
+size = Vector3(0.46, 0.16, 0.28)
+
+[sub_resource type="BoxMesh" id="Mesh_belt"]
+size = Vector3(0.54, 0.08, 0.34)
+
+[sub_resource type="BoxMesh" id="Mesh_cape"]
+size = Vector3(0.48, 0.78, 0.05)
+
+[sub_resource type="BoxMesh" id="Mesh_leg"]
+size = Vector3(0.18, 0.62, 0.2)
+
+[sub_resource type="BoxMesh" id="Mesh_boot"]
+size = Vector3(0.2, 0.13, 0.3)
+
+[sub_resource type="BoxMesh" id="Mesh_sleeve"]
+size = Vector3(0.15, 0.46, 0.16)
+
+[sub_resource type="SphereMesh" id="Mesh_hand"]
+radius = 0.085
+height = 0.17
+radial_segments = 6
+rings = 3
+
+[sub_resource type="SphereMesh" id="Mesh_head"]
+radius = 0.25
+height = 0.5
+radial_segments = 10
+rings = 6
+
+[sub_resource type="SphereMesh" id="Mesh_nose"]
+radius = 0.06
+height = 0.11
+radial_segments = 6
+rings = 3
+
+[sub_resource type="BoxMesh" id="Mesh_eye"]
+size = Vector3(0.05, 0.08, 0.03)
+
+[sub_resource type="CylinderMesh" id="Mesh_brim"]
+top_radius = 0.4
+bottom_radius = 0.4
+height = 0.04
+radial_segments = 10
+
+[sub_resource type="CylinderMesh" id="Mesh_hat_top"]
+top_radius = 0.15
+bottom_radius = 0.2
+height = 0.16
+radial_segments = 10
+
+[sub_resource type="CylinderMesh" id="Mesh_crown"]
+top_radius = 0.21
+bottom_radius = 0.19
+height = 0.14
+radial_segments = 8
+
+[sub_resource type="BoxMesh" id="Mesh_crown_point"]
+size = Vector3(0.07, 0.1, 0.07)
+
+[sub_resource type="BoxMesh" id="Mesh_handle"]
+size = Vector3(0.05, 0.05, 0.6)
+
+[sub_resource type="BoxMesh" id="Mesh_axe_head"]
+size = Vector3(0.04, 0.22, 0.14)
+
+[sub_resource type="CylinderMesh" id="Mesh_log"]
+top_radius = 0.1
+bottom_radius = 0.11
+height = 0.8
+radial_segments = 6
+
+[node name="CharacterVisual" type="Node3D"]
+script = ExtResource("1_visual")
+
+[node name="Rig" type="Node3D" parent="."]
+
+[node name="Hips" type="MeshInstance3D" parent="Rig"]
+position = Vector3(0, 0.8, 0)
+material_override = SubResource("Mat_pants")
+mesh = SubResource("Mesh_hips")
+
+[node name="Torso" type="MeshInstance3D" parent="Rig"]
+position = Vector3(0, 1.13, 0)
+material_override = SubResource("Mat_shirt")
+mesh = SubResource("Mesh_torso")
+
+[node name="Belt" type="MeshInstance3D" parent="Rig"]
+position = Vector3(0, 0.88, 0)
+material_override = SubResource("Mat_boots")
+mesh = SubResource("Mesh_belt")
+
+[node name="Cape" type="MeshInstance3D" parent="Rig"]
+visible = false
+position = Vector3(0, 1.0, -0.19)
+rotation = Vector3(0.08, 0, 0)
+material_override = SubResource("Mat_cape")
+mesh = SubResource("Mesh_cape")
+
+[node name="Head" type="MeshInstance3D" parent="Rig"]
+position = Vector3(0, 1.66, 0)
+material_override = SubResource("Mat_skin")
+mesh = SubResource("Mesh_head")
+
+[node name="Nose" type="MeshInstance3D" parent="Rig"]
+position = Vector3(0, 1.63, 0.24)
+material_override = SubResource("Mat_skin")
+mesh = SubResource("Mesh_nose")
+
+[node name="EyeLeft" type="MeshInstance3D" parent="Rig"]
+position = Vector3(-0.09, 1.71, 0.225)
+material_override = SubResource("Mat_eye")
+mesh = SubResource("Mesh_eye")
+
+[node name="EyeRight" type="MeshInstance3D" parent="Rig"]
+position = Vector3(0.09, 1.71, 0.225)
+material_override = SubResource("Mat_eye")
+mesh = SubResource("Mesh_eye")
+
+[node name="StrawHat" type="Node3D" parent="Rig"]
+visible = false
+position = Vector3(0, 1.84, 0)
+
+[node name="Brim" type="MeshInstance3D" parent="Rig/StrawHat"]
+material_override = SubResource("Mat_hat")
+mesh = SubResource("Mesh_brim")
+
+[node name="Top" type="MeshInstance3D" parent="Rig/StrawHat"]
+position = Vector3(0, 0.1, 0)
+material_override = SubResource("Mat_hat")
+mesh = SubResource("Mesh_hat_top")
+
+[node name="Crown" type="Node3D" parent="Rig"]
+visible = false
+position = Vector3(0, 1.88, 0)
+
+[node name="Band" type="MeshInstance3D" parent="Rig/Crown"]
+material_override = SubResource("Mat_hat")
+mesh = SubResource("Mesh_crown")
+
+[node name="PointFront" type="MeshInstance3D" parent="Rig/Crown"]
+position = Vector3(0, 0.1, 0.17)
+material_override = SubResource("Mat_hat")
+mesh = SubResource("Mesh_crown_point")
+
+[node name="PointLeft" type="MeshInstance3D" parent="Rig/Crown"]
+position = Vector3(-0.17, 0.1, 0)
+material_override = SubResource("Mat_hat")
+mesh = SubResource("Mesh_crown_point")
+
+[node name="PointRight" type="MeshInstance3D" parent="Rig/Crown"]
+position = Vector3(0.17, 0.1, 0)
+material_override = SubResource("Mat_hat")
+mesh = SubResource("Mesh_crown_point")
+
+[node name="PointBack" type="MeshInstance3D" parent="Rig/Crown"]
+position = Vector3(0, 0.1, -0.17)
+material_override = SubResource("Mat_hat")
+mesh = SubResource("Mesh_crown_point")
+
+[node name="LegLeft" type="Node3D" parent="Rig"]
+position = Vector3(-0.12, 0.8, 0)
+
+[node name="Leg" type="MeshInstance3D" parent="Rig/LegLeft"]
+position = Vector3(0, -0.36, 0)
+material_override = SubResource("Mat_pants")
+mesh = SubResource("Mesh_leg")
+
+[node name="Boot" type="MeshInstance3D" parent="Rig/LegLeft"]
+position = Vector3(0, -0.735, 0.04)
+material_override = SubResource("Mat_boots")
+mesh = SubResource("Mesh_boot")
+
+[node name="LegRight" type="Node3D" parent="Rig"]
+position = Vector3(0.12, 0.8, 0)
+
+[node name="Leg" type="MeshInstance3D" parent="Rig/LegRight"]
+position = Vector3(0, -0.36, 0)
+material_override = SubResource("Mat_pants")
+mesh = SubResource("Mesh_leg")
+
+[node name="Boot" type="MeshInstance3D" parent="Rig/LegRight"]
+position = Vector3(0, -0.735, 0.04)
+material_override = SubResource("Mat_boots")
+mesh = SubResource("Mesh_boot")
+
+[node name="ArmLeft" type="Node3D" parent="Rig"]
+position = Vector3(-0.34, 1.36, 0)
+rotation = Vector3(0, 0, -0.08)
+
+[node name="Sleeve" type="MeshInstance3D" parent="Rig/ArmLeft"]
+position = Vector3(0, -0.22, 0)
+material_override = SubResource("Mat_shirt")
+mesh = SubResource("Mesh_sleeve")
+
+[node name="Hand" type="MeshInstance3D" parent="Rig/ArmLeft"]
+position = Vector3(0, -0.5, 0)
+material_override = SubResource("Mat_skin")
+mesh = SubResource("Mesh_hand")
+
+[node name="ArmRight" type="Node3D" parent="Rig"]
+position = Vector3(0.34, 1.36, 0)
+rotation = Vector3(0, 0, 0.08)
+
+[node name="Sleeve" type="MeshInstance3D" parent="Rig/ArmRight"]
+position = Vector3(0, -0.22, 0)
+material_override = SubResource("Mat_shirt")
+mesh = SubResource("Mesh_sleeve")
+
+[node name="Hand" type="MeshInstance3D" parent="Rig/ArmRight"]
+position = Vector3(0, -0.5, 0)
+material_override = SubResource("Mat_skin")
+mesh = SubResource("Mesh_hand")
+
+[node name="Axe" type="Node3D" parent="Rig/ArmRight"]
+visible = false
+position = Vector3(0, -0.5, 0)
+
+[node name="Handle" type="MeshInstance3D" parent="Rig/ArmRight/Axe"]
+position = Vector3(0, 0, 0.22)
+material_override = SubResource("Mat_wood")
+mesh = SubResource("Mesh_handle")
+
+[node name="AxeHead" type="MeshInstance3D" parent="Rig/ArmRight/Axe"]
+position = Vector3(0, -0.04, 0.47)
+material_override = SubResource("Mat_metal")
+mesh = SubResource("Mesh_axe_head")
+
+[node name="CarriedLog" type="MeshInstance3D" parent="Rig"]
+visible = false
+position = Vector3(0, 1.18, 0.45)
+rotation = Vector3(0, 0, 1.5707964)
+material_override = SubResource("Mat_wood")
+mesh = SubResource("Mesh_log")
