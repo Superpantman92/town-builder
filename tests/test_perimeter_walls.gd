@@ -54,3 +54,13 @@ func test_player_capsule_can_walk_straight_from_spawn_through_gate() -> void:
 	var outside: Vector3 = walls.gate_point(4.0) + Vector3.UP * 0.08
 	assert_false(player.test_move(from, outside - from.origin), "The capsule fits through the opening")
 	assert_false(walls.is_inside_perimeter(outside), "The path exits the yard")
+
+
+func test_solid_ring_stops_the_capsule_at_maximum_jump_height() -> void:
+	await wait_physics_frames(2)
+	for step: int in range(1, 16):
+		var outward: Vector3 = Vector3.BACK.rotated(Vector3.UP, step * TAU / 16.0)
+		var start: Vector3 = walls.to_global(outward * (walls.inner_radius - 0.8) + Vector3.UP * 0.8)
+		var hit: KinematicCollision3D = KinematicCollision3D.new()
+		assert_true(player.test_move(Transform3D(Basis.IDENTITY, start), outward * 2.5, hit))
+		assert_eq(hit.get_collider(), walls)

@@ -5,6 +5,7 @@ extends GutTest
 ## these tests exercise the same authoritative records the lumberjack uses.
 
 const MAIN_SCENE: PackedScene = preload("res://scenes/main.tscn")
+const WORKER_SCENE: PackedScene = preload("res://scenes/peasant_worker.tscn")
 const FAKE_INTERACTABLE: Script = preload("res://tests/fake_interactable.gd")
 
 var main: Node3D
@@ -102,20 +103,60 @@ func test_taking_from_the_pile_decrements_stock_and_fails_when_empty() -> void:
 
 
 func test_dropping_spawns_a_ground_log_without_changing_stock() -> void:
+	await wait_physics_frames(2)
 	player.pick_up_log()
-	player.global_position = Vector3(3.0, 2.2, 5.0)
+	player.global_position = Vector3(3.0, 2.9, 5.0)
 	var stock_before: int = town.sim.pile_wood
 
 	player.try_interact()
 
 	assert_false(player.is_carrying())
 	assert_eq(town.sim.pile_wood, stock_before)
-	var found: Node = null
+	var found: DroppedLog = null
 	for child: Node in main.get_children():
 		if child is DroppedLog:
-			found = child
-	assert_not_null(found, "Dropping spawns a DroppedLog the player (or lumberjack) can pick up later")
-	assert_almost_eq((found as Node3D).global_position.distance_to(player.global_position), 0.0, 0.01)
+			found = child as DroppedLog
+	assert_not_null(found, "Dropping spawns a DroppedLog the player can pick up later")
+	if found == null:
+		return
+	assert_almost_eq(found.global_position, Vector3(3.0, 2.2, 5.0), Vector3.ONE * 0.01,
+		"Dropping in the air places the log on the ground below")
+
+
+func test_dropped_log_is_passable_and_targetable_by_e() -> void:
+	player.global_position = Vector3(3.0, 2.85, 5.0)
+	await wait_physics_frames(2)
+	player.pick_up_log()
+	player.try_interact()
+	var log_pickup: DroppedLog = main.get_node("DroppedLog") as DroppedLog
+	var worker: PeasantWorker = WORKER_SCENE.instantiate() as PeasantWorker
+	worker.position = Vector3(3.0, 2.23, 6.0)
+	add_child_autofree(worker)
+	player.global_position = Vector3(3.0, 2.23, 4.0)
+
+	var camera: Camera3D = Camera3D.new()
+	add_child_autofree(camera)
+	camera.global_position = player.global_position + Vector3.UP * 0.085
+	camera.look_at(log_pickup.global_position + Vector3.UP * 0.115)
+	var closer: Node3D = FAKE_INTERACTABLE.new() as Node3D
+	add_child_autofree(closer)
+	closer.add_to_group(Interactable.GROUP)
+	closer.global_position = player.global_position + Vector3.RIGHT * 0.5
+	await wait_physics_frames(2)
+
+	assert_eq(log_pickup.collision_layer, CarryItem.LAYER)
+	assert_eq(player.collision_mask & CarryItem.LAYER, 0)
+	assert_eq(worker.collision_mask & CarryItem.LAYER, 0)
+	assert_false(player.test_move(player.global_transform, Vector3.BACK * 1.1))
+	assert_false(worker.test_move(worker.global_transform, Vector3.FORWARD * 1.1))
+	player.interactor.update_target(player, camera)
+	assert_eq(player.interactor.current_target, log_pickup, "The camera ray takes priority over proximity")
+	closer.remove_from_group(Interactable.GROUP)
+	player.interactor.update_target(player, null)
+	assert_eq(player.interactor.current_target, log_pickup, "Proximity also finds the log")
+	player.try_interact()
+	assert_true(player.is_carrying(), "E takes the dropped log")
+	assert_true(log_pickup.is_queued_for_deletion())
 
 
 func test_delivering_to_the_pile_increments_stock_and_clears_carried_state() -> void:
