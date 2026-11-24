@@ -1,8 +1,8 @@
 # Town Builder
 
-A 3D low-poly town builder. You lead a settlement: gather resources, raise buildings, and expand the town. The target feel is Valheim's place and pace mixed with Age of Empires' growth, drawn in a stylised low-poly look with roughly Overwatch-level readability.
+A third-person small-town management sim with a Schedule 1 feel: hands-on and visceral, with big buttons, levers and satisfying sounds. You are the town leader, and you physically run the economy until it can be automated. Art is slightly cartoonish, like Schedule 1, Age of Empires or Civilization, with Overwatch-level polish as the aspiration.
 
-This repository is the foundation. Opening it shows a small island, a directional light, a sky, and a camera. Gameplay comes in later changes. Agents working in this repo should follow [AGENTS.md](AGENTS.md).
+The current design, roadmap and working conventions are in [docs/GAME_DESIGN.md](docs/GAME_DESIGN.md). Technical architecture is summarised in [docs/TECH_DESIGN.md](docs/TECH_DESIGN.md). Agents working in this repo should follow [AGENTS.md](AGENTS.md).
 
 ## Requirements
 
