@@ -29,7 +29,9 @@ func set_yard(is_inside: Callable, gate_inside: Vector3, gate_outside: Vector3) 
 
 
 func add_tree(
-	position: Vector3, wood_yield: int = 1, regrow_seconds: float = TreeRecord.DEFAULT_REGROW_SECONDS
+	position: Vector3,
+	wood_yield: int = TreeRecord.DEFAULT_WOOD_YIELD,
+	regrow_seconds: float = TreeRecord.DEFAULT_REGROW_SECONDS
 ) -> TreeRecord:
 	var tree: TreeRecord = TreeRecord.new(position, wood_yield, regrow_seconds)
 	trees.append(tree)

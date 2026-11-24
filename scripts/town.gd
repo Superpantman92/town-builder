@@ -36,6 +36,7 @@ func _ready() -> void:
 			var drop_off: DropOff = child as DropOff
 			sim.drop_off_position = drop_off.global_position
 			sim.drop_off_reach = drop_off.reach
+			drop_off.bind(sim.stock)
 		elif child is PeasantWorker:
 			var worker_view: PeasantWorker = child as PeasantWorker
 			var agent: WorkerAgent = sim.add_worker(worker_view.global_position)

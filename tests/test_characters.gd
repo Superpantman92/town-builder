@@ -93,11 +93,16 @@ func test_peasant_chop_and_carry_poses() -> void:
 	assert_true(peasant.visual.carrying)
 	assert_true(peasant.visual.carried_log.visible, "The carried log shows")
 	peasant.agent.carried_wood = 0
-	peasant.agent.task = WorkerAgent.Task.CHOP
-	peasant._update_visual(Vector3.ZERO, 1.0 / 60.0)
-	assert_true(peasant.visual.chopping)
-	assert_false(peasant.visual.carried_log.visible)
-	assert_lt(peasant.visual.arm_right.rotation.x, -0.6, "The axe arm is raised to chop")
+	for task: WorkerAgent.Task in [WorkerAgent.Task.CHOP, WorkerAgent.Task.BUCK]:
+		peasant.agent.task = task
+		peasant.agent.task_time = 0.0
+		peasant._update_visual(Vector3.ZERO, 1.0 / 60.0)
+		assert_true(peasant.visual.chopping)
+		assert_false(peasant.visual.carried_log.visible)
+		assert_lt(peasant.visual.arm_right.rotation.x, -0.6, "The axe arm is raised")
+		peasant.agent.task_time = 0.5 / peasant.chop_swings_per_second
+		peasant._update_visual(Vector3.ZERO, 1.0 / 60.0)
+		assert_eq(peasant.visual.chop_swing, 1.0, "The axe has swung down")
 
 
 func test_crosshair_shows_only_while_the_mouse_is_captured() -> void:
