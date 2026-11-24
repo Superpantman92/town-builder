@@ -13,6 +13,8 @@ extends Node3D
 enum Locomotion { IDLE, WALK, RUN }
 enum HatStyle { NONE, STRAW, CROWN }
 
+const LANDING_SECONDS: float = 0.15
+
 @export_group("Look")
 @export var skin_color: Color = Color(0.93, 0.74, 0.58)
 @export var shirt_color: Color = Color(0.26, 0.46, 0.64)
@@ -60,6 +62,8 @@ var stride_phase: float = 0.0
 var _move_weight: float = 0.0
 var _amplitude: float = 0.0
 var _idle_time: float = 0.0
+var _was_airborne: bool = false
+var _landing_time: float = 0.0
 
 @onready var rig: Node3D = $Rig
 @onready var leg_left: Node3D = $Rig/LegLeft
@@ -126,7 +130,7 @@ func is_moving() -> bool:
 
 
 ## Advances the limb cycle. Call once per physics frame.
-func update_motion(horizontal_speed: float, delta: float) -> void:
+func update_motion(horizontal_speed: float, delta: float, airborne: bool = false) -> void:
 	sword.update(delta)
 	locomotion = locomotion_for_speed(horizontal_speed)
 	var running: bool = locomotion == Locomotion.RUN
@@ -139,12 +143,24 @@ func update_motion(horizontal_speed: float, delta: float) -> void:
 	_idle_time += delta
 
 	var swing: float = sin(stride_phase) * _amplitude * _move_weight
-	leg_left.rotation.x = -swing
-	leg_right.rotation.x = swing
-
 	var bob: float = run_bob if running else walk_bob
 	rig.position.y = absf(sin(stride_phase)) * bob * _move_weight
-	rig.rotation.x = lerpf(rig.rotation.x, run_lean if running else 0.0, blend)
+	var lean: float = run_lean if running else 0.0
+	if airborne:
+		_landing_time = 0.0
+		swing = 0.0
+		rig.position.y = 0.0
+		lean = 0.08
+	elif _was_airborne:
+		_landing_time = LANDING_SECONDS
+	else:
+		_landing_time = maxf(0.0, _landing_time - delta)
+	_was_airborne = airborne
+	var landing_weight: float = _landing_time / LANDING_SECONDS
+	leg_left.rotation.x = -0.4 if airborne else lerpf(-swing, -0.45, landing_weight)
+	leg_right.rotation.x = 0.28 if airborne else lerpf(swing, 0.45, landing_weight)
+	rig.position.y = lerpf(rig.position.y, -0.08, landing_weight)
+	rig.rotation.x = lerpf(rig.rotation.x, lean + 0.18 * landing_weight, blend)
 
 	var breathe: float = sin(_idle_time * 2.0) * 0.03 * (1.0 - _move_weight)
 	var left_target: float = swing * 0.8 + breathe

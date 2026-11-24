@@ -12,6 +12,8 @@ var _claimed: bool = false
 
 
 func _ready() -> void:
+	collision_layer = CarryItem.LAYER
+	collision_mask = 0
 	add_to_group(Interactable.GROUP)
 	var log_view: Node3D = CUT_LOG.instantiate() as Node3D
 	log_view.position.y = 0.115

@@ -12,6 +12,7 @@ const DROPPED_LOG_SCENE: PackedScene = preload("res://scenes/props/dropped_log.t
 @export var sprint_speed: float = 7.5
 @export var turn_speed: float = 10.0
 @export var gravity: float = 18.0
+@export_range(0.6, 0.8, 0.01, "suffix:m") var jump_height: float = 0.7
 @export var mouse_sensitivity: float = 0.0025
 @export var min_pitch_degrees: float = -40.0
 @export var max_pitch_degrees: float = 70.0
@@ -82,7 +83,11 @@ func _physics_process(delta: float) -> void:
 	velocity.z = direction.z * speed
 
 	if is_on_floor():
-		velocity.y = 0.0
+		if Input.is_action_just_pressed("jump"):
+			# move_and_slide uses this velocity for the entire first step.
+			velocity.y = sqrt(2.0 * gravity * jump_height) - gravity * delta * 0.5
+		else:
+			velocity.y = 0.0
 	else:
 		velocity.y -= gravity * delta
 
@@ -91,7 +96,7 @@ func _physics_process(delta: float) -> void:
 	if direction.length() > 0.01:
 		var target_angle := atan2(direction.x, direction.z)
 		visual.rotation.y = lerp_angle(visual.rotation.y, target_angle, delta * turn_speed)
-	visual.update_motion(horizontal_speed(), delta)
+	visual.update_motion(horizontal_speed(), delta, not is_on_floor())
 
 	reset_if_fallen()
 
@@ -164,8 +169,11 @@ func try_interact() -> void:
 
 
 func _drop_at_feet() -> void:
+	var ground: Dictionary = CarryItem.ground_below(self, fall_reset_y)
+	if ground.is_empty():
+		return
 	if drop_log() <= 0:
 		return
 	var dropped: Node3D = DROPPED_LOG_SCENE.instantiate() as Node3D
 	get_parent().add_child(dropped)
-	dropped.global_position = global_position
+	dropped.global_position = ground["position"]
