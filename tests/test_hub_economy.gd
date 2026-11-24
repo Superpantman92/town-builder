@@ -171,6 +171,87 @@ func test_board_snapshots_update_when_the_roster_or_autopilot_changes() -> void:
 		assert_false(slot.unlocked)
 
 
+func test_tax_keeps_fractional_progress_as_workers_join_and_leave() -> void:
+	hub.advance(20.0)
+	assert_eq(hub.tax_pot, 0, "An empty town generates no tax")
+	_register_starting_worker()
+	for tick: int in 1199:
+		hub.advance(1.0 / 60.0)
+	assert_eq(hub.tax_pot, 0)
+	hub.advance(1.0 / 60.0)
+	assert_eq(hub.tax_pot, 1, "One worker earns one coin in 20 seconds")
+
+	hub.advance(5.0)
+	hub.deposit_at_hub(10)
+	var carrier: WorkerAgent = _spawn_worker()
+	hub.advance(7.5)
+	assert_eq(hub.tax_pot, 2, "The second worker doubles the rate without resetting progress")
+	hub.advance(10.0)
+	assert_eq(hub.tax_pot, 3, "Two workers earn one coin in 10 seconds")
+	hub.workers.erase(carrier)
+	hub.advance(10.0)
+	assert_eq(hub.tax_pot, 3)
+	hub.advance(10.0)
+	assert_eq(hub.tax_pot, 4)
+
+
+func test_tax_uses_the_hub_roster_including_unassigned_workers() -> void:
+	hub.add_worker(PILE)
+	hub.advance(20.0)
+	assert_eq(hub.tax_pot, 1)
+
+
+func test_tax_respects_the_configured_rate_and_cap_without_banking_overflow() -> void:
+	hub.tax_rate = 0.2
+	hub.tax_pot_cap = 3
+	_register_starting_worker()
+	watch_signals(hub)
+	hub.advance(12.5)
+	assert_eq(hub.tax_pot, 2)
+	hub.advance(50.0)
+	assert_eq(hub.tax_pot, 3)
+	hub.advance(50.0)
+	assert_eq(hub.tax_pot, 3)
+	assert_signal_emit_count(hub, "board_changed", 2)
+
+	assert_eq(hub.collect_taxes(), 3)
+	hub.advance(4.0)
+	assert_eq(hub.tax_pot, 0, "Time and coins beyond the cap are discarded")
+	hub.advance(1.0)
+	assert_eq(hub.tax_pot, 1)
+
+
+func test_tax_collection_unlocks_gold_and_updates_the_board_with_the_treasury() -> void:
+	_register_starting_worker()
+	watch_signals(hub)
+	assert_eq(hub.collect_taxes(), 0)
+	assert_false(hub.board_snapshot().gold.unlocked)
+	assert_signal_emit_count(hub, "board_changed", 0)
+
+	hub.advance(45.0)
+	var accrued: HubStockSnapshot = get_signal_parameters(hub, "board_changed", 0)[0]
+	assert_eq(accrued.tax_pot, 2)
+	assert_eq(accrued.gold.value, 0)
+	assert_false(accrued.gold.unlocked)
+	assert_eq(hub.collect_taxes(), 2)
+	assert_eq(hub.tax_pot, 0)
+	assert_eq(hub.hub_gold, 2)
+	var collected: HubStockSnapshot = get_signal_parameters(hub, "board_changed", 1)[0]
+	assert_eq(collected.tax_pot, 0)
+	assert_eq(collected.gold.value, 2)
+	assert_true(collected.gold.unlocked)
+	assert_false(collected.iron.unlocked)
+	assert_false(collected.food.unlocked)
+	assert_eq(collected.iron.value, 0)
+	assert_eq(collected.food.value, 0)
+
+	hub.advance(15.0)
+	assert_eq(hub.collect_taxes(), 1, "Collecting below the cap preserves fractional progress")
+	assert_eq(hub.board_snapshot().gold.value, 3)
+	assert_eq(hub.collect_taxes(), 0)
+	assert_signal_emit_count(hub, "board_changed", 4)
+
+
 func test_solo_chopper_hauls_its_own_logs_to_the_pile_then_the_chute() -> void:
 	var worker: WorkerAgent = _register_starting_worker()
 	var tree: TreeRecord = hub.add_tree(INSIDE_SITE)

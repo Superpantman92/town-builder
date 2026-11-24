@@ -10,6 +10,8 @@ signal autopilot_changed(enabled: bool)
 signal board_changed(snapshot: HubStockSnapshot)
 
 const SPAWN_WORKER_WOOD_COST: int = 10
+const DEFAULT_TAX_POT_CAP: int = 50
+const DEFAULT_TAX_RATE: float = 1.0 / 20.0
 
 enum SpawnStatus { SUCCESS, NOT_ENOUGH_WOOD, AT_CAP }
 
@@ -33,6 +35,10 @@ var pile_position: Vector3:
 var hub_wood: int:
 	get:
 		return _hub_stock.wood
+## The hub stock holds collected gold alongside its spendable wood.
+var hub_gold: int:
+	get:
+		return _hub_stock.gold
 var pile_wood: int:
 	get:
 		return _pile_stock.wood
@@ -42,10 +48,19 @@ var autopilot: bool:
 	set(value):
 		set_autopilot(value)
 
+## Configured by Town before the first tick. The rate is coins per worker per second.
+var tax_rate: float = DEFAULT_TAX_RATE
+var tax_pot_cap: int = DEFAULT_TAX_POT_CAP
+var tax_pot: int:
+	get:
+		return _tax_pot
+
 var _hub_stock: TownStock = TownStock.new()
 var _pile_stock: TownStock = TownStock.new()
 var _autopilot: bool = false
 var _jobs: Dictionary[WorkerAgent, HubWorkerJob] = {}
+var _tax_pot: int = 0
+var _tax_remainder: float = 0.0
 
 
 func _init() -> void:
@@ -57,6 +72,15 @@ func deposit_at_hub(amount: int) -> int:
 	var added: int = maxi(amount, 0)
 	_hub_stock.add_wood(added)
 	return added
+
+
+func collect_taxes() -> int:
+	var collected: int = _tax_pot
+	if collected > 0:
+		_tax_pot = 0
+		_hub_stock.add_gold(collected)
+		_emit_board_changed()
+	return collected
 
 
 func add_pile_wood(amount: int) -> void:
@@ -92,7 +116,7 @@ func carrier_destination(worker: WorkerAgent) -> Vector3:
 
 
 func board_snapshot() -> HubStockSnapshot:
-	return HubStockSnapshot.new(hub_wood, workers.size(), MAX_WORKERS, autopilot)
+	return HubStockSnapshot.new(hub_wood, workers.size(), MAX_WORKERS, autopilot, hub_gold, tax_pot)
 
 
 ## Keeps the usual unassigned lumberjack behaviour.
@@ -175,6 +199,22 @@ func advance(delta: float) -> void:
 			worker.advance(self, delta)
 		else:
 			job.advance(self, worker, delta)
+	_accrue_taxes(delta)
+
+
+func _accrue_taxes(delta: float) -> void:
+	var space: int = tax_pot_cap - _tax_pot
+	if space <= 0 or delta <= 0.0:
+		return
+	# Every worker on this hub's roster contributes, including any unassigned
+	# add_worker() callers. A plain TownSim has no tax system.
+	var earned: float = minf(_tax_remainder + delta * workers.size() * tax_rate, float(space))
+	# Allow for accumulated rounding at an exact coin boundary.
+	var coins: int = floori(earned + 1e-9)
+	_tax_remainder = maxf(0.0, earned - coins)
+	if coins > 0:
+		_tax_pot += coins
+		_emit_board_changed()
 
 
 func _on_hub_wood_changed(total: int) -> void:

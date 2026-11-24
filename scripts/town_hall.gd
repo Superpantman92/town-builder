@@ -7,20 +7,20 @@ const OBSTACLE_MARGIN: float = 0.4
 const CORNER_MARGIN: float = OBSTACLE_MARGIN + WorkerAgent.WAYPOINT_REACH + 0.15
 
 @onready var worker_spawn: Marker3D = $WorkerSpawn
-@onready var _hall_shape: CollisionShape3D = $Hall/Collision
 @onready var _console_shape: CollisionShape3D = $Console/Collision
 @onready var _delivery_point: Marker3D = $DeliveryPoint
 @onready var _chute: DepositChute = $Console/Chute
 @onready var _button: SpawnWorkerButton = $Console/SpawnButton
 @onready var _lever: AutopilotLever = $Console/AutopilotLever
 @onready var _board: StockBoard = $Console/StockBoard
+@onready var _tax_pot: TaxPot = $Console/TaxPot
 
 var _edges: PackedVector2Array
 var _corners: PackedVector2Array
 
 
 func _ready() -> void:
-	var footprint: Rect2 = _footprint(_hall_shape).merge(_footprint(_console_shape))
+	var footprint: Rect2 = _footprint(_console_shape)
 	_edges = _rectangle_corners(footprint.grow(OBSTACLE_MARGIN))
 	_corners = _rectangle_corners(footprint.grow(CORNER_MARGIN))
 
@@ -30,13 +30,14 @@ func bind(economy: HubEconomy, spawn_worker: Callable) -> void:
 	_button.bind(spawn_worker)
 	_lever.bind(economy)
 	_board.bind(economy)
+	_tax_pot.bind(economy)
 
 
 func delivery_position() -> Vector3:
 	return _delivery_point.global_position
 
 
-## The hall and counter fit in one rectangle. Search its four outside corners
+## The bench and its awning posts fit in one rectangle. Search its four outside corners
 ## only when the direct segment would cross the footprint.
 func worker_detour(from: Vector3, to: Vector3) -> Array[Vector3]:
 	var start: Vector2 = _ground_point(to_local(from))
