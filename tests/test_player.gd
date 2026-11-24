@@ -29,7 +29,7 @@ func test_player_scene_has_camera_rig() -> void:
 
 
 func test_input_map_has_rebindable_actions() -> void:
-	for action in ["move_forward", "move_back", "move_left", "move_right", "sprint"]:
+	for action in ["move_forward", "move_back", "move_left", "move_right", "sprint", "interact"]:
 		assert_true(InputMap.has_action(action), "InputMap defines the '%s' action" % action)
 
 

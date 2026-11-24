@@ -1,0 +1,13 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/dropped_log.gd" id="1_dropped_log"]
+
+[sub_resource type="BoxShape3D" id="Shape_dropped_log"]
+size = Vector3(0.8, 0.23, 0.23)
+
+[node name="DroppedLog" type="StaticBody3D"]
+script = ExtResource("1_dropped_log")
+
+[node name="Collision" type="CollisionShape3D" parent="."]
+position = Vector3(0, 0.115, 0)
+shape = SubResource("Shape_dropped_log")

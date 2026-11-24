@@ -29,6 +29,7 @@ var _fallen_crowns: Array[Node3D]
 
 
 func _ready() -> void:
+	add_to_group(Interactable.GROUP)
 	fallen_trunk = standing.duplicate() as Node3D
 	fallen_trunk.name = "FallenTrunk"
 	fallen_trunk.position.y = CUT_HEIGHT
@@ -91,3 +92,29 @@ func _show_harvest() -> void:
 		var column: int = index % 3
 		log_view.position = Vector3(0.75 + row * 0.84, 0.115, (column - 1) * 0.26)
 		ground_logs.add_child(log_view)
+
+
+## A bucked log waiting at the felling site. The player can take one; the
+## lumberjack's own `take_logs()` call shares the same counter, so whoever
+## claims a log first is the one who gets it.
+func can_interact(actor: Node) -> bool:
+	return record != null and record.ground_logs > 0 and _actor_can_carry(actor)
+
+
+func prompt_text(_actor: Node) -> String:
+	return "[E] Pick up log"
+
+
+func interact(actor: Node) -> void:
+	if record == null or not actor.has_method("pick_up_log"):
+		return
+	if record.take_logs(1) > 0:
+		actor.call("pick_up_log")
+
+
+func interact_position() -> Vector3:
+	return fall_site.global_position
+
+
+static func _actor_can_carry(actor: Node) -> bool:
+	return not actor.has_method("can_carry_more") or bool(actor.call("can_carry_more"))
