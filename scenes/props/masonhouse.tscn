@@ -1,0 +1,341 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/masonhouse.gd" id="1_masonhouse"]
+[ext_resource type="Script" path="res://scripts/slab_rack.gd" id="2_slab_rack"]
+[ext_resource type="Script" path="res://scripts/sawyer_lever.gd" id="3_lever"]
+[ext_resource type="Script" path="res://scripts/spawn_worker_button.gd" id="4_button"]
+[ext_resource type="AudioStream" path="res://assets/audio/sword_sheathe.wav" id="5_click"]
+[ext_resource type="AudioStream" path="res://assets/audio/spawn_reject.wav" id="6_reject"]
+[ext_resource type="AudioStream" path="res://assets/audio/tree_thud.wav" id="7_knock"]
+[ext_resource type="AudioStream" path="res://assets/audio/log_pickup.wav" id="8_press"]
+
+[sub_resource type="BoxMesh" id="Cube"]
+
+[sub_resource type="CylinderMesh" id="Cylinder"]
+top_radius = 0.5
+bottom_radius = 0.5
+height = 1.0
+radial_segments = 12
+
+[sub_resource type="BoxShape3D" id="BodyShape"]
+size = Vector3(4.9, 2.6, 1.9)
+
+[sub_resource type="BoxShape3D" id="YardFootprint"]
+size = Vector3(6.0, 1.5, 2.05)
+
+[sub_resource type="BoxShape3D" id="SlabRackShape"]
+size = Vector3(1.0, 1.1, 1.1)
+
+[sub_resource type="BoxShape3D" id="LeverShape"]
+size = Vector3(0.36, 1.25, 0.3)
+
+[sub_resource type="BoxShape3D" id="ButtonShape"]
+size = Vector3(0.42, 0.42, 0.2)
+
+[sub_resource type="StandardMaterial3D" id="Stone"]
+albedo_color = Color(0.52, 0.53, 0.52, 1)
+
+[sub_resource type="StandardMaterial3D" id="DarkStone"]
+albedo_color = Color(0.4, 0.41, 0.41, 1)
+
+[sub_resource type="StandardMaterial3D" id="Slab"]
+albedo_color = Color(0.7, 0.71, 0.7, 1)
+
+[sub_resource type="StandardMaterial3D" id="Post"]
+albedo_color = Color(0.31, 0.17, 0.08, 1)
+
+[sub_resource type="StandardMaterial3D" id="Sign"]
+albedo_color = Color(0.48, 0.18, 0.09, 1)
+
+[sub_resource type="StandardMaterial3D" id="Steel"]
+albedo_color = Color(0.72, 0.75, 0.78, 1)
+metallic = 0.6
+roughness = 0.35
+
+[sub_resource type="StandardMaterial3D" id="LeverKnob"]
+albedo_color = Color(0.95, 0.72, 0.18, 1)
+
+[sub_resource type="StandardMaterial3D" id="Brass"]
+albedo_color = Color(0.78, 0.6, 0.25, 1)
+metallic = 0.5
+
+[sub_resource type="StandardMaterial3D" id="ButtonCap"]
+albedo_color = Color(0.35, 0.5, 0.75, 1)
+
+[sub_resource type="StandardMaterial3D" id="Reject"]
+albedo_color = Color(1, 0.12, 0.055, 1)
+emission_enabled = true
+emission = Color(1, 0.09, 0.04, 1)
+
+[node name="Masonhouse" type="StaticBody3D"]
+script = ExtResource("1_masonhouse")
+
+[node name="Collision" type="CollisionShape3D" parent="."]
+position = Vector3(-0.55, 1.3, -0.35)
+shape = SubResource("BodyShape")
+
+[node name="Footprint" type="CollisionShape3D" parent="."]
+position = Vector3(0, 0.75, -0.275)
+shape = SubResource("YardFootprint")
+disabled = true
+
+[node name="Gatehouse" type="Node3D" parent="."]
+position = Vector3(-1.8, 0, -0.35)
+
+[node name="DeliveryPoint" type="Marker3D" parent="."]
+position = Vector3(0.2, 0, 1.35)
+
+[node name="MasonPad" type="Marker3D" parent="."]
+position = Vector3(-1.8, 0, 1.75)
+
+[node name="PadStone" type="MeshInstance3D" parent="."]
+position = Vector3(-1.8, 0.02, 1.75)
+scale = Vector3(1.0, 0.04, 1.0)
+mesh = SubResource("Cylinder")
+material_override = SubResource("DarkStone")
+
+[node name="InputPile" type="Node3D" parent="."]
+position = Vector3(0.2, 0, -0.35)
+
+[node name="Base" type="MeshInstance3D" parent="InputPile"]
+position = Vector3(0, 0.12, 0)
+scale = Vector3(1.25, 0.24, 1.3)
+mesh = SubResource("Cube")
+material_override = SubResource("DarkStone")
+
+[node name="BackWall" type="MeshInstance3D" parent="InputPile"]
+position = Vector3(0, 0.45, -0.6)
+scale = Vector3(1.25, 0.9, 0.12)
+mesh = SubResource("Cube")
+material_override = SubResource("Stone")
+
+[node name="Stack" type="Node3D" parent="InputPile"]
+
+[node name="SignPost" type="MeshInstance3D" parent="InputPile"]
+position = Vector3(0, 1.2, -0.6)
+scale = Vector3(0.12, 0.7, 0.12)
+mesh = SubResource("Cube")
+material_override = SubResource("Post")
+
+[node name="FullPlaque" type="MeshInstance3D" parent="InputPile"]
+visible = false
+position = Vector3(0, 1.62, -0.52)
+scale = Vector3(0.86, 0.29, 0.09)
+mesh = SubResource("Cube")
+material_override = SubResource("Sign")
+
+[node name="Full" type="Label3D" parent="InputPile"]
+visible = false
+position = Vector3(0, 1.62, -0.465)
+modulate = Color(1, 0.9, 0.65, 1)
+font_size = 56
+outline_size = 0
+pixel_size = 0.004
+text = "FULL"
+
+[node name="InputLabel" type="Label3D" parent="InputPile"]
+position = Vector3(0, 1.95, -0.5)
+modulate = Color(1, 0.9, 0.65, 1)
+font_size = 40
+outline_size = 8
+pixel_size = 0.004
+text = "STONE IN"
+
+[node name="CuttingBench" type="Node3D" parent="."]
+position = Vector3(1.35, 0, -0.35)
+
+[node name="Block" type="MeshInstance3D" parent="CuttingBench"]
+position = Vector3(0, 0.35, 0)
+scale = Vector3(0.9, 0.7, 0.7)
+mesh = SubResource("Cube")
+material_override = SubResource("DarkStone")
+
+[node name="WorkSlab" type="MeshInstance3D" parent="CuttingBench"]
+position = Vector3(0, 0.75, 0.05)
+scale = Vector3(0.5, 0.1, 0.45)
+mesh = SubResource("Cube")
+material_override = SubResource("Slab")
+
+[node name="Chisel" type="MeshInstance3D" parent="CuttingBench"]
+position = Vector3(0.3, 0.84, 0.15)
+rotation = Vector3(0, 0, 0.5)
+scale = Vector3(0.04, 0.22, 0.04)
+mesh = SubResource("Cube")
+material_override = SubResource("Steel")
+
+[node name="MalletHead" type="MeshInstance3D" parent="CuttingBench"]
+position = Vector3(-0.3, 0.86, 0.2)
+scale = Vector3(0.18, 0.12, 0.12)
+mesh = SubResource("Cube")
+material_override = SubResource("Post")
+
+[node name="StationPoint" type="Marker3D" parent="CuttingBench"]
+position = Vector3(0, 0, 1.7)
+
+[node name="CutSound" type="AudioStreamPlayer3D" parent="CuttingBench"]
+position = Vector3(0, 0.8, 0)
+stream = ExtResource("7_knock")
+pitch_scale = 1.6
+volume_db = -14.0
+unit_size = 3.0
+max_distance = 14.0
+
+[node name="CutterLever" type="StaticBody3D" parent="."]
+position = Vector3(0.85, 0, 0.8)
+collision_layer = 0
+script = ExtResource("3_lever")
+reject_material = SubResource("Reject")
+station = 1
+
+[node name="Collision" type="CollisionShape3D" parent="CutterLever"]
+position = Vector3(0, 0.62, 0)
+shape = SubResource("LeverShape")
+
+[node name="Post" type="MeshInstance3D" parent="CutterLever"]
+position = Vector3(0, 0.45, 0)
+scale = Vector3(0.14, 0.9, 0.14)
+mesh = SubResource("Cube")
+material_override = SubResource("DarkStone")
+
+[node name="Plate" type="MeshInstance3D" parent="CutterLever"]
+position = Vector3(0, 0.92, 0.08)
+scale = Vector3(0.3, 0.16, 0.04)
+mesh = SubResource("Cube")
+material_override = SubResource("Sign")
+
+[node name="Handle" type="Node3D" parent="CutterLever"]
+position = Vector3(0, 0.92, 0.12)
+rotation = Vector3(0, 0, -0.6108652)
+
+[node name="Arm" type="MeshInstance3D" parent="CutterLever/Handle"]
+position = Vector3(0, 0.18, 0)
+scale = Vector3(0.05, 0.36, 0.05)
+mesh = SubResource("Cube")
+material_override = SubResource("Steel")
+
+[node name="Grip" type="MeshInstance3D" parent="CutterLever/Handle"]
+position = Vector3(0, 0.38, 0)
+scale = Vector3(0.11, 0.11, 0.11)
+mesh = SubResource("Cube")
+material_override = SubResource("LeverKnob")
+
+[node name="Title" type="Label3D" parent="CutterLever"]
+position = Vector3(0, 1.32, 0.02)
+modulate = Color(1, 0.9, 0.65, 1)
+font_size = 36
+outline_size = 8
+pixel_size = 0.004
+text = "CUTTER"
+
+[node name="Click" type="AudioStreamPlayer3D" parent="CutterLever"]
+stream = ExtResource("5_click")
+volume_db = -10.0
+unit_size = 3.0
+
+[node name="RejectSound" type="AudioStreamPlayer3D" parent="CutterLever"]
+stream = ExtResource("6_reject")
+volume_db = -7.0
+unit_size = 3.0
+max_distance = 14.0
+
+[node name="SpawnMasonButton" type="StaticBody3D" parent="."]
+position = Vector3(-0.95, 1.15, 0.62)
+collision_layer = 2
+collision_mask = 0
+script = ExtResource("4_button")
+reject_material = SubResource("Reject")
+
+[node name="Collision" type="CollisionShape3D" parent="SpawnMasonButton"]
+position = Vector3(0, 0, 0.06)
+shape = SubResource("ButtonShape")
+
+[node name="Faceplate" type="MeshInstance3D" parent="SpawnMasonButton"]
+position = Vector3(0, 0, 0.0)
+scale = Vector3(0.5, 0.5, 0.06)
+mesh = SubResource("Cube")
+material_override = SubResource("DarkStone")
+
+[node name="Bezel" type="MeshInstance3D" parent="SpawnMasonButton"]
+position = Vector3(0, 0, 0.04)
+rotation = Vector3(1.5707963, 0, 0)
+scale = Vector3(0.36, 0.06, 0.36)
+mesh = SubResource("Cylinder")
+material_override = SubResource("Brass")
+
+[node name="Cap" type="MeshInstance3D" parent="SpawnMasonButton"]
+position = Vector3(0, 0, 0.1)
+rotation = Vector3(1.5707963, 0, 0)
+scale = Vector3(0.28, 0.1, 0.28)
+mesh = SubResource("Cylinder")
+material_override = SubResource("ButtonCap")
+
+[node name="Title" type="Label3D" parent="SpawnMasonButton"]
+position = Vector3(0, 0.38, 0.05)
+modulate = Color(1, 0.9, 0.65, 1)
+font_size = 32
+outline_size = 8
+pixel_size = 0.004
+text = "SPAWN MASON"
+
+[node name="PressSound" type="AudioStreamPlayer3D" parent="SpawnMasonButton"]
+stream = ExtResource("8_press")
+pitch_scale = 1.2
+volume_db = -4.0
+unit_size = 3.0
+max_distance = 14.0
+
+[node name="RejectSound" type="AudioStreamPlayer3D" parent="SpawnMasonButton"]
+stream = ExtResource("6_reject")
+volume_db = -7.0
+unit_size = 3.0
+max_distance = 14.0
+
+[node name="SlabRack" type="StaticBody3D" parent="."]
+position = Vector3(2.5, 0, -0.35)
+collision_layer = 0
+script = ExtResource("2_slab_rack")
+
+[node name="Collision" type="CollisionShape3D" parent="SlabRack"]
+position = Vector3(0, 0.55, 0)
+shape = SubResource("SlabRackShape")
+
+[node name="Deck" type="MeshInstance3D" parent="SlabRack"]
+position = Vector3(0, 0.08, 0)
+scale = Vector3(0.98, 0.16, 1.0)
+mesh = SubResource("Cube")
+material_override = SubResource("DarkStone")
+
+[node name="BackPost" type="MeshInstance3D" parent="SlabRack"]
+position = Vector3(0, 0.7, -0.45)
+scale = Vector3(0.9, 1.4, 0.1)
+mesh = SubResource("Cube")
+material_override = SubResource("Stone")
+
+[node name="Stack" type="Node3D" parent="SlabRack"]
+
+[node name="FullPlaque" type="MeshInstance3D" parent="SlabRack"]
+visible = false
+position = Vector3(0, 1.55, -0.38)
+scale = Vector3(0.86, 0.29, 0.09)
+mesh = SubResource("Cube")
+material_override = SubResource("Sign")
+
+[node name="Full" type="Label3D" parent="SlabRack"]
+visible = false
+position = Vector3(0, 1.55, -0.325)
+modulate = Color(1, 0.9, 0.65, 1)
+font_size = 56
+outline_size = 0
+pixel_size = 0.004
+text = "FULL"
+
+[node name="OutputLabel" type="Label3D" parent="SlabRack"]
+position = Vector3(0, 1.9, -0.35)
+modulate = Color(1, 0.9, 0.65, 1)
+font_size = 40
+outline_size = 8
+pixel_size = 0.004
+text = "SLABS"
+
+[node name="PickupPoint" type="Marker3D" parent="SlabRack"]
+position = Vector3(0, 0, 1.7)

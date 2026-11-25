@@ -40,6 +40,10 @@ const ROCK_CLEARANCE: float = 1.5
 @export_range(1, 100, 1, "or_greater") var tax_pot_cap: int = HubEconomy.DEFAULT_TAX_POT_CAP
 ## Raw logs the first lumber yard needs delivered to its site.
 @export_range(1, 100, 1, "or_greater") var lumber_yard_log_cost: int = 10
+## Spendable hub planks paid when a masonhouse site is placed (#49). No slabs.
+@export_range(0, 100, 1, "or_greater") var masonhouse_plank_cost: int = BuildingRecipe.MASONHOUSE_PLANKS
+## Spendable hub planks paid per stonemason hired at the masonhouse.
+@export_range(0, 100, 1, "or_greater") var mason_plank_cost: int = HubEconomy.DEFAULT_SPAWN_MASON_PLANK_COST
 
 var sim: HubEconomy = HubEconomy.new()
 var catalog: BuildingCatalog = BuildingCatalog.new()
@@ -48,6 +52,7 @@ var sites: Array[ConstructionSite] = []
 var buildings: Array[Node3D] = []
 var _worker_views: Array[PeasantWorker] = []
 var _lumberhouse: Lumberhouse
+var _masonhouse: Masonhouse
 var _built: Dictionary[StringName, int] = {}
 var _board: BuildBoard
 
@@ -56,7 +61,11 @@ func _ready() -> void:
 	sim.tax_rate = tax_rate
 	sim.tax_pot_cap = tax_pot_cap
 	sim.has_drop_off = false
+	sim.spawn_mason_plank_cost = mason_plank_cost
 	catalog.register(BuildingRecipe.lumber_yard(lumber_yard_log_cost))
+	catalog.register(BuildingRecipe.masonhouse(
+		load(BuildingRecipe.MASONHOUSE_SCENE_PATH) as PackedScene, masonhouse_plank_cost
+	))
 	if perimeter != null:
 		sim.set_yard(
 			perimeter.is_inside_perimeter,
@@ -71,6 +80,10 @@ func _ready() -> void:
 			))
 		elif child is Lumberhouse:
 			_adopt_building(child as Node3D, BuildingRecipe.LUMBER_YARD)
+		elif child is Masonhouse:
+			_adopt_building(child as Node3D, BuildingRecipe.MASONHOUSE)
+		elif child is MineableRock:
+			bind_rock(child as MineableRock)
 		elif child is BuildBoard:
 			_board = child as BuildBoard
 		elif child is PeasantWorker:
@@ -96,6 +109,20 @@ func _ready() -> void:
 ## The lumberhouse, or null before the first lumber yard is finished.
 func lumberhouse() -> Lumberhouse:
 	return _lumberhouse
+
+
+## The masonhouse, or null before one is finished.
+func masonhouse() -> Masonhouse:
+	return _masonhouse
+
+
+## Hands a mineable rock's record to the sim so stonemasons can mine it.
+## `Main` calls this for the rocks it spawns; rock children of Town bind themselves.
+func bind_rock(rock: MineableRock) -> void:
+	if rock == null or rock.record == null:
+		return
+	sim.add_rock_record(rock.record)
+	rock.sim_driven = true
 
 
 func built_count(recipe_id: StringName) -> int:
@@ -240,6 +267,9 @@ func _adopt_building(building: Node3D, recipe_id: StringName) -> void:
 		sim.drop_off_reach = _lumberhouse.reach
 		_lumberhouse.bind(sim)
 		sim.has_drop_off = true
+	elif building is Masonhouse and _masonhouse == null:
+		_masonhouse = building as Masonhouse
+		_masonhouse.bind(sim, _try_spawn_mason)
 	building_finished.emit(building)
 	_refresh_board()
 
@@ -273,8 +303,9 @@ func _worker_detour(from: Vector3, to: Vector3) -> Array[Vector3]:
 	var points: Array[Vector3] = hall.worker_detour(from, to) if hall != null else []
 	points.append(to)
 	var obstacles: Array[Node3D] = []
-	if _lumberhouse != null:
-		obstacles.append(_lumberhouse)
+	for building: Node3D in buildings:
+		if building.has_method("worker_detour"):
+			obstacles.append(building)
 	for site: ConstructionSite in sites:
 		obstacles.append(site)
 	var result: Array[Vector3] = []
@@ -302,6 +333,22 @@ func _try_spawn_worker() -> HubEconomy.SpawnStatus:
 	worker_view.position = to_local(start)
 	add_child(worker_view)
 	_bind_worker(worker_view, result.worker)
+	return result.status
+
+
+## The masonhouse's Spawn Mason button. Masons appear on its pad, inside the walls.
+func _try_spawn_mason() -> HubEconomy.SpawnStatus:
+	if _masonhouse == null:
+		return HubEconomy.SpawnStatus.AT_CAP
+	var start: Vector3 = _masonhouse.spawn_position()
+	var result: HubEconomy.SpawnResult = sim.try_spawn_mason(start)
+	if result.status != HubEconomy.SpawnStatus.SUCCESS:
+		return result.status
+	var mason_view: PeasantWorker = WORKER_SCENE.instantiate() as PeasantWorker
+	mason_view.name = "Mason%d" % sim.masons.size()
+	mason_view.position = to_local(start)
+	add_child(mason_view)
+	_bind_worker(mason_view, result.worker)
 	return result.status
 
 

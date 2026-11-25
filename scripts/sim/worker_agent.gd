@@ -10,38 +10,57 @@ extends RefCounted
 signal task_changed(task: Task)
 signal deposited(amount: int)
 
+## Which job family drives this agent. Lumberjacks chop trees and haul logs /
+## planks; stonemasons (#49) mine inside rocks, cut slabs, and haul slabs.
+## The same task states and routing serve both trades.
+enum Trade { LUMBER, MASON }
+
 ## Lumberjack loop. Tasks are data so later jobs can reuse the same agent.
 enum Task {
 	IDLE, WALK_TO_TREE, CHOP, FALL, BUCK, PICK_UP_LOGS, WALK_TO_DROP_OFF, DEPOSIT, RETURN_FOR_LOGS,
 	## Autopilot: fetch planks from the lumber yard's output rack for the hall.
 	FETCH_PLANKS,
-	## Lumber yard: walk to the saw station, then saw logs into planks there.
+	## Processing bench: walk to the station, then work it there. For a
+	## lumberjack this saws logs into planks; for a mason it cuts stone into slabs.
 	WALK_TO_STATION, SAW,
 	## Construction: walk to a site, then hammer it (driven by `HubWorkerJob`).
 	WALK_TO_SITE, BUILD,
+	## Stonemasons: walk to an inside rock, strike it until a chunk breaks off.
+	WALK_TO_ROCK, MINE,
+	## Autopilot: fetch slabs from the masonhouse's output rack for the hall.
+	FETCH_SLABS,
 }
 
 const DEFAULT_CHOP_SECONDS: float = 5.5
 const DEFAULT_BUCK_SECONDS: float = 4.0
 const DEFAULT_CARRY_BUNDLE_SIZE: int = 1
+const DEFAULT_MINE_SECONDS: float = 3.0
 
 ## Distance at which an intermediate waypoint (such as the gate) counts as reached.
 const WAYPOINT_REACH: float = 0.3
 const WORK_SITE_REACH: float = 0.12
 
 var id: int = 0
+var trade: Trade = Trade.LUMBER
 var task: Task = Task.IDLE
 var position: Vector3 = Vector3.ZERO
 var target_tree: TreeRecord = null
 var carried_wood: int = 0
 ## Planks fetched from the lumber yard's output rack on their way to the hall.
 var carried_planks: int = 0
+## A raw stone chunk on its way to the masonhouse input pile.
+var carried_stone: int = 0
+## Slabs fetched from the masonhouse's output rack on their way to the hall.
+var carried_slabs: int = 0
+## The rock a mason has claimed, or null.
+var target_rock: RockRecord = null
 ## True while this worker stands at the saw and the saw is turning logs into planks.
 var saw_active: bool = false
 ## Seconds spent in the current task.
 var task_time: float = 0.0
 var chop_seconds: float = DEFAULT_CHOP_SECONDS
 var buck_seconds: float = DEFAULT_BUCK_SECONDS
+var mine_seconds: float = DEFAULT_MINE_SECONDS
 var carry_bundle_size: int = DEFAULT_CARRY_BUNDLE_SIZE
 var pickup_seconds: float = 0.4
 var deposit_seconds: float = 0.5
@@ -58,7 +77,7 @@ func _init(agent_id: int = 0, start_position: Vector3 = Vector3.ZERO) -> void:
 func is_walking() -> bool:
 	return task in [
 		Task.WALK_TO_TREE, Task.WALK_TO_DROP_OFF, Task.RETURN_FOR_LOGS, Task.FETCH_PLANKS,
-		Task.WALK_TO_SITE, Task.WALK_TO_STATION,
+		Task.WALK_TO_SITE, Task.WALK_TO_STATION, Task.WALK_TO_ROCK, Task.FETCH_SLABS,
 	]
 
 
@@ -75,6 +94,19 @@ func remaining_route() -> Array[Vector3]:
 
 func is_chopping() -> bool:
 	return task == Task.CHOP or task == Task.BUCK
+
+
+func is_mining() -> bool:
+	return task == Task.MINE
+
+
+## True while anything (log, plank, stone chunk, slab) is in this worker's hands.
+func is_carrying() -> bool:
+	return carried_wood > 0 or carried_planks > 0 or carried_stone > 0 or carried_slabs > 0
+
+
+func is_mason() -> bool:
+	return trade == Trade.MASON
 
 
 func is_building() -> bool:
@@ -163,6 +195,12 @@ func _release_tree() -> void:
 	if target_tree != null and target_tree.claimed_by == id:
 		target_tree.claimed_by = TreeRecord.UNCLAIMED
 	target_tree = null
+
+
+func _release_rock() -> void:
+	if target_rock != null and target_rock.claimed_by == id:
+		target_rock.claimed_by = RockRecord.UNCLAIMED
+	target_rock = null
 
 
 func _start_route(sim: TownSim, destination: Vector3, final_reach: float) -> void:

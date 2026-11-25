@@ -1,12 +1,17 @@
 class_name HubWorkerJob
 extends RefCounted
 ## Applies a hub worker's role and zone using the existing agent tasks and routes.
+##
+## This base job is the lumber trade. Other trades (`MasonWorkerJob`, #49)
+## extend it and override `advance()`, reusing the shared construction,
+## delivery, and finish helpers so every worker shares one agent class.
 
 enum Zone { INSIDE, OUTSIDE }
 enum Role { CHOPPER, CARRIER }
 
 var zone: Zone
 var role: Role
+var trade: WorkerAgent.Trade = WorkerAgent.Trade.LUMBER
 var _delivery_position: Vector3
 var _site: ConstructionSiteRecord
 
@@ -207,9 +212,9 @@ func _pick_up_logs(sim: HubEconomy, worker: WorkerAgent) -> void:
 	_start_delivery(sim, worker, sim.carrier_destination(worker))
 
 
-func _start_delivery(sim: TownSim, worker: WorkerAgent, destination: Vector3) -> void:
+func _start_delivery(sim: TownSim, worker: WorkerAgent, destination: Vector3, reach: float = -1.0) -> void:
 	_delivery_position = destination
-	worker._start_route(sim, destination, sim.drop_off_reach)
+	worker._start_route(sim, destination, sim.drop_off_reach if reach < 0.0 else reach)
 	worker._set_task(WorkerAgent.Task.WALK_TO_DROP_OFF)
 
 
@@ -237,6 +242,7 @@ func _deposit(sim: HubEconomy, worker: WorkerAgent) -> void:
 
 func _finish_work(worker: WorkerAgent) -> void:
 	worker._release_tree()
+	worker._release_rock()
 	worker._set_task(WorkerAgent.Task.IDLE)
 
 

@@ -54,7 +54,7 @@ signal swing()
 signal sword_hit(target: PhysicsBody3D)
 
 ## What the leader has in their hands. Only one kind is carried at a time.
-enum Carried { NONE, LOG, STONE, PLANK }
+enum Carried { NONE, LOG, STONE, PLANK, SLAB }
 
 var spawn_position: Vector3
 var carried: Carried = Carried.NONE
@@ -68,6 +68,9 @@ var carried_stone: int:
 var carried_planks: int:
 	get:
 		return carried_count if carried == Carried.PLANK else 0
+var carried_slabs: int:
+	get:
+		return carried_count if carried == Carried.SLAB else 0
 var interactor: Interactor = Interactor.new()
 ## Set by `Town`. While its ghost is out, click / E confirm placement unless
 ## aimed at a build-board control, and `cancel_build` (right-click / Q) cancels.
@@ -240,6 +243,16 @@ func drop_plank() -> int:
 	return _drop(Carried.PLANK)
 
 
+## Called by the masonhouse's slab rack (or a dropped slab) when the player takes a slab.
+func pick_up_slab() -> void:
+	_pick_up(Carried.SLAB)
+
+
+## Returns how many slabs were actually dropped (0 when not holding one).
+func drop_slab() -> int:
+	return _drop(Carried.SLAB)
+
+
 ## Called by a `MineableRock`'s chunk, or a ground chunk, when the player
 ## takes one. Reuses the log carry pose with a stone mesh.
 func pick_up_stone() -> void:
@@ -274,7 +287,8 @@ func _drop(kind: Carried) -> int:
 
 func _show_carried() -> void:
 	visual.carrying = is_carrying()
-	visual.carrying_stone = carried == Carried.STONE
+	# A cut slab reuses the stone carry mesh: a grey block in both hands.
+	visual.carrying_stone = carried == Carried.STONE or carried == Carried.SLAB
 	visual.carrying_plank = carried == Carried.PLANK
 
 
@@ -310,6 +324,8 @@ func current_prompt_text() -> String:
 		return "[Click / E] Drop stone"
 	if carried_planks > 0:
 		return "[Click / E] Drop plank"
+	if carried_slabs > 0:
+		return "[Click / E] Drop slab"
 	return "[Click / E] Drop log" if is_carrying() else ""
 
 
@@ -381,6 +397,14 @@ func _drop_at_feet() -> void:
 		var dropped_stone: Node3D = DROPPED_STONE_SCENE.instantiate() as Node3D
 		get_parent().add_child(dropped_stone)
 		dropped_stone.global_position = ground["position"]
+		return
+	if carried_slabs > 0:
+		if drop_slab() <= 0:
+			return
+		var dropped_slab: DroppedLog = DROPPED_LOG_SCENE.instantiate() as DroppedLog
+		dropped_slab.slab = true
+		get_parent().add_child(dropped_slab)
+		dropped_slab.global_position = ground["position"]
 		return
 	var dropping_plank: bool = carried_planks > 0
 	if (drop_plank() if dropping_plank else drop_log()) <= 0:

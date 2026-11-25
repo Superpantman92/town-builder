@@ -109,21 +109,27 @@ func test_lumberhouse_clamps_puts_and_reports_capacity_and_full_state_on_the_boa
 	assert_signal_emit_count(hub, "board_changed", 3)
 
 
-func test_stone_deposit_increments_stone_only_and_updates_the_board() -> void:
+## #49 removed `deposit_stone_at_hub`: raw stone is staged at the masonhouse
+## input and never becomes spendable hub stock.
+func test_raw_stone_is_staged_never_spendable_and_updates_the_board() -> void:
+	assert_false(hub.has_method("deposit_stone_at_hub"), "No raw-stone path to the hub")
 	watch_signals(hub)
-	assert_eq(hub.deposit_stone_at_hub(-1), 0)
-	assert_eq(hub.deposit_stone_at_hub(4), 4)
-	assert_eq(hub.hub_stone, 4)
+	assert_eq(hub.add_mason_input(-1), 0)
+	assert_eq(hub.add_mason_input(4), 4)
+	assert_eq(hub.mason_input, 4)
+	assert_eq(hub.hub_stone, 0)
+	assert_eq(hub.hub_slabs, 0)
 	assert_eq(hub.hub_planks, 0)
-	assert_signal_emitted_with_parameters(hub, "hub_stone_changed", [4], 0)
+	assert_signal_not_emitted(hub, "hub_stone_changed")
 	assert_signal_emit_count(hub, "board_changed", 1)
 
 	hub.deposit_planks_at_hub(5)
 	assert_eq(hub.hub_planks, 5)
-	assert_eq(hub.hub_stone, 4, "Plank deposits do not touch stone")
+	assert_eq(hub.mason_input, 4, "Plank deposits do not touch stone")
 	var snapshot: HubStockSnapshot = hub.board_snapshot()
 	assert_eq(snapshot.planks.value, 5)
-	assert_eq(snapshot.stone, 4)
+	assert_eq(snapshot.stone, 0)
+	assert_eq(snapshot.mason_input, 4)
 
 
 func test_loaded_carrier_waits_at_full_lumberhouse_and_keeps_any_overflow() -> void:

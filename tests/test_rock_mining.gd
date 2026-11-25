@@ -161,13 +161,16 @@ func test_dropping_a_stone_chunk_spawns_a_ground_chunk_without_changing_stock() 
 	assert_not_null(_find_chunk(), "Dropping spawns a ground StoneChunk the player can pick up later")
 
 
-func test_depositing_a_carried_chunk_increments_hub_stone_only() -> void:
+## #49: a chunk is staged on the masonhouse input; it is never spendable stone.
+func test_depositing_a_carried_chunk_stages_it_at_the_masonhouse_only() -> void:
 	var hub: HubEconomy = HubEconomy.new()
 	player.pick_up_stone()
 
-	assert_eq(hub.deposit_stone_at_hub(player.drop_stone()), 1)
+	assert_eq(hub.add_mason_input(player.drop_stone()), 1)
 
-	assert_eq(hub.hub_stone, 1)
+	assert_eq(hub.mason_input, 1)
+	assert_eq(hub.hub_stone, 0)
+	assert_eq(hub.hub_slabs, 0)
 	assert_eq(hub.hub_planks, 0)
 	assert_false(player.is_carrying())
 

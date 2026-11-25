@@ -19,6 +19,9 @@ var buck_seconds: float = WorkerAgent.DEFAULT_BUCK_SECONDS
 
 var agent: WorkerAgent
 
+const MASON_SHIRT: Color = Color(0.43, 0.46, 0.5)
+const MASON_HAT: Color = Color(0.78, 0.76, 0.7)
+
 
 func bind(worker_agent: WorkerAgent) -> void:
 	agent = worker_agent
@@ -26,6 +29,11 @@ func bind(worker_agent: WorkerAgent) -> void:
 	agent.chop_seconds = chop_seconds
 	agent.buck_seconds = buck_seconds
 	agent.carry_bundle_size = carry_bundle_size
+	if agent.is_mason():
+		# Stonemasons: same body, a slate smock and a dusty cap (#49).
+		visual.shirt_color = MASON_SHIRT
+		visual.hat_color = MASON_HAT
+		visual.apply_look()
 
 
 func _physics_process(delta: float) -> void:
@@ -51,7 +59,9 @@ func _physics_process(delta: float) -> void:
 
 func _update_visual(direction: Vector3, delta: float) -> void:
 	var facing: Vector3 = direction
-	if agent.is_chopping() and agent.target_tree != null:
+	if agent.is_mining() and agent.target_rock != null:
+		facing = agent.target_rock.position - global_position
+	elif agent.is_chopping() and agent.target_tree != null:
 		facing = agent.target_tree.position - global_position
 		if agent.task == WorkerAgent.Task.BUCK:
 			facing += agent.target_tree.fall_direction * 0.4
@@ -59,9 +69,10 @@ func _update_visual(direction: Vector3, delta: float) -> void:
 	if facing.length() > 0.01:
 		var turn_weight: float = minf(delta * turn_speed, 1.0)
 		visual.rotation.y = lerp_angle(visual.rotation.y, atan2(facing.x, facing.z), turn_weight)
-	visual.carrying = agent.carried_wood > 0 or agent.carried_planks > 0
+	visual.carrying = agent.is_carrying()
+	visual.carrying_stone = agent.carried_stone > 0 or agent.carried_slabs > 0
 	visual.carrying_plank = agent.carried_planks > 0
-	visual.chopping = agent.is_chopping() or agent.is_building() or agent.is_sawing()
+	visual.chopping = agent.is_chopping() or agent.is_building() or agent.is_sawing() or agent.is_mining()
 	if visual.chopping:
 		visual.chop_swing = absf(sin(agent.task_time * PI * chop_swings_per_second))
 	visual.update_motion(Vector2(velocity.x, velocity.z).length(), delta)

@@ -10,6 +10,7 @@ extends StaticBody3D
 @export var reject_material: Material
 
 var _spawn_worker: Callable
+var _prompt: String = ""
 var _feedback: Tween
 
 
@@ -17,8 +18,11 @@ func _ready() -> void:
 	add_to_group(Interactable.GROUP)
 
 
-func bind(spawn_worker: Callable) -> void:
+## `prompt` overrides the default lumber-worker prompt (the masonhouse's
+## Spawn Mason button reuses this control, #49).
+func bind(spawn_worker: Callable, prompt: String = "") -> void:
 	_spawn_worker = spawn_worker
+	_prompt = prompt
 
 
 func can_interact(_actor: Node) -> bool:
@@ -26,6 +30,8 @@ func can_interact(_actor: Node) -> bool:
 
 
 func prompt_text(_actor: Node) -> String:
+	if _prompt != "":
+		return _prompt
 	return "[Click / E] Spawn worker (%d planks)" % HubEconomy.SPAWN_WORKER_PLANK_COST
 
 
