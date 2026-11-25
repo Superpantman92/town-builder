@@ -72,7 +72,8 @@ static func lumber_yard(cost_in_logs: int = 10) -> BuildingRecipe:
 	recipe.display_name = "Lumber yard"
 	recipe.node_name = "Lumberhouse"
 	recipe.scene = load(LUMBERHOUSE_SCENE_PATH) as PackedScene
-	recipe.footprint = Vector2(3.4, 1.4)
+	# #63: log rack, saw station, and plank rack side by side.
+	recipe.footprint = Vector2(5.8, 1.4)
 	recipe.log_cost = cost_in_logs
 	return recipe
 

@@ -56,6 +56,8 @@ var chop_swing: float = 0.0
 var carrying: bool = false
 ## Set by the owner: which carried mesh to show while `carrying` is true.
 var carrying_stone: bool = false
+## Set by the owner: show a sawn plank instead of a log (ignored with `carrying_stone`).
+var carrying_plank: bool = false
 
 ## True only once the sword has fully finished drawing. Fires `sword_drawn_changed`.
 var is_sword_drawn: bool:
@@ -84,6 +86,7 @@ var _draw_start_pose: Vector3
 @onready var axe: Node3D = $Rig/ArmRight/Axe
 @onready var carried_log: Node3D = $Rig/CarriedLog
 @onready var carried_stone: Node3D = $Rig/CarriedStone
+@onready var carried_plank: Node3D = $Rig/CarriedPlank
 @onready var straw_hat: Node3D = $Rig/StrawHat
 @onready var crown: Node3D = $Rig/Crown
 @onready var cape: Node3D = $Rig/Cape
@@ -134,8 +137,7 @@ func apply_look() -> void:
 	axe.visible = show_axe
 	sword.visible = show_sword
 	scabbard.visible = show_sword
-	carried_log.visible = carrying and not carrying_stone
-	carried_stone.visible = carrying and carrying_stone
+	_show_carried_mesh()
 
 
 ## Picks idle, walk, or run from a horizontal speed in metres per second.
@@ -202,8 +204,7 @@ func update_motion(horizontal_speed: float, delta: float, airborne: bool = false
 		arm_right.rotation = arm_right.rotation.lerp(rest_pose, blend)
 	if show_sword:
 		sword.update_pose()
-	carried_log.visible = carrying and not carrying_stone
-	carried_stone.visible = carrying and carrying_stone
+	_show_carried_mesh()
 
 
 func _sword_arm_pose(rest_pose: Vector3) -> Vector3:
@@ -228,3 +229,9 @@ func _tint(node: Node, color: Color) -> void:
 	var mesh_instance: MeshInstance3D = node as MeshInstance3D
 	var material: StandardMaterial3D = mesh_instance.material_override as StandardMaterial3D
 	material.albedo_color = color
+
+
+func _show_carried_mesh() -> void:
+	carried_log.visible = carrying and not carrying_stone and not carrying_plank
+	carried_stone.visible = carrying and carrying_stone
+	carried_plank.visible = carrying and carrying_plank and not carrying_stone

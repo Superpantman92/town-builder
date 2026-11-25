@@ -85,7 +85,7 @@ func test_picking_up_a_ground_log_sets_carried_state_without_changing_stock() ->
 	assert_eq(player.carried_wood, 1)
 	assert_eq(tree_view.record.ground_logs, starting_logs - 1)
 	assert_eq(town.sim.pile_wood, 0, "Ground logs are not yet in the pile")
-	assert_eq(town.sim.hub_wood, 0)
+	assert_eq(town.sim.hub_planks, 0)
 	assert_false(tree_view.can_interact(player), "The player is now at capacity")
 
 
@@ -171,7 +171,7 @@ func test_delivering_to_the_pile_increments_stock_and_clears_carried_state() -> 
 	drop_off.interact(player)
 
 	assert_eq(town.sim.pile_wood, stock_before + 1)
-	assert_eq(town.sim.hub_wood, 0)
+	assert_eq(town.sim.hub_planks, 0)
 	assert_false(player.is_carrying())
 
 
@@ -186,7 +186,7 @@ func test_full_lumberhouse_leaves_the_players_log_in_hand() -> void:
 	player.try_interact()
 	assert_true(player.is_carrying())
 	assert_eq(town.sim.pile_wood, town.sim.pile_capacity)
-	assert_eq(town.sim.hub_wood, 0)
+	assert_eq(town.sim.hub_planks, 0)
 
 
 func test_carrying_wood_blocks_drawing_the_sword_without_dropping_it() -> void:

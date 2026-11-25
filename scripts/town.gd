@@ -7,7 +7,8 @@ extends Node3D
 ## `ConstructionSite`. A lumberhouse may be a child from the start (legacy
 ## scenes) or appear later in the session; until then workers have no drop-off.
 
-signal wood_changed(total: int)
+## Spendable planks at the hub changed.
+signal planks_changed(total: int)
 ## Fired when a finished building has been adopted and bound.
 signal building_finished(building: Node3D)
 signal construction_started(site: ConstructionSite)
@@ -81,7 +82,7 @@ func _ready() -> void:
 		sim.hub_position = hall.delivery_position()
 		hall.bind(sim, _try_spawn_worker)
 	sim.yard_detour = _worker_detour
-	sim.hub_wood_changed.connect(wood_changed.emit)
+	sim.hub_planks_changed.connect(planks_changed.emit)
 	placer = BuildPlacer.new()
 	placer.name = "BuildPlacer"
 	add_child(placer)

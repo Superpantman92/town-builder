@@ -168,7 +168,7 @@ func test_depositing_a_carried_chunk_increments_hub_stone_only() -> void:
 	assert_eq(hub.deposit_stone_at_hub(player.drop_stone()), 1)
 
 	assert_eq(hub.hub_stone, 1)
-	assert_eq(hub.hub_wood, 0)
+	assert_eq(hub.hub_planks, 0)
 	assert_false(player.is_carrying())
 
 

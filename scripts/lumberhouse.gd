@@ -1,6 +1,8 @@
 class_name Lumberhouse
 extends StaticBody3D
-## The worker drop-off and the leader's take/put interaction for staged wood.
+## The lumber yard. Raw logs from the player and workers go on the input rack
+## (`pile_wood`). An assigned sawyer (see `SawyerLever`) saws them into planks
+## at the saw station; planks stack on the output `PlankRack`.
 
 const CUT_LOG: PackedScene = preload("res://scenes/props/cut_log.tscn")
 const LOGS_PER_ROW: int = 10
@@ -10,29 +12,58 @@ const RACK_SLOTS: int = LOGS_PER_ROW * RACK_ROWS
 @export_range(1, 100, 1, "or_greater") var capacity: int = HubEconomy.DEFAULT_PILE_CAPACITY
 @export_range(1, 10, 1, "or_greater") var logs_per_model: int = 1
 @export var reach: float = 0.3
+## Planks the output rack holds before the saw stops.
+@export_range(1, 100, 1, "or_greater") var output_capacity: int = HubEconomy.DEFAULT_OUTPUT_CAPACITY
+## Logs one saw batch uses, and the planks it makes.
+@export_range(1, 10, 1, "or_greater") var logs_per_batch: int = HubEconomy.DEFAULT_LOGS_PER_BATCH
+@export_range(1, 20, 1, "or_greater") var planks_per_batch: int = HubEconomy.DEFAULT_PLANKS_PER_BATCH
+## Seconds the sawyer takes to saw one batch.
+@export_range(0.1, 60.0, 0.1, "or_greater", "suffix:s") var saw_seconds: float = HubEconomy.DEFAULT_SAW_SECONDS
 
-@onready var stack: Node3D = $Stack
-@onready var full_sign: Label3D = $Full
-@onready var _full_plaque: MeshInstance3D = $FullPlaque
+@onready var stack: Node3D = $InputRack/Stack
+@onready var full_sign: Label3D = $InputRack/Full
+@onready var plank_rack: PlankRack = $PlankRack
+@onready var sawyer_lever: SawyerLever = $SawyerLever
+@onready var _full_plaque: MeshInstance3D = $InputRack/FullPlaque
 @onready var _delivery_point: Marker3D = $DeliveryPoint
-@onready var _collision: CollisionShape3D = $Collision
+@onready var _station_point: Marker3D = $SawStation/StationPoint
+@onready var _saw_sound: AudioStreamPlayer3D = $SawStation/SawSound
+@onready var _footprint_shape: CollisionShape3D = $Footprint
 
 var _economy: HubEconomy
 var _footprint: WorkerFootprint
+var _last_yard_planks: int = 0
 
 
 func _ready() -> void:
 	add_to_group(Interactable.GROUP)
-	_footprint = WorkerFootprint.new(self, _collision)
+	# Workers walk round the whole yard: log rack, saw station, and plank rack.
+	_footprint = WorkerFootprint.new(self, _footprint_shape)
 
 
 func bind(economy: HubEconomy) -> void:
 	if _economy != null:
 		_economy.board_changed.disconnect(_show_stock)
+	if _economy != null and _economy.yard_planks_changed.is_connected(_on_yard_planks_changed):
+		_economy.yard_planks_changed.disconnect(_on_yard_planks_changed)
 	_economy = economy
 	_economy.pile_capacity = capacity
+	_economy.yard_output_capacity = output_capacity
+	_economy.logs_per_batch = logs_per_batch
+	_economy.planks_per_batch = planks_per_batch
+	_economy.saw_seconds = saw_seconds
+	_economy.saw_position = station_position()
+	_economy.output_position = plank_rack.pickup_position()
 	_economy.board_changed.connect(_show_stock)
+	_economy.yard_planks_changed.connect(_on_yard_planks_changed)
+	plank_rack.bind(economy)
+	sawyer_lever.bind(economy)
 	_show_stock(_economy.board_snapshot())
+
+
+## Where the assigned sawyer stands to work.
+func station_position() -> Vector3:
+	return _station_point.global_position
 
 
 func delivery_position() -> Vector3:
@@ -51,6 +82,13 @@ func can_interact(actor: Node) -> bool:
 		# Keep the rack targeted at capacity so E doesn't drop the log at the player's feet.
 		return player.carried_wood > 0
 	return _economy.pile_wood > 0 and player.can_carry_more()
+
+
+func _on_yard_planks_changed(total: int) -> void:
+	# A finished batch: a short rasp from the saw.
+	if total > _last_yard_planks and _economy.sawyer != null and is_inside_tree():
+		_saw_sound.play()
+	_last_yard_planks = total
 
 
 func prompt_text(actor: Node) -> String:

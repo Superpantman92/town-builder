@@ -75,7 +75,7 @@ func test_catalog_hook_adds_a_board_control_without_rewriting_the_board() -> voi
 
 
 func test_selecting_and_cancelling_placement_spends_nothing() -> void:
-	town.sim.deposit_at_hub(12)
+	town.sim.deposit_planks_at_hub(12)
 	var control: BuildBoardControl = board.control_for(BuildingRecipe.LUMBER_YARD)
 	control.interact(player)
 	assert_true(town.placer.is_active(), "Selecting a recipe enters placement mode")
@@ -87,7 +87,7 @@ func test_selecting_and_cancelling_placement_spends_nothing() -> void:
 	town.placer.cancel()
 	assert_false(town.placer.is_active())
 	assert_true(town.sites.is_empty(), "Cancel places no site")
-	assert_eq(town.sim.hub_wood, 12, "Cancel spends nothing")
+	assert_eq(town.sim.hub_planks, 12, "Cancel spends nothing")
 	assert_true(InputMap.has_action("cancel_build"))
 
 
@@ -128,9 +128,9 @@ func test_placement_rejects_outside_walls_hall_gate_lane_trees_rocks_and_overlap
 
 
 func test_first_lumber_yard_takes_hand_delivered_logs_not_hub_wood() -> void:
-	town.sim.deposit_at_hub(30)
+	town.sim.deposit_planks_at_hub(30)
 	var site: ConstructionSite = _place_yard()
-	assert_eq(town.sim.hub_wood, 30, "Placing the bootstrap yard spends no hub wood")
+	assert_eq(town.sim.hub_planks, 30, "Placing the bootstrap yard spends no hub wood")
 	assert_true(site.record.needs_logs())
 	assert_false(site.can_interact(player), "Empty hands have nothing to give")
 
@@ -151,7 +151,7 @@ func test_first_lumber_yard_takes_hand_delivered_logs_not_hub_wood() -> void:
 	assert_eq(site.record.logs_delivered, 9)
 	assert_true(site.record.needs_logs(), "Nine logs is short of the cost")
 	assert_eq(site.record.add_work(100.0), 0.0, "No hammering before the logs are in")
-	assert_eq(town.sim.hub_wood, 30, "Site logs never become hub wood")
+	assert_eq(town.sim.hub_planks, 30, "Site logs never become hub wood")
 	_deliver_logs(site, 1)
 	assert_eq(site.record.stage, ConstructionSiteRecord.Stage.FOUNDATION)
 	player.pick_up_log()
@@ -264,7 +264,7 @@ func test_workers_leave_logs_at_the_tree_until_a_lumber_yard_exists() -> void:
 	assert_eq(worker.carried_wood, 0, "Nothing to carry logs to")
 	assert_eq(tree.ground_logs, 3, "Logs stay on the ground for the player")
 	assert_eq(sim.pile_wood, 0)
-	assert_eq(sim.hub_wood, 0)
+	assert_eq(sim.hub_planks, 0)
 
 
 func test_sites_and_finished_buildings_are_routed_around() -> void:
@@ -283,7 +283,7 @@ func test_later_recipes_spend_planks_and_slabs_never_raw_wood_or_stone() -> void
 	var refinery: BuildingRecipe = BuildingRecipe.refinery(LUMBERHOUSE_SCENE)
 	refinery.node_name = "TestRefinery"
 	town.catalog.register(refinery)
-	town.sim.deposit_at_hub(100)
+	town.sim.add_pile_wood(40)
 	town.sim.deposit_stone_at_hub(100)
 	var spot: Vector3 = Vector3(-9.0, 2.2, 6.0)
 	assert_eq(town.placement_problem(refinery, spot, 0.0), "")
@@ -302,7 +302,7 @@ func test_later_recipes_spend_planks_and_slabs_never_raw_wood_or_stone() -> void
 	assert_eq(town.try_place_building(refinery, spot, 0.0), Town.PlaceStatus.PLACED)
 	assert_eq(town.sim.hub_planks, 0)
 	assert_eq(town.sim.hub_slabs, 0)
-	assert_eq(town.sim.hub_wood, 100, "Never raw hub wood")
+	assert_eq(town.sim.pile_wood, 40, "Never raw logs")
 	assert_eq(town.sim.hub_stone, 100, "Never raw stone")
 	var site: ConstructionSite = town.sites[0]
 	assert_eq(site.record.stage, ConstructionSiteRecord.Stage.FOUNDATION, "Paid up front; ready to build")

@@ -42,10 +42,16 @@ func interact(_actor: Node) -> void:
 	_highlight.tween_property(_totals, "modulate", READOUT_COLOR, 0.7)
 
 
-func _show_snapshot(snapshot: HubStockSnapshot) -> void:
-	_totals.text = "Wood %d    Workers %s\nLumberhouse: %d/%d" % [
-		snapshot.wood, snapshot.worker_display, snapshot.pile_wood, snapshot.pile_capacity,
+## Spendable planks and workers, then the lumber yard's input and output racks.
+static func totals_text(snapshot: HubStockSnapshot) -> String:
+	return "Planks %d    Workers %s\nYard logs %d/%d    Planks %d/%d" % [
+		snapshot.planks.value, snapshot.worker_display, snapshot.pile_wood, snapshot.pile_capacity,
+		snapshot.yard_planks, snapshot.yard_output_capacity,
 	]
+
+
+func _show_snapshot(snapshot: HubStockSnapshot) -> void:
+	_totals.text = StockBoard.totals_text(snapshot)
 	_iron.text = "Iron %d" % snapshot.iron.value
 	_gold.text = "Gold %d" % snapshot.gold.value
 	_gold.modulate = GOLD_COLOR if snapshot.gold.unlocked else LOCKED_COLOR
