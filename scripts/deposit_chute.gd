@@ -1,7 +1,6 @@
 class_name DepositChute
 extends StaticBody3D
-## The hall's deposit chute. Only processed goods become spendable here: sawn
-## planks, cut slabs, iron ingots, tools, and weapon crates.
+## The hall's deposit chute accepts processed goods and gold pouches.
 
 const LOG_PROMPT: String = "Logs must be sawn into planks at the lumber yard"
 const STONE_PROMPT: String = "Raw stone must be cut into slabs at the masonhouse"
@@ -30,7 +29,7 @@ func can_interact(actor: Node) -> bool:
 func accepts(actor: Node) -> bool:
 	return actor is Player and (actor as Player).carried in [
 		Player.Carried.PLANK, Player.Carried.SLAB, Player.Carried.INGOT,
-		Player.Carried.TOOL, Player.Carried.WEAPON,
+		Player.Carried.TOOL, Player.Carried.WEAPON, Player.Carried.GOLD_POUCH,
 	]
 
 
@@ -47,6 +46,8 @@ func prompt_text(actor: Node) -> String:
 				return "[Click / E] Deposit tool"
 			Player.Carried.WEAPON:
 				return "[Click / E] Deposit %s crate" % WeaponType.label((actor as Player).weapon_kind)
+			Player.Carried.GOLD_POUCH:
+				return "[Click / E] Deposit gold pouch"
 			Player.Carried.STONE:
 				return STONE_PROMPT
 			Player.Carried.IRON_ORE:
@@ -70,6 +71,9 @@ func interact(actor: Node) -> void:
 			delivered = _economy.deposit_tools_at_hub(player.drop_tool())
 		Player.Carried.WEAPON:
 			delivered = _economy.deposit_weapons_at_hub(player.drop_weapon())
+		Player.Carried.GOLD_POUCH:
+			delivered = player.drop_gold_pouch() * GoldPouch.GOLD_VALUE
+			_economy.add_gold(delivered)
 	if delivered > 0:
 		_thunk.play()
 		_dust.restart()

@@ -4,7 +4,7 @@ extends Node3D
 
 signal changed()
 signal warning_started()
-signal bandit_killed(point: Vector3)
+const GOLD_POUCH: PackedScene = preload("res://scenes/props/gold_pouch.tscn")
 
 const RETREAT_SECONDS: float = 60.0
 const GATE_STOP_DISTANCE: float = 2.4
@@ -118,7 +118,9 @@ func _has_reached_gate() -> bool:
 
 
 func _on_bandit_killed(point: Vector3, bandit: Bandit) -> void:
-	bandit_killed.emit(point)
+	var pouch: GoldPouch = GOLD_POUCH.instantiate() as GoldPouch
+	pouch.position = to_local(point)
+	add_child(pouch)
 	if not _raiders.erase(bandit):
 		return
 	if remaining * 2 <= _initial_size:

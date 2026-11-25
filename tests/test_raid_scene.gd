@@ -171,6 +171,67 @@ func test_odd_size_raid_retreats_after_at_least_half_are_killed() -> void:
 	assert_true(raids.repelled)
 
 
+func test_bandit_gold_can_be_carried_and_is_credited_only_at_the_chute() -> void:
+	raids.director.raid_started.emit(3, 2, 0)
+	var wave: Array[Bandit] = _bandits()
+	wave[1].set_physics_process(false)
+	var gold: int = town.sim.hub_gold
+	var taxes: int = town.sim.tax_pot
+	var point: Vector3 = wave[0].combatant.position
+	wave[0].receive_sword_hit(wave[0].max_hp)
+	var pouch: GoldPouch = _find_gold_pouch(raids)
+	assert_not_null(pouch)
+	assert_eq(pouch.global_position, point)
+	assert_eq(town.sim.hub_gold, gold)
+	assert_eq(town.sim.tax_pot, taxes)
+
+	player.global_position = point + Vector3.UP * 0.02
+	player.pick_up_log()
+	assert_false(pouch.can_interact(player))
+	player.drop_log()
+	player.interactor.update_target(player, null)
+	assert_same(player.interactor.current_target, pouch)
+	assert_eq(player.current_prompt_text(), "[Click / E] Pick up gold pouch (10 gold)")
+	player.try_interact()
+	assert_eq(player.carried, Player.Carried.GOLD_POUCH)
+	assert_true(pouch.is_queued_for_deletion())
+	assert_eq(town.sim.hub_gold, gold)
+	player.visual.update_motion(0.0, 0.1)
+	assert_true(player.visual.carried_gold_pouch.visible)
+	assert_false(player.visual.carried_log.visible)
+
+	await wait_physics_frames(2)
+	player.interactor.update_target(player, null)
+	assert_eq(player.current_prompt_text(), "[Click / E] Drop gold pouch")
+	player.try_interact()
+	assert_false(player.is_carrying())
+	assert_eq(town.sim.hub_gold, gold)
+	var dropped: GoldPouch = _find_gold_pouch(main)
+	assert_not_null(dropped)
+	player.interactor.update_target(player, null)
+	assert_same(player.interactor.current_target, dropped)
+	player.try_interact()
+
+	var chute: DepositChute = town.hall.get_node("Console/Chute") as DepositChute
+	player.global_position = chute.global_position
+	player.interactor.current_target = chute
+	assert_eq(player.current_prompt_text(), "[Click / E] Deposit gold pouch")
+	player.try_interact()
+	assert_false(player.is_carrying())
+	assert_eq(town.sim.hub_gold, gold + 10)
+	assert_eq(town.sim.tax_pot, taxes)
+	player.try_interact()
+	assert_eq(town.sim.hub_gold, gold + 10, "The chute credits each pouch once")
+
+	assert_true(wave[1].is_retreating)
+	point = wave[1].combatant.position
+	wave[1].receive_sword_hit(wave[1].max_hp)
+	var second_pouch: GoldPouch = _find_gold_pouch(raids)
+	assert_not_null(second_pouch)
+	assert_eq(second_pouch.global_position, point, "A fleeing bandit still drops one pouch")
+	assert_eq(town.sim.hub_gold, gold + 10)
+
+
 func test_perimeter_warning_recalls_workers_and_guards_engage_through_combat_sim() -> void:
 	var barracks: Barracks = town.spawn_finished_building(BuildingRecipe.BARRACKS, PLOT, PI) as Barracks
 	barracks.set_physics_process(false)
@@ -235,3 +296,10 @@ func _bandits() -> Array[Bandit]:
 		if child is Bandit:
 			result.append(child as Bandit)
 	return result
+
+
+func _find_gold_pouch(parent: Node) -> GoldPouch:
+	for child: Node in parent.get_children():
+		if child is GoldPouch and not child.is_queued_for_deletion():
+			return child as GoldPouch
+	return null
