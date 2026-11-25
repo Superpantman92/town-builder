@@ -1,4 +1,4 @@
-[gd_scene load_steps=38 format=3 uid="uid://bgfcph1ylperr"]
+[gd_scene load_steps=40 format=3 uid="uid://bgfcph1ylperr"]
 
 [ext_resource type="Script" uid="uid://dvtngapa6e6kj" path="res://scripts/main.gd" id="1_o5qli"]
 [ext_resource type="PackedScene" path="res://scenes/player.tscn" id="2_player"]
@@ -19,6 +19,8 @@
 [ext_resource type="Script" path="res://scripts/caravan_route.gd" id="18_caravan_route"]
 
 [ext_resource type="Script" path="res://scripts/raid_controller.gd" id="19_raids"]
+[ext_resource type="PackedScene" path="res://scenes/props/raid_beacon.tscn" id="20_beacon"]
+[ext_resource type="AudioStream" path="res://assets/audio/raid_horn.wav" id="21_horn"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_0wfyh"]
 sky_top_color = Color(0.31, 0.52, 0.82, 1)
@@ -391,6 +393,12 @@ loop = false
 [node name="Raids" type="Node3D" parent="."]
 script = ExtResource("19_raids")
 spawn_points = Array[Vector3]([Vector3(-113, 2.2, 25), Vector3(113, 2.2, 25), Vector3(-90, 2.2, -74)])
+
+[node name="RaidBeacon" parent="Raids" instance=ExtResource("20_beacon")]
+
+[node name="WarningHorn" type="AudioStreamPlayer" parent="Raids"]
+stream = ExtResource("21_horn")
+volume_db = -7.0
 
 [node name="ScatteredProps" parent="." node_paths=PackedStringArray("plaza_surface") instance=ExtResource("9_scatter")]
 position = Vector3(0, 2.2, 0)

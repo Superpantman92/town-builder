@@ -43,6 +43,44 @@ func test_main_spawns_the_scheduled_raid_from_one_of_three_island_edge_points() 
 		assert_between(Vector2(bandit.position.x, bandit.position.z).length(), 112.0, 120.0)
 
 
+func test_warning_plays_the_horn_raises_the_gate_beacon_and_updates_the_plaque() -> void:
+	var horn: AudioStreamPlayer = raids.get_node("WarningHorn") as AudioStreamPlayer
+	var beacon: RaidBeacon = raids.get_node("RaidBeacon") as RaidBeacon
+	var lantern: Node3D = beacon.get_node("Lantern") as Node3D
+	var day: Label3D = town.hall.get_node("Console/DayPlaque/Label") as Label3D
+	var plaque: Label3D = town.hall.get_node("Console/DayPlaque/RaidStatus") as Label3D
+	assert_not_null(horn.stream)
+	assert_almost_eq(beacon.global_position.distance_to(town.perimeter.gate_point(0.0)),
+		Vector2(PerimeterWalls.GATE_POST_OFFSET, 2.66).length(), 0.001)
+	_tick_clock(clock.day_length * 2.0)
+	var warning_second: float = raids.director.raid_second - RaidDirector.WARNING_SECONDS
+	_tick_clock(warning_second - 0.01)
+	assert_false(horn.playing)
+	assert_false(beacon.visible)
+	assert_eq(plaque.text, "")
+	_tick_clock(0.011)
+	assert_eq(raids.remaining, 0)
+	assert_true(horn.playing)
+	assert_true(beacon.visible)
+	assert_eq(day.text, "Day 3")
+	assert_eq(plaque.text, "Raid incoming!")
+	await wait_seconds(0.50)
+	assert_almost_eq(lantern.position.y, RaidBeacon.LIFT, 0.01)
+	horn.stop()
+	_tick_clock(RaidDirector.WARNING_SECONDS - 0.01)
+	assert_false(horn.playing, "One horn call per warning")
+	assert_eq(raids.remaining, 0)
+	assert_eq(plaque.text, "Raid incoming!")
+	_tick_clock(0.011)
+	assert_false(horn.playing, "The horn sounds before the raid")
+	assert_eq(plaque.text, "Raid underway · Bandits left 2")
+	assert_true(beacon.visible)
+	var wave: Array[Bandit] = _bandits()
+	wave[0].receive_sword_hit(wave[0].max_hp)
+	assert_eq(plaque.text, "Raid repelled")
+	assert_false(beacon.visible)
+
+
 func test_raiders_choose_an_outside_worker_then_a_road_caravan_then_an_outside_combatant() -> void:
 	var worker: WorkerAgent = _hire_outside_worker()
 	var field: Vector3 = town.perimeter.gate_point(6.0)
@@ -162,9 +200,12 @@ func test_retreat_begins_at_sixty_seconds() -> void:
 
 func test_odd_size_raid_retreats_after_at_least_half_are_killed() -> void:
 	raids.director.raid_started.emit(4, 3, 0)
+	var plaque: Label3D = town.hall.get_node("Console/DayPlaque/RaidStatus") as Label3D
+	assert_eq(plaque.text, "Raid underway · Bandits left 3")
 	var wave: Array[Bandit] = _bandits()
 	wave[0].receive_sword_hit(wave[0].max_hp)
 	assert_eq(raids.remaining, 2)
+	assert_eq(plaque.text, "Raid underway · Bandits left 2")
 	assert_false(wave[2].is_retreating)
 	wave[1].receive_sword_hit(wave[1].max_hp)
 	assert_true(wave[2].is_retreating)
