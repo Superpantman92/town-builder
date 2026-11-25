@@ -55,10 +55,7 @@ func _ready() -> void:
 	ground.transform = island.transform
 	ground_shape.shape = island.mesh.create_trimesh_shape()
 	_spawn_mineable_rocks()
-	# An outcrop west of the lumberjack's route between the yard tree and lumber yard.
-	_spawn_iron_rock(Vector3(-13.6, 2.2, -6.1), -0.38, 1.04)
-	_spawn_iron_rock(Vector3(-11.65, 2.2, -6.6), 0.55, 0.94)
-	_spawn_iron_rock(Vector3(-12.35, 2.2, -4.45), 0.15, 0.98)
+	_spawn_iron_cluster()
 	town.refresh_army_routes()
 	var site_obstacles: Array[Rect2] = []
 	for site: RivalTownSite in _rival_towns.get_children():
@@ -106,6 +103,13 @@ func _spawn_mineable_rocks() -> void:
 		add_child(rock)
 		# #49: stonemasons mine the same rocks (inside ones only) in the sim.
 		town.bind_rock(rock)
+
+
+func _spawn_iron_cluster() -> void:
+	# Along the west wall, clear of worker routes to the yard tree and log pile.
+	_spawn_iron_rock(Vector3(-15.1, 2.2, 1.3), -0.38, 1.04)
+	_spawn_iron_rock(Vector3(-13.25, 2.2, 2.0), 0.55, 0.94)
+	_spawn_iron_rock(Vector3(-14.7, 2.2, 3.4), 0.15, 0.98)
 
 
 func _spawn_iron_rock(ore_position: Vector3, yaw: float, size: float) -> void:

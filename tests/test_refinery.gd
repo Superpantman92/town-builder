@@ -39,7 +39,9 @@ func _ground_pickups() -> Array[IronPickup]:
 
 
 func test_three_independent_iron_rocks_form_one_cluster_inside_the_walls() -> void:
+	town.spawn_finished_building(BuildingRecipe.LUMBER_YARD, YARD)
 	var deposits: Array[MineableRock] = []
+	var centre: Vector3 = Vector3.ZERO
 	for child: Node in main.get_children():
 		var rock: MineableRock = child as MineableRock
 		if rock == null or rock.yields_stone():
@@ -47,13 +49,37 @@ func test_three_independent_iron_rocks_form_one_cluster_inside_the_walls() -> vo
 		assert_true(rock.is_in_group(Interactable.GROUP))
 		assert_false(town.sim.rocks.has(rock.record))
 		assert_true(town.perimeter.is_inside_perimeter(rock.global_position))
+		var ground_position: Vector2 = Vector2(rock.global_position.x, rock.global_position.z)
+		var clearance: float = Town.ROCK_CLEARANCE
+		assert_false(town.hall.building_rect().grow(clearance).has_point(ground_position), "Hall building")
+		assert_false(town.hall.keep_out_rect().grow(clearance).has_point(ground_position), "Hall forecourt")
+		assert_false(town._gate_lane_rect().grow(clearance).has_point(ground_position), "Gate lane")
+		assert_gt(rock.global_position.distance_to(town.sim.pile_position), clearance + Town.PATH_CLEARANCE)
+		for tree: TreeRecord in town.sim.trees:
+			assert_gt(rock.global_position.distance_to(tree.position), clearance + Town.TREE_CLEARANCE)
 		for other: MineableRock in deposits:
 			assert_between(rock.global_position.distance_to(other.global_position), 1.5, 2.5)
 			assert_ne(rock.rotation.y, other.rotation.y)
 			assert_ne(rock.scale, other.scale)
 			assert_ne(rock.record, other.record)
 		deposits.append(rock)
+		centre += rock.global_position
 	assert_eq(deposits.size(), 3)
+	if deposits.is_empty():
+		return
+	centre /= deposits.size()
+
+	var camera: Camera3D = Camera3D.new()
+	main.add_child(camera)
+	await wait_physics_frames(2)
+	for deposit: MineableRock in deposits:
+		var outward: Vector3 = (deposit.global_position - centre).normalized()
+		player.global_position = deposit.global_position + outward * 1.7
+		assert_true(town.perimeter.is_inside_perimeter(player.global_position))
+		camera.global_position = player.global_position + Vector3.UP * 2.8
+		camera.look_at(deposit.rock_mesh.global_position)
+		player.interactor.update_target(player, camera)
+		assert_eq(player.interactor.ray_target, deposit, "Each rock can be targeted from outside the cluster")
 
 
 func _assert_ore_visibility(deposit: MineableRock, expected: bool) -> void:
@@ -134,6 +160,10 @@ func test_iron_veins_regrow_when_the_sim_advances_the_record() -> void:
 	assert_true(deposit.can_interact(player))
 	deposit.interact_held(player, 0.0)
 	assert_eq(deposit.strikes_done, 1, "Held mining can resume immediately")
+	for strike: int in deposit.strikes_to_crack - 1:
+		deposit.advance(deposit.strike_cooldown)
+		deposit.interact_held(player, 0.0)
+	assert_eq(_ground_pickups().size(), deposit.chunk_yield + 1)
 
 
 func test_refinery_is_built_from_the_board_and_payment_is_atomic() -> void:
