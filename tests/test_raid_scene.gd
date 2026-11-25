@@ -1,0 +1,237 @@
+extends GutTest
+
+const MAIN_SCENE: PackedScene = preload("res://scenes/main.tscn")
+const PLOT: Vector3 = Vector3(-7.5, 2.2, 9.5)
+
+var main: Node3D
+var town: Town
+var player: Player
+var clock: DayClock
+var raids: RaidController
+var route: CaravanRoute
+
+
+func before_each() -> void:
+	main = MAIN_SCENE.instantiate() as Node3D
+	add_child_autofree(main)
+	town = main.get_node("Town") as Town
+	player = main.get_node("Player") as Player
+	clock = main.get_node("DayClock") as DayClock
+	raids = main.get_node("Raids") as RaidController
+	route = main.get_node("CaravanRoute") as CaravanRoute
+	main.set_physics_process(false)
+	town.set_physics_process(false)
+	player.set_physics_process(false)
+	raids.director.set_seed(1980)
+
+
+func test_main_spawns_the_scheduled_raid_from_one_of_three_island_edge_points() -> void:
+	assert_eq(raids.spawn_points.size(), 3)
+	_tick_clock(clock.day_length * 2.0)
+	assert_eq(raids.remaining, 0)
+	_tick_clock(raids.director.raid_second - RaidDirector.WARNING_SECONDS + 0.001)
+	assert_true(raids.warning_active)
+	assert_eq(raids.remaining, 0)
+	_tick_clock(RaidDirector.WARNING_SECONDS)
+	assert_false(raids.warning_active)
+	assert_eq(raids.remaining, 2)
+	for bandit: Bandit in _bandits():
+		var closest: float = INF
+		for point: Vector3 in raids.spawn_points:
+			closest = minf(closest, point.distance_to(bandit.global_position))
+		assert_lt(closest, 1.0)
+		assert_between(Vector2(bandit.position.x, bandit.position.z).length(), 112.0, 120.0)
+
+
+func test_raiders_choose_an_outside_worker_then_a_road_caravan_then_an_outside_combatant() -> void:
+	var worker: WorkerAgent = _hire_outside_worker()
+	var field: Vector3 = town.perimeter.gate_point(6.0)
+	var raider: Combatant = Combatant.new(field, Combatant.Faction.HOSTILE, 25)
+	var outside_soldier: SoldierAgent = SoldierAgent.new(field + Vector3.RIGHT, 30, CombatAttack.new())
+	town.combat.add_combatant(outside_soldier)
+	var inside_soldier: SoldierAgent = SoldierAgent.new(town.perimeter.gate_point(-1.0), 30, CombatAttack.new())
+	town.combat.add_combatant(inside_soldier)
+	assert_eq(raids.select_target(raider), outside_soldier)
+	_dispatch()
+	assert_eq(raids.select_target(raider), outside_soldier, "Cart is still inside the gate")
+	route.advance(8.0)
+	assert_eq(raids.select_target(raider), route.raid_target)
+	worker.position = field + Vector3.BACK * 5.0
+	assert_eq(raids.select_target(raider), worker.raid_target)
+	worker.position = town.perimeter.gate_point(-1.0)
+	assert_eq(raids.select_target(raider), route.raid_target)
+	route.run.lose_cargo_to_raid()
+	assert_eq(raids.select_target(raider), outside_soldier)
+	town.combat.remove_combatant(outside_soldier)
+	assert_null(raids.select_target(raider), "All remaining combatants are in the yard")
+	player.global_position = field
+	town.advance_combat(CombatSim.STEP)
+	assert_eq(raids.select_target(raider), player.combatant)
+
+
+func test_all_edge_approaches_stop_outside_the_gate_and_retreat() -> void:
+	for spawn_index: int in raids.spawn_points.size():
+		raids.director.raid_started.emit(3, 2, spawn_index)
+		var wave: Array[Bandit] = _bandits()
+		for tick: int in 600:
+			town.advance_combat(0.1)
+			raids.advance(0.1, clock)
+			if raids.repelled:
+				break
+			for bandit: Bandit in wave:
+				if town.perimeter.is_inside_perimeter(bandit.combatant.position):
+					fail_test("A raider entered the palisade from edge point %d" % spawn_index)
+					return
+		assert_true(raids.repelled)
+		for bandit: Bandit in wave:
+			assert_eq(bandit.combatant.position, bandit.combatant.idle_destination)
+			assert_false(town.perimeter.is_inside_perimeter(bandit.combatant.position))
+			assert_true(bandit.is_retreating)
+			bandit._physics_process(60.0)
+			assert_lt(bandit.global_position.distance_to(raids.spawn_points[spawn_index]), 1.0)
+			assert_true(bandit.is_queued_for_deletion())
+			town.remove_child(bandit)
+
+
+func test_combat_hits_a_worker_who_recovers_after_twenty_seconds_and_resumes_work() -> void:
+	var worker: WorkerAgent = _hire_outside_worker()
+	var field: Vector3 = town.perimeter.gate_point(6.0)
+	worker.position = field
+	var gold: int = town.sim.hub_gold
+	var planks: int = town.sim.hub_planks
+	raids.spawn_points[0] = field + Vector3.BACK
+	raids.director.raid_started.emit(3, 2, 0)
+	await wait_physics_frames(2)
+
+	# Keep the real worker's most recent position at the forest work site.
+	worker.position = field
+	town.advance_combat(1.3)
+	assert_eq(worker.task, WorkerAgent.Task.KNOCKED_DOWN)
+	assert_eq(worker.health.hp, 0)
+	assert_eq(town.sim.hub_gold, gold)
+	assert_eq(town.sim.hub_planks, planks)
+	town.sim.advance(19.99)
+	assert_eq(worker.task, WorkerAgent.Task.KNOCKED_DOWN)
+	town.sim.advance(0.01)
+	assert_eq(worker.task, WorkerAgent.Task.RETURN_TO_HALL)
+	assert_eq(worker.current_waypoint(), town.perimeter.gate_point(town.gate_outside_depth))
+	for waypoint: Vector3 in worker.remaining_route():
+		worker.position = waypoint
+		town.sim.advance(0.1)
+	assert_eq(worker.task, WorkerAgent.Task.IDLE)
+	assert_eq(worker.health.hp, worker.health.max_hp)
+	town.sim.advance(0.1)
+	assert_eq(worker.task, WorkerAgent.Task.WALK_TO_TREE)
+	assert_eq(town.sim.workers.size(), 3)
+
+
+func test_a_bandit_hit_turns_the_cart_home_empty_without_crediting_the_hub() -> void:
+	_dispatch()
+	route.advance(6.0)
+	var cart_point: Vector3 = route.raid_target.position
+	raids.spawn_points[0] = cart_point + Vector3.BACK
+	raids.director.raid_started.emit(3, 2, 0)
+	watch_signals(route.run)
+	var gold: int = town.sim.hub_gold
+	var planks: int = town.sim.hub_planks
+	await wait_physics_frames(2)
+
+	town.advance_combat(CombatSim.STEP)
+	assert_true(route.run.was_raided)
+	assert_eq(route.run.leg, CaravanRun.Leg.RETURNING)
+	assert_eq(route.raid_target.position, cart_point)
+	assert_eq(town.sim.hub_gold, gold)
+	assert_eq(town.sim.hub_planks, planks)
+	route.advance(6.01)
+	assert_eq(route.run.leg, CaravanRun.Leg.IDLE)
+	assert_signal_emitted_with_parameters(route.run, "returned", [0, 0])
+	assert_eq(town.sim.hub_gold, gold)
+	assert_eq(town.sim.hub_planks, planks)
+
+
+func test_retreat_begins_at_sixty_seconds() -> void:
+	raids.director.raid_started.emit(3, 2, 0)
+	raids.advance(59.99, clock)
+	assert_eq(raids.remaining, 2)
+	raids.advance(0.01, clock)
+	assert_true(raids.repelled)
+	for bandit: Bandit in _bandits():
+		assert_true(bandit.is_retreating)
+		assert_null(bandit.combatant.attack)
+
+
+func test_odd_size_raid_retreats_after_at_least_half_are_killed() -> void:
+	raids.director.raid_started.emit(4, 3, 0)
+	var wave: Array[Bandit] = _bandits()
+	wave[0].receive_sword_hit(wave[0].max_hp)
+	assert_eq(raids.remaining, 2)
+	assert_false(wave[2].is_retreating)
+	wave[1].receive_sword_hit(wave[1].max_hp)
+	assert_true(wave[2].is_retreating)
+	assert_true(raids.repelled)
+
+
+func test_perimeter_warning_recalls_workers_and_guards_engage_through_combat_sim() -> void:
+	var barracks: Barracks = town.spawn_finished_building(BuildingRecipe.BARRACKS, PLOT, PI) as Barracks
+	barracks.set_physics_process(false)
+	town.sim.add_gold(100)
+	town.sim.deposit_weapons_at_hub(WeaponType.Kind.SWORD)
+	assert_eq(barracks.roster.recruit(ArmyRoster.Kind.FOOT), "")
+	var guard: SoldierView = barracks.get_node("Units/FootSoldier1") as SoldierView
+	var worker: WorkerAgent = _hire_outside_worker()
+	barracks.orders.issue(ArmyOrders.Order.DEFEND_PERIMETER)
+	_tick_clock(clock.day_length * 2.0)
+	_tick_clock(raids.director.raid_second - RaidDirector.WARNING_SECONDS + 0.001)
+	worker.position = town.perimeter.gate_point(8.0)
+	town.sim.advance(0.1)
+	assert_eq(worker.task, WorkerAgent.Task.RETURN_TO_HALL)
+	assert_eq(worker.current_waypoint(), town.perimeter.gate_point(town.gate_outside_depth))
+	for waypoint: Vector3 in worker.remaining_route():
+		worker.position = waypoint
+		town.sim.advance(0.1)
+	assert_eq(worker.task, WorkerAgent.Task.SHELTER)
+	for tick: int in 900:
+		barracks.advance(CombatSim.STEP)
+	assert_false(town.sim.is_inside_yard(guard.agent.destination))
+	assert_true(guard.agent.has_arrived())
+
+	for index: int in raids.spawn_points.size():
+		raids.spawn_points[index] = guard.agent.position + Vector3.BACK
+	_tick_clock(RaidDirector.WARNING_SECONDS)
+	await wait_physics_frames(2)
+	var raider: Bandit = _bandits()[0]
+	town.advance_combat(CombatSim.STEP)
+	assert_true(guard.agent.engaged)
+	assert_lt(raider.combatant.health.hp, raider.max_hp)
+	assert_eq(worker.health.hp, worker.health.max_hp)
+	assert_eq(worker.task, WorkerAgent.Task.SHELTER)
+	raids.advance(RaidController.RETREAT_SECONDS, clock)
+	town.sim.advance(0.1)
+	assert_eq(worker.task, WorkerAgent.Task.WALK_TO_TREE)
+
+
+func _tick_clock(delta: float) -> void:
+	clock.advance(delta)
+	raids.advance(delta, clock)
+
+
+func _hire_outside_worker() -> WorkerAgent:
+	town.sim.add_planks(20)
+	assert_eq(town.sim.try_spawn_worker(town.hall.worker_spawn.global_position).status, HubEconomy.SpawnStatus.SUCCESS)
+	var result: HubEconomy.SpawnResult = town.sim.try_spawn_worker(town.hall.worker_spawn.global_position)
+	assert_eq(result.status, HubEconomy.SpawnStatus.SUCCESS)
+	return result.worker
+
+
+func _dispatch() -> void:
+	town.sim.add_planks(5)
+	assert_eq(route.run.stage(BankMarket.PLANKS), "")
+	assert_eq(route.run.dispatch(true), "")
+
+
+func _bandits() -> Array[Bandit]:
+	var result: Array[Bandit] = []
+	for child: Node in town.get_children():
+		if child is Bandit:
+			result.append(child as Bandit)
+	return result

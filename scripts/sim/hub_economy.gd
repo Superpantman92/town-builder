@@ -36,6 +36,7 @@ const DEFAULT_SAW_SECONDS: float = 4.0
 ## Planks an autopilot carrier lifts off the output rack per trip to the hall.
 const PLANKS_PER_CARRIER_TRIP: int = 2
 const DEFAULT_TAX_POT_CAP: int = 250
+const OUTSIDE_WORKER_HP: int = 15
 const DEFAULT_TOOLS_ISSUE_COST: int = 2
 const ISSUED_WORKER_STRIKE_SPEED: float = 1.25
 const DEFAULT_TAX_RATE: float = 0.25
@@ -67,6 +68,7 @@ class SpawnResult:
 
 
 var hub_position: Vector3 = Vector3.ZERO
+var recall_outside_workers: bool = false
 var pile_position: Vector3:
 	get:
 		return drop_off_position
@@ -809,6 +811,8 @@ func try_spawn_worker(position: Vector3) -> SpawnResult:
 	var zone: HubWorkerJob.Zone = HubWorkerJob.Zone.INSIDE if slot <= 2 else HubWorkerJob.Zone.OUTSIDE
 	var role: HubWorkerJob.Role = HubWorkerJob.Role.CHOPPER if slot % 2 == 1 else HubWorkerJob.Role.CARRIER
 	_jobs[worker] = HubWorkerJob.new(zone, role)
+	if zone == HubWorkerJob.Zone.OUTSIDE:
+		worker.enable_raid_hits(OUTSIDE_WORKER_HP)
 	# Spending emits the board update once both the roster and stock are ready.
 	_hub_stock.try_take_planks(SPAWN_WORKER_PLANK_COST)
 	return SpawnResult.new(SpawnStatus.SUCCESS, worker)

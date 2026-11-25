@@ -12,6 +12,10 @@ var health: Health
 ## Null for units whose attacks are driven outside the sim, such as the leader.
 var attack: CombatAttack
 var move_speed: float
+## Optional encounter rules. Defaults use the shared combat routing and aggro.
+var select_target: Callable
+var plan_pursuit: Callable
+var idle_destination: Vector3 = Vector3.INF
 
 var position: Vector3
 var facing: float = 0.0

@@ -1,6 +1,8 @@
 class_name Bandit
 extends StaticBody3D
-## Manually placed hostile for testing combat.
+## Hostile combatant shared by raids and manually placed test encounters.
+
+signal killed(point: Vector3)
 
 const SCARF: Color = Color(0.78, 0.15, 0.12)
 const FALL_SECONDS: float = 0.23
@@ -14,7 +16,9 @@ const REMOVAL_DELAY: float = 0.30
 @onready var _visual: CharacterVisual = $Visual
 
 var combatant: Combatant
+var is_retreating: bool = false
 var _combat: CombatSim
+var _retreat_route: Array[Vector3] = []
 
 
 func _ready() -> void:
@@ -39,7 +43,18 @@ func receive_sword_hit(amount: int) -> void:
 	combatant.health.take_damage(amount)
 
 
+func begin_retreat(route: Array[Vector3]) -> void:
+	is_retreating = true
+	combatant.attack = null
+	_retreat_route = route
+
+
 func _physics_process(delta: float) -> void:
+	if is_retreating:
+		combatant.move_along(_retreat_route, delta)
+		if _retreat_route.is_empty():
+			_leave_combat()
+			queue_free()
 	global_position = combatant.position
 	_visual.global_rotation.y = lerp_angle(_visual.global_rotation.y, combatant.facing, minf(12.0 * delta, 1.0))
 	_visual.update_motion(combatant.speed, delta)
@@ -55,6 +70,7 @@ func _die() -> void:
 	set_deferred("collision_layer", 0)
 	set_physics_process(false)
 	global_position = combatant.position
+	killed.emit(global_position)
 	var fall: Tween = create_tween()
 	fall.tween_property(_visual.rig, "rotation:z", PI * 0.5, FALL_SECONDS).set_trans(Tween.TRANS_QUAD)
 	fall.tween_interval(REMOVAL_DELAY)

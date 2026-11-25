@@ -13,6 +13,7 @@ const WHEEL_RADIUS: float = 0.36
 @onready var _wheels: Node3D = $WagonFollow/CaravanCart/Wheels
 
 var run: CaravanRun
+var raid_target: Combatant
 var _bank: BankOfLumbria
 
 
@@ -20,6 +21,9 @@ func bind(hub: HubEconomy, bank: BankOfLumbria) -> void:
 	_bank = bank
 	run = CaravanRun.new(hub, bank.market, cargo_cap, leg_seconds)
 	run.cargo_sold.connect(bank.refresh_prices)
+	run.changed.connect(_move_cart)
+	raid_target = Combatant.new(follower.global_position, Combatant.Faction.TOWN, 1)
+	raid_target.health.died.connect(run.lose_cargo_to_raid)
 	_move_cart()
 
 
@@ -32,6 +36,9 @@ func advance(delta: float) -> void:
 
 func _move_cart() -> void:
 	follower.progress_ratio = run.route_progress
+	raid_target.position = follower.global_position
+	if run.caravan_vulnerable:
+		raid_target.health.restore_full()
 	cart.rotation.y = PI if run.leg == CaravanRun.Leg.RETURNING else 0.0
 	if run.leg != CaravanRun.Leg.IDLE:
 		var distance: float = follower.progress

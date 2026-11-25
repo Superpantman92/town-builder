@@ -60,6 +60,7 @@ const RALLY_HALF_SIZE: Vector2 = Vector2(1.85, 1.55)
 var sim: HubEconomy = HubEconomy.new()
 var combat: CombatSim = CombatSim.new()
 var army_routes: ArmyYardRoutes
+var barracks: Barracks
 var catalog: BuildingCatalog = BuildingCatalog.new()
 var placer: BuildPlacer
 var sites: Array[ConstructionSite] = []
@@ -295,7 +296,12 @@ func spawn_finished_building(recipe_id: StringName, centre: Vector3, yaw: float 
 
 ## Places a test hostile at a deliberate world position.
 func spawn_test_bandit(point: Vector3) -> Bandit:
+	return spawn_bandit(point)
+
+
+func spawn_bandit(point: Vector3) -> Bandit:
 	var bandit: Bandit = BANDIT_SCENE.instantiate() as Bandit
+	bandit.name = "Bandit"
 	bandit.position = to_local(point)
 	add_child(bandit, true)
 	bandit.bind(combat)
@@ -333,7 +339,8 @@ func _adopt_building(building: Node3D, recipe_id: StringName) -> void:
 	elif building is Blacksmith:
 		(building as Blacksmith).open()
 	elif building is Barracks:
-		(building as Barracks).bind(self)
+		barracks = building as Barracks
+		barracks.bind(self)
 	building_finished.emit(building)
 	_refresh_board()
 

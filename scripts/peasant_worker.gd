@@ -76,3 +76,5 @@ func _update_visual(direction: Vector3, delta: float) -> void:
 	if visual.chopping:
 		visual.chop_swing = absf(sin(agent.task_time * PI * chop_swings_per_second))
 	visual.update_motion(Vector2(velocity.x, velocity.z).length(), delta)
+	var tilt: float = PI * 0.5 if agent.task == WorkerAgent.Task.KNOCKED_DOWN else 0.0
+	visual.rig.rotation.z = move_toward(visual.rig.rotation.z, tilt, 9.0 * delta)

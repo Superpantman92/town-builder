@@ -31,6 +31,7 @@ enum Task {
 	FETCH_SLABS,
 	## Refinery: report to the furnace and tend it until released.
 	WALK_TO_SMELTER, SMELT,
+	KNOCKED_DOWN, RETURN_TO_HALL, SHELTER,
 }
 
 const DEFAULT_CHOP_SECONDS: float = 5.5
@@ -46,8 +47,9 @@ var id: int = 0
 var trade: Trade = Trade.LUMBER
 var task: Task = Task.IDLE
 var position: Vector3 = Vector3.ZERO
-## Optional for future raids. Workers are outside the combat roster.
+## Outside slots can be struck by raiders using the same health as combat units.
 var health: Health
+var raid_target: Combatant
 var target_tree: TreeRecord = null
 var carried_wood: int = 0
 ## Planks fetched from the lumber yard's output rack on their way to the hall.
@@ -78,11 +80,24 @@ func _init(agent_id: int = 0, start_position: Vector3 = Vector3.ZERO) -> void:
 	position = start_position
 
 
+func enable_raid_hits(max_hp: int) -> void:
+	raid_target = Combatant.new(position, Combatant.Faction.TOWN, max_hp)
+	health = raid_target.health
+	health.died.connect(_knock_down)
+
+
+func _knock_down() -> void:
+	_release_tree()
+	_route.clear()
+	saw_active = false
+	_set_task(Task.KNOCKED_DOWN)
+
+
 func is_walking() -> bool:
 	return task in [
 		Task.WALK_TO_TREE, Task.WALK_TO_DROP_OFF, Task.RETURN_FOR_LOGS, Task.FETCH_PLANKS,
 		Task.WALK_TO_SITE, Task.WALK_TO_STATION, Task.WALK_TO_ROCK, Task.FETCH_SLABS,
-		Task.WALK_TO_SMELTER,
+		Task.WALK_TO_SMELTER, Task.RETURN_TO_HALL,
 	]
 
 
