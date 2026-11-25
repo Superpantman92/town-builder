@@ -30,7 +30,8 @@ const IRON_DEPOSIT_POSITIONS: Array[Vector3] = [
 
 
 func _ready() -> void:
-	var hub: HubEconomy = ($Town as Town).sim
+	var town: Town = $Town
+	var hub: HubEconomy = town.sim
 	bank.bind(hub)
 	caravan_route.bind(hub, bank)
 	caravan_board.bind(hub, bank, caravan_route.run)
@@ -41,6 +42,7 @@ func _ready() -> void:
 		var deposit: MineableRock = IRON_DEPOSIT.instantiate() as MineableRock
 		deposit.position = ore_position
 		add_child(deposit)
+	town.refresh_army_routes()
 
 
 func _physics_process(delta: float) -> void:

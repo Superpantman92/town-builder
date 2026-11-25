@@ -202,6 +202,9 @@ func _sample_arc(pose: Transform3D) -> void:
 
 
 func _check_hits(pose: Transform3D) -> void:
+	# AI views reuse the animation and trail. Their hits come from CombatSim.
+	if not is_instance_valid(attacker):
+		return
 	_hit_query.transform = pose
 	for result: Dictionary in get_world_3d().direct_space_state.intersect_shape(_hit_query):
 		var target: PhysicsBody3D = result["collider"] as PhysicsBody3D

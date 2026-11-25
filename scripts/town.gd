@@ -57,6 +57,8 @@ const RALLY_HALF_SIZE: Vector2 = Vector2(1.85, 1.55)
 @export_range(0, 100, 1, "or_greater") var barracks_slab_cost: int = BuildingRecipe.BARRACKS_SLABS
 
 var sim: HubEconomy = HubEconomy.new()
+var combat: CombatSim = CombatSim.new()
+var army_routes: ArmyYardRoutes
 var catalog: BuildingCatalog = BuildingCatalog.new()
 var placer: BuildPlacer
 var sites: Array[ConstructionSite] = []
@@ -66,6 +68,7 @@ var _lumberhouse: Lumberhouse
 var _masonhouse: Masonhouse
 var _built: Dictionary[StringName, int] = {}
 var _board: BuildBoard
+var _strike_exclusions: Array[RID] = []
 
 
 func _ready() -> void:
@@ -89,12 +92,19 @@ func _ready() -> void:
 	catalog.register(BuildingRecipe.barracks(
 		load(BuildingRecipe.BARRACKS_SCENE_PATH) as PackedScene, barracks_plank_cost, barracks_slab_cost
 	))
+	var gate_plane: Plane
 	if perimeter != null:
 		sim.set_yard(
 			perimeter.is_inside_perimeter,
 			perimeter.gate_point(-gate_inside_depth),
 			perimeter.gate_point(gate_outside_depth)
 		)
+		gate_plane = Plane(perimeter.global_basis * perimeter.gate_outward, perimeter.gate_point(0.0))
+	army_routes = ArmyYardRoutes.new(sim, gate_plane)
+	combat.plan_route = army_routes.plan
+	combat.can_strike = _has_strike_path
+	if leader != null:
+		_strike_exclusions.append(leader.get_rid())
 	for child: Node in get_children():
 		if child is HarvestableTree:
 			var tree_view: HarvestableTree = child as HarvestableTree
@@ -127,6 +137,7 @@ func _ready() -> void:
 		(leader as Player).placement = placer
 	if _board != null:
 		_board.bind(self)
+	refresh_army_routes()
 
 
 ## The lumberhouse, or null before the first lumber yard is finished.
@@ -255,6 +266,7 @@ func try_place_building(recipe: BuildingRecipe, centre: Vector3, yaw: float) -> 
 	sites.append(site)
 	site.finished.connect(_on_site_finished)
 	sim.add_construction_site(record)
+	refresh_army_routes()
 	construction_started.emit(site)
 	_refresh_board()
 	return PlaceStatus.PLACED
@@ -288,6 +300,7 @@ func _on_site_finished(site: ConstructionSite) -> void:
 func _adopt_building(building: Node3D, recipe_id: StringName) -> void:
 	buildings.append(building)
 	_built[recipe_id] = built_count(recipe_id) + 1
+	refresh_army_routes()
 	if building is Lumberhouse and _lumberhouse == null:
 		_lumberhouse = building as Lumberhouse
 		sim.pile_position = _lumberhouse.delivery_position()
@@ -326,6 +339,10 @@ func _node_rect(building: Node3D) -> Rect2:
 		if building.name == recipe.node_name:
 			return footprint_rect(recipe, building.global_position, building.rotation.y)
 	return Rect2(Vector2(building.global_position.x, building.global_position.z) - Vector2(2.0, 2.0), Vector2(4.0, 4.0))
+
+
+func refresh_army_routes() -> void:
+	army_routes.set_obstacles(army_obstacles())
 
 
 ## Army routes use the current yard layout, including sites and the hall's
@@ -423,6 +440,7 @@ func _try_spawn_mason() -> HubEconomy.SpawnStatus:
 
 func _bind_worker(worker_view: PeasantWorker, agent: WorkerAgent) -> void:
 	worker_view.bind(agent)
+	_strike_exclusions.append(worker_view.get_rid())
 	if leader != null:
 		worker_view.add_collision_exception_with(leader)
 	# Carriers share delivery waypoints and cross each other at the gate.
@@ -433,3 +451,17 @@ func _bind_worker(worker_view: PeasantWorker, agent: WorkerAgent) -> void:
 
 func _physics_process(delta: float) -> void:
 	sim.advance(delta)
+	advance_combat(delta)
+
+
+func advance_combat(delta: float) -> void:
+	combat.advance(delta)
+
+
+func _has_strike_path(from: Vector3, to: Vector3) -> bool:
+	if from.is_equal_approx(to):
+		return true
+	# Check at torso height. The mask covers solid scenery and the palisade.
+	var ray: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(
+		from + Vector3.UP, to + Vector3.UP, 1, _strike_exclusions)
+	return get_world_3d().direct_space_state.intersect_ray(ray).is_empty()

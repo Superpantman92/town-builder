@@ -34,17 +34,21 @@ func _init(routes: ArmyYardRoutes, capacity: int, rally: Vector3, hall: Vector3,
 	_attack_wait = maxf(attack_wait, 0.0)
 
 
-func add_soldier(slot: int, spawn: Vector3) -> SoldierAgent:
-	var soldier: SoldierAgent = SoldierAgent.new(spawn)
+func add_soldier(slot: int, soldier: SoldierAgent) -> void:
 	_soldiers[slot] = soldier
+	soldier.disengaged.connect(_resume_order.bind(slot))
 	soldier.march_to(rally_position(slot), _routes)
 	if order == Order.DEFEND_PERIMETER:
 		_dispatch()
-	return soldier
 
 
 func remove_soldier(slot: int) -> void:
-	if _soldiers.erase(slot) and order == Order.DEFEND_PERIMETER:
+	var soldier: SoldierAgent = _soldiers.get(slot)
+	if soldier == null:
+		return
+	soldier.disengaged.disconnect(_resume_order.bind(slot))
+	_soldiers.erase(slot)
+	if order == Order.DEFEND_PERIMETER:
 		_dispatch()
 
 
@@ -82,6 +86,8 @@ func advance(delta: float) -> void:
 				_wait_remaining = _attack_wait
 				changed.emit()
 		AttackPhase.AT_FLAG:
+			if not _all_arrived():
+				return
 			_wait_remaining -= delta
 			if _wait_remaining <= 0.0:
 				attack_phase = AttackPhase.RETURNING
@@ -94,11 +100,8 @@ func advance(delta: float) -> void:
 
 func replan() -> void:
 	for slot: int in _soldiers:
-		var soldier: SoldierAgent = _soldiers[slot]
-		var target: Vector3 = soldier.destination
-		if not soldier.mustering and order == Order.DEFEND_PERIMETER:
-			target = _guard_post(slot)
-		soldier.march_to(target, _routes)
+		if not _soldiers[slot].engaged:
+			_resume_order(slot)
 
 
 ## Reserved for a future Follow order.
@@ -116,8 +119,14 @@ func _all_arrived() -> bool:
 func _dispatch() -> void:
 	for slot: int in _soldiers:
 		var soldier: SoldierAgent = _soldiers[slot]
-		if not soldier.mustering:
-			soldier.march_to(_target_for(slot), _routes)
+		if not soldier.mustering and not soldier.engaged:
+			_resume_order(slot)
+
+
+func _resume_order(slot: int) -> void:
+	var soldier: SoldierAgent = _soldiers[slot]
+	var target: Vector3 = rally_position(slot) if soldier.mustering else _target_for(slot)
+	soldier.march_to(target, _routes)
 
 
 func _target_for(slot: int) -> Vector3:
@@ -128,7 +137,7 @@ func _target_for(slot: int) -> Vector3:
 		Order.DEFEND_PERIMETER:
 			return _guard_post(slot)
 		Order.ATTACK:
-			if attack_phase == AttackPhase.MARCHING:
+			if attack_phase != AttackPhase.RETURNING:
 				return _flag + Vector3(0.0, 0.0, 2.0) + _formation_offset(slot, 2.6, 2.6)
 	return rally_position(slot)
 
