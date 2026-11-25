@@ -1,7 +1,8 @@
 class_name InteractPrompt
 extends Label
-## A short contextual "[E] ..." prompt that follows the player's current
-## interaction target. Hidden when there is nothing to do; never eats clicks.
+## A short contextual "[Click / E] ..." prompt that follows the player's
+## current interaction target. Hidden when there is nothing to do; never eats
+## clicks.
 
 @export var player: Player
 

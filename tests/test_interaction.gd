@@ -213,12 +213,12 @@ func test_prompt_text_follows_context() -> void:
 
 	var tree_view: HarvestableTree = _tree_with_ground_logs()
 	player.interactor.current_target = tree_view
-	assert_eq(player.current_prompt_text(), "[E] Pick up log")
+	assert_eq(player.current_prompt_text(), "[Click / E] Pick up log")
 
 	player.interactor.current_target = null
 	player.pick_up_log()
-	assert_eq(player.current_prompt_text(), "[E] Drop log")
+	assert_eq(player.current_prompt_text(), "[Click / E] Drop log")
 
 	var drop_off: Lumberhouse = town.get_node("Lumberhouse") as Lumberhouse
 	player.interactor.current_target = drop_off
-	assert_eq(player.current_prompt_text(), "[E] Deliver log")
+	assert_eq(player.current_prompt_text(), "[Click / E] Deliver log")

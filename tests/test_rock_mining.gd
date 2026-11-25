@@ -54,7 +54,7 @@ func _add_floor(top_y: float) -> void:
 
 func test_striking_pops_a_chunk_only_after_the_exported_strike_count() -> void:
 	assert_true(rock.can_interact(player))
-	assert_eq(rock.prompt_text(player), "[E] Mine rock")
+	assert_eq(rock.prompt_text(player), "[Click / E] Mine rock")
 	for i: int in rock.strikes_to_crack - 1:
 		rock.interact(player)
 	assert_eq(_chunk_count(), 0, "No chunk until the last strike lands")
@@ -123,7 +123,7 @@ func test_picking_up_a_stone_chunk_shows_the_carried_stone_mesh() -> void:
 	var chunk: StoneChunk = _find_chunk()
 	assert_not_null(chunk)
 	assert_true(chunk.can_interact(player))
-	assert_eq(chunk.prompt_text(player), "[E] Pick up stone")
+	assert_eq(chunk.prompt_text(player), "[Click / E] Pick up stone")
 
 	chunk.interact(player)
 

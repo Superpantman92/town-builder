@@ -20,7 +20,7 @@ func can_interact(actor: Node) -> bool:
 
 
 func prompt_text(_actor: Node) -> String:
-	return "[E] Deposit logs"
+	return "[Click / E] Deposit logs"
 
 
 func interact(actor: Node) -> void:

@@ -26,7 +26,7 @@ func can_interact(_actor: Node) -> bool:
 
 
 func prompt_text(_actor: Node) -> String:
-	return "[E] Autopilot off" if _economy.autopilot else "[E] Autopilot on"
+	return "[Click / E] Autopilot off" if _economy.autopilot else "[Click / E] Autopilot on"
 
 
 func interact(_actor: Node) -> void:
