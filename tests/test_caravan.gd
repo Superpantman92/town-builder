@@ -32,8 +32,8 @@ func test_live_sales_pay_only_on_return_and_leave_taxes_untouched() -> void:
 	assert_eq(market.stock_of(BankMarket.PLANKS), 20)
 	assert_almost_eq(run.route_progress, 0.95, 0.0001)
 
-	# Counter purchases while the cart is out raise the arrival quote above
-	# the one-gold floor. Price each unit against that changing inventory.
+	# Counter purchases while the cart is out raise the arrival quote.
+	# Price each unit against the changing inventory.
 	assert_eq(market.buy(BankMarket.PLANKS, 10), 10)
 	var arrival_quote: int = market.quote_sell(BankMarket.PLANKS)
 	var comparison: BankMarket = BankMarket.new()

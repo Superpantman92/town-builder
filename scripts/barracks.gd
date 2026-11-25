@@ -20,11 +20,11 @@ const ORDER_NAMES: Dictionary[ArmyOrders.Order, String] = {
 }
 
 @export_range(1, 24, 1) var army_cap: int = ArmyRoster.DEFAULT_CAP
-@export_range(0, 100, 1, "or_greater") var foot_gold_cost: int = 10
+@export_range(0, 100, 1, "or_greater") var foot_gold_cost: int = 50
 @export_range(0, 100, 1, "or_greater") var foot_sword_cost: int = 1
-@export_range(0, 100, 1, "or_greater") var ranged_gold_cost: int = 12
+@export_range(0, 100, 1, "or_greater") var ranged_gold_cost: int = 60
 @export_range(0, 100, 1, "or_greater") var ranged_bow_cost: int = 1
-@export_range(0, 100, 1, "or_greater") var siege_gold_cost: int = 15
+@export_range(0, 100, 1, "or_greater") var siege_gold_cost: int = 75
 @export_range(0, 100, 1, "or_greater") var siege_plank_cost: int = 5
 @export_range(0, 100, 1, "or_greater") var siege_iron_cost: int = 2
 @export_range(0.0, 10.0, 0.25, "or_greater", "suffix:s") var attack_wait_seconds: float = 2.0

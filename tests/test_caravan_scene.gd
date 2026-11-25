@@ -78,16 +78,16 @@ func test_main_ticks_move_the_cart_and_refresh_both_price_boards() -> void:
 	assert_eq(route.cart.global_position, pad.global_position)
 	hub.deposit_iron_at_hub(3)
 	clock.advance(clock.day_length)
-	assert_eq(quote.text, "3  ·  5 gold")
+	assert_eq(quote.text, "3  ·  27 gold")
 	# The counter and hall read the same market, including changes while in town.
 	player.pick_up_ingot()
 	bank.counter.interact(player)
-	assert_eq(hub.hub_gold, 5)
+	assert_eq(hub.hub_gold, 27)
 	assert_string_contains(bank.price_board_label.text, "Ingots  21")
 	for unit: int in range(3):
 		board.stage(BankMarket.INGOTS)
 	board.send_lever.interact(player)
-	assert_eq(quote.text, "0  ·  5 gold")
+	assert_eq(quote.text, "0  ·  25 gold")
 
 	main.call("_physics_process", 2.0)
 	assert_gt(route.cart.global_position.z, pad.global_position.z)
@@ -96,15 +96,15 @@ func test_main_ticks_move_the_cart_and_refresh_both_price_boards() -> void:
 	assert_eq(route.run.leg, CaravanRun.Leg.RETURNING)
 	assert_almost_eq(route.cart.global_position.z, 54.4, 0.001)
 	assert_lt(-route.cart.global_basis.z.z, -0.99, "Cart faces back toward town")
-	assert_string_contains(bank.price_board_label.text, "Ingots  23  ·  4")
-	assert_eq(quote.text, "0  ·  4 gold")
-	assert_eq(hub.hub_gold, 5)
+	assert_string_contains(bank.price_board_label.text, "Ingots  23  ·  23")
+	assert_eq(quote.text, "0  ·  23 gold")
+	assert_eq(hub.hub_gold, 27)
 	assert_string_contains(board.status.text, "Returning")
 
 	main.call("_physics_process", route.leg_seconds)
 	assert_eq(route.cart.global_position, pad.global_position)
-	assert_eq(hub.hub_gold, 19)
-	assert_eq(board.status.text, "Delivered 14 gold")
+	assert_eq(hub.hub_gold, 103)
+	assert_eq(board.status.text, "Delivered 76 gold")
 
 
 func test_route_samples_clear_the_gate_and_travel_along_the_bank_road() -> void:

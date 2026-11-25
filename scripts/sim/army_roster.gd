@@ -46,9 +46,9 @@ var capacity: int:
 var _economy: HubEconomy
 var _capacity: int
 var _costs: Dictionary[Kind, RecruitCost] = {
-	Kind.FOOT: RecruitCost.new(10, WeaponType.Kind.SWORD, 1),
-	Kind.RANGED: RecruitCost.new(12, WeaponType.Kind.BOW, 1),
-	Kind.SIEGE: RecruitCost.new(15, WeaponType.Kind.NONE, 0, 5, 2),
+	Kind.FOOT: RecruitCost.new(50, WeaponType.Kind.SWORD, 1),
+	Kind.RANGED: RecruitCost.new(60, WeaponType.Kind.BOW, 1),
+	Kind.SIEGE: RecruitCost.new(75, WeaponType.Kind.NONE, 0, 5, 2),
 }
 var _units: Dictionary[int, Kind] = {}
 var _paying: bool = false

@@ -35,10 +35,10 @@ const DEFAULT_PLANKS_PER_BATCH: int = 2
 const DEFAULT_SAW_SECONDS: float = 4.0
 ## Planks an autopilot carrier lifts off the output rack per trip to the hall.
 const PLANKS_PER_CARRIER_TRIP: int = 2
-const DEFAULT_TAX_POT_CAP: int = 50
+const DEFAULT_TAX_POT_CAP: int = 250
 const DEFAULT_TOOLS_ISSUE_COST: int = 2
 const ISSUED_WORKER_STRIKE_SPEED: float = 1.25
-const DEFAULT_TAX_RATE: float = 1.0 / 20.0
+const DEFAULT_TAX_RATE: float = 0.25
 ## Stonemasons have their own cap; they never count against `MAX_WORKERS`.
 const MAX_MASONS: int = 2
 const DEFAULT_SPAWN_MASON_PLANK_COST: int = 10

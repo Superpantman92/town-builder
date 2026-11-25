@@ -370,28 +370,28 @@ func test_tax_keeps_fractional_progress_as_workers_join_and_leave() -> void:
 	_register_starting_worker()
 	for tick: int in 1199:
 		hub.advance(1.0 / 60.0)
-	assert_eq(hub.tax_pot, 0)
+	assert_eq(hub.tax_pot, 4)
 	hub.advance(1.0 / 60.0)
-	assert_eq(hub.tax_pot, 1, "One worker earns one coin in 20 seconds")
+	assert_eq(hub.tax_pot, 5, "One worker earns five coins in 20 seconds")
 
 	hub.advance(5.0)
 	hub.deposit_planks_at_hub(10)
 	var carrier: WorkerAgent = _spawn_worker()
 	hub.advance(7.5)
-	assert_eq(hub.tax_pot, 2, "The second worker doubles the rate without resetting progress")
+	assert_eq(hub.tax_pot, 10, "The second worker doubles the rate without resetting progress")
 	hub.advance(10.0)
-	assert_eq(hub.tax_pot, 3, "Two workers earn one coin in 10 seconds")
+	assert_eq(hub.tax_pot, 15, "Two workers earn five coins in 10 seconds")
 	hub.workers.erase(carrier)
 	hub.advance(10.0)
-	assert_eq(hub.tax_pot, 3)
+	assert_eq(hub.tax_pot, 17)
 	hub.advance(10.0)
-	assert_eq(hub.tax_pot, 4)
+	assert_eq(hub.tax_pot, 20)
 
 
 func test_tax_uses_the_hub_roster_including_unassigned_workers() -> void:
 	hub.add_worker(PILE)
 	hub.advance(20.0)
-	assert_eq(hub.tax_pot, 1)
+	assert_eq(hub.tax_pot, 5)
 
 
 func test_tax_respects_the_configured_rate_and_cap_without_banking_overflow() -> void:
@@ -438,22 +438,22 @@ func test_tax_collection_unlocks_gold_and_updates_the_board_with_the_treasury() 
 
 	hub.advance(45.0)
 	var accrued: HubStockSnapshot = get_signal_parameters(hub, "board_changed", 0)[0]
-	assert_eq(accrued.tax_pot, 2)
+	assert_eq(accrued.tax_pot, 11)
 	assert_eq(accrued.gold.value, 0)
 	assert_false(accrued.gold.unlocked)
-	assert_eq(hub.collect_taxes(), 2)
+	assert_eq(hub.collect_taxes(), 11)
 	assert_eq(hub.tax_pot, 0)
-	assert_eq(hub.hub_gold, 2)
+	assert_eq(hub.hub_gold, 11)
 	var collected: HubStockSnapshot = get_signal_parameters(hub, "board_changed", 1)[0]
 	assert_eq(collected.tax_pot, 0)
-	assert_eq(collected.gold.value, 2)
+	assert_eq(collected.gold.value, 11)
 	assert_true(collected.gold.unlocked)
 	assert_false(collected.iron.unlocked)
 	assert_eq(collected.iron.value, 0)
 
 	hub.advance(15.0)
-	assert_eq(hub.collect_taxes(), 1, "Collecting below the cap preserves fractional progress")
-	assert_eq(hub.board_snapshot().gold.value, 3)
+	assert_eq(hub.collect_taxes(), 4, "Collecting below the cap preserves fractional progress")
+	assert_eq(hub.board_snapshot().gold.value, 15)
 	assert_eq(hub.collect_taxes(), 0)
 	assert_signal_emit_count(hub, "board_changed", 4)
 
