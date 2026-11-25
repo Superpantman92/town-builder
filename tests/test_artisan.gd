@@ -1,7 +1,7 @@
 extends GutTest
 
 const MAIN_SCENE: PackedScene = preload("res://scenes/main.tscn")
-const PLOT: Vector3 = Vector3(-5.7, 2.2, -7.4)
+const PLOT: Vector3 = Vector3(-9.0, 2.2, -6.0)
 const YARD: Vector3 = Vector3(-0.8, 2.2, -14.8)
 
 var main: Node3D

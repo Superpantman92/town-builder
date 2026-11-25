@@ -283,3 +283,55 @@ func _assert_job(worker: WorkerAgent, zone: HubWorkerJob.Zone, role: HubWorkerJo
 	var job: HubWorkerJob = town.sim.worker_job(worker)
 	assert_eq(job.zone, zone)
 	assert_eq(job.role, role)
+
+
+func test_hall_building_stands_behind_a_walkable_forecourt() -> void:
+	var building: StaticBody3D = town.hall.building
+	assert_not_null(building, "The town centre has a real hall building")
+	assert_not_null(building.get_node_or_null("Collision"), "The hall is solid")
+	assert_eq((building.get_node("Entrance/SignText") as Label3D).text, "TOWN HALL")
+	var bench: CollisionShape3D = town.hall.get_node("Console/Collision") as CollisionShape3D
+	var bench_back: float = bench.global_position.z - (bench.shape as BoxShape3D).size.z / 2.0
+	var hall_front: float = town.hall.building_rect().end.y
+	assert_gt(bench_back - hall_front, 2.5, "A forecourt separates the console from the hall")
+	var forecourt: Vector3 = Vector3(0.0, 0.0, (bench_back + hall_front) * 0.5)
+	assert_true(town.hall.worker_detour(forecourt, town.hall.delivery_position()).size() > 0,
+		"Workers can leave the forecourt around the console")
+
+
+func test_hall_building_sits_inside_the_yard_clear_of_trees() -> void:
+	var rect: Rect2 = town.hall.building_rect()
+	for corner: Vector2 in [rect.position, Vector2(rect.end.x, rect.position.y), rect.end, Vector2(rect.position.x, rect.end.y)]:
+		assert_true(town.sim.is_inside_yard(Vector3(corner.x, 0.0, corner.y)))
+	for tree: TreeRecord in town.sim.trees:
+		var trunk: Vector2 = Vector2(tree.position.x, tree.position.z)
+		assert_false(rect.grow(1.0).has_point(trunk), "No tree grows through the hall")
+
+
+func test_hall_building_blocks_placement_but_its_sides_stay_buildable() -> void:
+	var recipe: BuildingRecipe = null
+	for candidate: BuildingRecipe in town.catalog.recipes:
+		if candidate.id == BuildingRecipe.ARTISAN:
+			recipe = candidate
+	var behind_console: Vector3 = town.hall.building.global_position
+	assert_eq(town.placement_problem(recipe, behind_console, 0.0), "Too close to the town hall")
+	assert_eq(town.placement_problem(recipe, Vector3(-5.7, 2.2, -7.4), 0.0), "Too close to the town hall")
+	assert_eq(town.placement_problem(recipe, Vector3(-9.0, 2.2, -6.0), 0.0), "")
+	assert_eq(town.placement_problem(recipe, Vector3(10.0, 2.2, -5.5), 0.0), "")
+
+
+func test_worker_detour_walks_around_the_hall_building() -> void:
+	var rect: Rect2 = town.hall.building_rect()
+	var behind: Vector3 = Vector3(rect.get_center().x, 0.0, rect.position.y - 1.5)
+	var delivery: Vector3 = town.hall.delivery_position()
+	var route: Array[Vector3] = town.hall.worker_detour(behind, delivery)
+	assert_gt(route.size(), 0)
+	var stops: Array[Vector3] = [behind]
+	stops.append_array(route)
+	stops.append(delivery)
+	for index: int in stops.size() - 1:
+		var a: Vector2 = Vector2(stops[index].x, stops[index].z)
+		var b: Vector2 = Vector2(stops[index + 1].x, stops[index + 1].z)
+		for step: int in 21:
+			var point: Vector2 = a.lerp(b, step / 20.0)
+			assert_false(rect.has_point(point), "Leg %d stays out of the hall at %s" % [index, point])
