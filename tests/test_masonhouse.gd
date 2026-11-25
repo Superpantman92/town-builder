@@ -370,8 +370,9 @@ func test_board_reports_masons_slabs_and_masonhouse_stocks() -> void:
 	assert_eq(snapshot.mason_display, "1/2")
 	assert_eq(snapshot.worker_display, "0/4")
 	assert_eq(snapshot.slabs.value, 5)
-	assert_eq(StockBoard.masonry_text(snapshot),
-		"Slabs 5    Masons 1/2    Mason stone 4/30    Slab rack 2/30")
+	assert_eq(StockBoard.masonry_text(snapshot), "Slabs 5\nMasons 1/2")
+	assert_eq(snapshot.mason_input, 4)
+	assert_eq(snapshot.mason_output, 2)
 
 
 # --- Live scene -------------------------------------------------------------

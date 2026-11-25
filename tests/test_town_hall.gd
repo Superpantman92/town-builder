@@ -74,8 +74,8 @@ func test_chute_refuses_raw_logs_and_moves_a_rack_plank_to_spendable_planks() ->
 	assert_eq(town.sim.hub_planks, 1)
 	assert_true(town.sim.planks_unlocked)
 	assert_eq((main.get_node("Hud/WoodCounter") as Label).text, "Planks: 1")
-	assert_eq((board.get_node("Totals") as Label3D).text,
-		"Workers 1/4\nYard logs 0/40    Plank rack 0/40")
+	assert_eq((board.get_node("Totals") as Label3D).text, "Workers 1/4")
+	assert_eq((board.get_node("WoodRacks") as Label3D).text, "Logs 0/40 · Rack 0/40")
 	assert_eq((board.get_node("Planks") as Label3D).text, "Planks 1")
 	assert_true((chute.get_node("DepositDust") as CPUParticles3D).emitting)
 	assert_true((chute.get_node("Thunk") as AudioStreamPlayer3D).playing)
@@ -109,6 +109,7 @@ func test_console_controls_are_available_to_the_camera_centre_ray() -> void:
 		if control == chute:
 			player.drop_log()
 	assert_false(main.has_node("Hud/Crosshair"))
+	assert_eq(player.current_prompt_text(), "[Click / E] Read stock board")
 	player.try_interact()
 	assert_eq((board.get_node("Totals") as Label3D).modulate, Color.WHITE)
 	assert_eq((board.get_node("Iron") as Label3D).text, "Iron 0")
@@ -204,8 +205,8 @@ func test_spawn_button_charges_only_success_and_binds_each_paid_worker() -> void
 			HubWorkerJob.Role.CHOPPER if slot == 3 else HubWorkerJob.Role.CARRIER)
 		assert_eq(town.sim.hub_planks, cost * (5 - slot))
 		assert_true((button.get_node("PressSound") as AudioStreamPlayer3D).playing)
-		assert_eq((board.get_node("Totals") as Label3D).text,
-			"Workers %d/4\nYard logs 10/40    Plank rack 0/40" % slot)
+		assert_eq((board.get_node("Totals") as Label3D).text, "Workers %d/4" % slot)
+		assert_eq((board.get_node("WoodRacks") as Label3D).text, "Logs 10/40 · Rack 0/40")
 	assert_false(town.sim.can_haul(lumberjack.agent))
 	assert_true(player.is_sword_drawn)
 	var cap: MeshInstance3D = button.get_node("Cap") as MeshInstance3D

@@ -118,7 +118,7 @@ func test_refinery_ingot_makes_one_crate_and_chute_unlocks_swords() -> void:
 	chute.interact(player)
 	assert_false(player.is_carrying())
 	assert_true(town.sim.board_snapshot().weapons.unlocked)
-	assert_eq(weapons.text, "Weapons 1   Swords 1   Bows 0")
+	assert_eq(weapons.text, "Swords 1   Bows 0")
 	assert_eq(weapons.modulate, StockBoard.READOUT_COLOR)
 	assert_eq(town.sim.hub_iron, 3, "The forge uses the physical refinery ingot")
 	assert_eq(town.sim.hub_planks, 0, "Only the refinery spent fuel")

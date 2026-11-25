@@ -34,11 +34,13 @@ func _ready() -> void:
 	_building_footprint = WorkerFootprint.new(self, _building_shape)
 
 
-func bind(economy: HubEconomy, spawn_worker: Callable) -> void:
+func bind(town: Town, spawn_worker: Callable) -> void:
+	var economy: HubEconomy = town.sim
 	_chute.bind(economy)
 	_button.bind(spawn_worker)
 	_lever.bind(economy)
 	_board.bind(economy)
+	town.building_finished.connect(_board.on_building_finished)
 	_tax_pot.bind(economy)
 	_tools_button.bind(economy)
 	_withdraw_plank.bind(economy)

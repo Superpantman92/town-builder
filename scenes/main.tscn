@@ -132,7 +132,7 @@ directional_shadow_max_distance = 145.0
 script = ExtResource("14_day_clock")
 
 [node name="Player" parent="." instance=ExtResource("2_player")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4, 4)
+position = Vector3(0, 2.25, 5.8)
 
 [node name="PerimeterWalls" parent="." instance=ExtResource("3_perimeter")]
 position = Vector3(0, 2.2, 0)
