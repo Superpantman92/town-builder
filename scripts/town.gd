@@ -1,10 +1,29 @@
 class_name Town
 extends Node3D
-## Owns the hub economy and binds the town's trees, lumberhouse, hall, and workers to it.
+## Owns the hub economy and binds the town's trees, buildings, hall, and workers to it.
+##
+## Only the town centre exists at the start. Other buildings are planned on the
+## hall's `BuildBoard`, placed with the `BuildPlacer` ghost, and raised at a
+## `ConstructionSite`. A lumberhouse may be a child from the start (legacy
+## scenes) or appear later in the session; until then workers have no drop-off.
 
 signal wood_changed(total: int)
+## Fired when a finished building has been adopted and bound.
+signal building_finished(building: Node3D)
+signal construction_started(site: ConstructionSite)
 
 const WORKER_SCENE: PackedScene = preload("res://scenes/peasant_worker.tscn")
+const SITE_SCENE: PackedScene = preload("res://scenes/props/construction_site.tscn")
+
+enum BuildStatus { AVAILABLE, NOT_AVAILABLE, ALREADY_BUILT, SITE_IN_PROGRESS, CANNOT_AFFORD }
+enum PlaceStatus { PLACED, BLOCKED, NOT_ALLOWED }
+
+## Clear space kept around a footprint so workers can walk all the way round.
+const PATH_CLEARANCE: float = 1.0
+## Half-width of the lane kept free between the hall and the gate.
+const GATE_LANE_HALF_WIDTH: float = 2.6
+const TREE_CLEARANCE: float = 1.4
+const ROCK_CLEARANCE: float = 1.5
 
 ## Optional. When set, workers route through its gate instead of through the wall.
 @export var perimeter: PerimeterWalls
@@ -18,15 +37,25 @@ const WORKER_SCENE: PackedScene = preload("res://scenes/peasant_worker.tscn")
 ## Coins generated per worker per second.
 @export_range(0.0, 1.0, 0.005, "or_greater") var tax_rate: float = HubEconomy.DEFAULT_TAX_RATE
 @export_range(1, 100, 1, "or_greater") var tax_pot_cap: int = HubEconomy.DEFAULT_TAX_POT_CAP
+## Raw logs the first lumber yard needs delivered to its site.
+@export_range(1, 100, 1, "or_greater") var lumber_yard_log_cost: int = 10
 
 var sim: HubEconomy = HubEconomy.new()
+var catalog: BuildingCatalog = BuildingCatalog.new()
+var placer: BuildPlacer
+var sites: Array[ConstructionSite] = []
+var buildings: Array[Node3D] = []
 var _worker_views: Array[PeasantWorker] = []
 var _lumberhouse: Lumberhouse
+var _built: Dictionary[StringName, int] = {}
+var _board: BuildBoard
 
 
 func _ready() -> void:
 	sim.tax_rate = tax_rate
 	sim.tax_pot_cap = tax_pot_cap
+	sim.has_drop_off = false
+	catalog.register(BuildingRecipe.lumber_yard(lumber_yard_log_cost))
 	if perimeter != null:
 		sim.set_yard(
 			perimeter.is_inside_perimeter,
@@ -40,10 +69,9 @@ func _ready() -> void:
 				tree_view.global_position, tree_view.wood_yield, tree_view.regrow_seconds
 			))
 		elif child is Lumberhouse:
-			_lumberhouse = child as Lumberhouse
-			sim.pile_position = _lumberhouse.delivery_position()
-			sim.drop_off_reach = _lumberhouse.reach
-			_lumberhouse.bind(sim)
+			_adopt_building(child as Node3D, BuildingRecipe.LUMBER_YARD)
+		elif child is BuildBoard:
+			_board = child as BuildBoard
 		elif child is PeasantWorker:
 			var worker_view: PeasantWorker = child as PeasantWorker
 			var agent: WorkerAgent = WorkerAgent.new(0, worker_view.global_position)
@@ -54,16 +82,208 @@ func _ready() -> void:
 		hall.bind(sim, _try_spawn_worker)
 	sim.yard_detour = _worker_detour
 	sim.hub_wood_changed.connect(wood_changed.emit)
+	placer = BuildPlacer.new()
+	placer.name = "BuildPlacer"
+	add_child(placer)
+	placer.bind(self, leader as Node3D)
+	if leader is Player:
+		(leader as Player).placement = placer
+	if _board != null:
+		_board.bind(self)
+
+
+## The lumberhouse, or null before the first lumber yard is finished.
+func lumberhouse() -> Lumberhouse:
+	return _lumberhouse
+
+
+func built_count(recipe_id: StringName) -> int:
+	return _built.get(recipe_id, 0)
+
+
+func build_status(recipe: BuildingRecipe) -> BuildStatus:
+	if recipe == null or not recipe.is_available():
+		return BuildStatus.NOT_AVAILABLE
+	var planned: int = built_count(recipe.id)
+	for site: ConstructionSite in sites:
+		if site.record.recipe.id == recipe.id:
+			planned += 1
+	if planned >= recipe.max_count:
+		return BuildStatus.ALREADY_BUILT
+	if not sites.is_empty():
+		return BuildStatus.SITE_IN_PROGRESS
+	if not sim.can_afford_building(recipe):
+		return BuildStatus.CANNOT_AFFORD
+	return BuildStatus.AVAILABLE
+
+
+static func build_status_text(status: BuildStatus) -> String:
+	match status:
+		BuildStatus.NOT_AVAILABLE:
+			return "not available"
+		BuildStatus.ALREADY_BUILT:
+			return "already built"
+		BuildStatus.SITE_IN_PROGRESS:
+			return "finish the current site first"
+		BuildStatus.CANNOT_AFFORD:
+			return "not enough materials"
+	return ""
+
+
+## Enters placement mode for `recipe`. Spends nothing.
+func begin_placement(recipe: BuildingRecipe) -> BuildStatus:
+	var status: BuildStatus = build_status(recipe)
+	if status == BuildStatus.AVAILABLE:
+		placer.begin(recipe)
+	return status
+
+
+func cancel_placement() -> void:
+	placer.cancel()
+
+
+## World-space XZ rectangle of a footprint. Rotations snap to quarter turns.
+static func footprint_rect(recipe: BuildingRecipe, centre: Vector3, yaw: float) -> Rect2:
+	var size: Vector2 = recipe.footprint
+	if absi(roundi(yaw / (PI * 0.5))) % 2 == 1:
+		size = Vector2(size.y, size.x)
+	return Rect2(Vector2(centre.x, centre.z) - size * 0.5, size)
+
+
+## Why the footprint cannot go here, or "" when the spot is valid.
+func placement_problem(recipe: BuildingRecipe, centre: Vector3, yaw: float) -> String:
+	var rect: Rect2 = footprint_rect(recipe, centre, yaw)
+	var clear: Rect2 = rect.grow(PATH_CLEARANCE)
+	for corner: Vector2 in [clear.position, Vector2(clear.end.x, clear.position.y),
+			clear.end, Vector2(clear.position.x, clear.end.y)]:
+		if not sim.is_inside_yard(Vector3(corner.x, centre.y, corner.y)):
+			return "Must be inside the walls"
+	if perimeter != null and clear.intersects(_gate_lane_rect()):
+		return "Keep the gate lane clear"
+	if hall != null and clear.intersects(hall.keep_out_rect()):
+		return "Too close to the town hall"
+	for tree: TreeRecord in sim.trees:
+		if _distance_to_rect(rect, tree.position) < TREE_CLEARANCE + PATH_CLEARANCE:
+			return "A tree is in the way"
+	for node: Node in get_tree().get_nodes_in_group(Interactable.GROUP):
+		if node is MineableRock and _distance_to_rect(rect, (node as Node3D).global_position) < ROCK_CLEARANCE + PATH_CLEARANCE:
+			return "A rock is in the way"
+	for building: Node3D in buildings:
+		if clear.intersects(_node_rect(building)):
+			return "Overlaps a building"
+	for site: ConstructionSite in sites:
+		if clear.intersects(footprint_rect(site.record.recipe, site.global_position, site.rotation.y)):
+			return "Overlaps a building site"
+	if leader != null and rect.grow(0.4).has_point(Vector2(leader.global_position.x, leader.global_position.z)):
+		return "Step off the plot"
+	return ""
+
+
+## Validates, pays (planks / slabs for material recipes), and opens a site.
+## Spends nothing and places nothing unless it returns PLACED.
+func try_place_building(recipe: BuildingRecipe, centre: Vector3, yaw: float) -> PlaceStatus:
+	if build_status(recipe) != BuildStatus.AVAILABLE:
+		return PlaceStatus.NOT_ALLOWED
+	yaw = snappedf(yaw, PI * 0.5)
+	if placement_problem(recipe, centre, yaw) != "":
+		return PlaceStatus.BLOCKED
+	if not sim.try_pay_for_building(recipe):
+		return PlaceStatus.NOT_ALLOWED
+	var front: Vector3 = Basis(Vector3.UP, yaw) * Vector3(0.0, 0.0, recipe.footprint.y * 0.5 + 0.75)
+	var record: ConstructionSiteRecord = ConstructionSiteRecord.new(recipe, centre, centre + front)
+	var site: ConstructionSite = SITE_SCENE.instantiate() as ConstructionSite
+	site.setup(record)
+	site.name = "%sSite" % recipe.node_name
+	site.position = to_local(centre)
+	site.rotation.y = yaw
+	add_child(site)
+	sites.append(site)
+	site.finished.connect(_on_site_finished)
+	sim.add_construction_site(record)
+	construction_started.emit(site)
+	_refresh_board()
+	return PlaceStatus.PLACED
+
+
+## Instantly adds a finished building (no site). For tests and save loading.
+func spawn_finished_building(recipe_id: StringName, centre: Vector3, yaw: float = 0.0) -> Node3D:
+	var recipe: BuildingRecipe = catalog.find(recipe_id)
+	if recipe == null or recipe.scene == null:
+		return null
+	var building: Node3D = recipe.scene.instantiate() as Node3D
+	building.name = recipe.node_name
+	building.position = to_local(centre)
+	building.rotation.y = yaw
+	add_child(building)
+	_adopt_building(building, recipe_id)
+	return building
+
+
+func _on_site_finished(site: ConstructionSite) -> void:
+	sites.erase(site)
+	sim.remove_construction_site(site.record)
+	var building: Node3D = site.release_model(self)
+	if building != null:
+		building.name = site.record.recipe.node_name
+		_adopt_building(building, site.record.recipe.id)
+	site.queue_free()
+	_refresh_board()
+
+
+func _adopt_building(building: Node3D, recipe_id: StringName) -> void:
+	buildings.append(building)
+	_built[recipe_id] = built_count(recipe_id) + 1
+	if building is Lumberhouse and _lumberhouse == null:
+		_lumberhouse = building as Lumberhouse
+		sim.pile_position = _lumberhouse.delivery_position()
+		sim.drop_off_reach = _lumberhouse.reach
+		_lumberhouse.bind(sim)
+		sim.has_drop_off = true
+	building_finished.emit(building)
+	_refresh_board()
+
+
+func _refresh_board() -> void:
+	if _board != null:
+		_board.refresh()
+
+
+func _gate_lane_rect() -> Rect2:
+	var gate: Vector3 = perimeter.gate_point(0.0)
+	var start_z: float = hall.keep_out_rect().end.y if hall != null else perimeter.global_position.z
+	return Rect2(gate.x - GATE_LANE_HALF_WIDTH, start_z,
+		GATE_LANE_HALF_WIDTH * 2.0, maxf(gate.z - start_z, 0.0) + 1.0)
+
+
+func _node_rect(building: Node3D) -> Rect2:
+	for recipe: BuildingRecipe in catalog.recipes:
+		if building.name == recipe.node_name:
+			return footprint_rect(recipe, building.global_position, building.rotation.y)
+	return Rect2(Vector2(building.global_position.x, building.global_position.z) - Vector2(2.0, 2.0), Vector2(4.0, 4.0))
+
+
+static func _distance_to_rect(rect: Rect2, point: Vector3) -> float:
+	var flat: Vector2 = Vector2(point.x, point.z)
+	var nearest: Vector2 = flat.clamp(rect.position, rect.end)
+	return flat.distance_to(nearest)
 
 
 func _worker_detour(from: Vector3, to: Vector3) -> Array[Vector3]:
 	var points: Array[Vector3] = hall.worker_detour(from, to) if hall != null else []
 	points.append(to)
+	var obstacles: Array[Node3D] = []
+	if _lumberhouse != null:
+		obstacles.append(_lumberhouse)
+	for site: ConstructionSite in sites:
+		obstacles.append(site)
 	var result: Array[Vector3] = []
 	var start: Vector3 = from
 	for point: Vector3 in points:
-		if _lumberhouse != null:
-			result.append_array(_lumberhouse.worker_detour(start, point))
+		for obstacle: Node3D in obstacles:
+			var corners: Array[Vector3] = obstacle.call("worker_detour", start, point)
+			if not corners.is_empty():
+				result.append_array(corners)
+				start = corners[-1]
 		result.append(point)
 		start = point
 	result.pop_back()

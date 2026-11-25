@@ -1,0 +1,50 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/construction_site.gd" id="1_site"]
+[ext_resource type="AudioStream" path="res://assets/audio/tree_thud.wav" id="2_hammer"]
+[ext_resource type="AudioStream" path="res://assets/audio/spawn_reject.wav" id="3_reject"]
+
+[sub_resource type="BoxMesh" id="Mesh_dust"]
+size = Vector3(0.09, 0.09, 0.09)
+
+[node name="ConstructionSite" type="StaticBody3D"]
+script = ExtResource("1_site")
+
+[node name="Collision" type="CollisionShape3D" parent="."]
+
+[node name="Dust" type="CPUParticles3D" parent="."]
+position = Vector3(0, 0.4, 0)
+emitting = false
+amount = 16
+lifetime = 0.6
+one_shot = true
+explosiveness = 0.9
+emission_shape = 3
+emission_box_extents = Vector3(1.4, 0.1, 0.6)
+direction = Vector3(0, 1, 0)
+spread = 55.0
+gravity = Vector3(0, -3, 0)
+initial_velocity_min = 0.8
+initial_velocity_max = 1.8
+scale_amount_min = 0.5
+scale_amount_max = 1.2
+color = Color(0.82, 0.74, 0.6, 1)
+mesh = SubResource("Mesh_dust")
+
+[node name="HammerSound" type="AudioStreamPlayer3D" parent="."]
+stream = ExtResource("2_hammer")
+volume_db = -6.0
+pitch_scale = 1.6
+unit_size = 5.0
+max_distance = 40.0
+
+[node name="RejectSound" type="AudioStreamPlayer3D" parent="."]
+stream = ExtResource("3_reject")
+unit_size = 3.0
+
+[node name="Label" type="Label3D" parent="."]
+billboard = 1
+pixel_size = 0.005
+font_size = 48
+outline_size = 10
+modulate = Color(1, 0.95, 0.8, 1)

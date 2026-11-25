@@ -8,6 +8,7 @@ enum Role { CHOPPER, CARRIER }
 var zone: Zone
 var role: Role
 var _delivery_position: Vector3
+var _site: ConstructionSiteRecord
 
 
 func _init(work_zone: Zone, work_role: Role) -> void:
@@ -45,7 +46,13 @@ func advance(sim: HubEconomy, worker: WorkerAgent, delta: float) -> void:
 	var can_haul: bool = sim.can_haul(worker)
 	var storage_blocks_hauling: bool = sim.pile_full and not sim.autopilot
 	match worker.task:
+		WorkerAgent.Task.WALK_TO_SITE, WorkerAgent.Task.BUILD:
+			_advance_building(sim, worker, delta)
+			return
 		WorkerAgent.Task.IDLE:
+			# A paid site outranks chopping and hauling: idle hands go and build.
+			if worker.carried_wood == 0 and _start_building(sim, worker):
+				return
 			if can_haul and sim.autopilot and sim.pile_wood > 0:
 				worker._start_route(sim, sim.pile_position, sim.drop_off_reach)
 				worker._set_task(WorkerAgent.Task.FETCH_STAGED_LOG)
@@ -98,6 +105,37 @@ func advance(sim: HubEconomy, worker: WorkerAgent, delta: float) -> void:
 					_deposit(sim, worker)
 				return
 	worker.advance(sim, delta)
+
+
+func building_site() -> ConstructionSiteRecord:
+	return _site
+
+
+func _start_building(sim: HubEconomy, worker: WorkerAgent) -> bool:
+	var site: ConstructionSiteRecord = sim.site_needing_builders()
+	if site == null:
+		return false
+	_site = site
+	worker._start_route(sim, site.work_position, WorkerAgent.WAYPOINT_REACH)
+	worker._set_task(WorkerAgent.Task.WALK_TO_SITE)
+	return true
+
+
+## Workers only add work while they stand at the site.
+func _advance_building(sim: HubEconomy, worker: WorkerAgent, delta: float) -> void:
+	if _site == null or not _site.accepts_work() or not sim.construction_sites.has(_site):
+		_site = null
+		_finish_work(worker)
+		return
+	worker.task_time += delta
+	if worker.task == WorkerAgent.Task.WALK_TO_SITE:
+		if worker._follow_route():
+			worker._set_task(WorkerAgent.Task.BUILD)
+		return
+	_site.add_work(delta * sim.worker_build_rate)
+	if not _site.accepts_work():
+		_site = null
+		_finish_work(worker)
 
 
 func _find_ground_logs(sim: TownSim, worker: WorkerAgent) -> bool:

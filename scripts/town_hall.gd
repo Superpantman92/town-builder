@@ -30,5 +30,12 @@ func delivery_position() -> Vector3:
 	return _delivery_point.global_position
 
 
+## World XZ area kept free of buildings: console, posts, spawn pad, delivery
+## point, the build board, and the training dummy beside the hall.
+func keep_out_rect() -> Rect2:
+	var origin: Vector2 = Vector2(global_position.x, global_position.z)
+	return Rect2(origin + Vector2(-6.0, -1.8), Vector2(12.4, 6.0))
+
+
 func worker_detour(from: Vector3, to: Vector3) -> Array[Vector3]:
 	return _footprint.around(from, to)

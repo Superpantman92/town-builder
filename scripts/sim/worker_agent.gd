@@ -14,6 +14,8 @@ signal deposited(amount: int)
 enum Task {
 	IDLE, WALK_TO_TREE, CHOP, FALL, BUCK, PICK_UP_LOGS, WALK_TO_DROP_OFF, DEPOSIT, RETURN_FOR_LOGS,
 	FETCH_STAGED_LOG,
+	## Construction: walk to a site, then hammer it (driven by `HubWorkerJob`).
+	WALK_TO_SITE, BUILD,
 }
 
 const DEFAULT_CHOP_SECONDS: float = 5.5
@@ -47,7 +49,10 @@ func _init(agent_id: int = 0, start_position: Vector3 = Vector3.ZERO) -> void:
 
 
 func is_walking() -> bool:
-	return task in [Task.WALK_TO_TREE, Task.WALK_TO_DROP_OFF, Task.RETURN_FOR_LOGS, Task.FETCH_STAGED_LOG]
+	return task in [
+		Task.WALK_TO_TREE, Task.WALK_TO_DROP_OFF, Task.RETURN_FOR_LOGS, Task.FETCH_STAGED_LOG,
+		Task.WALK_TO_SITE,
+	]
 
 
 ## The point the body should steer toward, or the current position when standing still.
@@ -63,6 +68,10 @@ func remaining_route() -> Array[Vector3]:
 
 func is_chopping() -> bool:
 	return task == Task.CHOP or task == Task.BUCK
+
+
+func is_building() -> bool:
+	return task == Task.BUILD
 
 
 func advance(sim: TownSim, delta: float) -> void:

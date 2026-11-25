@@ -9,6 +9,7 @@ signal hub_wood_changed(total: int)
 signal hub_stone_changed(total: int)
 signal autopilot_changed(enabled: bool)
 signal board_changed(snapshot: HubStockSnapshot)
+signal materials_changed()
 
 const SPAWN_WORKER_WOOD_COST: int = 10
 const DEFAULT_PILE_CAPACITY: int = 40
@@ -44,6 +45,24 @@ var hub_stone: int:
 var hub_gold: int:
 	get:
 		return _hub_stock.gold
+## Processed materials for later buildings. Locked at 0 until processing lands.
+var hub_planks: int:
+	get:
+		return _hub_stock.planks
+var hub_slabs: int:
+	get:
+		return _hub_stock.slabs
+## False until the town has a lumber yard: workers then leave logs at the tree.
+## A bare HubEconomy (as in sim tests) keeps its drop-off; Town clears this
+## when no lumberhouse has been built yet.
+var has_drop_off: bool = true:
+	set(value):
+		if value != has_drop_off:
+			has_drop_off = value
+			_emit_board_changed()
+## Work seconds a worker adds to a construction site per second spent there.
+var worker_build_rate: float = 1.0
+var construction_sites: Array[ConstructionSiteRecord] = []
 var pile_wood: int:
 	get:
 		return _pile_stock.wood
@@ -82,6 +101,7 @@ func _init() -> void:
 	_hub_stock.wood_changed.connect(_on_hub_wood_changed)
 	_hub_stock.stone_changed.connect(_on_hub_stone_changed)
 	_pile_stock.wood_changed.connect(_on_pile_wood_changed)
+	_hub_stock.materials_changed.connect(materials_changed.emit)
 
 
 func deposit_at_hub(amount: int) -> int:
@@ -96,6 +116,49 @@ func deposit_stone_at_hub(amount: int) -> int:
 	var added: int = maxi(amount, 0)
 	_hub_stock.add_stone(added)
 	return added
+
+
+## For the processing follow-ups (and tests): planks / slabs entering town stock.
+func add_planks(amount: int) -> void:
+	_hub_stock.add_planks(amount)
+
+
+func add_slabs(amount: int) -> void:
+	_hub_stock.add_slabs(amount)
+
+
+## Log-paid recipes are paid by delivering logs to the site, so placing one is free.
+func can_afford_building(recipe: BuildingRecipe) -> bool:
+	if recipe == null:
+		return false
+	return recipe.pays_with_logs() or _hub_stock.has_materials(recipe.plank_cost, recipe.slab_cost)
+
+
+## Spends a material recipe's planks / slabs all-or-nothing. Never spends hub
+## wood or stone. Log-paid recipes cost nothing here.
+func try_pay_for_building(recipe: BuildingRecipe) -> bool:
+	if not can_afford_building(recipe):
+		return false
+	if recipe.pays_with_logs():
+		return true
+	return _hub_stock.try_spend_materials(recipe.plank_cost, recipe.slab_cost)
+
+
+func add_construction_site(site: ConstructionSiteRecord) -> void:
+	if site != null and not construction_sites.has(site):
+		construction_sites.append(site)
+
+
+func remove_construction_site(site: ConstructionSiteRecord) -> void:
+	construction_sites.erase(site)
+
+
+## The first site that is ready for hammering, or null.
+func site_needing_builders() -> ConstructionSiteRecord:
+	for site: ConstructionSiteRecord in construction_sites:
+		if site.accepts_work():
+			return site
+	return null
 
 
 func collect_taxes() -> int:
@@ -198,7 +261,7 @@ func worker_job(worker: WorkerAgent) -> HubWorkerJob:
 
 func can_haul(worker: WorkerAgent) -> bool:
 	var job: HubWorkerJob = worker_job(worker)
-	if job == null:
+	if job == null or not has_drop_off:
 		return false
 	if job.role == HubWorkerJob.Role.CARRIER:
 		return true

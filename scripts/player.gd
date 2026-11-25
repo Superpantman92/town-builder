@@ -57,6 +57,9 @@ var spawn_position: Vector3
 var carried_wood: int = 0
 var carried_stone: int = 0
 var interactor: Interactor = Interactor.new()
+## Set by `Town`. While its ghost is out, click / E confirm placement unless
+## aimed at a build-board control, and `cancel_build` (right-click / Q) cancels.
+var placement: BuildPlacer
 ## Negative while idle; counts up through `MINING_SWING_SECONDS` after a strike.
 var _mining_swing_time: float = -1.0
 ## Counts down after every click-triggered swing or sword attack.
@@ -98,6 +101,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		)
 	elif event.is_action_pressed("ui_cancel"):
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	elif event.is_action_pressed("cancel_build") and placement != null and placement.is_active():
+		placement.cancel()
 	elif event.is_action_pressed("draw_sword") and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		try_draw_sword()
 	elif event.is_action_pressed("sheathe_sword") and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
@@ -267,6 +272,8 @@ func _update_mining_swing(delta: float) -> void:
 ## nothing to do.
 func current_prompt_text() -> String:
 	var target: Node = interactor.current_target
+	if _placement_takes(target):
+		return placement.prompt_text()
 	if target != null:
 		return target.call("prompt_text", self) as String
 	if carried_stone > 0:
@@ -274,8 +281,18 @@ func current_prompt_text() -> String:
 	return "[Click / E] Drop log" if is_carrying() else ""
 
 
+## True when a press aimed at `target` should confirm the placement ghost.
+func _placement_takes(target: Node) -> bool:
+	if placement == null or not placement.is_active():
+		return false
+	return target == null or not target.has_method("is_build_control")
+
+
 func try_interact() -> void:
 	var target: Node = interactor.current_target
+	if _placement_takes(target):
+		placement.confirm(self)
+		return
 	if target != null:
 		target.call("interact", self)
 		return
@@ -293,8 +310,11 @@ func try_use() -> void:
 			swing.emit()
 		return
 	_swing_cooldown_remaining = swing_cooldown
-	_play_swing()
 	var target: Node = interactor.ray_target
+	if _placement_takes(target):
+		placement.confirm(self)
+		return
+	_play_swing()
 	if target != null:
 		target.call("interact", self)
 	elif is_carrying():
@@ -313,6 +333,8 @@ func _play_swing() -> void:
 ## do not define this method, so holding `E` over them is a no-op.
 func _try_interact_held(delta: float) -> void:
 	var target: Node = interactor.current_target
+	if _placement_takes(target):
+		return
 	if target != null and target.has_method("interact_held"):
 		target.call("interact_held", self, delta)
 

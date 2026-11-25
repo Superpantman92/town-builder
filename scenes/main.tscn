@@ -5,7 +5,7 @@
 [ext_resource type="PackedScene" path="res://scenes/perimeter_walls.tscn" id="3_perimeter"]
 [ext_resource type="Script" path="res://scripts/town.gd" id="4_town"]
 [ext_resource type="PackedScene" path="res://scenes/props/harvestable_tree.tscn" id="5_tree"]
-[ext_resource type="PackedScene" path="res://scenes/props/lumberhouse.tscn" id="6_lumberhouse"]
+[ext_resource type="PackedScene" path="res://scenes/props/build_board.tscn" id="6_build_board"]
 [ext_resource type="PackedScene" path="res://scenes/peasant_worker.tscn" id="7_worker"]
 [ext_resource type="Script" path="res://scripts/wood_counter.gd" id="8_wood_counter"]
 [ext_resource type="PackedScene" path="res://scenes/props/scattered_props.tscn" id="9_scatter"]
@@ -102,8 +102,8 @@ position = Vector3(0, 2.2, 0)
 position = Vector3(5.35, 2.2, -0.55)
 rotation = Vector3(0, -0.48, 0)
 
-[node name="Lumberhouse" parent="Town" instance=ExtResource("6_lumberhouse")]
-position = Vector3(-0.8, 2.2, -14.8)
+[node name="BuildBoard" parent="Town" instance=ExtResource("6_build_board")]
+position = Vector3(-4.7, 2.2, 1.0)
 
 [node name="HarvestableTreeEast" parent="Town" instance=ExtResource("5_tree")]
 position = Vector3(7.5, 2.2, 24)
