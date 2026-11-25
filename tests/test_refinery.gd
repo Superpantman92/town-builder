@@ -38,27 +38,37 @@ func _ground_pickups() -> Array[IronPickup]:
 	return pickups
 
 
-func test_live_deposits_are_inside_and_outside_and_masons_only_see_stone() -> void:
-	var inside: int = 0
-	var outside: int = 0
+func test_three_independent_iron_rocks_form_one_cluster_inside_the_walls() -> void:
+	var deposits: Array[MineableRock] = []
 	for child: Node in main.get_children():
 		var rock: MineableRock = child as MineableRock
 		if rock == null or rock.yields_stone():
 			continue
 		assert_true(rock.is_in_group(Interactable.GROUP))
 		assert_false(town.sim.rocks.has(rock.record))
-		assert_lt(Vector2(rock.position.x, rock.position.z).length(),
-			(main.get_node("ScatteredProps") as ScatteredProps).clearing_radius)
-		if town.sim.is_inside_yard(rock.position):
-			inside += 1
-		else:
-			outside += 1
-	assert_gt(inside, 0)
-	assert_gte(outside, 2)
+		assert_true(town.perimeter.is_inside_perimeter(rock.global_position))
+		for other: MineableRock in deposits:
+			assert_between(rock.global_position.distance_to(other.global_position), 1.5, 2.5)
+			assert_ne(rock.rotation.y, other.rotation.y)
+			assert_ne(rock.scale, other.scale)
+			assert_ne(rock.record, other.record)
+		deposits.append(rock)
+	assert_eq(deposits.size(), 3)
+
+
+func _assert_ore_visibility(deposit: MineableRock, expected: bool) -> void:
+	var veins: Node3D = deposit.get_node("Rock/OreVeins") as Node3D
+	assert_eq(veins.get_child_count(), 18)
+	for vein: MeshInstance3D in veins.get_children():
+		assert_eq(vein.is_visible_in_tree(), expected, str(vein.name))
 
 
 func test_ore_uses_shared_click_and_held_mining_then_depletes_and_respawns() -> void:
 	var deposit: MineableRock = main.get_node("IronOreDeposit") as MineableRock
+	var collision: CollisionShape3D = deposit.get_node("Collision") as CollisionShape3D
+	var collision_transform: Transform3D = collision.global_transform
+	var deposit_transform: Transform3D = deposit.global_transform
+	_assert_ore_visibility(deposit, true)
 	assert_eq(deposit.prompt_text(player), "[Click / E] Mine iron ore")
 	player.interactor.ray_target = deposit
 	player.try_use()
@@ -70,17 +80,60 @@ func test_ore_uses_shared_click_and_held_mining_then_depletes_and_respawns() -> 
 	for index: int in deposit.strikes_to_crack * deposit.chunk_yield - 1:
 		deposit.advance(deposit.strike_cooldown)
 		deposit.interact_held(player, 0.0)
+		assert_eq(deposit.rock_mesh.scale, Vector3.ONE)
+		if deposit.strikes_done == 0 and not deposit.is_depleted:
+			_assert_ore_visibility(deposit, true)
 	assert_eq(_ground_pickups().size(), deposit.chunk_yield)
 	assert_eq(_ground_pickups()[0].kind, IronPickup.Kind.ORE)
 	assert_true(deposit.is_depleted)
 	assert_false(deposit.can_interact(player))
-	assert_lt(deposit.rock_mesh.scale.x, 1.0)
-	deposit.advance(deposit.respawn_seconds - 0.1)
+	_assert_ore_visibility(deposit, false)
+	assert_eq(deposit.global_transform, deposit_transform)
+	assert_eq(collision.global_transform, collision_transform)
+	assert_false(collision.disabled)
+	assert_true(deposit.rock_mesh.is_visible_in_tree())
+	assert_true((deposit.rock_mesh.get_node("ShoulderLeft") as MeshInstance3D).is_visible_in_tree())
+	assert_true((deposit.rock_mesh.get_node("ShoulderRight") as MeshInstance3D).is_visible_in_tree())
+	assert_true((deposit.rock_mesh.get_node("ShoulderBack") as MeshInstance3D).is_visible_in_tree())
+	assert_true((deposit.rock_mesh.get_node("Crown") as MeshInstance3D).is_visible_in_tree())
+	assert_eq(deposit.prompt_text(player), "")
+	deposit.interact(player)
+	deposit.advance(deposit.strike_cooldown)
+	deposit.interact_held(player, 0.0)
+	assert_eq(deposit.strikes_done, 0)
+	assert_eq(_ground_pickups().size(), deposit.chunk_yield)
+
+	deposit.advance(deposit.respawn_seconds - deposit.strike_cooldown - 0.1)
 	assert_true(deposit.is_depleted)
+	_assert_ore_visibility(deposit, false)
 	deposit.advance(0.2)
 	assert_false(deposit.is_depleted)
 	assert_eq(deposit.chunks_remaining, deposit.chunk_yield)
+	assert_eq(deposit.rock_mesh.scale, Vector3.ONE)
+	_assert_ore_visibility(deposit, true)
+	for strike: int in deposit.strikes_to_crack:
+		deposit.interact(player)
+	assert_eq(_ground_pickups().size(), deposit.chunk_yield + 1)
 	assert_eq(town.sim.hub_iron, 0)
+
+
+func test_iron_veins_regrow_when_the_sim_advances_the_record() -> void:
+	var deposit: MineableRock = main.get_node("IronOreDeposit") as MineableRock
+	var hub: HubEconomy = HubEconomy.new()
+	hub.add_rock_record(deposit.record)
+	deposit.sim_driven = true
+	for strike: int in deposit.strikes_to_crack * deposit.chunk_yield:
+		deposit.interact(player)
+	_assert_ore_visibility(deposit, false)
+
+	hub.advance(deposit.respawn_seconds - 0.1)
+	assert_true(deposit.is_depleted)
+	hub.advance(0.2)
+
+	_assert_ore_visibility(deposit, true)
+	assert_true(deposit.can_interact(player))
+	deposit.interact_held(player, 0.0)
+	assert_eq(deposit.strikes_done, 1, "Held mining can resume immediately")
 
 
 func test_refinery_is_built_from_the_board_and_payment_is_atomic() -> void:

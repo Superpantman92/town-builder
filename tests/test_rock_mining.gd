@@ -94,9 +94,13 @@ func test_rock_yields_multiple_chunks_then_depletes_and_respawns() -> void:
 	for chunk_index: int in rock.chunk_yield:
 		for strike: int in rock.strikes_to_crack:
 			rock.interact(player)
+		if chunk_index < rock.chunk_yield - 1:
+			assert_between(rock.rock_mesh.scale.x, MineableRock.DEPLETED_SCALE, 1.0)
+			assert_lt(rock.rock_mesh.scale.x, 1.0, "Stone shrinks as chunks break off")
 	assert_eq(_chunk_count(), rock.chunk_yield)
 	assert_true(rock.is_depleted)
 	assert_false(rock.can_interact(player))
+	assert_eq(rock.rock_mesh.scale, Vector3.ONE * MineableRock.DEPLETED_SCALE)
 
 	rock.advance(rock.respawn_seconds - 0.01)
 	assert_true(rock.is_depleted, "Not yet, a moment before the timer fires")
@@ -104,6 +108,7 @@ func test_rock_yields_multiple_chunks_then_depletes_and_respawns() -> void:
 	assert_false(rock.is_depleted)
 	assert_true(rock.can_interact(player))
 	assert_eq(rock.chunks_remaining, rock.chunk_yield)
+	assert_eq(rock.rock_mesh.scale, Vector3.ONE)
 
 
 func test_depleted_rock_ignores_strikes() -> void:

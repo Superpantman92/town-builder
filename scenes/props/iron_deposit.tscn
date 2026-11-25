@@ -46,10 +46,11 @@ radius = 0.99
 size = Vector3(0.075, 0.075, 0.075)
 material = SubResource("OreBlue")
 
-[node name="IronOreDeposit" type="StaticBody3D"]
+[node name="IronOreDeposit" type="StaticBody3D" node_paths=PackedStringArray("ore_veins")]
 script = ExtResource("MiningScript")
 chunk_scene = ExtResource("OreChunk")
 mining_prompt = "[Click / E] Mine iron ore"
+ore_veins = NodePath("Rock/OreVeins")
 chunk_drop_distance = 1.5
 
 [node name="Collision" type="CollisionShape3D" parent="."]
@@ -89,126 +90,128 @@ scale = Vector3(1.03, 0.6, 0.93)
 mesh = SubResource("Shoulder")
 material_override = SubResource("OreMatrix")
 
-[node name="Vein1A" type="MeshInstance3D" parent="Rock"]
+[node name="OreVeins" type="Node3D" parent="Rock"]
+
+[node name="Vein1A" type="MeshInstance3D" parent="Rock/OreVeins"]
 position = Vector3(0.10613, 0.17, 0.77352)
 rotation = Vector3(-0.27, 0.4488, -0.55)
 scale = Vector3(1.2, 0.72, 0.42)
 mesh = SubResource("Mineral")
 material_override = SubResource("OrePale")
 
-[node name="Vein1B" type="MeshInstance3D" parent="Rock"]
+[node name="Vein1B" type="MeshInstance3D" parent="Rock/OreVeins"]
 position = Vector3(0.28671, 0.065, 0.72212)
 rotation = Vector3(-0.27, 0.4488, -0.38)
 scale = Vector3(1.53, 0.6, 0.42)
 mesh = SubResource("Mineral")
 material_override = SubResource("OreBlue")
 
-[node name="Vein1C" type="MeshInstance3D" parent="Rock"]
+[node name="Vein1C" type="MeshInstance3D" parent="Rock/OreVeins"]
 position = Vector3(0.48982, -0.04, 0.65987)
 rotation = Vector3(-0.27, 0.4488, -0.48)
 scale = Vector3(1.4, 0.69, 0.42)
 mesh = SubResource("Mineral")
 material_override = SubResource("OreBlue")
 
-[node name="Vein1D" type="MeshInstance3D" parent="Rock"]
+[node name="Vein1D" type="MeshInstance3D" parent="Rock/OreVeins"]
 position = Vector3(0.65118, -0.17, 0.6262)
 rotation = Vector3(-0.27, 0.4488, -0.6)
 scale = Vector3(0.96, 0.62, 0.38)
 mesh = SubResource("Mineral")
 material_override = SubResource("OrePale")
 
-[node name="Vein2A" type="MeshInstance3D" parent="Rock"]
+[node name="Vein2A" type="MeshInstance3D" parent="Rock/OreVeins"]
 position = Vector3(-0.52535, 0.27, 0.53776)
 rotation = Vector3(-0.27, -0.4488, -0.55)
 scale = Vector3(1.2, 0.72, 0.42)
 mesh = SubResource("Mineral")
 material_override = SubResource("OrePale")
 
-[node name="Vein2B" type="MeshInstance3D" parent="Rock"]
+[node name="Vein2B" type="MeshInstance3D" parent="Rock/OreVeins"]
 position = Vector3(-0.37258, 0.165, 0.6469)
 rotation = Vector3(-0.27, -0.4488, -0.38)
 scale = Vector3(1.53, 0.6, 0.42)
 mesh = SubResource("Mineral")
 material_override = SubResource("OreBlue")
 
-[node name="Vein2C" type="MeshInstance3D" parent="Rock"]
+[node name="Vein2C" type="MeshInstance3D" parent="Rock/OreVeins"]
 position = Vector3(-0.19727, 0.06, 0.76688)
 rotation = Vector3(-0.27, -0.4488, -0.48)
 scale = Vector3(1.4, 0.69, 0.42)
 mesh = SubResource("Mineral")
 material_override = SubResource("OreBlue")
 
-[node name="Vein2D" type="MeshInstance3D" parent="Rock"]
+[node name="Vein2D" type="MeshInstance3D" parent="Rock/OreVeins"]
 position = Vector3(-0.070333, -0.07, 0.87205)
 rotation = Vector3(-0.27, -0.4488, -0.6)
 scale = Vector3(0.96, 0.62, 0.38)
 mesh = SubResource("Mineral")
 material_override = SubResource("OrePale")
 
-[node name="Vein3A" type="MeshInstance3D" parent="Rock"]
+[node name="Vein3A" type="MeshInstance3D" parent="Rock/OreVeins"]
 position = Vector3(0.73051, 0.17, -0.27559)
 rotation = Vector3(-0.27, 2.244, -0.55)
 scale = Vector3(1.2, 0.72, 0.42)
 mesh = SubResource("Mineral")
 material_override = SubResource("OrePale")
 
-[node name="Vein3B" type="MeshInstance3D" parent="Rock"]
+[node name="Vein3B" type="MeshInstance3D" parent="Rock/OreVeins"]
 position = Vector3(0.64022, 0.065, -0.44021)
 rotation = Vector3(-0.27, 2.244, -0.38)
 scale = Vector3(1.53, 0.6, 0.42)
 mesh = SubResource("Mineral")
 material_override = SubResource("OreBlue")
 
-[node name="Vein3C" type="MeshInstance3D" parent="Rock"]
+[node name="Vein3C" type="MeshInstance3D" parent="Rock/OreVeins"]
 position = Vector3(0.53434, -0.04, -0.62437)
 rotation = Vector3(-0.27, 2.244, -0.48)
 scale = Vector3(1.4, 0.69, 0.42)
 mesh = SubResource("Mineral")
 material_override = SubResource("OreBlue")
 
-[node name="Vein3D" type="MeshInstance3D" parent="Rock"]
+[node name="Vein3D" type="MeshInstance3D" parent="Rock/OreVeins"]
 position = Vector3(0.46559, -0.17, -0.7742)
 rotation = Vector3(-0.27, 2.244, -0.6)
 scale = Vector3(0.96, 0.62, 0.38)
 mesh = SubResource("Mineral")
 material_override = SubResource("OrePale")
 
-[node name="Vein4A" type="MeshInstance3D" parent="Rock"]
+[node name="Vein4A" type="MeshInstance3D" parent="Rock/OreVeins"]
 position = Vector3(-0.40738, 0.27, -0.63184)
 rotation = Vector3(-0.27, -2.244, -0.55)
 scale = Vector3(1.2, 0.72, 0.42)
 mesh = SubResource("Mineral")
 material_override = SubResource("OrePale")
 
-[node name="Vein4B" type="MeshInstance3D" parent="Rock"]
+[node name="Vein4B" type="MeshInstance3D" parent="Rock/OreVeins"]
 position = Vector3(-0.54777, 0.165, -0.50718)
 rotation = Vector3(-0.27, -2.244, -0.38)
 scale = Vector3(1.53, 0.6, 0.42)
 mesh = SubResource("Mineral")
 material_override = SubResource("OreBlue")
 
-[node name="Vein4C" type="MeshInstance3D" parent="Rock"]
+[node name="Vein4C" type="MeshInstance3D" parent="Rock/OreVeins"]
 position = Vector3(-0.70376, 0.06, -0.36298)
 rotation = Vector3(-0.27, -2.244, -0.48)
 scale = Vector3(1.4, 0.69, 0.42)
 mesh = SubResource("Mineral")
 material_override = SubResource("OreBlue")
 
-[node name="Vein4D" type="MeshInstance3D" parent="Rock"]
+[node name="Vein4D" type="MeshInstance3D" parent="Rock/OreVeins"]
 position = Vector3(-0.83453, -0.07, -0.26262)
 rotation = Vector3(-0.27, -2.244, -0.6)
 scale = Vector3(0.96, 0.62, 0.38)
 mesh = SubResource("Mineral")
 material_override = SubResource("OrePale")
 
-[node name="CrownVein" type="MeshInstance3D" parent="Rock"]
+[node name="CrownVein" type="MeshInstance3D" parent="Rock/OreVeins"]
 position = Vector3(0.2, 0.64, 0.25)
 rotation = Vector3(1.38, 0.22, -0.44)
 scale = Vector3(1.62, 0.8, 0.48)
 mesh = SubResource("Mineral")
 material_override = SubResource("OreBlue")
 
-[node name="CrownFleck" type="MeshInstance3D" parent="Rock"]
+[node name="CrownFleck" type="MeshInstance3D" parent="Rock/OreVeins"]
 position = Vector3(0.43, 0.62, 0.13)
 rotation = Vector3(1.48, 0.13, -0.42)
 scale = Vector3(0.75, 0.54, 0.39)

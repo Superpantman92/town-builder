@@ -13,12 +13,6 @@ const MINEABLE_ROCK_POSITIONS: Array[Vector3] = [
 	Vector3(-24.0, 2.2, -6.0),
 	Vector3(6.0, 2.2, -27.0),
 ]
-## A yard deposit and two more between the palisade and the decorative scatter.
-const IRON_DEPOSIT_POSITIONS: Array[Vector3] = [
-	Vector3(-13.6, 2.2, 2.4),
-	Vector3(23.0, 2.2, -11.0),
-	Vector3(-19.0, 2.2, 14.0),
-]
 
 ## In debug builds, place three test bandits outside the gate when day 2 starts.
 @export var debug_spawn_bandits: bool = false
@@ -61,10 +55,10 @@ func _ready() -> void:
 	ground.transform = island.transform
 	ground_shape.shape = island.mesh.create_trimesh_shape()
 	_spawn_mineable_rocks()
-	for ore_position: Vector3 in IRON_DEPOSIT_POSITIONS:
-		var deposit: MineableRock = IRON_DEPOSIT.instantiate() as MineableRock
-		deposit.position = ore_position
-		add_child(deposit)
+	# An outcrop west of the lumberjack's route between the yard tree and lumber yard.
+	_spawn_iron_rock(Vector3(-13.6, 2.2, -6.1), -0.38, 1.04)
+	_spawn_iron_rock(Vector3(-11.65, 2.2, -6.6), 0.55, 0.94)
+	_spawn_iron_rock(Vector3(-12.35, 2.2, -4.45), 0.15, 0.98)
 	town.refresh_army_routes()
 	var site_obstacles: Array[Rect2] = []
 	for site: RivalTownSite in _rival_towns.get_children():
@@ -112,3 +106,11 @@ func _spawn_mineable_rocks() -> void:
 		add_child(rock)
 		# #49: stonemasons mine the same rocks (inside ones only) in the sim.
 		town.bind_rock(rock)
+
+
+func _spawn_iron_rock(ore_position: Vector3, yaw: float, size: float) -> void:
+	var deposit: MineableRock = IRON_DEPOSIT.instantiate() as MineableRock
+	deposit.position = ore_position
+	deposit.rotation.y = yaw
+	deposit.scale = Vector3.ONE * size
+	add_child(deposit)

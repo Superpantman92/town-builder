@@ -21,6 +21,8 @@ const DEPLETED_SCALE: float = 0.4
 @export_range(0.5, 120.0, 0.5, "or_greater", "suffix:s") var respawn_seconds: float = 24.0
 @export var chunk_scene: PackedScene = STONE_CHUNK
 @export var mining_prompt: String = "[Click / E] Mine rock"
+## With a vein node, only the ore disappears on depletion. Stone scales the mesh.
+@export var ore_veins: Node3D
 ## When positive, drop the chunk on the ground on the player's side of the rock.
 @export var chunk_drop_distance: float = 0.0
 
@@ -71,7 +73,7 @@ func yields_stone() -> bool:
 
 
 func prompt_text(_actor: Node) -> String:
-	return mining_prompt
+	return "" if is_depleted else mining_prompt
 
 
 ## A tap always lands a strike immediately.
@@ -122,16 +124,21 @@ func _play_strike_effects() -> void:
 	dust.emitting = true
 
 
-## Any chunk breaking off (the player's or a mason's) cracks the rock a little.
+## A chunk from either the player or a mason cracks a plain stone rock a little.
 func _on_chunk_taken(remaining: int) -> void:
 	if not is_inside_tree():
 		return
 	_play_strike_effects()
-	if remaining > 0:
+	if ore_veins == null and remaining > 0:
 		var cracked: float = lerpf(DEPLETED_SCALE, 1.0, 0.55 + 0.45 * float(remaining) / chunk_yield)
 		rock_mesh.scale = Vector3.ONE * cracked
 
 
 func _on_depleted_changed(depleted: bool) -> void:
 	strikes_done = 0
-	rock_mesh.scale = Vector3.ONE * (DEPLETED_SCALE if depleted else 1.0)
+	if ore_veins != null:
+		ore_veins.visible = not depleted
+		if not depleted:
+			_cooldown_remaining = 0.0
+	else:
+		rock_mesh.scale = Vector3.ONE * (DEPLETED_SCALE if depleted else 1.0)
