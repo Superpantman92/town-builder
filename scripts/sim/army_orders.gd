@@ -142,7 +142,8 @@ func _resume_order(slot: int) -> void:
 func _target_for(slot: int) -> Vector3:
 	match order:
 		Order.DEFEND_CENTRE:
-			# Form up behind the hall, clear of the front work stations.
+			# Form up in the forecourt between the console and the hall building,
+			# clear of the front work stations.
 			return _hall + Vector3(0.0, 0.0, -1.47) + _formation_offset(slot, 3.3, 1.76)
 		Order.DEFEND_PERIMETER:
 			if _raid_alert and raid_guard_point.is_finite():
