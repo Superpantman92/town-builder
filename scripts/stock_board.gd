@@ -9,7 +9,6 @@ const GOLD_COLOR: Color = Color(1.0, 0.77, 0.32)
 @onready var _totals: Label3D = $Totals
 @onready var _iron: Label3D = $Iron
 @onready var _gold: Label3D = $Gold
-@onready var _food: Label3D = $Food
 @onready var _autopilot: Label3D = $Autopilot
 @onready var _needle: Node3D = $Dial/Needle
 
@@ -50,6 +49,5 @@ func _show_snapshot(snapshot: HubStockSnapshot) -> void:
 	_iron.text = "Iron %d" % snapshot.iron.value
 	_gold.text = "Gold %d" % snapshot.gold.value
 	_gold.modulate = GOLD_COLOR if snapshot.gold.unlocked else LOCKED_COLOR
-	_food.text = "Food %d" % snapshot.food.value
 	_autopilot.text = "Autopilot %s" % ("ON" if snapshot.autopilot else "OFF")
 	_needle.rotation_degrees.z = -48.0 if snapshot.autopilot else 48.0

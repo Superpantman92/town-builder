@@ -24,7 +24,6 @@ var worker_display: String:
 var autopilot: bool
 var iron: ResourceSlot = ResourceSlot.new()
 var gold: ResourceSlot = ResourceSlot.new()
-var food: ResourceSlot = ResourceSlot.new()
 var tax_pot: int
 
 
