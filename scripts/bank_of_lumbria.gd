@@ -36,6 +36,8 @@ const INGOT_SCENE: PackedScene = preload("res://scenes/props/iron_ingot.tscn")
 @onready var _pickup_point: Marker3D = $PurchasePickup
 
 var _open: bool = false
+var _trade_available: bool = true
+var _opens_on_fixed_day: bool = true
 var _economy: HubEconomy
 var _pickup: Node3D
 
@@ -48,16 +50,36 @@ func is_open() -> bool:
 	return _open
 
 
-func show_day(day: int) -> void:
-	var opens: bool = day >= OPENING_DAY
-	if opens == _open:
+func interactions_available() -> bool:
+	return _trade_available
+
+
+func set_trade_availability(available: bool, use_opening_day: bool, day: int) -> void:
+	if available == _trade_available and use_opening_day == _opens_on_fixed_day:
 		return
-	_open = opens
+	_trade_available = available
+	_opens_on_fixed_day = use_opening_day
+	_show_availability(day)
+
+
+func show_day(day: int) -> void:
+	if _should_open(day) != _open:
+		_show_availability(day)
+
+
+func _should_open(day: int) -> bool:
+	return _trade_available and (not _opens_on_fixed_day or day >= OPENING_DAY)
+
+
+func _show_availability(day: int) -> void:
+	_open = _should_open(day)
 	_shutter.visible = not _open
 	_door.visible = not _open
 	_door_blocker.set_deferred("disabled", _open)
-	_door_control.set_deferred("collision_layer", 0 if _open else CarryItem.LAYER)
-	_status.text = "OPEN" if _open else "CLOSED · OPENS DAY %d" % OPENING_DAY
+	_door_control.set_deferred("collision_layer", CarryItem.LAYER if _trade_available and not _open else 0)
+	var closed_status: String = ("CLOSED · OPENS DAY %d" % OPENING_DAY if _opens_on_fixed_day
+		else "CLOSED · OPENS WHEN TRADE UNLOCKS")
+	_status.text = "OPEN" if _open else closed_status
 	_status.modulate = Color(0.66, 1.0, 0.76) if _open else Color(1.0, 0.76, 0.5)
 	refresh_prices()
 
@@ -69,7 +91,7 @@ func advance(delta: float) -> void:
 
 func sell_rejection(player: Player) -> String:
 	if not is_open():
-		return "Closed — opens on day %d" % OPENING_DAY
+		return "Closed — " + _opening_message().to_lower()
 	if _economy == null:
 		return "Trading unavailable"
 	if not player.is_carrying():
@@ -84,7 +106,7 @@ func sell_rejection(player: Player) -> String:
 
 func buy_rejection(player: Player, good: StringName) -> String:
 	if not is_open():
-		return "Closed — opens on day %d" % OPENING_DAY
+		return "Closed — " + _opening_message().to_lower()
 	if _economy == null or not GOOD_NAMES.has(good):
 		return "Trading unavailable"
 	if not CarryItem.can_pick_up(player):
@@ -148,7 +170,7 @@ func show_rival_trade(town: RivalTown, good: StringName, amount: int, sold: bool
 func refresh_prices() -> void:
 	last_trade_label.visible = is_open()
 	if not is_open():
-		price_board_label.text = "Opens on day %d" % OPENING_DAY
+		price_board_label.text = _opening_message()
 	else:
 		var lines: PackedStringArray = ["Stock  ·  Sell / Buy"]
 		for good: StringName in GOOD_NAMES:
@@ -156,3 +178,7 @@ func refresh_prices() -> void:
 				market.stock_of(good), market.quote_sell(good), market.quote_buy(good)])
 		price_board_label.text = "\n".join(lines)
 	prices_changed.emit()
+
+
+func _opening_message() -> String:
+	return "Opens on day %d" % OPENING_DAY if _opens_on_fixed_day else "Opens when Trade unlocks"

@@ -13,7 +13,7 @@ const FORMATION_SPACING: float = 0.8
 @export var spawn_points: Array[Vector3] = []
 @export_range(2, 12, 1) var raid_size_cap: int = RaidDirector.DEFAULT_SIZE_CAP
 
-var director: RaidDirector = RaidDirector.new()
+var director: RaidDirector = RaidDirector.new(false)
 var warning_active: bool = false
 var repelled: bool = false
 var remaining: int:
@@ -41,6 +41,10 @@ func bind(town: Town, caravan: CaravanRoute, island: MeshInstance3D, forest: Sca
 	director.size_cap = raid_size_cap
 	director.warning_started.connect(_warn)
 	director.raid_started.connect(_spawn_raid)
+
+
+func enable_scheduling(clock: DayClock) -> void:
+	director.enable(clock.current_day, clock.day_time * clock.day_length, clock.day_length)
 
 
 func advance(delta: float, clock: DayClock) -> void:

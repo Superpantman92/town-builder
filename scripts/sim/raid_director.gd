@@ -14,10 +14,31 @@ var size_cap: int = DEFAULT_SIZE_CAP
 var raid_second: float = 0.0
 
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
+var _enabled: bool
+var _first_day: int = FIRST_RAID_DAY
+var _first_warning_second: float = 0.0
 var _scheduled_day: int = FIRST_RAID_DAY - 1
 var _spawn_index: int
 var _warned: bool
 var _started: bool
+
+
+func _init(enabled: bool = true) -> void:
+	_enabled = enabled
+
+
+func enable(day: int, day_seconds: float, day_length: float) -> void:
+	if _enabled:
+		return
+	_enabled = true
+	_first_day = maxi(day, FIRST_RAID_DAY)
+	if day >= FIRST_RAID_DAY:
+		var warning_length: float = minf(WARNING_SECONDS, 0.8 * day_length)
+		if day_seconds + warning_length > 0.8 * day_length:
+			_first_day += 1
+		else:
+			_first_warning_second = day_seconds
+	_scheduled_day = _first_day - 1
 
 
 func set_seed(value: int) -> void:
@@ -27,14 +48,16 @@ func set_seed(value: int) -> void:
 ## day_seconds is elapsed time in the current day. A long tick can cross
 ## either threshold or a day boundary, so process each crossed day in order.
 func advance(day: int, day_seconds: float, day_length: float) -> void:
-	if day < FIRST_RAID_DAY or day < _scheduled_day:
+	if not _enabled or day < _first_day or day < _scheduled_day:
 		return
 	while _scheduled_day < day:
-		if _scheduled_day >= FIRST_RAID_DAY:
+		if _scheduled_day >= _first_day:
 			_emit_due_events(day_length)
 		_scheduled_day += 1
 		# Leave time for the full warning whenever the configured day allows it.
 		var earliest: float = minf(maxf(0.2 * day_length, WARNING_SECONDS), 0.8 * day_length)
+		if _scheduled_day == _first_day:
+			earliest = minf(maxf(earliest, _first_warning_second + WARNING_SECONDS), 0.8 * day_length)
 		raid_second = _rng.randf_range(earliest, 0.8 * day_length)
 		_spawn_index = _rng.randi_range(0, SPAWN_POINT_COUNT - 1)
 		_warned = false

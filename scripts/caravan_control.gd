@@ -14,7 +14,7 @@ func _ready() -> void:
 
 
 func can_interact(actor: Node) -> bool:
-	return actor is Player and _board.run != null
+	return actor is Player and _board.is_available()
 
 
 func prompt_text(actor: Node) -> String:

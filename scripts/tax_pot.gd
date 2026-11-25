@@ -26,15 +26,15 @@ func bind(economy: HubEconomy) -> void:
 
 
 func can_interact(_actor: Node) -> bool:
-	return _economy != null
+	return is_visible_in_tree() and _economy != null
 
 
 func prompt_text(_actor: Node) -> String:
 	return "[Click / E] Collect taxes" if _economy != null and _economy.tax_pot > 0 else "Tax pot is empty"
 
 
-func interact(_actor: Node) -> void:
-	if _economy != null and _economy.collect_taxes() > 0:
+func interact(actor: Node) -> void:
+	if can_interact(actor) and _economy.collect_taxes() > 0:
 		_jingle.play()
 		_pop.restart()
 		_pop.emitting = true

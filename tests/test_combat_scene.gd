@@ -22,6 +22,7 @@ func before_each() -> void:
 	add_child_autofree(main)
 	main.set_physics_process(false)
 	town = main.get_node("Town") as Town
+	town.progress.unlock_all()
 	player = main.get_node("Player") as Player
 	town.set_physics_process(false)
 	player.set_physics_process(false)

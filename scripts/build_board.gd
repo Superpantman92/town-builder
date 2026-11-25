@@ -19,6 +19,7 @@ func bind(town: Town) -> void:
 	_town = town
 	town.catalog.changed.connect(_rebuild)
 	town.sim.materials_changed.connect(refresh)
+	town.progress.stage_changed.connect(_apply_progress_locks.unbind(1))
 	town.placer.placement_changed.connect(func(_active: bool) -> void: refresh())
 	_rebuild()
 
@@ -48,6 +49,12 @@ func cancel_control() -> BuildBoardControl:
 func refresh() -> void:
 	for control: BuildBoardControl in controls():
 		control.refresh()
+
+
+func _apply_progress_locks() -> void:
+	for control: BuildBoardControl in controls():
+		if control.recipe != null:
+			control.set_locked(_town.progress.recipe_lock_reason(control.recipe.id))
 
 
 func _rebuild() -> void:
@@ -80,6 +87,8 @@ func _rebuild() -> void:
 			control = BuildBoardControl.new(_town, recipe)
 			control.name = String(id).to_pascal_case() if recipe != null else "Cancel"
 			_controls.add_child(control, true)
+			if recipe != null:
+				control.set_locked(_town.progress.recipe_lock_reason(recipe.id))
 		else:
 			control.recipe = recipe
 			control.refresh()

@@ -78,6 +78,11 @@ func refresh() -> void:
 		_set_label(_title, "CANCEL", 0.0046)
 		return
 	_set_label(_title, recipe.display_name, 0.0046)
+	if not _locked_reason.is_empty():
+		for cost: Label3D in _costs:
+			cost.hide()
+		_show_badge("Locked · %s" % _locked_reason, LOCKED_COLOR)
+		return
 	if recipe.pays_with_logs():
 		var delivered: int = _site_logs()
 		_show_costs("Logs %d/%d at site" % [delivered, recipe.log_cost], _cost_color(delivered, recipe.log_cost))
@@ -107,9 +112,7 @@ func _site_logs() -> int:
 
 
 func _refresh_badge() -> void:
-	if not _locked_reason.is_empty():
-		_show_badge("Locked · %s" % _locked_reason, LOCKED_COLOR)
-	elif _is_placing():
+	if _is_placing():
 		_show_badge("Placing…", PLACING_COLOR)
 	else:
 		match _town.build_status(recipe):
@@ -134,6 +137,7 @@ func _show_badge(text: String, color: Color) -> void:
 func _show_costs(first: String, first_color: Color, second: String = "", second_color: Color = Color.WHITE) -> void:
 	var left: Label3D = _costs[0]
 	var right: Label3D = _costs[1]
+	left.show()
 	_set_label(left, first, COST_PIXEL_SIZE)
 	left.modulate = first_color
 	right.visible = not second.is_empty()

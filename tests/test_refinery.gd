@@ -14,6 +14,7 @@ func before_each() -> void:
 	main = MAIN_SCENE.instantiate() as Node3D
 	add_child_autofree(main)
 	town = main.get_node("Town") as Town
+	town.progress.unlock_all()
 	player = main.get_node("Player") as Player
 	player.set_physics_process(false)
 	town.set_physics_process(false)

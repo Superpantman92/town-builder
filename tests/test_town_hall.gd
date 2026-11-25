@@ -17,6 +17,7 @@ func before_each() -> void:
 	main = MAIN_SCENE.instantiate() as Node3D
 	add_child_autofree(main)
 	town = main.get_node("Town") as Town
+	town.progress.unlock_all()
 	# #62: the yard starts without a lumberhouse; build the first one where
 	# the old pre-placed one stood so these existing cases keep their layout.
 	town.spawn_finished_building(BuildingRecipe.LUMBER_YARD, LUMBER_YARD_POSITION)

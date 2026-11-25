@@ -20,7 +20,7 @@ func _ready() -> void:
 
 
 func can_interact(actor: Node) -> bool:
-	return actor is Player and (role != Role.DOOR or not _bank.is_open())
+	return actor is Player and _bank.interactions_available() and (role != Role.DOOR or not _bank.is_open())
 
 
 func prompt_text(actor: Node) -> String:

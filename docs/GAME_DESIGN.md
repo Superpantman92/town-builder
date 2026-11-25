@@ -64,6 +64,21 @@ The player can grab and carry wood with `E`:
 
 A prompt shows what `E` will do. This same "press E" contract is how the town centre console should work later.
 
+### 3.4 Progression
+
+**Proposed.** Each stage stays unlocked once reached. A centred announcement and a sound mark the unlock, and a short bounce calls attention to the new controls.
+
+| Stage | Unlocks when | Unlocks |
+| --- | --- | --- |
+| 1 Settlement | Start | Chopping, hauling, deposit chute, Spawn Worker, Autopilot lever, Lumber yard plaque |
+| 2 Workshop | Lumber yard finished | Masonhouse plaque, stone mining and readouts, plank withdrawal |
+| 3 Iron | Masonhouse finished and 8 slabs delivered to the hub | Refinery plaque, iron readout, ore mining, ingot withdrawal |
+| 4 Crafts | First ingot delivered to the hub | Artisan and Blacksmith plaques, tools and weapons readouts, Issue Tools button |
+| 5 Trade | Blacksmith or Artisan finished | Caravan board, Bank of Lumbria opens, gold readout, and tax collection |
+| 6 Defence | One full day has elapsed since Trade unlocked | Barracks plaque, training dummy, and raid beacon. Raids become eligible. |
+
+The thresholds live in `TownProgress.STAGES`. Deliveries count toward the milestone even after the materials are spent. The Defence timer starts at the time of day when Trade unlocks.
+
 ---
 
 ## 4. Town centre hub

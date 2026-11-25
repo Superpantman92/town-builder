@@ -19,7 +19,7 @@ func bind(economy: HubEconomy) -> void:
 
 func can_interact(actor: Node) -> bool:
 	# Other targets stay available while carrying, especially the chute.
-	return _economy != null and actor is Player and CarryItem.can_pick_up(actor)
+	return is_visible_in_tree() and _economy != null and actor is Player and CarryItem.can_pick_up(actor)
 
 
 func prompt_text(_actor: Node) -> String:
