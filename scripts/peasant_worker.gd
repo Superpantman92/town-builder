@@ -62,9 +62,10 @@ func _update_visual(direction: Vector3, delta: float) -> void:
 	if agent.is_mining() and agent.target_rock != null:
 		facing = agent.target_rock.position - global_position
 	elif agent.is_chopping() and agent.target_tree != null:
-		facing = agent.target_tree.position - global_position
 		if agent.task == WorkerAgent.Task.BUCK:
-			facing += agent.target_tree.fall_direction * 0.4
+			facing = agent.target_tree.buck_target() - global_position
+		else:
+			facing = agent.target_tree.position + agent.target_tree.trunk_center_offset - global_position
 	facing.y = 0.0
 	if facing.length() > 0.01:
 		var turn_weight: float = minf(delta * turn_speed, 1.0)

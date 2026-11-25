@@ -42,6 +42,9 @@ const DEFAULT_MINE_SECONDS: float = 3.0
 ## Distance at which an intermediate waypoint (such as the gate) counts as reached.
 const WAYPOINT_REACH: float = 0.3
 const WORK_SITE_REACH: float = 0.12
+const CHOP_REACH: float = 0.06
+## Radius of the worker capsule in peasant_worker.tscn.
+const BODY_RADIUS: float = 0.3
 
 var id: int = 0
 var trade: Trade = Trade.LUMBER
@@ -94,7 +97,7 @@ func _knock_down() -> void:
 
 
 func is_walking() -> bool:
-	return task in [
+	return (task == Task.FALL and not _route.is_empty()) or task in [
 		Task.WALK_TO_TREE, Task.WALK_TO_DROP_OFF, Task.RETURN_FOR_LOGS, Task.FETCH_PLANKS,
 		Task.WALK_TO_SITE, Task.WALK_TO_STATION, Task.WALK_TO_ROCK, Task.FETCH_SLABS,
 		Task.WALK_TO_SMELTER, Task.RETURN_TO_HALL,
@@ -154,7 +157,10 @@ func advance(sim: TownSim, delta: float) -> void:
 				_set_task(Task.FALL)
 		Task.FALL:
 			if target_tree.growth_stage != TreeRecord.GrowthStage.FALLING:
-				_set_task(Task.BUCK)
+				if _route.is_empty():
+					_route_to_buck_site(sim)
+				if _follow_route():
+					_set_task(Task.BUCK)
 		Task.BUCK:
 			if task_time >= buck_seconds:
 				target_tree.buck()
@@ -183,9 +189,15 @@ func _find_work(sim: TownSim) -> void:
 
 
 func _route_to_work_site(sim: TownSim) -> void:
-	var work_site: Vector3 = target_tree.work_position(position)
-	var reach: float = target_tree.reach if work_site == target_tree.position else WORK_SITE_REACH
+	var approach: Array[Vector3] = sim.plan_route(position, target_tree.position)
+	var from: Vector3 = approach[-2] if approach.size() > 1 else position
+	var work_site: Vector3 = target_tree.work_position(from)
+	var reach: float = target_tree.reach if work_site == target_tree.position else CHOP_REACH
 	_start_route(sim, work_site, reach)
+
+
+func _route_to_buck_site(sim: TownSim) -> void:
+	_start_route(sim, target_tree.buck_position(position), WORK_SITE_REACH)
 
 
 func _pick_up_logs(sim: TownSim) -> void:
@@ -224,8 +236,53 @@ func _release_rock() -> void:
 
 
 func _start_route(sim: TownSim, destination: Vector3, final_reach: float) -> void:
-	_route = sim.plan_route(position, destination)
+	_route = _plan_route(sim, destination)
 	_final_reach = final_reach
+
+
+func _plan_route(sim: TownSim, destination: Vector3) -> Array[Vector3]:
+	var route: Array[Vector3] = sim.plan_route(position, destination)
+	for tree: TreeRecord in sim.trees:
+		if tree.collision_radius <= 0.0:
+			continue
+		var start: Vector3 = position
+		var detoured: Array[Vector3] = []
+		for point: Vector3 in route:
+			detoured.append_array(_around_trunk(tree, start, point))
+			detoured.append(point)
+			start = point
+		route = detoured
+	return route
+
+
+static func _around_trunk(tree: TreeRecord, from: Vector3, to: Vector3) -> Array[Vector3]:
+	var center: Vector2 = Vector2(tree.collision_center.x, tree.collision_center.z)
+	var start: Vector2 = Vector2(from.x, from.z) - center
+	var end: Vector2 = Vector2(to.x, to.z) - center
+	var radius: float = tree.collision_radius + BODY_RADIUS
+	if Geometry2D.get_closest_point_to_segment(Vector2.ZERO, start, end).length() >= radius:
+		return []
+	# Use an octagon wide enough for the capsule to cut intermediate corners.
+	const CORNERS: int = 8
+	var ring_radius: float = (radius + WAYPOINT_REACH) / cos(PI / CORNERS)
+	var graph: AStar2D = AStar2D.new()
+	graph.add_point(CORNERS, start)
+	graph.add_point(CORNERS + 1, end)
+	for index: int in CORNERS:
+		var corner: Vector2 = Vector2.RIGHT.rotated(TAU * index / CORNERS) * ring_radius
+		graph.add_point(index, corner)
+		if Geometry2D.get_closest_point_to_segment(Vector2.ZERO, start, corner).length() >= radius:
+			graph.connect_points(index, CORNERS)
+		if Geometry2D.get_closest_point_to_segment(Vector2.ZERO, end, corner).length() >= radius:
+			graph.connect_points(index, CORNERS + 1)
+	for index: int in CORNERS:
+		graph.connect_points(index, (index + 1) % CORNERS)
+	var detour: Array[Vector3] = []
+	for id: int in graph.get_id_path(CORNERS, CORNERS + 1):
+		if id < CORNERS:
+			var point: Vector2 = center + graph.get_point_position(id)
+			detour.append(Vector3(point.x, to.y, point.y))
+	return detour
 
 
 ## Pops reached waypoints. Returns true once the final destination is in reach.

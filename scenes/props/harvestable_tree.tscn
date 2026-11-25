@@ -6,7 +6,7 @@
 
 [sub_resource type="CylinderShape3D" id="Shape_trunk"]
 resource_local_to_scene = true
-radius = 0.68
+radius = 1.03
 height = 2.65
 
 [sub_resource type="StandardMaterial3D" id="Material_bark"]
@@ -40,7 +40,7 @@ radial_segments = 8
 script = ExtResource("1_tree")
 
 [node name="TrunkCollision" type="CollisionShape3D" parent="."]
-position = Vector3(0, 1.325, 0)
+position = Vector3(-0.2, 1.325, 0.21)
 shape = SubResource("Shape_trunk")
 
 [node name="Standing" type="Node3D" parent="."]

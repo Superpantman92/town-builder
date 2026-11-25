@@ -12,6 +12,7 @@ const UNCLAIMED: int = -1
 const DEFAULT_WOOD_YIELD: int = 3
 const DEFAULT_FALL_SECONDS: float = 1.2
 const DEFAULT_REGROW_SECONDS: float = 20.0
+const AXE_CLEARANCE: float = 0.5
 
 var position: Vector3
 var wood_yield: int
@@ -23,8 +24,14 @@ var fall_direction: Vector3 = Vector3.RIGHT
 var fall_progress: float = 0.0
 var has_fallen_trunk: bool = false
 var ground_logs: int = 0
-## How close a worker must stand to a tree without an authored felling stance.
+## Reach for sim trees without bound trunk geometry.
 var reach: float = 0.9
+var trunk_center_offset: Vector3 = Vector3.ZERO
+var trunk_visual_radius: float = 0.0
+var collision_center: Vector3
+var collision_radius: float = 0.0
+var fallen_trunk_midpoint: float = 0.0
+var fallen_trunk_radius: float = 0.0
 var growth_stage: GrowthStage = GrowthStage.STANDING
 var is_spent: bool:
 	get:
@@ -50,13 +57,36 @@ func is_available() -> bool:
 	return not is_spent and claimed_by == UNCLAIMED and not has_fallen_trunk and ground_logs == 0
 
 
-## Stand behind the cut on whichever side is closer to the approaching worker.
+## Approach the near side of the bark. Leave room for an authored fall if
+## approaching along its path.
 func work_position(from: Vector3) -> Vector3:
-	if preferred_fall_direction.is_zero_approx():
+	if trunk_visual_radius <= 0.0:
 		return position
-	var side: Vector3 = preferred_fall_direction.cross(Vector3.UP)
-	var side_sign: float = -1.0 if side.dot(from - position) < 0.0 else 1.0
-	return position - preferred_fall_direction * 0.45 + side * side_sign * 0.9
+	var center: Vector3 = position + trunk_center_offset
+	var approach: Vector3 = from - center
+	approach.y = 0.0
+	approach = approach.normalized()
+	if approach.is_zero_approx():
+		approach = Vector3.RIGHT
+	if approach.dot(preferred_fall_direction) > sqrt(0.5):
+		var side: Vector3 = _near_side(preferred_fall_direction, from)
+		approach = (preferred_fall_direction + side).normalized()
+	return center + approach * (trunk_visual_radius + AXE_CLEARANCE)
+
+
+func buck_target() -> Vector3:
+	return position + fall_direction * fallen_trunk_midpoint
+
+
+func buck_position(from: Vector3) -> Vector3:
+	if fallen_trunk_radius <= 0.0:
+		return from
+	return buck_target() + _near_side(fall_direction, from) * (fallen_trunk_radius + AXE_CLEARANCE)
+
+
+func _near_side(direction: Vector3, from: Vector3) -> Vector3:
+	var side: Vector3 = direction.cross(Vector3.UP)
+	return -side if side.dot(from - position) < 0.0 else side
 
 
 func begin_fall(worker_position: Vector3) -> void:
