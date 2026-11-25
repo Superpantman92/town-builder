@@ -320,7 +320,8 @@ func try_spawn_mason(position: Vector3) -> SpawnResult:
 	_jobs[mason] = MasonWorkerJob.new()
 	masons_changed.emit(masons.size())
 	# Spending emits the board update once both the roster and stock are ready.
-	_hub_stock.try_take_planks(spawn_mason_plank_cost)
+	if _hub_stock.try_take_planks(spawn_mason_plank_cost) == 0:
+		_emit_board_changed()
 	return SpawnResult.new(SpawnStatus.SUCCESS, mason)
 
 
