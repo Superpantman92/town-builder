@@ -6,6 +6,7 @@ extends TownSim
 
 signal pile_wood_changed(total: int)
 signal hub_wood_changed(total: int)
+signal hub_stone_changed(total: int)
 signal autopilot_changed(enabled: bool)
 signal board_changed(snapshot: HubStockSnapshot)
 
@@ -36,6 +37,9 @@ var pile_position: Vector3:
 var hub_wood: int:
 	get:
 		return _hub_stock.wood
+var hub_stone: int:
+	get:
+		return _hub_stock.stone
 ## The hub stock holds collected gold alongside its spendable wood.
 var hub_gold: int:
 	get:
@@ -76,12 +80,21 @@ var _tax_remainder: float = 0.0
 
 func _init() -> void:
 	_hub_stock.wood_changed.connect(_on_hub_wood_changed)
+	_hub_stock.stone_changed.connect(_on_hub_stone_changed)
 	_pile_stock.wood_changed.connect(_on_pile_wood_changed)
 
 
 func deposit_at_hub(amount: int) -> int:
 	var added: int = maxi(amount, 0)
 	_hub_stock.add_wood(added)
+	return added
+
+
+## Stone's sibling of `deposit_at_hub`: increases spendable stone only. There
+## is no stone pile yet, so a carried chunk deposits directly.
+func deposit_stone_at_hub(amount: int) -> int:
+	var added: int = maxi(amount, 0)
+	_hub_stock.add_stone(added)
 	return added
 
 
@@ -128,7 +141,8 @@ func carrier_destination(worker: WorkerAgent) -> Vector3:
 
 func board_snapshot() -> HubStockSnapshot:
 	return HubStockSnapshot.new(
-		hub_wood, workers.size(), MAX_WORKERS, autopilot, hub_gold, tax_pot, pile_wood, pile_capacity
+		hub_wood, hub_stone, workers.size(), MAX_WORKERS, autopilot,
+		hub_gold, tax_pot, pile_wood, pile_capacity
 	)
 
 
@@ -234,6 +248,11 @@ func _accrue_taxes(delta: float) -> void:
 
 func _on_hub_wood_changed(total: int) -> void:
 	hub_wood_changed.emit(total)
+	_emit_board_changed()
+
+
+func _on_hub_stone_changed(total: int) -> void:
+	hub_stone_changed.emit(total)
 	_emit_board_changed()
 
 

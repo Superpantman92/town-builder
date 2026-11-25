@@ -10,6 +10,7 @@ class ResourceSlot:
 
 
 var wood: int
+var stone: int
 var pile_wood: int
 var pile_capacity: int
 var pile_full: bool:
@@ -28,10 +29,11 @@ var tax_pot: int
 
 
 func _init(
-	spendable_wood: int, count: int, cap: int, autopilot_enabled: bool,
+	spendable_wood: int, spendable_stone: int, count: int, cap: int, autopilot_enabled: bool,
 	treasury_gold: int, uncollected_tax: int, staged_wood: int, storage_capacity: int
 ) -> void:
 	wood = spendable_wood
+	stone = spendable_stone
 	pile_wood = staged_wood
 	pile_capacity = storage_capacity
 	worker_count = count

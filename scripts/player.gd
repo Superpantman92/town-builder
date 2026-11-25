@@ -7,6 +7,9 @@ extends CharacterBody3D
 ## plays a walk or run cycle from the horizontal speed.
 
 const DROPPED_LOG_SCENE: PackedScene = preload("res://scenes/props/dropped_log.tscn")
+const DROPPED_STONE_SCENE: PackedScene = preload("res://scenes/props/stone_chunk.tscn")
+## How long the mining strike swing holds the chopping pose after each hit.
+const MINING_SWING_SECONDS: float = 0.22
 
 @export var walk_speed: float = 4.5
 @export var sprint_speed: float = 7.5
@@ -34,7 +37,10 @@ signal sword_drawn_changed(is_drawn: bool)
 
 var spawn_position: Vector3
 var carried_wood: int = 0
+var carried_stone: int = 0
 var interactor: Interactor = Interactor.new()
+## Negative while idle; counts up through `MINING_SWING_SECONDS` after a strike.
+var _mining_swing_time: float = -1.0
 
 
 func _ready() -> void:
@@ -96,6 +102,7 @@ func _physics_process(delta: float) -> void:
 	if direction.length() > 0.01:
 		var target_angle := atan2(direction.x, direction.z)
 		visual.rotation.y = lerp_angle(visual.rotation.y, target_angle, delta * turn_speed)
+	_update_mining_swing(delta)
 	visual.update_motion(horizontal_speed(), delta, not is_on_floor())
 
 	reset_if_fallen()
@@ -103,6 +110,8 @@ func _physics_process(delta: float) -> void:
 	interactor.update_target(self, get_viewport().get_camera_3d())
 	if Input.is_action_just_pressed("interact"):
 		try_interact()
+	elif Input.is_action_pressed("interact"):
+		_try_interact_held(delta)
 
 
 func horizontal_speed() -> float:
@@ -116,15 +125,15 @@ func reset_if_fallen() -> void:
 
 
 func is_carrying() -> bool:
-	return carried_wood > 0
+	return carried_wood > 0 or carried_stone > 0
 
 
 func can_carry_more() -> bool:
-	return carried_wood < carry_capacity
+	return carried_wood + carried_stone < carry_capacity
 
 
-## Carrying wood takes both hands, so drawing is blocked while carrying and
-## the wheel input is simply ignored (the wood is never dropped for this).
+## Carrying wood or stone takes both hands, so drawing is blocked while
+## carrying and the wheel input is simply ignored (nothing is dropped for this).
 func try_draw_sword() -> bool:
 	if is_carrying():
 		return false
@@ -135,6 +144,7 @@ func try_draw_sword() -> bool:
 func pick_up_log() -> void:
 	carried_wood += 1
 	visual.carrying = is_carrying()
+	visual.carrying_stone = false
 	visual.force_sheathe_sword()
 	pickup_sound.play()
 
@@ -150,12 +160,53 @@ func drop_log() -> int:
 	return 1
 
 
+## Called by a `MineableRock`'s chunk, or a ground chunk, when the player
+## takes one. Reuses the log carry pose with a stone mesh.
+func pick_up_stone() -> void:
+	carried_stone += 1
+	visual.carrying = is_carrying()
+	visual.carrying_stone = true
+	visual.force_sheathe_sword()
+	pickup_sound.play()
+
+
+## Returns how many chunks were actually dropped (0 with empty hands).
+func drop_stone() -> int:
+	if carried_stone <= 0:
+		return 0
+	carried_stone -= 1
+	visual.carrying = is_carrying()
+	visual.carrying_stone = carried_stone > 0
+	place_sound.play()
+	return 1
+
+
+## Called by a `MineableRock` on every landed strike; mining takes both hands
+## just like picking up wood, so it auto-sheathes the sword too.
+func play_mining_strike() -> void:
+	visual.force_sheathe_sword()
+	_mining_swing_time = 0.0
+
+
+func _update_mining_swing(delta: float) -> void:
+	if _mining_swing_time < 0.0:
+		return
+	_mining_swing_time += delta
+	visual.chopping = true
+	visual.chop_swing = clampf(_mining_swing_time / MINING_SWING_SECONDS, 0.0, 1.0)
+	if _mining_swing_time >= MINING_SWING_SECONDS:
+		_mining_swing_time = -1.0
+		visual.chopping = false
+
+
 ## The HUD prompt for whatever `E` would currently do, or "" when there is
 ## nothing to do.
 func current_prompt_text() -> String:
 	var target: Node = interactor.current_target
 	if target != null:
 		return target.call("prompt_text", self) as String
+	if carried_stone > 0:
+		return "[E] Drop stone"
 	return "[E] Drop log" if is_carrying() else ""
 
 
@@ -168,9 +219,25 @@ func try_interact() -> void:
 		_drop_at_feet()
 
 
+## While `E` is held, a target that supports continuous strikes (a
+## `MineableRock`) keeps hitting at its own cooldown; tap-to-pick-up targets
+## do not define this method, so holding `E` over them is a no-op.
+func _try_interact_held(delta: float) -> void:
+	var target: Node = interactor.current_target
+	if target != null and target.has_method("interact_held"):
+		target.call("interact_held", self, delta)
+
+
 func _drop_at_feet() -> void:
 	var ground: Dictionary = CarryItem.ground_below(self, fall_reset_y)
 	if ground.is_empty():
+		return
+	if carried_stone > 0:
+		if drop_stone() <= 0:
+			return
+		var dropped_stone: Node3D = DROPPED_STONE_SCENE.instantiate() as Node3D
+		get_parent().add_child(dropped_stone)
+		dropped_stone.global_position = ground["position"]
 		return
 	if drop_log() <= 0:
 		return

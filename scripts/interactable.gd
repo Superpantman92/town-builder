@@ -9,7 +9,10 @@ extends RefCounted
 ##   prompt_text(actor) -> String
 ##   interact(actor) -> void
 ## A node may also override `interact_position() -> Vector3` when the point
-## to aim and measure range from differs from its own `global_position`.
+## to aim and measure range from differs from its own `global_position`, or
+## define `interact_held(actor, delta) -> void` to keep acting while the
+## player holds `E` (a `MineableRock` strikes on a cooldown; tap-only
+## interactables like ground logs simply omit it).
 
 const GROUP: String = "interactable"
 

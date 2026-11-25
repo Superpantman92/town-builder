@@ -3,8 +3,10 @@ extends RefCounted
 ## Session-only town resource totals.
 
 signal wood_changed(total: int)
+signal stone_changed(total: int)
 
 var wood: int = 0
+var stone: int = 0
 var gold: int = 0
 
 
@@ -28,4 +30,23 @@ func try_take_wood(amount: int) -> int:
 	if taken > 0:
 		wood -= taken
 		wood_changed.emit(wood)
+	return taken
+
+
+func add_stone(amount: int) -> void:
+	if amount <= 0:
+		return
+	stone += amount
+	stone_changed.emit(stone)
+
+
+## Removes up to `amount` stone, clamped to what is in stock. Returns how much
+## was actually taken.
+func try_take_stone(amount: int) -> int:
+	if amount <= 0:
+		return 0
+	var taken: int = clampi(amount, 0, stone)
+	if taken > 0:
+		stone -= taken
+		stone_changed.emit(stone)
 	return taken

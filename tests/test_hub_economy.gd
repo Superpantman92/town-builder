@@ -107,6 +107,23 @@ func test_lumberhouse_clamps_puts_and_reports_capacity_and_full_state_on_the_boa
 	assert_signal_emit_count(hub, "board_changed", 3)
 
 
+func test_stone_deposit_increments_stone_only_and_updates_the_board() -> void:
+	watch_signals(hub)
+	assert_eq(hub.deposit_stone_at_hub(-1), 0)
+	assert_eq(hub.deposit_stone_at_hub(4), 4)
+	assert_eq(hub.hub_stone, 4)
+	assert_eq(hub.hub_wood, 0)
+	assert_signal_emitted_with_parameters(hub, "hub_stone_changed", [4], 0)
+	assert_signal_emit_count(hub, "board_changed", 1)
+
+	hub.deposit_at_hub(5)
+	assert_eq(hub.hub_wood, 5)
+	assert_eq(hub.hub_stone, 4, "Wood deposits do not touch stone")
+	var snapshot: HubStockSnapshot = hub.board_snapshot()
+	assert_eq(snapshot.wood, 5)
+	assert_eq(snapshot.stone, 4)
+
+
 func test_loaded_carrier_waits_at_full_lumberhouse_and_keeps_any_overflow() -> void:
 	_register_starting_worker()
 	hub.deposit_at_hub(10)
