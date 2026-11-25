@@ -51,6 +51,11 @@ func stock_of(id: StringName) -> int:
 	return good.stock if good != null else 0
 
 
+func base_price_of(id: StringName) -> int:
+	var good: Good = _goods.get(id)
+	return good.base_price if good != null else 0
+
+
 func quote_mid(id: StringName) -> float:
 	var good: Good = _goods.get(id)
 	if good == null:
