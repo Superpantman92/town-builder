@@ -1175,7 +1175,7 @@ outline_size = 0
 modulate = Color(0.68, 0.71, 0.69, 1)
 
 [node name="DayPlaque" type="Node3D" parent="Console"]
-position = Vector3(0, 2.68, -0.24)
+position = Vector3(1.12, 2.68, -0.16)
 
 [node name="Frame" type="MeshInstance3D" parent="Console/DayPlaque"]
 scale = Vector3(1.32, 0.29, 0.17)

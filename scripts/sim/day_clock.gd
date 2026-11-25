@@ -4,7 +4,10 @@ extends Node
 
 signal day_changed(day: int)
 
-@export_range(0.01, 600.0, 0.01, "or_greater", "suffix:s") var day_length: float = 300.0
+@export_range(0.01, 600.0, 0.01, "or_greater", "suffix:s") var day_length: float = 300.0:
+	set(seconds):
+		if seconds > 0.0 and is_finite(seconds):
+			day_length = seconds
 
 var current_day: int = 1
 var day_time: float:
