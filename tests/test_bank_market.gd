@@ -34,6 +34,18 @@ func test_sales_use_pre_trade_quotes_and_lower_prices() -> void:
 	assert_eq(market.stock_of(BankMarket.SLABS), 20)
 
 
+func test_ten_planks_at_reference_stock_lower_market_value_with_sell_quote_at_floor() -> void:
+	var good: StringName = BankMarket.PLANKS
+	var starting_mid: float = market.quote_mid(good)
+	var starting_buy: int = market.quote_buy(good)
+	for unit: int in range(10):
+		assert_eq(market.sell(good), 1)
+	assert_eq(market.stock_of(good), 30)
+	assert_lt(market.quote_mid(good), starting_mid)
+	assert_lt(market.quote_buy(good), starting_buy)
+	assert_eq(market.quote_sell(good), 1)
+
+
 func test_buys_raise_prices_and_the_spread_stays_positive() -> void:
 	var good: StringName = BankMarket.INGOTS
 	for expected_stock: int in range(19, 0, -1):

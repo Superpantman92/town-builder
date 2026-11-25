@@ -1,0 +1,258 @@
+[gd_scene load_steps=13 format=3]
+
+[ext_resource type="Script" path="res://scripts/caravan_board.gd" id="1_board"]
+[ext_resource type="Script" path="res://scripts/caravan_control.gd" id="2_control"]
+
+[sub_resource type="StandardMaterial3D" id="Timber"]
+albedo_color = Color(0.28, 0.145, 0.085, 1)
+roughness = 0.86
+
+[sub_resource type="StandardMaterial3D" id="Boards"]
+albedo_color = Color(0.64, 0.37, 0.18, 1)
+roughness = 0.86
+
+[sub_resource type="StandardMaterial3D" id="Slate"]
+albedo_color = Color(0.12, 0.24, 0.21, 1)
+roughness = 0.91
+
+[sub_resource type="StandardMaterial3D" id="Brass"]
+albedo_color = Color(0.91, 0.64, 0.26, 1)
+roughness = 0.8
+
+[sub_resource type="StandardMaterial3D" id="Iron"]
+albedo_color = Color(0.22, 0.23, 0.215, 1)
+roughness = 0.86
+
+[sub_resource type="BoxMesh" id="Cube"]
+
+[sub_resource type="CylinderMesh" id="Pivot"]
+material = SubResource("Iron")
+top_radius = 0.065
+bottom_radius = 0.065
+height = 0.14
+radial_segments = 10
+rings = 0
+
+[sub_resource type="BoxShape3D" id="LoadShape"]
+size = Vector3(0.76, 0.24, 0.14)
+
+[sub_resource type="BoxShape3D" id="ClearShape"]
+size = Vector3(0.84, 0.24, 0.14)
+
+[sub_resource type="BoxShape3D" id="LeverShape"]
+size = Vector3(0.98, 0.27, 0.35)
+
+[node name="CaravanBoard" type="Node3D"]
+script = ExtResource("1_board")
+
+[node name="LeftPost" type="MeshInstance3D" parent="."]
+position = Vector3(-0.98, 1.13, -0.1)
+scale = Vector3(0.18, 2.26, 0.2)
+mesh = SubResource("Cube")
+material_override = SubResource("Timber")
+
+[node name="RightPost" type="MeshInstance3D" parent="."]
+position = Vector3(0.98, 1.13, -0.1)
+scale = Vector3(0.18, 2.26, 0.2)
+mesh = SubResource("Cube")
+material_override = SubResource("Timber")
+
+[node name="Frame" type="MeshInstance3D" parent="."]
+position = Vector3(0, 1.48, 0)
+scale = Vector3(2.24, 1.65, 0.18)
+mesh = SubResource("Cube")
+material_override = SubResource("Boards")
+
+[node name="Panel" type="MeshInstance3D" parent="."]
+position = Vector3(0, 1.48, 0.091)
+scale = Vector3(2.04, 1.46, 0.04)
+mesh = SubResource("Cube")
+material_override = SubResource("Slate")
+
+[node name="Title" type="Label3D" parent="."]
+position = Vector3(0, 2.115, 0.12)
+text = "LUMBRIA CARAVAN"
+font_size = 40
+pixel_size = 0.0037
+outline_size = 0
+modulate = Color(1, 0.84, 0.52, 1)
+
+[node name="QuoteHeader" type="Label3D" parent="."]
+position = Vector3(0.42, 1.92, 0.12)
+text = "HUB STOCK  ·  BANK SELL"
+font_size = 26
+pixel_size = 0.0031
+outline_size = 0
+modulate = Color(0.84, 0.82, 0.67, 1)
+
+[node name="PlankButton" type="StaticBody3D" parent="."]
+position = Vector3(-0.56, 1.76, 0.18)
+collision_layer = 2
+collision_mask = 0
+script = ExtResource("2_control")
+good = &"planks"
+
+[node name="Collision" type="CollisionShape3D" parent="PlankButton"]
+shape = SubResource("LoadShape")
+
+[node name="Cap" type="MeshInstance3D" parent="PlankButton"]
+scale = Vector3(0.76, 0.22, 0.12)
+mesh = SubResource("Cube")
+material_override = SubResource("Brass")
+
+[node name="Label" type="Label3D" parent="PlankButton"]
+position = Vector3(0, 0, 0.062)
+text = "+ Plank"
+font_size = 32
+pixel_size = 0.0035
+outline_size = 0
+modulate = Color(0.18, 0.12, 0.08, 1)
+
+[node name="PlankQuote" type="Label3D" parent="."]
+position = Vector3(0.42, 1.76, 0.13)
+font_size = 35
+pixel_size = 0.0035
+outline_size = 0
+
+[node name="SlabButton" type="StaticBody3D" parent="."]
+position = Vector3(-0.56, 1.49, 0.18)
+collision_layer = 2
+collision_mask = 0
+script = ExtResource("2_control")
+good = &"slabs"
+
+[node name="Collision" type="CollisionShape3D" parent="SlabButton"]
+shape = SubResource("LoadShape")
+
+[node name="Cap" type="MeshInstance3D" parent="SlabButton"]
+scale = Vector3(0.76, 0.22, 0.12)
+mesh = SubResource("Cube")
+material_override = SubResource("Brass")
+
+[node name="Label" type="Label3D" parent="SlabButton"]
+position = Vector3(0, 0, 0.062)
+text = "+ Slab"
+font_size = 32
+pixel_size = 0.0035
+outline_size = 0
+modulate = Color(0.18, 0.12, 0.08, 1)
+
+[node name="SlabQuote" type="Label3D" parent="."]
+position = Vector3(0.42, 1.49, 0.13)
+font_size = 35
+pixel_size = 0.0035
+outline_size = 0
+
+[node name="IngotButton" type="StaticBody3D" parent="."]
+position = Vector3(-0.56, 1.22, 0.18)
+collision_layer = 2
+collision_mask = 0
+script = ExtResource("2_control")
+good = &"ingots"
+
+[node name="Collision" type="CollisionShape3D" parent="IngotButton"]
+shape = SubResource("LoadShape")
+
+[node name="Cap" type="MeshInstance3D" parent="IngotButton"]
+scale = Vector3(0.76, 0.22, 0.12)
+mesh = SubResource("Cube")
+material_override = SubResource("Brass")
+
+[node name="Label" type="Label3D" parent="IngotButton"]
+position = Vector3(0, 0, 0.062)
+text = "+ Ingot"
+font_size = 32
+pixel_size = 0.0035
+outline_size = 0
+modulate = Color(0.18, 0.12, 0.08, 1)
+
+[node name="IngotQuote" type="Label3D" parent="."]
+position = Vector3(0.42, 1.22, 0.13)
+font_size = 35
+pixel_size = 0.0035
+outline_size = 0
+
+[node name="ClearButton" type="StaticBody3D" parent="."]
+position = Vector3(-0.52, 0.91, 0.18)
+collision_layer = 2
+collision_mask = 0
+script = ExtResource("2_control")
+role = 1
+
+[node name="Collision" type="CollisionShape3D" parent="ClearButton"]
+shape = SubResource("ClearShape")
+
+[node name="Cap" type="MeshInstance3D" parent="ClearButton"]
+scale = Vector3(0.84, 0.22, 0.12)
+mesh = SubResource("Cube")
+material_override = SubResource("Boards")
+
+[node name="Label" type="Label3D" parent="ClearButton"]
+position = Vector3(0, 0, 0.062)
+text = "Clear load"
+font_size = 32
+pixel_size = 0.0034
+outline_size = 0
+
+[node name="SendLever" type="StaticBody3D" parent="."]
+position = Vector3(0.46, 0.91, 0.21)
+collision_layer = 2
+collision_mask = 0
+script = ExtResource("2_control")
+role = 2
+
+[node name="Collision" type="CollisionShape3D" parent="SendLever"]
+position = Vector3(0, 0.015, 0.035)
+shape = SubResource("LeverShape")
+
+[node name="Faceplate" type="MeshInstance3D" parent="SendLever"]
+scale = Vector3(0.98, 0.23, 0.13)
+mesh = SubResource("Cube")
+material_override = SubResource("Timber")
+
+[node name="Label" type="Label3D" parent="SendLever"]
+position = Vector3(-0.14, 0, 0.067)
+text = "Send caravan"
+font_size = 30
+pixel_size = 0.0033
+outline_size = 0
+
+[node name="Pivot" type="MeshInstance3D" parent="SendLever"]
+position = Vector3(0.365, -0.066, 0.09)
+rotation = Vector3(0, 0, 1.570796)
+mesh = SubResource("Pivot")
+
+[node name="Handle" type="Node3D" parent="SendLever"]
+position = Vector3(0.365, -0.066, 0.107)
+rotation = Vector3(0.35, 0, 0)
+
+[node name="Shaft" type="MeshInstance3D" parent="SendLever/Handle"]
+position = Vector3(0, 0.093, 0)
+scale = Vector3(0.044, 0.186, 0.048)
+mesh = SubResource("Cube")
+material_override = SubResource("Iron")
+
+[node name="Grip" type="MeshInstance3D" parent="SendLever/Handle"]
+position = Vector3(0, 0.185, 0)
+scale = Vector3(0.13, 0.073, 0.087)
+mesh = SubResource("Cube")
+material_override = SubResource("Brass")
+
+[node name="Readout" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.482, 0.02)
+scale = Vector3(1.93, 0.33, 0.16)
+mesh = SubResource("Cube")
+material_override = SubResource("Timber")
+
+[node name="Load" type="Label3D" parent="."]
+position = Vector3(0, 0.557, 0.11)
+font_size = 37
+pixel_size = 0.0035
+outline_size = 0
+
+[node name="Status" type="Label3D" parent="."]
+position = Vector3(0, 0.408, 0.11)
+font_size = 32
+pixel_size = 0.0034
+outline_size = 0
+modulate = Color(1, 0.84, 0.52, 1)

@@ -633,6 +633,32 @@ func test_ingot_deposit_changes_only_iron_and_unlocks_its_snapshot() -> void:
 	assert_signal_emit_count(hub, "board_changed", 2)
 
 
+func test_caravan_loading_spends_whole_amounts_from_only_the_requested_hub_stock() -> void:
+	var hub: HubEconomy = HubEconomy.new()
+	hub.deposit_planks_at_hub(4)
+	hub.deposit_slabs_at_hub(3)
+	hub.deposit_iron_at_hub(2)
+	hub.add_pile_wood(5)
+	watch_signals(hub)
+
+	assert_false(hub.try_load_caravan(&"logs", 1))
+	assert_false(hub.try_load_caravan(BankMarket.PLANKS, 0))
+	assert_false(hub.try_load_caravan(BankMarket.SLABS, 4))
+	assert_eq(hub.hub_slabs, 3)
+	assert_signal_not_emitted(hub, "board_changed")
+
+	assert_true(hub.try_load_caravan(BankMarket.PLANKS, 3))
+	assert_eq(hub.hub_planks, 1)
+	assert_eq(hub.hub_slabs, 3)
+	assert_eq(hub.hub_iron, 2)
+	assert_true(hub.try_load_caravan(BankMarket.SLABS, 3))
+	assert_true(hub.try_load_caravan(BankMarket.INGOTS, 2))
+	assert_eq(hub.hub_slabs, 0)
+	assert_eq(hub.hub_iron, 0)
+	assert_eq(hub.pile_wood, 5)
+	assert_signal_emit_count(hub, "board_changed", 3)
+
+
 func test_issuing_tools_advances_worker_chop_and_mine_at_125_percent() -> void:
 	var sim: HubEconomy = HubEconomy.new()
 	sim.set_yard(func(_point: Vector3) -> bool: return true, Vector3.ZERO, Vector3.ZERO)

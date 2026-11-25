@@ -11,6 +11,7 @@ enum Leg { IDLE, OUTBOUND, RETURNING }
 const DEFAULT_CARGO_CAP: int = 10
 const DEFAULT_LEG_SECONDS: float = 20.0
 const CART_AWAY: String = "The cart is already out"
+const BANK_CLOSED: String = "Bank closed"
 
 var cargo_cap: int
 var leg_seconds: float
@@ -75,7 +76,7 @@ func dispatch_problem(bank_open: bool) -> String:
 	if leg != Leg.IDLE:
 		return CART_AWAY
 	if not bank_open:
-		return "Bank closed"
+		return BANK_CLOSED
 	if pending_units == 0:
 		return "The cart load is empty"
 	if _hub.trade_stock(pending_good) < pending_units:

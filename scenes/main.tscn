@@ -1,4 +1,4 @@
-[gd_scene load_steps=33 format=3 uid="uid://bgfcph1ylperr"]
+[gd_scene load_steps=37 format=3 uid="uid://bgfcph1ylperr"]
 
 [ext_resource type="Script" uid="uid://dvtngapa6e6kj" path="res://scripts/main.gd" id="1_o5qli"]
 [ext_resource type="PackedScene" path="res://scenes/player.tscn" id="2_player"]
@@ -14,6 +14,9 @@
 [ext_resource type="PackedScene" path="res://scenes/props/training_dummy.tscn" id="13_training_dummy"]
 [ext_resource type="Script" path="res://scripts/sim/day_clock.gd" id="14_day_clock"]
 [ext_resource type="PackedScene" path="res://scenes/props/bank_of_lumbria.tscn" id="15_bank"]
+[ext_resource type="PackedScene" path="res://scenes/props/caravan_board.tscn" id="16_caravan_board"]
+[ext_resource type="PackedScene" path="res://scenes/props/caravan_cart.tscn" id="17_caravan_cart"]
+[ext_resource type="Script" path="res://scripts/caravan_route.gd" id="18_caravan_route"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_0wfyh"]
 sky_top_color = Color(0.31, 0.52, 0.82, 1)
@@ -97,6 +100,13 @@ roughness = 0.84
 albedo_color = Color(0.72, 0.26, 0.15, 1)
 roughness = 0.91
 
+[sub_resource type="Curve3D" id="CaravanWaypoints"]
+_data = {
+"points": PackedVector3Array(0, 0, 0, 0, 0, 0.65, 1.25, 0, 13.6, 0, 0, -0.95, 0, 0, 2, 0, 0, 16.3, 0, 0, -2, 0, 0, 0, 0, 0, 54.4),
+"tilts": PackedFloat32Array(0, 0, 0)
+}
+point_count = 3
+
 [node name="Main" type="Node3D" unique_id=1983242645]
 script = ExtResource("1_o5qli")
 
@@ -141,6 +151,9 @@ rotation = Vector3(0, -0.48, 0)
 
 [node name="BuildBoard" parent="Town" instance=ExtResource("6_build_board")]
 position = Vector3(-4.7, 2.2, 1.0)
+
+[node name="CaravanBoard" parent="Town" instance=ExtResource("16_caravan_board")]
+position = Vector3(3.84, 2.2, 0.95)
 
 [node name="ArmyRally" type="Marker3D" parent="Town"]
 position = Vector3(5.15, 2.2, 11.2)
@@ -328,6 +341,41 @@ mesh = SubResource("PavingCube")
 material_override = SubResource("PlazaInlay")
 
 [node name="BankOfLumbria" parent="BankPlaza" instance=ExtResource("15_bank")]
+
+[node name="CaravanRoute" type="Path3D" parent="."]
+position = Vector3(0, 2.23, 0)
+curve = SubResource("CaravanWaypoints")
+script = ExtResource("18_caravan_route")
+
+[node name="CartPad" type="Marker3D" parent="CaravanRoute"]
+position = Vector3(1.25, 0, 13.6)
+
+[node name="Tile" type="MeshInstance3D" parent="CaravanRoute/CartPad"]
+position = Vector3(0, -0.022, 0)
+scale = Vector3(1.83, 0.018, 2.96)
+mesh = SubResource("PavingCube")
+material_override = SubResource("RoadVerge")
+
+[node name="Inlay" type="MeshInstance3D" parent="CaravanRoute/CartPad"]
+position = Vector3(0, -0.009, -1.26)
+scale = Vector3(1.48, 0.008, 0.31)
+mesh = SubResource("PavingCube")
+material_override = SubResource("ArmyGold")
+
+[node name="Label" type="Label3D" parent="CaravanRoute/CartPad"]
+position = Vector3(0, 0.005, -1.26)
+rotation = Vector3(-1.570796, 0, 0)
+text = "CART PAD"
+font_size = 43
+pixel_size = 0.005
+outline_size = 0
+modulate = Color(0.18, 0.12, 0.08, 1)
+
+[node name="WagonFollow" type="PathFollow3D" parent="CaravanRoute"]
+rotation_mode = 1
+loop = false
+
+[node name="CaravanCart" parent="CaravanRoute/WagonFollow" instance=ExtResource("17_caravan_cart")]
 
 [node name="ScatteredProps" parent="." node_paths=PackedStringArray("plaza_surface") instance=ExtResource("9_scatter")]
 position = Vector3(0, 2.2, 0)

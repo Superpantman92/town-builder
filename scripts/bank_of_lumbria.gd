@@ -2,6 +2,8 @@ class_name BankOfLumbria
 extends Node3D
 ## Neutral landmark at Main/BankPlaza. Its road and placement belong to the map.
 
+signal prices_changed()
+
 const MAP_CENTRE: Vector3 = Vector3(0.0, 2.2, 60.0)
 const OPENING_DAY: int = 2
 const GOOD_NAMES: Dictionary[StringName, String] = {
@@ -56,12 +58,12 @@ func show_day(day: int) -> void:
 	_door_control.set_deferred("collision_layer", 0 if _open else CarryItem.LAYER)
 	_status.text = "OPEN" if _open else "CLOSED · OPENS DAY %d" % OPENING_DAY
 	_status.modulate = Color(0.66, 1.0, 0.76) if _open else Color(1.0, 0.76, 0.5)
-	_show_prices()
+	refresh_prices()
 
 
 func advance(delta: float) -> void:
 	if is_open() and market.advance(delta):
-		_show_prices()
+		refresh_prices()
 
 
 func sell_rejection(player: Player) -> String:
@@ -107,7 +109,7 @@ func sell(player: Player) -> int:
 			player.drop_slab()
 		Player.Carried.INGOT:
 			player.drop_ingot()
-	_show_prices()
+	refresh_prices()
 	_economy.add_gold(gold)
 	return gold
 
@@ -120,7 +122,7 @@ func buy(player: Player, good: StringName) -> void:
 	var price: int = market.quote_buy(good)
 	market.buy(good)
 	_pickup = _make_pickup(good)
-	_show_prices()
+	refresh_prices()
 	_economy.try_take_gold(price)
 	_pickup_point.add_child(_pickup)
 
@@ -134,12 +136,13 @@ func _make_pickup(good: StringName) -> Node3D:
 	return pickup
 
 
-func _show_prices() -> void:
+func refresh_prices() -> void:
 	if not is_open():
 		price_board_label.text = "Opens on day %d" % OPENING_DAY
-		return
-	var lines: PackedStringArray = ["Stock  ·  Sell / Buy"]
-	for good: StringName in GOOD_NAMES:
-		lines.append("%s  %d  ·  %d / %d" % [String(good).capitalize(),
-			market.stock_of(good), market.quote_sell(good), market.quote_buy(good)])
-	price_board_label.text = "\n".join(lines)
+	else:
+		var lines: PackedStringArray = ["Stock  ·  Sell / Buy"]
+		for good: StringName in GOOD_NAMES:
+			lines.append("%s  %d  ·  %d / %d" % [String(good).capitalize(),
+				market.stock_of(good), market.quote_sell(good), market.quote_buy(good)])
+		price_board_label.text = "\n".join(lines)
+	prices_changed.emit()

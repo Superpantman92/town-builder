@@ -62,21 +62,6 @@ func test_live_sales_pay_only_on_return_and_leave_taxes_untouched() -> void:
 	assert_eq(hub.hub_gold, 7 + earned)
 
 
-func test_ten_planks_at_reference_stock_lower_the_market_value() -> void:
-	hub.deposit_planks_at_hub(10)
-	var starting_mid: float = market.quote_mid(BankMarket.PLANKS)
-	var starting_buy: int = market.quote_buy(BankMarket.PLANKS)
-	for unit: int in range(10):
-		run.stage(BankMarket.PLANKS)
-	run.dispatch(true)
-	run.advance(40.0, true)
-	assert_eq(market.stock_of(BankMarket.PLANKS), 30)
-	assert_lt(market.quote_mid(BankMarket.PLANKS), starting_mid)
-	assert_lt(market.quote_buy(BankMarket.PLANKS), starting_buy)
-	assert_eq(hub.hub_gold, 10)
-	assert_eq(run.leg, CaravanRun.Leg.IDLE)
-
-
 func test_day_one_and_empty_load_rejections_do_not_spend() -> void:
 	hub.deposit_slabs_at_hub(2)
 	watch_signals(hub)
