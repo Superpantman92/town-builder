@@ -9,6 +9,7 @@ enum AttackPhase { MARCHING, AT_FLAG, RETURNING }
 
 var order: Order = Order.RALLY
 var attack_phase: AttackPhase = AttackPhase.MARCHING
+var raid_guard_point: Vector3 = Vector3.INF
 
 var _routes: ArmyYardRoutes
 var _soldiers: Dictionary[int, SoldierAgent] = {}
@@ -19,6 +20,7 @@ var _perimeter: Transform3D
 var _guard_radius: float
 var _flag: Vector3
 var _wait_remaining: float = 0.0
+var _raid_alert: bool = false
 var _attack_wait: float
 
 
@@ -98,6 +100,14 @@ func advance(delta: float) -> void:
 				issue(Order.RALLY)
 
 
+func set_raid_alert(active: bool) -> void:
+	if _raid_alert == active:
+		return
+	_raid_alert = active
+	if order == Order.DEFEND_PERIMETER:
+		_dispatch()
+
+
 func replan() -> void:
 	for slot: int in _soldiers:
 		if not _soldiers[slot].engaged:
@@ -135,6 +145,8 @@ func _target_for(slot: int) -> Vector3:
 			# Form up behind the hall, clear of the front work stations.
 			return _hall + Vector3(0.0, 0.0, -1.47) + _formation_offset(slot, 3.3, 1.76)
 		Order.DEFEND_PERIMETER:
+			if _raid_alert and raid_guard_point.is_finite():
+				return raid_guard_point + _perimeter.basis * _formation_offset(slot, 2.6, 2.6)
 			return _guard_post(slot)
 		Order.ATTACK:
 			if attack_phase != AttackPhase.RETURNING:

@@ -1,5 +1,5 @@
 extends Node3D
-## Drives the session clock and sets up the ground and mineable deposits.
+## Drives the session clock and the town’s road and raid encounters.
 
 const MINEABLE_ROCK: PackedScene = preload("res://scenes/props/mineable_rock.tscn")
 const IRON_DEPOSIT: PackedScene = preload("res://scenes/props/iron_deposit.tscn")
@@ -33,6 +33,10 @@ const IRON_DEPOSIT_POSITIONS: Array[Vector3] = [
 @onready var bank: BankOfLumbria = $BankPlaza/BankOfLumbria
 @onready var caravan_route: CaravanRoute = $CaravanRoute
 @onready var caravan_board: CaravanBoard = $Town/CaravanBoard
+@onready var raids: RaidController = $Raids
+@onready var _raid_beacon: RaidBeacon = $Raids/RaidBeacon
+@onready var _raid_horn: AudioStreamPlayer = $Raids/WarningHorn
+@onready var _forest: ScatteredProps = $ScatteredProps
 
 
 func _ready() -> void:
@@ -53,18 +57,30 @@ func _ready() -> void:
 		deposit.position = ore_position
 		add_child(deposit)
 	town.refresh_army_routes()
+	raids.bind(town, caravan_route, island, _forest)
+	var walls: PerimeterWalls = town.perimeter
+	_raid_beacon.global_transform = Transform3D(walls.global_basis,
+		walls.to_global(walls.gate_center + Vector3(PerimeterWalls.GATE_POST_OFFSET, 2.66, 0.0)))
+	raids.warning_started.connect(_raid_horn.play)
+	raids.changed.connect(_show_raid_status)
 
 
 func _physics_process(delta: float) -> void:
 	bank.advance(delta)
 	day_clock.advance(delta)
 	caravan_route.advance(delta)
+	raids.advance(delta, day_clock)
 
 
 func _show_leader_hp(hp: int, maximum: int) -> void:
 	_leader_hp.text = "HP %d / %d" % [hp, maximum]
 	if hp == 0:
 		_leader_hp.text += " · Knocked down"
+
+
+func _show_raid_status() -> void:
+	_raid_beacon.set_active(raids.warning_active or raids.remaining > 0)
+	town.hall.show_raid_status(raids.warning_active, raids.repelled, raids.remaining)
 
 
 func _spawn_debug_bandits(day: int) -> void:

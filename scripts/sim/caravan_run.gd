@@ -23,8 +23,9 @@ var route_progress: float:
 		var progress: float = _elapsed / leg_seconds
 		return 1.0 - progress if leg == Leg.RETURNING else progress
 
-## Reserved for a later escort and raid system.
-var caravan_vulnerable: bool = false
+var was_raided: bool = false
+var caravan_vulnerable: bool:
+	get: return leg != Leg.IDLE and not was_raided
 
 var _hub: HubEconomy
 var _market: BankMarket
@@ -99,8 +100,24 @@ func dispatch(bank_open: bool) -> String:
 		pending_units = _cargo_units
 		leg = Leg.IDLE
 		return "Short hub stock"
+	was_raided = false
 	changed.emit()
 	return ""
+
+
+## The outbound cart reverses at its current position. A returning cart
+## continues home after losing any unsold goods or sale proceeds.
+func lose_cargo_to_raid() -> void:
+	if not caravan_vulnerable:
+		return
+	was_raided = true
+	_cargo_good = &""
+	_cargo_units = 0
+	_return_gold = 0
+	if leg == Leg.OUTBOUND:
+		_elapsed = leg_seconds - _elapsed
+		leg = Leg.RETURNING
+	changed.emit()
 
 
 func advance(delta: float, bank_open: bool) -> void:

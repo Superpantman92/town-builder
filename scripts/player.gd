@@ -66,7 +66,7 @@ signal swing()
 signal sword_hit(target: PhysicsBody3D)
 
 ## What the leader has in their hands. Only one kind is carried at a time.
-enum Carried { NONE, LOG, STONE, PLANK, SLAB, IRON_ORE, INGOT, TOOL, WEAPON }
+enum Carried { NONE, LOG, STONE, PLANK, SLAB, IRON_ORE, INGOT, TOOL, WEAPON, GOLD_POUCH }
 
 var spawn_position: Vector3
 var respawn_position: Vector3
@@ -375,6 +375,14 @@ func drop_weapon() -> WeaponType.Kind:
 	return kind
 
 
+func pick_up_gold_pouch() -> void:
+	_pick_up(Carried.GOLD_POUCH)
+
+
+func drop_gold_pouch() -> int:
+	return _drop(Carried.GOLD_POUCH)
+
+
 func _pick_up(kind: Carried) -> void:
 	if not can_carry_more() or (is_carrying() and carried != kind):
 		return
@@ -403,6 +411,7 @@ func _show_carried() -> void:
 	visual.carrying_plank = carried == Carried.PLANK
 	visual.carrying_tool = carried == Carried.TOOL
 	visual.carrying_weapon = carried == Carried.WEAPON
+	visual.carrying_gold_pouch = carried == Carried.GOLD_POUCH
 	match carried:
 		Carried.IRON_ORE:
 			visual.iron_cargo = CharacterVisual.IronCargo.ORE
@@ -456,6 +465,8 @@ func current_prompt_text() -> String:
 		return "[Click / E] Drop tool"
 	if carried == Carried.WEAPON:
 		return "[Click / E] Drop %s crate" % WeaponType.label(weapon_kind)
+	if carried == Carried.GOLD_POUCH:
+		return "[Click / E] Drop gold pouch"
 	return "[Click / E] Drop log" if is_carrying() else ""
 
 
@@ -540,6 +551,8 @@ func _drop_at_feet() -> void:
 			pickup_scene = INGOT_SCENE
 		Carried.TOOL:
 			pickup_scene = TOOL_SCENE
+		Carried.GOLD_POUCH:
+			pickup_scene = load(GoldPouch.SCENE_PATH) as PackedScene
 	if pickup_scene != null and _drop(carried) > 0:
 		var pickup: Node3D = pickup_scene.instantiate() as Node3D
 		get_parent().add_child(pickup)

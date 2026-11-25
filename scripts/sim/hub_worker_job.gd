@@ -9,6 +9,8 @@ extends RefCounted
 enum Zone { INSIDE, OUTSIDE }
 enum Role { CHOPPER, CARRIER }
 
+const KNOCKDOWN_SECONDS: float = 20.0
+
 var zone: Zone
 var role: Role
 var trade: WorkerAgent.Trade = WorkerAgent.Trade.LUMBER
@@ -48,6 +50,8 @@ func claim_nearest_tree(sim: TownSim, worker: WorkerAgent) -> TreeRecord:
 
 
 func advance(sim: HubEconomy, worker: WorkerAgent, delta: float) -> void:
+	if zone == Zone.OUTSIDE and _advance_raid_response(sim, worker, delta):
+		return
 	if worker == sim.sawyer and _can_leave_for_station(sim, worker):
 		_advance_sawing(sim, worker, delta)
 		return
@@ -124,6 +128,37 @@ func advance(sim: HubEconomy, worker: WorkerAgent, delta: float) -> void:
 					_deposit(sim, worker)
 				return
 	worker.advance(sim, delta)
+
+
+func _advance_raid_response(sim: HubEconomy, worker: WorkerAgent, delta: float) -> bool:
+	match worker.task:
+		WorkerAgent.Task.KNOCKED_DOWN:
+			_site = null
+			worker.task_time += delta
+			if worker.task_time + 0.0000001 >= KNOCKDOWN_SECONDS:
+				_return_to_hall(sim, worker)
+			return true
+		WorkerAgent.Task.RETURN_TO_HALL:
+			if worker._follow_route():
+				worker.health.restore_full()
+				worker._set_task(WorkerAgent.Task.SHELTER if sim.recall_outside_workers else WorkerAgent.Task.IDLE)
+			return true
+		WorkerAgent.Task.SHELTER:
+			if sim.recall_outside_workers:
+				return true
+			worker._set_task(WorkerAgent.Task.IDLE)
+	if sim.recall_outside_workers:
+		_return_to_hall(sim, worker)
+		return true
+	return false
+
+
+func _return_to_hall(sim: HubEconomy, worker: WorkerAgent) -> void:
+	_site = null
+	worker._release_tree()
+	worker.saw_active = false
+	worker._start_route(sim, sim.hub_position, WorkerAgent.WAYPOINT_REACH)
+	worker._set_task(WorkerAgent.Task.RETURN_TO_HALL)
 
 
 func building_site() -> ConstructionSiteRecord:

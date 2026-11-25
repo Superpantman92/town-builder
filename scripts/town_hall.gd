@@ -11,6 +11,7 @@ extends Node3D
 @onready var _lever: AutopilotLever = $Console/AutopilotLever
 @onready var _board: StockBoard = $Console/StockBoard
 @onready var _day_label: Label3D = $Console/DayPlaque/Label
+@onready var _raid_label: Label3D = $Console/DayPlaque/RaidStatus
 @onready var _tax_pot: TaxPot = $Console/TaxPot
 @onready var _tools_button: ToolsIssueButton = $Console/ToolsIssueButton
 @onready var _withdraw_plank: HubWithdrawButton = $Console/WithdrawPlank
@@ -36,6 +37,18 @@ func bind(economy: HubEconomy, spawn_worker: Callable) -> void:
 
 func show_day(day: int) -> void:
 	_day_label.text = "Day %d" % day
+
+
+func show_raid_status(warning: bool, repelled: bool, remaining: int) -> void:
+	if warning:
+		_raid_label.text = "Raid incoming!"
+	elif remaining > 0:
+		_raid_label.text = "Raid underway · Bandits left %d" % remaining
+	elif repelled:
+		_raid_label.text = "Raid repelled"
+	else:
+		_raid_label.text = ""
+	_day_label.position.x = 0.0 if _raid_label.text.is_empty() else -1.25
 
 
 func delivery_position() -> Vector3:

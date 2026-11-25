@@ -62,7 +62,10 @@ func _on_run_changed() -> void:
 
 
 func _on_returned(gold: int, unsold: int) -> void:
-	_feedback = "Returned %d unsold" % unsold if unsold > 0 else "Delivered %d gold" % gold
+	if run.was_raided:
+		_feedback = "Returned empty · raided"
+	else:
+		_feedback = "Returned %d unsold" % unsold if unsold > 0 else "Delivered %d gold" % gold
 
 
 func _on_prices_changed() -> void:
@@ -85,7 +88,7 @@ func _refresh() -> void:
 	elif run.leg == CaravanRun.Leg.OUTBOUND:
 		status.text = "On the road to Lumbria"
 	elif run.leg == CaravanRun.Leg.RETURNING:
-		status.text = "Returning to town"
+		status.text = "Raided · returning empty" if run.was_raided else "Returning to town"
 	elif not _bank.is_open():
 		status.text = dispatch_problem()
 	else:

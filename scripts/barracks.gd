@@ -132,6 +132,8 @@ func _setup_orders() -> void:
 		flag = _town.attack_flag.global_position
 	orders = ArmyOrders.new(_town.army_routes, roster.capacity, rally, hall_position, perimeter_pose,
 		guard_radius, flag, attack_wait_seconds)
+	if _town.perimeter != null:
+		orders.raid_guard_point = _town.perimeter.gate_point(5.0)
 	orders.changed.connect(_refresh_order)
 	_town.building_finished.connect(_on_layout_changed)
 	_town.construction_started.connect(_on_layout_changed)

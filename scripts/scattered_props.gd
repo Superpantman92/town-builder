@@ -22,6 +22,7 @@ const ROCK_CENTER_HEIGHT: float = 0.42
 @export var plaza_surface: MeshInstance3D
 @export var rock_mesh: Mesh
 
+var walk_obstacles: Array[Rect2] = []
 var _plaza_rect: Rect2
 
 
@@ -118,6 +119,10 @@ func _add_shape(body: StaticBody3D, shape: Shape3D, center: Vector3) -> void:
 	var owner_id: int = body.create_shape_owner(body)
 	body.shape_owner_add_shape(owner_id, shape)
 	body.shape_owner_set_transform(owner_id, Transform3D(Basis.IDENTITY, center))
+	var radius: float = (shape as CylinderShape3D).radius if shape is CylinderShape3D else (shape as SphereShape3D).radius
+	var point: Vector3 = to_global(center)
+	var half_size: Vector2 = Vector2.ONE * radius
+	walk_obstacles.append(Rect2(Vector2(point.x, point.z) - half_size, half_size * 2.0))
 
 
 func _add_batch(
