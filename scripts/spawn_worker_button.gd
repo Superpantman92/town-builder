@@ -26,7 +26,7 @@ func can_interact(_actor: Node) -> bool:
 
 
 func prompt_text(_actor: Node) -> String:
-	return "[E] Spawn worker (%d wood)" % HubEconomy.SPAWN_WORKER_WOOD_COST
+	return "[Click / E] Spawn worker (%d wood)" % HubEconomy.SPAWN_WORKER_WOOD_COST
 
 
 func interact(_actor: Node) -> void:

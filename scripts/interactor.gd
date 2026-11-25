@@ -1,20 +1,24 @@
 class_name Interactor
 extends RefCounted
-## Finds the one `Interactable` the player's `E` acts on.
+## Finds the `Interactable`s the player's `E` and left-click act on.
 ##
-## Prefers a ray through the camera's view centre (no crosshair is drawn); falls
-## back to the nearest valid candidate within `range` when the ray misses or
-## hits nothing interactable. `current_target` is exposed read-only so the
-## HUD prompt and tests do not need a GPU eyeball test.
+## Prefers a ray through the camera's view centre (no crosshair is drawn); `E`
+## falls back to the nearest valid candidate within `range` when the ray
+## misses or hits nothing interactable, exposed as `current_target`. Left-click
+## is "what I am aiming at" only, so it reads `ray_target` instead, which is
+## `null` whenever the ray itself misses even if the proximity fallback would
+## have found something.
 
 var range: float = 2.5
 var ray_length: float = 20.0
 
 var current_target: Node = null
+var ray_target: Node = null
 
 
 func update_target(actor: Node3D, camera: Camera3D) -> void:
-	current_target = _ray_target(actor, camera)
+	ray_target = _ray_target(actor, camera)
+	current_target = ray_target
 	if current_target == null:
 		current_target = _nearest_target(actor)
 

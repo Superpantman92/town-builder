@@ -14,6 +14,8 @@ enum Locomotion { IDLE, WALK, RUN }
 enum HatStyle { NONE, STRAW, CROWN }
 
 const LANDING_SECONDS: float = 0.15
+## How long the sword-attack stub arcs the right arm out and back.
+const SWORD_SWING_SECONDS: float = 0.22
 
 @export_group("Look")
 @export var skin_color: Color = Color(0.93, 0.74, 0.58)
@@ -57,6 +59,10 @@ var carrying_stone: bool = false
 var is_sword_drawn: bool:
 	get: return sword.is_sword_drawn
 
+## True for the brief duration of a sword-attack stub. No damage or hit detection.
+var is_sword_swinging: bool:
+	get: return _sword_swing_time >= 0.0
+
 signal sword_drawn_changed(is_drawn: bool)
 
 var locomotion: Locomotion = Locomotion.IDLE
@@ -66,6 +72,8 @@ var _amplitude: float = 0.0
 var _idle_time: float = 0.0
 var _was_airborne: bool = false
 var _landing_time: float = 0.0
+## Negative while idle; counts up through `SWORD_SWING_SECONDS` after a swing.
+var _sword_swing_time: float = -1.0
 
 @onready var rig: Node3D = $Rig
 @onready var leg_left: Node3D = $Rig/LegLeft
@@ -99,6 +107,12 @@ func try_sheathe_sword() -> bool:
 ## Snaps straight to sheathed, skipping any in-progress draw or sheathe.
 func force_sheathe_sword() -> void:
 	sword.force_sheathe()
+
+
+## Starts the sword-attack stub: a short right-arm arc, no damage or hit
+## detection. Only meaningful while `is_sword_drawn` is true.
+func play_sword_swing() -> void:
+	_sword_swing_time = 0.0
 
 
 func apply_look() -> void:
@@ -136,6 +150,12 @@ func is_moving() -> bool:
 ## Advances the limb cycle. Call once per physics frame.
 func update_motion(horizontal_speed: float, delta: float, airborne: bool = false) -> void:
 	sword.update(delta)
+	var sword_swing_progress: float = -1.0
+	if _sword_swing_time >= 0.0:
+		_sword_swing_time += delta
+		sword_swing_progress = clampf(_sword_swing_time / SWORD_SWING_SECONDS, 0.0, 1.0)
+		if _sword_swing_time >= SWORD_SWING_SECONDS:
+			_sword_swing_time = -1.0
 	locomotion = locomotion_for_speed(horizontal_speed)
 	var running: bool = locomotion == Locomotion.RUN
 	var blend: float = clampf(delta * blend_speed, 0.0, 1.0)
@@ -178,6 +198,8 @@ func update_motion(horizontal_speed: float, delta: float, airborne: bool = false
 	var sword_busy: bool = show_sword and sword.state != Sword.State.SHEATHED
 	if chopping:
 		arm_right.rotation.x = lerpf(-2.4, -0.7, chop_swing)
+	elif sword_swing_progress >= 0.0:
+		arm_right.rotation.x = lerpf(sword_ready_pose, sword_ready_pose - 1.6, sin(sword_swing_progress * PI))
 	elif sword_busy:
 		arm_right.rotation.x = lerp_angle(arm_right.rotation.x, sword_ready_pose, blend)
 	else:

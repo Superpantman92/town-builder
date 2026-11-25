@@ -30,7 +30,7 @@ func can_interact(_actor: Node) -> bool:
 
 
 func prompt_text(_actor: Node) -> String:
-	return "[E] Collect taxes" if _economy != null and _economy.tax_pot > 0 else "Tax pot is empty"
+	return "[Click / E] Collect taxes" if _economy != null and _economy.tax_pot > 0 else "Tax pot is empty"
 
 
 func interact(_actor: Node) -> void:

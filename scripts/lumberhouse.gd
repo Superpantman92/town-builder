@@ -55,8 +55,8 @@ func can_interact(actor: Node) -> bool:
 
 func prompt_text(actor: Node) -> String:
 	if actor is Player and (actor as Player).is_carrying():
-		return "Lumberhouse full" if _economy != null and _economy.pile_full else "[E] Deliver log"
-	return "[E] Take log"
+		return "Lumberhouse full" if _economy != null and _economy.pile_full else "[Click / E] Deliver log"
+	return "[Click / E] Take log"
 
 
 func interact(actor: Node) -> void:

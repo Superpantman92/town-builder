@@ -26,7 +26,7 @@ func can_interact(actor: Node) -> bool:
 
 
 func prompt_text(_actor: Node) -> String:
-	return "[E] Pick up log"
+	return "[Click / E] Pick up log"
 
 
 func interact(actor: Node) -> void:

@@ -32,7 +32,7 @@ func can_interact(_actor: Node) -> bool:
 
 
 func prompt_text(_actor: Node) -> String:
-	return "[E] Read stock board"
+	return "[Click / E] Read stock board"
 
 
 func interact(_actor: Node) -> void:

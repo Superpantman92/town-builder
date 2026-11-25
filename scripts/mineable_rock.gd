@@ -1,8 +1,11 @@
 class_name MineableRock
 extends StaticBody3D
-## A rock the leader can strike for stone. Press or hold `E` to strike it
-## with the chopping pose; after `strikes_to_crack` strikes it pops a stone
-## chunk. After `chunk_yield` chunks the rock depletes and respawns following
+## A rock the leader can strike for stone. Left-click (when the camera-centre
+## ray is on the rock) or press/hold `E` to strike it with the chopping pose;
+## after `strikes_to_crack` strikes it pops a stone chunk. Both input paths
+## land through `Player.play_mining_strike()`, which also starts the shared
+## click-swing cooldown, so a click and a held `E` cannot out-pace each other.
+## After `chunk_yield` chunks the rock depletes and respawns following
 ## `respawn_seconds`, the same idea as `HarvestableTree` regrowth. Workers
 ## never mine; only the player interacts with this scene.
 
@@ -51,7 +54,7 @@ func can_interact(_actor: Node) -> bool:
 
 
 func prompt_text(_actor: Node) -> String:
-	return "[E] Mine rock"
+	return "[Click / E] Mine rock"
 
 
 ## A tap always lands a strike immediately.
