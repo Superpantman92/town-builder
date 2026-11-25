@@ -1,9 +1,10 @@
-[gd_scene load_steps=37 format=3]
+[gd_scene load_steps=45 format=3]
 
 [ext_resource type="Script" path="res://scripts/character_visual.gd" id="1_visual"]
 [ext_resource type="Script" path="res://scripts/sword.gd" id="2_sword"]
 [ext_resource type="AudioStream" path="res://assets/audio/sword_draw.wav" id="3_sword_draw"]
 [ext_resource type="AudioStream" path="res://assets/audio/sword_sheathe.wav" id="4_sword_sheathe"]
+[ext_resource type="AudioStream" path="res://assets/audio/whoosh.wav" id="5_whoosh"]
 
 [sub_resource type="StandardMaterial3D" id="Mat_skin"]
 resource_local_to_scene = true
@@ -132,14 +133,43 @@ height = 0.46
 radial_segments = 7
 rings = 3
 
+[sub_resource type="StandardMaterial3D" id="Mat_sword_edge"]
+albedo_color = Color(0.84, 0.92, 0.98, 1)
+metallic = 0.25
+roughness = 0.31
+
+[sub_resource type="StandardMaterial3D" id="Mat_sword_brass"]
+albedo_color = Color(0.88, 0.57, 0.22, 1)
+metallic = 0.25
+roughness = 0.55
+
+[sub_resource type="StandardMaterial3D" id="Mat_scabbard"]
+albedo_color = Color(0.19, 0.085, 0.045, 1)
+roughness = 0.9
+
+[sub_resource type="StandardMaterial3D" id="Mat_trail"]
+transparency = 1
+cull_mode = 2
+shading_mode = 0
+vertex_color_use_as_albedo = true
+
 [sub_resource type="BoxMesh" id="Mesh_sword_grip"]
-size = Vector3(0.05, 0.05, 0.22)
+size = Vector3(0.09, 0.09, 0.26)
 
 [sub_resource type="BoxMesh" id="Mesh_sword_crossguard"]
-size = Vector3(0.3, 0.05, 0.05)
+size = Vector3(0.38, 0.074, 0.08)
 
 [sub_resource type="BoxMesh" id="Mesh_sword_blade"]
-size = Vector3(0.06, 0.14, 0.5)
+size = Vector3(0.115, 0.23, 0.76)
+
+[sub_resource type="BoxMesh" id="Mesh_scabbard"]
+size = Vector3(0.16, 0.275, 0.79)
+
+[sub_resource type="BoxMesh" id="Mesh_scabbard_strap"]
+size = Vector3(0.4, 0.09, 0.085)
+
+[sub_resource type="BoxMesh" id="Mesh_scabbard_band"]
+size = Vector3(0.18, 0.295, 0.075)
 
 [node name="CharacterVisual" type="Node3D"]
 script = ExtResource("1_visual")
@@ -311,27 +341,67 @@ material_override = SubResource("Mat_stone")
 mesh = SubResource("Mesh_carried_stone")
 
 [node name="HipSocket" type="Node3D" parent="Rig"]
-position = Vector3(0.26, 0.82, -0.02)
-rotation = Vector3(1.45, 0, 0.25)
+position = Vector3(0.566, 0.932, -0.123)
+rotation = Vector3(2.04, 0.23, 0)
+
+[node name="Scabbard" type="Node3D" parent="Rig/HipSocket"]
+visible = false
+
+[node name="Leather" type="MeshInstance3D" parent="Rig/HipSocket/Scabbard"]
+position = Vector3(0, 0, 0.603)
+material_override = SubResource("Mat_scabbard")
+mesh = SubResource("Mesh_scabbard")
+
+[node name="BeltStrap" type="MeshInstance3D" parent="Rig/HipSocket/Scabbard"]
+transform = Transform3D(0.79135, -0.08181, 0.60586, 0.16237, -0.92729, -0.33729, 0.58940, 0.36529, -0.72053, -0.16087, 0.01663, 0.16684)
+material_override = SubResource("Mat_scabbard")
+mesh = SubResource("Mesh_scabbard_strap")
+
+[node name="Mouth" type="MeshInstance3D" parent="Rig/HipSocket/Scabbard"]
+position = Vector3(0, 0, 0.24)
+material_override = SubResource("Mat_sword_brass")
+mesh = SubResource("Mesh_scabbard_band")
+
+[node name="Cap" type="MeshInstance3D" parent="Rig/HipSocket/Scabbard"]
+position = Vector3(0, 0, 0.962)
+material_override = SubResource("Mat_sword_brass")
+mesh = SubResource("Mesh_scabbard_band")
 
 [node name="Sword" type="Node3D" parent="Rig"]
 visible = false
 script = ExtResource("2_sword")
 
 [node name="Grip" type="MeshInstance3D" parent="Rig/Sword"]
-position = Vector3(0, 0, 0.11)
+position = Vector3(0, 0, 0.025)
 material_override = SubResource("Mat_wood")
 mesh = SubResource("Mesh_sword_grip")
 
+[node name="Pommel" type="MeshInstance3D" parent="Rig/Sword"]
+position = Vector3(0, 0, -0.115)
+scale = Vector3(0.32, 1.55, 0.65)
+material_override = SubResource("Mat_sword_brass")
+mesh = SubResource("Mesh_sword_crossguard")
+
 [node name="Crossguard" type="MeshInstance3D" parent="Rig/Sword"]
-position = Vector3(0, 0, 0.24)
-material_override = SubResource("Mat_metal")
+position = Vector3(0, 0, 0.17)
+material_override = SubResource("Mat_sword_brass")
 mesh = SubResource("Mesh_sword_crossguard")
 
 [node name="Blade" type="MeshInstance3D" parent="Rig/Sword"]
-position = Vector3(0, 0, 0.52)
+position = Vector3(0, 0, 0.592)
+material_override = SubResource("Mat_sword_edge")
+mesh = SubResource("Mesh_sword_blade")
+
+[node name="Spine" type="MeshInstance3D" parent="Rig/Sword/Blade"]
+position = Vector3(0, 0, -0.025)
+scale = Vector3(1.05, 0.4, 0.83)
 material_override = SubResource("Mat_metal")
 mesh = SubResource("Mesh_sword_blade")
+
+[node name="Trail" type="MeshInstance3D" parent="Rig/Sword"]
+top_level = true
+cast_shadow = 0
+material_override = SubResource("Mat_trail")
 
 [node name="DrawSound" type="AudioStreamPlayer3D" parent="Rig/Sword"]
 stream = ExtResource("3_sword_draw")
@@ -342,3 +412,9 @@ max_distance = 30.0
 stream = ExtResource("4_sword_sheathe")
 unit_size = 4.0
 max_distance = 30.0
+
+[node name="Whoosh" type="AudioStreamPlayer3D" parent="Rig/Sword"]
+stream = ExtResource("5_whoosh")
+pitch_scale = 1.18
+unit_size = 5.0
+max_distance = 35.0

@@ -6,11 +6,9 @@ extends CharacterBody3D
 ## player. The visual body turns to face the direction the player is moving and
 ## plays a walk or run cycle from the horizontal speed.
 ##
-## Left-click (`try_use()`) is the primary interaction: it swings the leader's
-## arm (or the sword, once drawn) and, if the camera-centre ray is on an
-## `Interactable` in range, fires that interaction. `E` (`try_interact()`)
-## remains a full alternate that also falls back to the nearest in-range
-## candidate when the ray misses.
+## Left-click uses the camera-centre target with the sword sheathed and
+## slashes with the sword drawn. E uses Interactables in either stance and
+## also falls back to the nearest in-range candidate when the ray misses.
 
 const DROPPED_LOG_SCENE: PackedScene = preload("res://scenes/props/dropped_log.tscn")
 const DROPPED_STONE_SCENE: PackedScene = preload("res://scenes/props/stone_chunk.tscn")
@@ -19,6 +17,7 @@ const DROPPED_STONE_SCENE: PackedScene = preload("res://scenes/props/stone_chunk
 const MINING_SWING_SECONDS: float = 0.22
 ## How far above an interactable's `interact_position()` the "Click" hint floats.
 const HIGHLIGHT_HEIGHT: float = 0.4
+const SLASH_STEP_SPEED: float = 1.4
 
 @export var walk_speed: float = 4.5
 @export var sprint_speed: float = 7.5
@@ -31,12 +30,14 @@ const HIGHLIGHT_HEIGHT: float = 0.4
 @export var fall_reset_y: float = -15.0
 ## How many logs the player can carry at once.
 @export var carry_capacity: int = 1
-## Cooldown between left-click swings (unarmed use or sword attack). A click
-## during the cooldown does nothing: no second swing, no second interact.
+## Sheathed click and mining keep their 0.35 s shared cooldown.
 @export_range(0.05, 2.0, 0.01, "or_greater", "suffix:s") var swing_cooldown: float = 0.35
+## Drawn clicks use a 0.45 s cooldown to give each slash time to recover.
+@export_range(0.05, 2.0, 0.01, "or_greater", "suffix:s") var sword_swing_cooldown: float = 0.45
 
 @onready var camera_rig: Node3D = $CameraRig
 @onready var camera_pitch: Node3D = $CameraRig/CameraPitch
+@onready var camera: Camera3D = $CameraRig/CameraPitch/SpringArm3D/Camera3D
 @onready var visual: CharacterVisual = $Visual
 @onready var pickup_sound: AudioStreamPlayer3D = $PickupSound
 @onready var place_sound: AudioStreamPlayer3D = $PlaceSound
@@ -47,10 +48,10 @@ var is_sword_drawn: bool:
 	get: return visual.is_sword_drawn
 
 signal sword_drawn_changed(is_drawn: bool)
-## Fired when a sword swing actually starts (not on a cooldown-ignored click,
-## and not on the click that only captures the mouse). No damage is dealt;
-## this is a hook for future combat.
+## Fired at the start of an accepted sword slash.
 signal swing()
+## Fired once per damageable body touched by each slash. Listeners own any reaction.
+signal sword_hit(target: PhysicsBody3D)
 
 var spawn_position: Vector3
 var carried_wood: int = 0
@@ -67,6 +68,8 @@ func _ready() -> void:
 	spawn_position = global_position
 	visual.run_threshold = (walk_speed + sprint_speed) * 0.5
 	visual.sword_drawn_changed.connect(func(is_drawn: bool) -> void: sword_drawn_changed.emit(is_drawn))
+	visual.sword.attacker = self
+	visual.sword.sword_hit.connect(func(target: PhysicsBody3D) -> void: sword_hit.emit(target))
 	_highlight_label = _build_highlight_label()
 	add_child(_highlight_label)
 
@@ -125,6 +128,9 @@ func _physics_process(delta: float) -> void:
 			velocity.y = sqrt(2.0 * gravity * jump_height) - gravity * delta * 0.5
 		else:
 			velocity.y = 0.0
+			var step: Vector3 = visual.global_basis.z * SLASH_STEP_SPEED * visual.sword.step_weight
+			velocity.x += step.x
+			velocity.z += step.z
 	else:
 		velocity.y -= gravity * delta
 
@@ -134,9 +140,11 @@ func _physics_process(delta: float) -> void:
 		var target_angle := atan2(direction.x, direction.z)
 		visual.rotation.y = lerp_angle(visual.rotation.y, target_angle, delta * turn_speed)
 	_update_mining_swing(delta)
-	visual.update_motion(horizontal_speed(), delta, not is_on_floor())
-
 	reset_if_fallen()
+	visual.update_motion(horizontal_speed(), delta, not is_on_floor())
+	var nudge: Vector2 = visual.sword.camera_nudge
+	camera.h_offset = nudge.x
+	camera.v_offset = nudge.y
 
 	_swing_cooldown_remaining = maxf(0.0, _swing_cooldown_remaining - delta)
 	interactor.update_target(self, get_viewport().get_camera_3d())
@@ -275,28 +283,22 @@ func try_interact() -> void:
 		_drop_at_feet()
 
 
-## Left-click's primary use action. Blocked entirely while the swing
-## cooldown is running (no second swing, no second interact). With the sword
-## drawn this swings the sword instead of touching an `Interactable` and
-## fires `swing`; no damage, no hit detection. Otherwise every call plays the
-## forward arm swing, even when the ray hits nothing, and only acts on
-## `interactor.ray_target` (never the nearest-in-range fallback `E` uses) so
-## a click only ever does what the player is aiming at.
+## Drawn clicks slash. Sheathed clicks use the camera ray and can drop items.
 func try_use() -> void:
 	if _swing_cooldown_remaining > 0.0:
 		return
-	_swing_cooldown_remaining = swing_cooldown
-	if is_sword_drawn:
-		visual.play_sword_swing()
-		swing.emit()
+	if visual.sword.state != Sword.State.SHEATHED:
+		if not is_carrying() and visual.play_sword_swing():
+			_swing_cooldown_remaining = sword_swing_cooldown
+			swing.emit()
 		return
+	_swing_cooldown_remaining = swing_cooldown
 	_play_swing()
 	var target: Node = interactor.ray_target
 	if target != null:
 		target.call("interact", self)
 	elif is_carrying():
 		_drop_at_feet()
-
 
 ## The shared forward arm swing: reuses the same pose/timer as a mining
 ## strike (see `MINING_SWING_SECONDS`) so rock strikes and the unarmed click

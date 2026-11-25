@@ -40,6 +40,7 @@ func test_leader_and_peasant_share_the_visual_with_different_looks() -> void:
 	assert_false(leader.visual.axe.visible)
 	assert_true(leader.visual.sword.visible, "The leader carries a sword")
 	assert_false(peasant.visual.sword.visible, "Peasants do not carry swords")
+	assert_false(peasant.visual.scabbard.visible, "Peasants do not wear scabbards")
 	var leader_shirt: StandardMaterial3D = (leader.visual.get_node("Rig/Torso") as MeshInstance3D).material_override
 	var peasant_shirt: StandardMaterial3D = (peasant.visual.get_node("Rig/Torso") as MeshInstance3D).material_override
 	assert_ne(leader_shirt, peasant_shirt, "Each instance owns its clothes material")
