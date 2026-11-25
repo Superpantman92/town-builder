@@ -33,8 +33,8 @@ mesh = SubResource("Cube")
 surface_material_override/0 = SubResource("Timber")
 
 [node name="Backboard" type="MeshInstance3D" parent="."]
-position = Vector3(0, 1.45, -0.1)
-scale = Vector3(2.1, 1.5, 0.08)
+position = Vector3(0, 1.2, -0.1)
+scale = Vector3(2.1, 2, 0.08)
 mesh = SubResource("Cube")
 surface_material_override/0 = SubResource("Boards")
 

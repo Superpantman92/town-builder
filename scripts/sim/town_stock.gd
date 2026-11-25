@@ -33,6 +33,13 @@ func try_take_gold(amount: int) -> bool:
 	return true
 
 
+func try_take_weapons(kind: WeaponType.Kind, amount: int) -> bool:
+	if amount <= 0 or weapons.get(kind, 0) < amount:
+		return false
+	weapons[kind] -= amount
+	return true
+
+
 func add_wood(amount: int) -> void:
 	if amount <= 0:
 		return

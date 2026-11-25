@@ -669,3 +669,18 @@ func test_issuing_tools_advances_worker_chop_and_mine_at_125_percent() -> void:
 	sim.advance(0.4)
 	assert_eq(lumberjack.task, WorkerAgent.Task.FALL)
 	assert_eq(mason.carried_stone, 1)
+
+
+func test_invalid_recruitment_payment_preserves_all_stock() -> void:
+	hub.add_gold(20)
+	hub.deposit_weapons_at_hub(WeaponType.Kind.SWORD)
+	hub.deposit_planks_at_hub(5)
+	hub.deposit_iron_at_hub(2)
+	watch_signals(hub)
+	assert_false(hub.try_pay_for_recruitment(15, WeaponType.Kind.SWORD, 1, -1, 2))
+	assert_false(hub.try_pay_for_recruitment(15, WeaponType.Kind.BOW, 1, 5, 2))
+	assert_eq(hub.hub_gold, 20)
+	assert_eq(hub.weapon_count(WeaponType.Kind.SWORD), 1)
+	assert_eq(hub.hub_planks, 5)
+	assert_eq(hub.hub_iron, 2)
+	assert_signal_not_emitted(hub, "board_changed")

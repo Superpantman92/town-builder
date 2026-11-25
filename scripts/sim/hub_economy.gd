@@ -323,10 +323,42 @@ func weapon_count(kind: WeaponType.Kind) -> int:
 
 ## Spends the full quantity of the requested kind, or leaves stock intact.
 func try_spend_weapons(kind: WeaponType.Kind, amount: int = 1) -> bool:
-	if amount <= 0 or weapon_count(kind) < amount:
+	if not _hub_stock.try_take_weapons(kind, amount):
 		return false
-	_hub_stock.weapons[kind] -= amount
 	_emit_board_changed()
+	return true
+
+
+## Reports the first missing spendable resource. A weapon quantity of zero
+## allows material-only recruitment recipes.
+func recruitment_shortage(gold: int, kind: WeaponType.Kind, weapons: int, planks: int, iron: int) -> String:
+	if hub_gold < gold:
+		return "Need %d more treasury gold" % (gold - hub_gold)
+	if weapon_count(kind) < weapons:
+		return "Need %d more %s in hub stock" % [weapons - weapon_count(kind), WeaponType.label(kind)]
+	if hub_planks < planks:
+		return "Need %d more planks in hub stock" % (planks - hub_planks)
+	if hub_iron < iron:
+		return "Need %d more iron in hub stock" % (iron - hub_iron)
+	return ""
+
+
+## All debits are complete before observers see the new stock.
+func try_pay_for_recruitment(gold: int, kind: WeaponType.Kind, weapons: int, planks: int, iron: int) -> bool:
+	if mini(mini(gold, weapons), mini(planks, iron)) < 0:
+		return false
+	if not recruitment_shortage(gold, kind, weapons, planks, iron).is_empty():
+		return false
+	if gold > 0:
+		_hub_stock.try_take_gold(gold)
+	if weapons > 0:
+		_hub_stock.try_take_weapons(kind, weapons)
+	_hub_stock.iron -= iron
+	_hub_stock.planks -= planks
+	if planks > 0:
+		_on_hub_materials_changed()
+	else:
+		_emit_board_changed()
 	return true
 
 
