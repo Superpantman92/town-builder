@@ -25,6 +25,14 @@ func add_gold(amount: int) -> void:
 	gold += maxi(amount, 0)
 
 
+## Spends the full amount or leaves the balance unchanged.
+func try_take_gold(amount: int) -> bool:
+	if amount <= 0 or amount > gold:
+		return false
+	gold -= amount
+	return true
+
+
 func add_wood(amount: int) -> void:
 	if amount <= 0:
 		return

@@ -4,17 +4,41 @@ extends Node3D
 
 const MAP_CENTRE: Vector3 = Vector3(0.0, 2.2, 60.0)
 const OPENING_DAY: int = 2
+const GOOD_NAMES: Dictionary[StringName, String] = {
+	BankMarket.PLANKS: "plank",
+	BankMarket.SLABS: "slab",
+	BankMarket.INGOTS: "iron ingot",
+}
+const CARRIED_GOODS: Dictionary[Player.Carried, StringName] = {
+	Player.Carried.PLANK: BankMarket.PLANKS,
+	Player.Carried.SLAB: BankMarket.SLABS,
+	Player.Carried.INGOT: BankMarket.INGOTS,
+}
+const DROPPED_LOG_SCENE: PackedScene = preload("res://scenes/props/dropped_log.tscn")
+const INGOT_SCENE: PackedScene = preload("res://scenes/props/iron_ingot.tscn")
+
+@export_range(0.0, 1.0, 0.01) var spread: float = BankMarket.SPREAD
+@export_range(1, 200, 1, "or_greater") var stock_cap: int = BankMarket.STOCK_CAP
+@export_range(0.1, 60.0, 0.1, "or_greater", "suffix:s") var drift_seconds: float = BankMarket.DRIFT_SECONDS
 
 @onready var counter: BankControl = $Counter
 @onready var price_board_label: Label3D = $PriceBoard/Prices
+@onready var market: BankMarket = BankMarket.new(stock_cap, drift_seconds, spread)
 
 @onready var _status: Label3D = $StatusSign/Label
 @onready var _shutter: Node3D = $TellerShutter
 @onready var _door: Node3D = $Door
 @onready var _door_blocker: CollisionShape3D = $Door/Collision
 @onready var _door_control: BankControl = $DoorControl
+@onready var _pickup_point: Marker3D = $PurchasePickup
 
 var _open: bool = false
+var _economy: HubEconomy
+var _pickup: Node3D
+
+
+func bind(economy: HubEconomy) -> void:
+	_economy = economy
 
 
 func is_open() -> bool:
@@ -32,4 +56,90 @@ func show_day(day: int) -> void:
 	_door_control.set_deferred("collision_layer", 0 if _open else CarryItem.LAYER)
 	_status.text = "OPEN" if _open else "CLOSED · OPENS DAY %d" % OPENING_DAY
 	_status.modulate = Color(0.66, 1.0, 0.76) if _open else Color(1.0, 0.76, 0.5)
-	price_board_label.text = "Planks   —\nSlabs     —" if _open else "Opens on day %d" % OPENING_DAY
+	_show_prices()
+
+
+func advance(delta: float) -> void:
+	if is_open() and market.advance(delta):
+		_show_prices()
+
+
+func sell_rejection(player: Player) -> String:
+	if not is_open():
+		return "Closed — opens on day %d" % OPENING_DAY
+	if _economy == null:
+		return "Trading unavailable"
+	if not player.is_carrying():
+		return "Carry a plank, slab, or iron ingot to sell"
+	var good: StringName = CARRIED_GOODS.get(player.carried, &"")
+	if good.is_empty():
+		return "Only planks, slabs, and iron ingots can be sold"
+	if not market.can_sell(good):
+		return "Bank stock full for this item"
+	return ""
+
+
+func buy_rejection(player: Player, good: StringName) -> String:
+	if not is_open():
+		return "Closed — opens on day %d" % OPENING_DAY
+	if _economy == null or not GOOD_NAMES.has(good):
+		return "Trading unavailable"
+	if not CarryItem.can_pick_up(player):
+		return "Hands full"
+	if market.stock_of(good) == 0:
+		return "Sold out"
+	if is_instance_valid(_pickup) and not _pickup.is_queued_for_deletion():
+		return "Collect the counter pickup"
+	if _economy.hub_gold < market.quote_buy(good):
+		return "Short gold (%d in treasury)" % _economy.hub_gold
+	return ""
+
+
+func sell(player: Player) -> int:
+	if not sell_rejection(player).is_empty():
+		return 0
+	var good: StringName = CARRIED_GOODS[player.carried]
+	var gold: int = market.sell(good)
+	match player.carried:
+		Player.Carried.PLANK:
+			player.drop_plank()
+		Player.Carried.SLAB:
+			player.drop_slab()
+		Player.Carried.INGOT:
+			player.drop_ingot()
+	_show_prices()
+	_economy.add_gold(gold)
+	return gold
+
+
+func buy(player: Player, good: StringName) -> void:
+	if not buy_rejection(player, good).is_empty():
+		return
+	# The checks above cover both stocks. Finish the inventory update and reserve
+	# the pickup spot before notifying any treasury listeners.
+	var price: int = market.quote_buy(good)
+	market.buy(good)
+	_pickup = _make_pickup(good)
+	_show_prices()
+	_economy.try_take_gold(price)
+	_pickup_point.add_child(_pickup)
+
+
+func _make_pickup(good: StringName) -> Node3D:
+	if good == BankMarket.INGOTS:
+		return INGOT_SCENE.instantiate() as IronPickup
+	var pickup: DroppedLog = DROPPED_LOG_SCENE.instantiate() as DroppedLog
+	pickup.plank = good == BankMarket.PLANKS
+	pickup.slab = good == BankMarket.SLABS
+	return pickup
+
+
+func _show_prices() -> void:
+	if not is_open():
+		price_board_label.text = "Opens on day %d" % OPENING_DAY
+		return
+	var lines: PackedStringArray = ["Stock  ·  Sell / Buy"]
+	for good: StringName in GOOD_NAMES:
+		lines.append("%s  %d  ·  %d / %d" % [String(good).capitalize(),
+			market.stock_of(good), market.quote_sell(good), market.quote_buy(good)])
+	price_board_label.text = "\n".join(lines)

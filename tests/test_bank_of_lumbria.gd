@@ -47,7 +47,8 @@ func test_closed_counter_and_door_reject_use_without_changing_stock() -> void:
 	player.try_use()
 	assert_eq(player.current_prompt_text(), "Locked — opens on day 2")
 
-	player.global_position = bank.counter.global_position + Vector3(0.0, -1.2, -1.4)
+	var counter_position: Vector3 = bank.counter.global_position
+	player.global_position = Vector3(counter_position.x, bank.global_position.y, counter_position.z - 1.4)
 	player.interactor.update_target(player, null)
 	assert_same(player.interactor.current_target, bank.counter)
 	assert_eq(player.current_prompt_text(), "Closed — opens on day 2")
@@ -76,16 +77,16 @@ func test_start_of_day_two_opens_the_bank_and_enables_counter_and_board() -> voi
 
 	_aim_at(bank.counter)
 	assert_same(player.interactor.ray_target, bank.counter)
-	assert_eq(player.current_prompt_text(), "[Click / E] Speak to the teller")
+	assert_eq(player.current_prompt_text(), "Carry a plank, slab, or iron ingot to sell")
 	player.try_use()
-	assert_eq(player.current_prompt_text(), "The teller is ready")
+	assert_eq(player.current_prompt_text(), "Carry a plank, slab, or iron ingot to sell")
 
 	var board: BankControl = bank.get_node("PriceBoard") as BankControl
 	_aim_at(board)
 	assert_same(player.interactor.ray_target, board)
 	assert_eq(player.current_prompt_text(), "[Click / E] Check the price board")
 	player.try_interact()
-	assert_eq(player.current_prompt_text(), "Prices are pending")
+	assert_eq(player.current_prompt_text(), "Sell and buy prices are in gold")
 	_assert_stock()
 
 	clock.advance(clock.day_length)
