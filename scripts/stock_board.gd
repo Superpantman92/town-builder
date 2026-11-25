@@ -5,6 +5,7 @@ extends StaticBody3D
 const READOUT_COLOR: Color = Color(1.0, 0.9, 0.65)
 const LOCKED_COLOR: Color = Color(0.68, 0.71, 0.69)
 const GOLD_COLOR: Color = Color(1.0, 0.77, 0.32)
+const IRON_COLOR: Color = Color(0.66, 0.87, 1.0)
 
 @onready var _totals: Label3D = $Totals
 @onready var _masonry: Label3D = $Masonry
@@ -64,6 +65,7 @@ func _show_snapshot(snapshot: HubStockSnapshot) -> void:
 	_masonry.text = StockBoard.masonry_text(snapshot)
 	_masonry.modulate = READOUT_COLOR if snapshot.slabs.unlocked else LOCKED_COLOR
 	_iron.text = "Iron %d" % snapshot.iron.value
+	_iron.modulate = IRON_COLOR if snapshot.iron.unlocked else LOCKED_COLOR
 	_gold.text = "Gold %d" % snapshot.gold.value
 	_gold.modulate = GOLD_COLOR if snapshot.gold.unlocked else LOCKED_COLOR
 	_autopilot.text = "Autopilot %s" % ("ON" if snapshot.autopilot else "OFF")

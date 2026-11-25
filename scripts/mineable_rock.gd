@@ -1,8 +1,8 @@
 class_name MineableRock
 extends StaticBody3D
-## A rock the leader can strike for stone. Left-click (when the camera-centre
-## ray is on the rock) or press/hold `E` to strike it with the chopping pose;
-## after `strikes_to_crack` strikes it pops a stone chunk. Both input paths
+## A deposit the leader can strike for stone or ore. Left-click (when the
+## camera-centre ray is on it) or press/hold `E` to strike it with the chopping pose;
+## after `strikes_to_crack` strikes it pops a chunk. Both input paths
 ## land through `Player.play_mining_strike()`, which also starts the shared
 ## click-swing cooldown, so a click and a held `E` cannot out-pace each other.
 ## After `chunk_yield` chunks the rock depletes and respawns following
@@ -19,6 +19,10 @@ const DEPLETED_SCALE: float = 0.4
 @export_range(1, 12) var chunk_yield: int = 3
 @export_range(0.05, 3.0, 0.05, "or_greater", "suffix:s") var strike_cooldown: float = 0.35
 @export_range(0.5, 120.0, 0.5, "or_greater", "suffix:s") var respawn_seconds: float = 24.0
+@export var chunk_scene: PackedScene = STONE_CHUNK
+@export var mining_prompt: String = "[Click / E] Mine rock"
+## When positive, drop the chunk on the ground on the player's side of the rock.
+@export var chunk_drop_distance: float = 0.0
 
 @onready var rock_mesh: MeshInstance3D = $Rock
 @onready var clink: AudioStreamPlayer3D = $Clink
@@ -62,8 +66,12 @@ func can_interact(_actor: Node) -> bool:
 	return not is_depleted
 
 
+func yields_stone() -> bool:
+	return chunk_scene == STONE_CHUNK
+
+
 func prompt_text(_actor: Node) -> String:
-	return "[Click / E] Mine rock"
+	return mining_prompt
 
 
 ## A tap always lands a strike immediately.
@@ -87,16 +95,25 @@ func _strike(actor: Node) -> void:
 	strikes_done += 1
 	if strikes_done >= strikes_to_crack:
 		strikes_done = 0
-		_pop_chunk()
+		_pop_chunk(actor)
 
 
-func _pop_chunk() -> void:
+func _pop_chunk(actor: Node) -> void:
 	if record.take_chunk() <= 0:
 		return
-	var chunk: Node3D = STONE_CHUNK.instantiate() as Node3D
+	var chunk: Node3D = chunk_scene.instantiate() as Node3D
 	get_parent().add_child(chunk)
 	var offset: Vector3 = Vector3(randf_range(-0.35, 0.35), 0.0, randf_range(-0.35, 0.35))
-	chunk.global_position = global_position + Vector3.UP * 0.5 + offset
+	var origin: Vector3 = global_position + Vector3.UP * 0.5
+	if chunk_drop_distance > 0.0:
+		var outward: Vector3 = Vector3.BACK
+		if actor is Node3D:
+			var toward_actor: Vector3 = (actor as Node3D).global_position - global_position
+			toward_actor.y = 0.0
+			if toward_actor.length_squared() > 0.01:
+				outward = toward_actor.normalized()
+		origin = global_position + outward * chunk_drop_distance
+	chunk.global_position = origin + offset
 
 
 func _play_strike_effects() -> void:

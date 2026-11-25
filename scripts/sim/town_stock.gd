@@ -4,11 +4,13 @@ extends RefCounted
 
 signal wood_changed(total: int)
 signal stone_changed(total: int)
+signal iron_changed(total: int)
 ## Processed materials: planks from the lumber yard, slabs from later buildings.
 signal materials_changed()
 
 var wood: int = 0
 var stone: int = 0
+var iron: int = 0
 var gold: int = 0
 var planks: int = 0
 var slabs: int = 0
@@ -53,6 +55,20 @@ func try_take_stone(amount: int) -> int:
 	if taken > 0:
 		stone -= taken
 		stone_changed.emit(stone)
+	return taken
+
+
+func add_iron(amount: int) -> void:
+	if amount > 0:
+		iron += amount
+		iron_changed.emit(iron)
+
+
+func try_take_iron(amount: int) -> int:
+	var taken: int = clampi(amount, 0, iron)
+	if taken > 0:
+		iron -= taken
+		iron_changed.emit(iron)
 	return taken
 
 

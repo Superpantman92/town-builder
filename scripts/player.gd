@@ -12,6 +12,8 @@ extends CharacterBody3D
 
 const DROPPED_LOG_SCENE: PackedScene = preload("res://scenes/props/dropped_log.tscn")
 const DROPPED_STONE_SCENE: PackedScene = preload("res://scenes/props/stone_chunk.tscn")
+const IRON_ORE_SCENE: PackedScene = preload("res://scenes/props/iron_ore_chunk.tscn")
+const INGOT_SCENE: PackedScene = preload("res://scenes/props/iron_ingot.tscn")
 ## How long the mining strike swing holds the chopping pose after each hit.
 ## Left-click's forward arm swing reuses this same pose and timer.
 const MINING_SWING_SECONDS: float = 0.22
@@ -54,7 +56,7 @@ signal swing()
 signal sword_hit(target: PhysicsBody3D)
 
 ## What the leader has in their hands. Only one kind is carried at a time.
-enum Carried { NONE, LOG, STONE, PLANK, SLAB }
+enum Carried { NONE, LOG, STONE, PLANK, SLAB, IRON_ORE, INGOT }
 
 var spawn_position: Vector3
 var carried: Carried = Carried.NONE
@@ -211,7 +213,7 @@ func is_carrying() -> bool:
 
 
 func can_carry_more() -> bool:
-	return carried_count < carry_capacity
+	return carried_count < carry_capacity and carried in [Carried.NONE, Carried.LOG]
 
 
 ## Carrying wood or stone takes both hands, so drawing is blocked while
@@ -264,10 +266,26 @@ func drop_stone() -> int:
 	return _drop(Carried.STONE)
 
 
+func pick_up_iron_ore() -> void:
+	_pick_up(Carried.IRON_ORE)
+
+
+func drop_iron_ore() -> int:
+	return _drop(Carried.IRON_ORE)
+
+
+func pick_up_ingot() -> void:
+	_pick_up(Carried.INGOT)
+
+
+func drop_ingot() -> int:
+	return _drop(Carried.INGOT)
+
+
 func _pick_up(kind: Carried) -> void:
-	if carried != kind:
-		carried = kind
-		carried_count = 0
+	if not can_carry_more() or (is_carrying() and carried != kind):
+		return
+	carried = kind
 	carried_count += 1
 	_show_carried()
 	visual.force_sheathe_sword()
@@ -290,6 +308,13 @@ func _show_carried() -> void:
 	# A cut slab reuses the stone carry mesh: a grey block in both hands.
 	visual.carrying_stone = carried == Carried.STONE or carried == Carried.SLAB
 	visual.carrying_plank = carried == Carried.PLANK
+	match carried:
+		Carried.IRON_ORE:
+			visual.iron_cargo = CharacterVisual.IronCargo.ORE
+		Carried.INGOT:
+			visual.iron_cargo = CharacterVisual.IronCargo.INGOT
+		_:
+			visual.iron_cargo = CharacterVisual.IronCargo.NONE
 
 
 ## Called by a `MineableRock` on every landed strike; mining takes both hands
@@ -326,6 +351,10 @@ func current_prompt_text() -> String:
 		return "[Click / E] Drop plank"
 	if carried_slabs > 0:
 		return "[Click / E] Drop slab"
+	if carried == Carried.IRON_ORE:
+		return "[Click / E] Drop iron ore"
+	if carried == Carried.INGOT:
+		return "[Click / E] Drop ingot"
 	return "[Click / E] Drop log" if is_carrying() else ""
 
 
@@ -391,12 +420,18 @@ func _drop_at_feet() -> void:
 	var ground: Dictionary = CarryItem.ground_below(self, fall_reset_y)
 	if ground.is_empty():
 		return
-	if carried_stone > 0:
-		if drop_stone() <= 0:
-			return
-		var dropped_stone: Node3D = DROPPED_STONE_SCENE.instantiate() as Node3D
-		get_parent().add_child(dropped_stone)
-		dropped_stone.global_position = ground["position"]
+	var pickup_scene: PackedScene
+	match carried:
+		Carried.STONE:
+			pickup_scene = DROPPED_STONE_SCENE
+		Carried.IRON_ORE:
+			pickup_scene = IRON_ORE_SCENE
+		Carried.INGOT:
+			pickup_scene = INGOT_SCENE
+	if pickup_scene != null and _drop(carried) > 0:
+		var pickup: Node3D = pickup_scene.instantiate() as Node3D
+		get_parent().add_child(pickup)
+		pickup.global_position = ground["position"]
 		return
 	if carried_slabs > 0:
 		if drop_slab() <= 0:

@@ -67,11 +67,12 @@ func test_build_board_lists_the_lumber_yard_and_a_cancel_control() -> void:
 
 
 func test_catalog_hook_adds_a_board_control_without_rewriting_the_board() -> void:
-	town.catalog.register(BuildingRecipe.masonhouse())
-	var control: BuildBoardControl = board.control_for(&"masonhouse")
+	var original_count: int = board.controls().size()
+	town.catalog.register(BuildingRecipe.artisan())
+	var control: BuildBoardControl = board.control_for(&"artisan")
 	assert_not_null(control, "A later building registers on the same board")
-	assert_eq(control.prompt_text(player), "Masonhouse: not available")
-	assert_eq(board.controls().size(), 3)
+	assert_eq(control.prompt_text(player), "Artisan: not available")
+	assert_eq(board.controls().size(), original_count + 1)
 
 
 func test_selecting_and_cancelling_placement_spends_nothing() -> void:
@@ -285,7 +286,7 @@ func test_later_recipes_spend_planks_and_slabs_never_raw_wood_or_stone() -> void
 	town.catalog.register(refinery)
 	town.sim.add_pile_wood(40)
 	town.sim.add_mason_input(20)
-	var spot: Vector3 = Vector3(-9.0, 2.2, 6.0)
+	var spot: Vector3 = Vector3(-10.0, 2.2, 6.5)
 	assert_eq(town.placement_problem(refinery, spot, 0.0), "")
 	assert_eq(town.build_status(refinery), Town.BuildStatus.CANNOT_AFFORD)
 	assert_eq(town.begin_placement(refinery), Town.BuildStatus.CANNOT_AFFORD)

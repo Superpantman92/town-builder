@@ -1,0 +1,61 @@
+[gd_scene load_steps=6 format=3]
+
+[sub_resource type="StandardMaterial3D" id="OreMatrix"]
+albedo_color = Color(0.18, 0.22, 0.28, 1)
+roughness = 0.95
+
+[sub_resource type="StandardMaterial3D" id="OreBlue"]
+albedo_color = Color(0.38, 0.61, 0.74, 1)
+roughness = 0.65
+
+[sub_resource type="StandardMaterial3D" id="OrePale"]
+albedo_color = Color(0.61, 0.77, 0.83, 1)
+roughness = 0.7
+
+[sub_resource type="SphereMesh" id="Chunk"]
+radius = 0.235
+height = 0.36
+radial_segments = 6
+rings = 3
+
+[sub_resource type="SphereMesh" id="Mineral"]
+radius = 0.105
+height = 0.16
+radial_segments = 5
+rings = 1
+
+[node name="OreModel" type="Node3D"]
+
+[node name="Matrix" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.17, 0)
+rotation = Vector3(0.1, 0.33, 0.16)
+mesh = SubResource("Chunk")
+material_override = SubResource("OreMatrix")
+
+[node name="VeinA" type="MeshInstance3D" parent="."]
+position = Vector3(-0.058, 0.22, 0.156)
+rotation = Vector3(0.1, 0.05, -0.55)
+scale = Vector3(1.5, 1, 0.65)
+mesh = SubResource("Mineral")
+material_override = SubResource("OreBlue")
+
+[node name="VeinB" type="MeshInstance3D" parent="."]
+position = Vector3(0.083, 0.15, 0.145)
+rotation = Vector3(0.1, 0.35, -0.52)
+scale = Vector3(1.3, 0.85, 0.67)
+mesh = SubResource("Mineral")
+material_override = SubResource("OrePale")
+
+[node name="VeinC" type="MeshInstance3D" parent="."]
+position = Vector3(-0.15, 0.15, -0.1)
+rotation = Vector3(0.15, 0.6, 0.42)
+scale = Vector3(1.15, 0.9, 0.65)
+mesh = SubResource("Mineral")
+material_override = SubResource("OreBlue")
+
+[node name="VeinD" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.3, -0.08)
+rotation = Vector3(0.5, 0, 0.55)
+scale = Vector3(1.3, 0.7, 1.1)
+mesh = SubResource("Mineral")
+material_override = SubResource("OrePale")

@@ -6,6 +6,7 @@ extends Node3D
 ## hall, pile, inside trees, lumberjack, gate lane, or the forest beyond.
 
 const MINEABLE_ROCK: PackedScene = preload("res://scenes/props/mineable_rock.tscn")
+const IRON_DEPOSIT: PackedScene = preload("res://scenes/props/iron_deposit.tscn")
 ## Two sit inside the palisade (`inner_radius` 17.25); the rest sit in the
 ## 17.25-32 m band that is clear of both the yard props and the decorative
 ## scatter (`clearing_radius` 32).
@@ -15,6 +16,12 @@ const MINEABLE_ROCK_POSITIONS: Array[Vector3] = [
 	Vector3(22.0, 2.2, 2.0),
 	Vector3(-24.0, 2.2, -6.0),
 	Vector3(6.0, 2.2, -27.0),
+]
+## A yard deposit and two more between the palisade and the decorative scatter.
+const IRON_DEPOSIT_POSITIONS: Array[Vector3] = [
+	Vector3(-13.6, 2.2, 2.4),
+	Vector3(23.0, 2.2, -11.0),
+	Vector3(-19.0, 2.2, 14.0),
 ]
 
 @onready var island: MeshInstance3D = $Island
@@ -26,6 +33,10 @@ func _ready() -> void:
 	ground.transform = island.transform
 	ground_shape.shape = island.mesh.create_trimesh_shape()
 	_spawn_mineable_rocks()
+	for ore_position: Vector3 in IRON_DEPOSIT_POSITIONS:
+		var deposit: MineableRock = IRON_DEPOSIT.instantiate() as MineableRock
+		deposit.position = ore_position
+		add_child(deposit)
 
 
 func _spawn_mineable_rocks() -> void:
