@@ -65,12 +65,17 @@ func test_recruitment_control_reports_failure_and_summary_tracks_roster() -> voi
 	assert_true(Interactable.supports(button))
 	assert_true(button.can_interact(player))
 	assert_eq(player.interactor.ray_target, button)
-	assert_string_contains(player.current_prompt_text(), "10 gold + 1 sword")
+	assert_string_contains(player.current_prompt_text(), "50 gold + 1 sword")
+	assert_eq(barracks.roster.cost_label(ArmyRoster.Kind.RANGED), "60 gold + 1 bow")
+	assert_eq(barracks.roster.cost_label(ArmyRoster.Kind.SIEGE), "75 gold + 5 planks + 2 iron")
+	town.sim.add_gold(49)
+	town.sim.deposit_weapons_at_hub(WeaponType.Kind.SWORD)
 	player.try_interact()
 	assert_string_contains(feedback.text, "treasury gold")
 	assert_string_contains(totals.text, "0/12")
-	town.sim.add_gold(10)
-	town.sim.deposit_weapons_at_hub(WeaponType.Kind.SWORD)
+	assert_eq(town.sim.hub_gold, 49)
+	assert_eq(town.sim.weapon_count(WeaponType.Kind.SWORD), 1)
+	town.sim.add_gold(1)
 	player.try_use()
 	assert_string_contains(feedback.text, "recruited")
 	assert_string_contains(totals.text, "Foot 1")
@@ -85,7 +90,7 @@ func test_recruitment_control_reports_failure_and_summary_tracks_roster() -> voi
 func test_orders_muster_guard_and_march_both_ways_through_the_gate() -> void:
 	var barracks: Barracks = town.spawn_finished_building(BuildingRecipe.BARRACKS, PLOT, PI) as Barracks
 	barracks.set_physics_process(false)
-	town.sim.add_gold(150)
+	town.sim.add_gold(750)
 	town.sim.deposit_weapons_at_hub(WeaponType.Kind.SWORD, 6)
 	town.sim.deposit_weapons_at_hub(WeaponType.Kind.BOW, 5)
 	town.sim.deposit_planks_at_hub(5)
@@ -162,7 +167,7 @@ func test_orders_muster_guard_and_march_both_ways_through_the_gate() -> void:
 func test_an_order_during_attack_replaces_it_and_routes_back_inside() -> void:
 	var barracks: Barracks = town.spawn_finished_building(BuildingRecipe.BARRACKS, PLOT, PI) as Barracks
 	barracks.set_physics_process(false)
-	town.sim.add_gold(20)
+	town.sim.add_gold(100)
 	town.sim.deposit_weapons_at_hub(WeaponType.Kind.SWORD, 2)
 	var button: BarracksControl = barracks.get_node("RecruitmentBoard/Foot") as BarracksControl
 	button.interact(player)
@@ -225,7 +230,7 @@ func test_larger_roster_finds_distinct_perimeter_posts_around_rocks() -> void:
 	barracks.army_cap = 24
 	site.record.add_work(recipe.total_work_seconds())
 	barracks.set_physics_process(false)
-	town.sim.add_gold(240)
+	town.sim.add_gold(1200)
 	town.sim.deposit_weapons_at_hub(WeaponType.Kind.SWORD, 24)
 	for index: int in 24:
 		assert_eq(barracks.roster.recruit(ArmyRoster.Kind.FOOT), "")

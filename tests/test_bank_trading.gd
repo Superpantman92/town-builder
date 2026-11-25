@@ -32,11 +32,11 @@ func before_each() -> void:
 	hub.deposit_slabs_at_hub(4)
 	hub.deposit_iron_at_hub(3)
 	hub.advance(200.0)
-	assert_eq(hub.tax_pot, 10)
+	assert_eq(hub.tax_pot, 50)
 
 
 func test_day_one_blocks_selling_buying_and_drift() -> void:
-	hub.add_gold(20)
+	hub.add_gold(100)
 	bank.market.buy(BankMarket.PLANKS)
 	watch_signals(hub)
 	assert_false(bank.is_open())
@@ -55,7 +55,7 @@ func test_day_one_blocks_selling_buying_and_drift() -> void:
 	assert_eq(bank.market.stock_of(BankMarket.INGOTS), 20)
 	assert_eq(pickup_point.get_child_count(), 0)
 	assert_signal_not_emitted(hub, "board_changed")
-	_assert_hub(20)
+	_assert_hub(100)
 
 
 func test_counter_sells_processed_goods_into_the_treasury() -> void:
@@ -67,14 +67,14 @@ func test_counter_sells_processed_goods_into_the_treasury() -> void:
 	player.pick_up_ingot()
 	_aim_at(bank.counter.global_position)
 	assert_same(player.interactor.ray_target, bank.counter)
-	assert_eq(player.current_prompt_text(), "[Click / E] Sell iron ingot (5 gold)")
+	assert_eq(player.current_prompt_text(), "[Click / E] Sell iron ingot (25 gold)")
 	player.try_use()
 	assert_false(player.is_carrying())
-	assert_eq(player.current_prompt_text(), "Sold for 5 gold")
+	assert_eq(player.current_prompt_text(), "Sold for 25 gold")
 	assert_eq(bank.market.stock_of(BankMarket.INGOTS), 22)
-	assert_string_contains(bank.price_board_label.text, "Ingots  22  ·  4 / 6")
+	assert_string_contains(bank.price_board_label.text, "Ingots  22  ·  24 / 31")
 	assert_true(hub.board_snapshot().gold.unlocked)
-	_assert_hub(5)
+	_assert_hub(25)
 
 	player.pick_up_plank()
 	player.try_interact()
@@ -85,28 +85,28 @@ func test_counter_sells_processed_goods_into_the_treasury() -> void:
 	assert_false(player.is_carrying())
 	assert_eq(bank.market.stock_of(BankMarket.SLABS), 21)
 	assert_signal_emit_count(hub, "board_changed", 3)
-	_assert_hub(8)
+	_assert_hub(47)
 
 
 func test_buttons_sell_carryable_goods_at_the_pre_trade_quote() -> void:
 	bank.market.buy(BankMarket.INGOTS)
 	_open_bank()
-	hub.add_gold(14)
+	hub.add_gold(63)
 	watch_signals(hub)
 	await wait_physics_frames(2)
 
 	_aim_at(buy_ingot.global_position)
 	assert_same(player.interactor.ray_target, buy_ingot)
-	assert_eq(player.current_prompt_text(), "[Click / E] Buy iron ingot (7 gold)")
+	assert_eq(player.current_prompt_text(), "[Click / E] Buy iron ingot (35 gold)")
 	player.try_use()
-	_assert_hub(7)
+	_assert_hub(28)
 	assert_eq(bank.market.stock_of(BankMarket.INGOTS), 18)
-	assert_string_contains(bank.price_board_label.text, "Ingots  18  ·  6 / 8")
-	assert_eq(player.current_prompt_text(), "Buy iron ingot (8 gold) · Collect the counter pickup")
+	assert_string_contains(bank.price_board_label.text, "Ingots  18  ·  30 / 37")
+	assert_eq(player.current_prompt_text(), "Buy iron ingot (37 gold) · Collect the counter pickup")
 	buy_plank.interact(player)
 	assert_eq(pickup_point.get_child_count(), 1)
 	assert_eq(bank.market.stock_of(BankMarket.PLANKS), 20)
-	_assert_hub(7)
+	_assert_hub(28)
 	await _collect_pickup(Player.Carried.INGOT)
 	player.drop_ingot()
 
@@ -114,7 +114,7 @@ func test_buttons_sell_carryable_goods_at_the_pre_trade_quote() -> void:
 	assert_same(player.interactor.ray_target, buy_plank)
 	player.try_interact()
 	assert_eq(bank.market.stock_of(BankMarket.PLANKS), 19)
-	_assert_hub(4)
+	_assert_hub(17)
 	await _collect_pickup(Player.Carried.PLANK)
 	player.drop_plank()
 
@@ -152,29 +152,29 @@ func test_raw_goods_and_empty_hands_cannot_sell() -> void:
 func test_short_gold_and_full_hands_leave_stock_and_gold_unchanged() -> void:
 	_open_bank()
 	watch_signals(hub)
-	assert_eq(buy_plank.prompt_text(player), "Buy plank (3 gold) · Short gold (0 in treasury)")
+	assert_eq(buy_plank.prompt_text(player), "Buy plank (11 gold) · Short gold (0 in treasury)")
 	buy_plank.interact(player)
 	_assert_hub(0)
 	assert_signal_not_emitted(hub, "board_changed")
-	hub.add_gold(20)
+	hub.add_gold(100)
 	player.pick_up_log()
-	assert_eq(buy_plank.prompt_text(player), "Buy plank (3 gold) · Hands full")
+	assert_eq(buy_plank.prompt_text(player), "Buy plank (11 gold) · Hands full")
 	buy_plank.interact(player)
 	assert_eq(player.carried_planks, 0)
 	assert_eq(player.carried, Player.Carried.LOG)
 	assert_eq(bank.market.stock_of(BankMarket.PLANKS), 20)
 	assert_eq(pickup_point.get_child_count(), 0)
 	assert_signal_emit_count(hub, "board_changed", 1)
-	_assert_hub(20)
+	_assert_hub(100)
 
 
 func test_sold_out_and_full_bank_stock_reject_trades() -> void:
 	bank.market.buy(BankMarket.PLANKS, 20)
 	bank.market.sell(BankMarket.SLABS, BankMarket.STOCK_CAP - 20)
 	_open_bank()
-	hub.add_gold(20)
+	hub.add_gold(100)
 	watch_signals(hub)
-	assert_eq(buy_plank.prompt_text(player), "Buy plank (6 gold) · Sold out")
+	assert_eq(buy_plank.prompt_text(player), "Buy plank (28 gold) · Sold out")
 	buy_plank.interact(player)
 	assert_eq(bank.market.stock_of(BankMarket.PLANKS), 0)
 	assert_eq(pickup_point.get_child_count(), 0)
@@ -184,21 +184,21 @@ func test_sold_out_and_full_bank_stock_reject_trades() -> void:
 	assert_eq(player.carried_slabs, 1)
 	assert_eq(bank.market.stock_of(BankMarket.SLABS), BankMarket.STOCK_CAP)
 	assert_signal_not_emitted(hub, "board_changed")
-	_assert_hub(20)
+	_assert_hub(100)
 
 
 func test_board_and_button_quotes_refresh_when_stock_drifts() -> void:
 	bank.market.buy(BankMarket.INGOTS, 4)
 	_open_bank()
-	hub.add_gold(20)
-	assert_string_contains(bank.price_board_label.text, "Ingots  16  ·  6 / 9")
-	assert_eq(buy_ingot.prompt_text(player), "[Click / E] Buy iron ingot (9 gold)")
+	hub.add_gold(100)
+	assert_string_contains(bank.price_board_label.text, "Ingots  16  ·  33 / 42")
+	assert_eq(buy_ingot.prompt_text(player), "[Click / E] Buy iron ingot (42 gold)")
 	main.call("_physics_process", 7.0)
 	assert_eq(bank.market.stock_of(BankMarket.INGOTS), 16)
 	main.call("_physics_process", 1.0)
-	assert_string_contains(bank.price_board_label.text, "Ingots  17  ·  6 / 8")
-	assert_eq(buy_ingot.prompt_text(player), "[Click / E] Buy iron ingot (8 gold)")
-	_assert_hub(20)
+	assert_string_contains(bank.price_board_label.text, "Ingots  17  ·  31 / 39")
+	assert_eq(buy_ingot.prompt_text(player), "[Click / E] Buy iron ingot (39 gold)")
+	_assert_hub(100)
 
 
 func _open_bank() -> void:
@@ -232,7 +232,7 @@ func _collect_pickup(kind: Player.Carried) -> void:
 
 func _assert_hub(gold: int) -> void:
 	assert_eq(hub.hub_gold, gold)
-	assert_eq(hub.tax_pot, 10)
+	assert_eq(hub.tax_pot, 50)
 	assert_eq(hub.hub_planks, 7)
 	assert_eq(hub.hub_slabs, 4)
 	assert_eq(hub.hub_iron, 3)

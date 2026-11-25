@@ -33,9 +33,9 @@ func _init(stock_cap: int = STOCK_CAP, drift_seconds: float = DRIFT_SECONDS,
 	_stock_cap = maxi(stock_cap, 1)
 	_drift_seconds = drift_seconds if is_finite(drift_seconds) and drift_seconds > 0.0 else DRIFT_SECONDS
 	_spread = clampf(spread, 0.0, 1.0)
-	register_good(PLANKS, 2, 20)
-	register_good(SLABS, 3, 20)
-	register_good(INGOTS, 6, 20)
+	register_good(PLANKS, 10, 20)
+	register_good(SLABS, 15, 20)
+	register_good(INGOTS, 30, 20)
 
 
 ## Adds a future good at its reference stock without replacing existing inventory.

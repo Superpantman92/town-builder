@@ -11,15 +11,15 @@ func test_reference_stock_and_starting_quotes() -> void:
 	assert_eq(market.stock_of(BankMarket.PLANKS), 20)
 	assert_eq(market.stock_of(BankMarket.SLABS), 20)
 	assert_eq(market.stock_of(BankMarket.INGOTS), 20)
-	assert_eq(market.quote_mid(BankMarket.PLANKS), 2.0)
-	assert_eq(market.quote_mid(BankMarket.SLABS), 3.0)
-	assert_eq(market.quote_mid(BankMarket.INGOTS), 6.0)
-	assert_eq(market.quote_sell(BankMarket.PLANKS), 1)
-	assert_eq(market.quote_sell(BankMarket.SLABS), 2)
-	assert_eq(market.quote_sell(BankMarket.INGOTS), 5)
-	assert_eq(market.quote_buy(BankMarket.PLANKS), 3)
-	assert_eq(market.quote_buy(BankMarket.SLABS), 4)
-	assert_eq(market.quote_buy(BankMarket.INGOTS), 7)
+	assert_eq(market.quote_mid(BankMarket.PLANKS), 10.0)
+	assert_eq(market.quote_mid(BankMarket.SLABS), 15.0)
+	assert_eq(market.quote_mid(BankMarket.INGOTS), 30.0)
+	assert_eq(market.quote_sell(BankMarket.PLANKS), 9)
+	assert_eq(market.quote_sell(BankMarket.SLABS), 13)
+	assert_eq(market.quote_sell(BankMarket.INGOTS), 27)
+	assert_eq(market.quote_buy(BankMarket.PLANKS), 11)
+	assert_eq(market.quote_buy(BankMarket.SLABS), 17)
+	assert_eq(market.quote_buy(BankMarket.INGOTS), 33)
 
 
 func test_sales_use_pre_trade_quotes_and_lower_prices() -> void:
@@ -30,20 +30,21 @@ func test_sales_use_pre_trade_quotes_and_lower_prices() -> void:
 		assert_eq(market.sell(good), quote)
 		assert_eq(market.stock_of(good), expected_stock)
 		assert_lt(market.quote_mid(good), mid)
-	assert_eq(market.quote_sell(good), 4)
+	assert_eq(market.quote_sell(good), 21)
 	assert_eq(market.stock_of(BankMarket.SLABS), 20)
 
 
-func test_ten_planks_at_reference_stock_lower_market_value_with_sell_quote_at_floor() -> void:
-	var good: StringName = BankMarket.PLANKS
-	var starting_mid: float = market.quote_mid(good)
-	var starting_buy: int = market.quote_buy(good)
-	for unit: int in range(10):
-		assert_eq(market.sell(good), 1)
-	assert_eq(market.stock_of(good), 30)
-	assert_lt(market.quote_mid(good), starting_mid)
-	assert_lt(market.quote_buy(good), starting_buy)
-	assert_eq(market.quote_sell(good), 1)
+func test_selling_ten_units_lowers_each_goods_quotes() -> void:
+	for good: StringName in [BankMarket.PLANKS, BankMarket.SLABS, BankMarket.INGOTS]:
+		var starting_mid: float = market.quote_mid(good)
+		var starting_buy: int = market.quote_buy(good)
+		var starting_sell: int = market.quote_sell(good)
+		assert_gt(starting_sell, 1, String(good))
+		assert_eq(market.sell(good, 10), 10 * starting_sell, String(good))
+		assert_eq(market.stock_of(good), 30, String(good))
+		assert_lt(market.quote_mid(good), starting_mid, String(good))
+		assert_lt(market.quote_buy(good), starting_buy, String(good))
+		assert_lt(market.quote_sell(good), starting_sell, String(good))
 
 
 func test_buys_raise_prices_and_the_spread_stays_positive() -> void:
@@ -54,7 +55,7 @@ func test_buys_raise_prices_and_the_spread_stays_positive() -> void:
 		assert_eq(market.stock_of(good), expected_stock)
 		assert_gte(market.quote_buy(good), buy_quote)
 		assert_gt(market.quote_buy(good), market.quote_sell(good))
-	assert_eq(market.quote_buy(good), 17)
+	assert_eq(market.quote_buy(good), 83)
 
 
 func test_clamps_and_stock_limits() -> void:
@@ -64,17 +65,17 @@ func test_clamps_and_stock_limits() -> void:
 	assert_eq(market.buy(good, 20), 20)
 	assert_eq(market.buy(good), 0)
 	assert_eq(market.stock_of(good), 0)
-	assert_eq(market.quote_mid(good), 15.0)
-	assert_eq(market.quote_sell(good), 13)
-	assert_eq(market.quote_buy(good), 17)
+	assert_eq(market.quote_mid(good), 75.0)
+	assert_eq(market.quote_sell(good), 67)
+	assert_eq(market.quote_buy(good), 83)
 	assert_eq(market.sell(good, BankMarket.STOCK_CAP + 1), 0)
 	assert_eq(market.stock_of(good), 0)
-	assert_eq(market.sell(good, BankMarket.STOCK_CAP), 13 * BankMarket.STOCK_CAP)
+	assert_eq(market.sell(good, BankMarket.STOCK_CAP), 67 * BankMarket.STOCK_CAP)
 	assert_eq(market.sell(good), 0)
 	assert_eq(market.stock_of(good), BankMarket.STOCK_CAP)
-	assert_almost_eq(market.quote_mid(good), 2.4, 0.0001)
-	assert_eq(market.quote_sell(good), 2)
-	assert_eq(market.quote_buy(good), 3)
+	assert_almost_eq(market.quote_mid(good), 12.0, 0.0001)
+	assert_eq(market.quote_sell(good), 10)
+	assert_eq(market.quote_buy(good), 14)
 
 
 func test_drift_moves_each_good_toward_reference_stock() -> void:
@@ -95,8 +96,8 @@ func test_drift_moves_each_good_toward_reference_stock() -> void:
 	assert_eq(market.stock_of(BankMarket.INGOTS), 23)
 	assert_eq(market.stock_of(BankMarket.PLANKS), 4)
 	assert_true(market.advance(1000.0))
-	assert_eq(market.quote_mid(BankMarket.INGOTS), 6.0)
-	assert_eq(market.quote_mid(BankMarket.PLANKS), 2.0)
+	assert_eq(market.quote_mid(BankMarket.INGOTS), 30.0)
+	assert_eq(market.quote_mid(BankMarket.PLANKS), 10.0)
 	assert_false(market.advance(8.0))
 
 
@@ -118,8 +119,8 @@ func test_catalog_contains_processed_goods_and_accepts_future_registration() -> 
 func test_custom_cap_drift_and_spread() -> void:
 	market = BankMarket.new(5, 2.0, 0.0)
 	assert_eq(market.stock_of(BankMarket.SLABS), 5)
-	assert_eq(market.quote_sell(BankMarket.SLABS), 3)
-	assert_eq(market.quote_buy(BankMarket.SLABS), 4)
+	assert_eq(market.quote_sell(BankMarket.SLABS), 15)
+	assert_eq(market.quote_buy(BankMarket.SLABS), 16)
 	assert_eq(market.sell(BankMarket.SLABS), 0)
 	assert_eq(market.buy(BankMarket.SLABS), 1)
 	assert_true(market.advance(2.0))

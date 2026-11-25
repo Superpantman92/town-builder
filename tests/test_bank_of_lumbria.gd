@@ -110,12 +110,12 @@ func _seed_stock() -> void:
 	town.sim.deposit_planks_at_hub(7)
 	town.sim.deposit_slabs_at_hub(4)
 	town.sim.advance(40.0)
-	assert_eq(town.sim.collect_taxes(), 2)
+	assert_eq(town.sim.collect_taxes(), 10)
 	watch_signals(town.sim)
 
 
 func _assert_stock() -> void:
 	assert_signal_not_emitted(town.sim, "board_changed")
-	assert_eq(town.sim.hub_gold, 2)
+	assert_eq(town.sim.hub_gold, 10)
 	assert_eq(town.sim.hub_planks, 7)
 	assert_eq(town.sim.hub_slabs, 4)

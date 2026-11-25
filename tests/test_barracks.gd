@@ -10,17 +10,17 @@ func before_each() -> void:
 
 
 func test_foot_and_ranged_spend_treasury_and_their_own_weapon_kind() -> void:
-	economy.add_gold(25)
+	economy.add_gold(125)
 	economy.deposit_weapons_at_hub(WeaponType.Kind.SWORD, 2)
 	economy.deposit_weapons_at_hub(WeaponType.Kind.BOW)
 	watch_signals(economy)
 	watch_signals(roster)
 	assert_eq(roster.recruit(ArmyRoster.Kind.FOOT), "")
-	assert_eq(economy.hub_gold, 15)
+	assert_eq(economy.hub_gold, 75)
 	assert_eq(economy.weapon_count(WeaponType.Kind.SWORD), 1)
 	assert_eq(economy.weapon_count(WeaponType.Kind.BOW), 1)
 	assert_eq(roster.recruit(ArmyRoster.Kind.RANGED), "")
-	assert_eq(economy.hub_gold, 3)
+	assert_eq(economy.hub_gold, 15)
 	assert_eq(economy.weapon_count(WeaponType.Kind.SWORD), 1)
 	assert_eq(economy.weapon_count(WeaponType.Kind.BOW), 0)
 	assert_eq(roster.count(ArmyRoster.Kind.FOOT), 1)
@@ -32,44 +32,44 @@ func test_foot_and_ranged_spend_treasury_and_their_own_weapon_kind() -> void:
 
 
 func test_short_treasury_does_not_spend_weapons_or_uncollected_taxes() -> void:
-	economy.tax_rate = 1.0
+	economy.tax_rate = 5.0
 	economy.add_worker(Vector3.ZERO)
 	economy.advance(20.0)
 	economy.deposit_weapons_at_hub(WeaponType.Kind.SWORD)
 	watch_signals(economy)
 	assert_string_contains(roster.recruit(ArmyRoster.Kind.FOOT), "treasury gold")
 	assert_eq(economy.hub_gold, 0)
-	assert_eq(economy.tax_pot, 20)
+	assert_eq(economy.tax_pot, 100)
 	assert_eq(economy.weapon_count(WeaponType.Kind.SWORD), 1)
 	assert_eq(roster.size(), 0)
 	assert_signal_not_emitted(economy, "board_changed")
 	economy.collect_taxes()
 	assert_eq(roster.recruit(ArmyRoster.Kind.FOOT), "")
-	assert_eq(economy.hub_gold, 10)
+	assert_eq(economy.hub_gold, 50)
 	assert_eq(economy.workers.size(), 1)
 
 
 func test_missing_sword_or_bow_does_not_spend_gold_or_the_other_weapon() -> void:
-	economy.add_gold(30)
+	economy.add_gold(150)
 	economy.deposit_weapons_at_hub(WeaponType.Kind.BOW)
 	assert_string_contains(roster.recruit(ArmyRoster.Kind.FOOT), "sword")
-	assert_eq(economy.hub_gold, 30)
+	assert_eq(economy.hub_gold, 150)
 	assert_eq(economy.weapon_count(WeaponType.Kind.BOW), 1)
 	assert_eq(roster.recruit(ArmyRoster.Kind.RANGED), "")
 	economy.deposit_weapons_at_hub(WeaponType.Kind.SWORD)
 	assert_string_contains(roster.recruit(ArmyRoster.Kind.RANGED), "bow")
-	assert_eq(economy.hub_gold, 18)
+	assert_eq(economy.hub_gold, 90)
 	assert_eq(economy.weapon_count(WeaponType.Kind.SWORD), 1)
 	assert_eq(roster.size(), 1)
 
 
 func test_siege_spends_hub_materials_only_and_notifies_after_all_debits() -> void:
-	economy.add_gold(16)
+	economy.add_gold(80)
 	economy.add_pile_wood(20)
 	assert_string_contains(roster.recruit(ArmyRoster.Kind.SIEGE), "planks")
 	economy.deposit_planks_at_hub(6)
 	assert_string_contains(roster.recruit(ArmyRoster.Kind.SIEGE), "iron")
-	assert_eq(economy.hub_gold, 16)
+	assert_eq(economy.hub_gold, 80)
 	assert_eq(economy.hub_planks, 6)
 	assert_eq(economy.pile_wood, 20)
 	economy.deposit_iron_at_hub(3)
@@ -77,7 +77,7 @@ func test_siege_spends_hub_materials_only_and_notifies_after_all_debits() -> voi
 	assert_eq(roster.recruit(ArmyRoster.Kind.SIEGE), "")
 	assert_eq(roster.count(ArmyRoster.Kind.SIEGE), 1)
 	var snapshot: HubStockSnapshot = get_signal_parameters(economy, "board_changed")[0] as HubStockSnapshot
-	assert_eq(snapshot.gold.value, 1)
+	assert_eq(snapshot.gold.value, 5)
 	assert_eq(snapshot.planks.value, 1)
 	assert_eq(snapshot.iron.value, 1)
 	assert_signal_emit_count(economy, "board_changed", 1)
@@ -85,7 +85,7 @@ func test_siege_spends_hub_materials_only_and_notifies_after_all_debits() -> voi
 
 
 func test_cap_counts_siege_and_a_lost_unit_frees_a_slot() -> void:
-	economy.add_gold(200)
+	economy.add_gold(1000)
 	economy.deposit_weapons_at_hub(WeaponType.Kind.SWORD, 12)
 	economy.deposit_planks_at_hub(5)
 	economy.deposit_iron_at_hub(2)
