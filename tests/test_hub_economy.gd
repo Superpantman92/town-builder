@@ -86,6 +86,33 @@ func test_hub_deposit_and_pile_withdrawals_use_separate_totals() -> void:
 	assert_signal_emit_count(hub, "board_changed", 6)
 
 
+func test_weapons_are_unlocked_by_deposits_and_spent_by_kind() -> void:
+	watch_signals(hub)
+	assert_false(hub.board_snapshot().weapons.unlocked)
+	assert_eq(hub.deposit_weapons_at_hub(WeaponType.Kind.NONE), 0)
+	assert_eq(hub.deposit_weapons_at_hub(WeaponType.Kind.BOW, -1), 0)
+	assert_false(hub.try_spend_weapons(WeaponType.Kind.SWORD))
+	assert_signal_emit_count(hub, "board_changed", 0)
+
+	assert_eq(hub.deposit_weapons_at_hub(WeaponType.Kind.SWORD, 2), 2)
+	assert_eq(hub.deposit_weapons_at_hub(WeaponType.Kind.BOW), 1)
+	var delivered: HubStockSnapshot.WeaponsSlot = hub.board_snapshot().weapons
+	assert_true(delivered.unlocked)
+	assert_eq(delivered.value, 3)
+	assert_eq(delivered.swords, 2)
+	assert_eq(delivered.bows, 1)
+	assert_false(hub.try_spend_weapons(WeaponType.Kind.BOW, 2))
+	assert_false(hub.try_spend_weapons(WeaponType.Kind.BOW, 0))
+	assert_true(hub.try_spend_weapons(WeaponType.Kind.BOW))
+	assert_false(hub.try_spend_weapons(WeaponType.Kind.BOW))
+	assert_eq(hub.weapon_count(WeaponType.Kind.SWORD), 2)
+	assert_true(hub.try_spend_weapons(WeaponType.Kind.SWORD, 2))
+	assert_true(hub.board_snapshot().weapons.unlocked)
+	assert_eq(hub.board_snapshot().weapons.value, 0)
+	assert_eq(delivered.value, 3, "Earlier snapshots preserve the original counts")
+	assert_signal_emit_count(hub, "board_changed", 4)
+
+
 func test_lumberhouse_clamps_puts_and_reports_capacity_and_full_state_on_the_board() -> void:
 	assert_eq(hub.pile_capacity, 40)
 	watch_signals(hub)
