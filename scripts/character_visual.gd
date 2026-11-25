@@ -14,8 +14,10 @@ enum Locomotion { IDLE, WALK, RUN }
 enum HatStyle { NONE, STRAW, CROWN }
 
 const LANDING_SECONDS: float = 0.15
-## How long the sword-attack stub arcs the right arm out and back.
-const SWORD_SWING_SECONDS: float = 0.22
+# The first pose puts the hand on the scabbard mouth. The second lifts the
+# blade out and away from the cape before the wrist turns into the ready pose.
+const SWORD_GRASP: Vector3 = Vector3(0.28, 0.0, 0.47)
+const SWORD_LIFT: Vector3 = Vector3(0.98, 0.0, 1.90)
 
 @export_group("Look")
 @export var skin_color: Color = Color(0.93, 0.74, 0.58)
@@ -43,7 +45,7 @@ const SWORD_SWING_SECONDS: float = 0.22
 @export var run_bob: float = 0.08
 @export var run_lean: float = 0.12
 @export var blend_speed: float = 10.0
-## Right arm rest angle (radians) while the sword is drawn, drawing, or sheathing.
+## Right arm rest angle (radians) while the sword is drawn.
 @export var sword_ready_pose: float = -1.0
 
 ## Set by the owner: true while the axe is swinging.
@@ -59,9 +61,9 @@ var carrying_stone: bool = false
 var is_sword_drawn: bool:
 	get: return sword.is_sword_drawn
 
-## True for the brief duration of a sword-attack stub. No damage or hit detection.
+## True through the wind-up, arc, and recovery.
 var is_sword_swinging: bool:
-	get: return _sword_swing_time >= 0.0
+	get: return sword.is_swinging
 
 signal sword_drawn_changed(is_drawn: bool)
 
@@ -72,8 +74,7 @@ var _amplitude: float = 0.0
 var _idle_time: float = 0.0
 var _was_airborne: bool = false
 var _landing_time: float = 0.0
-## Negative while idle; counts up through `SWORD_SWING_SECONDS` after a swing.
-var _sword_swing_time: float = -1.0
+var _draw_start_pose: Vector3
 
 @onready var rig: Node3D = $Rig
 @onready var leg_left: Node3D = $Rig/LegLeft
@@ -86,6 +87,7 @@ var _sword_swing_time: float = -1.0
 @onready var straw_hat: Node3D = $Rig/StrawHat
 @onready var crown: Node3D = $Rig/Crown
 @onready var cape: Node3D = $Rig/Cape
+@onready var scabbard: Node3D = $Rig/HipSocket/Scabbard
 @onready var sword: Sword = $Rig/Sword
 
 
@@ -96,7 +98,10 @@ func _ready() -> void:
 
 ## Starts the draw animation. Returns false (no-op) if not fully sheathed.
 func try_draw_sword() -> bool:
-	return sword.start_draw()
+	if not show_sword or carrying or not sword.start_draw():
+		return false
+	_draw_start_pose = arm_right.rotation
+	return true
 
 
 ## Starts the sheathe animation. Returns false (no-op) if not fully drawn.
@@ -109,10 +114,8 @@ func force_sheathe_sword() -> void:
 	sword.force_sheathe()
 
 
-## Starts the sword-attack stub: a short right-arm arc, no damage or hit
-## detection. Only meaningful while `is_sword_drawn` is true.
-func play_sword_swing() -> void:
-	_sword_swing_time = 0.0
+func play_sword_swing() -> bool:
+	return show_sword and not carrying and sword.start_slash()
 
 
 func apply_look() -> void:
@@ -130,6 +133,7 @@ func apply_look() -> void:
 	cape.visible = show_cape
 	axe.visible = show_axe
 	sword.visible = show_sword
+	scabbard.visible = show_sword
 	carried_log.visible = carrying and not carrying_stone
 	carried_stone.visible = carrying and carrying_stone
 
@@ -150,12 +154,6 @@ func is_moving() -> bool:
 ## Advances the limb cycle. Call once per physics frame.
 func update_motion(horizontal_speed: float, delta: float, airborne: bool = false) -> void:
 	sword.update(delta)
-	var sword_swing_progress: float = -1.0
-	if _sword_swing_time >= 0.0:
-		_sword_swing_time += delta
-		sword_swing_progress = clampf(_sword_swing_time / SWORD_SWING_SECONDS, 0.0, 1.0)
-		if _sword_swing_time >= SWORD_SWING_SECONDS:
-			_sword_swing_time = -1.0
 	locomotion = locomotion_for_speed(horizontal_speed)
 	var running: bool = locomotion == Locomotion.RUN
 	var blend: float = clampf(delta * blend_speed, 0.0, 1.0)
@@ -195,17 +193,35 @@ func update_motion(horizontal_speed: float, delta: float, airborne: bool = false
 	if chopping:
 		left_target = -0.9
 	arm_left.rotation.x = lerp_angle(arm_left.rotation.x, left_target, blend)
-	var sword_busy: bool = show_sword and sword.state != Sword.State.SHEATHED
-	if chopping:
-		arm_right.rotation.x = lerpf(-2.4, -0.7, chop_swing)
-	elif sword_swing_progress >= 0.0:
-		arm_right.rotation.x = lerpf(sword_ready_pose, sword_ready_pose - 1.6, sin(sword_swing_progress * PI))
-	elif sword_busy:
-		arm_right.rotation.x = lerp_angle(arm_right.rotation.x, sword_ready_pose, blend)
+	var rest_pose: Vector3 = Vector3(right_target, 0.0, 0.08)
+	if show_sword and sword.state != Sword.State.SHEATHED:
+		arm_right.rotation = _sword_arm_pose(rest_pose)
+	elif chopping:
+		arm_right.rotation = Vector3(lerpf(-2.4, -0.7, chop_swing), 0.0, 0.08)
 	else:
-		arm_right.rotation.x = lerp_angle(arm_right.rotation.x, right_target, blend)
+		arm_right.rotation = arm_right.rotation.lerp(rest_pose, blend)
+	if show_sword:
+		sword.update_pose()
 	carried_log.visible = carrying and not carrying_stone
 	carried_stone.visible = carrying and carrying_stone
+
+
+func _sword_arm_pose(rest_pose: Vector3) -> Vector3:
+	var ready: Vector3 = Vector3(sword_ready_pose, 0.42, 0.30)
+	if sword.is_swinging:
+		var yaw: float = sword.slash_yaw
+		var sweep: Vector3 = Vector3(-1.36 - 0.15 * sin(yaw), yaw * 0.73, 0.19)
+		return ready.lerp(sweep, sword.slash_pose_weight)
+	if sword.is_sword_drawn:
+		return ready
+
+	var progress: float = sword.transfer_progress
+	if progress < Sword.GRASP_PROGRESS:
+		var start: Vector3 = _draw_start_pose if sword.state == Sword.State.DRAWING else rest_pose
+		return start.lerp(SWORD_GRASP, smoothstep(0.0, Sword.GRASP_PROGRESS, progress))
+	if progress < Sword.LIFT_PROGRESS:
+		return SWORD_GRASP.lerp(SWORD_LIFT, smoothstep(Sword.GRASP_PROGRESS, Sword.LIFT_PROGRESS, progress))
+	return SWORD_LIFT.lerp(ready, smoothstep(Sword.LIFT_PROGRESS, 1.0, progress))
 
 
 func _tint(node: Node, color: Color) -> void:

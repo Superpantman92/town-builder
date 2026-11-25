@@ -89,3 +89,25 @@ func test_force_sheathe_snaps_even_mid_draw() -> void:
 	sword.force_sheathe()
 	assert_eq(sword.state, Sword.State.SHEATHED)
 	assert_false(sword.is_sword_drawn)
+
+
+func test_transfer_moves_the_gripped_sword_outside_the_hip_and_reverses() -> void:
+	var hip: Vector3 = sword.hip_socket.position
+	assert_true(visual.scabbard.visible)
+	assert_true(visual.try_draw_sword())
+	visual.update_motion(0.0, sword.draw_seconds * Sword.GRASP_PROGRESS)
+	assert_almost_eq(sword.position, hip, Vector3.ONE * 0.005)
+	assert_almost_eq(sword.global_position, sword.hand_socket.global_position, Vector3.ONE * 0.005)
+
+	visual.update_motion(0.0, sword.draw_seconds * (Sword.LIFT_PROGRESS - Sword.GRASP_PROGRESS))
+	var lifted: Vector3 = sword.position
+	assert_gt(lifted.x, hip.x + 0.20)
+	assert_gt(lifted.y, hip.y + 0.40)
+	assert_almost_eq(sword.global_position, sword.hand_socket.global_position, Vector3.ONE * 0.005)
+
+	visual.update_motion(0.0, sword.draw_seconds)
+	assert_true(sword.is_sword_drawn)
+	assert_true(visual.scabbard.visible, "The empty scabbard stays on the hip")
+	assert_true(visual.try_sheathe_sword())
+	visual.update_motion(0.0, sword.sheathe_seconds * (1.0 - Sword.LIFT_PROGRESS))
+	assert_almost_eq(sword.position, lifted, Vector3.ONE * 0.005)
