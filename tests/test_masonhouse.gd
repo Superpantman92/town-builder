@@ -6,7 +6,7 @@ extends GutTest
 const MAIN_SCENE: PackedScene = preload("res://scenes/main.tscn")
 const MASONHOUSE_SCENE: PackedScene = preload("res://scenes/props/masonhouse.tscn")
 ## A valid inside spot near the inside rock at (11, -10), clear of trees, hall, and gate lane.
-const MASONHOUSE_SPOT: Vector3 = Vector3(5.5, 2.2, -6.0)
+const MASONHOUSE_SPOT: Vector3 = Vector3(10.0, 2.2, -5.0)
 
 const INPUT: Vector3 = Vector3(-3.0, 0.0, 0.0)
 const BENCH: Vector3 = Vector3(-1.0, 0.0, 0.0)

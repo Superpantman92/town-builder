@@ -1,4 +1,4 @@
-[gd_scene load_steps=52 format=3]
+[gd_scene load_steps=76 format=3]
 
 [ext_resource type="Script" path="res://scripts/character_visual.gd" id="1_visual"]
 [ext_resource type="Script" path="res://scripts/sword.gd" id="2_sword"]
@@ -61,7 +61,7 @@ size = Vector3(0.52, 0.58, 0.32)
 size = Vector3(0.46, 0.16, 0.28)
 
 [sub_resource type="BoxMesh" id="Mesh_belt"]
-size = Vector3(0.54, 0.08, 0.34)
+size = Vector3(0.535, 0.085, 0.35)
 
 [sub_resource type="BoxMesh" id="Mesh_cape"]
 size = Vector3(0.48, 0.78, 0.05)
@@ -84,8 +84,8 @@ rings = 3
 [sub_resource type="SphereMesh" id="Mesh_head"]
 radius = 0.25
 height = 0.5
-radial_segments = 10
-rings = 6
+radial_segments = 12
+rings = 7
 
 [sub_resource type="SphereMesh" id="Mesh_nose"]
 radius = 0.06
@@ -114,8 +114,8 @@ bottom_radius = 0.19
 height = 0.14
 radial_segments = 8
 
-[sub_resource type="BoxMesh" id="Mesh_crown_point"]
-size = Vector3(0.07, 0.1, 0.07)
+[sub_resource type="PrismMesh" id="Mesh_crown_point"]
+size = Vector3(0.09, 0.12, 0.05)
 
 [sub_resource type="BoxMesh" id="Mesh_handle"]
 size = Vector3(0.05, 0.05, 0.6)
@@ -159,29 +159,134 @@ cull_mode = 2
 shading_mode = 0
 vertex_color_use_as_albedo = true
 
-[sub_resource type="BoxMesh" id="Mesh_sword_grip"]
-size = Vector3(0.09, 0.09, 0.26)
+[sub_resource type="CylinderMesh" id="Mesh_sword_grip"]
+top_radius = 0.032
+bottom_radius = 0.036
+height = 0.22
+radial_segments = 6
+rings = 0
 
 [sub_resource type="BoxMesh" id="Mesh_sword_crossguard"]
-size = Vector3(0.38, 0.074, 0.08)
+size = Vector3(0.07, 0.3, 0.06)
 
 [sub_resource type="BoxMesh" id="Mesh_sword_blade"]
-size = Vector3(0.115, 0.23, 0.76)
+size = Vector3(0.04, 0.14, 0.62)
 
 [sub_resource type="BoxMesh" id="Mesh_scabbard"]
-size = Vector3(0.16, 0.275, 0.79)
+size = Vector3(0.07, 0.17, 0.64)
 
 [sub_resource type="BoxMesh" id="Mesh_scabbard_strap"]
-size = Vector3(0.4, 0.09, 0.085)
+size = Vector3(0.05, 0.012, 0.24)
 
 [sub_resource type="BoxMesh" id="Mesh_scabbard_band"]
-size = Vector3(0.18, 0.295, 0.075)
+size = Vector3(0.085, 0.185, 0.05)
 
 [sub_resource type="BoxMesh" id="Mesh_carried_plank"]
 size = Vector3(1, 0.06, 0.2)
 
 [sub_resource type="StandardMaterial3D" id="Mat_plank"]
 albedo_color = Color(0.86, 0.66, 0.4, 1)
+
+[sub_resource type="StandardMaterial3D" id="Mat_hair"]
+resource_local_to_scene = true
+albedo_color = Color(0.36, 0.22, 0.12, 1)
+roughness = 0.85
+
+[sub_resource type="StandardMaterial3D" id="Mat_trim"]
+resource_local_to_scene = true
+albedo_color = Color(0.62, 0.48, 0.3, 1)
+roughness = 0.75
+
+[sub_resource type="StandardMaterial3D" id="Mat_shine"]
+shading_mode = 0
+albedo_color = Color(1, 1, 1, 1)
+
+[sub_resource type="StandardMaterial3D" id="Mat_gem"]
+albedo_color = Color(0.85, 0.12, 0.2, 1)
+metallic = 0.2
+roughness = 0.3
+
+[sub_resource type="StandardMaterial3D" id="Mat_grip_wrap"]
+albedo_color = Color(0.28, 0.14, 0.07, 1)
+roughness = 0.9
+
+[sub_resource type="SphereMesh" id="Mesh_hair"]
+radius = 0.268
+height = 0.268
+radial_segments = 12
+rings = 4
+is_hemisphere = true
+
+[sub_resource type="SphereMesh" id="Mesh_ear"]
+radius = 0.055
+height = 0.11
+radial_segments = 6
+rings = 3
+
+[sub_resource type="BoxMesh" id="Mesh_brow"]
+size = Vector3(0.09, 0.024, 0.024)
+
+[sub_resource type="BoxMesh" id="Mesh_mouth"]
+size = Vector3(0.08, 0.022, 0.02)
+
+[sub_resource type="BoxMesh" id="Mesh_eye_shine"]
+size = Vector3(0.018, 0.022, 0.01)
+
+[sub_resource type="CylinderMesh" id="Mesh_neck"]
+top_radius = 0.085
+bottom_radius = 0.095
+height = 0.12
+radial_segments = 8
+rings = 0
+
+[sub_resource type="CylinderMesh" id="Mesh_collar"]
+top_radius = 0.15
+bottom_radius = 0.2
+height = 0.07
+radial_segments = 8
+rings = 0
+
+[sub_resource type="BoxMesh" id="Mesh_tunic_hem"]
+size = Vector3(0.5, 0.17, 0.33)
+
+[sub_resource type="BoxMesh" id="Mesh_hem_trim"]
+size = Vector3(0.51, 0.04, 0.34)
+
+[sub_resource type="BoxMesh" id="Mesh_placket"]
+size = Vector3(0.07, 0.5, 0.012)
+
+[sub_resource type="BoxMesh" id="Mesh_buckle"]
+size = Vector3(0.11, 0.09, 0.03)
+
+[sub_resource type="BoxMesh" id="Mesh_pouch"]
+size = Vector3(0.07, 0.13, 0.15)
+
+[sub_resource type="SphereMesh" id="Mesh_shoulder"]
+radius = 0.105
+height = 0.19
+radial_segments = 8
+rings = 3
+
+[sub_resource type="BoxMesh" id="Mesh_cuff"]
+size = Vector3(0.17, 0.06, 0.18)
+
+[sub_resource type="BoxMesh" id="Mesh_boot_cuff"]
+size = Vector3(0.22, 0.07, 0.23)
+
+[sub_resource type="BoxMesh" id="Mesh_crown_gem"]
+size = Vector3(0.06, 0.06, 0.03)
+
+[sub_resource type="SphereMesh" id="Mesh_pommel"]
+radius = 0.05
+height = 0.09
+radial_segments = 6
+rings = 3
+
+[sub_resource type="PrismMesh" id="Mesh_blade_tip"]
+size = Vector3(0.14, 0.12, 0.04)
+
+[sub_resource type="PrismMesh" id="Mesh_chape"]
+size = Vector3(0.17, 0.09, 0.07)
 
 [node name="CharacterVisual" type="Node3D"]
 script = ExtResource("1_visual")
@@ -202,6 +307,36 @@ mesh = SubResource("Mesh_torso")
 position = Vector3(0, 0.88, 0)
 material_override = SubResource("Mat_boots")
 mesh = SubResource("Mesh_belt")
+
+[node name="TunicHem" type="MeshInstance3D" parent="Rig"]
+position = Vector3(0, 0.78, 0)
+material_override = SubResource("Mat_shirt")
+mesh = SubResource("Mesh_tunic_hem")
+
+[node name="HemTrim" type="MeshInstance3D" parent="Rig"]
+position = Vector3(0, 0.705, 0)
+material_override = SubResource("Mat_trim")
+mesh = SubResource("Mesh_hem_trim")
+
+[node name="Collar" type="MeshInstance3D" parent="Rig"]
+position = Vector3(0, 1.43, 0)
+material_override = SubResource("Mat_trim")
+mesh = SubResource("Mesh_collar")
+
+[node name="Placket" type="MeshInstance3D" parent="Rig"]
+position = Vector3(0, 1.15, 0.162)
+material_override = SubResource("Mat_trim")
+mesh = SubResource("Mesh_placket")
+
+[node name="Buckle" type="MeshInstance3D" parent="Rig"]
+position = Vector3(0, 0.88, 0.175)
+material_override = SubResource("Mat_sword_brass")
+mesh = SubResource("Mesh_buckle")
+
+[node name="Pouch" type="MeshInstance3D" parent="Rig"]
+position = Vector3(-0.29, 0.83, 0.04)
+material_override = SubResource("Mat_scabbard")
+mesh = SubResource("Mesh_pouch")
 
 [node name="Cape" type="MeshInstance3D" parent="Rig"]
 visible = false
@@ -230,6 +365,68 @@ position = Vector3(0.09, 1.71, 0.225)
 material_override = SubResource("Mat_eye")
 mesh = SubResource("Mesh_eye")
 
+[node name="EyeShineLeft" type="MeshInstance3D" parent="Rig"]
+position = Vector3(-0.075, 1.73, 0.243)
+material_override = SubResource("Mat_shine")
+mesh = SubResource("Mesh_eye_shine")
+
+[node name="EyeShineRight" type="MeshInstance3D" parent="Rig"]
+position = Vector3(0.105, 1.73, 0.243)
+material_override = SubResource("Mat_shine")
+mesh = SubResource("Mesh_eye_shine")
+
+[node name="BrowLeft" type="MeshInstance3D" parent="Rig"]
+position = Vector3(-0.095, 1.79, 0.218)
+rotation = Vector3(0, 0, -0.1)
+material_override = SubResource("Mat_hair")
+mesh = SubResource("Mesh_brow")
+
+[node name="BrowRight" type="MeshInstance3D" parent="Rig"]
+position = Vector3(0.095, 1.79, 0.218)
+rotation = Vector3(0, 0, 0.1)
+material_override = SubResource("Mat_hair")
+mesh = SubResource("Mesh_brow")
+
+[node name="Mouth" type="MeshInstance3D" parent="Rig"]
+position = Vector3(0, 1.555, 0.232)
+material_override = SubResource("Mat_eye")
+mesh = SubResource("Mesh_mouth")
+
+[node name="MouthCornerLeft" type="MeshInstance3D" parent="Rig"]
+position = Vector3(-0.052, 1.564, 0.229)
+rotation = Vector3(0, 0, -0.7)
+material_override = SubResource("Mat_eye")
+mesh = SubResource("Mesh_eye_shine")
+
+[node name="MouthCornerRight" type="MeshInstance3D" parent="Rig"]
+position = Vector3(0.052, 1.564, 0.229)
+rotation = Vector3(0, 0, 0.7)
+material_override = SubResource("Mat_eye")
+mesh = SubResource("Mesh_eye_shine")
+
+[node name="Hair" type="MeshInstance3D" parent="Rig"]
+position = Vector3(0, 1.7, -0.015)
+rotation = Vector3(-0.55, 0, 0)
+material_override = SubResource("Mat_hair")
+mesh = SubResource("Mesh_hair")
+
+[node name="EarLeft" type="MeshInstance3D" parent="Rig"]
+position = Vector3(-0.245, 1.65, 0)
+scale = Vector3(0.6, 1, 0.9)
+material_override = SubResource("Mat_skin")
+mesh = SubResource("Mesh_ear")
+
+[node name="EarRight" type="MeshInstance3D" parent="Rig"]
+position = Vector3(0.245, 1.65, 0)
+scale = Vector3(0.6, 1, 0.9)
+material_override = SubResource("Mat_skin")
+mesh = SubResource("Mesh_ear")
+
+[node name="Neck" type="MeshInstance3D" parent="Rig"]
+position = Vector3(0, 1.45, 0)
+material_override = SubResource("Mat_skin")
+mesh = SubResource("Mesh_neck")
+
 [node name="StrawHat" type="Node3D" parent="Rig"]
 visible = false
 position = Vector3(0, 1.84, 0)
@@ -257,11 +454,13 @@ material_override = SubResource("Mat_hat")
 mesh = SubResource("Mesh_crown_point")
 
 [node name="PointLeft" type="MeshInstance3D" parent="Rig/Crown"]
+rotation = Vector3(0, 1.5708, 0)
 position = Vector3(-0.17, 0.1, 0)
 material_override = SubResource("Mat_hat")
 mesh = SubResource("Mesh_crown_point")
 
 [node name="PointRight" type="MeshInstance3D" parent="Rig/Crown"]
+rotation = Vector3(0, 1.5708, 0)
 position = Vector3(0.17, 0.1, 0)
 material_override = SubResource("Mat_hat")
 mesh = SubResource("Mesh_crown_point")
@@ -270,6 +469,12 @@ mesh = SubResource("Mesh_crown_point")
 position = Vector3(0, 0.1, -0.17)
 material_override = SubResource("Mat_hat")
 mesh = SubResource("Mesh_crown_point")
+
+[node name="Gem" type="MeshInstance3D" parent="Rig/Crown"]
+position = Vector3(0, 0, 0.205)
+rotation = Vector3(0, 0, 0.785)
+material_override = SubResource("Mat_gem")
+mesh = SubResource("Mesh_crown_gem")
 
 [node name="LegLeft" type="Node3D" parent="Rig"]
 position = Vector3(-0.12, 0.8, 0)
@@ -284,6 +489,11 @@ position = Vector3(0, -0.735, 0.04)
 material_override = SubResource("Mat_boots")
 mesh = SubResource("Mesh_boot")
 
+[node name="BootCuff" type="MeshInstance3D" parent="Rig/LegLeft"]
+position = Vector3(0, -0.63, 0.01)
+material_override = SubResource("Mat_boots")
+mesh = SubResource("Mesh_boot_cuff")
+
 [node name="LegRight" type="Node3D" parent="Rig"]
 position = Vector3(0.12, 0.8, 0)
 
@@ -296,6 +506,11 @@ mesh = SubResource("Mesh_leg")
 position = Vector3(0, -0.735, 0.04)
 material_override = SubResource("Mat_boots")
 mesh = SubResource("Mesh_boot")
+
+[node name="BootCuff" type="MeshInstance3D" parent="Rig/LegRight"]
+position = Vector3(0, -0.63, 0.01)
+material_override = SubResource("Mat_boots")
+mesh = SubResource("Mesh_boot_cuff")
 
 [node name="ArmLeft" type="Node3D" parent="Rig"]
 position = Vector3(-0.34, 1.36, 0)
@@ -311,6 +526,16 @@ position = Vector3(0, -0.5, 0)
 material_override = SubResource("Mat_skin")
 mesh = SubResource("Mesh_hand")
 
+[node name="Shoulder" type="MeshInstance3D" parent="Rig/ArmLeft"]
+position = Vector3(0, -0.03, 0)
+material_override = SubResource("Mat_shirt")
+mesh = SubResource("Mesh_shoulder")
+
+[node name="Cuff" type="MeshInstance3D" parent="Rig/ArmLeft"]
+position = Vector3(0, -0.42, 0)
+material_override = SubResource("Mat_trim")
+mesh = SubResource("Mesh_cuff")
+
 [node name="ArmRight" type="Node3D" parent="Rig"]
 position = Vector3(0.34, 1.36, 0)
 rotation = Vector3(0, 0, 0.08)
@@ -324,6 +549,16 @@ mesh = SubResource("Mesh_sleeve")
 position = Vector3(0, -0.5, 0)
 material_override = SubResource("Mat_skin")
 mesh = SubResource("Mesh_hand")
+
+[node name="Shoulder" type="MeshInstance3D" parent="Rig/ArmRight"]
+position = Vector3(0, -0.03, 0)
+material_override = SubResource("Mat_shirt")
+mesh = SubResource("Mesh_shoulder")
+
+[node name="Cuff" type="MeshInstance3D" parent="Rig/ArmRight"]
+position = Vector3(0, -0.42, 0)
+material_override = SubResource("Mat_trim")
+mesh = SubResource("Mesh_cuff")
 
 [node name="Axe" type="Node3D" parent="Rig/ArmRight"]
 visible = false
@@ -383,62 +618,71 @@ visible = false
 position = Vector3(0, 1.06, 0.46)
 
 [node name="HipSocket" type="Node3D" parent="Rig"]
-position = Vector3(0.566, 0.932, -0.123)
-rotation = Vector3(2.04, 0.23, 0)
+position = Vector3(0.29, 0.89245, -0.17)
+rotation = Vector3(1.12132, 3.00295, 3.01657)
 
 [node name="Scabbard" type="Node3D" parent="Rig/HipSocket"]
 visible = false
 
 [node name="Leather" type="MeshInstance3D" parent="Rig/HipSocket/Scabbard"]
-position = Vector3(0, 0, 0.603)
+position = Vector3(0, 0, 0.54)
 material_override = SubResource("Mat_scabbard")
 mesh = SubResource("Mesh_scabbard")
 
 [node name="BeltStrap" type="MeshInstance3D" parent="Rig/HipSocket/Scabbard"]
-transform = Transform3D(0.79135, -0.08181, 0.60586, 0.16237, -0.92729, -0.33729, 0.58940, 0.36529, -0.72053, -0.16087, 0.01663, 0.16684)
+transform = Transform3D(1, 0, 0, 0, 0.96126, -0.27564, 0, 0.27564, 0.96126, -0.04, 0.02, 0.15)
 material_override = SubResource("Mat_scabbard")
 mesh = SubResource("Mesh_scabbard_strap")
 
 [node name="Mouth" type="MeshInstance3D" parent="Rig/HipSocket/Scabbard"]
-position = Vector3(0, 0, 0.24)
+position = Vector3(0, 0, 0.235)
 material_override = SubResource("Mat_sword_brass")
 mesh = SubResource("Mesh_scabbard_band")
 
 [node name="Cap" type="MeshInstance3D" parent="Rig/HipSocket/Scabbard"]
-position = Vector3(0, 0, 0.962)
+position = Vector3(0, 0, 0.84)
 material_override = SubResource("Mat_sword_brass")
 mesh = SubResource("Mesh_scabbard_band")
+
+[node name="Chape" type="MeshInstance3D" parent="Rig/HipSocket/Scabbard"]
+transform = Transform3D(0, 0, 1, 1, 0, 0, 0, 1, 0, 0, 0, 0.905)
+material_override = SubResource("Mat_sword_brass")
+mesh = SubResource("Mesh_chape")
 
 [node name="Sword" type="Node3D" parent="Rig"]
 visible = false
 script = ExtResource("2_sword")
 
 [node name="Grip" type="MeshInstance3D" parent="Rig/Sword"]
-position = Vector3(0, 0, 0.025)
-material_override = SubResource("Mat_wood")
+transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 0, 0.03)
+material_override = SubResource("Mat_grip_wrap")
 mesh = SubResource("Mesh_sword_grip")
 
 [node name="Pommel" type="MeshInstance3D" parent="Rig/Sword"]
-position = Vector3(0, 0, -0.115)
-scale = Vector3(0.32, 1.55, 0.65)
+position = Vector3(0, 0, -0.1)
 material_override = SubResource("Mat_sword_brass")
-mesh = SubResource("Mesh_sword_crossguard")
+mesh = SubResource("Mesh_pommel")
 
 [node name="Crossguard" type="MeshInstance3D" parent="Rig/Sword"]
-position = Vector3(0, 0, 0.17)
+position = Vector3(0, 0, 0.16)
 material_override = SubResource("Mat_sword_brass")
 mesh = SubResource("Mesh_sword_crossguard")
 
 [node name="Blade" type="MeshInstance3D" parent="Rig/Sword"]
-position = Vector3(0, 0, 0.592)
+position = Vector3(0, 0, 0.5)
 material_override = SubResource("Mat_sword_edge")
 mesh = SubResource("Mesh_sword_blade")
 
 [node name="Spine" type="MeshInstance3D" parent="Rig/Sword/Blade"]
-position = Vector3(0, 0, -0.025)
-scale = Vector3(1.05, 0.4, 0.83)
+position = Vector3(0, 0, -0.03)
+scale = Vector3(1.25, 0.3, 0.9)
 material_override = SubResource("Mat_metal")
 mesh = SubResource("Mesh_sword_blade")
+
+[node name="Tip" type="MeshInstance3D" parent="Rig/Sword/Blade"]
+transform = Transform3D(0, 0, 1, 1, 0, 0, 0, 1, 0, 0, 0, 0.37)
+material_override = SubResource("Mat_sword_edge")
+mesh = SubResource("Mesh_blade_tip")
 
 [node name="Trail" type="MeshInstance3D" parent="Rig/Sword"]
 top_level = true

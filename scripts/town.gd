@@ -230,7 +230,7 @@ func placement_problem(recipe: BuildingRecipe, centre: Vector3, yaw: float) -> S
 			return "Must be inside the walls"
 	if perimeter != null and clear.intersects(_gate_lane_rect()):
 		return "Keep the gate lane clear"
-	if hall != null and clear.intersects(hall.keep_out_rect()):
+	if hall != null and (clear.intersects(hall.keep_out_rect()) or clear.intersects(hall.building_rect())):
 		return "Too close to the town hall"
 	if rally_point != null:
 		var rally: Vector2 = Vector2(rally_point.global_position.x, rally_point.global_position.z)
@@ -375,6 +375,7 @@ func army_obstacles() -> Array[Rect2]:
 	if hall != null:
 		var origin: Vector3 = hall.global_position
 		obstacles.append(Rect2(origin.x - 2.83, origin.z - 0.1, 5.66, 3.43))
+		obstacles.append(hall.building_rect())
 		obstacles.append(_centred_rect(hall.worker_spawn.global_position, Vector2(0.85, 0.85)))
 	if _board != null:
 		obstacles.append(_centred_rect(_board.global_position, Vector2(2.36, 0.42)))

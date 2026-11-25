@@ -28,7 +28,7 @@ func test_board_builds_the_blacksmith_near_the_refinery() -> void:
 	town.spawn_finished_building(BuildingRecipe.REFINERY, REFINERY_PLOT)
 	town.spawn_finished_building(BuildingRecipe.LUMBER_YARD, YARD_PLOT)
 	town.spawn_finished_building(BuildingRecipe.MASONHOUSE, Vector3(9.0, 2.2, 6.0))
-	town.spawn_finished_building(BuildingRecipe.ARTISAN, Vector3(-5.7, 2.2, -7.4))
+	town.spawn_finished_building(BuildingRecipe.ARTISAN, Vector3(-9.0, 2.2, -6.0))
 	var board: BuildBoard = town.get_node("BuildBoard") as BuildBoard
 	var control: BuildBoardControl = board.control_for(BuildingRecipe.BLACKSMITH)
 	var recipe: BuildingRecipe = control.recipe

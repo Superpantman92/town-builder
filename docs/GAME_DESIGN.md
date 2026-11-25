@@ -72,6 +72,8 @@ A prompt shows what `E` will do. This same "press E" contract is how the town ce
 
 A chunky wooden hall sits in the middle of the base, with a physical console out front. It is the place where town resources actually land, and the first taste of automation.
 
+The hall building (`scenes/props/town_hall_building.tscn`) is a timber-framed longhouse: stone plinth, log and plaster walls, a steep red shingle roof with crossed gable horns, iron-banded doors under a canopy with a TOWN HALL sign, lit windows, banners, a smoking chimney and a ridge flag. It stands behind a small forecourt, where the army forms up when ordered to defend the centre, and the console stands out front. The building and the forecourt are no-build zones; the land either side of the hall stays buildable.
+
 - **Deposit chute.** Walk up carrying logs and drop them in. A dial on the console ticks up the town's wood.
 - **Big red Spawn Worker button.** Costs wood (**proposed:** 10). Pops out a new peasant, up to four. The first two work inside the walls; the next two go outside, where they will be vulnerable to raids later.
 - **Autopilot lever.** Off: carriers drop logs at the pile and you haul them to the hub yourself. On: carriers deliver all the way to the hub.
