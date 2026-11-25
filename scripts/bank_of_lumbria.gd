@@ -25,6 +25,7 @@ const INGOT_SCENE: PackedScene = preload("res://scenes/props/iron_ingot.tscn")
 
 @onready var counter: BankControl = $Counter
 @onready var price_board_label: Label3D = $PriceBoard/Prices
+@onready var last_trade_label: Label3D = $PriceBoard/LastTrade
 @onready var market: BankMarket = BankMarket.new(stock_cap, drift_seconds, spread)
 
 @onready var _status: Label3D = $StatusSign/Label
@@ -136,7 +137,16 @@ func _make_pickup(good: StringName) -> Node3D:
 	return pickup
 
 
+func show_rival_trade(town: RivalTown, good: StringName, amount: int, sold: bool) -> void:
+	var item: String = GOOD_NAMES[good] if amount == 1 else GOOD_NAMES[good] + "s"
+	last_trade_label.text = "Last trade: %s %s %d %s" % [
+		town.name, "sold" if sold else "bought", amount, item,
+	]
+	refresh_prices()
+
+
 func refresh_prices() -> void:
+	last_trade_label.visible = is_open()
 	if not is_open():
 		price_board_label.text = "Opens on day %d" % OPENING_DAY
 	else:

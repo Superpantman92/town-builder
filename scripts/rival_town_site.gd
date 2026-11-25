@@ -1,13 +1,15 @@
 @tool
 class_name RivalTownSite
 extends Node3D
-## Static landmarks laid out from the map's town table.
+## Places the site's landmarks and displays its simulated population.
 
 @export_range(1, 6) var site_index: int = 1
 
 @onready var walls: PerimeterWalls = $PerimeterWalls
 @onready var road: Node3D = $Road
 @onready var banner: Label3D = $NameBanner/Label
+@onready var hall_board: Label3D = $Hall/PopulationBoard/Label
+@onready var villagers: RivalVillagers = $Villagers
 @onready var _name_banner: Node3D = $NameBanner
 @onready var _hall_collision: CollisionShape3D = $Hall/CollisionShape3D
 
@@ -17,6 +19,7 @@ func _ready() -> void:
 	position = site["position"]
 	rotation.y = site["facing"]
 	banner.text = site["name"]
+	hall_board.text = site["name"]
 
 	var gate_z: float = walls.gate_center.z
 	_name_banner.position.z = gate_z
@@ -24,6 +27,17 @@ func _ready() -> void:
 	var road_start: float = gate_z - 0.15
 	road.position.z = (road_start + LumbriaMap.TOWN_RING_RADIUS) * 0.5
 	road.scale.z = LumbriaMap.TOWN_RING_RADIUS - road_start
+
+
+func bind(town: RivalTown) -> void:
+	villagers.setup(site_index)
+	town.changed.connect(_show_town)
+	_show_town(town)
+
+
+func _show_town(town: RivalTown) -> void:
+	hall_board.text = "%s\nPopulation %d · %s" % [town.name, town.population, town.mood]
+	villagers.show_population(town.population)
 
 
 func walk_obstacles() -> Array[Rect2]:

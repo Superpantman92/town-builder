@@ -1,5 +1,5 @@
 extends Node3D
-## Drives the session clock and the town’s road and raid encounters.
+## Drives the session clock, rival economy, and the town's road and raid encounters.
 
 const MINEABLE_ROCK: PackedScene = preload("res://scenes/props/mineable_rock.tscn")
 const IRON_DEPOSIT: PackedScene = preload("res://scenes/props/iron_deposit.tscn")
@@ -22,6 +22,9 @@ const IRON_DEPOSIT_POSITIONS: Array[Vector3] = [
 
 ## In debug builds, place three test bandits outside the gate when day 2 starts.
 @export var debug_spawn_bandits: bool = false
+@export var rival_settings: RivalEconomySettings = RivalEconomySettings.new()
+## Reproduces the market visit schedule when replaying a session with the same inputs.
+@export var rival_trade_seed: int = 0
 
 @onready var island: MeshInstance3D = $Island
 @onready var ground: StaticBody3D = $Ground
@@ -38,11 +41,16 @@ const IRON_DEPOSIT_POSITIONS: Array[Vector3] = [
 @onready var _raid_horn: AudioStreamPlayer = $Raids/WarningHorn
 @onready var _forest: ScatteredProps = $ScatteredProps
 @onready var _rival_towns: Node3D = $RivalTowns
+@onready var rival_economy: RivalEconomy = RivalEconomy.new(rival_settings, rival_trade_seed)
 
 
 func _ready() -> void:
 	var hub: HubEconomy = town.sim
 	bank.bind(hub)
+	rival_economy.bind_market(bank.market, bank.is_open)
+	rival_economy.traded.connect(bank.show_rival_trade)
+	day_clock.time_advanced.connect(rival_economy.advance)
+	day_clock.day_changed.connect(rival_economy.finish_day.unbind(1))
 	caravan_route.bind(hub, bank)
 	caravan_board.bind(hub, bank, caravan_route.run)
 	var health: Health = player.combatant.health
@@ -60,6 +68,7 @@ func _ready() -> void:
 	town.refresh_army_routes()
 	var site_obstacles: Array[Rect2] = []
 	for site: RivalTownSite in _rival_towns.get_children():
+		site.bind(rival_economy.towns[site.site_index - 1])
 		site_obstacles.append_array(site.walk_obstacles())
 	raids.bind(town, caravan_route, island, _forest, site_obstacles)
 	var walls: PerimeterWalls = town.perimeter

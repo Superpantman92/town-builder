@@ -94,6 +94,37 @@ func test_start_of_day_two_opens_the_bank_and_enables_counter_and_board() -> voi
 	assert_eq(_day_plaque().text, "Day 3")
 
 
+func test_session_clock_opens_rival_trading_and_the_board_tracks_the_latest_trade() -> void:
+	var rivals: RivalEconomy = main.get("rival_economy")
+	watch_signals(rivals)
+	clock.advance(clock.day_length - 1.0)
+	assert_false(bank.is_open())
+	assert_false(bank.last_trade_label.visible)
+	assert_eq(bank.market.stock_of(BankMarket.SLABS), 20)
+	assert_signal_not_emitted(rivals, "traded")
+
+	# Crossing into day 2 grants only one second of open trading time.
+	clock.advance(2.0)
+	assert_true(bank.is_open())
+	assert_eq(bank.last_trade_label.text, "Last trade: —")
+	assert_eq(bank.market.stock_of(BankMarket.SLABS), 20)
+	clock.advance(39.0)
+	assert_true(bank.last_trade_label.visible)
+	assert_ne(bank.market.stock_of(BankMarket.SLABS), 20)
+	assert_string_contains(bank.price_board_label.text, "Slabs  %d" % bank.market.stock_of(BankMarket.SLABS))
+
+	var last_trade: Array = get_signal_parameters(rivals, "traded")
+	var rival: RivalTown = last_trade[0]
+	var amount: int = last_trade[2]
+	var item: String = BankOfLumbria.GOOD_NAMES[last_trade[1]]
+	var verb: String = "sold" if last_trade[3] else "bought"
+	var latest: String = bank.last_trade_label.text
+	assert_eq(latest, "Last trade: %s %s %d %s%s" % [rival.name, verb, amount, item,
+		"" if amount == 1 else "s"])
+	bank.advance(bank.drift_seconds)
+	assert_eq(bank.last_trade_label.text, latest, "Market drift preserves the most recent trade")
+
+
 func _aim_at(control: BankControl) -> void:
 	var target: Vector3 = control.global_position
 	player.global_position = Vector3(target.x, bank.global_position.y, target.z - 1.4)

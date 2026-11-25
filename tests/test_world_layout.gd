@@ -42,12 +42,36 @@ func test_main_places_the_bank_and_six_static_sites_on_the_map() -> void:
 		var layout: Dictionary = LumbriaMap.TOWN_SITES[site.site_index]
 		assert_eq(site.global_position, layout["position"])
 		assert_eq(site.banner.text, layout["name"])
+		assert_eq(site.hall_board.text, "%s\nPopulation 4 · Steady" % layout["name"])
+		assert_eq(site.villagers.multimesh.visible_instance_count, 2)
 		assert_true(site.get_node("Hall") is StaticBody3D)
 		var gate: Vector3 = site.walls.gate_point(0.0)
 		assert_true(site.global_basis.z.is_equal_approx(gate.direction_to(plaza.global_position)))
 		var start: Vector3 = site.road.to_global(Vector3.FORWARD * 0.5)
 		assert_almost_eq(start.distance_to(gate), 0.15, 0.001)
 		assert_true(site.road.to_global(Vector3.BACK * 0.5).is_equal_approx(plaza.global_position))
+
+
+func test_rival_hall_board_and_villagers_follow_daily_population() -> void:
+	var main: Node3D = _load_main()
+	var clock: DayClock = main.get_node("DayClock") as DayClock
+	var economy: RivalEconomy = main.get("rival_economy")
+	var site: RivalTownSite = main.get_node("RivalTowns/Brackenmoor") as RivalTownSite
+	var town: RivalTown = economy.towns[site.site_index - 1]
+	town.gold = 10000
+
+	clock.advance(clock.day_length)
+	assert_eq(site.hall_board.text, "Brackenmoor\nPopulation 5 · Thriving")
+	assert_eq(site.villagers.multimesh.visible_instance_count, 2)
+	clock.advance(clock.day_length)
+	assert_string_contains(site.hall_board.text, "Population 6")
+	assert_eq(site.villagers.multimesh.visible_instance_count, 3)
+	clock.advance(clock.day_length * 15.0)
+	assert_string_contains(site.hall_board.text, "Population 16")
+	assert_eq(site.villagers.multimesh.visible_instance_count, 8)
+	assert_eq(site.villagers.multimesh.mesh.get_surface_count(), 1)
+	for point: Vector3 in RivalVillagers.YARD_POINTS:
+		assert_true(site.walls.is_inside_perimeter(site.villagers.to_global(point)))
 
 
 func test_the_player_capsule_can_walk_from_the_gate_via_the_plaza_to_each_rival() -> void:

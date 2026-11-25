@@ -613,14 +613,24 @@ mesh = SubResource("Cube")
 material_override = SubResource("Brass")
 
 [node name="Prices" type="Label3D" parent="PriceBoard"]
-position = Vector3(0, -0.125, -0.123)
+position = Vector3(0, -0.078, -0.123)
 rotation = Vector3(0, 3.1415927, 0)
 text = "Opens on day 2"
 font_size = 32
-pixel_size = 0.0034
+pixel_size = 0.0029
 outline_size = 0
 modulate = Color(0.83, 0.91, 0.84, 1)
 line_spacing = -1.0
+
+[node name="LastTrade" type="Label3D" parent="PriceBoard"]
+visible = false
+position = Vector3(0, -0.369, -0.123)
+rotation = Vector3(0, 3.1415927, 0)
+text = "Last trade: —"
+font_size = 28
+pixel_size = 0.0021
+outline_size = 0
+modulate = Color(1, 0.91, 0.68, 1)
 
 [node name="ButtonMount" type="MeshInstance3D" parent="PriceBoard"]
 position = Vector3(0, -0.625, -0.05)
