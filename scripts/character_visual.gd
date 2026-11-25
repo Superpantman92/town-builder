@@ -58,6 +58,7 @@ var carrying: bool = false
 var carrying_stone: bool = false
 ## Set by the owner: show a sawn plank instead of a log (ignored with `carrying_stone`).
 var carrying_tool: bool = false
+var carrying_weapon: bool = false
 var carrying_plank: bool = false
 enum IronCargo { NONE, ORE, INGOT }
 var iron_cargo: IronCargo = IronCargo.NONE
@@ -92,6 +93,7 @@ var _draw_start_pose: Vector3
 @onready var carried_plank: Node3D = $Rig/CarriedPlank
 @onready var carried_ore: Node3D = $Rig/CarriedOre
 @onready var carried_tool: Node3D = $Rig/CarriedTool
+@onready var carried_weapon: Node3D = $Rig/CarriedWeapon
 @onready var carried_ingot: Node3D = $Rig/CarriedIngot
 @onready var straw_hat: Node3D = $Rig/StrawHat
 @onready var crown: Node3D = $Rig/Crown
@@ -238,9 +240,11 @@ func _tint(node: Node, color: Color) -> void:
 
 
 func _show_carried_mesh() -> void:
-	carried_log.visible = carrying and not carrying_stone and not carrying_plank and not carrying_tool and iron_cargo == IronCargo.NONE
+	carried_log.visible = carrying and not carrying_stone and not carrying_plank \
+		and not carrying_tool and not carrying_weapon and iron_cargo == IronCargo.NONE
 	carried_stone.visible = carrying and carrying_stone
 	carried_plank.visible = carrying and carrying_plank and not carrying_stone
 	carried_ore.visible = carrying and iron_cargo == IronCargo.ORE
 	carried_tool.visible = carrying and carrying_tool
+	carried_weapon.visible = carrying and carrying_weapon
 	carried_ingot.visible = carrying and iron_cargo == IronCargo.INGOT

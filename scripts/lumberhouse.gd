@@ -79,8 +79,8 @@ func can_interact(actor: Node) -> bool:
 		return false
 	var player: Player = actor as Player
 	if player.is_carrying():
-		# Keep the rack targeted at capacity so E doesn't drop the log at the player's feet.
-		return player.carried_wood > 0
+		# Keep the rack targeted so the player can see why delivery was refused.
+		return player.carried_wood > 0 or player.carried == Player.Carried.WEAPON
 	return _economy.pile_wood > 0 and player.can_carry_more()
 
 
@@ -93,6 +93,8 @@ func _on_yard_planks_changed(total: int) -> void:
 
 func prompt_text(actor: Node) -> String:
 	if actor is Player and (actor as Player).is_carrying():
+		if (actor as Player).carried == Player.Carried.WEAPON:
+			return "Lumberhouse takes logs"
 		return "Lumberhouse full" if _economy != null and _economy.pile_full else "[Click / E] Deliver log"
 	return "[Click / E] Take log"
 
@@ -102,7 +104,7 @@ func interact(actor: Node) -> void:
 		return
 	var player: Player = actor as Player
 	if player.is_carrying():
-		if not _economy.pile_full:
+		if player.carried_wood > 0 and not _economy.pile_full:
 			_economy.add_pile_wood(player.drop_log())
 	elif _economy.try_take_pile_wood(1) > 0:
 		player.pick_up_log()

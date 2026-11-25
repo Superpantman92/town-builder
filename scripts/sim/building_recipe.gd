@@ -27,6 +27,9 @@ const ARTISAN_SCENE_PATH: String = "res://scenes/props/artisan_workshop.tscn"
 const ARTISAN_FOOTPRINT: Vector2 = Vector2(3.9, 2.8)
 const ARTISAN_PLANKS: int = 10
 const ARTISAN_SLABS: int = 6
+const BLACKSMITH: StringName = &"blacksmith"
+const BLACKSMITH_SCENE_PATH: String = "res://scenes/props/blacksmith.tscn"
+const BLACKSMITH_FOOTPRINT: Vector2 = Vector2(4.2, 2.8)
 const BLACKSMITH_PLANKS: int = 12
 const BLACKSMITH_SLABS: int = 8
 const BARRACKS_PLANKS: int = 20
@@ -124,8 +127,10 @@ static func artisan(
 	return recipe
 
 
-static func blacksmith(finished_scene: PackedScene = null) -> BuildingRecipe:
-	return material_recipe(&"blacksmith", "Blacksmith", BLACKSMITH_PLANKS, BLACKSMITH_SLABS, finished_scene)
+static func blacksmith(
+	finished_scene: PackedScene = null, planks: int = BLACKSMITH_PLANKS, slabs: int = BLACKSMITH_SLABS
+) -> BuildingRecipe:
+	return material_recipe(BLACKSMITH, "Blacksmith", planks, slabs, finished_scene, BLACKSMITH_FOOTPRINT)
 
 
 static func barracks(finished_scene: PackedScene = null) -> BuildingRecipe:

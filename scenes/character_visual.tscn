@@ -1,4 +1,4 @@
-[gd_scene load_steps=50 format=3]
+[gd_scene load_steps=51 format=3]
 
 [ext_resource type="Script" path="res://scripts/character_visual.gd" id="1_visual"]
 [ext_resource type="Script" path="res://scripts/sword.gd" id="2_sword"]
@@ -9,6 +9,7 @@
 [ext_resource type="PackedScene" path="res://scenes/props/iron_ingot_model.tscn" id="7_ingot"]
 
 [ext_resource type="PackedScene" path="res://scenes/props/tool_model.tscn" id="8_tool"]
+[ext_resource type="PackedScene" path="res://scenes/props/weapon_crate_model.tscn" id="9_weapon"]
 
 [sub_resource type="StandardMaterial3D" id="Mat_skin"]
 resource_local_to_scene = true
@@ -371,6 +372,10 @@ visible = false
 position = Vector3(0, 1.12, 0.45)
 rotation = Vector3(0, 1.5708, 0)
 scale = Vector3(1.25, 1.25, 1.25)
+
+[node name="CarriedWeapon" parent="Rig" instance=ExtResource("9_weapon")]
+visible = false
+position = Vector3(0, 1.08, 0.45)
 
 [node name="HipSocket" type="Node3D" parent="Rig"]
 position = Vector3(0.566, 0.932, -0.123)

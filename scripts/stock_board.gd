@@ -10,6 +10,7 @@ const IRON_COLOR: Color = Color(0.66, 0.87, 1.0)
 @onready var _totals: Label3D = $Totals
 @onready var _planks: Label3D = $Planks
 @onready var _tools: Label3D = $Tools
+@onready var _weapons: Label3D = $Weapons
 @onready var _masonry: Label3D = $Masonry
 @onready var _iron: Label3D = $Iron
 @onready var _gold: Label3D = $Gold
@@ -68,6 +69,10 @@ func _show_snapshot(snapshot: HubStockSnapshot) -> void:
 	_planks.modulate = READOUT_COLOR if snapshot.planks.unlocked else LOCKED_COLOR
 	_tools.text = "Tools %d" % snapshot.tools.value
 	_tools.modulate = READOUT_COLOR if snapshot.tools.unlocked else LOCKED_COLOR
+	_weapons.text = "Weapons %d   Swords %d   Bows %d" % [
+		snapshot.weapons.value, snapshot.weapons.swords, snapshot.weapons.bows,
+	]
+	_weapons.modulate = READOUT_COLOR if snapshot.weapons.unlocked else LOCKED_COLOR
 	_masonry.text = StockBoard.masonry_text(snapshot)
 	_masonry.modulate = READOUT_COLOR if snapshot.slabs.unlocked else LOCKED_COLOR
 	_iron.text = "Iron %d" % snapshot.iron.value
