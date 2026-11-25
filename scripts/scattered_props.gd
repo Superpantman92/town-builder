@@ -13,10 +13,12 @@ const TRUNK_RADIUS: float = 0.68
 const CANOPY_RADIUS: float = 3.85
 const ROCK_RADIUS: float = 0.9
 const ROCK_CENTER_HEIGHT: float = 0.42
+const ISLAND_CENTRE: Vector2 = Vector2(LumbriaMap.WORLD_CENTRE.x, LumbriaMap.WORLD_CENTRE.z)
+const OUTER_RING_DENSITY: float = 0.96
 
 @export var scatter_seed: int = 23019
 @export var scatter_radius: float = 117.0
-@export var clearing_radius: float = 18.0
+@export var clearing_radius: float = LumbriaMap.SITE_CLEARING_RADIUS
 @export var gate_lane_half_width: float = 3.2
 ## Optional paved area to keep free in addition to the clearing and gate lane.
 @export var plaza_surface: MeshInstance3D
@@ -24,9 +26,13 @@ const ROCK_CENTER_HEIGHT: float = 0.42
 
 var walk_obstacles: Array[Rect2] = []
 var _plaza_rect: Rect2
+var _rival_centres: PackedVector2Array = []
 
 
 func _ready() -> void:
+	for index: int in range(1, LumbriaMap.TOWN_SITES.size()):
+		var centre: Vector3 = LumbriaMap.TOWN_SITES[index]["position"]
+		_rival_centres.append(Vector2(centre.x, centre.z))
 	if plaza_surface != null:
 		var bounds: AABB = global_transform.affine_inverse() * plaza_surface.global_transform * plaza_surface.get_aabb()
 		_plaza_rect = Rect2(bounds.position.x, bounds.position.z, bounds.size.x, bounds.size.z)
@@ -57,18 +63,23 @@ func _add_patch(
 			var spot: Vector2 = Vector2(x, z) * CELL_SIZE + Vector2(
 				random.randf_range(-2.1, 2.1), random.randf_range(-2.1, 2.1)
 			)
-			if spot.length_squared() >= scatter_radius * scatter_radius:
+			var distance_squared: float = spot.length_squared()
+			if distance_squared >= scatter_radius * scatter_radius:
 				continue
 
+			var density: float = OUTER_RING_DENSITY \
+				if distance_squared > LumbriaMap.TOWN_RING_RADIUS ** 2 else 1.0
 			var roll: float = random.randf()
 			var angle: float = random.randf_range(0.0, TAU)
 			var size_roll: float = random.randf()
+			# A fixed draw count keeps the layout stable when a clearing changes.
+			var tint: float = random.randf()
+			spot += ISLAND_CENTRE
 			var base: Vector3 = Vector3(spot.x, 0.0, spot.y)
 			if roll < 0.58:
 				var size: float = lerpf(0.85, 1.15, size_roll)
-				# Thin the woodland while keeping the same share of cells reserved for rocks.
 				var canopy: float = CANOPY_RADIUS * size
-				if roll >= 0.45 or not _can_place(spot, canopy) or _reaches_plaza(spot, canopy):
+				if roll >= 0.45 * density or not _can_place(spot, canopy):
 					continue
 				var tree_basis: Basis = Basis(Vector3.UP, angle).scaled(Vector3.ONE * TREE_SCALE * size)
 				trees.append(Transform3D(tree_basis, base))
@@ -77,11 +88,9 @@ func _add_patch(
 				tree_shape.radius = TRUNK_RADIUS * size
 				tree_shape.height = TRUNK_HEIGHT * size
 				_add_shape(obstacles, tree_shape, base + Vector3.UP * tree_shape.height * 0.5)
-			elif roll < 0.76 and _can_place(spot):
+			elif roll < 0.58 + 0.18 * density:
 				var size: float = lerpf(0.7, 1.45, size_roll)
-				# Keep the seeded layout outside the plaza as it was.
-				var tint: float = random.randf()
-				if _reaches_plaza(spot, ROCK_RADIUS * size):
+				if not _can_place(spot, ROCK_RADIUS * size):
 					continue
 				var center: Vector3 = base + Vector3.UP * ROCK_CENTER_HEIGHT * size
 				var rock_pose: Basis = Basis.from_euler(Vector3(0.24, angle, -0.3))
@@ -101,17 +110,21 @@ func _add_patch(
 	_add_batch(obstacles, &"Rocks", rock_mesh, rocks, rock_colors)
 
 
-func _can_place(spot: Vector2, canopy_radius: float = 0.0) -> bool:
-	var clearance: float = clearing_radius + canopy_radius
-	# Keep the town and nearby harvest routes clear, with a lane continuing past the gate.
-	return (
-		spot.length_squared() > clearance * clearance
-		and (spot.y < 0.0 or absf(spot.x) > gate_lane_half_width + canopy_radius)
-	)
-
-
-func _reaches_plaza(spot: Vector2, radius: float) -> bool:
-	return _plaza_rect.has_area() and _plaza_rect.grow(radius).has_point(spot)
+func _can_place(spot: Vector2, radius: float) -> bool:
+	var clearance_squared: float = (clearing_radius + radius) ** 2
+	var lane_clearance: float = gate_lane_half_width + radius
+	# Preserve the player's clearing and the sightline from its gate through the plaza.
+	if spot.length_squared() <= clearance_squared or (spot.y >= 0.0 and absf(spot.x) <= lane_clearance):
+		return false
+	if _plaza_rect.has_area() and _plaza_rect.grow(radius).has_point(spot):
+		return false
+	for centre: Vector2 in _rival_centres:
+		if spot.distance_squared_to(centre) <= clearance_squared:
+			return false
+		var nearest: Vector2 = Geometry2D.get_closest_point_to_segment(spot, centre, ISLAND_CENTRE)
+		if spot.distance_squared_to(nearest) <= lane_clearance * lane_clearance:
+			return false
+	return true
 
 
 func _add_shape(body: StaticBody3D, shape: Shape3D, center: Vector3) -> void:

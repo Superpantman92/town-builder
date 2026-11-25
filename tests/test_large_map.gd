@@ -21,23 +21,24 @@ func test_ground_collision_matches_the_larger_mesh_at_the_rim() -> void:
 	var island: MeshInstance3D = main.get_node("Island") as MeshInstance3D
 	var mesh: CylinderMesh = island.mesh as CylinderMesh
 	var ground: StaticBody3D = main.get_node("Ground") as StaticBody3D
-	assert_between(mesh.top_radius * 2.0, 200.0, 300.0)
+	assert_between(mesh.top_radius * 2.0, 310.0, 330.0)
 	var top_y: float = island.global_position.y + mesh.height * 0.5
+	var centre: Vector3 = LumbriaMap.WORLD_CENTRE
 	for angle: float in [0.0, PI / 7.0, PI / 3.0]:
 		var outward: Vector3 = Vector3.BACK.rotated(Vector3.UP, angle)
-		var edge: Vector3 = outward * (mesh.top_radius - 0.1)
+		var edge: Vector3 = centre + outward * (mesh.top_radius - 0.1)
 		var hit: Dictionary = _ray(edge + Vector3.UP * 6.0, edge - Vector3.UP * 4.0)
 		assert_eq(hit.get("collider"), ground, "A point near the visual rim has ground beneath it")
 		if not hit.is_empty():
 			assert_almost_eq((hit["position"] as Vector3).y, top_y, 0.01)
-		var beyond: Vector3 = outward * (mesh.bottom_radius + 0.2)
+		var beyond: Vector3 = centre + outward * (mesh.bottom_radius + 0.2)
 		assert_true(_ray(beyond + Vector3.UP * 6.0, beyond - Vector3.UP * 4.0).is_empty())
 
 
 func test_player_can_walk_over_the_rim_and_respawn() -> void:
 	var island: MeshInstance3D = main.get_node("Island") as MeshInstance3D
 	var radius: float = (island.mesh as CylinderMesh).top_radius
-	player.global_position = Vector3(0.0, 2.35, radius - 2.5)
+	player.global_position = LumbriaMap.WORLD_CENTRE + Vector3(0.0, 2.35, radius - 2.5)
 	player.set_physics_process(true)
 	Input.action_press(&"move_back")
 	await wait_until(func() -> bool: return player.global_position.z < 10.0, 5.0)

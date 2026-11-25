@@ -10,9 +10,10 @@ var _grid: AStarGrid2D = AStarGrid2D.new()
 var _centre: Vector2
 
 
-func _init(centre: Vector3, island_radius: float, yard_radius: float,
+func _init(centre: Vector3, island_radius: float, yard_position: Vector3, yard_radius: float,
 		obstacles: Array[Rect2]) -> void:
 	_centre = Vector2(centre.x, centre.z)
+	var yard: Vector2 = Vector2(yard_position.x, yard_position.z) - _centre
 	var extent: int = ceili(island_radius)
 	_grid.region = Rect2i(-extent, -extent, 2 * extent + 1, 2 * extent + 1)
 	_grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
@@ -20,8 +21,8 @@ func _init(centre: Vector3, island_radius: float, yard_radius: float,
 	for z: int in range(-extent, extent + 1):
 		for x: int in range(-extent, extent + 1):
 			var cell: Vector2 = Vector2(x, z)
-			var nearest: Vector2 = Vector2.ZERO.clamp(cell - HALF_CELL, cell + HALF_CELL)
-			if nearest.length_squared() < yard_radius * yard_radius \
+			var nearest: Vector2 = yard.clamp(cell - HALF_CELL, cell + HALF_CELL)
+			if nearest.distance_squared_to(yard) < yard_radius * yard_radius \
 					or (cell.abs() + HALF_CELL).length_squared() > island_radius * island_radius:
 				_grid.set_point_solid(Vector2i(x, z))
 	for obstacle: Rect2 in obstacles:

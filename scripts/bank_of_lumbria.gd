@@ -4,7 +4,7 @@ extends Node3D
 
 signal prices_changed()
 
-const MAP_CENTRE: Vector3 = Vector3(0.0, 2.2, 60.0)
+const MAP_CENTRE: Vector3 = LumbriaMap.BANK_POSITION
 const OPENING_DAY: int = 2
 const GOOD_NAMES: Dictionary[StringName, String] = {
 	BankMarket.PLANKS: "plank",
