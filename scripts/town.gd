@@ -70,6 +70,7 @@ var _worker_views: Array[PeasantWorker] = []
 var _lumberhouse: Lumberhouse
 var _masonhouse: Masonhouse
 var _built: Dictionary[StringName, int] = {}
+var _building_recipes: Dictionary[Node3D, BuildingRecipe] = {}
 var _board: BuildBoard
 var _strike_exclusions: Array[RID] = []
 var _progress_clock: DayClock
@@ -285,7 +286,7 @@ func placement_problem(recipe: BuildingRecipe, centre: Vector3, yaw: float) -> S
 		if node is MineableRock and _distance_to_rect(rect, (node as Node3D).global_position) < ROCK_CLEARANCE + PATH_CLEARANCE:
 			return "A rock is in the way"
 	for building: Node3D in buildings:
-		if clear.intersects(_node_rect(building)):
+		if clear.intersects(building_rect(building)):
 			return "Overlaps a building"
 	for site: ConstructionSite in sites:
 		if clear.intersects(footprint_rect(site.record.recipe, site.global_position, site.rotation.y)):
@@ -365,6 +366,7 @@ func _on_site_finished(site: ConstructionSite) -> void:
 
 func _adopt_building(building: Node3D, recipe_id: StringName) -> void:
 	buildings.append(building)
+	_building_recipes[building] = catalog.find(recipe_id)
 	_built[recipe_id] = built_count(recipe_id) + 1
 	refresh_army_routes()
 	if building is Lumberhouse and _lumberhouse == null:
@@ -402,10 +404,11 @@ func _gate_lane_rect() -> Rect2:
 		GATE_LANE_HALF_WIDTH * 2.0, maxf(gate.z - start_z, 0.0) + 1.0)
 
 
-func _node_rect(building: Node3D) -> Rect2:
-	for recipe: BuildingRecipe in catalog.recipes:
-		if building.name == recipe.node_name:
-			return footprint_rect(recipe, building.global_position, building.rotation.y)
+## The placement footprint retained by a finished building.
+func building_rect(building: Node3D) -> Rect2:
+	var recipe: BuildingRecipe = _building_recipes.get(building)
+	if recipe != null:
+		return footprint_rect(recipe, building.global_position, building.rotation.y)
 	return Rect2(Vector2(building.global_position.x, building.global_position.z) - Vector2(2.0, 2.0), Vector2(4.0, 4.0))
 
 
@@ -433,7 +436,7 @@ func army_obstacles() -> Array[Rect2]:
 		if building is Barracks:
 			obstacles.append((building as Barracks).walk_obstacle())
 		else:
-			obstacles.append(_node_rect(building))
+			obstacles.append(building_rect(building))
 	for site: ConstructionSite in sites:
 		obstacles.append(footprint_rect(site.record.recipe, site.global_position, site.rotation.y))
 	for node: Node in get_tree().get_nodes_in_group(Interactable.GROUP):

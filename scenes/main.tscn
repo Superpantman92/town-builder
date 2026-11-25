@@ -24,6 +24,7 @@
 [ext_resource type="PackedScene" path="res://scenes/props/bank_road.tscn" id="22_road"]
 [ext_resource type="PackedScene" path="res://scenes/props/rival_town_site.tscn" id="23_rival"]
 [ext_resource type="AudioStream" path="res://assets/audio/coin_jingle.wav" id="24_unlock_jingle"]
+[ext_resource type="Script" path="res://scripts/yard_dressing.gd" id="25_yard_dressing"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_0wfyh"]
 sky_top_color = Color(0.31, 0.52, 0.82, 1)
@@ -321,6 +322,9 @@ mesh = SubResource("CylinderMesh_choun")
 [node name="BankRoad" parent="." instance=ExtResource("22_road")]
 position = Vector3(0, 2.2, 47.05)
 scale = Vector3(1, 1, 59.3)
+
+[node name="YardDressing" type="Node3D" parent="."]
+script = ExtResource("25_yard_dressing")
 
 [node name="BankPlaza" type="Node3D" parent="."]
 position = Vector3(0, 2.2, 85)

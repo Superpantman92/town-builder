@@ -39,6 +39,7 @@ const MINEABLE_ROCK_POSITIONS: Array[Vector3] = [
 @onready var _raid_beacon: RaidBeacon = $Raids/RaidBeacon
 @onready var _raid_horn: AudioStreamPlayer = $Raids/WarningHorn
 @onready var _forest: ScatteredProps = $ScatteredProps
+@onready var _yard_dressing: YardDressing = $YardDressing
 @onready var _rival_towns: Node3D = $RivalTowns
 @onready var rival_economy: RivalEconomy = RivalEconomy.new(rival_settings, rival_trade_seed)
 
@@ -65,6 +66,7 @@ func _ready() -> void:
 	_spawn_mineable_rocks()
 	_spawn_iron_cluster()
 	town.refresh_army_routes()
+	_yard_dressing.bind(town, island)
 	var site_obstacles: Array[Rect2] = []
 	for site: RivalTownSite in _rival_towns.get_children():
 		site.bind(rival_economy.towns[site.site_index - 1])
