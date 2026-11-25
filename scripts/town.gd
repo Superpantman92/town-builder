@@ -130,7 +130,7 @@ func _ready() -> void:
 				_bind_worker(worker_view, agent)
 	if hall != null:
 		sim.hub_position = hall.delivery_position()
-		hall.bind(sim, _try_spawn_worker)
+		hall.bind(self, _try_spawn_worker)
 	sim.yard_detour = _worker_detour
 	sim.hub_planks_changed.connect(planks_changed.emit)
 	placer = BuildPlacer.new()
@@ -273,6 +273,8 @@ func try_place_building(recipe: BuildingRecipe, centre: Vector3, yaw: float) -> 
 	add_child(site)
 	sites.append(site)
 	site.finished.connect(_on_site_finished)
+	if recipe.pays_with_logs():
+		record.logs_changed.connect(_refresh_board.unbind(2))
 	sim.add_construction_site(record)
 	refresh_army_routes()
 	construction_started.emit(site)

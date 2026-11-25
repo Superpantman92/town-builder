@@ -21,31 +21,31 @@ size = Vector3(1, 1, 1)
 script = ExtResource("1_board")
 
 [node name="LeftPost" type="MeshInstance3D" parent="."]
-position = Vector3(-1.1, 1.15, -0.06)
-scale = Vector3(0.14, 2.3, 0.14)
+position = Vector3(-1.79, 1.385, -0.06)
+scale = Vector3(0.14, 2.77, 0.14)
 mesh = SubResource("Cube")
 surface_material_override/0 = SubResource("Timber")
 
 [node name="RightPost" type="MeshInstance3D" parent="."]
-position = Vector3(1.1, 1.15, -0.06)
-scale = Vector3(0.14, 2.3, 0.14)
+position = Vector3(1.79, 1.385, -0.06)
+scale = Vector3(0.14, 2.77, 0.14)
 mesh = SubResource("Cube")
 surface_material_override/0 = SubResource("Timber")
 
 [node name="Backboard" type="MeshInstance3D" parent="."]
-position = Vector3(0, 1.2, -0.1)
-scale = Vector3(2.1, 2, 0.08)
+position = Vector3(0, 1.375, -0.1)
+scale = Vector3(3.72, 2.59, 0.08)
 mesh = SubResource("Cube")
 surface_material_override/0 = SubResource("Boards")
 
 [node name="TitlePlank" type="MeshInstance3D" parent="."]
-position = Vector3(0, 2.35, -0.06)
-scale = Vector3(1.5, 0.34, 0.08)
+position = Vector3(0, 2.9, -0.06)
+scale = Vector3(1.75, 0.43, 0.08)
 mesh = SubResource("Cube")
 surface_material_override/0 = SubResource("Paper")
 
 [node name="Title" type="Label3D" parent="."]
-position = Vector3(0, 2.35, -0.01)
+position = Vector3(0, 2.9, -0.01)
 pixel_size = 0.005
 text = "BUILD"
 font_size = 54
@@ -53,4 +53,4 @@ outline_size = 0
 modulate = Color(0.18, 0.12, 0.08, 1)
 
 [node name="Controls" type="Node3D" parent="."]
-position = Vector3(0, 1.9, 0)
+position = Vector3(0, 2.25, 0)

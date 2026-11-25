@@ -23,9 +23,9 @@ func can_interact(actor: Node) -> bool:
 
 
 func prompt_text(_actor: Node) -> String:
-	if kind == Kind.PLANK:
-		return "[Click / E] Withdraw plank" if _economy.hub_planks > 0 else "No spendable planks"
-	return "[Click / E] Withdraw ingot" if _economy.hub_iron > 0 else "No spendable iron ingots"
+	var item: String = "plank" if kind == Kind.PLANK else "ingot"
+	var stock: int = _economy.hub_planks if kind == Kind.PLANK else _economy.hub_iron
+	return "[Click / E] Withdraw %s" % item if stock > 0 else "Withdraw %s (none stored)" % item
 
 
 func interact(actor: Node) -> void:

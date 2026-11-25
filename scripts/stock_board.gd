@@ -1,13 +1,26 @@
 class_name StockBoard
 extends StaticBody3D
-## E highlights the physical readout. The display stays current through the sim signal.
+## The hall's four stock sections. Their headings stay dim until the trade starts.
+
+const WOOD: StringName = &"wood"
+const STONE: StringName = &"stone"
+const IRON_AND_TOOLS: StringName = &"iron_and_tools"
+const TOWN: StringName = &"town"
 
 const READOUT_COLOR: Color = Color(1.0, 0.9, 0.65)
 const LOCKED_COLOR: Color = Color(0.68, 0.71, 0.69)
 const GOLD_COLOR: Color = Color(1.0, 0.77, 0.32)
 const IRON_COLOR: Color = Color(0.66, 0.87, 1.0)
+const DIM_HEADING_COLOR: Color = Color(0.48, 0.54, 0.54)
 
+@onready var _headings: Dictionary[StringName, Label3D] = {
+	WOOD: $Wood/Title,
+	STONE: $Stone/Title,
+	IRON_AND_TOOLS: $IronAndTools/Title,
+	TOWN: $Town/Title,
+}
 @onready var _totals: Label3D = $Totals
+@onready var _wood_racks: Label3D = $WoodRacks
 @onready var _planks: Label3D = $Planks
 @onready var _tools: Label3D = $Tools
 @onready var _weapons: Label3D = $Weapons
@@ -15,10 +28,11 @@ const IRON_COLOR: Color = Color(0.66, 0.87, 1.0)
 @onready var _iron: Label3D = $Iron
 @onready var _gold: Label3D = $Gold
 @onready var _autopilot: Label3D = $Autopilot
-@onready var _needle: Node3D = $Dial/Needle
 
 var _economy: HubEconomy
 var _highlight: Tween
+var _used_sections: Dictionary[StringName, bool] = {}
+var _visibility_overrides: Dictionary[StringName, bool] = {}
 
 
 func _ready() -> void:
@@ -31,8 +45,26 @@ func bind(economy: HubEconomy) -> void:
 	_show_snapshot(economy.board_snapshot())
 
 
+## Override the automatic first-use visibility. The override survives stock changes.
+func set_section_visible(id: StringName, visible: bool) -> void:
+	_visibility_overrides[id] = visible
+	if _economy != null:
+		_show_snapshot(_economy.board_snapshot())
+
+
+func on_building_finished(building: Node3D) -> void:
+	if building is Refinery or building is ArtisanWorkshop or building is Blacksmith:
+		_used_sections[IRON_AND_TOOLS] = true
+		_show_snapshot(_economy.board_snapshot())
+
+
 func can_interact(_actor: Node) -> bool:
 	return _economy != null
+
+
+## Measure reach at the middle rail below the raised display.
+func interact_position() -> Vector3:
+	return to_global(Vector3(0.0, -0.57, 0.0))
 
 
 func prompt_text(_actor: Node) -> String:
@@ -47,37 +79,53 @@ func interact(_actor: Node) -> void:
 	_highlight.tween_property(_totals, "modulate", READOUT_COLOR, 0.7)
 
 
-## Worker roster, then the lumber yard's input and output racks.
-static func totals_text(snapshot: HubStockSnapshot) -> String:
-	return "Workers %s\nYard logs %d/%d    Plank rack %d/%d" % [
-		snapshot.worker_display, snapshot.pile_wood, snapshot.pile_capacity,
-		snapshot.yard_planks, snapshot.yard_output_capacity,
-	]
-
-
-## #49: spendable slabs, stonemasons (own cap), and the masonhouse's racks.
 static func masonry_text(snapshot: HubStockSnapshot) -> String:
-	return "Slabs %d    Masons %s    Mason stone %d/%d    Slab rack %d/%d" % [
-		snapshot.slabs.value, snapshot.mason_display, snapshot.mason_input,
-		snapshot.mason_input_capacity, snapshot.mason_output, snapshot.mason_output_capacity,
-	]
+	return "Slabs %d\nMasons %s" % [snapshot.slabs.value, snapshot.mason_display]
 
 
 func _show_snapshot(snapshot: HubStockSnapshot) -> void:
-	_totals.text = StockBoard.totals_text(snapshot)
+	var wood: bool = _show_section(WOOD, snapshot.has_yard or snapshot.planks.unlocked
+		or snapshot.pile_wood > 0 or snapshot.yard_planks > 0)
+	var stone: bool = _show_section(STONE, snapshot.has_masonhouse or snapshot.slabs.unlocked
+		or snapshot.mason_input > 0 or snapshot.mason_output > 0 or snapshot.mason_count > 0)
+	var iron_and_tools: bool = _show_section(IRON_AND_TOOLS,
+		snapshot.iron.unlocked or snapshot.tools.unlocked or snapshot.weapons.unlocked)
+	var town: bool = _show_section(TOWN, true)
+
+	_planks.visible = wood
 	_planks.text = "Planks %d" % snapshot.planks.value
 	_planks.modulate = READOUT_COLOR if snapshot.planks.unlocked else LOCKED_COLOR
-	_tools.text = "Tools %d" % snapshot.tools.value
-	_tools.modulate = READOUT_COLOR if snapshot.tools.unlocked else LOCKED_COLOR
-	_weapons.text = "Weapons %d   Swords %d   Bows %d" % [
-		snapshot.weapons.value, snapshot.weapons.swords, snapshot.weapons.bows,
+	_wood_racks.visible = wood and (snapshot.has_yard or snapshot.pile_wood > 0 or snapshot.yard_planks > 0)
+	_wood_racks.text = "Logs %d/%d · Rack %d/%d" % [
+		snapshot.pile_wood, snapshot.pile_capacity, snapshot.yard_planks, snapshot.yard_output_capacity,
 	]
-	_weapons.modulate = READOUT_COLOR if snapshot.weapons.unlocked else LOCKED_COLOR
-	_masonry.text = StockBoard.masonry_text(snapshot)
-	_masonry.modulate = READOUT_COLOR if snapshot.slabs.unlocked else LOCKED_COLOR
+
+	_masonry.visible = stone
+	_masonry.text = masonry_text(snapshot)
+	_masonry.modulate = READOUT_COLOR if snapshot.has_masonhouse or snapshot.slabs.unlocked else LOCKED_COLOR
+
+	_iron.visible = iron_and_tools
 	_iron.text = "Iron %d" % snapshot.iron.value
 	_iron.modulate = IRON_COLOR if snapshot.iron.unlocked else LOCKED_COLOR
+	_tools.visible = iron_and_tools
+	_tools.text = "Tools %d" % snapshot.tools.value
+	_tools.modulate = READOUT_COLOR if snapshot.tools.unlocked else LOCKED_COLOR
+	_weapons.visible = iron_and_tools
+	_weapons.text = "Swords %d   Bows %d" % [snapshot.weapons.swords, snapshot.weapons.bows]
+	_weapons.modulate = READOUT_COLOR if snapshot.weapons.unlocked else LOCKED_COLOR
+
+	_totals.visible = town
+	_totals.text = "Workers %s" % snapshot.worker_display
+	_gold.visible = town and snapshot.gold.unlocked
 	_gold.text = "Gold %d" % snapshot.gold.value
 	_gold.modulate = GOLD_COLOR if snapshot.gold.unlocked else LOCKED_COLOR
+	_autopilot.visible = town
 	_autopilot.text = "Autopilot %s" % ("ON" if snapshot.autopilot else "OFF")
-	_needle.rotation_degrees.z = -48.0 if snapshot.autopilot else 48.0
+
+
+func _show_section(id: StringName, used: bool) -> bool:
+	if used:
+		_used_sections[id] = true
+	var shown: bool = _visibility_overrides.get(id, _used_sections.get(id, false))
+	_headings[id].modulate = READOUT_COLOR if shown else DIM_HEADING_COLOR
+	return shown

@@ -102,7 +102,7 @@ size = Vector3(0.58, 0.46, 0.24)
 size = Vector3(0.7, 0.62, 0.48)
 
 [sub_resource type="BoxShape3D" id="BoardShape"]
-size = Vector3(3.62, 0.92, 0.2)
+size = Vector3(4.54, 1.79, 0.2)
 
 [sub_resource type="BoxMesh" id="DustChip"]
 size = Vector3(0.065, 0.065, 0.065)
@@ -837,142 +837,200 @@ outline_size = 0
 modulate = Color(1, 0.9, 0.65, 1)
 
 [node name="StockBoard" type="StaticBody3D" parent="Console"]
-position = Vector3(0.06, 1.8, -0.24)
+position = Vector3(0.06, 2.37, -0.24)
 collision_layer = 2
 collision_mask = 0
 script = ExtResource("stock_board")
 
 [node name="Collision" type="CollisionShape3D" parent="Console/StockBoard"]
-position = Vector3(0, 0, 0)
 shape = SubResource("BoardShape")
 
 [node name="Frame" type="MeshInstance3D" parent="Console/StockBoard"]
-position = Vector3(0, 0, 0)
 mesh = SubResource("Cube")
-scale = Vector3(3.62, 0.92, 0.17)
+scale = Vector3(4.54, 1.79, 0.17)
 material_override = SubResource("Timber")
 
-[node name="Panel" type="MeshInstance3D" parent="Console/StockBoard"]
-position = Vector3(0, 0, 0.089)
-mesh = SubResource("Cube")
-scale = Vector3(3.45, 0.77, 0.045)
-material_override = SubResource("Display")
-
 [node name="LeftSupport" type="MeshInstance3D" parent="Console/StockBoard"]
-position = Vector3(-1.53, -0.55, -0.045)
+position = Vector3(-1.83, -1.06, -0.055)
 mesh = SubResource("Cube")
-scale = Vector3(0.14, 0.28, 0.19)
+scale = Vector3(0.14, 0.35, 0.19)
 material_override = SubResource("Timber")
 
 [node name="RightSupport" type="MeshInstance3D" parent="Console/StockBoard"]
-position = Vector3(1.53, -0.55, -0.045)
+position = Vector3(1.83, -1.06, -0.055)
 mesh = SubResource("Cube")
-scale = Vector3(0.14, 0.28, 0.19)
+scale = Vector3(0.14, 0.35, 0.19)
 material_override = SubResource("Timber")
 
-[node name="Totals" type="Label3D" parent="Console/StockBoard"]
-position = Vector3(-0.37, 0.221, 0.12)
-text = ""
-font_size = 40
-pixel_size = 0.0034
-line_spacing = -2.0
-outline_size = 0
-modulate = Color(1, 0.9, 0.65, 1)
+[node name="Wood" type="Node3D" parent="Console/StockBoard"]
+position = Vector3(-1.11, 0.435, 0)
 
-[node name="MasonryFrame" type="MeshInstance3D" parent="Console/StockBoard"]
-position = Vector3(0, 0.6, 0)
+[node name="Panel" type="MeshInstance3D" parent="Console/StockBoard/Wood"]
+position = Vector3(0, 0, 0.097)
+scale = Vector3(2.15, 0.84, 0.04)
 mesh = SubResource("Cube")
-scale = Vector3(3.3, 0.28, 0.15)
-material_override = SubResource("Timber")
-
-[node name="MasonryPanel" type="MeshInstance3D" parent="Console/StockBoard"]
-position = Vector3(0, 0.6, 0.078)
-mesh = SubResource("Cube")
-scale = Vector3(3.16, 0.2, 0.03)
 material_override = SubResource("Display")
 
-[node name="Masonry" type="Label3D" parent="Console/StockBoard"]
-position = Vector3(0, 0.6, 0.1)
-text = ""
-font_size = 32
-pixel_size = 0.0034
-outline_size = 0
-modulate = Color(0.85, 0.87, 0.9, 1)
+[node name="Title" type="Label3D" parent="Console/StockBoard/Wood"]
+position = Vector3(-0.94, 0.261, 0.123)
+text = "WOOD"
+horizontal_alignment = 0
+font_size = 36
+pixel_size = 0.005
+line_spacing = 1.0
+outline_size = 1
+modulate = Color(0.48, 0.54, 0.54, 1)
 
-[node name="IronReadout" type="MeshInstance3D" parent="Console/StockBoard"]
-position = Vector3(-0.71, -0.043, 0.114)
-scale = Vector3(0.7, 0.2, 0.014)
+[node name="Town" type="Node3D" parent="Console/StockBoard"]
+position = Vector3(1.11, 0.435, 0)
+
+[node name="Panel" type="MeshInstance3D" parent="Console/StockBoard/Town"]
+position = Vector3(0, 0, 0.097)
+scale = Vector3(2.15, 0.84, 0.04)
 mesh = SubResource("Cube")
-material_override = SubResource("Iron")
+material_override = SubResource("Display")
 
-[node name="Iron" type="Label3D" parent="Console/StockBoard"]
-position = Vector3(-0.71, -0.043, 0.123)
-text = "Iron 0"
-font_size = 40
-pixel_size = 0.0038
-outline_size = 0
-modulate = Color(0.68, 0.71, 0.69, 1)
+[node name="Title" type="Label3D" parent="Console/StockBoard/Town"]
+position = Vector3(-0.94, 0.261, 0.123)
+text = "TOWN"
+horizontal_alignment = 0
+font_size = 36
+pixel_size = 0.005
+line_spacing = 1.0
+outline_size = 1
+modulate = Color(0.48, 0.54, 0.54, 1)
 
-[node name="GoldReadout" type="MeshInstance3D" parent="Console/StockBoard"]
-position = Vector3(0.01, -0.043, 0.114)
-scale = Vector3(0.7, 0.2, 0.014)
+[node name="Stone" type="Node3D" parent="Console/StockBoard"]
+position = Vector3(-1.11, -0.435, 0)
+
+[node name="Panel" type="MeshInstance3D" parent="Console/StockBoard/Stone"]
+position = Vector3(0, 0, 0.097)
+scale = Vector3(2.15, 0.84, 0.04)
 mesh = SubResource("Cube")
-material_override = SubResource("Iron")
+material_override = SubResource("Display")
 
-[node name="Gold" type="Label3D" parent="Console/StockBoard"]
-position = Vector3(0.01, -0.043, 0.123)
-text = "Gold 0"
-font_size = 40
-pixel_size = 0.0038
-outline_size = 0
-modulate = Color(0.68, 0.71, 0.69, 1)
+[node name="Title" type="Label3D" parent="Console/StockBoard/Stone"]
+position = Vector3(-0.94, 0.261, 0.123)
+text = "STONE"
+horizontal_alignment = 0
+font_size = 36
+pixel_size = 0.005
+line_spacing = 1.0
+outline_size = 1
+modulate = Color(0.48, 0.54, 0.54, 1)
 
-[node name="PlanksReadout" type="MeshInstance3D" parent="Console/StockBoard"]
-position = Vector3(-1.43, -0.043, 0.114)
-scale = Vector3(0.62, 0.2, 0.014)
+[node name="IronAndTools" type="Node3D" parent="Console/StockBoard"]
+position = Vector3(1.11, -0.435, 0)
+
+[node name="Panel" type="MeshInstance3D" parent="Console/StockBoard/IronAndTools"]
+position = Vector3(0, 0, 0.097)
+scale = Vector3(2.15, 0.84, 0.04)
 mesh = SubResource("Cube")
-material_override = SubResource("Iron")
+material_override = SubResource("Display")
+
+[node name="Title" type="Label3D" parent="Console/StockBoard/IronAndTools"]
+position = Vector3(-0.94, 0.261, 0.123)
+text = "IRON & TOOLS"
+horizontal_alignment = 0
+font_size = 36
+pixel_size = 0.005
+line_spacing = 1.0
+outline_size = 1
+modulate = Color(0.48, 0.54, 0.54, 1)
 
 [node name="Planks" type="Label3D" parent="Console/StockBoard"]
-position = Vector3(-1.43, -0.043, 0.123)
+position = Vector3(-2.05, 0.435, 0.123)
 text = "Planks 0"
-font_size = 40
-pixel_size = 0.0038
-outline_size = 0
-modulate = Color(0.68, 0.71, 0.69, 1)
+horizontal_alignment = 0
+font_size = 33
+pixel_size = 0.005
+line_spacing = 1.0
+outline_size = 1
+modulate = Color(1, 0.9, 0.65, 1)
 
-[node name="ToolsReadout" type="MeshInstance3D" parent="Console/StockBoard"]
-position = Vector3(0.73, -0.043, 0.114)
-scale = Vector3(0.62, 0.2, 0.014)
-mesh = SubResource("Cube")
-material_override = SubResource("Iron")
+[node name="WoodRacks" type="Label3D" parent="Console/StockBoard"]
+position = Vector3(-2.05, 0.182, 0.123)
+text = ""
+horizontal_alignment = 0
+font_size = 33
+pixel_size = 0.005
+line_spacing = 1.0
+outline_size = 1
+modulate = Color(1, 0.9, 0.65, 1)
 
-[node name="Tools" type="Label3D" parent="Console/StockBoard"]
-position = Vector3(0.73, -0.043, 0.123)
-text = "Tools 0"
-font_size = 40
-pixel_size = 0.0038
-outline_size = 0
-modulate = Color(0.68, 0.71, 0.69, 1)
+[node name="Totals" type="Label3D" parent="Console/StockBoard"]
+position = Vector3(0.17, 0.435, 0.123)
+text = "Workers 0/4"
+horizontal_alignment = 0
+font_size = 33
+pixel_size = 0.005
+line_spacing = 1.0
+outline_size = 1
+modulate = Color(1, 0.9, 0.65, 1)
 
 [node name="Autopilot" type="Label3D" parent="Console/StockBoard"]
-position = Vector3(-0.37, -0.245, 0.12)
+position = Vector3(0.17, 0.182, 0.123)
+text = "Autopilot OFF"
+horizontal_alignment = 0
+font_size = 33
+pixel_size = 0.005
+line_spacing = 1.0
+outline_size = 1
+modulate = Color(1, 0.9, 0.65, 1)
+
+[node name="Gold" type="Label3D" parent="Console/StockBoard"]
+position = Vector3(1.25, 0.435, 0.123)
+text = "Gold 0"
+horizontal_alignment = 0
+font_size = 33
+pixel_size = 0.005
+line_spacing = 1.0
+outline_size = 1
+modulate = Color(1, 0.9, 0.65, 1)
+
+[node name="Masonry" type="Label3D" parent="Console/StockBoard"]
+position = Vector3(-2.05, -0.315, 0.123)
 text = ""
-font_size = 34
-pixel_size = 0.0037
-outline_size = 0
-modulate = Color(1, 0.77, 0.4, 1)
+horizontal_alignment = 0
+vertical_alignment = 0
+font_size = 33
+pixel_size = 0.005
+line_spacing = 4.0
+outline_size = 1
+modulate = Color(1, 0.9, 0.65, 1)
+
+[node name="Iron" type="Label3D" parent="Console/StockBoard"]
+position = Vector3(0.17, -0.435, 0.123)
+text = "Iron 0"
+horizontal_alignment = 0
+font_size = 33
+pixel_size = 0.005
+line_spacing = 1.0
+outline_size = 1
+modulate = Color(1, 0.9, 0.65, 1)
+
+[node name="Tools" type="Label3D" parent="Console/StockBoard"]
+position = Vector3(1.25, -0.435, 0.123)
+text = "Tools 0"
+horizontal_alignment = 0
+font_size = 33
+pixel_size = 0.005
+line_spacing = 1.0
+outline_size = 1
+modulate = Color(1, 0.9, 0.65, 1)
 
 [node name="Weapons" type="Label3D" parent="Console/StockBoard"]
-position = Vector3(0.88, 0.348, 0.157)
-text = "Weapons 0   Swords 0   Bows 0"
-font_size = 32
-pixel_size = 0.0027
-outline_size = 0
-modulate = Color(0.68, 0.71, 0.69, 1)
+position = Vector3(0.17, -0.687, 0.123)
+text = "Swords 0   Bows 0"
+horizontal_alignment = 0
+font_size = 33
+pixel_size = 0.005
+line_spacing = 1.0
+outline_size = 1
+modulate = Color(1, 0.9, 0.65, 1)
 
 [node name="DayPlaque" type="Node3D" parent="Console"]
-position = Vector3(0.06, 2.68, -0.16)
+position = Vector3(0.06, 3.45, -0.16)
 
 [node name="Frame" type="MeshInstance3D" parent="Console/DayPlaque"]
 scale = Vector3(3.62, 0.29, 0.17)
@@ -999,51 +1057,6 @@ font_size = 36
 pixel_size = 0.0038
 outline_size = 0
 modulate = Color(1, 0.71, 0.35, 1)
-
-[node name="Dial" type="Node3D" parent="Console/StockBoard"]
-position = Vector3(1.26, 0.005, 0.122)
-
-[node name="Rim" type="MeshInstance3D" parent="Console/StockBoard/Dial"]
-position = Vector3(0, 0, 0.005)
-mesh = SubResource("Cylinder")
-scale = Vector3(0.61, 0.04, 0.61)
-material_override = SubResource("Brass")
-rotation = Vector3(1.5707963, 0, 0)
-
-[node name="Face" type="MeshInstance3D" parent="Console/StockBoard/Dial"]
-position = Vector3(0, 0, 0.028)
-mesh = SubResource("Cylinder")
-scale = Vector3(0.52, 0.03, 0.52)
-material_override = SubResource("Iron")
-rotation = Vector3(1.5707963, 0, 0)
-
-[node name="OffTick" type="MeshInstance3D" parent="Console/StockBoard/Dial"]
-position = Vector3(-0.155, 0.145, 0.049)
-mesh = SubResource("Cube")
-scale = Vector3(0.033, 0.046, 0.015)
-material_override = SubResource("LightBoards")
-
-[node name="OnTick" type="MeshInstance3D" parent="Console/StockBoard/Dial"]
-position = Vector3(0.155, 0.145, 0.049)
-mesh = SubResource("Cube")
-scale = Vector3(0.033, 0.046, 0.015)
-material_override = SubResource("LightBoards")
-
-[node name="Needle" type="Node3D" parent="Console/StockBoard/Dial"]
-position = Vector3(0, 0, 0.064)
-
-[node name="Pointer" type="MeshInstance3D" parent="Console/StockBoard/Dial/Needle"]
-position = Vector3(0, 0.105, 0)
-mesh = SubResource("Cube")
-scale = Vector3(0.038, 0.22, 0.021)
-material_override = SubResource("Brass")
-
-[node name="NeedleHub" type="MeshInstance3D" parent="Console/StockBoard/Dial"]
-position = Vector3(0, 0, 0.073)
-mesh = SubResource("Cylinder")
-scale = Vector3(0.09, 0.025, 0.09)
-material_override = SubResource("Brass")
-rotation = Vector3(1.5707963, 0, 0)
 
 [node name="DeliveryPoint" type="Marker3D" parent="."]
 position = Vector3(-1.53, 0, 2.82)
