@@ -2,6 +2,7 @@ extends GutTest
 ## Scene wiring for the lumberjack loop in the main scene, plus one live run.
 
 const MAIN_SCENE: PackedScene = preload("res://scenes/main.tscn")
+const LUMBER_YARD_POSITION: Vector3 = Vector3(-0.8, 2.2, -14.8)
 const WORKER_SCENE: PackedScene = preload("res://scenes/peasant_worker.tscn")
 const BROADLEAF: PackedScene = preload("res://assets/models/nature/tree_broadleaf.glb")
 
@@ -15,6 +16,9 @@ func before_each() -> void:
 	main = MAIN_SCENE.instantiate() as Node3D
 	add_child_autofree(main)
 	town = main.get_node("Town") as Town
+	# #62: the yard starts without a lumberhouse; build the first one where
+	# the old pre-placed one stood so these existing cases keep their layout.
+	town.spawn_finished_building(BuildingRecipe.LUMBER_YARD, LUMBER_YARD_POSITION)
 	walls = main.get_node("PerimeterWalls") as PerimeterWalls
 	player = main.get_node("Player") as Player
 	player.set_physics_process(false)

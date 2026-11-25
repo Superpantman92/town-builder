@@ -103,7 +103,7 @@ position = Vector3(5.35, 2.2, -0.55)
 rotation = Vector3(0, -0.48, 0)
 
 [node name="BuildBoard" parent="Town" instance=ExtResource("6_build_board")]
-position = Vector3(-3.9, 2.2, 1.1)
+position = Vector3(-4.7, 2.2, 1.0)
 
 [node name="HarvestableTreeEast" parent="Town" instance=ExtResource("5_tree")]
 position = Vector3(7.5, 2.2, 24)
