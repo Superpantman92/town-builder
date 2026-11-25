@@ -14,6 +14,7 @@ var iron: int = 0
 var gold: int = 0
 var planks: int = 0
 var slabs: int = 0
+var tools: int = 0
 
 
 func add_gold(amount: int) -> void:
