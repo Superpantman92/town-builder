@@ -200,8 +200,29 @@ func test_workbench_and_hall_controls_are_reachable_by_the_camera_ray() -> void:
 		town.hall.get_node("Console/ToolsIssueButton") as Node3D,
 	]
 	for target: Node3D in targets:
-		_aim_at(camera, target.global_position + Vector3.FORWARD * -0.08)
+		_aim_at(camera, target.global_position + Vector3.BACK * 0.08)
 		assert_eq(player.interactor.ray_target, target)
+
+	var bench: ArtisanBench = workshop.bench
+	for plank: int in bench.planks_per_tool:
+		player.pick_up_plank()
+		bench.interact(player)
+	player.pick_up_ingot()
+	bench.interact(player)
+	_aim_at(camera, bench.global_position + Vector3.BACK * 0.08)
+	assert_eq(player.interactor.ray_target, bench)
+	player.try_use()
+	assert_eq(bench.prompt_text(player), "[Click / E] Work the saw (1/3)")
+	for remaining: int in range(1, bench.strokes_per_tool):
+		player.try_interact()
+	assert_eq(bench.output.get_child_count(), 1)
+	await wait_physics_frames(2)
+
+	var pickup: ToolPickup = bench.output.get_child(0) as ToolPickup
+	_aim_at(camera, pickup.global_position + Vector3.UP * 0.085)
+	assert_eq(player.interactor.ray_target, pickup)
+	player.try_interact()
+	assert_eq(player.carried, Player.Carried.TOOL)
 
 
 func test_dropped_tool_can_be_picked_up_again() -> void:

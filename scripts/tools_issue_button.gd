@@ -41,6 +41,6 @@ func interact(actor: Node) -> void:
 
 func _refresh(_snapshot: HubStockSnapshot) -> void:
 	if _economy.tools_issued:
-		_cap.position.z = 0.0
+		_cap.position.z = 0.027
 		_cap.material_override = BuildPalette.material(ISSUED_COLOR)
 		_label.modulate = Color(0.66, 1.0, 0.68)
