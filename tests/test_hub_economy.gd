@@ -589,3 +589,41 @@ func test_ingot_deposit_changes_only_iron_and_unlocks_its_snapshot() -> void:
 	assert_eq(snapshot.gold.value, 0)
 	assert_false(snapshot.gold.unlocked)
 	assert_signal_emit_count(hub, "board_changed", 2)
+
+
+func test_issuing_tools_advances_worker_chop_and_mine_at_125_percent() -> void:
+	var sim: HubEconomy = HubEconomy.new()
+	sim.set_yard(func(_point: Vector3) -> bool: return true, Vector3.ZERO, Vector3.ZERO)
+	var lumberjack: WorkerAgent = WorkerAgent.new(0, Vector3.ZERO)
+	sim.register_starting_worker(lumberjack)
+	var tree: TreeRecord = sim.add_tree(Vector3(1.0, 0.0, 0.0))
+	lumberjack.target_tree = tree
+	tree.claimed_by = lumberjack.id
+	lumberjack.chop_seconds = 4.0
+	lumberjack._set_task(WorkerAgent.Task.CHOP)
+
+	sim.deposit_planks_at_hub(sim.spawn_mason_plank_cost)
+	var mason: WorkerAgent = sim.try_spawn_mason(Vector3.ZERO).worker
+	var rock: RockRecord = sim.add_rock(Vector3(2.0, 0.0, 0.0))
+	mason.target_rock = rock
+	rock.claimed_by = mason.id
+	mason.mine_seconds = 4.0
+	mason._set_task(WorkerAgent.Task.MINE)
+
+	sim.advance(1.0)
+	assert_eq(lumberjack.task_time, 1.0)
+	assert_eq(mason.task_time, 1.0)
+	assert_eq(sim.try_issue_tools(), HubEconomy.ToolsIssueStatus.NOT_ENOUGH_TOOLS)
+	sim.deposit_tools_at_hub(3)
+	assert_eq(sim.try_issue_tools(3), HubEconomy.ToolsIssueStatus.ISSUED)
+	assert_eq(sim.try_issue_tools(), HubEconomy.ToolsIssueStatus.ALREADY_ISSUED)
+	assert_eq(sim.hub_tools, 0)
+
+	sim.advance(2.0)
+	assert_eq(lumberjack.task_time, 3.5)
+	assert_eq(mason.task_time, 3.5)
+	assert_eq(lumberjack.task, WorkerAgent.Task.CHOP)
+	assert_eq(mason.task, WorkerAgent.Task.MINE)
+	sim.advance(0.4)
+	assert_eq(lumberjack.task, WorkerAgent.Task.FALL)
+	assert_eq(mason.carried_stone, 1)

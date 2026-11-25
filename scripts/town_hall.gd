@@ -10,6 +10,9 @@ extends Node3D
 @onready var _lever: AutopilotLever = $Console/AutopilotLever
 @onready var _board: StockBoard = $Console/StockBoard
 @onready var _tax_pot: TaxPot = $Console/TaxPot
+@onready var _tools_button: ToolsIssueButton = $Console/ToolsIssueButton
+@onready var _withdraw_plank: HubWithdrawButton = $Console/WithdrawPlank
+@onready var _withdraw_ingot: HubWithdrawButton = $Console/WithdrawIngot
 
 var _footprint: WorkerFootprint
 
@@ -24,6 +27,9 @@ func bind(economy: HubEconomy, spawn_worker: Callable) -> void:
 	_lever.bind(economy)
 	_board.bind(economy)
 	_tax_pot.bind(economy)
+	_tools_button.bind(economy)
+	_withdraw_plank.bind(economy)
+	_withdraw_ingot.bind(economy)
 
 
 func delivery_position() -> Vector3:

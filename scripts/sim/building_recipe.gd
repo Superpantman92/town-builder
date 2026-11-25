@@ -22,6 +22,9 @@ const REFINERY_FOOTPRINT: Vector2 = Vector2(5.2, 2.8)
 const MASONHOUSE_PLANKS: int = 15
 const REFINERY_PLANKS: int = 12
 const REFINERY_SLABS: int = 8
+const ARTISAN: StringName = &"artisan"
+const ARTISAN_SCENE_PATH: String = "res://scenes/props/artisan_workshop.tscn"
+const ARTISAN_FOOTPRINT: Vector2 = Vector2(3.9, 2.8)
 const ARTISAN_PLANKS: int = 10
 const ARTISAN_SLABS: int = 6
 const BLACKSMITH_PLANKS: int = 12
@@ -113,8 +116,12 @@ static func refinery(
 	return material_recipe(REFINERY, "Refinery", planks, slabs, finished_scene, REFINERY_FOOTPRINT)
 
 
-static func artisan(finished_scene: PackedScene = null) -> BuildingRecipe:
-	return material_recipe(&"artisan", "Artisan", ARTISAN_PLANKS, ARTISAN_SLABS, finished_scene)
+static func artisan(
+	finished_scene: PackedScene = null, planks: int = ARTISAN_PLANKS, slabs: int = ARTISAN_SLABS
+) -> BuildingRecipe:
+	var recipe: BuildingRecipe = material_recipe(ARTISAN, "Artisan", planks, slabs, finished_scene, ARTISAN_FOOTPRINT)
+	recipe.node_name = "ArtisanWorkshop"
+	return recipe
 
 
 static func blacksmith(finished_scene: PackedScene = null) -> BuildingRecipe:

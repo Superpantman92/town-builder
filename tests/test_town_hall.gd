@@ -75,7 +75,8 @@ func test_chute_refuses_raw_logs_and_moves_a_rack_plank_to_spendable_planks() ->
 	assert_true(town.sim.planks_unlocked)
 	assert_eq((main.get_node("Hud/WoodCounter") as Label).text, "Planks: 1")
 	assert_eq((board.get_node("Totals") as Label3D).text,
-		"Planks 1    Workers 1/4\nYard logs 0/40    Planks 0/40")
+		"Workers 1/4\nYard logs 0/40    Plank rack 0/40")
+	assert_eq((board.get_node("Planks") as Label3D).text, "Planks 1")
 	assert_true((chute.get_node("DepositDust") as CPUParticles3D).emitting)
 	assert_true((chute.get_node("Thunk") as AudioStreamPlayer3D).playing)
 
@@ -200,7 +201,7 @@ func test_spawn_button_charges_only_success_and_binds_each_paid_worker() -> void
 		assert_eq(town.sim.hub_planks, cost * (5 - slot))
 		assert_true((button.get_node("PressSound") as AudioStreamPlayer3D).playing)
 		assert_eq((board.get_node("Totals") as Label3D).text,
-			"Planks %d    Workers %d/4\nYard logs 10/40    Planks 0/40" % [town.sim.hub_planks, slot])
+			"Workers %d/4\nYard logs 10/40    Plank rack 0/40" % slot)
 	assert_false(town.sim.can_haul(lumberjack.agent))
 	assert_true(player.is_sword_drawn)
 	var cap: MeshInstance3D = button.get_node("Cap") as MeshInstance3D
