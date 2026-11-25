@@ -70,7 +70,7 @@ func test_population_grows_once_at_each_close_at_the_gold_threshold_and_stops_at
 func test_mood_reflects_daily_gold_trend_and_only_visible_changes_send_updates() -> void:
 	var town: RivalTown = economy.towns[0]
 	var updates: Array[String] = []
-	economy.town_changed.connect(func(changed: RivalTown) -> void: updates.append(changed.mood))
+	town.changed.connect(func(changed: RivalTown) -> void: updates.append(changed.mood))
 	economy.finish_day()
 	assert_eq(updates, [])
 

@@ -2,6 +2,8 @@ class_name RivalTown
 extends RefCounted
 ## One site's treasury, goods, and population. Its first day starts with no goods or gold.
 
+signal changed(town: RivalTown)
+
 enum Personality { TIMBER, QUARRY, MINING }
 
 const GOODS: Array[StringName] = [BankMarket.PLANKS, BankMarket.SLABS, BankMarket.INGOTS]
@@ -49,7 +51,7 @@ func produce(day_fraction: float) -> void:
 
 
 ## Compares closing gold with the previous day's balance and reports visible changes.
-func finish_day(settings: RivalEconomySettings) -> bool:
+func finish_day(settings: RivalEconomySettings) -> void:
 	var grew: bool = population < settings.population_cap and gold >= settings.growth_gold_per_resident * population
 	if grew:
 		population += 1
@@ -62,4 +64,5 @@ func finish_day(settings: RivalEconomySettings) -> bool:
 	else:
 		mood = "Steady"
 	_last_daily_gold = gold
-	return grew or mood != previous_mood
+	if grew or mood != previous_mood:
+		changed.emit(self)

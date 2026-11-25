@@ -1,8 +1,9 @@
-[gd_scene load_steps=13 format=3]
+[gd_scene load_steps=14 format=3]
 
 [ext_resource type="Script" path="res://scripts/rival_town_site.gd" id="1_site"]
 [ext_resource type="PackedScene" path="res://scenes/perimeter_walls.tscn" id="2_walls"]
 [ext_resource type="PackedScene" path="res://scenes/props/bank_road.tscn" id="3_road"]
+[ext_resource type="Script" path="res://scripts/rival_villagers.gd" id="4_villagers"]
 
 [sub_resource type="StandardMaterial3D" id="Stone"]
 albedo_color = Color(0.42, 0.45, 0.43, 1)
@@ -129,6 +130,26 @@ position = Vector3(0, 2.99, 2.65)
 scale = Vector3(6.75, 0.21, 0.18)
 mesh = SubResource("Cube")
 material_override = SubResource("Timber")
+
+[node name="PopulationBoard" type="Node3D" parent="Hall"]
+position = Vector3(0, 2.706, 2.682)
+
+[node name="Face" type="MeshInstance3D" parent="Hall/PopulationBoard"]
+scale = Vector3(2.88, 0.609, 0.149)
+mesh = SubResource("Cube")
+material_override = SubResource("Cloth")
+
+[node name="Label" type="Label3D" parent="Hall/PopulationBoard"]
+position = Vector3(0, 0, 0.081)
+modulate = Color(1, 0.92, 0.71, 1)
+font_size = 60
+pixel_size = 0.0035
+outline_size = 0
+line_spacing = -2.0
+
+[node name="Villagers" type="MultiMeshInstance3D" parent="."]
+cast_shadow = 0
+script = ExtResource("4_villagers")
 
 [node name="NameBanner" type="Node3D" parent="."]
 

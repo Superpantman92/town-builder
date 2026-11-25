@@ -2,7 +2,6 @@ class_name RivalEconomy
 extends RefCounted
 ## Session simulation. The caller advances production in seconds and closes each in-game day.
 
-signal town_changed(town: RivalTown)
 signal traded(town: RivalTown, good: StringName, amount: int, sold: bool)
 
 const PERSONALITIES: Array[RivalTown.Personality] = [
@@ -62,8 +61,7 @@ func _produce(day_fraction: float) -> void:
 
 func finish_day() -> void:
 	for town: RivalTown in towns:
-		if town.finish_day(_settings):
-			town_changed.emit(town)
+		town.finish_day(_settings)
 
 
 func _roll_delay() -> float:

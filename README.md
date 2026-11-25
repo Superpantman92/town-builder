@@ -28,6 +28,14 @@ Load ore into the hopper, then pull the **SMELT** lever or use **WORKER** to ass
 
 The refinery scene's `SmelterWorkPoint` marks where the assigned worker operates the furnace. The `OreHopper` and `BenchOutput` nodes are the handoff points for future ore feeding and ingot hauling.
 
+## Rival towns and the bank
+
+Brackenmoor and Fernhollow specialise in planks, Highcairn and Stonebridge in slabs, and Wyndlemere and Corrowick in iron ingots. At the Bank of Lumbria, the price board shows the latest rival order alongside the current stock and quotes. Each rival hall shows the town's population and how its treasury changed since the previous day.
+
+Tune the economy with **Rival Settings** and **Rival Trade Seed** on Main. The default production per resident per day is 5 planks for timber towns, 4 slabs for quarry towns, or 3 ingots for mining towns, plus a quarter unit of each other good. Towns start with 4 residents and add one per day if they hold at least 40 gold per current resident, up to 16. The hall yard shows one walker per two residents, capped at eight.
+
+From day 2, rivals visit the bank every 20–40 seconds while it is open. They keep two units of their main good, sell surplus at 80% of base price or higher, and top up other goods to two units if the price is at most 120% of base. Each order contains one to five units, subject to local stock, bank inventory, and available gold.
+
 ## Tests
 
 [GUT](https://github.com/bitwes/Gut) 9.7.1 is vendored in `addons/gut`. From the repo root:

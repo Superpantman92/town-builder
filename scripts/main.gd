@@ -68,6 +68,7 @@ func _ready() -> void:
 	town.refresh_army_routes()
 	var site_obstacles: Array[Rect2] = []
 	for site: RivalTownSite in _rival_towns.get_children():
+		site.bind(rival_economy.towns[site.site_index - 1])
 		site_obstacles.append_array(site.walk_obstacles())
 	raids.bind(town, caravan_route, island, _forest, site_obstacles)
 	var walls: PerimeterWalls = town.perimeter
