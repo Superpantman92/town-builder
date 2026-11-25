@@ -51,6 +51,7 @@ func _play_attack(target: Vector3) -> void:
 	if direction.length_squared() < 0.0025:
 		return
 	var tracer: Node3D = Node3D.new()
+	tracer.name = "ArrowTracer"
 	tracer.top_level = true
 	add_child(tracer)
 	var up: Vector3 = Vector3.RIGHT if absf(direction.normalized().y) > 0.95 else Vector3.UP

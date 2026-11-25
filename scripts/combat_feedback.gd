@@ -5,30 +5,24 @@ extends Node3D
 const HIT_SOUND: AudioStream = preload("res://assets/audio/tree_thud.wav")
 const FLASH_COLOR: Color = Color(1.0, 0.60, 0.35, 0.68)
 const BAR_SIZE: Vector2i = Vector2i(160, 16)
-const BAR_BORDER: int = 3
+const BAR_FILL: Color = Color(1.0, 0.36, 0.23)
+const BAR_EMPTY: Color = Color(0.13, 0.08, 0.07)
 const FLASH_SECONDS: float = 0.12
-
-static var _bar_texture: ImageTexture
 
 var _health: Health
 var _meshes: Array[Node]
 var _bar: Sprite3D
-var _fill: Sprite3D
+var _bar_gradient: Gradient
 var _sound: AudioStreamPlayer3D
 var _flash: Tween
 
 
 func _init(health: Health, model: Node3D, bar_height: float = 0.0) -> void:
+	name = "CombatFeedback"
 	_health = health
 	_meshes = model.find_children("*", "MeshInstance3D", true, false)
 	if bar_height > 0.0:
-		_bar = _make_bar(Color(0.13, 0.08, 0.07))
-		_bar.position.y = bar_height
-		add_child(_bar)
-		_fill = _make_bar(Color(1.0, 0.36, 0.23))
-		_fill.offset += Vector2.ONE * BAR_BORDER
-		_fill.render_priority = 1
-		_bar.add_child(_fill)
+		_make_bar(bar_height)
 		health.changed.connect(_update_bar)
 		_update_bar(health.hp)
 
@@ -42,27 +36,28 @@ func _init(health: Health, model: Node3D, bar_height: float = 0.0) -> void:
 	health.damaged.connect(_on_damaged)
 
 
-static func _make_bar(color: Color) -> Sprite3D:
-	if _bar_texture == null:
-		var white: Image = Image.create_empty(BAR_SIZE.x, BAR_SIZE.y, false, Image.FORMAT_RGBA8)
-		white.fill(Color.WHITE)
-		_bar_texture = ImageTexture.create_from_image(white)
-	var sprite: Sprite3D = Sprite3D.new()
-	sprite.texture = _bar_texture
-	sprite.modulate = color
-	sprite.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	sprite.pixel_size = 0.005
-	sprite.centered = false
-	sprite.offset = -Vector2(BAR_SIZE) * 0.5
-	sprite.region_enabled = true
-	sprite.region_rect = Rect2(Vector2.ZERO, Vector2(BAR_SIZE))
-	return sprite
+func _make_bar(height: float) -> void:
+	# One billboard with a hard edge between the filled and empty regions.
+	_bar_gradient = Gradient.new()
+	_bar_gradient.colors = PackedColorArray([BAR_FILL, BAR_EMPTY])
+	_bar_gradient.interpolation_mode = Gradient.GRADIENT_INTERPOLATE_CONSTANT
+	var texture: GradientTexture2D = GradientTexture2D.new()
+	texture.width = BAR_SIZE.x
+	texture.height = BAR_SIZE.y
+	texture.gradient = _bar_gradient
+	_bar = Sprite3D.new()
+	_bar.name = "HealthBar"
+	_bar.position.y = height
+	_bar.texture = texture
+	_bar.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_bar.pixel_size = 0.005
+	add_child(_bar)
 
 
 func _update_bar(hp: int) -> void:
 	_bar.visible = hp > 0 and hp < _health.max_hp
-	var ratio: float = float(hp) / _health.max_hp
-	_fill.region_rect.size = Vector2((BAR_SIZE.x - 2 * BAR_BORDER) * ratio, BAR_SIZE.y - 2 * BAR_BORDER)
+	if _bar.visible:
+		_bar_gradient.set_offset(1, float(hp) / _health.max_hp)
 
 
 func _on_damaged() -> void:

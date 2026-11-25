@@ -20,11 +20,15 @@ const IRON_DEPOSIT_POSITIONS: Array[Vector3] = [
 	Vector3(-19.0, 2.2, 14.0),
 ]
 
+## In debug builds, place three test bandits outside the gate when day 2 starts.
+@export var debug_spawn_bandits: bool = false
+
 @onready var island: MeshInstance3D = $Island
 @onready var ground: StaticBody3D = $Ground
 @onready var ground_shape: CollisionShape3D = $Ground/CollisionShape3D
 @onready var day_clock: DayClock = $DayClock
 @onready var player: Player = $Player
+@onready var town: Town = $Town
 @onready var _leader_hp: Label = $Hud/LeaderHP
 @onready var bank: BankOfLumbria = $BankPlaza/BankOfLumbria
 @onready var caravan_route: CaravanRoute = $CaravanRoute
@@ -32,7 +36,6 @@ const IRON_DEPOSIT_POSITIONS: Array[Vector3] = [
 
 
 func _ready() -> void:
-	var town: Town = $Town
 	var hub: HubEconomy = town.sim
 	bank.bind(hub)
 	caravan_route.bind(hub, bank)
@@ -40,6 +43,8 @@ func _ready() -> void:
 	var health: Health = player.combatant.health
 	health.changed.connect(_show_leader_hp.bind(health.max_hp))
 	_show_leader_hp(health.hp, health.max_hp)
+	if OS.is_debug_build() and debug_spawn_bandits:
+		day_clock.day_changed.connect(_spawn_debug_bandits)
 	ground.transform = island.transform
 	ground_shape.shape = island.mesh.create_trimesh_shape()
 	_spawn_mineable_rocks()
@@ -62,12 +67,19 @@ func _show_leader_hp(hp: int, maximum: int) -> void:
 		_leader_hp.text += " · Knocked down"
 
 
+func _spawn_debug_bandits(day: int) -> void:
+	if day != 2:
+		return
+	var field: Vector3 = town.perimeter.gate_point(5.0)
+	var right: Vector3 = town.perimeter.global_basis.x
+	for offset: float in [-1.8, 0.0, 1.8]:
+		town.spawn_test_bandit(field + right * offset)
+
+
 func _spawn_mineable_rocks() -> void:
-	var town: Town = get_node_or_null("Town") as Town
 	for rock_position: Vector3 in MINEABLE_ROCK_POSITIONS:
 		var rock: MineableRock = MINEABLE_ROCK.instantiate() as MineableRock
 		rock.position = rock_position
 		add_child(rock)
 		# #49: stonemasons mine the same rocks (inside ones only) in the sim.
-		if town != null:
-			town.bind_rock(rock)
+		town.bind_rock(rock)

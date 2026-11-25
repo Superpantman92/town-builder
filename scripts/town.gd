@@ -15,6 +15,7 @@ signal construction_started(site: ConstructionSite)
 
 const WORKER_SCENE: PackedScene = preload("res://scenes/peasant_worker.tscn")
 const SITE_SCENE: PackedScene = preload("res://scenes/props/construction_site.tscn")
+const BANDIT_SCENE: PackedScene = preload("res://scenes/bandit.tscn")
 
 enum BuildStatus { AVAILABLE, NOT_AVAILABLE, ALREADY_BUILT, SITE_IN_PROGRESS, CANNOT_AFFORD }
 enum PlaceStatus { PLACED, BLOCKED, NOT_ALLOWED }
@@ -119,6 +120,8 @@ func _ready() -> void:
 			bind_rock(child as MineableRock)
 		elif child is BuildBoard:
 			_board = child as BuildBoard
+		elif child is Bandit:
+			(child as Bandit).bind(combat)
 		elif child is PeasantWorker:
 			var worker_view: PeasantWorker = child as PeasantWorker
 			var agent: WorkerAgent = WorkerAgent.new(0, worker_view.global_position)
@@ -288,6 +291,15 @@ func spawn_finished_building(recipe_id: StringName, centre: Vector3, yaw: float 
 	add_child(building)
 	_adopt_building(building, recipe_id)
 	return building
+
+
+## Places a test hostile at a deliberate world position.
+func spawn_test_bandit(point: Vector3) -> Bandit:
+	var bandit: Bandit = BANDIT_SCENE.instantiate() as Bandit
+	bandit.position = to_local(point)
+	add_child(bandit, true)
+	bandit.bind(combat)
+	return bandit
 
 
 func _on_site_finished(site: ConstructionSite) -> void:

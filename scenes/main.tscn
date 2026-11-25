@@ -109,6 +109,7 @@ point_count = 3
 
 [node name="Main" type="Node3D" unique_id=1983242645]
 script = ExtResource("1_o5qli")
+debug_spawn_bandits = false
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1990493026]
 environment = SubResource("Environment_jyhfs")

@@ -94,6 +94,7 @@ sheathe_sword={
 
 3d_physics/layer_1="world"
 3d_physics/layer_2="carry_items"
+3d_physics/layer_3="hostile_hitboxes"
 
 [rendering]
 
