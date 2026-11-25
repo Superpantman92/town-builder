@@ -75,7 +75,7 @@ var pile_position: Vector3:
 var hub_stone: int:
 	get:
 		return _hub_stock.stone
-## The hub stock holds collected gold alongside its spendable planks.
+## Collected taxes and trade proceeds share the town treasury.
 var hub_gold: int:
 	get:
 		return _hub_stock.gold
@@ -223,6 +223,7 @@ var tax_pot: int:
 		return _tax_pot
 
 var _hub_stock: TownStock = TownStock.new()
+var _gold_unlocked: bool = false
 var _planks_unlocked: bool = false
 var _slabs_unlocked: bool = false
 var _iron_unlocked: bool = false
@@ -509,9 +510,23 @@ func collect_taxes() -> int:
 	var collected: int = _tax_pot
 	if collected > 0:
 		_tax_pot = 0
-		_hub_stock.add_gold(collected)
-		_emit_board_changed()
+		add_gold(collected)
 	return collected
+
+
+func add_gold(amount: int) -> void:
+	if amount <= 0:
+		return
+	_hub_stock.add_gold(amount)
+	_gold_unlocked = true
+	_emit_board_changed()
+
+
+func try_take_gold(amount: int) -> bool:
+	if not _hub_stock.try_take_gold(amount):
+		return false
+	_emit_board_changed()
+	return true
 
 
 func add_pile_wood(amount: int) -> int:
@@ -658,6 +673,7 @@ func board_snapshot() -> HubStockSnapshot:
 		hub_planks, hub_stone, workers.size(), MAX_WORKERS, autopilot,
 		hub_gold, tax_pot, pile_wood, pile_capacity
 	)
+	snapshot.gold.unlocked = _gold_unlocked
 	snapshot.planks.unlocked = _planks_unlocked
 	snapshot.yard_planks = _yard_planks
 	snapshot.yard_output_capacity = yard_output_capacity
