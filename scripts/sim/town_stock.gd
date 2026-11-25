@@ -15,6 +15,10 @@ var gold: int = 0
 var planks: int = 0
 var slabs: int = 0
 var tools: int = 0
+var weapons: Dictionary[WeaponType.Kind, int] = {
+	WeaponType.Kind.SWORD: 0,
+	WeaponType.Kind.BOW: 0,
+}
 
 
 func add_gold(amount: int) -> void:

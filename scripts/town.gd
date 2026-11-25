@@ -48,6 +48,8 @@ const ROCK_CLEARANCE: float = 1.5
 @export_range(0, 100, 1, "or_greater") var refinery_slab_cost: int = BuildingRecipe.REFINERY_SLABS
 @export_range(0, 100, 1, "or_greater") var artisan_plank_cost: int = BuildingRecipe.ARTISAN_PLANKS
 @export_range(0, 100, 1, "or_greater") var artisan_slab_cost: int = BuildingRecipe.ARTISAN_SLABS
+@export_range(0, 100, 1, "or_greater") var blacksmith_plank_cost: int = BuildingRecipe.BLACKSMITH_PLANKS
+@export_range(0, 100, 1, "or_greater") var blacksmith_slab_cost: int = BuildingRecipe.BLACKSMITH_SLABS
 
 var sim: HubEconomy = HubEconomy.new()
 var catalog: BuildingCatalog = BuildingCatalog.new()
@@ -75,6 +77,9 @@ func _ready() -> void:
 	))
 	catalog.register(BuildingRecipe.artisan(
 		load(BuildingRecipe.ARTISAN_SCENE_PATH) as PackedScene, artisan_plank_cost, artisan_slab_cost
+	))
+	catalog.register(BuildingRecipe.blacksmith(
+		load(BuildingRecipe.BLACKSMITH_SCENE_PATH) as PackedScene, blacksmith_plank_cost, blacksmith_slab_cost
 	))
 	if perimeter != null:
 		sim.set_yard(
@@ -284,6 +289,8 @@ func _adopt_building(building: Node3D, recipe_id: StringName) -> void:
 		(building as Refinery).bind(sim)
 	elif building is ArtisanWorkshop:
 		(building as ArtisanWorkshop).open()
+	elif building is Blacksmith:
+		(building as Blacksmith).open()
 	building_finished.emit(building)
 	_refresh_board()
 

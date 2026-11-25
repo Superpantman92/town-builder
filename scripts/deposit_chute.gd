@@ -1,7 +1,7 @@
 class_name DepositChute
 extends StaticBody3D
 ## The hall's deposit chute. Only processed goods become spendable here: sawn
-## planks, cut slabs, iron ingots, and tools. Raw materials go to their buildings.
+## planks, cut slabs, iron ingots, tools, and weapon crates.
 
 const LOG_PROMPT: String = "Logs must be sawn into planks at the lumber yard"
 const STONE_PROMPT: String = "Raw stone must be cut into slabs at the masonhouse"
@@ -29,7 +29,8 @@ func can_interact(actor: Node) -> bool:
 
 func accepts(actor: Node) -> bool:
 	return actor is Player and (actor as Player).carried in [
-		Player.Carried.PLANK, Player.Carried.SLAB, Player.Carried.INGOT, Player.Carried.TOOL,
+		Player.Carried.PLANK, Player.Carried.SLAB, Player.Carried.INGOT,
+		Player.Carried.TOOL, Player.Carried.WEAPON,
 	]
 
 
@@ -44,6 +45,8 @@ func prompt_text(actor: Node) -> String:
 				return "[Click / E] Deposit ingot"
 			Player.Carried.TOOL:
 				return "[Click / E] Deposit tool"
+			Player.Carried.WEAPON:
+				return "[Click / E] Deposit %s crate" % WeaponType.label((actor as Player).weapon_kind)
 			Player.Carried.STONE:
 				return STONE_PROMPT
 			Player.Carried.IRON_ORE:
@@ -65,6 +68,8 @@ func interact(actor: Node) -> void:
 			delivered = _economy.deposit_iron_at_hub(player.drop_ingot())
 		Player.Carried.TOOL:
 			delivered = _economy.deposit_tools_at_hub(player.drop_tool())
+		Player.Carried.WEAPON:
+			delivered = _economy.deposit_weapons_at_hub(player.drop_weapon())
 	if delivered > 0:
 		_thunk.play()
 		_dust.restart()

@@ -9,6 +9,17 @@ class ResourceSlot:
 	var unlocked: bool = false
 
 
+class WeaponsSlot:
+	extends RefCounted
+
+	var swords: int = 0
+	var bows: int = 0
+	var value: int:
+		get:
+			return swords + bows
+	var unlocked: bool = false
+
+
 ## Spendable planks at the hub. `planks.unlocked` turns on with the first deposit.
 var planks: ResourceSlot = ResourceSlot.new()
 var stone: int
@@ -49,6 +60,7 @@ var mason_output_full: bool = false
 var cutter_assigned: bool = false
 var iron: ResourceSlot = ResourceSlot.new()
 var tools: ResourceSlot = ResourceSlot.new()
+var weapons: WeaponsSlot = WeaponsSlot.new()
 var gold: ResourceSlot = ResourceSlot.new()
 var tax_pot: int
 

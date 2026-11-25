@@ -15,6 +15,7 @@ const DROPPED_STONE_SCENE: PackedScene = preload("res://scenes/props/stone_chunk
 const IRON_ORE_SCENE: PackedScene = preload("res://scenes/props/iron_ore_chunk.tscn")
 const TOOL_SCENE: PackedScene = preload("res://scenes/props/tool_pickup.tscn")
 const INGOT_SCENE: PackedScene = preload("res://scenes/props/iron_ingot.tscn")
+const WEAPON_CRATE_SCENE_PATH: String = "res://scenes/props/weapon_crate.tscn"
 ## How long the mining strike swing holds the chopping pose after each hit.
 ## Left-click's forward arm swing reuses this same pose and timer.
 const MINING_SWING_SECONDS: float = 0.22
@@ -57,11 +58,14 @@ signal swing()
 signal sword_hit(target: PhysicsBody3D)
 
 ## What the leader has in their hands. Only one kind is carried at a time.
-enum Carried { NONE, LOG, STONE, PLANK, SLAB, IRON_ORE, INGOT, TOOL }
+enum Carried { NONE, LOG, STONE, PLANK, SLAB, IRON_ORE, INGOT, TOOL, WEAPON }
 
 var spawn_position: Vector3
 var carried: Carried = Carried.NONE
 var carried_count: int = 0
+var weapon_kind: WeaponType.Kind:
+	get:
+		return _weapon_kind
 var carried_wood: int:
 	get:
 		return carried_count if carried == Carried.LOG else 0
@@ -83,6 +87,7 @@ var _mining_swing_time: float = -1.0
 ## Counts down after every click-triggered swing or sword attack.
 var _swing_cooldown_remaining: float = 0.0
 var _highlight_label: Label3D
+var _weapon_kind: WeaponType.Kind = WeaponType.Kind.NONE
 
 
 func _ready() -> void:
@@ -291,6 +296,22 @@ func drop_tool() -> int:
 	return _drop(Carried.TOOL)
 
 
+func pick_up_weapon(kind: WeaponType.Kind) -> bool:
+	if kind == WeaponType.Kind.NONE or not CarryItem.can_pick_up(self):
+		return false
+	_weapon_kind = kind
+	_pick_up(Carried.WEAPON)
+	return true
+
+
+func drop_weapon() -> WeaponType.Kind:
+	if _drop(Carried.WEAPON) == 0:
+		return WeaponType.Kind.NONE
+	var kind: WeaponType.Kind = _weapon_kind
+	_weapon_kind = WeaponType.Kind.NONE
+	return kind
+
+
 func _pick_up(kind: Carried) -> void:
 	if not can_carry_more() or (is_carrying() and carried != kind):
 		return
@@ -318,6 +339,7 @@ func _show_carried() -> void:
 	visual.carrying_stone = carried == Carried.STONE or carried == Carried.SLAB
 	visual.carrying_plank = carried == Carried.PLANK
 	visual.carrying_tool = carried == Carried.TOOL
+	visual.carrying_weapon = carried == Carried.WEAPON
 	match carried:
 		Carried.IRON_ORE:
 			visual.iron_cargo = CharacterVisual.IronCargo.ORE
@@ -367,6 +389,8 @@ func current_prompt_text() -> String:
 		return "[Click / E] Drop ingot"
 	if carried == Carried.TOOL:
 		return "[Click / E] Drop tool"
+	if carried == Carried.WEAPON:
+		return "[Click / E] Drop %s crate" % WeaponType.label(weapon_kind)
 	return "[Click / E] Drop log" if is_carrying() else ""
 
 
@@ -431,6 +455,13 @@ func _try_interact_held(delta: float) -> void:
 func _drop_at_feet() -> void:
 	var ground: Dictionary = CarryItem.ground_below(self, fall_reset_y)
 	if ground.is_empty():
+		return
+	if carried == Carried.WEAPON:
+		var crate_scene: PackedScene = load(WEAPON_CRATE_SCENE_PATH) as PackedScene
+		var crate: WeaponCrate = crate_scene.instantiate() as WeaponCrate
+		crate.kind = drop_weapon()
+		get_parent().add_child(crate)
+		crate.global_position = ground["position"]
 		return
 	var pickup_scene: PackedScene
 	match carried:

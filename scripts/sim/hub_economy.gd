@@ -227,6 +227,7 @@ var _planks_unlocked: bool = false
 var _slabs_unlocked: bool = false
 var _iron_unlocked: bool = false
 var _tools_unlocked: bool = false
+var _weapons_unlocked: bool = false
 var _tools_issued: bool = false
 var _last_hub_slabs: int = 0
 var _yard_planks: int = 0
@@ -303,6 +304,29 @@ func deposit_tools_at_hub(amount: int) -> int:
 		_hub_stock.tools += added
 		_emit_board_changed()
 	return added
+
+
+## Only weapon crates delivered to the hall chute contribute to spendable stock.
+func deposit_weapons_at_hub(kind: WeaponType.Kind, amount: int = 1) -> int:
+	if amount <= 0 or not _hub_stock.weapons.has(kind):
+		return 0
+	_hub_stock.weapons[kind] += amount
+	_weapons_unlocked = true
+	_emit_board_changed()
+	return amount
+
+
+func weapon_count(kind: WeaponType.Kind) -> int:
+	return _hub_stock.weapons.get(kind, 0)
+
+
+## Spends the full quantity of the requested kind, or leaves stock intact.
+func try_spend_weapons(kind: WeaponType.Kind, amount: int = 1) -> bool:
+	if amount <= 0 or weapon_count(kind) < amount:
+		return false
+	_hub_stock.weapons[kind] -= amount
+	_emit_board_changed()
+	return true
 
 
 func try_issue_tools(cost: int = DEFAULT_TOOLS_ISSUE_COST) -> ToolsIssueStatus:
@@ -648,6 +672,9 @@ func board_snapshot() -> HubStockSnapshot:
 	snapshot.iron.unlocked = _iron_unlocked
 	snapshot.tools.value = hub_tools
 	snapshot.tools.unlocked = _tools_unlocked
+	snapshot.weapons.swords = weapon_count(WeaponType.Kind.SWORD)
+	snapshot.weapons.bows = weapon_count(WeaponType.Kind.BOW)
+	snapshot.weapons.unlocked = _weapons_unlocked
 	snapshot.has_masonhouse = has_masonhouse
 	snapshot.mason_input = masonhouse.input
 	snapshot.mason_input_capacity = masonhouse.input_capacity

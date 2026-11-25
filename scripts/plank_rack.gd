@@ -46,12 +46,14 @@ func can_interact(actor: Node) -> bool:
 		return false
 	var player: Player = actor as Player
 	if player.is_carrying():
-		return player.carried_planks > 0
+		return player.carried_planks > 0 or player.carried == Player.Carried.WEAPON
 	return _economy.yard_planks > 0 and player.can_carry_more()
 
 
 func prompt_text(actor: Node) -> String:
 	if actor is Player and (actor as Player).is_carrying():
+		if (actor as Player).carried == Player.Carried.WEAPON:
+			return "Plank rack takes planks"
 		if _economy != null and _economy.yard_planks >= _economy.yard_output_capacity:
 			return "Plank rack full"
 		return "[Click / E] Put plank back"
@@ -63,7 +65,7 @@ func interact(actor: Node) -> void:
 		return
 	var player: Player = actor as Player
 	if player.is_carrying():
-		if _economy.yard_planks < _economy.yard_output_capacity:
+		if player.carried_planks > 0 and _economy.yard_planks < _economy.yard_output_capacity:
 			_economy.add_yard_planks(player.drop_plank())
 	elif _economy.try_take_yard_planks(1) > 0:
 		player.pick_up_plank()

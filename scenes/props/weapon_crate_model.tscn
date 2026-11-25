@@ -1,0 +1,42 @@
+[gd_scene load_steps=5 format=3]
+
+[sub_resource type="BoxMesh" id="Cube"]
+
+[sub_resource type="StandardMaterial3D" id="Wood"]
+albedo_color = Color(0.44, 0.25, 0.13, 1)
+roughness = 0.93
+
+[sub_resource type="StandardMaterial3D" id="Lid"]
+albedo_color = Color(0.73, 0.49, 0.25, 1)
+roughness = 0.85
+
+[sub_resource type="StandardMaterial3D" id="Band"]
+albedo_color = Color(0.24, 0.35, 0.37, 1)
+metallic = 0.25
+roughness = 0.63
+
+[node name="WeaponCrateModel" type="Node3D"]
+
+[node name="Box" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.105, 0)
+scale = Vector3(0.66, 0.21, 0.33)
+mesh = SubResource("Cube")
+material_override = SubResource("Wood")
+
+[node name="Lid" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.22, 0)
+scale = Vector3(0.7, 0.075, 0.36)
+mesh = SubResource("Cube")
+material_override = SubResource("Lid")
+
+[node name="LeftBand" type="MeshInstance3D" parent="."]
+position = Vector3(-0.24, 0.133, 0)
+scale = Vector3(0.07, 0.267, 0.37)
+mesh = SubResource("Cube")
+material_override = SubResource("Band")
+
+[node name="RightBand" type="MeshInstance3D" parent="."]
+position = Vector3(0.24, 0.133, 0)
+scale = Vector3(0.07, 0.267, 0.37)
+mesh = SubResource("Cube")
+material_override = SubResource("Band")
