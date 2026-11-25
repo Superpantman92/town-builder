@@ -18,10 +18,17 @@ const ROCK_CENTER_HEIGHT: float = 0.42
 @export var scatter_radius: float = 117.0
 @export var clearing_radius: float = 18.0
 @export var gate_lane_half_width: float = 3.2
+## Optional paved area to keep free in addition to the clearing and gate lane.
+@export var plaza_surface: MeshInstance3D
 @export var rock_mesh: Mesh
+
+var _plaza_rect: Rect2
 
 
 func _ready() -> void:
+	if plaza_surface != null:
+		var bounds: AABB = global_transform.affine_inverse() * plaza_surface.global_transform * plaza_surface.get_aabb()
+		_plaza_rect = Rect2(bounds.position.x, bounds.position.z, bounds.size.x, bounds.size.z)
 	# Harvestable trees instance this same resource. The forest extracts its mesh once.
 	var broadleaf: Node3D = BROADLEAF.instantiate() as Node3D
 	var tree_mesh: Mesh = (broadleaf.get_node("Tree") as MeshInstance3D).mesh
@@ -59,7 +66,8 @@ func _add_patch(
 			if roll < 0.58:
 				var size: float = lerpf(0.85, 1.15, size_roll)
 				# Thin the woodland while keeping the same share of cells reserved for rocks.
-				if roll >= 0.45 or not _can_place(spot, CANOPY_RADIUS * size):
+				var canopy: float = CANOPY_RADIUS * size
+				if roll >= 0.45 or not _can_place(spot, canopy) or _reaches_plaza(spot, canopy):
 					continue
 				var tree_basis: Basis = Basis(Vector3.UP, angle).scaled(Vector3.ONE * TREE_SCALE * size)
 				trees.append(Transform3D(tree_basis, base))
@@ -70,10 +78,14 @@ func _add_patch(
 				_add_shape(obstacles, tree_shape, base + Vector3.UP * tree_shape.height * 0.5)
 			elif roll < 0.76 and _can_place(spot):
 				var size: float = lerpf(0.7, 1.45, size_roll)
+				# Keep the seeded layout outside the plaza as it was.
+				var tint: float = random.randf()
+				if _reaches_plaza(spot, ROCK_RADIUS * size):
+					continue
 				var center: Vector3 = base + Vector3.UP * ROCK_CENTER_HEIGHT * size
 				var rock_pose: Basis = Basis.from_euler(Vector3(0.24, angle, -0.3))
 				rocks.append(Transform3D(rock_pose.scaled(Vector3.ONE * size), center))
-				rock_colors.append(Color(0.40, 0.46, 0.51).lerp(Color(0.58, 0.55, 0.46), random.randf()))
+				rock_colors.append(Color(0.40, 0.46, 0.51).lerp(Color(0.58, 0.55, 0.46), tint))
 
 				var rock_shape: SphereShape3D = SphereShape3D.new()
 				rock_shape.radius = ROCK_RADIUS * size * 0.94
@@ -95,6 +107,10 @@ func _can_place(spot: Vector2, canopy_radius: float = 0.0) -> bool:
 		spot.length_squared() > clearance * clearance
 		and (spot.y < 0.0 or absf(spot.x) > gate_lane_half_width + canopy_radius)
 	)
+
+
+func _reaches_plaza(spot: Vector2, radius: float) -> bool:
+	return _plaza_rect.has_area() and _plaza_rect.grow(radius).has_point(spot)
 
 
 func _add_shape(body: StaticBody3D, shape: Shape3D, center: Vector3) -> void:

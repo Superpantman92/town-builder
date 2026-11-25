@@ -1,9 +1,5 @@
 extends Node3D
-## Besides the ground collision, spawns the mineable rocks as plain children
-## of `Main` so `scenes/main.tscn` itself needs no authored content for them.
-## Positions sit inside the free band `ScatteredProps` already keeps clear of
-## decorative scatter (within its `clearing_radius`), so none overlap the
-## hall, pile, inside trees, lumberjack, gate lane, or the forest beyond.
+## Drives the session clock and sets up the ground and mineable deposits.
 
 const MINEABLE_ROCK: PackedScene = preload("res://scenes/props/mineable_rock.tscn")
 const IRON_DEPOSIT: PackedScene = preload("res://scenes/props/iron_deposit.tscn")
@@ -27,6 +23,7 @@ const IRON_DEPOSIT_POSITIONS: Array[Vector3] = [
 @onready var island: MeshInstance3D = $Island
 @onready var ground: StaticBody3D = $Ground
 @onready var ground_shape: CollisionShape3D = $Ground/CollisionShape3D
+@onready var day_clock: DayClock = $DayClock
 
 
 func _ready() -> void:
@@ -37,6 +34,10 @@ func _ready() -> void:
 		var deposit: MineableRock = IRON_DEPOSIT.instantiate() as MineableRock
 		deposit.position = ore_position
 		add_child(deposit)
+
+
+func _physics_process(delta: float) -> void:
+	day_clock.advance(delta)
 
 
 func _spawn_mineable_rocks() -> void:
