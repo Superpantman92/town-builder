@@ -74,6 +74,7 @@ func test_masonhouse_is_built_on_the_board_for_planks_only_and_rejected_when_sho
 	var main: Node3D = MAIN_SCENE.instantiate() as Node3D
 	add_child_autofree(main)
 	var town: Town = main.get_node("Town") as Town
+	town.progress.unlock_all()
 	(main.get_node("Player") as Player).set_physics_process(false)
 	town.set_physics_process(false)
 	var recipe: BuildingRecipe = town.catalog.find(BuildingRecipe.MASONHOUSE)
@@ -381,6 +382,7 @@ func test_live_masonhouse_spawn_button_lever_chute_and_player_flow() -> void:
 	var main: Node3D = MAIN_SCENE.instantiate() as Node3D
 	add_child_autofree(main)
 	var town: Town = main.get_node("Town") as Town
+	town.progress.unlock_all()
 	var player: Player = main.get_node("Player") as Player
 	player.set_physics_process(false)
 	town.set_physics_process(false)
@@ -459,6 +461,7 @@ func test_live_mason_walks_mines_and_cuts_inside_the_walls() -> void:
 	var main: Node3D = MAIN_SCENE.instantiate() as Node3D
 	add_child_autofree(main)
 	var town: Town = main.get_node("Town") as Town
+	town.progress.unlock_all()
 	(main.get_node("Player") as Player).set_physics_process(false)
 	town.spawn_finished_building(BuildingRecipe.MASONHOUSE, MASONHOUSE_SPOT)
 	town.sim.deposit_planks_at_hub(10)

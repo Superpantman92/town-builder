@@ -3,6 +3,8 @@ extends Node
 ## A session clock driven by the caller's simulation delta.
 
 signal day_changed(day: int)
+## Emitted once the current day and its elapsed fraction have both been updated.
+signal time_changed()
 ## Delivers each slice before the next day begins so listeners can finish that day.
 signal time_advanced(seconds: float, seconds_per_day: float)
 
@@ -34,3 +36,4 @@ func advance(delta: float) -> void:
 	if remaining > _elapsed:
 		time_advanced.emit(remaining - _elapsed, day_length)
 	_elapsed = remaining
+	time_changed.emit()

@@ -26,6 +26,7 @@ signal masons_changed(count: int)
 signal cutter_changed(worker: WorkerAgent)
 signal mason_output_changed(total: int)
 signal hub_slabs_changed(total: int)
+signal hub_iron_changed(total: int)
 
 const SPAWN_WORKER_PLANK_COST: int = 10
 const DEFAULT_PILE_CAPACITY: int = 40
@@ -99,6 +100,10 @@ var slabs_unlocked: bool:
 var hub_iron: int:
 	get:
 		return _hub_stock.iron
+var slabs_delivered: int:
+	get: return _slabs_delivered
+var ingots_delivered: int:
+	get: return _ingots_delivered
 var hub_tools: int:
 	get:
 		return _hub_stock.tools
@@ -219,6 +224,7 @@ var autopilot: bool:
 
 ## Configured by Town before the first tick. The rate is coins per worker per second.
 var tax_rate: float = DEFAULT_TAX_RATE
+var taxes_enabled: bool = true
 var tax_pot_cap: int = DEFAULT_TAX_POT_CAP
 var tax_pot: int:
 	get:
@@ -233,6 +239,8 @@ var _tools_unlocked: bool = false
 var _weapons_unlocked: bool = false
 var _tools_issued: bool = false
 var _last_hub_slabs: int = 0
+var _slabs_delivered: int = 0
+var _ingots_delivered: int = 0
 var _yard_planks: int = 0
 var _sawyer: WorkerAgent = null
 var _output_position: Vector3 = Vector3.ZERO
@@ -278,6 +286,7 @@ func deposit_slabs_at_hub(amount: int) -> int:
 	var added: int = maxi(amount, 0)
 	if added > 0:
 		_slabs_unlocked = true
+		_slabs_delivered += added
 		_hub_stock.add_slabs(added)
 	return added
 
@@ -287,6 +296,7 @@ func deposit_iron_at_hub(amount: int) -> int:
 	var added: int = maxi(amount, 0)
 	if added > 0:
 		_iron_unlocked = true
+		_ingots_delivered += added
 		_hub_stock.add_iron(added)
 	return added
 
@@ -873,7 +883,7 @@ func advance(delta: float) -> void:
 
 func _accrue_taxes(delta: float) -> void:
 	var space: int = tax_pot_cap - _tax_pot
-	if space <= 0 or delta <= 0.0:
+	if not taxes_enabled or space <= 0 or delta <= 0.0:
 		return
 	# Every worker on this hub's roster contributes, including any unassigned
 	# add_worker() callers, and stonemasons. A plain TownSim has no tax system.
@@ -901,7 +911,8 @@ func _on_hub_stone_changed(total: int) -> void:
 	_emit_board_changed()
 
 
-func _on_hub_iron_changed(_total: int) -> void:
+func _on_hub_iron_changed(total: int) -> void:
+	hub_iron_changed.emit(total)
 	_emit_board_changed()
 
 

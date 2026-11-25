@@ -281,6 +281,7 @@ func test_sites_and_finished_buildings_are_routed_around() -> void:
 
 
 func test_later_recipes_spend_planks_and_slabs_never_raw_wood_or_stone() -> void:
+	town.progress.unlock_all()
 	var refinery: BuildingRecipe = BuildingRecipe.refinery(LUMBERHOUSE_SCENE)
 	refinery.node_name = "TestRefinery"
 	town.catalog.register(refinery)

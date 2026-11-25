@@ -16,6 +16,7 @@ func before_each() -> void:
 	add_child_autofree(main)
 	main.set_physics_process(false)
 	var town: Town = main.get_node("Town") as Town
+	town.progress.unlock_all()
 	town.set_physics_process(false)
 	hub = town.sim
 	bank = main.get_node("BankPlaza/BankOfLumbria") as BankOfLumbria

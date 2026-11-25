@@ -59,3 +59,18 @@ func test_a_tick_crossing_days_keeps_each_warning_and_raid() -> void:
 		events.append("raid %d" % day))
 	director.advance(6, 0.0, DAY_SECONDS)
 	assert_eq(events, ["warning 3", "raid 3", "warning 4", "raid 4", "warning 5", "raid 5"])
+
+
+func test_defence_unlock_after_the_raid_window_starts_the_next_days_schedule() -> void:
+	var locked: RaidDirector = RaidDirector.new(false)
+	locked.set_seed(SEED)
+	watch_signals(locked)
+	locked.advance(6, DAY_SECONDS * 0.9, DAY_SECONDS)
+	assert_eq(locked.raid_second, 0.0)
+	locked.enable(6, DAY_SECONDS * 0.9, DAY_SECONDS)
+	locked.advance(6, DAY_SECONDS, DAY_SECONDS)
+	assert_signal_not_emitted(locked, "warning_started")
+	assert_signal_not_emitted(locked, "raid_started")
+	locked.advance(7, DAY_SECONDS, DAY_SECONDS)
+	assert_signal_emitted_with_parameters(locked, "warning_started", [7])
+	assert_signal_emit_count(locked, "raid_started", 1)

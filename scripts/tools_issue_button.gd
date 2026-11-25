@@ -23,7 +23,7 @@ func bind(economy: HubEconomy) -> void:
 
 
 func can_interact(actor: Node) -> bool:
-	return _economy != null and actor is Player
+	return is_visible_in_tree() and _economy != null and actor is Player
 
 
 func prompt_text(_actor: Node) -> String:

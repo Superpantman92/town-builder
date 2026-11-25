@@ -30,23 +30,33 @@ func bind(hub: HubEconomy, bank: BankOfLumbria, caravan: CaravanRun) -> void:
 
 
 func stage(good: StringName) -> void:
+	if not is_available():
+		return
 	_feedback = run.stage(good)
 	_refresh()
 
 
 func clear_load() -> void:
+	if not is_available():
+		return
 	_feedback = ""
 	run.clear_load()
 	_refresh()
 
 
 func dispatch() -> void:
+	if not is_available():
+		return
 	_feedback = run.dispatch(_bank.is_open())
 	_refresh()
 
 
 func dispatch_problem() -> String:
 	return _send_message(run.dispatch_problem(_bank.is_open()))
+
+
+func is_available() -> bool:
+	return run != null and is_visible_in_tree()
 
 
 func _send_message(problem: String) -> String:

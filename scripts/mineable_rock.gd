@@ -40,6 +40,7 @@ var is_depleted: bool:
 		return record.is_depleted
 ## True once a hub economy advances `record`; this node then only shows it.
 var sim_driven: bool = false
+var mining_enabled: bool = true
 
 var _cooldown_remaining: float = 0.0
 
@@ -65,15 +66,15 @@ func advance(delta: float) -> void:
 
 
 func can_interact(_actor: Node) -> bool:
-	return not is_depleted
+	return mining_enabled and not is_depleted
 
 
 func yields_stone() -> bool:
 	return chunk_scene == STONE_CHUNK
 
 
-func prompt_text(_actor: Node) -> String:
-	return "" if is_depleted else mining_prompt
+func prompt_text(actor: Node) -> String:
+	return mining_prompt if can_interact(actor) else ""
 
 
 ## A tap always lands a strike immediately.
@@ -88,7 +89,7 @@ func interact_held(actor: Node, _delta: float) -> void:
 
 
 func _strike(actor: Node) -> void:
-	if is_depleted:
+	if not can_interact(actor):
 		return
 	_cooldown_remaining = strike_cooldown
 	if actor.has_method("play_mining_strike"):

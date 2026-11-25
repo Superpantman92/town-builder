@@ -16,6 +16,7 @@ const MINEABLE_ROCK_POSITIONS: Array[Vector3] = [
 
 ## In debug builds, place three test bandits outside the gate when day 2 starts.
 @export var debug_spawn_bandits: bool = false
+@export var start_fully_unlocked: bool = false
 @export var rival_settings: RivalEconomySettings = RivalEconomySettings.new()
 ## Reproduces the market visit schedule when replaying a session with the same inputs.
 @export var rival_trade_seed: int = 0
@@ -27,15 +28,22 @@ const MINEABLE_ROCK_POSITIONS: Array[Vector3] = [
 @onready var player: Player = $Player
 @onready var town: Town = $Town
 @onready var _leader_hp: Label = $Hud/LeaderHP
+@onready var _unlock_toast: Label = $Hud/UnlockToast
+@onready var _unlock_jingle: AudioStreamPlayer = $Hud/UnlockJingle
 @onready var bank: BankOfLumbria = $BankPlaza/BankOfLumbria
 @onready var caravan_route: CaravanRoute = $CaravanRoute
 @onready var caravan_board: CaravanBoard = $Town/CaravanBoard
+@onready var _build_board: BuildBoard = $Town/BuildBoard
+@onready var _training_dummy: TrainingDummy = $Town/TrainingDummy
 @onready var raids: RaidController = $Raids
 @onready var _raid_beacon: RaidBeacon = $Raids/RaidBeacon
 @onready var _raid_horn: AudioStreamPlayer = $Raids/WarningHorn
 @onready var _forest: ScatteredProps = $ScatteredProps
 @onready var _rival_towns: Node3D = $RivalTowns
 @onready var rival_economy: RivalEconomy = RivalEconomy.new(rival_settings, rival_trade_seed)
+
+var _deposits: Array[MineableRock] = []
+var _toast_fade: Tween
 
 
 func _ready() -> void:
@@ -67,6 +75,12 @@ func _ready() -> void:
 		walls.to_global(walls.gate_center + Vector3(PerimeterWalls.GATE_POST_OFFSET, 2.66, 0.0)))
 	raids.warning_started.connect(_raid_horn.play)
 	raids.changed.connect(_show_raid_status)
+	town.progress.stage_changed.connect(_apply_progress)
+	town.bind_progress_clock(day_clock)
+	if start_fully_unlocked:
+		town.progress.unlock_all()
+	else:
+		_apply_progress(town.progress.stage)
 
 
 func _physics_process(delta: float) -> void:
@@ -87,6 +101,57 @@ func _show_raid_status() -> void:
 	town.hall.show_raid_status(raids.warning_active, raids.repelled, raids.remaining)
 
 
+func _apply_progress(stage: TownProgress.Stage) -> void:
+	var progress: TownProgress = town.progress
+	var trade: bool = progress.has_reached(TownProgress.Stage.TRADE)
+	var defence: bool = progress.has_reached(TownProgress.Stage.DEFENCE)
+	_set_available(caravan_board, trade)
+	caravan_route.visible = trade
+	bank.set_trade_availability(trade, progress.fully_unlocked, day_clock.current_day)
+	_set_available(_training_dummy, defence)
+	town.rally_point.visible = defence
+	town.attack_flag.visible = defence
+	for deposit: MineableRock in _deposits:
+		var mining_stage: TownProgress.Stage = (TownProgress.Stage.WORKSHOP if deposit.yields_stone()
+			else TownProgress.Stage.IRON)
+		deposit.mining_enabled = progress.has_reached(mining_stage)
+	if defence:
+		raids.enable_scheduling(day_clock)
+	if stage != TownProgress.Stage.SETTLEMENT and not progress.fully_unlocked:
+		_announce_unlock(stage)
+
+
+func _set_available(prop: Node3D, available: bool) -> void:
+	prop.visible = available
+	prop.set_deferred("process_mode", Node.PROCESS_MODE_INHERIT if available else Node.PROCESS_MODE_DISABLED)
+
+
+func _announce_unlock(stage: TownProgress.Stage) -> void:
+	var unlock: Dictionary = TownProgress.STAGES[stage]
+	_unlock_toast.text = unlock["toast"]
+	_unlock_toast.modulate.a = 1.0
+	_unlock_toast.show()
+	_unlock_jingle.play()
+	if _toast_fade != null:
+		_toast_fade.kill()
+	_toast_fade = create_tween()
+	_toast_fade.tween_property(_unlock_toast, "modulate:a", 0.0, 0.5).set_delay(2.5)
+	_toast_fade.tween_callback(_unlock_toast.hide)
+	for recipe_id: StringName in unlock.get("recipes", []):
+		_bounce(_build_board.control_for(recipe_id))
+	if stage == TownProgress.Stage.TRADE:
+		_bounce(caravan_board)
+	elif stage == TownProgress.Stage.DEFENCE:
+		_bounce(_training_dummy.dummy)
+
+
+func _bounce(prop: Node3D) -> void:
+	var height: float = prop.position.y
+	var bounce: Tween = prop.create_tween().set_trans(Tween.TRANS_SINE)
+	bounce.tween_property(prop, "position:y", height + 0.14, 0.16).set_ease(Tween.EASE_OUT)
+	bounce.tween_property(prop, "position:y", height, 0.22).set_ease(Tween.EASE_IN)
+
+
 func _spawn_debug_bandits(day: int) -> void:
 	if day != 2:
 		return
@@ -101,6 +166,7 @@ func _spawn_mineable_rocks() -> void:
 		var rock: MineableRock = MINEABLE_ROCK.instantiate() as MineableRock
 		rock.position = rock_position
 		add_child(rock)
+		_deposits.append(rock)
 		# #49: stonemasons mine the same rocks (inside ones only) in the sim.
 		town.bind_rock(rock)
 
@@ -118,3 +184,4 @@ func _spawn_iron_rock(ore_position: Vector3, yaw: float, size: float) -> void:
 	deposit.rotation.y = yaw
 	deposit.scale = Vector3.ONE * size
 	add_child(deposit)
+	_deposits.append(deposit)

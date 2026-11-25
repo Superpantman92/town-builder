@@ -27,6 +27,7 @@ const BUILDING_HALF_SIZE: Vector2 = Vector2(4.5, 3.1)
 
 var _footprint: WorkerFootprint
 var _building_footprint: WorkerFootprint
+var _progress: TownProgress
 
 
 func _ready() -> void:
@@ -45,6 +46,33 @@ func bind(town: Town, spawn_worker: Callable) -> void:
 	_tools_button.bind(economy)
 	_withdraw_plank.bind(economy)
 	_withdraw_ingot.bind(economy)
+	_progress = town.progress
+	_progress.stage_changed.connect(_apply_progress.unbind(1))
+	_apply_progress()
+
+
+func _apply_progress() -> void:
+	var workshop: bool = _progress.has_reached(TownProgress.Stage.WORKSHOP)
+	var iron: bool = _progress.has_reached(TownProgress.Stage.IRON)
+	var crafts: bool = _progress.has_reached(TownProgress.Stage.CRAFTS)
+	var trade: bool = _progress.has_reached(TownProgress.Stage.TRADE)
+	_set_control_visible(_withdraw_plank, workshop)
+	_set_control_visible(_withdraw_ingot, iron)
+	_set_control_visible(_tools_button, crafts)
+	_set_control_visible(_tax_pot, trade)
+	if _progress.fully_unlocked:
+		for section: StringName in [StockBoard.STONE, StockBoard.IRON_AND_TOOLS, StockBoard.CRAFTS, StockBoard.GOLD]:
+			_board.reset_section_visibility(section)
+	else:
+		_board.set_section_visible(StockBoard.STONE, workshop)
+		_board.set_section_visible(StockBoard.IRON_AND_TOOLS, iron)
+		_board.set_section_visible(StockBoard.CRAFTS, crafts)
+		_board.set_section_visible(StockBoard.GOLD, trade)
+
+
+func _set_control_visible(control: StaticBody3D, available: bool) -> void:
+	control.visible = available
+	control.set_deferred("process_mode", Node.PROCESS_MODE_INHERIT if available else Node.PROCESS_MODE_DISABLED)
 
 
 func show_day(day: int) -> void:

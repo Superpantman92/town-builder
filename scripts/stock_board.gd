@@ -6,6 +6,8 @@ const WOOD: StringName = &"wood"
 const STONE: StringName = &"stone"
 const IRON_AND_TOOLS: StringName = &"iron_and_tools"
 const TOWN: StringName = &"town"
+const CRAFTS: StringName = &"crafts"
+const GOLD: StringName = &"gold"
 
 const READOUT_COLOR: Color = Color(1.0, 0.9, 0.65)
 const LOCKED_COLOR: Color = Color(0.68, 0.71, 0.69)
@@ -49,6 +51,11 @@ func bind(economy: HubEconomy) -> void:
 func set_section_visible(id: StringName, visible: bool) -> void:
 	_visibility_overrides[id] = visible
 	if _economy != null:
+		_show_snapshot(_economy.board_snapshot())
+
+
+func reset_section_visibility(id: StringName) -> void:
+	if _visibility_overrides.erase(id) and _economy != null:
 		_show_snapshot(_economy.board_snapshot())
 
 
@@ -107,16 +114,16 @@ func _show_snapshot(snapshot: HubStockSnapshot) -> void:
 	_iron.visible = iron_and_tools
 	_iron.text = "Iron %d" % snapshot.iron.value
 	_iron.modulate = IRON_COLOR if snapshot.iron.unlocked else LOCKED_COLOR
-	_tools.visible = iron_and_tools
+	_tools.visible = iron_and_tools and _visibility_overrides.get(CRAFTS, true)
 	_tools.text = "Tools %d" % snapshot.tools.value
 	_tools.modulate = READOUT_COLOR if snapshot.tools.unlocked else LOCKED_COLOR
-	_weapons.visible = iron_and_tools
+	_weapons.visible = _tools.visible
 	_weapons.text = "Swords %d   Bows %d" % [snapshot.weapons.swords, snapshot.weapons.bows]
 	_weapons.modulate = READOUT_COLOR if snapshot.weapons.unlocked else LOCKED_COLOR
 
 	_totals.visible = town
 	_totals.text = "Workers %s" % snapshot.worker_display
-	_gold.visible = town and snapshot.gold.unlocked
+	_gold.visible = town and _visibility_overrides.get(GOLD, snapshot.gold.unlocked)
 	_gold.text = "Gold %d" % snapshot.gold.value
 	_gold.modulate = GOLD_COLOR if snapshot.gold.unlocked else LOCKED_COLOR
 	_autopilot.visible = town

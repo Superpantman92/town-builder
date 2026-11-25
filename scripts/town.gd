@@ -17,7 +17,7 @@ const WORKER_SCENE: PackedScene = preload("res://scenes/peasant_worker.tscn")
 const SITE_SCENE: PackedScene = preload("res://scenes/props/construction_site.tscn")
 const BANDIT_SCENE: PackedScene = preload("res://scenes/bandit.tscn")
 
-enum BuildStatus { AVAILABLE, NOT_AVAILABLE, ALREADY_BUILT, SITE_IN_PROGRESS, CANNOT_AFFORD }
+enum BuildStatus { AVAILABLE, NOT_AVAILABLE, ALREADY_BUILT, SITE_IN_PROGRESS, CANNOT_AFFORD, LOCKED }
 enum PlaceStatus { PLACED, BLOCKED, NOT_ALLOWED }
 
 ## Clear space kept around a footprint so workers can walk all the way round.
@@ -58,6 +58,7 @@ const RALLY_HALF_SIZE: Vector2 = Vector2(1.85, 1.55)
 @export_range(0, 100, 1, "or_greater") var barracks_slab_cost: int = BuildingRecipe.BARRACKS_SLABS
 
 var sim: HubEconomy = HubEconomy.new()
+var progress: TownProgress = TownProgress.new()
 var combat: CombatSim = CombatSim.new()
 var army_routes: ArmyYardRoutes
 var barracks: Barracks
@@ -71,11 +72,16 @@ var _masonhouse: Masonhouse
 var _built: Dictionary[StringName, int] = {}
 var _board: BuildBoard
 var _strike_exclusions: Array[RID] = []
+var _progress_clock: DayClock
 
 
 func _ready() -> void:
 	sim.tax_rate = tax_rate
 	sim.tax_pot_cap = tax_pot_cap
+	_update_tax_availability()
+	progress.stage_changed.connect(_update_tax_availability.unbind(1))
+	sim.hub_slabs_changed.connect(_update_progress.unbind(1))
+	sim.hub_iron_changed.connect(_update_progress.unbind(1))
 	sim.has_drop_off = false
 	sim.spawn_mason_plank_cost = mason_plank_cost
 	catalog.register(BuildingRecipe.lumber_yard(lumber_yard_log_cost))
@@ -148,6 +154,33 @@ func _ready() -> void:
 	refresh_army_routes()
 
 
+func bind_progress_clock(clock: DayClock) -> void:
+	_progress_clock = clock
+	clock.time_changed.connect(_on_progress_clock_changed)
+	_update_progress()
+
+
+func _on_progress_clock_changed() -> void:
+	if progress.stage == TownProgress.Stage.TRADE:
+		_update_progress()
+
+
+func _update_progress() -> void:
+	if progress.has_reached(TownProgress.Stage.DEFENCE):
+		return
+	var facts: TownProgress.Snapshot = TownProgress.Snapshot.new()
+	facts.finished = _built
+	facts.slabs_delivered = sim.slabs_delivered
+	facts.ingots_delivered = sim.ingots_delivered
+	if _progress_clock != null:
+		facts.clock_day = _progress_clock.current_day + _progress_clock.day_time
+	progress.update(facts)
+
+
+func _update_tax_availability() -> void:
+	sim.taxes_enabled = progress.has_reached(TownProgress.Stage.TRADE)
+
+
 ## The lumberhouse, or null before the first lumber yard is finished.
 func lumberhouse() -> Lumberhouse:
 	return _lumberhouse
@@ -172,7 +205,11 @@ func built_count(recipe_id: StringName) -> int:
 
 
 func build_status(recipe: BuildingRecipe) -> BuildStatus:
-	if recipe == null or not recipe.is_available():
+	if recipe == null:
+		return BuildStatus.NOT_AVAILABLE
+	if not progress.recipe_lock_reason(recipe.id).is_empty():
+		return BuildStatus.LOCKED
+	if not recipe.is_available():
 		return BuildStatus.NOT_AVAILABLE
 	var planned: int = built_count(recipe.id)
 	for site: ConstructionSite in sites:
@@ -197,6 +234,8 @@ static func build_status_text(status: BuildStatus) -> String:
 			return "finish the current site first"
 		BuildStatus.CANNOT_AFFORD:
 			return "not enough materials"
+		BuildStatus.LOCKED:
+			return "locked"
 	return ""
 
 
@@ -222,6 +261,9 @@ static func footprint_rect(recipe: BuildingRecipe, centre: Vector3, yaw: float) 
 
 ## Why the footprint cannot go here, or "" when the spot is valid.
 func placement_problem(recipe: BuildingRecipe, centre: Vector3, yaw: float) -> String:
+	var lock_reason: String = progress.recipe_lock_reason(recipe.id)
+	if not lock_reason.is_empty():
+		return lock_reason
 	var rect: Rect2 = footprint_rect(recipe, centre, yaw)
 	var clear: Rect2 = rect.grow(PATH_CLEARANCE)
 	for corner: Vector2 in [clear.position, Vector2(clear.end.x, clear.position.y),
@@ -343,6 +385,7 @@ func _adopt_building(building: Node3D, recipe_id: StringName) -> void:
 	elif building is Barracks:
 		barracks = building as Barracks
 		barracks.bind(self)
+	_update_progress()
 	building_finished.emit(building)
 	_refresh_board()
 

@@ -13,6 +13,7 @@ func before_each() -> void:
 	main = MAIN_SCENE.instantiate() as Node3D
 	add_child_autofree(main)
 	town = main.get_node("Town") as Town
+	town.progress.unlock_all()
 	player = main.get_node("Player") as Player
 	build_board = town.get_node("BuildBoard") as BuildBoard
 	stock_board = town.hall.get_node("Console/StockBoard") as StockBoard

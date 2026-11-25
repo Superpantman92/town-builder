@@ -1,4 +1,4 @@
-[gd_scene load_steps=41 format=3 uid="uid://bgfcph1ylperr"]
+[gd_scene load_steps=42 format=3 uid="uid://bgfcph1ylperr"]
 
 [ext_resource type="Script" uid="uid://dvtngapa6e6kj" path="res://scripts/main.gd" id="1_o5qli"]
 [ext_resource type="PackedScene" path="res://scenes/player.tscn" id="2_player"]
@@ -23,6 +23,7 @@
 [ext_resource type="AudioStream" path="res://assets/audio/raid_horn.wav" id="21_horn"]
 [ext_resource type="PackedScene" path="res://scenes/props/bank_road.tscn" id="22_road"]
 [ext_resource type="PackedScene" path="res://scenes/props/rival_town_site.tscn" id="23_rival"]
+[ext_resource type="AudioStream" path="res://assets/audio/coin_jingle.wav" id="24_unlock_jingle"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_0wfyh"]
 sky_top_color = Color(0.31, 0.52, 0.82, 1)
@@ -277,6 +278,27 @@ horizontal_alignment = 1
 label_settings = SubResource("LabelSettings_wood")
 script = ExtResource("11_interact_prompt")
 player = NodePath("../../Player")
+
+[node name="UnlockToast" type="Label" parent="Hud"]
+visible = false
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(1, 0.92, 0.69, 1)
+theme_override_colors/font_outline_color = Color(0.06, 0.09, 0.1, 1)
+theme_override_constants/outline_size = 10
+theme_override_font_sizes/font_size = 38
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="UnlockJingle" type="AudioStreamPlayer" parent="Hud"]
+stream = ExtResource("24_unlock_jingle")
+volume_db = -8.0
 
 [node name="Water" type="MeshInstance3D" parent="." unique_id=2130572548]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.15, 0)

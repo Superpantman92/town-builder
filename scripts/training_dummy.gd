@@ -9,7 +9,7 @@ var _wobble: Tween
 
 
 func react_to_sword_hit(target: PhysicsBody3D) -> void:
-	if target != self:
+	if target != self or not is_visible_in_tree():
 		return
 	thunk.play()
 	if _wobble != null:
