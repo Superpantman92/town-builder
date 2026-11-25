@@ -37,6 +37,7 @@ const IRON_DEPOSIT_POSITIONS: Array[Vector3] = [
 @onready var _raid_beacon: RaidBeacon = $Raids/RaidBeacon
 @onready var _raid_horn: AudioStreamPlayer = $Raids/WarningHorn
 @onready var _forest: ScatteredProps = $ScatteredProps
+@onready var _rival_towns: Node3D = $RivalTowns
 
 
 func _ready() -> void:
@@ -57,7 +58,10 @@ func _ready() -> void:
 		deposit.position = ore_position
 		add_child(deposit)
 	town.refresh_army_routes()
-	raids.bind(town, caravan_route, island, _forest)
+	var site_obstacles: Array[Rect2] = []
+	for site: RivalTownSite in _rival_towns.get_children():
+		site_obstacles.append_array(site.walk_obstacles())
+	raids.bind(town, caravan_route, island, _forest, site_obstacles)
 	var walls: PerimeterWalls = town.perimeter
 	_raid_beacon.global_transform = Transform3D(walls.global_basis,
 		walls.to_global(walls.gate_center + Vector3(PerimeterWalls.GATE_POST_OFFSET, 2.66, 0.0)))

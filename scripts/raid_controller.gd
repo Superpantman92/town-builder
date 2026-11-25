@@ -27,11 +27,13 @@ var _elapsed: float = 0.0
 var _initial_size: int = 0
 
 
-func bind(town: Town, caravan: CaravanRoute, island: MeshInstance3D, forest: ScatteredProps) -> void:
+func bind(town: Town, caravan: CaravanRoute, island: MeshInstance3D, forest: ScatteredProps,
+		site_obstacles: Array[Rect2]) -> void:
 	_town = town
 	_caravan = caravan
 	var obstacles: Array[Rect2] = town.army_obstacles()
 	obstacles.append_array(forest.walk_obstacles)
+	obstacles.append_array(site_obstacles)
 	var radius: float = (island.mesh as CylinderMesh).top_radius
 	var walls: PerimeterWalls = town.perimeter
 	var blocked_radius: float = walls.inner_radius + PerimeterWalls.STAKE_RADIUS + RaidRoutes.BODY_RADIUS
