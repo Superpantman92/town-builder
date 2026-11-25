@@ -1,6 +1,6 @@
 class_name WoodCounter
 extends Label
-## A plain on-screen wood total that follows the town sim.
+## A plain on-screen spendable planks total that follows the town sim.
 
 @export var town: Town
 
@@ -8,9 +8,9 @@ extends Label
 func _ready() -> void:
 	show_total(0)
 	if town != null:
-		town.wood_changed.connect(show_total)
-		show_total(town.sim.hub_wood)
+		town.planks_changed.connect(show_total)
+		show_total(town.sim.hub_planks)
 
 
 func show_total(total: int) -> void:
-	text = "Wood: %d" % total
+	text = "Planks: %d" % total

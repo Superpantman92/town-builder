@@ -2,21 +2,34 @@ class_name HubEconomy
 extends TownSim
 ## Town simulation for the hub controls and assigned workers.
 ## Inherited stock.wood remains the legacy total for unassigned lumberjacks.
-## Hub controls spend hub_wood. The lumberhouse stages wood in pile_wood.
+##
+## #63: raw logs are never spendable. Every log goes to the lumber yard's input
+## pile (`pile_wood`). An assigned sawyer turns logs into planks on the yard's
+## output rack (`yard_planks`). Only planks that reach the hub (`hub_planks`,
+## through the chute or an autopilot carrier) are spendable.
 
 signal pile_wood_changed(total: int)
-signal hub_wood_changed(total: int)
+signal hub_planks_changed(total: int)
+signal yard_planks_changed(total: int)
+signal sawyer_changed(worker: WorkerAgent)
 signal hub_stone_changed(total: int)
 signal autopilot_changed(enabled: bool)
 signal board_changed(snapshot: HubStockSnapshot)
 signal materials_changed()
 
-const SPAWN_WORKER_WOOD_COST: int = 10
+const SPAWN_WORKER_PLANK_COST: int = 10
 const DEFAULT_PILE_CAPACITY: int = 40
+const DEFAULT_OUTPUT_CAPACITY: int = 40
+const DEFAULT_LOGS_PER_BATCH: int = 1
+const DEFAULT_PLANKS_PER_BATCH: int = 2
+const DEFAULT_SAW_SECONDS: float = 4.0
+## Planks an autopilot carrier lifts off the output rack per trip to the hall.
+const PLANKS_PER_CARRIER_TRIP: int = 2
 const DEFAULT_TAX_POT_CAP: int = 50
 const DEFAULT_TAX_RATE: float = 1.0 / 20.0
 
-enum SpawnStatus { SUCCESS, NOT_ENOUGH_WOOD, AT_CAP }
+enum SpawnStatus { SUCCESS, NOT_ENOUGH_PLANKS, AT_CAP }
+enum AssignStatus { ASSIGNED, RELEASED, NO_FREE_WORKER, NO_YARD }
 
 class SpawnResult:
 	extends RefCounted
@@ -35,20 +48,21 @@ var pile_position: Vector3:
 		return drop_off_position
 	set(value):
 		drop_off_position = value
-var hub_wood: int:
-	get:
-		return _hub_stock.wood
 var hub_stone: int:
 	get:
 		return _hub_stock.stone
-## The hub stock holds collected gold alongside its spendable wood.
+## The hub stock holds collected gold alongside its spendable planks.
 var hub_gold: int:
 	get:
 		return _hub_stock.gold
-## Processed materials for later buildings. Locked at 0 until processing lands.
+## Spendable planks: only those deposited at the hub count.
 var hub_planks: int:
 	get:
 		return _hub_stock.planks
+## True after the first plank reaches the hub. Stays true when spent back to 0.
+var planks_unlocked: bool:
+	get:
+		return _planks_unlocked
 var hub_slabs: int:
 	get:
 		return _hub_stock.slabs
@@ -76,6 +90,50 @@ var pile_capacity: int = DEFAULT_PILE_CAPACITY:
 var pile_full: bool:
 	get:
 		return pile_wood >= pile_capacity
+
+## The yard's output rack. Planks here are not spendable until carried to the hub.
+var yard_planks: int:
+	get:
+		return _yard_planks
+var yard_output_capacity: int = DEFAULT_OUTPUT_CAPACITY:
+	set(value):
+		var capacity: int = maxi(value, maxi(_yard_planks, 1))
+		if capacity != yard_output_capacity:
+			yard_output_capacity = capacity
+			_emit_board_changed()
+## The saw stops once the rack cannot take another whole batch.
+var output_full: bool:
+	get:
+		return yard_output_capacity - _yard_planks < planks_per_batch
+## Where hauling workers pick planks off the output rack. Falls back to the pile.
+var output_position: Vector3:
+	get:
+		return _output_position if _has_output_position else pile_position
+	set(value):
+		_output_position = value
+		_has_output_position = true
+## Where the sawyer stands to work. Falls back to the pile.
+var saw_position: Vector3:
+	get:
+		return _saw_position if _has_saw_position else pile_position
+	set(value):
+		_saw_position = value
+		_has_saw_position = true
+var logs_per_batch: int = DEFAULT_LOGS_PER_BATCH:
+	set(value):
+		logs_per_batch = maxi(value, 1)
+var planks_per_batch: int = DEFAULT_PLANKS_PER_BATCH:
+	set(value):
+		planks_per_batch = maxi(value, 1)
+var saw_seconds: float = DEFAULT_SAW_SECONDS:
+	set(value):
+		saw_seconds = maxf(value, 0.01)
+## Seconds of sawing banked toward the current batch. Kept while paused.
+var saw_progress: float = 0.0
+## The worker assigned to the saw station, or null. Nothing is sawn without one.
+var sawyer: WorkerAgent:
+	get:
+		return _sawyer
 var autopilot: bool:
 	get:
 		return _autopilot
@@ -90,6 +148,13 @@ var tax_pot: int:
 		return _tax_pot
 
 var _hub_stock: TownStock = TownStock.new()
+var _planks_unlocked: bool = false
+var _yard_planks: int = 0
+var _sawyer: WorkerAgent = null
+var _output_position: Vector3 = Vector3.ZERO
+var _has_output_position: bool = false
+var _saw_position: Vector3 = Vector3.ZERO
+var _has_saw_position: bool = false
 var _pile_stock: TownStock = TownStock.new()
 var _autopilot: bool = false
 var _jobs: Dictionary[WorkerAgent, HubWorkerJob] = {}
@@ -98,29 +163,32 @@ var _tax_remainder: float = 0.0
 
 
 func _init() -> void:
-	_hub_stock.wood_changed.connect(_on_hub_wood_changed)
 	_hub_stock.stone_changed.connect(_on_hub_stone_changed)
 	_pile_stock.wood_changed.connect(_on_pile_wood_changed)
-	_hub_stock.materials_changed.connect(materials_changed.emit)
+	_hub_stock.materials_changed.connect(_on_hub_materials_changed)
 
 
-func deposit_at_hub(amount: int) -> int:
+## The only way planks become spendable: delivered to the hub by the chute or
+## an autopilot carrier. The first delivery unlocks the board's planks slot.
+func deposit_planks_at_hub(amount: int) -> int:
 	var added: int = maxi(amount, 0)
-	_hub_stock.add_wood(added)
+	if added > 0:
+		_planks_unlocked = true
+		_hub_stock.add_planks(added)
 	return added
 
 
-## Stone's sibling of `deposit_at_hub`: increases spendable stone only. There
-## is no stone pile yet, so a carried chunk deposits directly.
+## Increases spendable stone only. The live chute does not call this: raw
+## stone is not a spendable path (the masonhouse will process it).
 func deposit_stone_at_hub(amount: int) -> int:
 	var added: int = maxi(amount, 0)
 	_hub_stock.add_stone(added)
 	return added
 
 
-## For the processing follow-ups (and tests): planks / slabs entering town stock.
-func add_planks(amount: int) -> void:
-	_hub_stock.add_planks(amount)
+## Alias of `deposit_planks_at_hub` for construction code and tests.
+func add_planks(amount: int) -> int:
+	return deposit_planks_at_hub(amount)
 
 
 func add_slabs(amount: int) -> void:
@@ -180,6 +248,96 @@ func try_take_pile_wood(amount: int) -> int:
 	return _pile_stock.try_take_wood(amount)
 
 
+## Adds planks to the output rack, clamped to its free space.
+func add_yard_planks(amount: int) -> int:
+	var added: int = clampi(amount, 0, yard_output_capacity - _yard_planks)
+	if added > 0:
+		_yard_planks += added
+		yard_planks_changed.emit(_yard_planks)
+		_emit_board_changed()
+	return added
+
+
+func try_take_yard_planks(amount: int) -> int:
+	var taken: int = clampi(amount, 0, _yard_planks)
+	if taken > 0:
+		_yard_planks -= taken
+		yard_planks_changed.emit(_yard_planks)
+		_emit_board_changed()
+	return taken
+
+
+## True when the saw has a whole batch of logs and room for its planks.
+func can_saw() -> bool:
+	return pile_wood >= logs_per_batch and not output_full
+
+
+## Called by the sawyer's job while they stand at the station. Banks time and
+## turns `logs_per_batch` logs into `planks_per_batch` planks every
+## `saw_seconds`. Returns true while the saw is actually working.
+func work_saw(delta: float) -> bool:
+	if not can_saw():
+		return false
+	saw_progress += maxf(delta, 0.0)
+	while saw_progress >= saw_seconds and can_saw():
+		saw_progress -= saw_seconds
+		_pile_stock.try_take_wood(logs_per_batch)
+		add_yard_planks(planks_per_batch)
+	return true
+
+
+## The worker the yard's assign control would take: an idle worker first,
+## otherwise the first hub worker on the roster. Null when nobody can come.
+func free_sawyer_candidate() -> WorkerAgent:
+	var candidate: WorkerAgent = null
+	for worker: WorkerAgent in workers:
+		if worker == _sawyer or not _jobs.has(worker):
+			continue
+		if worker.task == WorkerAgent.Task.IDLE and worker.carried_wood == 0 and worker.carried_planks == 0:
+			return worker
+		if candidate == null:
+			candidate = worker
+	return candidate
+
+
+## Assigns a worker to the saw. A worker in the middle of a chop or a delivery
+## finishes it first, then walks to the station.
+func try_assign_sawyer() -> AssignStatus:
+	if not has_drop_off:
+		return AssignStatus.NO_YARD
+	if _sawyer != null:
+		return AssignStatus.ASSIGNED
+	var worker: WorkerAgent = free_sawyer_candidate()
+	if worker == null:
+		return AssignStatus.NO_FREE_WORKER
+	_sawyer = worker
+	sawyer_changed.emit(worker)
+	_emit_board_changed()
+	return AssignStatus.ASSIGNED
+
+
+## Sends the sawyer back to their usual chop / carry job.
+func release_sawyer() -> bool:
+	if _sawyer == null:
+		return false
+	var worker: WorkerAgent = _sawyer
+	_sawyer = null
+	worker.saw_active = false
+	if worker.task == WorkerAgent.Task.WALK_TO_STATION or worker.task == WorkerAgent.Task.SAW:
+		worker._set_task(WorkerAgent.Task.IDLE)
+	sawyer_changed.emit(null)
+	_emit_board_changed()
+	return true
+
+
+## The yard's single assign / release control.
+func toggle_sawyer() -> AssignStatus:
+	if _sawyer != null:
+		release_sawyer()
+		return AssignStatus.RELEASED
+	return try_assign_sawyer()
+
+
 func set_autopilot(enabled: bool) -> void:
 	if enabled == _autopilot:
 		return
@@ -188,25 +346,30 @@ func set_autopilot(enabled: bool) -> void:
 	_emit_board_changed()
 
 
+## Raw logs always go to the yard's input pile, whatever the autopilot lever says.
 func apply_carrier_deposit(amount: int) -> int:
-	if autopilot:
-		return deposit_at_hub(amount)
 	return add_pile_wood(amount)
 
 
-## A solo chopper can finish a trip it started before the inside carrier arrived.
+## Planks go to the hall; raw logs always go to the yard's input pile.
 func carrier_destination(worker: WorkerAgent) -> Vector3:
-	var delivering: bool = _jobs.has(worker) and worker.carried_wood > 0
-	if autopilot and (can_haul(worker) or delivering):
+	if worker != null and worker.carried_planks > 0:
 		return hub_position
 	return pile_position
 
 
 func board_snapshot() -> HubStockSnapshot:
-	return HubStockSnapshot.new(
-		hub_wood, hub_stone, workers.size(), MAX_WORKERS, autopilot,
+	var snapshot: HubStockSnapshot = HubStockSnapshot.new(
+		hub_planks, hub_stone, workers.size(), MAX_WORKERS, autopilot,
 		hub_gold, tax_pot, pile_wood, pile_capacity
 	)
+	snapshot.planks.unlocked = _planks_unlocked
+	snapshot.yard_planks = _yard_planks
+	snapshot.yard_output_capacity = yard_output_capacity
+	snapshot.output_full = output_full
+	snapshot.has_yard = has_drop_off
+	snapshot.sawyer_assigned = _sawyer != null
+	return snapshot
 
 
 ## Keeps the usual unassigned lumberjack behaviour.
@@ -242,15 +405,15 @@ func try_spawn_worker(position: Vector3) -> SpawnResult:
 	var slot: int = workers.size() + 1
 	if slot > MAX_WORKERS:
 		return SpawnResult.new(SpawnStatus.AT_CAP)
-	if hub_wood < SPAWN_WORKER_WOOD_COST:
-		return SpawnResult.new(SpawnStatus.NOT_ENOUGH_WOOD)
+	if hub_planks < SPAWN_WORKER_PLANK_COST:
+		return SpawnResult.new(SpawnStatus.NOT_ENOUGH_PLANKS)
 
 	var worker: WorkerAgent = super.add_worker(position)
 	var zone: HubWorkerJob.Zone = HubWorkerJob.Zone.INSIDE if slot <= 2 else HubWorkerJob.Zone.OUTSIDE
 	var role: HubWorkerJob.Role = HubWorkerJob.Role.CHOPPER if slot % 2 == 1 else HubWorkerJob.Role.CARRIER
 	_jobs[worker] = HubWorkerJob.new(zone, role)
 	# Spending emits the board update once both the roster and stock are ready.
-	_hub_stock.try_take_wood(SPAWN_WORKER_WOOD_COST)
+	_hub_stock.try_take_planks(SPAWN_WORKER_PLANK_COST)
 	return SpawnResult.new(SpawnStatus.SUCCESS, worker)
 
 
@@ -261,14 +424,17 @@ func worker_job(worker: WorkerAgent) -> HubWorkerJob:
 
 func can_haul(worker: WorkerAgent) -> bool:
 	var job: HubWorkerJob = worker_job(worker)
-	if job == null or not has_drop_off:
+	if job == null or not has_drop_off or worker == _sawyer:
 		return false
 	if job.role == HubWorkerJob.Role.CARRIER:
 		return true
 	if worker != workers[0]:
 		return false
-	for assigned_job: HubWorkerJob in _jobs.values():
-		if assigned_job.zone == HubWorkerJob.Zone.INSIDE and assigned_job.role == HubWorkerJob.Role.CARRIER:
+	# The solo inside chopper hauls until an inside carrier is free to.
+	for other: WorkerAgent in _jobs:
+		var other_job: HubWorkerJob = _jobs[other]
+		if other != _sawyer and other_job.zone == HubWorkerJob.Zone.INSIDE \
+				and other_job.role == HubWorkerJob.Role.CARRIER:
 			return false
 	return true
 
@@ -309,8 +475,9 @@ func _accrue_taxes(delta: float) -> void:
 		_emit_board_changed()
 
 
-func _on_hub_wood_changed(total: int) -> void:
-	hub_wood_changed.emit(total)
+func _on_hub_materials_changed() -> void:
+	materials_changed.emit()
+	hub_planks_changed.emit(hub_planks)
 	_emit_board_changed()
 
 

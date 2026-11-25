@@ -43,29 +43,40 @@ func claim_nearest_tree(sim: TownSim, worker: WorkerAgent) -> TreeRecord:
 
 
 func advance(sim: HubEconomy, worker: WorkerAgent, delta: float) -> void:
+	if worker == sim.sawyer and _can_leave_for_station(sim, worker):
+		_advance_sawing(sim, worker, delta)
+		return
+	if worker.task == WorkerAgent.Task.WALK_TO_STATION or worker.task == WorkerAgent.Task.SAW:
+		worker.saw_active = false
+		worker._set_task(WorkerAgent.Task.IDLE)
 	var can_haul: bool = sim.can_haul(worker)
-	var storage_blocks_hauling: bool = sim.pile_full and not sim.autopilot
+	# Raw logs only ever go to the input pile, so a full pile blocks log hauling.
+	var storage_blocks_hauling: bool = sim.pile_full and worker.carried_planks == 0
 	match worker.task:
 		WorkerAgent.Task.WALK_TO_SITE, WorkerAgent.Task.BUILD:
 			_advance_building(sim, worker, delta)
 			return
 		WorkerAgent.Task.IDLE:
+			# A load left in hand (for example after leaving the saw) is delivered first.
+			if worker.carried_wood > 0 or worker.carried_planks > 0:
+				_start_delivery(sim, worker, sim.carrier_destination(worker))
+				return
 			# A paid site outranks chopping and hauling: idle hands go and build.
-			if worker.carried_wood == 0 and _start_building(sim, worker):
+			if _start_building(sim, worker):
 				return
-			if can_haul and sim.autopilot and sim.pile_wood > 0:
-				worker._start_route(sim, sim.pile_position, sim.drop_off_reach)
-				worker._set_task(WorkerAgent.Task.FETCH_STAGED_LOG)
+			if can_haul and sim.autopilot and sim.yard_planks > 0:
+				worker._start_route(sim, sim.output_position, sim.drop_off_reach)
+				worker._set_task(WorkerAgent.Task.FETCH_PLANKS)
 				return
-			if can_haul and not storage_blocks_hauling and _find_ground_logs(sim, worker):
+			if can_haul and not sim.pile_full and _find_ground_logs(sim, worker):
 				return
 			if role == Role.CARRIER:
 				return
-		WorkerAgent.Task.FETCH_STAGED_LOG:
-			if not can_haul or not sim.autopilot or sim.pile_wood == 0:
+		WorkerAgent.Task.FETCH_PLANKS:
+			if not can_haul or not sim.autopilot or sim.yard_planks == 0:
 				_finish_work(worker)
 			elif worker._follow_route():
-				worker.carried_wood = sim.try_take_pile_wood(1)
+				worker.carried_planks = sim.try_take_yard_planks(HubEconomy.PLANKS_PER_CARRIER_TRIP)
 				_start_delivery(sim, worker, sim.hub_position)
 			return
 		WorkerAgent.Task.WALK_TO_TREE:
@@ -109,6 +120,37 @@ func advance(sim: HubEconomy, worker: WorkerAgent, delta: float) -> void:
 
 func building_site() -> ConstructionSiteRecord:
 	return _site
+
+
+## The sawyer finishes a chop or a delivery in progress before going to the saw.
+## A log they cannot drop at a full input pile comes with them to the station.
+func _can_leave_for_station(sim: HubEconomy, worker: WorkerAgent) -> bool:
+	if worker.carried_planks > 0:
+		return false
+	match worker.task:
+		WorkerAgent.Task.CHOP, WorkerAgent.Task.FALL, WorkerAgent.Task.BUCK, \
+				WorkerAgent.Task.PICK_UP_LOGS, WorkerAgent.Task.WALK_TO_DROP_OFF:
+			return false
+		WorkerAgent.Task.DEPOSIT:
+			return sim.pile_full
+	return true
+
+
+func _advance_sawing(sim: HubEconomy, worker: WorkerAgent, delta: float) -> void:
+	if worker.task != WorkerAgent.Task.WALK_TO_STATION and worker.task != WorkerAgent.Task.SAW:
+		worker._release_tree()
+		_site = null
+		worker._start_route(sim, sim.saw_position, WorkerAgent.WAYPOINT_REACH)
+		worker._set_task(WorkerAgent.Task.WALK_TO_STATION)
+	if worker.task == WorkerAgent.Task.WALK_TO_STATION:
+		if worker._follow_route():
+			worker._set_task(WorkerAgent.Task.SAW)
+		return
+	worker.task_time += delta
+	# The station is beside the input rack: a log in hand goes in once there is room.
+	if worker.carried_wood > 0 and not sim.pile_full:
+		worker.carried_wood -= sim.add_pile_wood(worker.carried_wood)
+	worker.saw_active = sim.work_saw(delta)
 
 
 func _start_building(sim: HubEconomy, worker: WorkerAgent) -> bool:
@@ -172,6 +214,12 @@ func _start_delivery(sim: TownSim, worker: WorkerAgent, destination: Vector3) ->
 
 
 func _deposit(sim: HubEconomy, worker: WorkerAgent) -> void:
+	if worker.carried_planks > 0:
+		var delivered: int = sim.deposit_planks_at_hub(worker.carried_planks)
+		worker.carried_planks = 0
+		worker.deposited.emit(delivered)
+		_finish_work(worker)
+		return
 	var deposited: int = sim.apply_carrier_deposit(worker.carried_wood)
 	worker.carried_wood -= deposited
 	if deposited > 0:
@@ -179,7 +227,7 @@ func _deposit(sim: HubEconomy, worker: WorkerAgent) -> void:
 	if worker.carried_wood > 0:
 		worker._release_tree()
 		return
-	if (sim.autopilot or not sim.pile_full) and sim.can_haul(worker) \
+	if not sim.pile_full and sim.can_haul(worker) \
 			and worker.target_tree != null and worker.target_tree.ground_logs > 0:
 		worker._route_to_work_site(sim)
 		worker._set_task(WorkerAgent.Task.RETURN_FOR_LOGS)

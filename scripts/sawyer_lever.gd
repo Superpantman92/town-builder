@@ -1,0 +1,83 @@
+class_name SawyerLever
+extends StaticBody3D
+## The lumber yard's hands-on assign control. Pull it to send a worker from the
+## roster to the saw station; pull it again to send them back to their job.
+
+const OFF_ANGLE: float = -35.0
+const ON_ANGLE: float = 35.0
+
+@export var reject_material: Material
+
+@onready var _handle: Node3D = $Handle
+@onready var _grip: MeshInstance3D = $Handle/Grip
+@onready var _click: AudioStreamPlayer3D = $Click
+@onready var _reject_sound: AudioStreamPlayer3D = $RejectSound
+@onready var _normal_material: Material = _grip.material_override
+
+var _economy: HubEconomy
+var _movement: Tween
+var _feedback: Tween
+
+
+func _ready() -> void:
+	add_to_group(Interactable.GROUP)
+
+
+## Solid and interactive only once the finished yard is bound.
+func bind(economy: HubEconomy) -> void:
+	if _economy != null:
+		_economy.sawyer_changed.disconnect(_on_sawyer_changed)
+	_economy = economy
+	collision_layer = CarryItem.WORLD_LAYER
+	_handle.rotation_degrees.z = _angle(economy.sawyer != null)
+	economy.sawyer_changed.connect(_on_sawyer_changed)
+
+
+func can_interact(actor: Node) -> bool:
+	return _economy != null and actor is Player
+
+
+func prompt_text(_actor: Node) -> String:
+	if _economy == null:
+		return ""
+	if _economy.sawyer != null:
+		return "[Click / E] Release sawyer (Worker %d)" % (_economy.sawyer.id + 1)
+	if _economy.free_sawyer_candidate() == null:
+		return "[Click / E] Assign sawyer (no free worker)"
+	return "[Click / E] Assign sawyer"
+
+
+func interact(actor: Node) -> void:
+	if not can_interact(actor):
+		return
+	var status: HubEconomy.AssignStatus = _economy.toggle_sawyer()
+	if _feedback != null:
+		_feedback.kill()
+	_grip.material_override = _normal_material
+	_click.stop()
+	_reject_sound.stop()
+	if status == HubEconomy.AssignStatus.NO_FREE_WORKER or status == HubEconomy.AssignStatus.NO_YARD:
+		_reject_sound.play()
+		_grip.material_override = reject_material
+		_feedback = create_tween()
+		_feedback.tween_interval(0.24)
+		_feedback.tween_callback(_grip.set_material_override.bind(_normal_material))
+	else:
+		_click.play()
+
+
+func interact_position() -> Vector3:
+	return _grip.global_position
+
+
+func _on_sawyer_changed(worker: WorkerAgent) -> void:
+	if not is_inside_tree():
+		return
+	if _movement != null:
+		_movement.kill()
+	_movement = create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_movement.tween_property(_handle, "rotation_degrees:z", _angle(worker != null), 0.22)
+
+
+static func _angle(assigned: bool) -> float:
+	return ON_ANGLE if assigned else OFF_ANGLE

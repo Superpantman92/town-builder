@@ -13,7 +13,10 @@ signal deposited(amount: int)
 ## Lumberjack loop. Tasks are data so later jobs can reuse the same agent.
 enum Task {
 	IDLE, WALK_TO_TREE, CHOP, FALL, BUCK, PICK_UP_LOGS, WALK_TO_DROP_OFF, DEPOSIT, RETURN_FOR_LOGS,
-	FETCH_STAGED_LOG,
+	## Autopilot: fetch planks from the lumber yard's output rack for the hall.
+	FETCH_PLANKS,
+	## Lumber yard: walk to the saw station, then saw logs into planks there.
+	WALK_TO_STATION, SAW,
 	## Construction: walk to a site, then hammer it (driven by `HubWorkerJob`).
 	WALK_TO_SITE, BUILD,
 }
@@ -31,6 +34,10 @@ var task: Task = Task.IDLE
 var position: Vector3 = Vector3.ZERO
 var target_tree: TreeRecord = null
 var carried_wood: int = 0
+## Planks fetched from the lumber yard's output rack on their way to the hall.
+var carried_planks: int = 0
+## True while this worker stands at the saw and the saw is turning logs into planks.
+var saw_active: bool = false
 ## Seconds spent in the current task.
 var task_time: float = 0.0
 var chop_seconds: float = DEFAULT_CHOP_SECONDS
@@ -50,8 +57,8 @@ func _init(agent_id: int = 0, start_position: Vector3 = Vector3.ZERO) -> void:
 
 func is_walking() -> bool:
 	return task in [
-		Task.WALK_TO_TREE, Task.WALK_TO_DROP_OFF, Task.RETURN_FOR_LOGS, Task.FETCH_STAGED_LOG,
-		Task.WALK_TO_SITE,
+		Task.WALK_TO_TREE, Task.WALK_TO_DROP_OFF, Task.RETURN_FOR_LOGS, Task.FETCH_PLANKS,
+		Task.WALK_TO_SITE, Task.WALK_TO_STATION,
 	]
 
 
@@ -72,6 +79,10 @@ func is_chopping() -> bool:
 
 func is_building() -> bool:
 	return task == Task.BUILD
+
+
+func is_sawing() -> bool:
+	return task == Task.SAW and saw_active
 
 
 func advance(sim: TownSim, delta: float) -> void:

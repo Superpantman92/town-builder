@@ -4,7 +4,7 @@ extends RefCounted
 
 signal wood_changed(total: int)
 signal stone_changed(total: int)
-## Processed materials. Nothing produces them yet; the processing follow-ups add them.
+## Processed materials: planks from the lumber yard, slabs from later buildings.
 signal materials_changed()
 
 var wood: int = 0
@@ -60,6 +60,17 @@ func add_planks(amount: int) -> void:
 	if amount > 0:
 		planks += amount
 		materials_changed.emit()
+
+
+## Removes up to `amount` planks, clamped to what is in stock. Returns how many were taken.
+func try_take_planks(amount: int) -> int:
+	if amount <= 0:
+		return 0
+	var taken: int = clampi(amount, 0, planks)
+	if taken > 0:
+		planks -= taken
+		materials_changed.emit()
+	return taken
 
 
 func add_slabs(amount: int) -> void:

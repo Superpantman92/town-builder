@@ -9,13 +9,21 @@ class ResourceSlot:
 	var unlocked: bool = false
 
 
-var wood: int
+## Spendable planks at the hub. `planks.unlocked` turns on with the first deposit.
+var planks: ResourceSlot = ResourceSlot.new()
 var stone: int
+## The lumber yard's raw-log input pile.
 var pile_wood: int
 var pile_capacity: int
 var pile_full: bool:
 	get:
 		return pile_wood >= pile_capacity
+## The lumber yard's plank output rack (not spendable).
+var yard_planks: int = 0
+var yard_output_capacity: int = HubEconomy.DEFAULT_OUTPUT_CAPACITY
+var output_full: bool = false
+var has_yard: bool = true
+var sawyer_assigned: bool = false
 var worker_count: int
 var worker_cap: int
 var worker_display: String:
@@ -28,10 +36,11 @@ var tax_pot: int
 
 
 func _init(
-	spendable_wood: int, spendable_stone: int, count: int, cap: int, autopilot_enabled: bool,
+	spendable_planks: int, spendable_stone: int, count: int, cap: int, autopilot_enabled: bool,
 	treasury_gold: int, uncollected_tax: int, staged_wood: int, storage_capacity: int
 ) -> void:
-	wood = spendable_wood
+	planks.value = spendable_planks
+	planks.unlocked = spendable_planks > 0
 	stone = spendable_stone
 	pile_wood = staged_wood
 	pile_capacity = storage_capacity

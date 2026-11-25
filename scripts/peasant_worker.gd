@@ -59,8 +59,9 @@ func _update_visual(direction: Vector3, delta: float) -> void:
 	if facing.length() > 0.01:
 		var turn_weight: float = minf(delta * turn_speed, 1.0)
 		visual.rotation.y = lerp_angle(visual.rotation.y, atan2(facing.x, facing.z), turn_weight)
-	visual.carrying = agent.carried_wood > 0
-	visual.chopping = agent.is_chopping() or agent.is_building()
+	visual.carrying = agent.carried_wood > 0 or agent.carried_planks > 0
+	visual.carrying_plank = agent.carried_planks > 0
+	visual.chopping = agent.is_chopping() or agent.is_building() or agent.is_sawing()
 	if visual.chopping:
 		visual.chop_swing = absf(sin(agent.task_time * PI * chop_swings_per_second))
 	visual.update_motion(Vector2(velocity.x, velocity.z).length(), delta)

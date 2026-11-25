@@ -53,9 +53,21 @@ signal swing()
 ## Fired once per damageable body touched by each slash. Listeners own any reaction.
 signal sword_hit(target: PhysicsBody3D)
 
+## What the leader has in their hands. Only one kind is carried at a time.
+enum Carried { NONE, LOG, STONE, PLANK }
+
 var spawn_position: Vector3
-var carried_wood: int = 0
-var carried_stone: int = 0
+var carried: Carried = Carried.NONE
+var carried_count: int = 0
+var carried_wood: int:
+	get:
+		return carried_count if carried == Carried.LOG else 0
+var carried_stone: int:
+	get:
+		return carried_count if carried == Carried.STONE else 0
+var carried_planks: int:
+	get:
+		return carried_count if carried == Carried.PLANK else 0
 var interactor: Interactor = Interactor.new()
 ## Set by `Town`. While its ghost is out, click / E confirm placement unless
 ## aimed at a build-board control, and `cancel_build` (right-click / Q) cancels.
@@ -192,11 +204,11 @@ func reset_if_fallen() -> void:
 
 
 func is_carrying() -> bool:
-	return carried_wood > 0 or carried_stone > 0
+	return carried != Carried.NONE and carried_count > 0
 
 
 func can_carry_more() -> bool:
-	return carried_wood + carried_stone < carry_capacity
+	return carried_count < carry_capacity
 
 
 ## Carrying wood or stone takes both hands, so drawing is blocked while
@@ -209,43 +221,61 @@ func try_draw_sword() -> bool:
 
 ## Called by an `Interactable` ground log or pile when the player takes one.
 func pick_up_log() -> void:
-	carried_wood += 1
-	visual.carrying = is_carrying()
-	visual.carrying_stone = false
-	visual.force_sheathe_sword()
-	pickup_sound.play()
+	_pick_up(Carried.LOG)
 
 
 ## Called by an `Interactable` pile (or the player's own drop) to let go of
 ## one log. Returns how many were actually dropped (0 with empty hands).
 func drop_log() -> int:
-	if carried_wood <= 0:
-		return 0
-	carried_wood -= 1
-	visual.carrying = is_carrying()
-	place_sound.play()
-	return 1
+	return _drop(Carried.LOG)
+
+
+## Called by the lumber yard's plank rack when the player takes a plank.
+func pick_up_plank() -> void:
+	_pick_up(Carried.PLANK)
+
+
+## Returns how many planks were actually dropped (0 when not holding one).
+func drop_plank() -> int:
+	return _drop(Carried.PLANK)
 
 
 ## Called by a `MineableRock`'s chunk, or a ground chunk, when the player
 ## takes one. Reuses the log carry pose with a stone mesh.
 func pick_up_stone() -> void:
-	carried_stone += 1
-	visual.carrying = is_carrying()
-	visual.carrying_stone = true
-	visual.force_sheathe_sword()
-	pickup_sound.play()
+	_pick_up(Carried.STONE)
 
 
 ## Returns how many chunks were actually dropped (0 with empty hands).
 func drop_stone() -> int:
-	if carried_stone <= 0:
+	return _drop(Carried.STONE)
+
+
+func _pick_up(kind: Carried) -> void:
+	if carried != kind:
+		carried = kind
+		carried_count = 0
+	carried_count += 1
+	_show_carried()
+	visual.force_sheathe_sword()
+	pickup_sound.play()
+
+
+func _drop(kind: Carried) -> int:
+	if carried != kind or carried_count <= 0:
 		return 0
-	carried_stone -= 1
-	visual.carrying = is_carrying()
-	visual.carrying_stone = carried_stone > 0
+	carried_count -= 1
+	if carried_count == 0:
+		carried = Carried.NONE
+	_show_carried()
 	place_sound.play()
 	return 1
+
+
+func _show_carried() -> void:
+	visual.carrying = is_carrying()
+	visual.carrying_stone = carried == Carried.STONE
+	visual.carrying_plank = carried == Carried.PLANK
 
 
 ## Called by a `MineableRock` on every landed strike; mining takes both hands
@@ -278,6 +308,8 @@ func current_prompt_text() -> String:
 		return target.call("prompt_text", self) as String
 	if carried_stone > 0:
 		return "[Click / E] Drop stone"
+	if carried_planks > 0:
+		return "[Click / E] Drop plank"
 	return "[Click / E] Drop log" if is_carrying() else ""
 
 
@@ -350,8 +382,10 @@ func _drop_at_feet() -> void:
 		get_parent().add_child(dropped_stone)
 		dropped_stone.global_position = ground["position"]
 		return
-	if drop_log() <= 0:
+	var dropping_plank: bool = carried_planks > 0
+	if (drop_plank() if dropping_plank else drop_log()) <= 0:
 		return
-	var dropped: Node3D = DROPPED_LOG_SCENE.instantiate() as Node3D
+	var dropped: DroppedLog = DROPPED_LOG_SCENE.instantiate() as DroppedLog
+	dropped.plank = dropping_plank
 	get_parent().add_child(dropped)
 	dropped.global_position = ground["position"]

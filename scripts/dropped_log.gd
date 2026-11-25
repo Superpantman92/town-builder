@@ -1,12 +1,17 @@
 class_name DroppedLog
 extends StaticBody3D
-## A log the player dropped on the ground, independent of any felling site.
+## A log (or, with `plank` set, a sawn plank) the player dropped on the
+## ground, independent of any felling site.
 ##
 ## Nothing else tracks it, so picking it back up just frees the node. `_claimed`
 ## only guards against the same log being interacted with twice in one frame
 ## before `queue_free()` takes effect.
 
 const CUT_LOG: PackedScene = preload("res://scenes/props/cut_log.tscn")
+const PLANK_COLOR: Color = Color(0.86, 0.66, 0.4)
+
+## Set before adding to the tree: this is a plank, picked up as a plank.
+@export var plank: bool = false
 
 var _claimed: bool = false
 
@@ -15,10 +20,21 @@ func _ready() -> void:
 	collision_layer = CarryItem.LAYER
 	collision_mask = 0
 	add_to_group(Interactable.GROUP)
-	var log_view: Node3D = CUT_LOG.instantiate() as Node3D
-	log_view.position.y = 0.115
-	log_view.rotation.y = randf() * TAU
-	add_child(log_view)
+	var view: Node3D = _plank_view() if plank else CUT_LOG.instantiate() as Node3D
+	view.position.y = 0.03 if plank else 0.115
+	view.rotation.y = randf() * TAU
+	add_child(view)
+
+
+static func _plank_view() -> MeshInstance3D:
+	var mesh: BoxMesh = BoxMesh.new()
+	mesh.size = Vector3(0.9, 0.06, 0.2)
+	var material: StandardMaterial3D = StandardMaterial3D.new()
+	material.albedo_color = PLANK_COLOR
+	var view: MeshInstance3D = MeshInstance3D.new()
+	view.mesh = mesh
+	view.material_override = material
+	return view
 
 
 func can_interact(actor: Node) -> bool:
@@ -26,14 +42,15 @@ func can_interact(actor: Node) -> bool:
 
 
 func prompt_text(_actor: Node) -> String:
-	return "[Click / E] Pick up log"
+	return "[Click / E] Pick up plank" if plank else "[Click / E] Pick up log"
 
 
 func interact(actor: Node) -> void:
-	if _claimed or not actor.has_method("pick_up_log"):
+	var pick_up: StringName = &"pick_up_plank" if plank else &"pick_up_log"
+	if _claimed or not actor.has_method(pick_up):
 		return
 	_claimed = true
-	actor.call("pick_up_log")
+	actor.call(pick_up)
 	queue_free()
 
 
