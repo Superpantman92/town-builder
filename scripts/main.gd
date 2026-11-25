@@ -25,10 +25,15 @@ const IRON_DEPOSIT_POSITIONS: Array[Vector3] = [
 @onready var ground_shape: CollisionShape3D = $Ground/CollisionShape3D
 @onready var day_clock: DayClock = $DayClock
 @onready var bank: BankOfLumbria = $BankPlaza/BankOfLumbria
+@onready var caravan_route: CaravanRoute = $CaravanRoute
+@onready var caravan_board: CaravanBoard = $Town/CaravanBoard
 
 
 func _ready() -> void:
-	bank.bind(($Town as Town).sim)
+	var hub: HubEconomy = ($Town as Town).sim
+	bank.bind(hub)
+	caravan_route.bind(hub, bank)
+	caravan_board.bind(hub, bank, caravan_route.run)
 	ground.transform = island.transform
 	ground_shape.shape = island.mesh.create_trimesh_shape()
 	_spawn_mineable_rocks()
@@ -41,6 +46,7 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	bank.advance(delta)
 	day_clock.advance(delta)
+	caravan_route.advance(delta)
 
 
 func _spawn_mineable_rocks() -> void:
