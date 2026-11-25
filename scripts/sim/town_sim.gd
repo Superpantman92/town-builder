@@ -106,7 +106,7 @@ func is_inside_yard(point: Vector3) -> bool:
 
 
 ## Waypoints from `from` to `to`, detouring through the gate when crossing the wall.
-func plan_route(from: Vector3, to: Vector3) -> Array[Vector3]:
+func plan_route(from: Vector3, to: Vector3, use_worker_detours: bool = true) -> Array[Vector3]:
 	var route: Array[Vector3] = []
 	var from_inside: bool = is_inside_yard(from)
 	if from_inside != is_inside_yard(to):
@@ -117,7 +117,7 @@ func plan_route(from: Vector3, to: Vector3) -> Array[Vector3]:
 			route.append(_gate_outside)
 			route.append(_gate_inside)
 	route.append(to)
-	if not yard_detour.is_valid():
+	if not use_worker_detours or not yard_detour.is_valid():
 		return route
 	var detoured: Array[Vector3] = []
 	var start: Vector3 = from

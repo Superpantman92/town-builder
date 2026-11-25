@@ -3,7 +3,7 @@ extends StaticBody3D
 ## A ray target with a physical button face. The owning board supplies its
 ## prompt and action, returning a message when a press is rejected.
 
-const SIZE: Vector3 = Vector3(2.34, 0.29, 0.13)
+const SIZE: Vector3 = Vector3(2.34, 0.27, 0.13)
 const ACTIVE: Color = Color(0.24, 0.43, 0.22)
 
 var _prompt: Callable
@@ -37,7 +37,7 @@ func _ready() -> void:
 	_face = Node3D.new()
 	add_child(_face)
 	_cap = BuildPalette.block(_face, Vector3.ZERO, SIZE, _color)
-	var label: Label3D = BuildPalette.label(_face, _text, Vector3(0.0, 0.0, 0.073), 44)
+	var label: Label3D = BuildPalette.label(_face, _text, Vector3(0.0, 0.0, 0.073), 41)
 	label.pixel_size = 0.0028
 	label.outline_size = 5
 	for x: float in [-1.09, 1.09]:

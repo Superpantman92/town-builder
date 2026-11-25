@@ -304,7 +304,7 @@ func _adopt_building(building: Node3D, recipe_id: StringName) -> void:
 	elif building is Blacksmith:
 		(building as Blacksmith).open()
 	elif building is Barracks:
-		(building as Barracks).bind(sim)
+		(building as Barracks).bind(self)
 	building_finished.emit(building)
 	_refresh_board()
 
@@ -326,6 +326,40 @@ func _node_rect(building: Node3D) -> Rect2:
 		if building.name == recipe.node_name:
 			return footprint_rect(recipe, building.global_position, building.rotation.y)
 	return Rect2(Vector2(building.global_position.x, building.global_position.z) - Vector2(2.0, 2.0), Vector2(4.0, 4.0))
+
+
+## Army routes use the current yard layout, including sites and the hall's
+## work area. Soldiers leave the worker jobs and their waypoints alone.
+func army_obstacles() -> Array[Rect2]:
+	var obstacles: Array[Rect2] = []
+	if hall != null:
+		var origin: Vector3 = hall.global_position
+		obstacles.append(Rect2(origin.x - 2.83, origin.z - 0.1, 5.66, 3.43))
+		obstacles.append(_centred_rect(hall.worker_spawn.global_position, Vector2(0.85, 0.85)))
+	if _board != null:
+		obstacles.append(_centred_rect(_board.global_position, Vector2(2.36, 0.42)))
+	if attack_flag != null:
+		obstacles.append(_centred_rect(attack_flag.global_position, Vector2(0.56, 0.56)))
+	for child: Node in get_children():
+		if child is TrainingDummy:
+			obstacles.append(_centred_rect((child as TrainingDummy).global_position, Vector2(1.35, 1.0)))
+	for building: Node3D in buildings:
+		if building is Barracks:
+			obstacles.append((building as Barracks).walk_obstacle())
+		else:
+			obstacles.append(_node_rect(building))
+	for site: ConstructionSite in sites:
+		obstacles.append(footprint_rect(site.record.recipe, site.global_position, site.rotation.y))
+	for node: Node in get_tree().get_nodes_in_group(Interactable.GROUP):
+		if node is MineableRock:
+			obstacles.append(_centred_rect((node as MineableRock).global_position, Vector2(2.0, 2.0)))
+		elif node is HarvestableTree:
+			obstacles.append(_centred_rect((node as HarvestableTree).global_position, Vector2(1.36, 1.36)))
+	return obstacles
+
+
+static func _centred_rect(position: Vector3, size: Vector2) -> Rect2:
+	return Rect2(Vector2(position.x, position.z) - size * 0.5, size)
 
 
 static func _distance_to_rect(rect: Rect2, point: Vector3) -> float:

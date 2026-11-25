@@ -104,3 +104,20 @@ func test_cap_counts_siege_and_a_lost_unit_frees_a_slot() -> void:
 	assert_eq(roster.count(ArmyRoster.Kind.SIEGE), 0)
 	assert_eq(roster.recruit(ArmyRoster.Kind.FOOT), "")
 	assert_eq(roster.size(), 12)
+
+
+func test_army_detour_around_a_new_site_keeps_both_gate_waypoints() -> void:
+	var inside: Vector3 = Vector3(0.0, 0.0, 4.0)
+	var outside: Vector3 = Vector3(0.0, 0.0, 6.0)
+	economy.set_yard(func(point: Vector3) -> bool: return point.z < 5.0, inside, outside)
+	var routes: ArmyYardRoutes = ArmyYardRoutes.new(economy, Plane(Vector3.BACK, 5.0))
+	var from: Vector3 = Vector3(0.0, 0.0, -1.0)
+	var flag: Vector3 = Vector3(1.0, 0.0, 8.0)
+	assert_eq(routes.plan(from, flag), [inside, outside, flag])
+	routes.set_obstacles([Rect2(-1.0, 1.0, 2.0, 1.0)])
+	var route: Array[Vector3] = routes.plan(from, flag)
+	assert_gt(route.size(), 3)
+	assert_eq(route.slice(-3), [inside, outside, flag])
+	assert_gt(absf(route[0].x), 1.0, "The army goes around the site")
+	routes.set_obstacles([])
+	assert_eq(routes.plan(from, flag), [inside, outside, flag])
