@@ -29,6 +29,8 @@ enum Task {
 	WALK_TO_ROCK, MINE,
 	## Autopilot: fetch slabs from the masonhouse's output rack for the hall.
 	FETCH_SLABS,
+	## Refinery: report to the furnace and tend it until released.
+	WALK_TO_SMELTER, SMELT,
 }
 
 const DEFAULT_CHOP_SECONDS: float = 5.5
@@ -78,6 +80,7 @@ func is_walking() -> bool:
 	return task in [
 		Task.WALK_TO_TREE, Task.WALK_TO_DROP_OFF, Task.RETURN_FOR_LOGS, Task.FETCH_PLANKS,
 		Task.WALK_TO_SITE, Task.WALK_TO_STATION, Task.WALK_TO_ROCK, Task.FETCH_SLABS,
+		Task.WALK_TO_SMELTER,
 	]
 
 

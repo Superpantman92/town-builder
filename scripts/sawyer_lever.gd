@@ -2,9 +2,9 @@ class_name SawyerLever
 extends StaticBody3D
 ## A processing building's hands-on assign control. Pull it to send a worker
 ## from the roster to the bench; pull it again to send them back to their job.
-## The lumber yard's lever assigns a sawyer; the masonhouse's (#49) a cutter.
+## Used by the lumber yard, masonhouse, and refinery.
 
-enum Station { LUMBER_YARD, MASONHOUSE }
+enum Station { LUMBER_YARD, MASONHOUSE, REFINERY }
 
 const OFF_ANGLE: float = -35.0
 const ON_ANGLE: float = 35.0
@@ -30,11 +30,11 @@ func _ready() -> void:
 ## Solid and interactive only once the finished yard is bound.
 func bind(economy: HubEconomy) -> void:
 	if _economy != null:
-		_changed_signal().disconnect(_on_sawyer_changed)
+		_changed_signal().disconnect(_on_operator_changed)
 	_economy = economy
 	collision_layer = CarryItem.WORLD_LAYER
 	_handle.rotation_degrees.z = _angle(_operator() != null)
-	_changed_signal().connect(_on_sawyer_changed)
+	_changed_signal().connect(_on_operator_changed)
 
 
 func can_interact(actor: Node) -> bool:
@@ -44,6 +44,12 @@ func can_interact(actor: Node) -> bool:
 func prompt_text(_actor: Node) -> String:
 	if _economy == null:
 		return ""
+	if station == Station.REFINERY:
+		if _operator() != null:
+			return "[Click / E] Release smelter (Worker %d)" % (_operator().id + 1)
+		if _economy.free_processing_worker() == null:
+			return "[Click / E] Assign smelter (no free worker)"
+		return "[Click / E] Assign smelter"
 	if station == Station.MASONHOUSE:
 		if _economy.cutter != null:
 			return "[Click / E] Release cutter (Mason %d)" % (_economy.cutter.id - HubEconomy.MASON_ID_BASE + 1)
@@ -60,8 +66,14 @@ func prompt_text(_actor: Node) -> String:
 func interact(actor: Node) -> void:
 	if not can_interact(actor):
 		return
-	var status: HubEconomy.AssignStatus = _economy.toggle_cutter() \
-			if station == Station.MASONHOUSE else _economy.toggle_sawyer()
+	var status: HubEconomy.AssignStatus
+	match station:
+		Station.REFINERY:
+			status = _economy.toggle_smelter()
+		Station.MASONHOUSE:
+			status = _economy.toggle_cutter()
+		_:
+			status = _economy.toggle_sawyer()
 	if _feedback != null:
 		_feedback.kill()
 	_grip.material_override = _normal_material
@@ -82,14 +94,18 @@ func interact_position() -> Vector3:
 
 
 func _operator() -> WorkerAgent:
+	if station == Station.REFINERY:
+		return _economy.refinery.operator
 	return _economy.cutter if station == Station.MASONHOUSE else _economy.sawyer
 
 
 func _changed_signal() -> Signal:
+	if station == Station.REFINERY:
+		return _economy.refinery.operator_changed
 	return _economy.cutter_changed if station == Station.MASONHOUSE else _economy.sawyer_changed
 
 
-func _on_sawyer_changed(worker: WorkerAgent) -> void:
+func _on_operator_changed(worker: WorkerAgent) -> void:
 	if not is_inside_tree():
 		return
 	if _movement != null:

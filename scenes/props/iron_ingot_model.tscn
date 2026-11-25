@@ -1,0 +1,38 @@
+[gd_scene load_steps=5 format=3]
+
+[sub_resource type="StandardMaterial3D" id="Iron"]
+albedo_color = Color(0.56, 0.7, 0.78, 1)
+metallic = 0.35
+roughness = 0.48
+
+[sub_resource type="StandardMaterial3D" id="Stamp"]
+albedo_color = Color(0.29, 0.4, 0.48, 1)
+metallic = 0.25
+
+[sub_resource type="CylinderMesh" id="Billet"]
+top_radius = 0.82
+bottom_radius = 1
+height = 1
+radial_segments = 4
+rings = 0
+
+[sub_resource type="BoxMesh" id="StampMark"]
+size = Vector3(0.11, 0.006, 0.09)
+
+[node name="IngotModel" type="Node3D"]
+
+[node name="MoldProfile" type="Node3D" parent="."]
+position = Vector3(0, 0.07, 0)
+scale = Vector3(0.303, 0.14, 0.171)
+
+[node name="Billet" type="MeshInstance3D" parent="MoldProfile"]
+rotation = Vector3(0, 0.7854, 0)
+mesh = SubResource("Billet")
+material_override = SubResource("Iron")
+
+[node name="Stamp" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.141, 0)
+rotation = Vector3(0, 0.7854, 0)
+scale = Vector3(0.7, 1, 0.7)
+mesh = SubResource("StampMark")
+material_override = SubResource("Stamp")

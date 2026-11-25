@@ -563,3 +563,29 @@ func test_unassigned_worker_in_hub_sim_keeps_old_stock_and_drop_off() -> void:
 	assert_eq(hub.stock.wood, 1)
 	assert_eq(hub.hub_planks, 0)
 	assert_eq(hub.pile_wood, 0)
+
+
+func test_ingot_deposit_changes_only_iron_and_unlocks_its_snapshot() -> void:
+	var hub: HubEconomy = HubEconomy.new()
+	hub.deposit_planks_at_hub(4)
+	hub.deposit_slabs_at_hub(3)
+	hub.add_pile_wood(2)
+	watch_signals(hub)
+
+	assert_false(hub.board_snapshot().iron.unlocked)
+	assert_eq(hub.deposit_iron_at_hub(0), 0)
+	assert_eq(hub.deposit_iron_at_hub(-1), 0)
+	assert_signal_not_emitted(hub, "board_changed")
+
+	assert_eq(hub.deposit_iron_at_hub(2), 2)
+	assert_eq(hub.deposit_iron_at_hub(1), 1)
+	var snapshot: HubStockSnapshot = hub.board_snapshot()
+	assert_eq(snapshot.iron.value, 3)
+	assert_true(snapshot.iron.unlocked)
+	assert_eq(snapshot.planks.value, 4)
+	assert_eq(snapshot.slabs.value, 3)
+	assert_eq(snapshot.pile_wood, 2)
+	assert_eq(snapshot.stone, 0)
+	assert_eq(snapshot.gold.value, 0)
+	assert_false(snapshot.gold.unlocked)
+	assert_signal_emit_count(hub, "board_changed", 2)

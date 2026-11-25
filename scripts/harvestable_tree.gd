@@ -90,7 +90,7 @@ func _show_harvest() -> void:
 ## lumberjack's own `take_logs()` call shares the same counter, so whoever
 ## claims a log first is the one who gets it.
 func can_interact(actor: Node) -> bool:
-	return record != null and record.ground_logs > 0 and _actor_can_carry(actor)
+	return record != null and record.ground_logs > 0 and CarryItem.can_pick_up(actor, true)
 
 
 func prompt_text(_actor: Node) -> String:
@@ -98,7 +98,7 @@ func prompt_text(_actor: Node) -> String:
 
 
 func interact(actor: Node) -> void:
-	if record == null or not actor.has_method("pick_up_log"):
+	if not can_interact(actor) or not actor.has_method("pick_up_log"):
 		return
 	if record.take_logs(1) > 0:
 		actor.call("pick_up_log")
@@ -106,7 +106,3 @@ func interact(actor: Node) -> void:
 
 func interact_position() -> Vector3:
 	return fall_site.global_position
-
-
-static func _actor_can_carry(actor: Node) -> bool:
-	return not actor.has_method("can_carry_more") or bool(actor.call("can_carry_more"))

@@ -51,7 +51,7 @@ static func _box_view(size: Vector3, color: Color) -> MeshInstance3D:
 
 
 func can_interact(actor: Node) -> bool:
-	return not _claimed and (not actor.has_method("can_carry_more") or bool(actor.call("can_carry_more")))
+	return not _claimed and CarryItem.can_pick_up(actor, not plank and not slab)
 
 
 func prompt_text(_actor: Node) -> String:
@@ -62,7 +62,7 @@ func prompt_text(_actor: Node) -> String:
 
 func interact(actor: Node) -> void:
 	var pick_up: StringName = &"pick_up_slab" if slab else (&"pick_up_plank" if plank else &"pick_up_log")
-	if _claimed or not actor.has_method(pick_up):
+	if not can_interact(actor) or not actor.has_method(pick_up):
 		return
 	_claimed = true
 	actor.call(pick_up)

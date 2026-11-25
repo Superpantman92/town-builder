@@ -20,6 +20,14 @@ godot --path . --editor
 
 The main scene is `scenes/main.tscn`. Press Play to see the island.
 
+## Iron and the refinery
+
+Mine the blue-veined deposits with Click or E. There is one inside the west wall and two outside. The hall's build board offers the refinery for 12 spendable planks and 8 spendable slabs. Place it inside the palisade and finish the construction site before loading ore.
+
+Load ore into the hopper, then pull the **SMELT** lever or use **WORKER** to assign someone from the hall roster. The worker walks to the furnace and runs batches as long as there is ore and fuel. Each five-second batch costs one spendable plank and puts one ingot on the cooling bench. The hopper closes during a batch. Carry the finished ingot to the hall chute to unlock and increase spendable iron.
+
+The refinery scene's `SmelterWorkPoint` marks where the assigned worker operates the furnace. The `OreHopper` and `BenchOutput` nodes are the handoff points for future ore feeding and ingot hauling.
+
 ## Tests
 
 [GUT](https://github.com/bitwes/Gut) 9.7.1 is vendored in `addons/gut`. From the repo root:

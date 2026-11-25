@@ -58,6 +58,8 @@ var carrying: bool = false
 var carrying_stone: bool = false
 ## Set by the owner: show a sawn plank instead of a log (ignored with `carrying_stone`).
 var carrying_plank: bool = false
+enum IronCargo { NONE, ORE, INGOT }
+var iron_cargo: IronCargo = IronCargo.NONE
 
 ## True only once the sword has fully finished drawing. Fires `sword_drawn_changed`.
 var is_sword_drawn: bool:
@@ -87,6 +89,8 @@ var _draw_start_pose: Vector3
 @onready var carried_log: Node3D = $Rig/CarriedLog
 @onready var carried_stone: Node3D = $Rig/CarriedStone
 @onready var carried_plank: Node3D = $Rig/CarriedPlank
+@onready var carried_ore: Node3D = $Rig/CarriedOre
+@onready var carried_ingot: Node3D = $Rig/CarriedIngot
 @onready var straw_hat: Node3D = $Rig/StrawHat
 @onready var crown: Node3D = $Rig/Crown
 @onready var cape: Node3D = $Rig/Cape
@@ -232,6 +236,8 @@ func _tint(node: Node, color: Color) -> void:
 
 
 func _show_carried_mesh() -> void:
-	carried_log.visible = carrying and not carrying_stone and not carrying_plank
+	carried_log.visible = carrying and not carrying_stone and not carrying_plank and iron_cargo == IronCargo.NONE
 	carried_stone.visible = carrying and carrying_stone
 	carried_plank.visible = carrying and carrying_plank and not carrying_stone
+	carried_ore.visible = carrying and iron_cargo == IronCargo.ORE
+	carried_ingot.visible = carrying and iron_cargo == IronCargo.INGOT

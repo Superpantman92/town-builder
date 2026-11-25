@@ -1,13 +1,11 @@
 class_name DepositChute
 extends StaticBody3D
 ## The hall's deposit chute. Only processed goods become spendable here: sawn
-## planks and cut slabs. Raw logs must go to the lumber yard and raw stone to
-## the masonhouse (#49).
+## planks, cut slabs, and iron ingots. Raw materials go to their buildings.
 
-const PLANK_PROMPT: String = "[Click / E] Deposit plank"
-const SLAB_PROMPT: String = "[Click / E] Deposit slab"
 const LOG_PROMPT: String = "Logs must be sawn into planks at the lumber yard"
 const STONE_PROMPT: String = "Raw stone must be cut into slabs at the masonhouse"
+const ORE_PROMPT: String = "Iron ore must be smelted at the refinery"
 
 @onready var _thunk: AudioStreamPlayer3D = $Thunk
 @onready var _dust: CPUParticles3D = $DepositDust
@@ -30,14 +28,24 @@ func can_interact(actor: Node) -> bool:
 
 
 func accepts(actor: Node) -> bool:
-	return actor is Player and ((actor as Player).carried_planks > 0 or (actor as Player).carried_slabs > 0)
+	return actor is Player and (actor as Player).carried in [
+		Player.Carried.PLANK, Player.Carried.SLAB, Player.Carried.INGOT,
+	]
 
 
 func prompt_text(actor: Node) -> String:
-	if accepts(actor):
-		return SLAB_PROMPT if (actor as Player).carried_slabs > 0 else PLANK_PROMPT
-	if actor is Player and (actor as Player).carried_stone > 0:
-		return STONE_PROMPT
+	if actor is Player:
+		match (actor as Player).carried:
+			Player.Carried.PLANK:
+				return "[Click / E] Deposit plank"
+			Player.Carried.SLAB:
+				return "[Click / E] Deposit slab"
+			Player.Carried.INGOT:
+				return "[Click / E] Deposit ingot"
+			Player.Carried.STONE:
+				return STONE_PROMPT
+			Player.Carried.IRON_ORE:
+				return ORE_PROMPT
 	return LOG_PROMPT
 
 
@@ -46,10 +54,13 @@ func interact(actor: Node) -> void:
 		return
 	var player: Player = actor as Player
 	var delivered: int = 0
-	if player.carried_slabs > 0:
-		delivered = _economy.deposit_slabs_at_hub(player.drop_slab())
-	else:
-		delivered = _economy.deposit_planks_at_hub(player.drop_plank())
+	match player.carried:
+		Player.Carried.PLANK:
+			delivered = _economy.deposit_planks_at_hub(player.drop_plank())
+		Player.Carried.SLAB:
+			delivered = _economy.deposit_slabs_at_hub(player.drop_slab())
+		Player.Carried.INGOT:
+			delivered = _economy.deposit_iron_at_hub(player.drop_ingot())
 	if delivered > 0:
 		_thunk.play()
 		_dust.restart()

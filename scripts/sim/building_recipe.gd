@@ -13,6 +13,9 @@ const MASONHOUSE: StringName = &"masonhouse"
 const MASONHOUSE_SCENE_PATH: String = "res://scenes/props/masonhouse.tscn"
 ## Gatehouse, stone pile, cutting bench, and slab rack side by side.
 const MASONHOUSE_FOOTPRINT: Vector2 = Vector2(6.0, 2.8)
+const REFINERY: StringName = &"refinery"
+const REFINERY_SCENE_PATH: String = "res://scenes/props/refinery.tscn"
+const REFINERY_FOOTPRINT: Vector2 = Vector2(5.2, 2.8)
 
 ## Suggested defaults for the later buildings. Their own issues register them
 ## (with a finished scene) on the town's `BuildingCatalog` and may adjust these.
@@ -104,8 +107,10 @@ static func masonhouse(finished_scene: PackedScene = null, planks: int = MASONHO
 	return material_recipe(MASONHOUSE, "Masonhouse", planks, 0, finished_scene, MASONHOUSE_FOOTPRINT)
 
 
-static func refinery(finished_scene: PackedScene = null) -> BuildingRecipe:
-	return material_recipe(&"refinery", "Refinery", REFINERY_PLANKS, REFINERY_SLABS, finished_scene)
+static func refinery(
+	finished_scene: PackedScene = null, planks: int = REFINERY_PLANKS, slabs: int = REFINERY_SLABS
+) -> BuildingRecipe:
+	return material_recipe(REFINERY, "Refinery", planks, slabs, finished_scene, REFINERY_FOOTPRINT)
 
 
 static func artisan(finished_scene: PackedScene = null) -> BuildingRecipe:

@@ -44,6 +44,8 @@ const ROCK_CLEARANCE: float = 1.5
 @export_range(0, 100, 1, "or_greater") var masonhouse_plank_cost: int = BuildingRecipe.MASONHOUSE_PLANKS
 ## Spendable hub planks paid per stonemason hired at the masonhouse.
 @export_range(0, 100, 1, "or_greater") var mason_plank_cost: int = HubEconomy.DEFAULT_SPAWN_MASON_PLANK_COST
+@export_range(0, 100, 1, "or_greater") var refinery_plank_cost: int = BuildingRecipe.REFINERY_PLANKS
+@export_range(0, 100, 1, "or_greater") var refinery_slab_cost: int = BuildingRecipe.REFINERY_SLABS
 
 var sim: HubEconomy = HubEconomy.new()
 var catalog: BuildingCatalog = BuildingCatalog.new()
@@ -65,6 +67,9 @@ func _ready() -> void:
 	catalog.register(BuildingRecipe.lumber_yard(lumber_yard_log_cost))
 	catalog.register(BuildingRecipe.masonhouse(
 		load(BuildingRecipe.MASONHOUSE_SCENE_PATH) as PackedScene, masonhouse_plank_cost
+	))
+	catalog.register(BuildingRecipe.refinery(
+		load(BuildingRecipe.REFINERY_SCENE_PATH) as PackedScene, refinery_plank_cost, refinery_slab_cost
 	))
 	if perimeter != null:
 		sim.set_yard(
@@ -119,7 +124,7 @@ func masonhouse() -> Masonhouse:
 ## Hands a mineable rock's record to the sim so stonemasons can mine it.
 ## `Main` calls this for the rocks it spawns; rock children of Town bind themselves.
 func bind_rock(rock: MineableRock) -> void:
-	if rock == null or rock.record == null:
+	if rock == null or rock.record == null or not rock.yields_stone():
 		return
 	sim.add_rock_record(rock.record)
 	rock.sim_driven = true
@@ -270,6 +275,8 @@ func _adopt_building(building: Node3D, recipe_id: StringName) -> void:
 	elif building is Masonhouse and _masonhouse == null:
 		_masonhouse = building as Masonhouse
 		_masonhouse.bind(sim, _try_spawn_mason)
+	elif building is Refinery and sim.refinery == null:
+		(building as Refinery).bind(sim)
 	building_finished.emit(building)
 	_refresh_board()
 

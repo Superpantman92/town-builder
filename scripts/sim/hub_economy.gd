@@ -91,6 +91,11 @@ var hub_slabs: int:
 var slabs_unlocked: bool:
 	get:
 		return _slabs_unlocked
+var hub_iron: int:
+	get:
+		return _hub_stock.iron
+## Opened when the finished refinery is adopted by Town.
+var refinery: RefinerySmelter
 
 ## Stonemasons (#49). Separate from the lumber `workers` roster.
 var masons: Array[WorkerAgent] = []
@@ -211,6 +216,7 @@ var tax_pot: int:
 var _hub_stock: TownStock = TownStock.new()
 var _planks_unlocked: bool = false
 var _slabs_unlocked: bool = false
+var _iron_unlocked: bool = false
 var _last_hub_slabs: int = 0
 var _yard_planks: int = 0
 var _sawyer: WorkerAgent = null
@@ -227,6 +233,7 @@ var _tax_remainder: float = 0.0
 
 func _init() -> void:
 	_hub_stock.stone_changed.connect(_on_hub_stone_changed)
+	_hub_stock.iron_changed.connect(_on_hub_iron_changed)
 	_pile_stock.wood_changed.connect(_on_pile_wood_changed)
 	_hub_stock.materials_changed.connect(_on_hub_materials_changed)
 	masonhouse.input_capacity = DEFAULT_MASON_CAPACITY
@@ -258,6 +265,21 @@ func deposit_slabs_at_hub(amount: int) -> int:
 		_slabs_unlocked = true
 		_hub_stock.add_slabs(added)
 	return added
+
+
+## Ingot deliveries at the chute are the source of spendable iron.
+func deposit_iron_at_hub(amount: int) -> int:
+	var added: int = maxi(amount, 0)
+	if added > 0:
+		_iron_unlocked = true
+		_hub_stock.add_iron(added)
+	return added
+
+
+func open_refinery(position: Vector3, duration: float) -> RefinerySmelter:
+	if refinery == null:
+		refinery = RefinerySmelter.new(_hub_stock, position, duration)
+	return refinery
 
 
 ## Alias of `deposit_planks_at_hub` for construction code and tests.
@@ -471,18 +493,21 @@ func work_saw(delta: float) -> bool:
 	return true
 
 
-## The worker the yard's assign control would take: an idle worker first,
-## otherwise the first hub worker on the roster. Null when nobody can come.
-func free_sawyer_candidate() -> WorkerAgent:
+## The yard and refinery prefer an idle roster worker who has no station.
+func free_processing_worker() -> WorkerAgent:
 	var candidate: WorkerAgent = null
 	for worker: WorkerAgent in workers:
-		if worker == _sawyer or not _jobs.has(worker):
+		if worker == _sawyer or (refinery != null and worker == refinery.operator) or not _jobs.has(worker):
 			continue
-		if worker.task == WorkerAgent.Task.IDLE and worker.carried_wood == 0 and worker.carried_planks == 0:
+		if worker.task == WorkerAgent.Task.IDLE and not worker.is_carrying():
 			return worker
 		if candidate == null:
 			candidate = worker
 	return candidate
+
+
+func free_sawyer_candidate() -> WorkerAgent:
+	return free_processing_worker()
 
 
 ## Assigns a worker to the saw. A worker in the middle of a chop or a delivery
@@ -523,6 +548,22 @@ func toggle_sawyer() -> AssignStatus:
 	return try_assign_sawyer()
 
 
+func toggle_smelter() -> AssignStatus:
+	if refinery == null:
+		return AssignStatus.NO_YARD
+	if refinery.operator != null:
+		var worker: WorkerAgent = refinery.operator
+		if worker.task in [WorkerAgent.Task.WALK_TO_SMELTER, WorkerAgent.Task.SMELT]:
+			worker._set_task(WorkerAgent.Task.IDLE)
+		refinery.set_operator(null)
+		return AssignStatus.RELEASED
+	var candidate: WorkerAgent = free_processing_worker()
+	if candidate == null:
+		return AssignStatus.NO_FREE_WORKER
+	refinery.set_operator(candidate)
+	return AssignStatus.ASSIGNED
+
+
 func set_autopilot(enabled: bool) -> void:
 	if enabled == _autopilot:
 		return
@@ -558,6 +599,8 @@ func board_snapshot() -> HubStockSnapshot:
 	snapshot.mason_cap = MAX_MASONS
 	snapshot.slabs.value = hub_slabs
 	snapshot.slabs.unlocked = _slabs_unlocked
+	snapshot.iron.value = hub_iron
+	snapshot.iron.unlocked = _iron_unlocked
 	snapshot.has_masonhouse = has_masonhouse
 	snapshot.mason_input = masonhouse.input
 	snapshot.mason_input_capacity = masonhouse.input_capacity
@@ -621,7 +664,7 @@ func worker_job(worker: WorkerAgent) -> HubWorkerJob:
 
 func can_haul(worker: WorkerAgent) -> bool:
 	var job: HubWorkerJob = worker_job(worker)
-	if job == null or not has_drop_off or worker == _sawyer:
+	if job == null or not has_drop_off or worker == _sawyer or _at_refinery_job(worker):
 		return false
 	if job.role == HubWorkerJob.Role.CARRIER:
 		return true
@@ -631,9 +674,13 @@ func can_haul(worker: WorkerAgent) -> bool:
 	for other: WorkerAgent in _jobs:
 		var other_job: HubWorkerJob = _jobs[other]
 		if other != _sawyer and other_job.zone == HubWorkerJob.Zone.INSIDE \
-				and other_job.role == HubWorkerJob.Role.CARRIER:
+				and other_job.role == HubWorkerJob.Role.CARRIER and not _at_refinery_job(other):
 			return false
 	return true
+
+
+func _at_refinery_job(worker: WorkerAgent) -> bool:
+	return worker.task in [WorkerAgent.Task.WALK_TO_SMELTER, WorkerAgent.Task.SMELT]
 
 
 func claim_nearest_tree(worker: WorkerAgent) -> TreeRecord:
@@ -658,6 +705,8 @@ func advance(delta: float) -> void:
 		rock.advance(delta)
 	for mason: WorkerAgent in masons:
 		_jobs[mason].advance(self, mason, delta)
+	if refinery != null:
+		refinery.advance(delta)
 	_accrue_taxes(delta)
 
 
@@ -688,6 +737,10 @@ func _on_hub_materials_changed() -> void:
 
 func _on_hub_stone_changed(total: int) -> void:
 	hub_stone_changed.emit(total)
+	_emit_board_changed()
+
+
+func _on_hub_iron_changed(_total: int) -> void:
 	_emit_board_changed()
 
 

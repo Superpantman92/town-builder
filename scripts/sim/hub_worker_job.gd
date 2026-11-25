@@ -51,6 +51,9 @@ func advance(sim: HubEconomy, worker: WorkerAgent, delta: float) -> void:
 	if worker == sim.sawyer and _can_leave_for_station(sim, worker):
 		_advance_sawing(sim, worker, delta)
 		return
+	if sim.refinery != null and worker == sim.refinery.operator and _can_leave_for_station(sim, worker):
+		_advance_smelting(sim, worker)
+		return
 	if worker.task == WorkerAgent.Task.WALK_TO_STATION or worker.task == WorkerAgent.Task.SAW:
 		worker.saw_active = false
 		worker._set_task(WorkerAgent.Task.IDLE)
@@ -127,8 +130,8 @@ func building_site() -> ConstructionSiteRecord:
 	return _site
 
 
-## The sawyer finishes a chop or a delivery in progress before going to the saw.
-## A log they cannot drop at a full input pile comes with them to the station.
+## An operator finishes a chop or a delivery in progress before changing jobs.
+## If the yard is full, they keep the undelivered log in hand.
 func _can_leave_for_station(sim: HubEconomy, worker: WorkerAgent) -> bool:
 	if worker.carried_planks > 0:
 		return false
@@ -156,6 +159,18 @@ func _advance_sawing(sim: HubEconomy, worker: WorkerAgent, delta: float) -> void
 	# The station is beside the input rack: a log in hand goes in once there is room.
 	if worker.carried_wood > 0 and not sim.pile_full:
 		worker.carried_wood -= sim.add_pile_wood(worker.carried_wood)
+
+
+func _advance_smelting(sim: HubEconomy, worker: WorkerAgent) -> void:
+	if worker.task == WorkerAgent.Task.SMELT:
+		return
+	if worker.task != WorkerAgent.Task.WALK_TO_SMELTER:
+		worker._release_tree()
+		_site = null
+		worker._start_route(sim, sim.refinery.work_position, WorkerAgent.WAYPOINT_REACH)
+		worker._set_task(WorkerAgent.Task.WALK_TO_SMELTER)
+	if worker._follow_route():
+		worker._set_task(WorkerAgent.Task.SMELT)
 
 
 func _start_building(sim: HubEconomy, worker: WorkerAgent) -> bool:

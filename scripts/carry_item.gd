@@ -7,6 +7,12 @@ const WORLD_LAYER: int = 1 << 0
 const LAYER: int = 1 << 1
 
 
+static func can_pick_up(actor: Node, is_log: bool = false) -> bool:
+	if actor.has_method("can_carry_more") and not bool(actor.call("can_carry_more")):
+		return false
+	return is_log or not actor.has_method("is_carrying") or not bool(actor.call("is_carrying"))
+
+
 static func ground_below(actor: CharacterBody3D, minimum_y: float) -> Dictionary:
 	var feet: Vector3 = actor.global_position
 	var from: Vector3 = feet + Vector3.UP * actor.safe_margin * 2.0
