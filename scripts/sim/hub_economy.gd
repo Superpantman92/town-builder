@@ -276,7 +276,7 @@ func can_saw() -> bool:
 ## turns `logs_per_batch` logs into `planks_per_batch` planks every
 ## `saw_seconds`. Returns true while the saw is actually working.
 func work_saw(delta: float) -> bool:
-	if not can_saw():
+	if _sawyer == null or not can_saw():
 		return false
 	saw_progress += maxf(delta, 0.0)
 	while saw_progress >= saw_seconds and can_saw():

@@ -147,10 +147,10 @@ func _advance_sawing(sim: HubEconomy, worker: WorkerAgent, delta: float) -> void
 			worker._set_task(WorkerAgent.Task.SAW)
 		return
 	worker.task_time += delta
+	worker.saw_active = sim.work_saw(delta)
 	# The station is beside the input rack: a log in hand goes in once there is room.
 	if worker.carried_wood > 0 and not sim.pile_full:
 		worker.carried_wood -= sim.add_pile_wood(worker.carried_wood)
-	worker.saw_active = sim.work_saw(delta)
 
 
 func _start_building(sim: HubEconomy, worker: WorkerAgent) -> bool:
