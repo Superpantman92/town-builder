@@ -94,7 +94,7 @@ func test_main_ticks_move_the_cart_and_refresh_both_price_boards() -> void:
 	# Market drift brings stock back to 20 while the cart is on the road.
 	main.call("_physics_process", route.leg_seconds - 2.0)
 	assert_eq(route.run.leg, CaravanRun.Leg.RETURNING)
-	assert_almost_eq(route.cart.global_position.z, 54.4, 0.001)
+	assert_almost_eq(route.cart.global_position.z, bank.global_position.z - 5.6, 0.001)
 	assert_lt(-route.cart.global_basis.z.z, -0.99, "Cart faces back toward town")
 	assert_string_contains(bank.price_board_label.text, "Ingots  23  ·  23")
 	assert_eq(quote.text, "0  ·  23 gold")

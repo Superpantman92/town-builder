@@ -35,7 +35,7 @@ func bind(town: Town, caravan: CaravanRoute, island: MeshInstance3D, forest: Sca
 	var radius: float = (island.mesh as CylinderMesh).top_radius
 	var walls: PerimeterWalls = town.perimeter
 	var blocked_radius: float = walls.inner_radius + PerimeterWalls.STAKE_RADIUS + RaidRoutes.BODY_RADIUS
-	_routes = RaidRoutes.new(walls.global_position, radius, blocked_radius, obstacles)
+	_routes = RaidRoutes.new(island.global_position, radius, walls.global_position, blocked_radius, obstacles)
 	director.size_cap = raid_size_cap
 	director.warning_started.connect(_warn)
 	director.raid_started.connect(_spawn_raid)

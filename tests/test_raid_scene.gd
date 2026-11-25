@@ -40,7 +40,8 @@ func test_main_spawns_the_scheduled_raid_from_one_of_three_island_edge_points() 
 		for point: Vector3 in raids.spawn_points:
 			closest = minf(closest, point.distance_to(bandit.global_position))
 		assert_lt(closest, 1.0)
-		assert_between(Vector2(bandit.position.x, bandit.position.z).length(), 112.0, 120.0)
+		var from_centre: Vector3 = bandit.global_position - LumbriaMap.BANK_POSITION
+		assert_between(from_centre.length(), 155.0, 160.0)
 
 
 func test_warning_plays_the_horn_raises_the_gate_beacon_and_updates_the_plaque() -> void:

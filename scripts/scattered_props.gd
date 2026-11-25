@@ -13,6 +13,7 @@ const TRUNK_RADIUS: float = 0.68
 const CANOPY_RADIUS: float = 3.85
 const ROCK_RADIUS: float = 0.9
 const ROCK_CENTER_HEIGHT: float = 0.42
+const ISLAND_CENTRE: Vector2 = Vector2(LumbriaMap.WORLD_CENTRE.x, LumbriaMap.WORLD_CENTRE.z)
 
 @export var scatter_seed: int = 23019
 @export var scatter_radius: float = 117.0
@@ -63,6 +64,7 @@ func _add_patch(
 			var roll: float = random.randf()
 			var angle: float = random.randf_range(0.0, TAU)
 			var size_roll: float = random.randf()
+			spot += ISLAND_CENTRE
 			var base: Vector3 = Vector3(spot.x, 0.0, spot.y)
 			if roll < 0.58:
 				var size: float = lerpf(0.85, 1.15, size_roll)

@@ -55,8 +55,8 @@ size = Vector2(1800, 1800)
 albedo_color = Color(0.83, 0.72, 0.48, 1)
 
 [sub_resource type="CylinderMesh" id="CylinderMesh_tipki"]
-top_radius = 123.5
-bottom_radius = 129.0
+top_radius = 163.5
+bottom_radius = 169.0
 height = 1.8
 radial_segments = 128
 
@@ -64,8 +64,8 @@ radial_segments = 128
 albedo_color = Color(0.34, 0.62, 0.31, 1)
 
 [sub_resource type="CylinderMesh" id="CylinderMesh_choun"]
-top_radius = 120.0
-bottom_radius = 121.0
+top_radius = 160.0
+bottom_radius = 161.0
 height = 1.5
 radial_segments = 128
 
@@ -106,7 +106,7 @@ roughness = 0.91
 
 [sub_resource type="Curve3D" id="CaravanWaypoints"]
 _data = {
-"points": PackedVector3Array(0, 0, 0, 0, 0, 0.65, 1.25, 0, 13.6, 0, 0, -0.95, 0, 0, 2, 0, 0, 16.3, 0, 0, -2, 0, 0, 0, 0, 0, 54.4),
+"points": PackedVector3Array(0, 0, 0, 0, 0, 0.65, 1.25, 0, 13.6, 0, 0, -0.95, 0, 0, 2, 0, 0, 16.3, 0, 0, -2, 0, 0, 0, 0, 0, 79.4),
 "tilts": PackedFloat32Array(0, 0, 0)
 }
 point_count = 3
@@ -287,36 +287,36 @@ material_override = SubResource("StandardMaterial3D_tbgi4")
 mesh = SubResource("PlaneMesh_tefeu")
 
 [node name="Shore" type="MeshInstance3D" parent="." unique_id=1310687751]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.05, 0)
+position = Vector3(0, 0.05, 85)
 cast_shadow = 0
 material_override = SubResource("StandardMaterial3D_o6xl0")
 mesh = SubResource("CylinderMesh_tipki")
 
 [node name="Island" type="MeshInstance3D" parent="." unique_id=2147080010]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.45, 0)
+position = Vector3(0, 1.45, 85)
 cast_shadow = 0
 material_override = SubResource("StandardMaterial3D_85g3d")
 mesh = SubResource("CylinderMesh_choun")
 
 [node name="BankRoad" type="Node3D" parent="."]
-position = Vector3(0, 2.2, 34.55)
+position = Vector3(0, 2.2, 47.05)
 
 [node name="Verge" type="MeshInstance3D" parent="BankRoad"]
 position = Vector3(0, 0.005, 0)
-scale = Vector3(5.16, 0.01, 34.3)
+scale = Vector3(5.16, 0.01, 59.3)
 cast_shadow = 0
 mesh = SubResource("PavingCube")
 material_override = SubResource("RoadVerge")
 
 [node name="Surface" type="MeshInstance3D" parent="BankRoad"]
 position = Vector3(0, 0.013, 0)
-scale = Vector3(4.62, 0.01, 34.3)
+scale = Vector3(4.62, 0.01, 59.3)
 cast_shadow = 0
 mesh = SubResource("PavingCube")
 material_override = SubResource("RoadDirt")
 
 [node name="BankPlaza" type="Node3D" parent="."]
-position = Vector3(0, 2.2, 60)
+position = Vector3(0, 2.2, 85)
 
 [node name="Surface" type="MeshInstance3D" parent="BankPlaza"]
 position = Vector3(0, 0.022, -0.95)
@@ -392,7 +392,7 @@ loop = false
 
 [node name="Raids" type="Node3D" parent="."]
 script = ExtResource("19_raids")
-spawn_points = Array[Vector3]([Vector3(-113, 2.2, 25), Vector3(113, 2.2, 25), Vector3(-90, 2.2, -74)])
+spawn_points = Array[Vector3]([Vector3(-125, 2.2, -11), Vector3(125, 2.2, -11), Vector3(-45, 2.2, -66)])
 
 [node name="RaidBeacon" parent="Raids" instance=ExtResource("20_beacon")]
 
@@ -402,7 +402,7 @@ volume_db = -7.0
 
 [node name="ScatteredProps" parent="." node_paths=PackedStringArray("plaza_surface") instance=ExtResource("9_scatter")]
 position = Vector3(0, 2.2, 0)
-scatter_radius = 117.0
+scatter_radius = 154.0
 clearing_radius = 32.0
 plaza_surface = NodePath("../BankPlaza/Surface")
 
