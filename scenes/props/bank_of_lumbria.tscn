@@ -87,10 +87,13 @@ size = Vector3(1.8, 2.43, 0.23)
 size = Vector3(1.8, 2.43, 0.24)
 
 [sub_resource type="BoxShape3D" id="CounterTarget"]
-size = Vector3(2.58, 0.87, 0.22)
+size = Vector3(2.58, 0.52, 0.22)
 
 [sub_resource type="BoxShape3D" id="BoardTarget"]
 size = Vector3(1.6, 1.01, 0.2)
+
+[sub_resource type="BoxShape3D" id="BuyButtonTarget"]
+size = Vector3(0.44, 0.21, 0.18)
 
 [node name="BankOfLumbria" type="Node3D"]
 script = ExtResource("1_bank")
@@ -543,39 +546,40 @@ position = Vector3(0, 0, 0)
 shape = SubResource("DoorTarget")
 
 [node name="Counter" type="StaticBody3D" parent="."]
-position = Vector3(-1.4, 1.235, -3.46)
+position = Vector3(-1.4, 0.9, -3.46)
 collision_layer = 2
 collision_mask = 0
 script = ExtResource("2_control")
-open_prompt = "Speak to the teller"
-open_feedback = "The teller is ready"
+role = 1
 
 [node name="Collision" type="CollisionShape3D" parent="Counter"]
 position = Vector3(0, 0, 0)
 shape = SubResource("CounterTarget")
 
 [node name="Sign" type="MeshInstance3D" parent="Counter"]
-position = Vector3(0, -0.379, 0.007)
+position = Vector3(0, -0.044, 0.007)
 scale = Vector3(1.77, 0.29, 0.11)
 mesh = SubResource("Cube")
 material_override = SubResource("Board")
 
 [node name="Label" type="Label3D" parent="Counter"]
-position = Vector3(0, -0.379, -0.055)
+position = Vector3(0, -0.044, -0.055)
 rotation = Vector3(0, 3.1415927, 0)
-text = "TRADING COUNTER"
+text = "SELL GOODS"
 font_size = 34
 pixel_size = 0.004
 outline_size = 0
 modulate = Color(1, 0.91, 0.68, 1)
+
+[node name="PurchasePickup" type="Marker3D" parent="."]
+position = Vector3(-0.95, 1.12, -3.08)
 
 [node name="PriceBoard" type="StaticBody3D" parent="."]
 position = Vector3(-3.47, 1.48, -3.015)
 collision_layer = 2
 collision_mask = 0
 script = ExtResource("2_control")
-open_prompt = "Check the price board"
-open_feedback = "Prices are pending"
+role = 2
 
 [node name="Collision" type="CollisionShape3D" parent="PriceBoard"]
 position = Vector3(0, 0, -0.064)
@@ -603,17 +607,98 @@ outline_size = 0
 modulate = Color(1, 0.91, 0.68, 1)
 
 [node name="Rule" type="MeshInstance3D" parent="PriceBoard"]
-position = Vector3(0, 0.15, -0.12)
+position = Vector3(0, 0.182, -0.12)
 scale = Vector3(1.22, 0.023, 0.015)
 mesh = SubResource("Cube")
 material_override = SubResource("Brass")
 
 [node name="Prices" type="Label3D" parent="PriceBoard"]
-position = Vector3(0, -0.11, -0.123)
+position = Vector3(0, -0.125, -0.123)
 rotation = Vector3(0, 3.1415927, 0)
 text = "Opens on day 2"
-font_size = 34
-pixel_size = 0.0043
+font_size = 32
+pixel_size = 0.0034
 outline_size = 0
 modulate = Color(0.83, 0.91, 0.84, 1)
 line_spacing = -1.0
+
+[node name="ButtonMount" type="MeshInstance3D" parent="PriceBoard"]
+position = Vector3(0, -0.625, -0.05)
+scale = Vector3(1.56, 0.28, 0.17)
+mesh = SubResource("Cube")
+material_override = SubResource("Timber")
+
+[node name="BuyPlank" type="StaticBody3D" parent="."]
+position = Vector3(-2.98, 0.84, -3.2)
+collision_layer = 2
+collision_mask = 0
+script = ExtResource("2_control")
+role = 3
+good = &"planks"
+
+[node name="Collision" type="CollisionShape3D" parent="BuyPlank"]
+shape = SubResource("BuyButtonTarget")
+
+[node name="Face" type="MeshInstance3D" parent="BuyPlank"]
+scale = Vector3(0.44, 0.21, 0.18)
+mesh = SubResource("Cube")
+material_override = SubResource("Brass")
+
+[node name="Label" type="Label3D" parent="BuyPlank"]
+position = Vector3(0, 0, -0.093)
+rotation = Vector3(0, 3.1415927, 0)
+text = "Buy plank"
+font_size = 30
+pixel_size = 0.0027
+outline_size = 0
+modulate = Color(0.17, 0.13, 0.09, 1)
+
+[node name="BuySlab" type="StaticBody3D" parent="."]
+position = Vector3(-3.47, 0.84, -3.2)
+collision_layer = 2
+collision_mask = 0
+script = ExtResource("2_control")
+role = 3
+good = &"slabs"
+
+[node name="Collision" type="CollisionShape3D" parent="BuySlab"]
+shape = SubResource("BuyButtonTarget")
+
+[node name="Face" type="MeshInstance3D" parent="BuySlab"]
+scale = Vector3(0.44, 0.21, 0.18)
+mesh = SubResource("Cube")
+material_override = SubResource("Brass")
+
+[node name="Label" type="Label3D" parent="BuySlab"]
+position = Vector3(0, 0, -0.093)
+rotation = Vector3(0, 3.1415927, 0)
+text = "Buy slab"
+font_size = 30
+pixel_size = 0.0027
+outline_size = 0
+modulate = Color(0.17, 0.13, 0.09, 1)
+
+[node name="BuyIngot" type="StaticBody3D" parent="."]
+position = Vector3(-3.96, 0.84, -3.2)
+collision_layer = 2
+collision_mask = 0
+script = ExtResource("2_control")
+role = 3
+good = &"ingots"
+
+[node name="Collision" type="CollisionShape3D" parent="BuyIngot"]
+shape = SubResource("BuyButtonTarget")
+
+[node name="Face" type="MeshInstance3D" parent="BuyIngot"]
+scale = Vector3(0.44, 0.21, 0.18)
+mesh = SubResource("Cube")
+material_override = SubResource("Brass")
+
+[node name="Label" type="Label3D" parent="BuyIngot"]
+position = Vector3(0, 0, -0.093)
+rotation = Vector3(0, 3.1415927, 0)
+text = "Buy ingot"
+font_size = 30
+pixel_size = 0.0027
+outline_size = 0
+modulate = Color(0.17, 0.13, 0.09, 1)

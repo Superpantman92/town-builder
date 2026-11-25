@@ -414,6 +414,21 @@ func test_tax_respects_the_configured_rate_and_cap_without_banking_overflow() ->
 	assert_eq(hub.tax_pot, 1)
 
 
+func test_treasury_spends_gold_all_or_nothing() -> void:
+	var hub: HubEconomy = HubEconomy.new()
+	hub.add_gold(5)
+	watch_signals(hub)
+	assert_false(hub.try_take_gold(6))
+	assert_false(hub.try_take_gold(0))
+	assert_false(hub.try_take_gold(-1))
+	assert_eq(hub.hub_gold, 5)
+	assert_signal_not_emitted(hub, "board_changed")
+	assert_true(hub.try_take_gold(5))
+	assert_eq(hub.hub_gold, 0)
+	assert_true(hub.board_snapshot().gold.unlocked)
+	assert_signal_emit_count(hub, "board_changed", 1)
+
+
 func test_tax_collection_unlocks_gold_and_updates_the_board_with_the_treasury() -> void:
 	_register_starting_worker()
 	watch_signals(hub)

@@ -24,9 +24,11 @@ const IRON_DEPOSIT_POSITIONS: Array[Vector3] = [
 @onready var ground: StaticBody3D = $Ground
 @onready var ground_shape: CollisionShape3D = $Ground/CollisionShape3D
 @onready var day_clock: DayClock = $DayClock
+@onready var bank: BankOfLumbria = $BankPlaza/BankOfLumbria
 
 
 func _ready() -> void:
+	bank.bind(($Town as Town).sim)
 	ground.transform = island.transform
 	ground_shape.shape = island.mesh.create_trimesh_shape()
 	_spawn_mineable_rocks()
@@ -37,6 +39,7 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	bank.advance(delta)
 	day_clock.advance(delta)
 
 

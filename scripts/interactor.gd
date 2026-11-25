@@ -12,8 +12,13 @@ extends RefCounted
 var range: float = 2.5
 var ray_length: float = 20.0
 
-var current_target: Node = null
-var ray_target: Node = null
+## Pickups can free themselves before the next physics target update.
+var current_target: Node = null:
+	get:
+		return current_target if is_instance_valid(current_target) else null
+var ray_target: Node = null:
+	get:
+		return ray_target if is_instance_valid(ray_target) else null
 
 
 func update_target(actor: Node3D, camera: Camera3D) -> void:
