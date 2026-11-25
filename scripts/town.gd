@@ -25,12 +25,15 @@ const PATH_CLEARANCE: float = 1.0
 const GATE_LANE_HALF_WIDTH: float = 2.6
 const TREE_CLEARANCE: float = 1.4
 const ROCK_CLEARANCE: float = 1.5
+const RALLY_HALF_SIZE: Vector2 = Vector2(1.85, 1.55)
 
 ## Optional. When set, workers route through its gate instead of through the wall.
 @export var perimeter: PerimeterWalls
 ## Optional. Workers pass through the town leader instead of getting stuck on them.
 @export var leader: PhysicsBody3D
 @export var hall: TownHall
+@export var rally_point: Marker3D
+@export var attack_flag: Marker3D
 ## How far inside the yard workers line up before walking out of the gate.
 @export var gate_inside_depth: float = 1.0
 ## How far outside the gate workers walk before turning toward a tree.
@@ -50,6 +53,8 @@ const ROCK_CLEARANCE: float = 1.5
 @export_range(0, 100, 1, "or_greater") var artisan_slab_cost: int = BuildingRecipe.ARTISAN_SLABS
 @export_range(0, 100, 1, "or_greater") var blacksmith_plank_cost: int = BuildingRecipe.BLACKSMITH_PLANKS
 @export_range(0, 100, 1, "or_greater") var blacksmith_slab_cost: int = BuildingRecipe.BLACKSMITH_SLABS
+@export_range(0, 100, 1, "or_greater") var barracks_plank_cost: int = BuildingRecipe.BARRACKS_PLANKS
+@export_range(0, 100, 1, "or_greater") var barracks_slab_cost: int = BuildingRecipe.BARRACKS_SLABS
 
 var sim: HubEconomy = HubEconomy.new()
 var catalog: BuildingCatalog = BuildingCatalog.new()
@@ -80,6 +85,9 @@ func _ready() -> void:
 	))
 	catalog.register(BuildingRecipe.blacksmith(
 		load(BuildingRecipe.BLACKSMITH_SCENE_PATH) as PackedScene, blacksmith_plank_cost, blacksmith_slab_cost
+	))
+	catalog.register(BuildingRecipe.barracks(
+		load(BuildingRecipe.BARRACKS_SCENE_PATH) as PackedScene, barracks_plank_cost, barracks_slab_cost
 	))
 	if perimeter != null:
 		sim.set_yard(
@@ -205,6 +213,10 @@ func placement_problem(recipe: BuildingRecipe, centre: Vector3, yaw: float) -> S
 		return "Keep the gate lane clear"
 	if hall != null and clear.intersects(hall.keep_out_rect()):
 		return "Too close to the town hall"
+	if rally_point != null:
+		var rally: Vector2 = Vector2(rally_point.global_position.x, rally_point.global_position.z)
+		if clear.intersects(Rect2(rally - RALLY_HALF_SIZE, RALLY_HALF_SIZE * 2.0)):
+			return "Keep the army rally point clear"
 	for tree: TreeRecord in sim.trees:
 		if _distance_to_rect(rect, tree.position) < TREE_CLEARANCE + PATH_CLEARANCE:
 			return "A tree is in the way"
@@ -291,6 +303,8 @@ func _adopt_building(building: Node3D, recipe_id: StringName) -> void:
 		(building as ArtisanWorkshop).open()
 	elif building is Blacksmith:
 		(building as Blacksmith).open()
+	elif building is Barracks:
+		(building as Barracks).bind(sim)
 	building_finished.emit(building)
 	_refresh_board()
 

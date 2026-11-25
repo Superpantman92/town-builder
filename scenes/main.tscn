@@ -1,4 +1,4 @@
-[gd_scene load_steps=30 format=3 uid="uid://bgfcph1ylperr"]
+[gd_scene load_steps=33 format=3 uid="uid://bgfcph1ylperr"]
 
 [ext_resource type="Script" uid="uid://dvtngapa6e6kj" path="res://scripts/main.gd" id="1_o5qli"]
 [ext_resource type="PackedScene" path="res://scenes/player.tscn" id="2_player"]
@@ -85,6 +85,18 @@ roughness = 0.95
 
 [sub_resource type="BoxMesh" id="PavingCube"]
 
+[sub_resource type="StandardMaterial3D" id="ArmyGold"]
+albedo_color = Color(0.78, 0.61, 0.29, 1)
+roughness = 0.82
+
+[sub_resource type="StandardMaterial3D" id="ArmyTeal"]
+albedo_color = Color(0.19, 0.44, 0.48, 1)
+roughness = 0.84
+
+[sub_resource type="StandardMaterial3D" id="AttackCloth"]
+albedo_color = Color(0.72, 0.26, 0.15, 1)
+roughness = 0.91
+
 [node name="Main" type="Node3D" unique_id=1983242645]
 script = ExtResource("1_o5qli")
 
@@ -112,11 +124,13 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4, 4)
 [node name="PerimeterWalls" parent="." instance=ExtResource("3_perimeter")]
 position = Vector3(0, 2.2, 0)
 
-[node name="Town" type="Node3D" parent="." node_paths=PackedStringArray("perimeter", "leader", "hall")]
+[node name="Town" type="Node3D" parent="." node_paths=PackedStringArray("perimeter", "leader", "hall", "rally_point", "attack_flag")]
 script = ExtResource("4_town")
 perimeter = NodePath("../PerimeterWalls")
 leader = NodePath("../Player")
 hall = NodePath("TownHall")
+rally_point = NodePath("ArmyRally")
+attack_flag = NodePath("AttackFlag")
 
 [node name="TownHall" parent="Town" instance=ExtResource("12_town_hall")]
 position = Vector3(0, 2.2, 0)
@@ -127,6 +141,59 @@ rotation = Vector3(0, -0.48, 0)
 
 [node name="BuildBoard" parent="Town" instance=ExtResource("6_build_board")]
 position = Vector3(-4.7, 2.2, 1.0)
+
+[node name="ArmyRally" type="Marker3D" parent="Town"]
+position = Vector3(5.15, 2.2, 11.2)
+
+[node name="Tile" type="MeshInstance3D" parent="Town/ArmyRally"]
+position = Vector3(0, 0.025, 0)
+rotation = Vector3(0, 0.785398, 0)
+scale = Vector3(0.95, 0.05, 0.95)
+mesh = SubResource("PavingCube")
+material_override = SubResource("ArmyTeal")
+
+[node name="Inlay" type="MeshInstance3D" parent="Town/ArmyRally"]
+position = Vector3(0, 0.056, 0)
+rotation = Vector3(0, 0.785398, 0)
+scale = Vector3(0.29, 0.012, 0.29)
+mesh = SubResource("PavingCube")
+material_override = SubResource("ArmyGold")
+
+[node name="Label" type="Label3D" parent="Town/ArmyRally"]
+position = Vector3(0, 0.08, 0.39)
+rotation = Vector3(-1.570796, 0, 0)
+text = "RALLY"
+font_size = 44
+pixel_size = 0.0048
+outline_size = 6
+
+[node name="AttackFlag" type="Marker3D" parent="Town"]
+position = Vector3(4.65, 2.2, 22.9)
+
+[node name="Base" type="MeshInstance3D" parent="Town/AttackFlag"]
+position = Vector3(0, 0.13, 0)
+scale = Vector3(0.56, 0.26, 0.56)
+mesh = SubResource("PavingCube")
+material_override = SubResource("RoadVerge")
+
+[node name="Mast" type="MeshInstance3D" parent="Town/AttackFlag"]
+position = Vector3(0, 1.48, 0)
+scale = Vector3(0.105, 2.96, 0.105)
+mesh = SubResource("PavingCube")
+material_override = SubResource("ArmyGold")
+
+[node name="Pennant" type="MeshInstance3D" parent="Town/AttackFlag"]
+position = Vector3(0.55, 2.51, 0)
+scale = Vector3(1.1, 0.67, 0.045)
+mesh = SubResource("PavingCube")
+material_override = SubResource("AttackCloth")
+
+[node name="FieldMark" type="MeshInstance3D" parent="Town/AttackFlag"]
+position = Vector3(0.65, 2.51, 0)
+rotation = Vector3(0, 0, 0.785398)
+scale = Vector3(0.25, 0.25, 0.059)
+mesh = SubResource("PavingCube")
+material_override = SubResource("ArmyGold")
 
 [node name="HarvestableTreeEast" parent="Town" instance=ExtResource("5_tree")]
 position = Vector3(7.5, 2.2, 24)

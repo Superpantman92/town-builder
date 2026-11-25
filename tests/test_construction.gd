@@ -68,10 +68,10 @@ func test_build_board_lists_the_lumber_yard_and_a_cancel_control() -> void:
 
 func test_catalog_hook_adds_a_board_control_without_rewriting_the_board() -> void:
 	var original_count: int = board.controls().size()
-	town.catalog.register(BuildingRecipe.barracks())
-	var control: BuildBoardControl = board.control_for(&"barracks")
+	town.catalog.register(BuildingRecipe.material_recipe(&"test_building", "Test building", 1, 1))
+	var control: BuildBoardControl = board.control_for(&"test_building")
 	assert_not_null(control, "A later building registers on the same board")
-	assert_eq(control.prompt_text(player), "Barracks: not available")
+	assert_eq(control.prompt_text(player), "Test building: not available")
 	assert_eq(board.controls().size(), original_count + 1)
 
 
