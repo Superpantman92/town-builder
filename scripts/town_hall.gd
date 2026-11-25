@@ -9,6 +9,7 @@ extends Node3D
 @onready var _button: SpawnWorkerButton = $Console/SpawnButton
 @onready var _lever: AutopilotLever = $Console/AutopilotLever
 @onready var _board: StockBoard = $Console/StockBoard
+@onready var _day_label: Label3D = $Console/DayPlaque/Label
 @onready var _tax_pot: TaxPot = $Console/TaxPot
 @onready var _tools_button: ToolsIssueButton = $Console/ToolsIssueButton
 @onready var _withdraw_plank: HubWithdrawButton = $Console/WithdrawPlank
@@ -30,6 +31,10 @@ func bind(economy: HubEconomy, spawn_worker: Callable) -> void:
 	_tools_button.bind(economy)
 	_withdraw_plank.bind(economy)
 	_withdraw_ingot.bind(economy)
+
+
+func show_day(day: int) -> void:
+	_day_label.text = "Day %d" % day
 
 
 func delivery_position() -> Vector3:

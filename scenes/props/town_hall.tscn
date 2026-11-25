@@ -1174,6 +1174,28 @@ pixel_size = 0.0027
 outline_size = 0
 modulate = Color(0.68, 0.71, 0.69, 1)
 
+[node name="DayPlaque" type="Node3D" parent="Console"]
+position = Vector3(0, 2.68, -0.24)
+
+[node name="Frame" type="MeshInstance3D" parent="Console/DayPlaque"]
+scale = Vector3(1.32, 0.29, 0.17)
+mesh = SubResource("Cube")
+material_override = SubResource("Timber")
+
+[node name="Panel" type="MeshInstance3D" parent="Console/DayPlaque"]
+position = Vector3(0, 0, 0.083)
+scale = Vector3(1.17, 0.22, 0.026)
+mesh = SubResource("Cube")
+material_override = SubResource("Display")
+
+[node name="Label" type="Label3D" parent="Console/DayPlaque"]
+position = Vector3(0, 0, 0.103)
+text = "Day 1"
+font_size = 40
+pixel_size = 0.0045
+outline_size = 0
+modulate = Color(1, 0.9, 0.65, 1)
+
 [node name="Dial" type="Node3D" parent="Console/StockBoard"]
 position = Vector3(1.26, 0.005, 0.122)
 

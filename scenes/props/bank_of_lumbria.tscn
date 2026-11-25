@@ -1,0 +1,619 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/bank_of_lumbria.gd" id="1_bank"]
+
+[ext_resource type="Script" path="res://scripts/bank_control.gd" id="2_control"]
+
+[sub_resource type="StandardMaterial3D" id="Limestone"]
+albedo_color = Color(0.66, 0.66, 0.57, 1)
+roughness = 0.85
+
+[sub_resource type="StandardMaterial3D" id="IvoryStone"]
+albedo_color = Color(0.83, 0.78, 0.62, 1)
+roughness = 0.85
+
+[sub_resource type="StandardMaterial3D" id="Foundation"]
+albedo_color = Color(0.39, 0.43, 0.41, 1)
+roughness = 0.85
+
+[sub_resource type="StandardMaterial3D" id="Roof"]
+albedo_color = Color(0.15, 0.3, 0.32, 1)
+roughness = 0.85
+
+[sub_resource type="StandardMaterial3D" id="RoofEdge"]
+albedo_color = Color(0.22, 0.39, 0.4, 1)
+roughness = 0.85
+
+[sub_resource type="StandardMaterial3D" id="Board"]
+albedo_color = Color(0.1, 0.22, 0.22, 1)
+roughness = 0.85
+
+[sub_resource type="StandardMaterial3D" id="Timber"]
+albedo_color = Color(0.23, 0.15, 0.105, 1)
+roughness = 0.85
+
+[sub_resource type="StandardMaterial3D" id="Oak"]
+albedo_color = Color(0.57, 0.34, 0.18, 1)
+roughness = 0.85
+
+[sub_resource type="StandardMaterial3D" id="Shutter"]
+albedo_color = Color(0.31, 0.46, 0.43, 1)
+roughness = 0.85
+
+[sub_resource type="StandardMaterial3D" id="Iron"]
+albedo_color = Color(0.15, 0.19, 0.18, 1)
+roughness = 0.85
+
+[sub_resource type="StandardMaterial3D" id="Brass"]
+albedo_color = Color(0.87, 0.62, 0.26, 1)
+roughness = 0.85
+
+[sub_resource type="BoxMesh" id="Cube"]
+
+[sub_resource type="PrismMesh" id="Gable"]
+size = Vector3(9, 1.24, 6.3)
+
+[sub_resource type="BoxShape3D" id="BackWall"]
+size = Vector3(9, 3.2, 0.5)
+
+[sub_resource type="BoxShape3D" id="LeftWall"]
+size = Vector3(0.5, 3.2, 5.5)
+
+[sub_resource type="BoxShape3D" id="RightWall"]
+size = Vector3(0.5, 3.2, 5.5)
+
+[sub_resource type="BoxShape3D" id="FrontLeft"]
+size = Vector3(1.85, 3.2, 0.5)
+
+[sub_resource type="BoxShape3D" id="FrontMiddle"]
+size = Vector3(1.4, 3.2, 0.5)
+
+[sub_resource type="BoxShape3D" id="FrontRight"]
+size = Vector3(1.45, 3.2, 0.5)
+
+[sub_resource type="BoxShape3D" id="Lintel"]
+size = Vector3(9, 0.75, 0.5)
+
+[sub_resource type="BoxShape3D" id="CounterBase"]
+size = Vector3(2.5, 0.98, 0.84)
+
+[sub_resource type="BoxShape3D" id="Countertop"]
+size = Vector3(2.66, 0.14, 1.02)
+
+[sub_resource type="BoxShape3D" id="Door"]
+size = Vector3(1.8, 2.43, 0.23)
+
+[sub_resource type="BoxShape3D" id="DoorTarget"]
+size = Vector3(1.8, 2.43, 0.24)
+
+[sub_resource type="BoxShape3D" id="CounterTarget"]
+size = Vector3(2.58, 0.87, 0.22)
+
+[sub_resource type="BoxShape3D" id="BoardTarget"]
+size = Vector3(1.6, 1.01, 0.2)
+
+[node name="BankOfLumbria" type="Node3D"]
+script = ExtResource("1_bank")
+
+[node name="Structure" type="StaticBody3D" parent="."]
+collision_mask = 0
+
+[node name="BackWall" type="MeshInstance3D" parent="Structure"]
+position = Vector3(0, 1.6, 2.9)
+scale = Vector3(9, 3.2, 0.5)
+mesh = SubResource("Cube")
+material_override = SubResource("Limestone")
+
+[node name="BackWallCollision" type="CollisionShape3D" parent="Structure"]
+position = Vector3(0, 1.6, 2.9)
+shape = SubResource("BackWall")
+
+[node name="LeftWall" type="MeshInstance3D" parent="Structure"]
+position = Vector3(-4.25, 1.6, 0.1)
+scale = Vector3(0.5, 3.2, 5.5)
+mesh = SubResource("Cube")
+material_override = SubResource("Limestone")
+
+[node name="LeftWallCollision" type="CollisionShape3D" parent="Structure"]
+position = Vector3(-4.25, 1.6, 0.1)
+shape = SubResource("LeftWall")
+
+[node name="RightWall" type="MeshInstance3D" parent="Structure"]
+position = Vector3(4.25, 1.6, 0.1)
+scale = Vector3(0.5, 3.2, 5.5)
+mesh = SubResource("Cube")
+material_override = SubResource("Limestone")
+
+[node name="RightWallCollision" type="CollisionShape3D" parent="Structure"]
+position = Vector3(4.25, 1.6, 0.1)
+shape = SubResource("RightWall")
+
+[node name="FrontLeft" type="MeshInstance3D" parent="Structure"]
+position = Vector3(-3.575, 1.6, -2.7)
+scale = Vector3(1.85, 3.2, 0.5)
+mesh = SubResource("Cube")
+material_override = SubResource("Limestone")
+
+[node name="FrontLeftCollision" type="CollisionShape3D" parent="Structure"]
+position = Vector3(-3.575, 1.6, -2.7)
+shape = SubResource("FrontLeft")
+
+[node name="FrontMiddle" type="MeshInstance3D" parent="Structure"]
+position = Vector3(0.55, 1.6, -2.7)
+scale = Vector3(1.4, 3.2, 0.5)
+mesh = SubResource("Cube")
+material_override = SubResource("Limestone")
+
+[node name="FrontMiddleCollision" type="CollisionShape3D" parent="Structure"]
+position = Vector3(0.55, 1.6, -2.7)
+shape = SubResource("FrontMiddle")
+
+[node name="FrontRight" type="MeshInstance3D" parent="Structure"]
+position = Vector3(3.775, 1.6, -2.7)
+scale = Vector3(1.45, 3.2, 0.5)
+mesh = SubResource("Cube")
+material_override = SubResource("Limestone")
+
+[node name="FrontRightCollision" type="CollisionShape3D" parent="Structure"]
+position = Vector3(3.775, 1.6, -2.7)
+shape = SubResource("FrontRight")
+
+[node name="Lintel" type="MeshInstance3D" parent="Structure"]
+position = Vector3(0, 2.825, -2.7)
+scale = Vector3(9, 0.75, 0.5)
+mesh = SubResource("Cube")
+material_override = SubResource("IvoryStone")
+
+[node name="LintelCollision" type="CollisionShape3D" parent="Structure"]
+position = Vector3(0, 2.825, -2.7)
+shape = SubResource("Lintel")
+
+[node name="CounterBase" type="MeshInstance3D" parent="Structure"]
+position = Vector3(-1.4, 0.49, -2.89)
+scale = Vector3(2.5, 0.98, 0.84)
+mesh = SubResource("Cube")
+material_override = SubResource("Foundation")
+
+[node name="CounterBaseCollision" type="CollisionShape3D" parent="Structure"]
+position = Vector3(-1.4, 0.49, -2.89)
+shape = SubResource("CounterBase")
+
+[node name="Countertop" type="MeshInstance3D" parent="Structure"]
+position = Vector3(-1.4, 1.05, -2.98)
+scale = Vector3(2.66, 0.14, 1.02)
+mesh = SubResource("Cube")
+material_override = SubResource("Oak")
+
+[node name="CountertopCollision" type="CollisionShape3D" parent="Structure"]
+position = Vector3(-1.4, 1.05, -2.98)
+shape = SubResource("Countertop")
+
+[node name="Trim" type="Node3D" parent="."]
+
+[node name="FoundationLeft" type="MeshInstance3D" parent="Trim"]
+position = Vector3(-4.48, 0.19, 0.1)
+scale = Vector3(0.16, 0.38, 5.95)
+mesh = SubResource("Cube")
+material_override = SubResource("Foundation")
+
+[node name="FoundationRight" type="MeshInstance3D" parent="Trim"]
+position = Vector3(4.48, 0.19, 0.1)
+scale = Vector3(0.16, 0.38, 5.95)
+mesh = SubResource("Cube")
+material_override = SubResource("Foundation")
+
+[node name="FoundationBack" type="MeshInstance3D" parent="Trim"]
+position = Vector3(0, 0.19, 3.17)
+scale = Vector3(9.05, 0.38, 0.14)
+mesh = SubResource("Cube")
+material_override = SubResource("Foundation")
+
+[node name="FoundationFrontLeft" type="MeshInstance3D" parent="Trim"]
+position = Vector3(-3.57, 0.19, -2.98)
+scale = Vector3(1.86, 0.38, 0.13)
+mesh = SubResource("Cube")
+material_override = SubResource("Foundation")
+
+[node name="FoundationFrontMiddle" type="MeshInstance3D" parent="Trim"]
+position = Vector3(0.55, 0.19, -2.98)
+scale = Vector3(1.4, 0.38, 0.13)
+mesh = SubResource("Cube")
+material_override = SubResource("Foundation")
+
+[node name="FoundationFrontRight" type="MeshInstance3D" parent="Trim"]
+position = Vector3(3.78, 0.19, -2.98)
+scale = Vector3(1.46, 0.38, 0.13)
+mesh = SubResource("Cube")
+material_override = SubResource("Foundation")
+
+[node name="Sill" type="MeshInstance3D" parent="Trim"]
+position = Vector3(-1.4, 0.91, -3.35)
+scale = Vector3(2.51, 0.16, 0.13)
+mesh = SubResource("Cube")
+material_override = SubResource("IvoryStone")
+
+[node name="DoorJambLeft" type="MeshInstance3D" parent="Trim"]
+position = Vector3(1.18, 1.22, -2.99)
+scale = Vector3(0.19, 2.45, 0.16)
+mesh = SubResource("Cube")
+material_override = SubResource("IvoryStone")
+
+[node name="DoorJambRight" type="MeshInstance3D" parent="Trim"]
+position = Vector3(3.12, 1.22, -2.99)
+scale = Vector3(0.19, 2.45, 0.16)
+mesh = SubResource("Cube")
+material_override = SubResource("IvoryStone")
+
+[node name="DoorHead" type="MeshInstance3D" parent="Trim"]
+position = Vector3(2.15, 2.46, -3.0)
+scale = Vector3(2.16, 0.22, 0.19)
+mesh = SubResource("Cube")
+material_override = SubResource("IvoryStone")
+
+[node name="InteriorFloor" type="MeshInstance3D" parent="Trim"]
+position = Vector3(0, 0.028, 0.0)
+scale = Vector3(8.1, 0.016, 5.9)
+mesh = SubResource("Cube")
+material_override = SubResource("Foundation")
+
+[node name="VaultBack" type="MeshInstance3D" parent="Trim"]
+position = Vector3(0, 1.41, 2.59)
+scale = Vector3(3.6, 2.82, 0.16)
+mesh = SubResource("Cube")
+material_override = SubResource("Foundation")
+
+[node name="VaultPanel" type="MeshInstance3D" parent="Trim"]
+position = Vector3(0, 1.42, 2.48)
+scale = Vector3(2.65, 2.5, 0.13)
+mesh = SubResource("Cube")
+material_override = SubResource("Board")
+
+[node name="VaultBar" type="MeshInstance3D" parent="Trim"]
+position = Vector3(0, 1.42, 2.39)
+scale = Vector3(1.87, 0.12, 0.13)
+mesh = SubResource("Cube")
+material_override = SubResource("Brass")
+
+[node name="LeftQuoin1" type="MeshInstance3D" parent="Trim"]
+position = Vector3(-4.26, 0.57, -3.0)
+scale = Vector3(0.51, 0.41, 0.22)
+mesh = SubResource("Cube")
+material_override = SubResource("IvoryStone")
+
+[node name="LeftQuoin2" type="MeshInstance3D" parent="Trim"]
+position = Vector3(-4.26, 1.2599999999999998, -3.0)
+scale = Vector3(0.64, 0.41, 0.22)
+mesh = SubResource("Cube")
+material_override = SubResource("IvoryStone")
+
+[node name="LeftQuoin3" type="MeshInstance3D" parent="Trim"]
+position = Vector3(-4.26, 1.9499999999999997, -3.0)
+scale = Vector3(0.51, 0.41, 0.22)
+mesh = SubResource("Cube")
+material_override = SubResource("IvoryStone")
+
+[node name="LeftQuoin4" type="MeshInstance3D" parent="Trim"]
+position = Vector3(-4.26, 2.6399999999999997, -3.0)
+scale = Vector3(0.64, 0.41, 0.22)
+mesh = SubResource("Cube")
+material_override = SubResource("IvoryStone")
+
+[node name="RightQuoin1" type="MeshInstance3D" parent="Trim"]
+position = Vector3(4.26, 0.57, -3.0)
+scale = Vector3(0.51, 0.41, 0.22)
+mesh = SubResource("Cube")
+material_override = SubResource("IvoryStone")
+
+[node name="RightQuoin2" type="MeshInstance3D" parent="Trim"]
+position = Vector3(4.26, 1.2599999999999998, -3.0)
+scale = Vector3(0.64, 0.41, 0.22)
+mesh = SubResource("Cube")
+material_override = SubResource("IvoryStone")
+
+[node name="RightQuoin3" type="MeshInstance3D" parent="Trim"]
+position = Vector3(4.26, 1.9499999999999997, -3.0)
+scale = Vector3(0.51, 0.41, 0.22)
+mesh = SubResource("Cube")
+material_override = SubResource("IvoryStone")
+
+[node name="RightQuoin4" type="MeshInstance3D" parent="Trim"]
+position = Vector3(4.26, 2.6399999999999997, -3.0)
+scale = Vector3(0.64, 0.41, 0.22)
+mesh = SubResource("Cube")
+material_override = SubResource("IvoryStone")
+
+[node name="Roof" type="Node3D" parent="."]
+
+[node name="Gable" type="MeshInstance3D" parent="Roof"]
+position = Vector3(0, 3.71, 0.12)
+mesh = SubResource("Gable")
+material_override = SubResource("Limestone")
+
+[node name="Cornice" type="MeshInstance3D" parent="Roof"]
+position = Vector3(0, 3.14, 0)
+scale = Vector3(9.4, 0.23, 6.62)
+mesh = SubResource("Cube")
+material_override = SubResource("IvoryStone")
+
+[node name="Left" type="MeshInstance3D" parent="Roof"]
+position = Vector3(-2.45, 3.75, 0.04)
+rotation = Vector3(0, 0, 0.264)
+scale = Vector3(5.11, 0.18, 6.85)
+mesh = SubResource("Cube")
+material_override = SubResource("Roof")
+
+[node name="LeftFascia" type="MeshInstance3D" parent="Roof"]
+position = Vector3(-2.45, 3.74, -3.43)
+rotation = Vector3(0, 0, 0.264)
+scale = Vector3(5.13, 0.23, 0.16)
+mesh = SubResource("Cube")
+material_override = SubResource("RoofEdge")
+
+[node name="Right" type="MeshInstance3D" parent="Roof"]
+position = Vector3(2.45, 3.75, 0.04)
+rotation = Vector3(0, 0, -0.264)
+scale = Vector3(5.11, 0.18, 6.85)
+mesh = SubResource("Cube")
+material_override = SubResource("Roof")
+
+[node name="RightFascia" type="MeshInstance3D" parent="Roof"]
+position = Vector3(2.45, 3.74, -3.43)
+rotation = Vector3(0, 0, -0.264)
+scale = Vector3(5.13, 0.23, 0.16)
+mesh = SubResource("Cube")
+material_override = SubResource("RoofEdge")
+
+[node name="Ridge" type="MeshInstance3D" parent="Roof"]
+position = Vector3(0, 4.426, 0.04)
+scale = Vector3(0.33, 0.18, 6.97)
+mesh = SubResource("Cube")
+material_override = SubResource("RoofEdge")
+
+[node name="NameSign" type="Node3D" parent="."]
+position = Vector3(0, 3.29, -3.49)
+
+[node name="Frame" type="MeshInstance3D" parent="NameSign"]
+position = Vector3(0, 0, 0)
+scale = Vector3(6.5, 0.77, 0.17)
+mesh = SubResource("Cube")
+material_override = SubResource("Timber")
+
+[node name="Face" type="MeshInstance3D" parent="NameSign"]
+position = Vector3(0, 0, -0.1)
+scale = Vector3(6.29, 0.6, 0.08)
+mesh = SubResource("Cube")
+material_override = SubResource("Board")
+
+[node name="Label" type="Label3D" parent="NameSign"]
+position = Vector3(0, 0, -0.151)
+rotation = Vector3(0, 3.1415927, 0)
+text = "BANK OF LUMBRIA"
+font_size = 64
+pixel_size = 0.0091
+outline_size = 0
+modulate = Color(1, 0.91, 0.68, 1)
+
+[node name="WestStud" type="MeshInstance3D" parent="NameSign"]
+position = Vector3(-2.99, 0, -0.153)
+rotation = Vector3(0, 0, 0.785)
+scale = Vector3(0.15, 0.15, 0.042)
+mesh = SubResource("Cube")
+material_override = SubResource("Brass")
+
+[node name="EastStud" type="MeshInstance3D" parent="NameSign"]
+position = Vector3(2.99, 0, -0.153)
+rotation = Vector3(0, 0, 0.785)
+scale = Vector3(0.15, 0.15, 0.042)
+mesh = SubResource("Cube")
+material_override = SubResource("Brass")
+
+[node name="StatusSign" type="Node3D" parent="."]
+position = Vector3(2.15, 2.72, -3.019)
+
+[node name="Face" type="MeshInstance3D" parent="StatusSign"]
+position = Vector3(0, 0, 0)
+scale = Vector3(2.4, 0.37, 0.14)
+mesh = SubResource("Cube")
+material_override = SubResource("Board")
+
+[node name="Label" type="Label3D" parent="StatusSign"]
+position = Vector3(0, 0, -0.081)
+rotation = Vector3(0, 3.1415927, 0)
+text = "CLOSED · OPENS DAY 2"
+font_size = 36
+pixel_size = 0.0047
+outline_size = 0
+modulate = Color(1, 0.76, 0.5, 1)
+
+[node name="TellerShutter" type="Node3D" parent="."]
+position = Vector3(-1.4, 1.755, -2.78)
+
+[node name="Panel" type="MeshInstance3D" parent="TellerShutter"]
+position = Vector3(0, 0, 0)
+scale = Vector3(2.55, 1.41, 0.23)
+mesh = SubResource("Cube")
+material_override = SubResource("Shutter")
+
+[node name="Slat1" type="MeshInstance3D" parent="TellerShutter"]
+position = Vector3(0, 0.53, -0.124)
+scale = Vector3(2.5, 0.047, 0.032)
+mesh = SubResource("Cube")
+material_override = SubResource("RoofEdge")
+
+[node name="Slat2" type="MeshInstance3D" parent="TellerShutter"]
+position = Vector3(0, 0.265, -0.124)
+scale = Vector3(2.5, 0.047, 0.032)
+mesh = SubResource("Cube")
+material_override = SubResource("RoofEdge")
+
+[node name="Slat3" type="MeshInstance3D" parent="TellerShutter"]
+position = Vector3(0, 0.0, -0.124)
+scale = Vector3(2.5, 0.047, 0.032)
+mesh = SubResource("Cube")
+material_override = SubResource("RoofEdge")
+
+[node name="Slat4" type="MeshInstance3D" parent="TellerShutter"]
+position = Vector3(0, -0.265, -0.124)
+scale = Vector3(2.5, 0.047, 0.032)
+mesh = SubResource("Cube")
+material_override = SubResource("RoofEdge")
+
+[node name="Slat5" type="MeshInstance3D" parent="TellerShutter"]
+position = Vector3(0, -0.53, -0.124)
+scale = Vector3(2.5, 0.047, 0.032)
+mesh = SubResource("Cube")
+material_override = SubResource("RoofEdge")
+
+[node name="Pull" type="MeshInstance3D" parent="TellerShutter"]
+position = Vector3(0, -0.52, -0.17)
+scale = Vector3(0.48, 0.093, 0.11)
+mesh = SubResource("Cube")
+material_override = SubResource("Iron")
+
+[node name="ShutterHousing" type="MeshInstance3D" parent="."]
+position = Vector3(-1.4, 2.374, -3.01)
+scale = Vector3(2.62, 0.28, 0.35)
+mesh = SubResource("Cube")
+material_override = SubResource("Timber")
+
+[node name="Door" type="StaticBody3D" parent="."]
+position = Vector3(2.15, 1.215, -2.76)
+collision_mask = 0
+
+[node name="Collision" type="CollisionShape3D" parent="Door"]
+position = Vector3(0, 0, 0)
+shape = SubResource("Door")
+
+[node name="Panel" type="MeshInstance3D" parent="Door"]
+position = Vector3(0, 0, 0)
+scale = Vector3(1.78, 2.43, 0.23)
+mesh = SubResource("Cube")
+material_override = SubResource("Roof")
+
+[node name="Inset" type="MeshInstance3D" parent="Door"]
+position = Vector3(0, 0, -0.127)
+scale = Vector3(1.49, 2.15, 0.045)
+mesh = SubResource("Cube")
+material_override = SubResource("Shutter")
+
+[node name="LockBar" type="MeshInstance3D" parent="Door"]
+position = Vector3(0, -0.08, -0.167)
+scale = Vector3(1.82, 0.15, 0.1)
+mesh = SubResource("Cube")
+material_override = SubResource("Iron")
+
+[node name="LockBody" type="MeshInstance3D" parent="Door"]
+position = Vector3(0.08, -0.22, -0.25)
+scale = Vector3(0.28, 0.3, 0.13)
+mesh = SubResource("Cube")
+material_override = SubResource("Brass")
+
+[node name="ShackleLeft" type="MeshInstance3D" parent="Door"]
+position = Vector3(-0.008, -0.022, -0.25)
+scale = Vector3(0.057, 0.16, 0.067)
+mesh = SubResource("Cube")
+material_override = SubResource("Brass")
+
+[node name="ShackleRight" type="MeshInstance3D" parent="Door"]
+position = Vector3(0.168, -0.022, -0.25)
+scale = Vector3(0.057, 0.16, 0.067)
+mesh = SubResource("Cube")
+material_override = SubResource("Brass")
+
+[node name="ShackleTop" type="MeshInstance3D" parent="Door"]
+position = Vector3(0.08, 0.048, -0.25)
+scale = Vector3(0.23, 0.062, 0.067)
+mesh = SubResource("Cube")
+material_override = SubResource("Brass")
+
+[node name="Keyhole" type="MeshInstance3D" parent="Door"]
+position = Vector3(0.08, -0.235, -0.322)
+scale = Vector3(0.05, 0.084, 0.012)
+mesh = SubResource("Cube")
+material_override = SubResource("Iron")
+
+[node name="DoorControl" type="StaticBody3D" parent="."]
+position = Vector3(2.15, 1.215, -2.96)
+collision_layer = 2
+collision_mask = 0
+script = ExtResource("2_control")
+
+[node name="Collision" type="CollisionShape3D" parent="DoorControl"]
+position = Vector3(0, 0, 0)
+shape = SubResource("DoorTarget")
+
+[node name="Counter" type="StaticBody3D" parent="."]
+position = Vector3(-1.4, 1.235, -3.46)
+collision_layer = 2
+collision_mask = 0
+script = ExtResource("2_control")
+open_prompt = "Speak to the teller"
+open_feedback = "The teller is ready"
+
+[node name="Collision" type="CollisionShape3D" parent="Counter"]
+position = Vector3(0, 0, 0)
+shape = SubResource("CounterTarget")
+
+[node name="Sign" type="MeshInstance3D" parent="Counter"]
+position = Vector3(0, -0.379, 0.007)
+scale = Vector3(1.77, 0.29, 0.11)
+mesh = SubResource("Cube")
+material_override = SubResource("Board")
+
+[node name="Label" type="Label3D" parent="Counter"]
+position = Vector3(0, -0.379, -0.055)
+rotation = Vector3(0, 3.1415927, 0)
+text = "TRADING COUNTER"
+font_size = 34
+pixel_size = 0.004
+outline_size = 0
+modulate = Color(1, 0.91, 0.68, 1)
+
+[node name="PriceBoard" type="StaticBody3D" parent="."]
+position = Vector3(-3.47, 1.48, -3.015)
+collision_layer = 2
+collision_mask = 0
+script = ExtResource("2_control")
+open_prompt = "Check the price board"
+open_feedback = "Prices are pending"
+
+[node name="Collision" type="CollisionShape3D" parent="PriceBoard"]
+position = Vector3(0, 0, -0.064)
+shape = SubResource("BoardTarget")
+
+[node name="Frame" type="MeshInstance3D" parent="PriceBoard"]
+position = Vector3(0, 0, 0)
+scale = Vector3(1.6, 1.01, 0.16)
+mesh = SubResource("Cube")
+material_override = SubResource("Timber")
+
+[node name="Face" type="MeshInstance3D" parent="PriceBoard"]
+position = Vector3(0, 0, -0.09)
+scale = Vector3(1.45, 0.85, 0.045)
+mesh = SubResource("Cube")
+material_override = SubResource("Board")
+
+[node name="Heading" type="Label3D" parent="PriceBoard"]
+position = Vector3(0, 0.28, -0.123)
+rotation = Vector3(0, 3.1415927, 0)
+text = "PRICE BOARD"
+font_size = 36
+pixel_size = 0.0047
+outline_size = 0
+modulate = Color(1, 0.91, 0.68, 1)
+
+[node name="Rule" type="MeshInstance3D" parent="PriceBoard"]
+position = Vector3(0, 0.15, -0.12)
+scale = Vector3(1.22, 0.023, 0.015)
+mesh = SubResource("Cube")
+material_override = SubResource("Brass")
+
+[node name="Prices" type="Label3D" parent="PriceBoard"]
+position = Vector3(0, -0.11, -0.123)
+rotation = Vector3(0, 3.1415927, 0)
+text = "Opens on day 2"
+font_size = 34
+pixel_size = 0.0043
+outline_size = 0
+modulate = Color(0.83, 0.91, 0.84, 1)
+line_spacing = -1.0

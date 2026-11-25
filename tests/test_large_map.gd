@@ -51,11 +51,13 @@ func test_same_seed_reproduces_tree_and_rock_layouts() -> void:
 	copy.scatter_seed = scatter.scatter_seed
 	copy.scatter_radius = scatter.scatter_radius
 	copy.clearing_radius = scatter.clearing_radius
+	copy.plaza_surface = scatter.plaza_surface
 	add_child_autofree(copy)
 	var different: ScatteredProps = SCATTER_SCENE.instantiate() as ScatteredProps
 	different.scatter_seed = scatter.scatter_seed + 1
 	different.scatter_radius = scatter.scatter_radius
 	different.clearing_radius = scatter.clearing_radius
+	different.plaza_surface = scatter.plaza_surface
 	add_child_autofree(different)
 	for trees: bool in [true, false]:
 		var original: PackedVector3Array = _obstacle_centers(scatter, trees)
@@ -125,6 +127,35 @@ func test_scattered_props_use_multimeshes_and_stop_the_player_capsule() -> void:
 		if centers == trunks:
 			assert_false(player.test_move(Transform3D(Basis.IDENTITY, start), Vector3.BACK * 0.75),
 				"The player can walk below the foliage beside the trunk")
+
+
+func test_bank_plaza_stays_clear_and_the_player_can_reach_the_counter() -> void:
+	var town: Town = main.get_node("Town") as Town
+	var bank: BankOfLumbria = main.get_node("BankPlaza/BankOfLumbria") as BankOfLumbria
+	var plaza: MeshInstance3D = main.get_node("BankPlaza/Surface") as MeshInstance3D
+	assert_same(scatter.plaza_surface, plaza)
+	var bounds: AABB = scatter.global_transform.affine_inverse() * plaza.global_transform * plaza.get_aabb()
+	var plaza_rect: Rect2 = Rect2(bounds.position.x, bounds.position.z, bounds.size.x, bounds.size.z)
+	for patch: StaticBody3D in scatter.get_children():
+		for owner_id: int in patch.get_shape_owners():
+			var shape: Shape3D = patch.shape_owner_get_shape(owner_id, 0)
+			var center: Vector3 = patch.shape_owner_get_transform(owner_id).origin
+			var spot: Vector2 = Vector2(center.x, center.z)
+			var canopy: CylinderShape3D = shape as CylinderShape3D
+			var radius: float = (ScatteredProps.CANOPY_RADIUS * canopy.height / ScatteredProps.TRUNK_HEIGHT
+				if canopy != null else (shape as SphereShape3D).radius)
+			if plaza_rect.grow(radius).has_point(spot):
+				fail_test("A scattered obstacle reaches the bank plaza at %s" % spot)
+
+	await wait_physics_frames(2)
+	var gate: Vector3 = town.perimeter.gate_point(-2.0) + Vector3.UP * 0.08
+	var arrival: Vector3 = Vector3(gate.x, gate.y, bank.global_position.z - 6.0)
+	var counter_approach: Vector3 = Vector3(bank.counter.global_position.x, gate.y, arrival.z)
+	assert_false(player.test_move(Transform3D(Basis.IDENTITY, gate), arrival - gate))
+	assert_false(player.test_move(Transform3D(Basis.IDENTITY, arrival), counter_approach - arrival))
+	assert_false(player.test_move(Transform3D(Basis.IDENTITY, counter_approach), Vector3.BACK * 1.9))
+	assert_true(player.test_move(Transform3D(Basis.IDENTITY, counter_approach), Vector3.BACK * 3.5),
+		"The counter stops the capsule after the clear approach")
 
 
 func test_broadleaf_material_imports_mipmapped_embedded_textures() -> void:
