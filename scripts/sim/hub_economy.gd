@@ -298,6 +298,41 @@ func try_withdraw_ingot() -> bool:
 	return _hub_stock.try_take_iron(1) == 1
 
 
+func trade_stock(good: StringName) -> int:
+	match good:
+		BankMarket.PLANKS:
+			return hub_planks
+		BankMarket.SLABS:
+			return hub_slabs
+		BankMarket.INGOTS:
+			return hub_iron
+	return 0
+
+
+## Loads only from spendable hub stock. A short load leaves stock untouched.
+func try_load_caravan(good: StringName, amount: int) -> bool:
+	if amount <= 0 or amount > trade_stock(good):
+		return false
+	match good:
+		BankMarket.PLANKS:
+			return _hub_stock.try_spend_materials(amount, 0)
+		BankMarket.SLABS:
+			return _hub_stock.try_spend_materials(0, amount)
+		BankMarket.INGOTS:
+			return _hub_stock.try_take_iron(amount) == amount
+	return false
+
+
+func return_caravan_goods(good: StringName, amount: int) -> void:
+	match good:
+		BankMarket.PLANKS:
+			deposit_planks_at_hub(amount)
+		BankMarket.SLABS:
+			deposit_slabs_at_hub(amount)
+		BankMarket.INGOTS:
+			deposit_iron_at_hub(amount)
+
+
 func deposit_tools_at_hub(amount: int) -> int:
 	var added: int = maxi(amount, 0)
 	if added > 0:
