@@ -92,14 +92,12 @@ func test_console_controls_are_available_to_the_camera_centre_ray() -> void:
 	assert_eq((board.get_node("Totals") as Label3D).modulate, Color.WHITE)
 	assert_eq((board.get_node("Iron") as Label3D).text, "Iron 0")
 	assert_eq((board.get_node("Gold") as Label3D).text, "Gold 0")
-	assert_eq((board.get_node("Food") as Label3D).text, "Food 0")
 
 
 func test_tax_pot_fills_and_collects_through_player_interaction() -> void:
 	var pile: Node3D = pot.get_node("CoinPile") as Node3D
 	var gold: Label3D = board.get_node("Gold") as Label3D
 	var iron: Label3D = board.get_node("Iron") as Label3D
-	var food: Label3D = board.get_node("Food") as Label3D
 	var jingle: AudioStreamPlayer3D = pot.get_node("CoinJingle") as AudioStreamPlayer3D
 	var pop: CPUParticles3D = pot.get_node("CoinPop") as CPUParticles3D
 	assert_eq(pot.collision_mask, 0)
@@ -133,7 +131,7 @@ func test_tax_pot_fills_and_collects_through_player_interaction() -> void:
 	assert_eq((pot.get_node("Count") as Label3D).text, "Taxes 0")
 	assert_eq(gold.text, "Gold 50")
 	assert_ne(gold.modulate, iron.modulate)
-	assert_eq(iron.modulate, food.modulate)
+	assert_eq(iron.modulate, StockBoard.LOCKED_COLOR)
 
 
 func test_worker_detour_routes_around_bench_while_the_front_approach_stays_clear() -> void:

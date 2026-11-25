@@ -317,7 +317,7 @@ func test_board_snapshots_update_when_the_roster_or_autopilot_changes() -> void:
 	assert_true(enabled.autopilot)
 	assert_false(hub.board_snapshot().autopilot)
 	assert_eq(enabled.wood, 0)
-	var locked: Array[HubStockSnapshot.ResourceSlot] = [enabled.iron, enabled.gold, enabled.food]
+	var locked: Array[HubStockSnapshot.ResourceSlot] = [enabled.iron, enabled.gold]
 	for slot: HubStockSnapshot.ResourceSlot in locked:
 		assert_eq(slot.value, 0)
 		assert_false(slot.unlocked)
@@ -393,9 +393,7 @@ func test_tax_collection_unlocks_gold_and_updates_the_board_with_the_treasury() 
 	assert_eq(collected.gold.value, 2)
 	assert_true(collected.gold.unlocked)
 	assert_false(collected.iron.unlocked)
-	assert_false(collected.food.unlocked)
 	assert_eq(collected.iron.value, 0)
-	assert_eq(collected.food.value, 0)
 
 	hub.advance(15.0)
 	assert_eq(hub.collect_taxes(), 1, "Collecting below the cap preserves fractional progress")

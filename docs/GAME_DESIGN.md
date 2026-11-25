@@ -75,7 +75,7 @@ A chunky wooden hall sits in the middle of the base, with a physical console out
 - **Deposit chute.** Walk up carrying logs and drop them in. A dial on the console ticks up the town's wood.
 - **Big red Spawn Worker button.** Costs wood (**proposed:** 10). Pops out a new peasant, up to four. The first two work inside the walls; the next two go outside, where they will be vulnerable to raids later.
 - **Autopilot lever.** Off: carriers drop logs at the pile and you haul them to the hub yourself. On: carriers deliver all the way to the hub.
-- **Stock board.** Dials and counters show wood and workers, plus a greyed-out slot for each future resource (iron, gold, food) until it is unlocked.
+- **Stock board.** Readouts show wood, workers, lumberhouse storage, and autopilot status. Iron is a greyed-out placeholder, and gold stays greyed out until taxes are collected.
 
 Later, the barracks, trade and taxes hang off this same console.
 

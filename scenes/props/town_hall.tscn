@@ -1026,20 +1026,6 @@ pixel_size = 0.0038
 outline_size = 0
 modulate = Color(0.68, 0.71, 0.69, 1)
 
-[node name="FoodReadout" type="MeshInstance3D" parent="Console/StockBoard"]
-position = Vector3(0.37, -0.043, 0.114)
-scale = Vector3(0.7, 0.2, 0.014)
-mesh = SubResource("Cube")
-material_override = SubResource("Iron")
-
-[node name="Food" type="Label3D" parent="Console/StockBoard"]
-position = Vector3(0.37, -0.043, 0.123)
-text = "Food 0"
-font_size = 40
-pixel_size = 0.0038
-outline_size = 0
-modulate = Color(0.68, 0.71, 0.69, 1)
-
 [node name="Autopilot" type="Label3D" parent="Console/StockBoard"]
 position = Vector3(-0.37, -0.245, 0.12)
 text = ""
