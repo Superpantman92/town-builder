@@ -1167,10 +1167,10 @@ outline_size = 0
 modulate = Color(1, 0.77, 0.4, 1)
 
 [node name="Weapons" type="Label3D" parent="Console/StockBoard"]
-position = Vector3(0.88, -0.256, 0.123)
+position = Vector3(0.88, 0.348, 0.157)
 text = "Weapons 0   Swords 0   Bows 0"
 font_size = 32
-pixel_size = 0.0028
+pixel_size = 0.0027
 outline_size = 0
 modulate = Color(0.68, 0.71, 0.69, 1)
 
