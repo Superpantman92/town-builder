@@ -4,10 +4,14 @@ extends RefCounted
 
 signal wood_changed(total: int)
 signal stone_changed(total: int)
+## Processed materials. Nothing produces them yet; the processing follow-ups add them.
+signal materials_changed()
 
 var wood: int = 0
 var stone: int = 0
 var gold: int = 0
+var planks: int = 0
+var slabs: int = 0
 
 
 func add_gold(amount: int) -> void:
@@ -50,3 +54,30 @@ func try_take_stone(amount: int) -> int:
 		stone -= taken
 		stone_changed.emit(stone)
 	return taken
+
+
+func add_planks(amount: int) -> void:
+	if amount > 0:
+		planks += amount
+		materials_changed.emit()
+
+
+func add_slabs(amount: int) -> void:
+	if amount > 0:
+		slabs += amount
+		materials_changed.emit()
+
+
+func has_materials(plank_cost: int, slab_cost: int) -> bool:
+	return planks >= maxi(plank_cost, 0) and slabs >= maxi(slab_cost, 0)
+
+
+## All-or-nothing: spends both costs, or nothing when either one is short.
+func try_spend_materials(plank_cost: int, slab_cost: int) -> bool:
+	if not has_materials(plank_cost, slab_cost):
+		return false
+	planks -= maxi(plank_cost, 0)
+	slabs -= maxi(slab_cost, 0)
+	if plank_cost > 0 or slab_cost > 0:
+		materials_changed.emit()
+	return true
