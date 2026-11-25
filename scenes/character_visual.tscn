@@ -1,4 +1,4 @@
-[gd_scene load_steps=49 format=3]
+[gd_scene load_steps=50 format=3]
 
 [ext_resource type="Script" path="res://scripts/character_visual.gd" id="1_visual"]
 [ext_resource type="Script" path="res://scripts/sword.gd" id="2_sword"]
@@ -7,6 +7,8 @@
 [ext_resource type="AudioStream" path="res://assets/audio/whoosh.wav" id="5_whoosh"]
 [ext_resource type="PackedScene" path="res://scenes/props/iron_ore_model.tscn" id="6_ore"]
 [ext_resource type="PackedScene" path="res://scenes/props/iron_ingot_model.tscn" id="7_ingot"]
+
+[ext_resource type="PackedScene" path="res://scenes/props/tool_model.tscn" id="8_tool"]
 
 [sub_resource type="StandardMaterial3D" id="Mat_skin"]
 resource_local_to_scene = true
@@ -363,6 +365,12 @@ scale = Vector3(1.25, 1.25, 1.25)
 visible = false
 position = Vector3(0, 1.12, 0.45)
 scale = Vector3(1.3, 1.3, 1.3)
+
+[node name="CarriedTool" parent="Rig" instance=ExtResource("8_tool")]
+visible = false
+position = Vector3(0, 1.12, 0.45)
+rotation = Vector3(0, 1.5708, 0)
+scale = Vector3(1.25, 1.25, 1.25)
 
 [node name="HipSocket" type="Node3D" parent="Rig"]
 position = Vector3(0.566, 0.932, -0.123)

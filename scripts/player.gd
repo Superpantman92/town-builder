@@ -13,6 +13,7 @@ extends CharacterBody3D
 const DROPPED_LOG_SCENE: PackedScene = preload("res://scenes/props/dropped_log.tscn")
 const DROPPED_STONE_SCENE: PackedScene = preload("res://scenes/props/stone_chunk.tscn")
 const IRON_ORE_SCENE: PackedScene = preload("res://scenes/props/iron_ore_chunk.tscn")
+const TOOL_SCENE: PackedScene = preload("res://scenes/props/tool_pickup.tscn")
 const INGOT_SCENE: PackedScene = preload("res://scenes/props/iron_ingot.tscn")
 ## How long the mining strike swing holds the chopping pose after each hit.
 ## Left-click's forward arm swing reuses this same pose and timer.
@@ -56,7 +57,7 @@ signal swing()
 signal sword_hit(target: PhysicsBody3D)
 
 ## What the leader has in their hands. Only one kind is carried at a time.
-enum Carried { NONE, LOG, STONE, PLANK, SLAB, IRON_ORE, INGOT }
+enum Carried { NONE, LOG, STONE, PLANK, SLAB, IRON_ORE, INGOT, TOOL }
 
 var spawn_position: Vector3
 var carried: Carried = Carried.NONE
@@ -282,6 +283,14 @@ func drop_ingot() -> int:
 	return _drop(Carried.INGOT)
 
 
+func pick_up_tool() -> void:
+	_pick_up(Carried.TOOL)
+
+
+func drop_tool() -> int:
+	return _drop(Carried.TOOL)
+
+
 func _pick_up(kind: Carried) -> void:
 	if not can_carry_more() or (is_carrying() and carried != kind):
 		return
@@ -308,6 +317,7 @@ func _show_carried() -> void:
 	# A cut slab reuses the stone carry mesh: a grey block in both hands.
 	visual.carrying_stone = carried == Carried.STONE or carried == Carried.SLAB
 	visual.carrying_plank = carried == Carried.PLANK
+	visual.carrying_tool = carried == Carried.TOOL
 	match carried:
 		Carried.IRON_ORE:
 			visual.iron_cargo = CharacterVisual.IronCargo.ORE
@@ -355,6 +365,8 @@ func current_prompt_text() -> String:
 		return "[Click / E] Drop iron ore"
 	if carried == Carried.INGOT:
 		return "[Click / E] Drop ingot"
+	if carried == Carried.TOOL:
+		return "[Click / E] Drop tool"
 	return "[Click / E] Drop log" if is_carrying() else ""
 
 
@@ -428,6 +440,8 @@ func _drop_at_feet() -> void:
 			pickup_scene = IRON_ORE_SCENE
 		Carried.INGOT:
 			pickup_scene = INGOT_SCENE
+		Carried.TOOL:
+			pickup_scene = TOOL_SCENE
 	if pickup_scene != null and _drop(carried) > 0:
 		var pickup: Node3D = pickup_scene.instantiate() as Node3D
 		get_parent().add_child(pickup)

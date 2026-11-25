@@ -8,6 +8,8 @@ const GOLD_COLOR: Color = Color(1.0, 0.77, 0.32)
 const IRON_COLOR: Color = Color(0.66, 0.87, 1.0)
 
 @onready var _totals: Label3D = $Totals
+@onready var _planks: Label3D = $Planks
+@onready var _tools: Label3D = $Tools
 @onready var _masonry: Label3D = $Masonry
 @onready var _iron: Label3D = $Iron
 @onready var _gold: Label3D = $Gold
@@ -44,10 +46,10 @@ func interact(_actor: Node) -> void:
 	_highlight.tween_property(_totals, "modulate", READOUT_COLOR, 0.7)
 
 
-## Spendable planks and workers, then the lumber yard's input and output racks.
+## Worker roster, then the lumber yard's input and output racks.
 static func totals_text(snapshot: HubStockSnapshot) -> String:
-	return "Planks %d    Workers %s\nYard logs %d/%d    Planks %d/%d" % [
-		snapshot.planks.value, snapshot.worker_display, snapshot.pile_wood, snapshot.pile_capacity,
+	return "Workers %s\nYard logs %d/%d    Plank rack %d/%d" % [
+		snapshot.worker_display, snapshot.pile_wood, snapshot.pile_capacity,
 		snapshot.yard_planks, snapshot.yard_output_capacity,
 	]
 
@@ -62,6 +64,10 @@ static func masonry_text(snapshot: HubStockSnapshot) -> String:
 
 func _show_snapshot(snapshot: HubStockSnapshot) -> void:
 	_totals.text = StockBoard.totals_text(snapshot)
+	_planks.text = "Planks %d" % snapshot.planks.value
+	_planks.modulate = READOUT_COLOR if snapshot.planks.unlocked else LOCKED_COLOR
+	_tools.text = "Tools %d" % snapshot.tools.value
+	_tools.modulate = READOUT_COLOR if snapshot.tools.unlocked else LOCKED_COLOR
 	_masonry.text = StockBoard.masonry_text(snapshot)
 	_masonry.modulate = READOUT_COLOR if snapshot.slabs.unlocked else LOCKED_COLOR
 	_iron.text = "Iron %d" % snapshot.iron.value

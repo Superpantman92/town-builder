@@ -36,6 +36,8 @@ const DEFAULT_SAW_SECONDS: float = 4.0
 ## Planks an autopilot carrier lifts off the output rack per trip to the hall.
 const PLANKS_PER_CARRIER_TRIP: int = 2
 const DEFAULT_TAX_POT_CAP: int = 50
+const DEFAULT_TOOLS_ISSUE_COST: int = 2
+const ISSUED_WORKER_STRIKE_SPEED: float = 1.25
 const DEFAULT_TAX_RATE: float = 1.0 / 20.0
 ## Stonemasons have their own cap; they never count against `MAX_WORKERS`.
 const MAX_MASONS: int = 2
@@ -50,6 +52,7 @@ const DEFAULT_CUT_SECONDS: float = 4.0
 const SLABS_PER_CARRIER_TRIP: int = 2
 
 enum SpawnStatus { SUCCESS, NOT_ENOUGH_PLANKS, AT_CAP }
+enum ToolsIssueStatus { ISSUED, NOT_ENOUGH_TOOLS, ALREADY_ISSUED }
 enum AssignStatus { ASSIGNED, RELEASED, NO_FREE_WORKER, NO_YARD }
 
 class SpawnResult:
@@ -94,6 +97,12 @@ var slabs_unlocked: bool:
 var hub_iron: int:
 	get:
 		return _hub_stock.iron
+var hub_tools: int:
+	get:
+		return _hub_stock.tools
+var tools_issued: bool:
+	get:
+		return _tools_issued
 ## Opened when the finished refinery is adopted by Town.
 var refinery: RefinerySmelter
 
@@ -217,6 +226,8 @@ var _hub_stock: TownStock = TownStock.new()
 var _planks_unlocked: bool = false
 var _slabs_unlocked: bool = false
 var _iron_unlocked: bool = false
+var _tools_unlocked: bool = false
+var _tools_issued: bool = false
 var _last_hub_slabs: int = 0
 var _yard_planks: int = 0
 var _sawyer: WorkerAgent = null
@@ -274,6 +285,40 @@ func deposit_iron_at_hub(amount: int) -> int:
 		_iron_unlocked = true
 		_hub_stock.add_iron(added)
 	return added
+
+
+## Withdraw one processed item for a physical recipe.
+func try_withdraw_plank() -> bool:
+	return _hub_stock.try_take_planks(1) == 1
+
+
+func try_withdraw_ingot() -> bool:
+	return _hub_stock.try_take_iron(1) == 1
+
+
+func deposit_tools_at_hub(amount: int) -> int:
+	var added: int = maxi(amount, 0)
+	if added > 0:
+		_tools_unlocked = true
+		_hub_stock.tools += added
+		_emit_board_changed()
+	return added
+
+
+func try_issue_tools(cost: int = DEFAULT_TOOLS_ISSUE_COST) -> ToolsIssueStatus:
+	if _tools_issued:
+		return ToolsIssueStatus.ALREADY_ISSUED
+	cost = maxi(cost, 1)
+	if hub_tools < cost:
+		return ToolsIssueStatus.NOT_ENOUGH_TOOLS
+	_hub_stock.tools -= cost
+	_tools_issued = true
+	_emit_board_changed()
+	return ToolsIssueStatus.ISSUED
+
+
+func worker_strike_speed() -> float:
+	return ISSUED_WORKER_STRIKE_SPEED if _tools_issued else 1.0
 
 
 func open_refinery(position: Vector3, duration: float) -> RefinerySmelter:
@@ -601,6 +646,8 @@ func board_snapshot() -> HubStockSnapshot:
 	snapshot.slabs.unlocked = _slabs_unlocked
 	snapshot.iron.value = hub_iron
 	snapshot.iron.unlocked = _iron_unlocked
+	snapshot.tools.value = hub_tools
+	snapshot.tools.unlocked = _tools_unlocked
 	snapshot.has_masonhouse = has_masonhouse
 	snapshot.mason_input = masonhouse.input
 	snapshot.mason_input_capacity = masonhouse.input_capacity

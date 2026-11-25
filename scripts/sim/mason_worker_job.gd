@@ -123,7 +123,7 @@ func _advance_mining(sim: HubEconomy, worker: WorkerAgent, delta: float) -> void
 	if not _rock_is_workable(sim, worker):
 		_finish_work(worker)
 		return
-	worker.task_time += delta
+	worker.task_time += delta * sim.worker_strike_speed()
 	if worker.task_time < worker.mine_seconds:
 		return
 	worker.carried_stone = worker.target_rock.take_chunk()

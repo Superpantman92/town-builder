@@ -46,6 +46,8 @@ const ROCK_CLEARANCE: float = 1.5
 @export_range(0, 100, 1, "or_greater") var mason_plank_cost: int = HubEconomy.DEFAULT_SPAWN_MASON_PLANK_COST
 @export_range(0, 100, 1, "or_greater") var refinery_plank_cost: int = BuildingRecipe.REFINERY_PLANKS
 @export_range(0, 100, 1, "or_greater") var refinery_slab_cost: int = BuildingRecipe.REFINERY_SLABS
+@export_range(0, 100, 1, "or_greater") var artisan_plank_cost: int = BuildingRecipe.ARTISAN_PLANKS
+@export_range(0, 100, 1, "or_greater") var artisan_slab_cost: int = BuildingRecipe.ARTISAN_SLABS
 
 var sim: HubEconomy = HubEconomy.new()
 var catalog: BuildingCatalog = BuildingCatalog.new()
@@ -70,6 +72,9 @@ func _ready() -> void:
 	))
 	catalog.register(BuildingRecipe.refinery(
 		load(BuildingRecipe.REFINERY_SCENE_PATH) as PackedScene, refinery_plank_cost, refinery_slab_cost
+	))
+	catalog.register(BuildingRecipe.artisan(
+		load(BuildingRecipe.ARTISAN_SCENE_PATH) as PackedScene, artisan_plank_cost, artisan_slab_cost
 	))
 	if perimeter != null:
 		sim.set_yard(
@@ -277,6 +282,8 @@ func _adopt_building(building: Node3D, recipe_id: StringName) -> void:
 		_masonhouse.bind(sim, _try_spawn_mason)
 	elif building is Refinery and sim.refinery == null:
 		(building as Refinery).bind(sim)
+	elif building is ArtisanWorkshop:
+		(building as ArtisanWorkshop).open()
 	building_finished.emit(building)
 	_refresh_board()
 

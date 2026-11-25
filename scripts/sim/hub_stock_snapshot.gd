@@ -48,6 +48,7 @@ var mason_output_capacity: int = HubEconomy.DEFAULT_MASON_CAPACITY
 var mason_output_full: bool = false
 var cutter_assigned: bool = false
 var iron: ResourceSlot = ResourceSlot.new()
+var tools: ResourceSlot = ResourceSlot.new()
 var gold: ResourceSlot = ResourceSlot.new()
 var tax_pot: int
 

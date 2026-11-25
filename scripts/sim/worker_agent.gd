@@ -121,7 +121,7 @@ func is_sawing() -> bool:
 
 
 func advance(sim: TownSim, delta: float) -> void:
-	task_time += delta
+	task_time += delta * sim.worker_strike_speed() if task == Task.CHOP else delta
 	match task:
 		Task.IDLE:
 			_find_work(sim)

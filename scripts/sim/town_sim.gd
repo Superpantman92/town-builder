@@ -57,6 +57,11 @@ func advance(delta: float) -> void:
 		worker.advance(self, delta)
 
 
+## Multiplier on worker strike progress. The hub can improve it for its roster.
+func worker_strike_speed() -> float:
+	return 1.0
+
+
 func standing_tree_count() -> int:
 	var count: int = 0
 	for tree: TreeRecord in trees:

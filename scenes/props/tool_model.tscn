@@ -1,0 +1,32 @@
+[gd_scene load_steps=4 format=3]
+
+[sub_resource type="StandardMaterial3D" id="Handle"]
+albedo_color = Color(0.58, 0.31, 0.13, 1)
+roughness = 0.86
+
+[sub_resource type="StandardMaterial3D" id="Steel"]
+albedo_color = Color(0.52, 0.65, 0.71, 1)
+metallic = 0.35
+roughness = 0.48
+
+[sub_resource type="BoxMesh" id="Cube"]
+
+[node name="ToolModel" type="Node3D"]
+
+[node name="Handle" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.06, 0.08)
+scale = Vector3(0.075, 0.075, 0.46)
+mesh = SubResource("Cube")
+material_override = SubResource("Handle")
+
+[node name="HammerHead" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.075, -0.15)
+scale = Vector3(0.31, 0.15, 0.12)
+mesh = SubResource("Cube")
+material_override = SubResource("Steel")
+
+[node name="Face" type="MeshInstance3D" parent="."]
+position = Vector3(-0.145, 0.08, -0.15)
+scale = Vector3(0.07, 0.16, 0.15)
+mesh = SubResource("Cube")
+material_override = SubResource("Steel")
