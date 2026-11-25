@@ -5,6 +5,9 @@ extends StaticBody3D
 const CUT_LOG: PackedScene = preload("res://scenes/props/cut_log.tscn")
 const SAPLING_SCALE: float = 0.35
 const STUMP_HEIGHT: float = 0.4
+const STUMP_RADIUS: float = 0.72
+## Radius around the fitted trunk axis at shoulder height in the unscaled broadleaf.
+const BROADLEAF_CHEST_RADIUS: float = 0.20
 
 @export_range(1, 12) var wood_yield: int = TreeRecord.DEFAULT_WOOD_YIELD
 @export_range(0.1, 10.0, 0.1, "or_greater", "suffix:s")
@@ -25,6 +28,10 @@ var regrow_seconds: float = TreeRecord.DEFAULT_REGROW_SECONDS
 @onready var _trunk_shape: CylinderShape3D = trunk_collision.shape as CylinderShape3D
 @onready var _standing_height: float = _trunk_shape.height
 @onready var _standing_radius: float = _trunk_shape.radius
+@onready var _standing_offset: Vector3 = Vector3(
+	trunk_collision.position.x, 0.0, trunk_collision.position.z
+)
+@onready var _broadleaf: Node3D = $Standing/Broadleaf
 
 var record: TreeRecord
 
@@ -39,6 +46,10 @@ func bind(tree_record: TreeRecord) -> void:
 		record.harvest_changed.disconnect(_show_harvest)
 	record = tree_record
 	record.fall_seconds = fall_seconds
+	record.trunk_center_offset = global_basis * _standing_offset
+	record.trunk_visual_radius = BROADLEAF_CHEST_RADIUS * _broadleaf.scale.x * global_basis.x.length()
+	record.fallen_trunk_midpoint = fallen_trunk.position.x * global_basis.x.length()
+	record.fallen_trunk_radius = (fallen_trunk.mesh as CylinderMesh).bottom_radius * global_basis.x.length()
 	if use_authored_fall_direction:
 		var direction: Vector3 = global_basis.x
 		direction.y = 0.0
@@ -60,9 +71,13 @@ func _show_growth(stage: TreeRecord.GrowthStage) -> void:
 	stump.visible = stage == TreeRecord.GrowthStage.FALLING or stage == TreeRecord.GrowthStage.STUMP
 	standing.visible = not stump.visible
 	standing.scale = Vector3.ONE * size
-	_trunk_shape.radius = _standing_radius * size
+	_trunk_shape.radius = STUMP_RADIUS if stump.visible else _standing_radius * size
 	_trunk_shape.height = STUMP_HEIGHT if stump.visible else _standing_height * size
-	trunk_collision.position.y = _trunk_shape.height * 0.5
+	trunk_collision.position = Vector3.UP * (_trunk_shape.height * 0.5)
+	if not stump.visible:
+		trunk_collision.position += _standing_offset * size
+	record.collision_center = trunk_collision.global_position
+	record.collision_radius = _trunk_shape.radius * global_basis.x.length()
 
 
 func _show_harvest() -> void:

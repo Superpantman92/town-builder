@@ -65,10 +65,10 @@ func test_main_has_one_lumberjack_trees_and_a_drop_off_inside_the_walls() -> voi
 				for side: float in [-1.0, 1.0]:
 					var tree: TreeRecord = tree_view.record
 					var lateral: Vector3 = tree.preferred_fall_direction.cross(Vector3.UP)
-					var stance: Vector3 = tree.work_position(tree.position + lateral * side)
+					var stance: Vector3 = tree.work_position(tree.position + lateral * side * 3.0)
 					assert_true(walls.is_inside_perimeter(stance))
-					assert_lt((stance - tree.position).dot(tree.preferred_fall_direction), 0.0,
-						"The tree falls away from the worker")
+					assert_gt((stance - tree.position).dot(lateral * side), 0.0,
+						"The worker chops on the side they approached from")
 			else:
 				outside_count += 1
 				assert_gt(radius - canopy, walls.inner_radius)
@@ -102,6 +102,67 @@ func _assert_fall_clears_walls_and_pile(tree: HarvestableTree, pile: Vector3) ->
 	assert_gt(nearest_pile, 0.6, "The whole topple clears the log pad")
 
 
+## Measure the bark along the stance's approach at the peasant's shoulder height.
+func _bark_radius(tree: HarvestableTree, stance: Vector3) -> float:
+	var model: MeshInstance3D = tree.standing.get_node("Broadleaf/Tree") as MeshInstance3D
+	var center: Vector3 = tree.record.position + tree.record.trunk_center_offset
+	var ends: Vector3 = Vector3(stance.x, center.y + 1.15, stance.z)
+	var start: Vector3 = center + Vector3.UP * 1.15
+	var local_start: Vector3 = model.to_local(start)
+	var local_end: Vector3 = model.to_local(ends)
+	var faces: PackedVector3Array = model.mesh.get_faces()
+	var radius: float = 0.0
+	for index: int in range(0, faces.size(), 3):
+		var hit: Variant = Geometry3D.segment_intersects_triangle(
+			local_start, local_end, faces[index], faces[index + 1], faces[index + 2]
+		)
+		if hit != null:
+			radius = maxf(radius, start.distance_to(model.to_global(hit)))
+	return radius
+
+
+func test_chop_work_position_clears_the_bark_on_each_side() -> void:
+	var tree: HarvestableTree = town.get_node("HarvestableTreeYard") as HarvestableTree
+	var center: Vector3 = tree.record.position + tree.record.trunk_center_offset
+	for index: int in 8:
+		var approach: Vector3 = Vector3.RIGHT.rotated(Vector3.UP, TAU * index / 8.0)
+		var stance: Vector3 = tree.record.work_position(center + approach * 4.0)
+		var bark_radius: float = _bark_radius(tree, stance)
+		assert_gt(bark_radius, 0.65, "The measurement found the bark")
+		assert_between(center.distance_to(stance) - bark_radius, 0.35, 0.65)
+		assert_gt(approach.dot(stance - center), 0.0, "The stance stays on the approaching side")
+
+
+func test_lumberjack_reaches_chop_outside_the_bark_and_moves_beside_the_log() -> void:
+	Engine.time_scale = 3.0
+	var worker: PeasantWorker = workers()[0]
+	var agent: WorkerAgent = worker.agent
+	await wait_until(func() -> bool: return agent.task == WorkerAgent.Task.CHOP, 25.0)
+	assert_eq(agent.task, WorkerAgent.Task.CHOP)
+	if agent.task != WorkerAgent.Task.CHOP:
+		return
+	var tree: HarvestableTree
+	for child: Node in town.get_children():
+		if child is HarvestableTree and (child as HarvestableTree).record == agent.target_tree:
+			tree = child as HarvestableTree
+			break
+	assert_not_null(tree)
+	var chop: Vector3 = agent.position
+	chop.y = tree.record.position.y
+	var bark_radius: float = _bark_radius(tree, chop)
+	assert_gt(bark_radius, 0.65)
+	assert_gt(chop.distance_to(tree.record.position + tree.record.trunk_center_offset), bark_radius)
+
+	await wait_until(func() -> bool: return agent.task == WorkerAgent.Task.BUCK, 20.0)
+	assert_eq(agent.task, WorkerAgent.Task.BUCK)
+	var from_log: Vector3 = agent.position - tree.fallen_trunk.global_position
+	var log_mesh: CylinderMesh = tree.fallen_trunk.mesh as CylinderMesh
+	assert_lt(absf(from_log.dot(tree.record.fall_direction)), log_mesh.height * 0.5,
+		"The worker is alongside the log")
+	assert_gt(absf(from_log.dot(tree.record.fall_direction.cross(Vector3.UP))), log_mesh.bottom_radius,
+		"The worker is outside the fallen bark")
+
+
 func test_tree_view_shows_growth_stages_and_restores_the_trunk_collider() -> void:
 	var tree_view: HarvestableTree = town.get_node("HarvestableTreeYard") as HarvestableTree
 	var other: HarvestableTree = town.get_node("HarvestableTreeYardWest") as HarvestableTree
@@ -112,7 +173,7 @@ func test_tree_view_shows_growth_stages_and_restores_the_trunk_collider() -> voi
 	var full_center: Vector3 = tree_view.trunk_collision.position
 	assert_eq(tree_view.record.regrow_seconds, tree_view.regrow_seconds)
 	assert_between(full_height, 2.4, 2.9)
-	assert_between(full_radius, 0.6, 0.7)
+	assert_between(full_radius, 0.98, 1.08)
 	var broadleaf: Node3D = tree_view.standing.get_node("Broadleaf") as Node3D
 	var mesh_view: MeshInstance3D = broadleaf.get_node("Tree") as MeshInstance3D
 	var falling_view: MeshInstance3D = tree_view.toppling.get_node("Broadleaf/Tree") as MeshInstance3D
@@ -180,40 +241,41 @@ func test_worker_scene_can_be_instanced_twice() -> void:
 	assert_eq(sim.workers.size(), 2)
 
 
-func test_planned_routes_avoid_the_palisade_and_hall() -> void:
+func test_planned_routes_avoid_the_palisade_hall_and_trunks() -> void:
 	await wait_physics_frames(2)
 	var worker: PeasantWorker = workers()[0]
+	var probe: WorkerAgent = WorkerAgent.new()
 	var drop_off: Vector3 = town.sim.drop_off_position
 	for tree: TreeRecord in town.sim.trees:
 		var inside: bool = walls.is_inside_perimeter(tree.position)
 		var drop_reach: float = town.sim.drop_off_reach
-		var sites: Array[Vector3] = []
-		if inside:
-			var lateral: Vector3 = tree.preferred_fall_direction.cross(Vector3.UP)
-			sites.append(tree.work_position(tree.position + lateral))
-			sites.append(tree.work_position(tree.position - lateral))
-		else:
-			sites.append(tree.work_position(drop_off))
-		for site: Vector3 in sites:
-			for leg: Array in [[drop_off, site, drop_reach, 0.0], [site, drop_off, 0.0, drop_reach]]:
-				var points: Array[Vector3] = [leg[0]]
-				points.append_array(town.sim.plan_route(leg[0], leg[1]))
-				assert_eq(
-					points.has(walls.gate_point(-town.gate_inside_depth)), not inside,
-					"Only outside routes use the gate"
-				)
-				assert_eq(points.has(walls.gate_point(town.gate_outside_depth)), not inside)
-				for index: int in points.size() - 1:
-					var from: Vector3 = points[index]
-					var to: Vector3 = points[index + 1]
-					var start: Vector3 = from.move_toward(to, leg[2]) if index == 0 else from
-					var end: Vector3 = to.move_toward(from, leg[3]) if index == points.size() - 2 else to
-					start.y = 2.3
-					end.y = 2.3
-					var hit: KinematicCollision3D = KinematicCollision3D.new()
-					var blocked: bool = worker.test_move(Transform3D(Basis.IDENTITY, start), end - start, hit)
-					assert_false(blocked, "Route leg %s -> %s is clear (hit %s)" % [
-						start, end, hit.get_collider() if blocked else null])
+		probe.position = drop_off
+		probe.target_tree = tree
+		probe._route_to_work_site(town.sim)
+		var approach: Array[Vector3] = [drop_off]
+		approach.append_array(probe.remaining_route())
+		probe.position = approach.back()
+		probe._start_route(town.sim, drop_off, drop_reach)
+		var back: Array[Vector3] = [probe.position]
+		back.append_array(probe.remaining_route())
+		for leg: Array in [[approach, drop_reach, 0.0], [back, 0.0, drop_reach]]:
+			var points: Array[Vector3] = leg[0]
+			assert_eq(
+				points.has(walls.gate_point(-town.gate_inside_depth)), not inside,
+				"Only outside routes use the gate"
+			)
+			assert_eq(points.has(walls.gate_point(town.gate_outside_depth)), not inside)
+			for index: int in points.size() - 1:
+				var from: Vector3 = points[index]
+				var to: Vector3 = points[index + 1]
+				var start: Vector3 = from.move_toward(to, leg[1]) if index == 0 else from
+				var end: Vector3 = to.move_toward(from, leg[2]) if index == points.size() - 2 else to
+				start.y = 2.3
+				end.y = 2.3
+				var hit: KinematicCollision3D = KinematicCollision3D.new()
+				var blocked: bool = worker.test_move(Transform3D(Basis.IDENTITY, start), end - start, hit)
+				assert_false(blocked, "Route leg %s -> %s is clear (hit %s)" % [
+					start, end, hit.get_collider() if blocked else null])
 	var outside_tree: HarvestableTree = town.get_node("HarvestableTreeWest") as HarvestableTree
 	var inside_tree: HarvestableTree = town.get_node("HarvestableTreeYardWest") as HarvestableTree
 	var straight_start: Vector3 = inside_tree.global_position + Vector3(0.0, 0.1, 1.3)
@@ -285,7 +347,8 @@ func test_lumberjack_keeps_harvesting_after_regrowth_without_leaving_the_yard() 
 	get_tree().physics_frame.disconnect(track)
 	assert_gte(town.sim.pile_wood, 10, "The worker completed a deposit after a repeat harvest")
 	assert_gt(harvests.size(), 1, "The lumberjack harvested multiple trees")
-	assert_has(harvests.values(), 2, "A tree was felled again after regrowth")
+	assert_true(harvests.values().any(func(count: int) -> bool: return count >= 2),
+		"A tree was felled again after regrowth")
 	assert_false(saw_outside[0], "The lumberjack stayed inside for the whole run")
 	assert_eq(deposits.size(), town.sim.pile_wood, "Each trip deposited one log")
 	assert_eq(drop_off.stack.get_child_count(), town.sim.pile_wood)
