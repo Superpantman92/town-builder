@@ -1,11 +1,13 @@
 class_name DepositChute
 extends StaticBody3D
-## The hall's deposit chute. Only sawn planks become spendable here: raw logs
-## must be processed at the lumber yard, and raw stone is not accepted.
+## The hall's deposit chute. Only processed goods become spendable here: sawn
+## planks and cut slabs. Raw logs must go to the lumber yard and raw stone to
+## the masonhouse (#49).
 
 const PLANK_PROMPT: String = "[Click / E] Deposit plank"
+const SLAB_PROMPT: String = "[Click / E] Deposit slab"
 const LOG_PROMPT: String = "Logs must be sawn into planks at the lumber yard"
-const STONE_PROMPT: String = "The chute takes planks only, not raw stone"
+const STONE_PROMPT: String = "Raw stone must be cut into slabs at the masonhouse"
 
 @onready var _thunk: AudioStreamPlayer3D = $Thunk
 @onready var _dust: CPUParticles3D = $DepositDust
@@ -28,12 +30,12 @@ func can_interact(actor: Node) -> bool:
 
 
 func accepts(actor: Node) -> bool:
-	return actor is Player and (actor as Player).carried_planks > 0
+	return actor is Player and ((actor as Player).carried_planks > 0 or (actor as Player).carried_slabs > 0)
 
 
 func prompt_text(actor: Node) -> String:
 	if accepts(actor):
-		return PLANK_PROMPT
+		return SLAB_PROMPT if (actor as Player).carried_slabs > 0 else PLANK_PROMPT
 	if actor is Player and (actor as Player).carried_stone > 0:
 		return STONE_PROMPT
 	return LOG_PROMPT
@@ -43,7 +45,12 @@ func interact(actor: Node) -> void:
 	if not can_interact(actor) or not accepts(actor):
 		return
 	var player: Player = actor as Player
-	if _economy.deposit_planks_at_hub(player.drop_plank()) > 0:
+	var delivered: int = 0
+	if player.carried_slabs > 0:
+		delivered = _economy.deposit_slabs_at_hub(player.drop_slab())
+	else:
+		delivered = _economy.deposit_planks_at_hub(player.drop_plank())
+	if delivered > 0:
 		_thunk.play()
 		_dust.restart()
 		_dust.emitting = true

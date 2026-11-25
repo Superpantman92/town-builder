@@ -7,6 +7,12 @@ extends TownSim
 ## pile (`pile_wood`). An assigned sawyer turns logs into planks on the yard's
 ## output rack (`yard_planks`). Only planks that reach the hub (`hub_planks`,
 ## through the chute or an autopilot carrier) are spendable.
+##
+## #49: stonemasons are a second trade with their own roster (`masons`, cap
+## `MAX_MASONS`) that never uses a lumber slot. They mine inside rocks into the
+## masonhouse's input pile; an assigned cutter turns stone into slabs on its
+## output rack (`masonhouse`, a `ProcessingStation`). Raw stone is never
+## spendable; only slabs delivered to the hub are.
 
 signal pile_wood_changed(total: int)
 signal hub_planks_changed(total: int)
@@ -16,6 +22,10 @@ signal hub_stone_changed(total: int)
 signal autopilot_changed(enabled: bool)
 signal board_changed(snapshot: HubStockSnapshot)
 signal materials_changed()
+signal masons_changed(count: int)
+signal cutter_changed(worker: WorkerAgent)
+signal mason_output_changed(total: int)
+signal hub_slabs_changed(total: int)
 
 const SPAWN_WORKER_PLANK_COST: int = 10
 const DEFAULT_PILE_CAPACITY: int = 40
@@ -27,6 +37,17 @@ const DEFAULT_SAW_SECONDS: float = 4.0
 const PLANKS_PER_CARRIER_TRIP: int = 2
 const DEFAULT_TAX_POT_CAP: int = 50
 const DEFAULT_TAX_RATE: float = 1.0 / 20.0
+## Stonemasons have their own cap; they never count against `MAX_WORKERS`.
+const MAX_MASONS: int = 2
+const DEFAULT_SPAWN_MASON_PLANK_COST: int = 10
+## Mason agent ids start here so they never collide with lumber worker ids.
+const MASON_ID_BASE: int = 100
+const DEFAULT_MASON_CAPACITY: int = 30
+const DEFAULT_STONE_PER_BATCH: int = 1
+const DEFAULT_SLABS_PER_BATCH: int = 1
+const DEFAULT_CUT_SECONDS: float = 4.0
+## Slabs an autopilot mason lifts off the output rack per trip to the hall.
+const SLABS_PER_CARRIER_TRIP: int = 2
 
 enum SpawnStatus { SUCCESS, NOT_ENOUGH_PLANKS, AT_CAP }
 enum AssignStatus { ASSIGNED, RELEASED, NO_FREE_WORKER, NO_YARD }
@@ -66,6 +87,46 @@ var planks_unlocked: bool:
 var hub_slabs: int:
 	get:
 		return _hub_stock.slabs
+## True after the first slab reaches the hub. Stays true when spent back to 0.
+var slabs_unlocked: bool:
+	get:
+		return _slabs_unlocked
+
+## Stonemasons (#49). Separate from the lumber `workers` roster.
+var masons: Array[WorkerAgent] = []
+## Mineable rocks masons may claim (only the inside ones are ever used).
+var rocks: Array[RockRecord] = []
+## Planks paid from spendable hub stock per hired mason. Town sets its export here.
+var spawn_mason_plank_cost: int = DEFAULT_SPAWN_MASON_PLANK_COST
+## The masonhouse's stone input, cutting bench, and slab output.
+var masonhouse: ProcessingStation = ProcessingStation.new()
+## False until a masonhouse is finished; masons then have nowhere to take stone.
+var has_masonhouse: bool = false:
+	set(value):
+		if value != has_masonhouse:
+			has_masonhouse = value
+			_emit_board_changed()
+var mason_input_position: Vector3 = Vector3.ZERO
+var mason_cut_position: Vector3 = Vector3.ZERO
+var mason_output_position: Vector3 = Vector3.ZERO
+## How close a mason must stand to the masonhouse's input or output to use it.
+var mason_reach: float = 0.9
+var mason_input: int:
+	get:
+		return masonhouse.input
+var mason_output: int:
+	get:
+		return masonhouse.output
+var mason_input_full: bool:
+	get:
+		return masonhouse.input_full
+var mason_output_full: bool:
+	get:
+		return masonhouse.output_full
+## The mason assigned to the cutting bench, or null.
+var cutter: WorkerAgent:
+	get:
+		return masonhouse.operator
 ## False until the town has a lumber yard: workers then leave logs at the tree.
 ## A bare HubEconomy (as in sim tests) keeps its drop-off; Town clears this
 ## when no lumberhouse has been built yet.
@@ -149,6 +210,8 @@ var tax_pot: int:
 
 var _hub_stock: TownStock = TownStock.new()
 var _planks_unlocked: bool = false
+var _slabs_unlocked: bool = false
+var _last_hub_slabs: int = 0
 var _yard_planks: int = 0
 var _sawyer: WorkerAgent = null
 var _output_position: Vector3 = Vector3.ZERO
@@ -166,6 +229,14 @@ func _init() -> void:
 	_hub_stock.stone_changed.connect(_on_hub_stone_changed)
 	_pile_stock.wood_changed.connect(_on_pile_wood_changed)
 	_hub_stock.materials_changed.connect(_on_hub_materials_changed)
+	masonhouse.input_capacity = DEFAULT_MASON_CAPACITY
+	masonhouse.output_capacity = DEFAULT_MASON_CAPACITY
+	masonhouse.inputs_per_batch = DEFAULT_STONE_PER_BATCH
+	masonhouse.outputs_per_batch = DEFAULT_SLABS_PER_BATCH
+	masonhouse.batch_seconds = DEFAULT_CUT_SECONDS
+	masonhouse.changed.connect(_emit_board_changed)
+	masonhouse.output_changed.connect(mason_output_changed.emit)
+	masonhouse.operator_changed.connect(cutter_changed.emit)
 
 
 ## The only way planks become spendable: delivered to the hub by the chute or
@@ -178,11 +249,14 @@ func deposit_planks_at_hub(amount: int) -> int:
 	return added
 
 
-## Increases spendable stone only. The live chute does not call this: raw
-## stone is not a spendable path (the masonhouse will process it).
-func deposit_stone_at_hub(amount: int) -> int:
+## The only way slabs become spendable: delivered to the hub by the chute or
+## an autopilot mason. The first delivery unlocks the board's slabs slot.
+## (#49 removed `deposit_stone_at_hub`: raw stone is never spendable.)
+func deposit_slabs_at_hub(amount: int) -> int:
 	var added: int = maxi(amount, 0)
-	_hub_stock.add_stone(added)
+	if added > 0:
+		_slabs_unlocked = true
+		_hub_stock.add_slabs(added)
 	return added
 
 
@@ -191,8 +265,118 @@ func add_planks(amount: int) -> int:
 	return deposit_planks_at_hub(amount)
 
 
+## Alias of `deposit_slabs_at_hub` for construction code and tests.
 func add_slabs(amount: int) -> void:
-	_hub_stock.add_slabs(amount)
+	deposit_slabs_at_hub(amount)
+
+
+func add_rock(
+	position: Vector3, chunk_yield: int = RockRecord.DEFAULT_CHUNK_YIELD,
+	respawn_seconds: float = RockRecord.DEFAULT_RESPAWN_SECONDS
+) -> RockRecord:
+	var rock: RockRecord = RockRecord.new(position, chunk_yield, respawn_seconds)
+	rocks.append(rock)
+	return rock
+
+
+## Registers a rock record owned by a `MineableRock` scene.
+func add_rock_record(rock: RockRecord) -> void:
+	if rock != null and not rocks.has(rock):
+		rocks.append(rock)
+
+
+## Raw stone from the player or a mason goes on the masonhouse input pile only.
+func add_mason_input(amount: int) -> int:
+	return masonhouse.add_input(amount)
+
+
+func add_mason_output(amount: int) -> int:
+	return masonhouse.add_output(amount)
+
+
+func try_take_mason_output(amount: int) -> int:
+	return masonhouse.try_take_output(amount)
+
+
+func can_cut() -> bool:
+	return has_masonhouse and masonhouse.can_process()
+
+
+## Called by the cutter's job while they stand at the bench.
+func work_cutter(delta: float) -> bool:
+	return has_masonhouse and masonhouse.work(delta)
+
+
+## Hires a stonemason for `spawn_mason_plank_cost` spendable planks. Masons
+## have their own cap and never take a lumber slot.
+func try_spawn_mason(position: Vector3) -> SpawnResult:
+	if masons.size() >= MAX_MASONS:
+		return SpawnResult.new(SpawnStatus.AT_CAP)
+	if hub_planks < spawn_mason_plank_cost:
+		return SpawnResult.new(SpawnStatus.NOT_ENOUGH_PLANKS)
+	var mason: WorkerAgent = WorkerAgent.new(MASON_ID_BASE + masons.size(), position)
+	mason.trade = WorkerAgent.Trade.MASON
+	masons.append(mason)
+	_jobs[mason] = MasonWorkerJob.new()
+	masons_changed.emit(masons.size())
+	# Spending emits the board update once both the roster and stock are ready.
+	_hub_stock.try_take_planks(spawn_mason_plank_cost)
+	return SpawnResult.new(SpawnStatus.SUCCESS, mason)
+
+
+## Masons only ever claim inside rocks, and stop starting new ones while the
+## masonhouse input is full.
+func claim_nearest_rock(worker: WorkerAgent) -> RockRecord:
+	var job: MasonWorkerJob = worker_job(worker) as MasonWorkerJob
+	if job == null or mason_input_full:
+		return null
+	return job.claim_nearest_rock(self, worker)
+
+
+## The mason the assign control would take: an idle empty-handed one first.
+func free_cutter_candidate() -> WorkerAgent:
+	var candidate: WorkerAgent = null
+	for mason: WorkerAgent in masons:
+		if mason == cutter:
+			continue
+		if mason.task == WorkerAgent.Task.IDLE and not mason.is_carrying():
+			return mason
+		if candidate == null:
+			candidate = mason
+	return candidate
+
+
+## Stations a mason at the cutting bench. One mid-mine or mid-carry finishes first.
+func try_assign_cutter() -> AssignStatus:
+	if not has_masonhouse:
+		return AssignStatus.NO_YARD
+	if cutter != null:
+		return AssignStatus.ASSIGNED
+	var mason: WorkerAgent = free_cutter_candidate()
+	if mason == null:
+		return AssignStatus.NO_FREE_WORKER
+	masonhouse.operator = mason
+	return AssignStatus.ASSIGNED
+
+
+## Sends the cutter back to mining and carrying.
+func release_cutter() -> bool:
+	var mason: WorkerAgent = cutter
+	if mason == null:
+		return false
+	masonhouse.operator = null
+	mason.saw_active = false
+	if mason.task == WorkerAgent.Task.WALK_TO_STATION or mason.task == WorkerAgent.Task.SAW:
+		mason._set_task(WorkerAgent.Task.IDLE)
+	return true
+
+
+## The masonhouse's single assign / release control.
+func toggle_cutter() -> AssignStatus:
+	if cutter != null:
+		release_cutter()
+		return AssignStatus.RELEASED
+	return try_assign_cutter()
 
 
 ## Log-paid recipes are paid by delivering logs to the site, so placing one is free.
@@ -369,6 +553,18 @@ func board_snapshot() -> HubStockSnapshot:
 	snapshot.output_full = output_full
 	snapshot.has_yard = has_drop_off
 	snapshot.sawyer_assigned = _sawyer != null
+	snapshot.mason_count = masons.size()
+	snapshot.mason_cap = MAX_MASONS
+	snapshot.slabs.value = hub_slabs
+	snapshot.slabs.unlocked = _slabs_unlocked
+	snapshot.has_masonhouse = has_masonhouse
+	snapshot.mason_input = masonhouse.input
+	snapshot.mason_input_capacity = masonhouse.input_capacity
+	snapshot.mason_input_full = masonhouse.input_full
+	snapshot.mason_output = masonhouse.output
+	snapshot.mason_output_capacity = masonhouse.output_capacity
+	snapshot.mason_output_full = masonhouse.output_full
+	snapshot.cutter_assigned = cutter != null
 	return snapshot
 
 
@@ -457,6 +653,10 @@ func advance(delta: float) -> void:
 			worker.advance(self, delta)
 		else:
 			job.advance(self, worker, delta)
+	for rock: RockRecord in rocks:
+		rock.advance(delta)
+	for mason: WorkerAgent in masons:
+		_jobs[mason].advance(self, mason, delta)
 	_accrue_taxes(delta)
 
 
@@ -465,8 +665,9 @@ func _accrue_taxes(delta: float) -> void:
 	if space <= 0 or delta <= 0.0:
 		return
 	# Every worker on this hub's roster contributes, including any unassigned
-	# add_worker() callers. A plain TownSim has no tax system.
-	var earned: float = minf(_tax_remainder + delta * workers.size() * tax_rate, float(space))
+	# add_worker() callers, and stonemasons. A plain TownSim has no tax system.
+	var taxed_workers: int = workers.size() + masons.size()
+	var earned: float = minf(_tax_remainder + delta * taxed_workers * tax_rate, float(space))
 	# Allow for accumulated rounding at an exact coin boundary.
 	var coins: int = floori(earned + 1e-9)
 	_tax_remainder = maxf(0.0, earned - coins)
@@ -478,6 +679,9 @@ func _accrue_taxes(delta: float) -> void:
 func _on_hub_materials_changed() -> void:
 	materials_changed.emit()
 	hub_planks_changed.emit(hub_planks)
+	if hub_slabs != _last_hub_slabs:
+		_last_hub_slabs = hub_slabs
+		hub_slabs_changed.emit(hub_slabs)
 	_emit_board_changed()
 
 

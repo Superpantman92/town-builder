@@ -7,6 +7,7 @@ const LOCKED_COLOR: Color = Color(0.68, 0.71, 0.69)
 const GOLD_COLOR: Color = Color(1.0, 0.77, 0.32)
 
 @onready var _totals: Label3D = $Totals
+@onready var _masonry: Label3D = $Masonry
 @onready var _iron: Label3D = $Iron
 @onready var _gold: Label3D = $Gold
 @onready var _autopilot: Label3D = $Autopilot
@@ -50,8 +51,18 @@ static func totals_text(snapshot: HubStockSnapshot) -> String:
 	]
 
 
+## #49: spendable slabs, stonemasons (own cap), and the masonhouse's racks.
+static func masonry_text(snapshot: HubStockSnapshot) -> String:
+	return "Slabs %d    Masons %s    Mason stone %d/%d    Slab rack %d/%d" % [
+		snapshot.slabs.value, snapshot.mason_display, snapshot.mason_input,
+		snapshot.mason_input_capacity, snapshot.mason_output, snapshot.mason_output_capacity,
+	]
+
+
 func _show_snapshot(snapshot: HubStockSnapshot) -> void:
 	_totals.text = StockBoard.totals_text(snapshot)
+	_masonry.text = StockBoard.masonry_text(snapshot)
+	_masonry.modulate = READOUT_COLOR if snapshot.slabs.unlocked else LOCKED_COLOR
 	_iron.text = "Iron %d" % snapshot.iron.value
 	_gold.text = "Gold %d" % snapshot.gold.value
 	_gold.modulate = GOLD_COLOR if snapshot.gold.unlocked else LOCKED_COLOR

@@ -284,7 +284,7 @@ func test_later_recipes_spend_planks_and_slabs_never_raw_wood_or_stone() -> void
 	refinery.node_name = "TestRefinery"
 	town.catalog.register(refinery)
 	town.sim.add_pile_wood(40)
-	town.sim.deposit_stone_at_hub(100)
+	town.sim.add_mason_input(20)
 	var spot: Vector3 = Vector3(-9.0, 2.2, 6.0)
 	assert_eq(town.placement_problem(refinery, spot, 0.0), "")
 	assert_eq(town.build_status(refinery), Town.BuildStatus.CANNOT_AFFORD)
@@ -303,7 +303,7 @@ func test_later_recipes_spend_planks_and_slabs_never_raw_wood_or_stone() -> void
 	assert_eq(town.sim.hub_planks, 0)
 	assert_eq(town.sim.hub_slabs, 0)
 	assert_eq(town.sim.pile_wood, 40, "Never raw logs")
-	assert_eq(town.sim.hub_stone, 100, "Never raw stone")
+	assert_eq(town.sim.mason_input, 20, "Never raw stone")
 	var site: ConstructionSite = town.sites[0]
 	assert_eq(site.record.stage, ConstructionSiteRecord.Stage.FOUNDATION, "Paid up front; ready to build")
 	assert_null(site.get_node_or_null("Hopper"), "No log hopper on a material site")

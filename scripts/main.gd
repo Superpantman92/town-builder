@@ -29,7 +29,11 @@ func _ready() -> void:
 
 
 func _spawn_mineable_rocks() -> void:
+	var town: Town = get_node_or_null("Town") as Town
 	for rock_position: Vector3 in MINEABLE_ROCK_POSITIONS:
-		var rock: Node3D = MINEABLE_ROCK.instantiate() as Node3D
+		var rock: MineableRock = MINEABLE_ROCK.instantiate() as MineableRock
 		rock.position = rock_position
 		add_child(rock)
+		# #49: stonemasons mine the same rocks (inside ones only) in the sim.
+		if town != null:
+			town.bind_rock(rock)

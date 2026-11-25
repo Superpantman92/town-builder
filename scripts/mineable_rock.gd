@@ -6,8 +6,11 @@ extends StaticBody3D
 ## land through `Player.play_mining_strike()`, which also starts the shared
 ## click-swing cooldown, so a click and a held `E` cannot out-pace each other.
 ## After `chunk_yield` chunks the rock depletes and respawns following
-## `respawn_seconds`, the same idea as `HarvestableTree` regrowth. Workers
-## never mine; only the player interacts with this scene.
+## `respawn_seconds`, the same idea as `HarvestableTree` regrowth.
+##
+## Chunk count, depletion, and respawn live in a `RockRecord` (#49) so
+## stonemasons can mine the same rock in the sim. Once `Town.bind_rock()` hands
+## the record to the hub economy, the sim ticks the respawn timer instead.
 
 const STONE_CHUNK: PackedScene = preload("res://scenes/props/stone_chunk.tscn")
 const DEPLETED_SCALE: float = 0.4
@@ -22,16 +25,24 @@ const DEPLETED_SCALE: float = 0.4
 @onready var dust: CPUParticles3D = $Dust
 
 var strikes_done: int = 0
-var chunks_remaining: int
-var is_depleted: bool = false
+var record: RockRecord
+var chunks_remaining: int:
+	get:
+		return record.chunks_remaining
+var is_depleted: bool:
+	get:
+		return record.is_depleted
+## True once a hub economy advances `record`; this node then only shows it.
+var sim_driven: bool = false
 
 var _cooldown_remaining: float = 0.0
-var _respawn_elapsed: float = 0.0
 
 
 func _ready() -> void:
 	add_to_group(Interactable.GROUP)
-	chunks_remaining = chunk_yield
+	record = RockRecord.new(global_position, chunk_yield, respawn_seconds)
+	record.chunk_taken.connect(_on_chunk_taken)
+	record.depleted_changed.connect(_on_depleted_changed)
 
 
 func _physics_process(delta: float) -> void:
@@ -43,10 +54,8 @@ func _physics_process(delta: float) -> void:
 ## clock without waiting on real frames.
 func advance(delta: float) -> void:
 	_cooldown_remaining = maxf(0.0, _cooldown_remaining - delta)
-	if is_depleted:
-		_respawn_elapsed += delta
-		if _respawn_elapsed >= respawn_seconds:
-			_respawn()
+	if not sim_driven:
+		record.advance(delta)
 
 
 func can_interact(_actor: Node) -> bool:
@@ -74,9 +83,7 @@ func _strike(actor: Node) -> void:
 	_cooldown_remaining = strike_cooldown
 	if actor.has_method("play_mining_strike"):
 		actor.call("play_mining_strike")
-	clink.play()
-	dust.restart()
-	dust.emitting = true
+	_play_strike_effects()
 	strikes_done += 1
 	if strikes_done >= strikes_to_crack:
 		strikes_done = 0
@@ -84,23 +91,30 @@ func _strike(actor: Node) -> void:
 
 
 func _pop_chunk() -> void:
-	chunks_remaining -= 1
+	if record.take_chunk() <= 0:
+		return
 	var chunk: Node3D = STONE_CHUNK.instantiate() as Node3D
 	get_parent().add_child(chunk)
 	var offset: Vector3 = Vector3(randf_range(-0.35, 0.35), 0.0, randf_range(-0.35, 0.35))
 	chunk.global_position = global_position + Vector3.UP * 0.5 + offset
-	if chunks_remaining <= 0:
-		_deplete()
 
 
-func _deplete() -> void:
-	is_depleted = true
-	_respawn_elapsed = 0.0
-	rock_mesh.scale = Vector3.ONE * DEPLETED_SCALE
+func _play_strike_effects() -> void:
+	clink.play()
+	dust.restart()
+	dust.emitting = true
 
 
-func _respawn() -> void:
-	is_depleted = false
-	chunks_remaining = chunk_yield
+## Any chunk breaking off (the player's or a mason's) cracks the rock a little.
+func _on_chunk_taken(remaining: int) -> void:
+	if not is_inside_tree():
+		return
+	_play_strike_effects()
+	if remaining > 0:
+		var cracked: float = lerpf(DEPLETED_SCALE, 1.0, 0.55 + 0.45 * float(remaining) / chunk_yield)
+		rock_mesh.scale = Vector3.ONE * cracked
+
+
+func _on_depleted_changed(depleted: bool) -> void:
 	strikes_done = 0
-	rock_mesh.scale = Vector3.ONE
+	rock_mesh.scale = Vector3.ONE * (DEPLETED_SCALE if depleted else 1.0)

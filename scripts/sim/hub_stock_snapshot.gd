@@ -30,6 +30,23 @@ var worker_display: String:
 	get:
 		return "%d/%d" % [worker_count, worker_cap]
 var autopilot: bool
+## Stonemasons (#49): their own roster and cap, never lumber slots.
+var mason_count: int = 0
+var mason_cap: int = HubEconomy.MAX_MASONS
+var mason_display: String:
+	get:
+		return "%d/%d" % [mason_count, mason_cap]
+## Spendable slabs at the hub. `slabs.unlocked` turns on with the first deposit.
+var slabs: ResourceSlot = ResourceSlot.new()
+var has_masonhouse: bool = false
+## The masonhouse's raw-stone input pile and slab output rack (neither spendable).
+var mason_input: int = 0
+var mason_input_capacity: int = HubEconomy.DEFAULT_MASON_CAPACITY
+var mason_input_full: bool = false
+var mason_output: int = 0
+var mason_output_capacity: int = HubEconomy.DEFAULT_MASON_CAPACITY
+var mason_output_full: bool = false
+var cutter_assigned: bool = false
 var iron: ResourceSlot = ResourceSlot.new()
 var gold: ResourceSlot = ResourceSlot.new()
 var tax_pot: int

@@ -9,6 +9,10 @@ extends Resource
 
 const LUMBER_YARD: StringName = &"lumber_yard"
 const LUMBERHOUSE_SCENE_PATH: String = "res://scenes/props/lumberhouse.tscn"
+const MASONHOUSE: StringName = &"masonhouse"
+const MASONHOUSE_SCENE_PATH: String = "res://scenes/props/masonhouse.tscn"
+## Gatehouse, stone pile, cutting bench, and slab rack side by side.
+const MASONHOUSE_FOOTPRINT: Vector2 = Vector2(6.0, 2.8)
 
 ## Suggested defaults for the later buildings. Their own issues register them
 ## (with a finished scene) on the town's `BuildingCatalog` and may adjust these.
@@ -94,9 +98,10 @@ static func material_recipe(
 	return recipe
 
 
-## The masonhouse makes slabs, so it must not cost any.
-static func masonhouse(finished_scene: PackedScene = null) -> BuildingRecipe:
-	return material_recipe(&"masonhouse", "Masonhouse", MASONHOUSE_PLANKS, 0, finished_scene)
+## The masonhouse makes slabs, so it must not cost any. Town registers it
+## with `MASONHOUSE_SCENE_PATH` (#49).
+static func masonhouse(finished_scene: PackedScene = null, planks: int = MASONHOUSE_PLANKS) -> BuildingRecipe:
+	return material_recipe(MASONHOUSE, "Masonhouse", planks, 0, finished_scene, MASONHOUSE_FOOTPRINT)
 
 
 static func refinery(finished_scene: PackedScene = null) -> BuildingRecipe:
