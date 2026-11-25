@@ -74,9 +74,10 @@ func _spawn_raid(_day: int, size: int, spawn_index: int) -> void:
 	inward.y = 0.0
 	var flank: Vector3 = inward.normalized().cross(Vector3.UP)
 	var gate: Vector3 = _town.perimeter.gate_point(GATE_STOP_DISTANCE)
+	var reserved: Array[Vector3] = []
 	for slot: int in size:
 		var offset: float = (slot - (size - 1) * 0.5) * FORMATION_SPACING
-		var origin: Vector3 = marker + flank * offset
+		var origin: Vector3 = _routes.reserve_spawn(marker + flank * offset, reserved)
 		var bandit: Bandit = _town.spawn_bandit(origin)
 		_raiders[bandit] = origin
 		bandit.combatant.select_target = select_target

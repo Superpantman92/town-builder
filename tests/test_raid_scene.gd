@@ -108,27 +108,40 @@ func test_raiders_choose_an_outside_worker_then_a_road_caravan_then_an_outside_c
 
 
 func test_all_edge_approaches_stop_outside_the_gate_and_retreat() -> void:
+	for size: int in [3, RaidDirector.DEFAULT_SIZE_CAP]:
+		_assert_gate_retreat(size)
+
+
+func _assert_gate_retreat(size: int) -> void:
+	var day: int = RaidDirector.FIRST_RAID_DAY + size - 2
 	for spawn_index: int in raids.spawn_points.size():
-		raids.director.raid_started.emit(3, 2, spawn_index)
+		raids.director.raid_started.emit(day, size, spawn_index)
 		var wave: Array[Bandit] = _bandits()
+		assert_eq(wave.size(), size)
+		var origins: Array[Vector3] = []
+		for bandit: Bandit in wave:
+			assert_lt(bandit.global_position.distance_to(raids.spawn_points[spawn_index]), 4.0)
+			assert_false(origins.has(bandit.global_position), "Each bandit has its own spawn position")
+			origins.append(bandit.global_position)
 		for tick: int in 600:
 			town.advance_combat(0.1)
 			raids.advance(0.1, clock)
-			if raids.repelled:
-				break
 			for bandit: Bandit in wave:
 				if town.perimeter.is_inside_perimeter(bandit.combatant.position):
 					fail_test("A raider entered the palisade from edge point %d" % spawn_index)
 					return
+			if raids.repelled:
+				break
 		assert_true(raids.repelled)
-		for bandit: Bandit in wave:
+		for index: int in wave.size():
+			var bandit: Bandit = wave[index]
 			assert_eq(bandit.combatant.position, bandit.combatant.idle_destination)
 			assert_false(town.perimeter.is_inside_perimeter(bandit.combatant.position))
 			assert_true(bandit.is_retreating)
 			bandit._physics_process(60.0)
-			assert_lt(bandit.global_position.distance_to(raids.spawn_points[spawn_index]), 1.0)
+			assert_eq(bandit.global_position, origins[index])
 			assert_true(bandit.is_queued_for_deletion())
-			town.remove_child(bandit)
+			bandit.free()
 
 
 func test_combat_hits_a_worker_who_recovers_after_twenty_seconds_and_resumes_work() -> void:

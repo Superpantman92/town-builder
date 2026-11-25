@@ -33,6 +33,18 @@ func _init(centre: Vector3, island_radius: float, yard_radius: float,
 			_grid.fill_solid_region(cells)
 
 
+## Formation slots can fall on forest obstacles. Move those slots onto open ground.
+func reserve_spawn(preferred: Vector3, reserved: Array[Vector3]) -> Vector3:
+	var cell: Vector2i = _cell_at(preferred)
+	var origin: Vector3 = preferred
+	if not _is_open(cell) or not _has_spawn_space(preferred, reserved):
+		cell = _nearest_open(cell, preferred, reserved)
+		var point: Vector2 = Vector2(cell) + _centre
+		origin = Vector3(point.x, preferred.y, point.y)
+	reserved.append(origin)
+	return origin
+
+
 func plan(from: Vector3, destination: Vector3) -> Array[Vector3]:
 	var start: Vector2i = _cell_at(from)
 	var goal: Vector2i = _cell_at(destination)
@@ -65,7 +77,7 @@ func _is_open(cell: Vector2i) -> bool:
 	return _grid.is_in_boundsv(cell) and not _grid.is_point_solid(cell)
 
 
-func _nearest_open(cell: Vector2i, target: Vector3) -> Vector2i:
+func _nearest_open(cell: Vector2i, target: Vector3, reserved: Array[Vector3] = []) -> Vector2i:
 	var nearest: Vector2i = cell
 	var target_xz: Vector2 = Vector2(target.x, target.z) - _centre
 	var best_distance: float = INF
@@ -73,7 +85,17 @@ func _nearest_open(cell: Vector2i, target: Vector3) -> Vector2i:
 		for x: int in range(-2, 3):
 			var candidate: Vector2i = cell + Vector2i(x, z)
 			var distance: float = Vector2(candidate).distance_squared_to(target_xz)
-			if distance < best_distance and _is_open(candidate):
+			if distance >= best_distance or not _is_open(candidate):
+				continue
+			var point: Vector2 = Vector2(candidate) + _centre
+			if _has_spawn_space(Vector3(point.x, target.y, point.y), reserved):
 				nearest = candidate
 				best_distance = distance
 	return nearest
+
+
+static func _has_spawn_space(point: Vector3, reserved: Array[Vector3]) -> bool:
+	for origin: Vector3 in reserved:
+		if origin.distance_squared_to(point) < (2.0 * BODY_RADIUS) ** 2.0:
+			return false
+	return true
