@@ -14,9 +14,10 @@ enum Locomotion { IDLE, WALK, RUN }
 enum HatStyle { NONE, STRAW, CROWN }
 
 const LANDING_SECONDS: float = 0.15
-# The first pose puts the hand on the scabbard mouth. The second lifts the
+# The first pose puts the hand on the hilt at the right hip (`HipSocket`);
+# keep it in sync with that node's position. The second lifts the
 # blade out and away from the cape before the wrist turns into the ready pose.
-const SWORD_GRASP: Vector3 = Vector3(0.28, 0.0, 0.47)
+const SWORD_GRASP: Vector3 = Vector3(0.3487, 0.0, -0.1002)
 const SWORD_LIFT: Vector3 = Vector3(0.98, 0.0, 1.90)
 
 @export_group("Look")
@@ -26,6 +27,9 @@ const SWORD_LIFT: Vector3 = Vector3(0.98, 0.0, 1.90)
 @export var boot_color: Color = Color(0.22, 0.15, 0.1)
 @export var hat_color: Color = Color(0.95, 0.75, 0.2)
 @export var cape_color: Color = Color(0.7, 0.18, 0.16)
+@export var hair_color: Color = Color(0.36, 0.22, 0.12)
+## Collar, cuffs, hem and placket.
+@export var trim_color: Color = Color(0.62, 0.48, 0.3)
 @export var hat_style: HatStyle = HatStyle.NONE
 @export var show_cape: bool = false
 @export var show_axe: bool = false
@@ -141,6 +145,8 @@ func apply_look() -> void:
 	_tint($Rig/StrawHat/Brim, hat_color)
 	_tint($Rig/Crown/Band, hat_color)
 	_tint($Rig/Cape, cape_color)
+	_tint($Rig/Hair, hair_color)
+	_tint($Rig/Collar, trim_color)
 	straw_hat.visible = hat_style == HatStyle.STRAW
 	crown.visible = hat_style == HatStyle.CROWN
 	cape.visible = show_cape
