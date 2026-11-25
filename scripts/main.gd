@@ -24,6 +24,8 @@ const IRON_DEPOSIT_POSITIONS: Array[Vector3] = [
 @onready var ground: StaticBody3D = $Ground
 @onready var ground_shape: CollisionShape3D = $Ground/CollisionShape3D
 @onready var day_clock: DayClock = $DayClock
+@onready var player: Player = $Player
+@onready var _leader_hp: Label = $Hud/LeaderHP
 @onready var bank: BankOfLumbria = $BankPlaza/BankOfLumbria
 @onready var caravan_route: CaravanRoute = $CaravanRoute
 @onready var caravan_board: CaravanBoard = $Town/CaravanBoard
@@ -35,6 +37,9 @@ func _ready() -> void:
 	bank.bind(hub)
 	caravan_route.bind(hub, bank)
 	caravan_board.bind(hub, bank, caravan_route.run)
+	var health: Health = player.combatant.health
+	health.changed.connect(_show_leader_hp.bind(health.max_hp))
+	_show_leader_hp(health.hp, health.max_hp)
 	ground.transform = island.transform
 	ground_shape.shape = island.mesh.create_trimesh_shape()
 	_spawn_mineable_rocks()
@@ -49,6 +54,12 @@ func _physics_process(delta: float) -> void:
 	bank.advance(delta)
 	day_clock.advance(delta)
 	caravan_route.advance(delta)
+
+
+func _show_leader_hp(hp: int, maximum: int) -> void:
+	_leader_hp.text = "HP %d / %d" % [hp, maximum]
+	if hp == 0:
+		_leader_hp.text += " · Knocked down"
 
 
 func _spawn_mineable_rocks() -> void:

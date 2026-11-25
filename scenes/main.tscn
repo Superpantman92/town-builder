@@ -248,6 +248,14 @@ label_settings = SubResource("LabelSettings_wood")
 script = ExtResource("8_wood_counter")
 town = NodePath("../../Town")
 
+[node name="LeaderHP" type="Label" parent="Hud"]
+offset_left = 20.0
+offset_top = 55.0
+offset_right = 300.0
+offset_bottom = 92.0
+mouse_filter = 2
+label_settings = SubResource("LabelSettings_wood")
+
 [node name="InteractPrompt" type="Label" parent="Hud" node_paths=PackedStringArray("player")]
 layout_mode = 1
 anchors_preset = 7

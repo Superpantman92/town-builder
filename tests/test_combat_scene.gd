@@ -8,6 +8,15 @@ var town: Town
 var player: Player
 
 
+class SwordTarget:
+	extends StaticBody3D
+
+	var damage_received: int = 0
+
+	func receive_sword_hit(amount: int) -> void:
+		damage_received += amount
+
+
 func before_each() -> void:
 	main = MAIN_SCENE.instantiate() as Node3D
 	add_child_autofree(main)
@@ -62,6 +71,47 @@ func test_dead_soldier_frees_slot_and_recruiting_spends_a_new_sword() -> void:
 	assert_eq(barracks.roster.size(), 1)
 	assert_eq(town.sim.weapon_count(WeaponType.Kind.SWORD), 0)
 	await wait_physics_frames(1)
+
+
+func test_leader_sword_hit_signal_damages_hostile_bodies() -> void:
+	var hostile: SwordTarget = SwordTarget.new()
+	hostile.add_to_group(&"damageable")
+	hostile.add_to_group(&"hostile")
+	add_child_autofree(hostile)
+	var friendly: SwordTarget = SwordTarget.new()
+	friendly.add_to_group(&"damageable")
+	add_child_autofree(friendly)
+
+	player.sword_hit.emit(hostile)
+	player.sword_hit.emit(friendly)
+	assert_eq(hostile.damage_received, 8)
+	assert_eq(friendly.damage_received, 0)
+
+
+func test_leader_is_down_for_five_seconds_then_respawns_at_the_hall() -> void:
+	var health: Health = player.combatant.health
+	assert_eq(health.hp, 50)
+	var field: Vector3 = town.perimeter.gate_point(8.0)
+	player.global_position = field
+	_add_hostile(field + Vector3.BACK)
+	health.take_damage(45)
+	await wait_physics_frames(2)
+	town.advance_combat(CombatSim.STEP)
+	assert_true(player.is_knocked_down)
+	assert_eq(health.hp, 0)
+	assert_false(player.try_draw_sword())
+	var readout: Label = main.get_node("Hud/LeaderHP") as Label
+	assert_eq(readout.text, "HP 0 / 50 · Knocked down")
+
+	for tick: int in 299:
+		player.advance_knockdown(CombatSim.STEP)
+	assert_true(player.is_knocked_down)
+	assert_eq(player.global_position, field)
+	player.advance_knockdown(CombatSim.STEP)
+	assert_false(player.is_knocked_down)
+	assert_eq(health.hp, 50)
+	assert_eq(player.global_position, town.hall.leader_respawn.global_position)
+	assert_eq(readout.text, "HP 50 / 50")
 
 
 func _open_barracks() -> Barracks:

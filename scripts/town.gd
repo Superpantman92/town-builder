@@ -134,7 +134,11 @@ func _ready() -> void:
 	add_child(placer)
 	placer.bind(self, leader as Node3D)
 	if leader is Player:
-		(leader as Player).placement = placer
+		var player: Player = leader as Player
+		player.placement = placer
+		if hall != null:
+			player.respawn_position = hall.leader_respawn.global_position
+		combat.add_combatant(player.combatant)
 	if _board != null:
 		_board.bind(self)
 	refresh_army_routes()
@@ -455,6 +459,8 @@ func _physics_process(delta: float) -> void:
 
 
 func advance_combat(delta: float) -> void:
+	if leader is Player:
+		(leader as Player).combatant.position = leader.global_position
 	combat.advance(delta)
 
 
