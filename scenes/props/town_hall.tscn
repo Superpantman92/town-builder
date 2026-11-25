@@ -1247,6 +1247,9 @@ position = Vector3(-1.53, 0, 2.82)
 [node name="WorkerSpawn" type="Marker3D" parent="."]
 position = Vector3(3.67, 0.05, 2.65)
 
+[node name="LeaderRespawn" type="Marker3D" parent="."]
+position = Vector3(0, 0.1, 4)
+
 [node name="WorkerSpawnPad" type="MeshInstance3D" parent="."]
 position = Vector3(3.67, 0.022, 2.65)
 mesh = SubResource("Cylinder")

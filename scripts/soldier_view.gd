@@ -6,6 +6,8 @@ const CHARACTER: PackedScene = preload("res://scenes/character_visual.tscn")
 const FOOT_TUNIC: Color = Color(0.13, 0.46, 0.51)
 const RANGED_TUNIC: Color = Color(0.57, 0.27, 0.17)
 const STEEL: Color = Color(0.46, 0.54, 0.57)
+const TRACER_COLOR: Color = Color(1.0, 0.79, 0.39, 0.9)
+const TRACER_SECONDS: float = 0.15
 
 var agent: SoldierAgent
 var _kind: ArmyRoster.Kind
@@ -27,6 +29,10 @@ func _ready() -> void:
 	_equip_helmet()
 	if _kind == ArmyRoster.Kind.RANGED:
 		_equip_bow()
+	else:
+		_visual.sword.state = Sword.State.DRAWN
+	add_child(CombatFeedback.new(agent.health, _visual, 2.1))
+	agent.attacked.connect(_play_attack)
 
 
 func sync(delta: float) -> void:
@@ -35,9 +41,27 @@ func sync(delta: float) -> void:
 	_visual.update_motion(agent.speed, delta)
 
 
-## Future combat can route a sword_hit signal here once soldiers have hit bodies.
-func receive_sword_hit(_attacker: Node3D) -> void:
-	pass
+func _play_attack(target: Vector3) -> void:
+	if _kind == ArmyRoster.Kind.FOOT:
+		_visual.play_sword_swing()
+		return
+	var start: Vector3 = agent.position + Vector3.UP * 1.2
+	var end: Vector3 = target + Vector3.UP * 1.05
+	var direction: Vector3 = end - start
+	if direction.length_squared() < 0.0025:
+		return
+	var tracer: Node3D = Node3D.new()
+	tracer.name = "ArrowTracer"
+	tracer.top_level = true
+	add_child(tracer)
+	var up: Vector3 = Vector3.RIGHT if absf(direction.normalized().y) > 0.95 else Vector3.UP
+	tracer.look_at_from_position(start.lerp(end, 0.5), end, up)
+	var streak: MeshInstance3D = BuildPalette.block(tracer, Vector3.ZERO,
+		Vector3(0.035, 0.035, direction.length()), TRACER_COLOR)
+	streak.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var lifetime: Tween = tracer.create_tween()
+	lifetime.tween_interval(TRACER_SECONDS)
+	lifetime.tween_callback(tracer.queue_free)
 
 
 func _equip_helmet() -> void:

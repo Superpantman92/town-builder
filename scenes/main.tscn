@@ -109,6 +109,7 @@ point_count = 3
 
 [node name="Main" type="Node3D" unique_id=1983242645]
 script = ExtResource("1_o5qli")
+debug_spawn_bandits = false
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1990493026]
 environment = SubResource("Environment_jyhfs")
@@ -247,6 +248,14 @@ text = "Wood: 0"
 label_settings = SubResource("LabelSettings_wood")
 script = ExtResource("8_wood_counter")
 town = NodePath("../../Town")
+
+[node name="LeaderHP" type="Label" parent="Hud"]
+offset_left = 20.0
+offset_top = 55.0
+offset_right = 300.0
+offset_bottom = 92.0
+mouse_filter = 2
+label_settings = SubResource("LabelSettings_wood")
 
 [node name="InteractPrompt" type="Label" parent="Hud" node_paths=PackedStringArray("player")]
 layout_mode = 1

@@ -3,6 +3,7 @@ extends Node3D
 ## Connects the console to the economy and supplies waypoints around its footprint.
 
 @onready var worker_spawn: Marker3D = $WorkerSpawn
+@onready var leader_respawn: Marker3D = $LeaderRespawn
 @onready var _console_shape: CollisionShape3D = $Console/Collision
 @onready var _delivery_point: Marker3D = $DeliveryPoint
 @onready var _chute: DepositChute = $Console/Chute

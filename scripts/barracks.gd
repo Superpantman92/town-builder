@@ -28,6 +28,13 @@ const ORDER_NAMES: Dictionary[ArmyOrders.Order, String] = {
 @export_range(0, 100, 1, "or_greater") var siege_plank_cost: int = 5
 @export_range(0, 100, 1, "or_greater") var siege_iron_cost: int = 2
 @export_range(0.0, 10.0, 0.25, "or_greater", "suffix:s") var attack_wait_seconds: float = 2.0
+@export_group("Combat")
+## Maximum HP of a foot recruit. The attack uses the default melee profile.
+@export_range(1, 100, 1, "or_greater") var foot_hp: int = 30
+@export var foot_attack: CombatAttack = CombatAttack.new()
+## Maximum HP of a ranged recruit. Its 12 m aggro matches its firing range.
+@export_range(1, 100, 1, "or_greater") var ranged_hp: int = 20
+@export var ranged_attack: CombatAttack = CombatAttack.new(4, 1.5, 12.0, 12.0)
 
 @onready var spawn_pad: Marker3D = $SpawnPad
 @onready var _collision: CollisionShape3D = $Collision
@@ -41,7 +48,6 @@ const ORDER_NAMES: Dictionary[ArmyOrders.Order, String] = {
 var roster: ArmyRoster
 var orders: ArmyOrders
 var _town: Town
-var _routes: ArmyYardRoutes
 var _footprint: WorkerFootprint
 var _order_controls: Dictionary[ArmyOrders.Order, BarracksControl] = {}
 var _unit_views: Dictionary[int, Node3D] = {}
@@ -89,6 +95,12 @@ func advance(delta: float) -> void:
 			(view as SoldierView).sync(delta)
 
 
+func _exit_tree() -> void:
+	for view: Node3D in _unit_views.values():
+		if view is SoldierView:
+			_town.combat.remove_combatant((view as SoldierView).agent)
+
+
 func worker_detour(from: Vector3, to: Vector3) -> Array[Vector3]:
 	return _footprint.around(from, to)
 
@@ -107,7 +119,6 @@ func _setup_orders() -> void:
 	var perimeter_pose: Transform3D = _town.global_transform
 	var guard_radius: float = 8.0
 	var flag: Vector3 = rally + Vector3.BACK * 9.0
-	var gate_plane: Plane
 	if _town.hall != null:
 		hall_position = _town.hall.global_position
 	if _town.perimeter != null:
@@ -115,14 +126,11 @@ func _setup_orders() -> void:
 		perimeter_pose = walls.global_transform
 		guard_radius = walls.inner_radius - 0.75
 		flag = walls.gate_point(5.0)
-		gate_plane = Plane(walls.global_basis * walls.gate_outward, walls.gate_point(0.0))
 	if _town.rally_point != null:
 		rally = _town.rally_point.global_position
 	if _town.attack_flag != null:
 		flag = _town.attack_flag.global_position
-	_routes = ArmyYardRoutes.new(_town.sim, gate_plane)
-	_routes.set_obstacles(_town.army_obstacles())
-	orders = ArmyOrders.new(_routes, roster.capacity, rally, hall_position, perimeter_pose,
+	orders = ArmyOrders.new(_town.army_routes, roster.capacity, rally, hall_position, perimeter_pose,
 		guard_radius, flag, attack_wait_seconds)
 	orders.changed.connect(_refresh_order)
 	_town.building_finished.connect(_on_layout_changed)
@@ -144,7 +152,6 @@ func _setup_orders() -> void:
 func _on_layout_changed(building: Node3D) -> void:
 	if building == self:
 		return
-	_routes.set_obstacles(_town.army_obstacles())
 	orders.replan()
 
 
@@ -156,7 +163,12 @@ func _spawn_unit(slot: int, kind: ArmyRoster.Kind) -> void:
 		view = SIEGE_RAM.instantiate() as Node3D
 		view.position = _units.to_local(orders.rally_position(slot))
 	else:
-		var agent: SoldierAgent = orders.add_soldier(slot, spawn_pad.global_position)
+		var is_foot: bool = kind == ArmyRoster.Kind.FOOT
+		var agent: SoldierAgent = SoldierAgent.new(spawn_pad.global_position,
+			foot_hp if is_foot else ranged_hp, foot_attack if is_foot else ranged_attack)
+		orders.add_soldier(slot, agent)
+		_town.combat.add_combatant(agent)
+		agent.health.died.connect(roster.remove.bind(slot))
 		agent.facing = atan2(global_basis.z.x, global_basis.z.z)
 		view = SoldierView.new(agent, kind)
 		view.position = _units.to_local(agent.position)
@@ -169,6 +181,10 @@ func _remove_unit(slot: int) -> void:
 	orders.remove_soldier(slot)
 	var view: Node3D = _unit_views[slot]
 	_unit_views.erase(slot)
+	if view is SoldierView:
+		var agent: SoldierAgent = (view as SoldierView).agent
+		agent.health.died.disconnect(roster.remove.bind(slot))
+		_town.combat.remove_combatant(agent)
 	_units.remove_child(view)
 	view.queue_free()
 

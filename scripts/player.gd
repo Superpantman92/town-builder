@@ -39,6 +39,14 @@ const SLASH_STEP_SPEED: float = 1.4
 ## Drawn clicks use a 0.45 s cooldown to give each slash time to recover.
 @export_range(0.05, 2.0, 0.01, "or_greater", "suffix:s") var sword_swing_cooldown: float = 0.45
 
+@export_group("Combat")
+## Maximum HP restored when the leader gets back up at the hall.
+@export_range(1, 100, 1, "or_greater") var max_hp: int = 50
+## Damage per hostile body touched by a drawn sword slash.
+@export_range(1, 100, 1, "or_greater") var sword_damage: int = 8
+## Seconds the leader is down before respawning at the hall.
+@export_range(0.1, 30.0, 0.1, "or_greater", "suffix:s") var knockdown_seconds: float = 5.0
+
 @onready var camera_rig: Node3D = $CameraRig
 @onready var camera_pitch: Node3D = $CameraRig/CameraPitch
 @onready var camera: Camera3D = $CameraRig/CameraPitch/SpringArm3D/Camera3D
@@ -61,6 +69,10 @@ signal sword_hit(target: PhysicsBody3D)
 enum Carried { NONE, LOG, STONE, PLANK, SLAB, IRON_ORE, INGOT, TOOL, WEAPON }
 
 var spawn_position: Vector3
+var respawn_position: Vector3
+var combatant: Combatant
+var is_knocked_down: bool:
+	get: return combatant != null and combatant.health.is_dead()
 var carried: Carried = Carried.NONE
 var carried_count: int = 0
 var weapon_kind: WeaponType.Kind:
@@ -88,14 +100,21 @@ var _mining_swing_time: float = -1.0
 var _swing_cooldown_remaining: float = 0.0
 var _highlight_label: Label3D
 var _weapon_kind: WeaponType.Kind = WeaponType.Kind.NONE
+var _knockdown_remaining: float = 0.0
+var _fall_tween: Tween
 
 
 func _ready() -> void:
 	spawn_position = global_position
+	respawn_position = spawn_position
+	combatant = Combatant.new(global_position, Combatant.Faction.TOWN, max_hp)
+	combatant.health.died.connect(_knock_down)
+	add_child(CombatFeedback.new(combatant.health, visual))
 	visual.run_threshold = (walk_speed + sprint_speed) * 0.5
 	visual.sword_drawn_changed.connect(func(is_drawn: bool) -> void: sword_drawn_changed.emit(is_drawn))
 	visual.sword.attacker = self
 	visual.sword.sword_hit.connect(func(target: PhysicsBody3D) -> void: sword_hit.emit(target))
+	sword_hit.connect(_damage_hostile)
 	_highlight_label = _build_highlight_label()
 	add_child(_highlight_label)
 
@@ -114,6 +133,8 @@ func _build_highlight_label() -> Label3D:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if is_knocked_down and not event.is_action_pressed("ui_cancel"):
+		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var motion := event as InputEventMouseMotion
 		camera_rig.rotate_y(-motion.relative.x * mouse_sensitivity)
@@ -144,6 +165,11 @@ func movement_direction() -> Vector3:
 
 
 func _physics_process(delta: float) -> void:
+	if is_knocked_down:
+		velocity.y = 0.0 if is_on_floor() else velocity.y - gravity * delta
+		move_and_slide()
+		advance_knockdown(delta)
+		return
 	var direction := movement_direction()
 	var speed := sprint_speed if Input.is_action_pressed("sprint") else walk_speed
 
@@ -182,6 +208,43 @@ func _physics_process(delta: float) -> void:
 	elif Input.is_action_pressed("interact"):
 		_try_interact_held(delta)
 	_handle_use_input()
+
+
+func _damage_hostile(target: PhysicsBody3D) -> void:
+	if target.is_in_group(&"damageable") and target.is_in_group(&"hostile") \
+			and target.has_method("receive_sword_hit"):
+		target.call("receive_sword_hit", sword_damage)
+
+
+func _knock_down() -> void:
+	_knockdown_remaining = knockdown_seconds
+	velocity = Vector3.ZERO
+	visual.force_sheathe_sword()
+	visual.chopping = false
+	_mining_swing_time = -1.0
+	_swing_cooldown_remaining = 0.0
+	_highlight_label.hide()
+	camera.h_offset = 0.0
+	camera.v_offset = 0.0
+	if placement != null and placement.is_active():
+		placement.cancel()
+	_fall_tween = create_tween()
+	_fall_tween.tween_property(visual.rig, "rotation:z", PI * 0.47, 0.25)
+
+
+func advance_knockdown(delta: float) -> void:
+	if not is_knocked_down or delta <= 0.0 or not is_finite(delta):
+		return
+	_knockdown_remaining -= delta
+	if _knockdown_remaining > CombatSim.TIME_EPSILON:
+		return
+	_fall_tween.kill()
+	visual.rig.rotation.z = 0.0
+	global_position = respawn_position
+	velocity = Vector3.ZERO
+	reset_physics_interpolation()
+	combatant.position = global_position
+	combatant.health.restore_full()
 
 
 ## The first left-click while the mouse is uncaptured only captures it; it
@@ -225,7 +288,7 @@ func can_carry_more() -> bool:
 ## Carrying wood or stone takes both hands, so drawing is blocked while
 ## carrying and the wheel input is simply ignored (nothing is dropped for this).
 func try_draw_sword() -> bool:
-	if is_carrying():
+	if is_knocked_down or is_carrying():
 		return false
 	return visual.try_draw_sword()
 
@@ -372,6 +435,8 @@ func _update_mining_swing(delta: float) -> void:
 ## The HUD prompt for whatever `E` would currently do, or "" when there is
 ## nothing to do.
 func current_prompt_text() -> String:
+	if is_knocked_down:
+		return ""
 	var target: Node = interactor.current_target
 	if _placement_takes(target):
 		return placement.prompt_text()
@@ -402,6 +467,8 @@ func _placement_takes(target: Node) -> bool:
 
 
 func try_interact() -> void:
+	if is_knocked_down:
+		return
 	var target: Node = interactor.current_target
 	if _placement_takes(target):
 		placement.confirm(self)
@@ -415,7 +482,7 @@ func try_interact() -> void:
 
 ## Drawn clicks slash. Sheathed clicks use the camera ray and can drop items.
 func try_use() -> void:
-	if _swing_cooldown_remaining > 0.0:
+	if is_knocked_down or _swing_cooldown_remaining > 0.0:
 		return
 	if visual.sword.state != Sword.State.SHEATHED:
 		if not is_carrying() and visual.play_sword_swing():

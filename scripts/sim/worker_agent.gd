@@ -46,6 +46,8 @@ var id: int = 0
 var trade: Trade = Trade.LUMBER
 var task: Task = Task.IDLE
 var position: Vector3 = Vector3.ZERO
+## Optional for future raids. Workers are outside the combat roster.
+var health: Health
 var target_tree: TreeRecord = null
 var carried_wood: int = 0
 ## Planks fetched from the lumber yard's output rack on their way to the hall.
