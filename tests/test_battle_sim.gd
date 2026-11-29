@@ -1,4 +1,6 @@
 extends GutTest
+
+const Runner := preload("res://tests/sim_runner.gd")
 ## BattleSim rules (GDD section 4): damage, accuracy, projectiles, walls,
 ## determinism and the broad matchups.
 
@@ -116,8 +118,8 @@ func test_wall_bonus_helps_defenders() -> void:
 	var lost_open: int = 0
 	var lost_wall: int = 0
 	for seed_value: int in [1, 2, 3]:
-		var open: BattleResult = BattleResolver.resolve(att, null, def, town, {"seed": seed_value, "battle_context": BattleSim.Context.ROAD})
-		var walled: BattleResult = BattleResolver.resolve(att, null, def, town, {"seed": seed_value, "mode": Army.Mode.CAPTURE})
+		var open: BattleResult = Runner.resolve(att, null, def, town, {"seed": seed_value, "battle_context": BattleSim.Context.ROAD})
+		var walled: BattleResult = Runner.resolve(att, null, def, town, {"seed": seed_value, "mode": Army.Mode.CAPTURE})
 		assert_eq(walled.context, BattleSim.Context.TOWN_HOLD)
 		lost_open += _units(open.defender_losses)
 		lost_wall += _units(walled.defender_losses)
@@ -136,11 +138,11 @@ func test_wall_3_needs_siege_engine_to_breach() -> void:
 	var town: Town = Town.create_start("d", "D", "baron", Color.RED)
 	town.levels["wall"] = 3
 	var ctx: Dictionary = {"seed": 4, "mode": Army.Mode.CAPTURE}
-	var r: BattleResult = BattleResolver.resolve({"trained_footman": 40, "catapult": 3}, null, {"footman": 2}, town, ctx)
+	var r: BattleResult = Runner.resolve({"trained_footman": 40, "catapult": 3}, null, {"footman": 2}, town, ctx)
 	assert_false(r.attacker_won)
 	assert_false(r.gate_breached)
 	assert_eq(r.note, "Wall L3 needs a Siege Engine")
-	var r2: BattleResult = BattleResolver.resolve({"trained_footman": 40, "siege_engine": 1}, null, {"footman": 2}, town, ctx)
+	var r2: BattleResult = Runner.resolve({"trained_footman": 40, "siege_engine": 1}, null, {"footman": 2}, town, ctx)
 	assert_true(r2.gate_breached)
 	assert_true(r2.attacker_won)
 
@@ -148,7 +150,7 @@ func test_wall_3_needs_siege_engine_to_breach() -> void:
 func test_melee_can_hack_a_low_wall_gate() -> void:
 	var town: Town = Town.create_start("d", "D", "baron", Color.RED)
 	town.levels["wall"] = 1
-	var r: BattleResult = BattleResolver.resolve({"footman": 20}, null, {"footman": 3}, town, {"seed": 2, "mode": Army.Mode.CAPTURE})
+	var r: BattleResult = Runner.resolve({"footman": 20}, null, {"footman": 3}, town, {"seed": 2, "mode": Army.Mode.CAPTURE})
 	assert_true(r.gate_breached)
 	assert_true(r.attacker_won)
 
@@ -156,8 +158,8 @@ func test_melee_can_hack_a_low_wall_gate() -> void:
 func test_same_seed_same_result() -> void:
 	var att: Dictionary = {"footman": 12, "spearman": 6, "bowman": 8, "catapult": 1}
 	var def: Dictionary = {"footman": 10, "crossbowman": 6}
-	var a: BattleResult = BattleResolver.resolve(att, null, def, null, {"seed": 77})
-	var b: BattleResult = BattleResolver.resolve(att, null, def, null, {"seed": 77})
+	var a: BattleResult = Runner.resolve(att, null, def, null, {"seed": 77})
+	var b: BattleResult = Runner.resolve(att, null, def, null, {"seed": 77})
 	assert_eq(a.attacker_survivors, b.attacker_survivors)
 	assert_eq(a.defender_survivors, b.defender_survivors)
 	assert_almost_eq(a.duration, b.duration, 0.0001)
@@ -167,7 +169,7 @@ func test_same_seed_same_result() -> void:
 func test_bigger_army_usually_wins() -> void:
 	var wins: int = 0
 	for seed_value: int in range(1, 7):
-		var r: BattleResult = BattleResolver.resolve({"footman": 16, "spearman": 8, "bowman": 8}, null, {"footman": 8, "spearman": 4, "bowman": 4}, null, {"seed": seed_value})
+		var r: BattleResult = Runner.resolve({"footman": 16, "spearman": 8, "bowman": 8}, null, {"footman": 8, "spearman": 4, "bowman": 4}, null, {"seed": seed_value})
 		if r.attacker_won:
 			wins += 1
 	assert_gte(wins, 5)
@@ -175,15 +177,15 @@ func test_bigger_army_usually_wins() -> void:
 
 func test_archers_win_at_range_but_lose_in_melee() -> void:
 	var far: BattleSim = BattleSim.create({"bowman": 12}, null, {"footman": 4}, null, BattleSim.Context.ROAD, 9, 40.0)
-	assert_true(far.run_to_end().attacker_won, "bowmen shoot slow footmen down")
+	assert_true(Runner.play(far).attacker_won, "bowmen shoot slow footmen down")
 	var near: BattleSim = BattleSim.create({"bowman": 12}, null, {"footman": 9}, null, BattleSim.Context.ROAD, 9, 2.0)
-	assert_false(near.run_to_end().attacker_won, "footmen win once they close")
+	assert_false(Runner.play(near).attacker_won, "footmen win once they close")
 
 
 func test_raid_plunder_window_and_wall_archers() -> void:
 	var town: Town = Town.create_start("d", "D", "baron", Color.RED)
 	town.levels["wall"] = 2
-	var r: BattleResult = BattleResolver.resolve({"footman": 10}, null, {"footman": 6, "bowman": 8}, town, {"seed": 3, "mode": Army.Mode.RAID})
+	var r: BattleResult = Runner.resolve({"footman": 10}, null, {"footman": 6, "bowman": 8}, town, {"seed": 3, "mode": Army.Mode.RAID})
 	assert_eq(r.context, BattleSim.Context.RAID)
 	assert_true(r.attacker_won, "raiders leave with loot")
 	assert_almost_eq(r.duration, float(Defs.mil("raid_plunder_time")), 0.2)
@@ -194,7 +196,7 @@ func test_raid_plunder_window_and_wall_archers() -> void:
 func test_large_armies_are_scaled_to_the_soldier_cap() -> void:
 	var sim: BattleSim = BattleSim.create({"footman": 200}, null, {"footman": 40}, null, BattleSim.Context.ROAD, 1)
 	assert_lte(sim.alive_count(BattleSim.ATTACKER), int(Defs.mil("max_soldiers_per_side")))
-	var r: BattleResult = sim.run_to_end()
+	var r: BattleResult = Runner.play(sim)
 	assert_true(r.attacker_won)
 	assert_lte(int(r.attacker_survivors["footman"]), 200)
 	assert_eq(int(r.defender_losses["footman"]), 40)

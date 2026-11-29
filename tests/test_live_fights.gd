@@ -1,7 +1,7 @@
 extends GutTest
-## B1 follow-up (#109): every road and outskirts fight is a live Engagement on
-## the world map, stepped over game time. None of them calls
-## BattleSim.run_to_end (instant resolve) or opens the Battle view.
+## B1 follow-up (#109) + B2: every road, outskirts and wall fight is a live
+## Engagement on the world map, stepped over game time. There is no instant
+## resolver and no separate Battle view (Phase B2 deleted both).
 
 
 func before_each() -> void:
@@ -45,9 +45,7 @@ static func _alive(e: Engagement) -> int:
 
 ## Steps the world in 0.1 s slices until `e` ends. Returns what happened:
 ## ticks, game seconds, sim time, distinct moments soldiers died, and the
-## run_to_end calls made while the fight was on.
 func _watch(e: Engagement, max_seconds: float = 400.0) -> Dictionary:
-	var calls0: int = BattleSim.run_to_end_calls
 	var clock0: float = Game.clock
 	var ticks: int = 0
 	var death_ticks: int = 0
@@ -61,8 +59,7 @@ func _watch(e: Engagement, max_seconds: float = 400.0) -> Dictionary:
 			death_ticks += 1
 		last_alive = now
 	return {"ticks": ticks, "seconds": Game.clock - clock0, "sim_time": e.sim.time,
-		"death_ticks": death_ticks, "start_alive": start_alive, "end_alive": last_alive,
-		"instant_calls": BattleSim.run_to_end_calls - calls0, "ended": not Game.engagements.has(e)}
+		"death_ticks": death_ticks, "start_alive": start_alive, "end_alive": last_alive, "ended": not Game.engagements.has(e)}
 
 
 func _assert_live(w: Dictionary) -> void:
@@ -71,7 +68,6 @@ func _assert_live(w: Dictionary) -> void:
 	assert_gt(float(w["sim_time"]), 2.0, "runs over game time")
 	assert_gt(int(w["death_ticks"]), 1, "soldiers die over time, not all at once")
 	assert_lt(int(w["end_alive"]), int(w["start_alive"]))
-	assert_eq(int(w["instant_calls"]), 0, "run_to_end is never called")
 
 
 func test_raid_vs_defend_outskirts_is_live() -> void:
@@ -84,7 +80,6 @@ func test_raid_vs_defend_outskirts_is_live() -> void:
 	assert_eq(e.site_id, "player", "fought in the outskirts")
 	assert_true(e.has_army(d) and e.has_army(r))
 	_assert_live(_watch(e))
-	assert_true(Game.pending_battle.is_empty(), "no Battle view")
 
 
 func test_attack_arriving_at_defend_outskirts_is_live_then_walls() -> void:
@@ -94,23 +89,23 @@ func test_attack_arriving_at_defend_outskirts_is_live_then_walls() -> void:
 	# Put the attacker on the doorstep so it arrives this tick: the
 	# _order_battle path, not the outskirts patrol.
 	a.travelled = a.path_length - 0.01
-	var calls0: int = BattleSim.run_to_end_calls
 	Game.step(0.1)
 	assert_eq(Game.engagements.size(), 1, "arrival starts a live outskirts fight")
 	var e: Engagement = Game.engagements[0]
 	assert_eq(e.site_id, "player")
 	assert_eq(e.side_of(a), BattleSim.ATTACKER)
 	assert_eq(e.side_of(d), BattleSim.DEFENDER)
-	assert_eq(BattleSim.run_to_end_calls, calls0, "no instant resolve on arrival")
+	assert_false(e.siege, "outskirts first, not the walls")
 	assert_eq(Game.player_town().owner, "player", "walls not assaulted yet")
 	_assert_live(_watch(e))
 	assert_true(Game.armies.has(a) and a.order == Army.Order.ATTACK, "attacker won and keeps its order")
-	assert_eq(BattleSim.run_to_end_calls, calls0, "wall step waits for the re-form")
-	# After the 3 s re-form it re-arrives and assaults the walls (Phase B2
-	# keeps that on the resolver for now).
-	_step_until(func() -> bool: return BattleSim.run_to_end_calls > calls0, 10.0)
-	assert_eq(BattleSim.run_to_end_calls, calls0 + 1, "one wall assault after the outskirts win")
-	assert_true(Game.events.any(func(l: String) -> bool: return l.contains("Phase B2")), "logged as B2 scope")
+	assert_null(Game.siege_at("player"), "wall step waits for the re-form")
+	# After the 3 s re-form it re-arrives and assaults the walls: a live siege.
+	_step_until(func() -> bool: return Game.siege_at("player") != null, 10.0)
+	var siege: Engagement = Game.siege_at("player")
+	assert_not_null(siege, "one live wall assault after the outskirts win")
+	assert_eq(siege.side_of(a), BattleSim.ATTACKER)
+	assert_false(Game.events.any(func(l: String) -> bool: return l.contains("quick-resolved")), "no quick-resolve")
 
 
 func test_attack_beaten_in_outskirts_never_reaches_walls() -> void:
@@ -118,13 +113,12 @@ func test_attack_beaten_in_outskirts_never_reaches_walls() -> void:
 	var a: Army = _army("baron", {"footman": 6})
 	Game.issue_order(a.id, Army.Order.ATTACK, "player")
 	a.travelled = a.path_length - 0.01
-	var calls0: int = BattleSim.run_to_end_calls
 	Game.step(0.1)
 	assert_eq(Game.engagements.size(), 1)
 	_watch(Game.engagements[0])
 	_step_until(func() -> bool: return not Game.armies.has(a) or a.mode == Army.Mode.RETURN, 5.0)
 	Game.step(5.0)
-	assert_eq(BattleSim.run_to_end_calls, calls0, "no wall assault after losing outside")
+	assert_null(Game.siege_at("player"), "no wall assault after losing outside")
 
 
 func test_attack_vs_outskirts_is_deterministic() -> void:
@@ -184,9 +178,7 @@ func test_order_less_army_gets_an_order_on_arrival() -> void:
 	var a := Army.create(900, "baron", "baron", "player", Army.Mode.CAPTURE, {"footman": 12}, Game.roads)
 	Game.armies.append(a)
 	a.travelled = a.path_length - 0.01
-	var calls0: int = BattleSim.run_to_end_calls
 	Game.step(0.1)
 	assert_eq(a.order, Army.Order.ATTACK)
 	assert_eq(Game.engagements.size(), 1)
 	assert_true(Game.engagements[0].has_army(d))
-	assert_eq(BattleSim.run_to_end_calls, calls0)

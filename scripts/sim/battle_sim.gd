@@ -2,11 +2,16 @@ class_name BattleSim
 extends RefCounted
 ## TABS-style battle simulation (GDD section 4). Pure logic on a 2D plane
 ## (x = across, y = depth in metres; attackers start at negative y and face
-## +y). Deterministic for a seed: the off-screen resolver runs it to the end
-## instantly and the battle scene plays the very same sim in real time.
+## +y). Deterministic for a seed. There is no instant resolver: every fight is
+## an `Engagement` on the world map that calls `advance` with game time, near
+## fights on the 10 Hz `battle_tick`, far / off-screen ones on the 5 Hz
+## `far_tick` (same rules, no projectile visuals; docs 1.7).
 ##
 ## Town contexts put a wall along y = 0 with a gate at x = 0. Defenders are
-## at y > 0, ranged defenders stand on the wall.
+## at y > 0: ranged defenders stand in the wall-top archer slots, melee form
+## up `melee_gate_depth` m inside the gate (docs 1.6). With a capture ring
+## (`enable_capture`) the attackers must hold the square for `capture_time`
+## seconds after the breach; the timer pauses while a defender is in the ring.
 
 enum Context { ROAD, TOWN_HOLD, RAID, FORT }
 
@@ -130,6 +135,26 @@ var _accum: float = 0.0
 var _next_id: int = 1
 ## Unit id -> soldiers spawned / units each soldier stands for, per team.
 var _spawned: Array[Dictionary] = [{}, {}]
+## Wall-top archer slots taken / melee defenders placed inside the gate.
+var _wall_used: int = 0
+var _inner_used: int = 0
+## Map sieges bend the archer slots around the town's wall (0 = straight):
+## half length of the gate segment and the turn at each corner (radians).
+var wall_half_side: float = 0.0
+var wall_turn: float = 0.0
+## The wall itself (not just the gate) was brought down to 0 hp.
+var wall_breached: bool = false
+## Capture ring (Attack orders on a town or fort, docs 1.6).
+var capture_mode: bool = false
+var capture_point: Vector2 = Vector2.ZERO
+var capture_radius: float = 8.0
+var capture_time: float = 60.0
+var capture_progress: float = 0.0
+var capture_started: bool = false
+var capture_paused: bool = false
+var captured: bool = false
+## Running on the far (5 Hz) tick.
+var far: bool = false
 
 
 func _init(p_context: Context = Context.ROAD, p_wall_level: int = 0, seed_value: int = 1) -> void:
@@ -137,6 +162,8 @@ func _init(p_context: Context = Context.ROAD, p_wall_level: int = 0, seed_value:
 	wall_level = p_wall_level if p_context != Context.ROAD else 0
 	context = p_context
 	tick = float(Defs.mil("battle_tick"))
+	capture_time = float(Defs.mil("capture_time"))
+	capture_radius = float(Defs.mil("capture_radius"))
 	time_limit = float(Defs.mil("battle_time_limit"))
 	plunder_time = float(Defs.mil("raid_plunder_time"))
 	gate_half = float(Defs.mil("gate_half_width"))
@@ -165,6 +192,19 @@ static func create(attackers: Dictionary, attacker_town: Town, defenders: Dictio
 	sim.deploy(attackers, attacker_town, ATTACKER, gap)
 	sim.deploy(defenders, defender_town, DEFENDER, gap)
 	return sim
+
+
+## Near (10 Hz) or far (5 Hz) tick. Same rules either way.
+func set_far(on: bool) -> void:
+	far = on
+	tick = float(Defs.mil("far_tick" if on else "battle_tick"))
+
+
+## Attackers must then hold the ring around `point` (the Town Hall) to win.
+func enable_capture(point: Vector2) -> void:
+	capture_mode = true
+	capture_point = point
+	time_limit = float(Defs.mil("siege_time_limit"))
 
 
 func has_wall() -> bool:
@@ -202,11 +242,9 @@ func deploy(p_units: Dictionary, town: Town, team: int, gap: float = 30.0) -> vo
 			ids.append(u)
 	ids.sort_custom(func(a: String, b: String) -> bool: return rank_of(a) < rank_of(b))
 	var walled: bool = team == DEFENDER and has_wall()
-	var wall_slots: int = int(float(Defs.mil("wall_width")) / COL_SPACING) if walled else 0
 	var row: int = 0
 	var col: int = 0
 	var last_rank: int = -1
-	var on_wall_count: int = 0
 	for u: String in ids:
 		var n: int = ceili(float(p_units[u]) / float(per))
 		_spawned[team][u] = n
@@ -216,14 +254,10 @@ func deploy(p_units: Dictionary, town: Town, team: int, gap: float = 30.0) -> vo
 			col = 0
 		last_rank = rk
 		for i: int in n:
-			var s: Soldier = add_soldier(u, team, Vector2.ZERO, town)
-			if walled and s.ranged and wall_slots > 0:
-				s.on_wall = true
-				s.pos = Vector2(_spread(on_wall_count), WALL_Y)
-				on_wall_count += 1
-				wall_slots -= 1
-				_apply_wall_bonus(s)
+			if walled:
+				place_defender(u, town)
 				continue
+			var s: Soldier = add_soldier(u, team, Vector2.ZERO, town)
 			var depth: float = gap * 0.5 + row * ROW_SPACING
 			if walled:
 				depth = 5.0 + row * ROW_SPACING
@@ -235,6 +269,43 @@ func deploy(p_units: Dictionary, town: Town, team: int, gap: float = 30.0) -> vo
 			if col >= ROW_WIDTH:
 				col = 0
 				row += 1
+
+
+## Wall-top archer slots: N per segment over the segments facing the attack.
+func wall_slot_count() -> int:
+	if not has_wall():
+		return 0
+	return int(Defs.mil("wall_slots_per_segment")) * int(Defs.mil("wall_front_segments"))
+
+
+## Where wall slot `i` stands: over the gatehouse, then out along the gate
+## segment and round the corners (wall_half_side / wall_turn), so archers on
+## the map stand on the real wall top.
+func wall_slot_pos(i: int) -> Vector2:
+	var x: float = _spread(i) * 0.9
+	if wall_half_side <= 0.0 or absf(x) <= wall_half_side:
+		return Vector2(x, WALL_Y)
+	var d: float = absf(x) - wall_half_side
+	return Vector2(signf(x) * (wall_half_side + cos(wall_turn) * d), WALL_Y + sin(wall_turn) * d)
+
+
+## A defender behind the wall: ranged into a free wall-top slot (+25% range,
+## half ranged damage taken), everyone else `melee_gate_depth` m inside the gate.
+func place_defender(unit_id: String, town: Town, p_army_id: int = -1) -> Soldier:
+	var s: Soldier = add_soldier(unit_id, DEFENDER, Vector2.ZERO, town)
+	s.army_id = p_army_id
+	if has_wall() and s.ranged and not s.siege and _wall_used < wall_slot_count():
+		s.on_wall = true
+		s.pos = wall_slot_pos(_wall_used)
+		_wall_used += 1
+		_apply_wall_bonus(s)
+		return s
+	var row: int = _inner_used / ROW_WIDTH
+	var col: int = _inner_used % ROW_WIDTH
+	_inner_used += 1
+	var depth: float = float(Defs.mil("melee_gate_depth")) if has_wall() else 3.0
+	s.pos = Vector2(_spread(col) * 0.8, depth + float(row) * ROW_SPACING)
+	return s
 
 
 ## Column i -> x: 0, +1, -1, +2, -2 ... spacings centred on x = 0.
@@ -338,6 +409,9 @@ func _inside(p: Vector2) -> bool:
 func _valid_target(s: Soldier, e: Soldier) -> bool:
 	if not e.alive or e.team == s.team or s.structures_only:
 		return false
+	if e.on_wall and not s.ranged:
+		# Melee can't climb the wall.
+		return false
 	if not _walled:
 		return true
 	if context == Context.RAID:
@@ -388,19 +462,6 @@ func advance(real_dt: float) -> void:
 		step()
 
 
-## Calls to run_to_end since start-up. Tests use it to prove road and
-## outskirts fights are stepped live, never resolved instantly.
-static var run_to_end_calls: int = 0
-
-
-## Runs to the end (Skip, off-screen battles).
-func run_to_end() -> BattleResult:
-	run_to_end_calls += 1
-	while not finished:
-		step()
-	return result()
-
-
 func step() -> void:
 	if finished:
 		return
@@ -420,6 +481,7 @@ func step() -> void:
 		_act(s, dt)
 	_separate()
 	advance_projectiles(dt)
+	_step_capture(dt)
 	_check_end()
 
 
@@ -451,6 +513,12 @@ func _act(s: Soldier, dt: float) -> void:
 			# Can't breach: wait off to the side of the gate, under the arrows.
 			var side: float = 1.0 if s.pos.x >= 0.0 else -1.0
 			_move_toward(s, Vector2(side * maxf(absf(s.pos.x), gate_half + 3.0), WALL_OUT - 3.0), dt)
+		elif capture_mode and gate_open() and not s.on_wall and not s.siege:
+			# Through the breach to the Town Hall square (attackers hold it,
+			# defenders contest it).
+			var spot: Vector2 = capture_point + Vector2(float(s.id % 7) - 3.0, float((s.id / 7) % 5) - 2.0) * 0.9
+			if s.pos.distance_to(spot) > 0.6:
+				_move_toward(s, spot, dt)
 		return
 	var e: Soldier = s.target
 	var dist: float = s.pos.distance_to(e.pos)
@@ -587,11 +655,21 @@ func _damage_gate(dmg: float, at: Vector2) -> void:
 			s.retarget_in = 0.0
 
 
+## Stone on the wall segments. Only a Siege Engine brings down an L3+ wall;
+## below that the wall can be battered to 0, which opens a BREACH gap.
 func _damage_wall(dmg: float, at: Vector2) -> void:
-	var real: float = minf(dmg, maxf(wall_hp - 1.0, 0.0))
+	if wall_hp <= 0.0 or dmg <= 0.0:
+		return
+	var floor_hp: float = 1.0 if wall_level >= 3 and not _siege_engine_alive() else 0.0
+	var real: float = minf(dmg, maxf(wall_hp - floor_hp, 0.0))
 	wall_hp -= real
 	wall_damage += real
 	impacts.append({"pos": at, "kind": "wall_hit"})
+	if wall_hp <= 0.0 and not wall_breached:
+		wall_breached = true
+		impacts.append({"pos": Vector2(at.x, 0.0), "kind": "wall_breach"})
+		for s: Soldier in soldiers:
+			s.retarget_in = 0.0
 
 
 func _siege_engine_alive() -> bool:
@@ -677,6 +755,9 @@ func _land(p: Projectile) -> void:
 			_damage_wall(p.structure_damage * 0.5, p.to)
 		return
 	if p.splash > 0.0:
+		if p.team == ATTACKER and has_wall() and absf(p.to.y - WALL_Y) <= p.splash + 1.0 and p.structure_damage > 0.0:
+			# Catapult stones on the wall top chip the segment too.
+			_damage_wall(p.structure_damage * float(Defs.mil("catapult_segment_share")), p.to)
 		for o: Soldier in soldiers:
 			if o.alive and o.pos.distance_to(p.to) <= p.splash:
 				# Crews aim away from their own men: friends in the splash are
@@ -724,6 +805,55 @@ func check_end() -> void:
 		_check_end()
 
 
+# --- Capture ring (docs 1.6) ----------------------------------------------
+
+func in_capture_ring(p: Vector2) -> bool:
+	return p.distance_to(capture_point) <= capture_radius
+
+
+## Living defenders inside the walls (wall-top archers don't count).
+func defenders_inside() -> int:
+	var n: int = 0
+	for s: Soldier in _team[DEFENDER]:
+		if s.alive and not s.on_wall and not s.retreating and _inside(s.pos):
+			n += 1
+	return n
+
+
+## Any living defender (not on the wall) standing in the capture ring.
+func defender_in_ring() -> bool:
+	for s: Soldier in _team[DEFENDER]:
+		if s.alive and not s.on_wall and not s.retreating and in_capture_ring(s.pos):
+			return true
+	return false
+
+
+func _step_capture(dt: float) -> void:
+	if not capture_mode or captured or not gate_open():
+		return
+	var att_in: bool = false
+	for s: Soldier in _team[ATTACKER]:
+		if s.alive and not s.retreating and not s.siege and in_capture_ring(s.pos):
+			att_in = true
+			break
+	var def_in: bool = defender_in_ring()
+	if not capture_started and (att_in or (defenders_inside() == 0 and _alive[ATTACKER] > 0)):
+		capture_started = true
+		impacts.append({"pos": capture_point, "kind": "capture_start"})
+	if not capture_started:
+		return
+	capture_paused = def_in or not att_in
+	if capture_paused:
+		return
+	capture_progress = minf(capture_progress + dt, capture_time)
+	if capture_progress >= capture_time:
+		captured = true
+
+
+func capture_share() -> float:
+	return clampf(capture_progress / maxf(capture_time, 0.001), 0.0, 1.0)
+
+
 # --- End and result -------------------------------------------------------
 
 func _check_end() -> void:
@@ -736,6 +866,15 @@ func _check_end() -> void:
 		if time >= plunder_time:
 			_finish(ATTACKER)
 		return
+	if capture_mode:
+		if captured:
+			_finish(ATTACKER)
+			return
+		if gate_open():
+			# Inside: only the capture ring (or the attackers dying) ends it.
+			if time >= time_limit and not capture_started:
+				_finish(DEFENDER)
+			return
 	if def == 0:
 		if gate_open():
 			_finish(ATTACKER)

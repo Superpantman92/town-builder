@@ -1,10 +1,16 @@
 class_name Engagement
 extends RefCounted
-## A real-time battle on the world map (docs/REDESIGN_ARMIES_UI.md 1.3-1.5).
-## Wraps a ROAD-context BattleSim in a local frame: side 0 stands at -y,
-## side 1 at +y, and `fwd` points from side 0 to side 1 on the ground. Any
-## number of armies can join either side while it runs. Pure logic: `Game`
-## owns the list, steps it, and applies the results to the armies.
+## A real-time battle on the world map (docs/REDESIGN_ARMIES_UI.md 1.3-1.6).
+## Wraps a BattleSim in a local frame: side 0 stands at -y, side 1 at +y, and
+## `fwd` points from side 0 to side 1 on the ground. Any number of armies can
+## join either side while it runs. Pure logic: `Game` owns the list, steps it
+## over game time, and applies the results to the armies.
+##
+## A SIEGE (`create_siege`) is the wall / garrison assault at a town or fort:
+## the local origin is the middle of the gate, the sim's wall line (y = 0)
+## lies on the gate segment of the real wall, the archer slots bend round the
+## corners onto the wall top, the garrison fights as GARRISON_KEY soldiers,
+## and the capture ring sits on the Town Hall.
 
 var id: int = 0
 ## Centre of the engagement zone on the map (y = 0).
@@ -31,7 +37,56 @@ var joined_units: Dictionary = {}
 var spawned: Dictionary = {}
 ## Loot dropped by beaten or fleeing armies; the victors recover it.
 var loot_pool: Dictionary = {}
+## Wall / garrison assault at `site_id` (docs 1.6).
+var siege: bool = false
+## Centre of the besieged site on the map.
+var site_center: Vector3 = Vector3.ZERO
+## Height of the wall top the archer slots stand on.
+var wall_height: float = 0.0
+## Garrison units that joined the defence (not an army).
+const GARRISON_KEY := -2
+## Seconds since the gate / wall broke (dust VFX), -1 while it holds.
+var breach_age: float = -1.0
 
+
+## Gate frame of a site on the map (gate faces the map centre, as drawn by
+## MapBuilder): {"gate", "inward", "radius", "half_side", "turn"}.
+static func site_frame(site_pos: Vector3, is_fort: bool) -> Dictionary:
+	var out := Vector3(-site_pos.x, 0.0, -site_pos.z)
+	out = out.normalized() if out.length() > 0.1 else Vector3(0, 0, 1)
+	var r: float = float(Defs.mil("fort_wall_radius" if is_fort else "town_wall_radius"))
+	var turn: float = PI * 0.5 if is_fort else PI * 0.25
+	var half: float = r if is_fort else r * tan(PI / 8.0)
+	return {"gate": Vector3(site_pos.x, 0.0, site_pos.z) + out * r, "inward": -out, "radius": r,
+		"half_side": half, "turn": turn}
+
+
+## Wall / garrison assault: attacker `a` outside the gate of `site` (at
+## `site_pos`), the garrison `garrison` on the walls and behind the gate.
+static func create_siege(p_id: int, site: Town, site_pos: Vector3, a: Army, a_town: Town, garrison: Dictionary, seed_value: int) -> Engagement:
+	var e := Engagement.new()
+	e.id = p_id
+	e.siege = true
+	e.site_id = site.id
+	e.site_center = Vector3(site_pos.x, 0.0, site_pos.z)
+	var f: Dictionary = site_frame(site_pos, site.is_fort)
+	e.center = f["gate"]
+	e.fwd = f["inward"]
+	e.right = Vector3(e.fwd.z, 0.0, -e.fwd.x)
+	var ctx: BattleSim.Context = BattleSim.context_for(a.mode, site, true)
+	e.sim = BattleSim.new(ctx, site.level("wall"), seed_value)
+	e.sim.wall_half_side = float(f["half_side"])
+	e.sim.wall_turn = float(f["turn"])
+	e.wall_height = (3.2 if site.is_fort else 2.4 + 0.5 * site.level("wall")) if site.level("wall") > 0 else 1.8
+	if a.mode == Army.Mode.CAPTURE and ctx != BattleSim.Context.RAID:
+		# Town Hall stands 1.5 m behind the town centre (TownVisual); forts: the keep.
+		var hall: Vector3 = e.site_center + e.fwd * (0.0 if site.is_fort else 1.5)
+		e.sim.enable_capture(e.to_local(hall))
+	e.deploy_left = float(Defs.mil("deploy_time"))
+	var at: Vector3 = e.center - e.fwd * float(Defs.mil("siege_deploy_distance"))
+	e.add_army(a, BattleSim.ATTACKER, at, a_town)
+	e.add_garrison(garrison, site)
+	return e
 
 static func create(p_id: int, a: Army, pa: Vector3, a_town: Town, b: Army, pb: Vector3, b_town: Town, seed_value: int) -> Engagement:
 	var e := Engagement.new()
@@ -56,6 +111,19 @@ func to_local(p: Vector3) -> Vector2:
 
 func to_world(l: Vector2) -> Vector3:
 	return center + right * l.x + fwd * l.y
+
+
+## The garrison defends: ranged on the wall top, melee inside the gate.
+func add_garrison(p_units: Dictionary, town: Town) -> void:
+	_add_units(GARRISON_KEY, p_units, BattleSim.DEFENDER, Vector3.ZERO, town)
+
+
+## World position of a soldier: wall-top archers stand on the wall.
+func soldier_world(s: BattleSim.Soldier) -> Vector3:
+	var p: Vector3 = to_world(s.pos)
+	if s.on_wall:
+		p.y = wall_height
+	return p
 
 
 func has_army(a: Army) -> bool:
@@ -84,23 +152,44 @@ func active_armies() -> Array[Army]:
 ## behind, ranged 8 m behind, siege at the back (docs 1.3).
 func add_army(a: Army, side: int, at: Vector3, town: Town) -> void:
 	sides[side].append(a)
-	joined_units[a.id] = a.units.duplicate()
+	_add_units(a.id, a.units, side, at, town)
+
+
+func _add_units(key: int, p_units: Dictionary, side: int, at: Vector3, town: Town) -> void:
+	joined_units[key] = p_units.duplicate()
+	if siege and side == BattleSim.DEFENDER:
+		# Defenders man the walls: archer slots first, melee behind the gate.
+		var per_d: int = maxi(1, ceili(float(Town.count_units(p_units)) / float(Defs.mil("max_soldiers_per_side"))))
+		var made: Dictionary = {}
+		var order: Array[String] = []
+		for u: String in Defs.unit_order:
+			if int(p_units.get(u, 0)) > 0:
+				order.append(u)
+		order.sort_custom(func(x: String, y: String) -> bool: return BattleSim.rank_of(x) < BattleSim.rank_of(y))
+		for u: String in order:
+			var n: int = ceili(float(p_units[u]) / float(per_d))
+			made[u] = n
+			for i: int in n:
+				sim.place_defender(u, town, key)
+		spawned[key] = made
+		return
+	var a_units: Dictionary = p_units
 	var sign_y: float = -1.0 if side == BattleSim.ATTACKER else 1.0
 	var l: Vector2 = to_local(at)
 	var base: float = maxf(absf(l.y), 6.0)
 	var cx: float = clampf(l.x, -20.0, 20.0)
-	var total: int = Town.count_units(a.units)
+	var total: int = Town.count_units(a_units)
 	var per: int = maxi(1, ceili(float(total) / float(Defs.mil("max_soldiers_per_side"))))
 	var ids: Array[String] = []
 	for u: String in Defs.unit_order:
-		if int(a.units.get(u, 0)) > 0:
+		if int(a_units.get(u, 0)) > 0:
 			ids.append(u)
 	ids.sort_custom(func(x: String, y: String) -> bool: return BattleSim.rank_of(x) < BattleSim.rank_of(y))
 	var counts: Dictionary = {}
 	var ranged_off: float = float(Defs.mil("ranged_line_offset"))
 	var row_in_rank: Dictionary = {}
 	for u: String in ids:
-		var n: int = ceili(float(a.units[u]) / float(per))
+		var n: int = ceili(float(a_units[u]) / float(per))
 		counts[u] = n
 		var rk: int = BattleSim.rank_of(u)
 		var rank_depth: float = [0.0, BattleSim.ROW_SPACING, ranged_off, ranged_off + 4.0][rk]
@@ -112,8 +201,8 @@ func add_army(a: Army, side: int, at: Vector3, town: Town) -> void:
 			var depth: float = base + rank_depth + float(row) * BattleSim.ROW_SPACING
 			var pos := Vector2(cx + BattleSim._spread(col), sign_y * depth)
 			var s: BattleSim.Soldier = sim.add_soldier(u, side, pos, town)
-			s.army_id = a.id
-	spawned[a.id] = counts
+			s.army_id = key
+	spawned[key] = counts
 
 
 ## Soldiers of army `a` (alive or not).
@@ -136,12 +225,17 @@ func alive_of(a: Army) -> int:
 ## Surviving units of `a` (alive or safely off the field), scaled back from
 ## soldiers to the real unit counts.
 func survivors(a: Army) -> Dictionary:
+	return survivors_of(a.id)
+
+
+## Survivors of an army id or GARRISON_KEY.
+func survivors_of(key: int) -> Dictionary:
 	var standing: Dictionary = {}
 	for s: BattleSim.Soldier in sim.soldiers:
-		if s.army_id == a.id and (s.alive or s.left_field):
+		if s.army_id == key and (s.alive or s.left_field):
 			standing[s.unit] = int(standing.get(s.unit, 0)) + 1
-	var brought: Dictionary = joined_units.get(a.id, {})
-	var made: Dictionary = spawned.get(a.id, {})
+	var brought: Dictionary = joined_units.get(key, {})
+	var made: Dictionary = spawned.get(key, {})
 	var out: Dictionary = {}
 	for u: String in brought:
 		var sp: int = int(made.get(u, 0))
@@ -158,9 +252,13 @@ func survivors(a: Army) -> Dictionary:
 
 ## Units lost by `a` so far.
 func losses(a: Army) -> Dictionary:
+	return losses_of(a.id)
+
+
+func losses_of(key: int) -> Dictionary:
 	var out: Dictionary = {}
-	var surv: Dictionary = survivors(a)
-	var brought: Dictionary = joined_units.get(a.id, {})
+	var surv: Dictionary = survivors_of(key)
+	var brought: Dictionary = joined_units.get(key, {})
 	for u: String in brought:
 		var l: int = int(brought[u]) - int(surv.get(u, 0))
 		if l > 0:
@@ -225,6 +323,10 @@ func step(dt: float) -> void:
 		if dt <= 0.0:
 			return
 	sim.advance(dt)
+	if breach_age >= 0.0:
+		breach_age += dt
+	elif siege and sim.has_wall() and sim.gate_open():
+		breach_age = 0.0
 	for aid: int in retreating.keys():
 		retreating[aid] = float(retreating[aid]) - dt
 
@@ -243,6 +345,12 @@ func balance() -> float:
 	var a: float = power(0)
 	var b: float = power(1)
 	return 0.5 if a + b <= 0.0 else a / (a + b)
+
+
+## Far (off-screen) fights run on the 5 Hz tick with no projectile visuals.
+func set_far(on: bool) -> void:
+	if sim.far != on:
+		sim.set_far(on)
 
 
 func winner_side() -> int:

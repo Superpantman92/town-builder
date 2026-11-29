@@ -10,7 +10,6 @@ extends Node3D
 @onready var army_panel: PanelContainer = $UI/ArmyPanel
 @onready var armies: Node3D = $Armies
 
-const BATTLE_SCENE := preload("res://scenes/battle/battle.tscn")
 const WarningBanner := preload("res://scripts/ui/warning_banner.gd")
 const EndScreen := preload("res://scripts/ui/end_screen.gd")
 const Tutorial := preload("res://scripts/ui/tutorial.gd")
@@ -19,9 +18,8 @@ const OfferPopup := preload("res://scripts/ui/offer_popup.gd")
 const ArmyCommand := preload("res://scripts/ui/army_command.gd")
 const RoutePreview := preload("res://scripts/world/route_preview.gd")
 const EngagementLayer := preload("res://scripts/world/engagement_layer.gd")
+const StressTest := preload("res://scripts/world/stress_test.gd")
 
-## The open Battle view, or null.
-var battle: Node3D
 var diplomacy: PanelContainer
 ## Phase A roster rail, command bar and radial.
 var command: Control
@@ -37,7 +35,6 @@ func _ready() -> void:
 	town_panel.send_army_requested.connect(open_send_dialog)
 	site_info.send_army_requested.connect(open_send_dialog)
 	Game.ai_enabled = true
-	Game.battle_started.connect(_on_battle_started)
 	var battles := EngagementLayer.new()
 	battles.name = "EngagementLayer"
 	add_child(battles)
@@ -49,18 +46,6 @@ func _ready() -> void:
 	command.route_preview = route_preview
 	$UI.add_child(command)
 	command.army_selected.connect(func(id: int) -> void: armies.selected_id = id)
-	var skirmish := Button.new()
-	skirmish.name = "SkirmishButton"
-	skirmish.text = "Skirmish (F8)"
-	skirmish.focus_mode = Control.FOCUS_NONE
-	skirmish.anchor_top = 1.0
-	skirmish.anchor_bottom = 1.0
-	skirmish.offset_left = 8.0
-	skirmish.offset_top = -40.0
-	skirmish.offset_bottom = -8.0
-	skirmish.offset_right = 130.0
-	skirmish.pressed.connect(open_skirmish)
-	$UI.add_child(skirmish)
 	var banner := WarningBanner.new()
 	banner.anchor_left = 0.5
 	banner.anchor_right = 0.5
@@ -92,10 +77,10 @@ func _ready() -> void:
 	dip_btn.focus_mode = Control.FOCUS_NONE
 	dip_btn.anchor_top = 1.0
 	dip_btn.anchor_bottom = 1.0
-	dip_btn.offset_left = 140.0
+	dip_btn.offset_left = 8.0
 	dip_btn.offset_top = -40.0
 	dip_btn.offset_bottom = -8.0
-	dip_btn.offset_right = 270.0
+	dip_btn.offset_right = 138.0
 	dip_btn.pressed.connect(toggle_diplomacy)
 	$UI.add_child(dip_btn)
 	var offer := OfferPopup.new()
@@ -116,70 +101,18 @@ func _ready() -> void:
 	end.offset_bottom = 120.0
 	$UI.add_child(end)
 	Game.match_ended.connect(_on_match_ended)
-	skirmish.tooltip_text = "Battle sandbox with preset armies"
 	focus_player()
-	if Game.start_skirmish:
-		Game.start_skirmish = false
-		open_skirmish.call_deferred()
+	if Game.stress_test or StressTest.requested():
+		Game.stress_test = false
+		var st := StressTest.new()
+		st.name = "StressTest"
+		add_child(st)
 
 
 func _exit_tree() -> void:
 	Game.ai_enabled = false
 	if Game.match_ended.is_connected(_on_match_ended):
 		Game.match_ended.disconnect(_on_match_ended)
-	if Game.battle_started.is_connected(_on_battle_started):
-		Game.battle_started.disconnect(_on_battle_started)
-
-
-## Opens the Battle view over the (hidden) world map.
-func _open_battle_view() -> Node3D:
-	if battle != null:
-		return battle
-	battle = BATTLE_SCENE.instantiate()
-	add_child(battle)
-	battle.closed.connect(close_battle)
-	world.visible = false
-	armies.visible = false
-	$UI.visible = false
-	return battle
-
-
-func close_battle() -> void:
-	if battle == null:
-		return
-	var from_game: bool = battle.from_game
-	if not battle.ended and from_game:
-		battle.skip()
-	battle.queue_free()
-	battle = null
-	world.visible = true
-	armies.visible = true
-	$UI.visible = true
-	(camera_rig.get_node("Camera3D") as Camera3D).current = true
-	if not Game.pending_battle.is_empty():
-		Game.finish_battle()
-	if from_game:
-		Game.paused = false
-
-
-## F8 / debug button: pick two armies and watch them fight.
-func open_skirmish() -> void:
-	if battle != null:
-		return
-	var was_paused: bool = Game.paused
-	Game.paused = true
-	_open_battle_view().open_skirmish()
-	battle.closed.connect(func() -> void: Game.paused = was_paused if Game.pending_battle.is_empty() else true)
-
-
-func _on_battle_started(b: Dictionary) -> void:
-	if battle != null:
-		close_battle()
-	var a: Army = b["army"]
-	var home: Town = Game.town(a.origin)
-	var dest: Town = Game.site(b["site_id"]) if b.has("site_id") else Game.town((b["defender_army"] as Army).origin)
-	var def_owner: String = dest.owner if b.has("site_id") else (b["defender_army"] as Army).owner
-	_open_battle_view().start(b["sim"], b["title"], _side_color(home.owner, home.color), _side_color(def_owner, dest.color), true)
 
 
 static func _side_color(owner: String, c: Color) -> Color:
@@ -243,42 +176,59 @@ func focus_latest_battle() -> void:
 
 
 func toggle_pause() -> void:
-	if Game.match_over or not Game.pending_battle.is_empty():
+	if Game.match_over:
 		return
 	Game.paused = not Game.paused
 	Game.speed_changed.emit(Game.speed)
 
 
+## One action per key (docs 2.5). Army orders A R O W H B X live in
+## ArmyCommand.KEYS and only fire while an army is selected; none of these
+## keys overlaps them, so H is Halt and nothing else.
+const HOTKEYS := {
+	KEY_F: "focus_selection", KEY_SPACE: "focus_latest_battle", KEY_T: "toggle_town_panel",
+	KEY_G: "toggle_diplomacy", KEY_P: "toggle_pause", KEY_1: "speed_1", KEY_2: "speed_2",
+	KEY_3: "speed_3", KEY_ESCAPE: "back_out",
+}
+
+
+## F: centre on the selected army, else on the home town.
+func focus_selection() -> void:
+	var a: Army = Game.army(command.selected_id) if command.selected_id >= 0 else null
+	if a != null:
+		camera_rig.focus(a.position(Game.roads))
+	else:
+		focus_player()
+
+
+func back_out() -> void:
+	town_panel.hide()
+	site_info.hide()
+	send_dialog.hide()
+	army_panel.hide()
+	diplomacy.hide()
+
+
+## Runs the action bound to `keycode`. False when the key is unbound.
+func run_hotkey(keycode: int) -> bool:
+	if not HOTKEYS.has(keycode):
+		return false
+	var action: String = HOTKEYS[keycode]
+	if action.begins_with("speed_"):
+		# Plain 1/2/3 set the speed (orders stay allowed while paused).
+		Game.set_speed(Game.SPEEDS[int(action.substr(6)) - 1])
+	else:
+		call(action)
+	return true
+
+
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.echo and (event as InputEventKey).keycode == KEY_F8:
-		open_skirmish()
-		return
-	if battle != null:
-		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		if command.handle_key((event as InputEventKey).keycode):
 			get_viewport().set_input_as_handled()
 			return
-		match (event as InputEventKey).keycode:
-			KEY_H:
-				focus_player()
-			KEY_SPACE:
-				focus_latest_battle()
-			KEY_T:
-				toggle_town_panel()
-			KEY_G:
-				toggle_diplomacy()
-			KEY_P:
-				toggle_pause()
-			KEY_1, KEY_2, KEY_3:
-				# Plain 1/2/3 set the speed (orders stay allowed while paused).
-				Game.set_speed(Game.SPEEDS[(event as InputEventKey).keycode - KEY_1])
-			KEY_ESCAPE:
-				town_panel.hide()
-				site_info.hide()
-				send_dialog.hide()
-				army_panel.hide()
-				diplomacy.hide()
+		if run_hotkey((event as InputEventKey).keycode):
+			get_viewport().set_input_as_handled()
 	elif event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
 		if mb.button_index == MOUSE_BUTTON_RIGHT and mb.pressed and command.selected_id >= 0:

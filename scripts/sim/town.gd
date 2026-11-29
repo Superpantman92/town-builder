@@ -42,6 +42,8 @@ var production_bonus: float = 0.0
 var production_mult: float = 1.0
 ## Neutral forts are Town objects with no economy.
 var is_fort: bool = false
+## Siege damage shown on the map: "" (intact), "gate" (broken gate) or "wall" (breach gap).
+var breach: String = ""
 
 
 static func create_start(p_id: String, p_name: String, p_owner: String, p_color: Color, p_capital: bool = true) -> Town:

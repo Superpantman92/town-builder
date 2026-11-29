@@ -1,4 +1,6 @@
 extends GutTest
+
+const Runner := preload("res://tests/sim_runner.gd")
 ## Armies, marching, recall, the battle resolver, raids and captures (GDD 5).
 
 
@@ -176,12 +178,17 @@ func test_capture_transfers_ownership_with_penalty() -> void:
 	baron.stock["wood"] = 500.0
 	var a: Army = Game.send_army("player", "baron", {"trained_footman": 40}, Army.Mode.CAPTURE)
 	Game.step(a.eta() - 0.01)
-	var wood: float = float(baron.stock["wood"])
-	Game.step(0.02)
+	# The wall assault is a live siege, then the 60 s capture ring.
+	var wood: float = 0.0
+	var t0: float = Game.clock
+	while baron.owner != "player" and Game.clock - t0 < 900.0:
+		wood = float(baron.stock["wood"])
+		Game.step(0.1)
+	assert_gt(Game.clock - t0, float(Defs.mil("capture_time")), "siege + capture ring take game time")
 	assert_eq(baron.owner, "player")
 	assert_eq(baron.level("barracks"), 2)
 	assert_eq(baron.level("town_hall"), 1, "Town Hall stays at its minimum")
-	assert_almost_eq(float(baron.stock["wood"]), floorf(wood / 2.0), 1.0)
+	assert_almost_eq(float(baron.stock["wood"]), floorf(wood / 2.0), 2.0)
 	assert_gte(baron.unit_count(), 10)
 	assert_true(t.away.is_empty())
 	assert_eq(Game.armies.size(), 0)
@@ -192,6 +199,9 @@ func test_capture_with_too_few_survivors_walks_home() -> void:
 	t.units = {"trained_footman": 8}
 	var a: Army = Game.send_army("player", "baron", {"trained_footman": 8}, Army.Mode.CAPTURE)
 	Game.step(a.eta() + 0.1)
+	var t0: float = Game.clock
+	while Game.armies.has(a) and a.mode != Army.Mode.RETURN and Game.clock - t0 < 900.0:
+		Game.step(0.5)
 	assert_eq(Game.town("baron").owner, "baron")
 	assert_eq(a.mode, Army.Mode.RETURN)
 
@@ -207,6 +217,9 @@ func test_forts_have_garrison_and_give_production_bonus() -> void:
 	t.units = {"trained_footman": 50}
 	var a: Army = Game.send_army("player", "fort_west", {"trained_footman": 50}, Army.Mode.CAPTURE)
 	Game.step(a.eta() + 0.1)
+	var t0: float = Game.clock
+	while fort.owner != "player" and Game.clock - t0 < 900.0:
+		Game.step(0.5)
 	assert_eq(fort.owner, "player")
 	assert_almost_eq(t.production_bonus, 0.1, 0.0001)
 	assert_almost_eq(float(Economy.production(t)["wood"]), base * 1.1, 0.001)
@@ -214,14 +227,14 @@ func test_forts_have_garrison_and_give_production_bonus() -> void:
 
 func test_resolver_interface_and_wall_bonus() -> void:
 	var def_town: Town = Town.create_start("d", "D", "baron", Color.RED)
-	var r: BattleResult = BattleResolver.resolve({"footman": 10}, null, {"footman": 8}, def_town, {"rng": _rng()})
+	var r: BattleResult = Runner.resolve({"footman": 10}, null, {"footman": 8}, def_town, {"rng": _rng()})
 	assert_true(r.attacker_won)
 	assert_eq(int(r.defender_losses["footman"]), 8)
 	assert_gt(int(r.attacker_losses.get("footman", 0)), 0)
 	assert_lt(int(r.attacker_losses.get("footman", 0)), 10)
 	def_town.levels["wall"] = 5
 	# Phase 3: footmen can't hack a Wall L5 gate, so the assault stalls.
-	var r2: BattleResult = BattleResolver.resolve({"footman": 6}, null, {"footman": 5}, def_town, {"rng": _rng(), "mode": Army.Mode.CAPTURE})
+	var r2: BattleResult = Runner.resolve({"footman": 6}, null, {"footman": 5}, def_town, {"rng": _rng(), "mode": Army.Mode.CAPTURE})
 	assert_false(r2.attacker_won, "Wall L5 gives +50%")
 
 
@@ -229,8 +242,8 @@ func test_capture_against_wall_3_needs_siege_engine() -> void:
 	var def_town: Town = Town.create_start("d", "D", "baron", Color.RED)
 	def_town.levels["wall"] = 3
 	var ctx: Dictionary = {"rng": _rng(), "mode": Army.Mode.CAPTURE}
-	var r: BattleResult = BattleResolver.resolve({"trained_footman": 50}, null, {"footman": 2}, def_town, ctx)
+	var r: BattleResult = Runner.resolve({"trained_footman": 50}, null, {"footman": 2}, def_town, ctx)
 	assert_false(r.attacker_won)
 	assert_eq(r.note, "Wall L3 needs a Siege Engine")
-	var r2: BattleResult = BattleResolver.resolve({"trained_footman": 50, "siege_engine": 1}, null, {"footman": 2}, def_town, ctx)
+	var r2: BattleResult = Runner.resolve({"trained_footman": 50, "siege_engine": 1}, null, {"footman": 2}, def_town, ctx)
 	assert_true(r2.attacker_won)

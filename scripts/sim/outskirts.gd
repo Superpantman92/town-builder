@@ -120,7 +120,7 @@ static func wall_archer_dps(town: Town, target_unit: String) -> float:
 	if town.level("wall") <= 0 or target_unit == "":
 		return 0.0
 	var armour: float = float(Military.combatant_stats(target_unit, null)["armour"])
-	var slots: int = int(float(Defs.mil("wall_width")) / BattleSim.COL_SPACING)
+	var slots: int = int(Defs.mil("wall_slots_per_segment")) * int(Defs.mil("wall_front_segments"))
 	var dps: float = 0.0
 	for u: String in Defs.unit_order:
 		var n: int = int(town.units.get(u, 0))
