@@ -3,25 +3,25 @@
 		{
 			"id": "wood",
 			"name": "Wood",
-			"capped_by": "warehouse",
+			"capped_by": "storage",
 			"exchange_base": 1
 		},
 		{
 			"id": "stone",
 			"name": "Stone",
-			"capped_by": "warehouse",
+			"capped_by": "storage",
 			"exchange_base": 1
 		},
 		{
 			"id": "iron",
 			"name": "Iron",
-			"capped_by": "warehouse",
+			"capped_by": "storage",
 			"exchange_base": 2
 		},
 		{
 			"id": "grain",
 			"name": "Grain",
-			"capped_by": "granary",
+			"capped_by": "storage",
 			"exchange_base": 1
 		},
 		{
@@ -30,52 +30,5 @@
 			"capped_by": "",
 			"exchange_base": 1
 		}
-	],
-	"economy": {
-		"field_base_per_min": 1.6,
-		"field_growth": 1.35,
-		"storage_base": 80.0,
-		"storage_growth": 1.4,
-		"gold_per_10_pop_per_min": 0.1,
-		"tax_grain_surplus_mult": 1.2,
-		"pop_per_building_level": 2,
-		"pop_per_unit": 1,
-		"pop_cap_per_house_level": 20,
-		"desertion_interval_s": 10.0,
-		"cost_growth": 1.6,
-		"build_time_base_s": 12.0,
-		"build_time_growth": 1.5,
-		"town_hall_build_speed_per_level": 0.1,
-		"base_queue_slots": 1,
-		"extra_queue_slot_town_hall_level": 3,
-		"level_cap_per_town_hall_level": 2,
-		"workshop_field_level_required": 2,
-		"tool_bonus_per_tier": [
-			0.0,
-			0.15,
-			0.3,
-			0.45
-		]
-	},
-	"start": {
-		"stock": {
-			"wood": 50,
-			"stone": 50,
-			"iron": 50,
-			"grain": 50,
-			"gold": 20
-		},
-		"buildings": {
-			"town_hall": 1,
-			"wall": 0,
-			"barracks": 1,
-			"warehouse": 1,
-			"granary": 1,
-			"houses": 2
-		},
-		"field_level": 1,
-		"units": {
-			"footman": 6
-		}
-	}
+	]
 }

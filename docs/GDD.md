@@ -10,6 +10,8 @@
 - 30–45 min matches. Player + 3 AI towns; hold 3 towns to win.
 
 ## 2. Resources
+> **Superseded by Phase E1** (section 19 and `docs/REDESIGN_ECONOMY_SLOTS.md`): plots, Town Hall caps, no Houses / Warehouse / Granary / pop. Sections 2, 3 and 18.1-18.2 are kept as history.
+
 Wood, Stone, Iron, Grain + Gold. Warehouse (wood/stone/iron) and Granary (grain) have caps; Gold uncapped in Treasury.
 50/50 rule: half of each resource from OUTER fields (outside walls, 8 plots, 2 per resource: Woodcutter, Quarry, Iron Mine, Farm; L1–10; 1.6/min at L1, x1.35 per level; raidable/burnable), half from INNER workshops (Sawmill, Masonry, Foundry, Mill; L1–5; each level adds output = average of its two fields, capped by level; safe unless town falls).
 Grain upkeep per unit; at 0 grain one random unit deserts every 10 s.
@@ -316,3 +318,44 @@ Place Trade reads its step buttons from `TradeBoard.steps(5)` (1/5/50) instead o
 hardcoded 5/50/500, and its default amount uses a minimum of 1 rather than 5. The diplomacy
 panel's quick amounts scale by the same factor: gift 10, direct offer 20 for 10, Market swap
 30, Exchange 10, spin boxes max 500 with a step of 1.
+
+
+## 19. Phase E1: build slots and resource economy (docs/REDESIGN_ECONOMY_SLOTS.md 1-5, 9)
+All values live in `data/economy.json` (buildings, levels, outputs, plots, raid/repair, speeds, start).
+`data/buildings.json` and the `economy` / `start` blocks of `resources.json` are gone.
+
+- **Plots:** 6 inside + 10 outside per town; any building on any plot; Town Hall and Wall use none.
+  Buildable plots TH1/2/3: 5/9/13 (top bar "Plots 4/5"). A plot under construction counts as used.
+- **Level cap:** no building above the Town Hall's level. Siege Workshop L1 needs TH2 (L2 needs TH3);
+  Embassy needs TH2. All buildings except producers are unique (one per town).
+- **Outputs/min** (L1/L2/L3, +25% on an outside plot, 0 while burned or under construction):
+  Woodcutter wood 6/12/20, Quarry stone 6/12/20, Iron Mine iron 4/8/14, Farm grain 8/16/26.
+  Sawmill / Stonemason / Mill 2/4/6 of their resource, Foundry iron 1/2/4, each + gold 1/2/4.
+  Tools (Blacksmith), fort bonus and AI difficulty still multiply.
+- **Costs W/S/I/G and times:** as in the spec section 2-3. Production L1: Woodcutter 15/10,
+  Quarry 20/5, Farm 15/10, Iron Mine 20/15; L2 60/40/10, L3 150/120/40/30; 20 / 45 / 90 s.
+  Economic 30/25/5, 80/60/20, 180/150/50/40; 30 / 60 / 120 s. Other buildings and the Wall use
+  30 / 60 / 120 s (not in the spec). TH2 200/150/40 in 90 s, TH3 500/400/120/100 in 180 s.
+  **Tuned:** Barracks L1 is **10/30** (spec 30/30) so the section 9 order is affordable at 4:30.
+- **Build queue:** 2 parallel builds at TH1/TH2, 3 at TH3 (needed for the 0:00 Woodcutter + Quarry).
+- **Demolish:** free and instant, refunds 50% of the wood and stone of all its levels, frees the plot.
+  Blocked while the plot has a queued build (cancel first; cancelling a new build frees the plot).
+- **Storage:** TH 300/800/2000 per resource + Storehouse 300/700/1500. Gold is uncapped.
+  Storehouse L2+ is the Hideout (15% of stock safe from raids).
+- **Income:** nothing until built; the Town Hall produces nothing. Taxes 0/1/2 gold/min at TH1/2/3.
+  Population and Houses are removed (no pop cap on training).
+- **Raids:** raiders loot and (with Burn) burn only built outside plots, 8 s per building
+  (`raid_burn_time_s`), the 3 richest. Burned buildings produce / work at level 0 until repaired.
+  Repair: 50% of the current level's cost (gold included), half its build time, uses a queue slot.
+- **Capture:** every building -1 level, down to L1 (a Wall at 0 stays 0); unfinished buildings are lost.
+- **Units:** only the building gates changed: Barracks L2 Trained Footman/Spearman, Archery Range L2
+  Crossbowman and Skilled Bowman, L3 Skilled Arbalest, Siege Workshop L2 Siege Engine; Barracks L3
+  -25% train time (`train_time_mult`) and +1 army cap. Start garrison 4 footmen. Costs/upkeep are E2.
+- **Market:** Quick Swap 3:1, 2:1 at Market L3 (`ai.json` `trade.swap_ratio*`).
+- **Speeds:** 1x / 2x / 4x on keys 1 / 2 / 3. AI grace period 6:00 (`player_grace_period` 360).
+- **AI:** opening Woodcutter, Quarry, Farm, Iron Mine, Barracks (`ai.json` `opening`); then
+  production buildings up to `max_producers_by_town_hall` [4, 6, 8] on outside plots; with plots
+  full it saves for the next Town Hall; repairs burned plots; personality weights pick the rest.
+- **Pacing note:** the first five minutes play out (tests/test_pacing.gd). With 5 TH1 plots and one
+  Woodcutter (7.5 wood/min) TH2 (200 wood) lands around 30 minutes, not the 12-15 target; the next
+  tuning pass should lower TH2's cost or raise TH1 output.

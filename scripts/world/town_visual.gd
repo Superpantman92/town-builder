@@ -1,6 +1,7 @@
 extends Node3D
 ## Placeholder town: wall ring (palisade at Wall 0), gatehouse, Town Hall,
-## houses and inner buildings by level, and the 8 field plots outside.
+## the 6 inside plots and the 10 outside plots (docs/REDESIGN_ECONOMY_SLOTS.md).
+## Empty plots show a bare pad; production buildings show their field.
 ## The gate faces local +Z. Rebuilds when one of its builds finishes, and
 ## when a siege breaks the gate (ModelLibrary `wall_gate_broken`) or the wall
 ## (`wall_breach` gap), each with a primitive fallback (docs 1.6, 2.7).
@@ -12,12 +13,8 @@ const WALL_RADIUS := 19.0
 const BUILDING_RING := 13.5
 const HOUSE_RING := 7.0
 const FIELD_RING := 30.0
-## Inner buildings with a fixed slot, in ring order. Houses and Town Hall are placed separately.
-const SLOT_ORDER: Array[String] = [
-	"barracks", "archery_range", "siege_workshop", "blacksmith", "watchtower",
-	"warehouse", "granary", "hideout", "market", "embassy",
-	"sawmill", "masonry", "foundry", "mill",
-]
+const FIELD_IDS: Array[String] = ["woodcutter", "quarry", "iron_mine", "farm"]
+const PAD_COLOR := Color(0.5, 0.42, 0.3)
 
 @export var town_id: String = "player"
 
@@ -154,55 +151,43 @@ static func _breach_fallback(seg_len: float, h: float) -> Node3D:
 	return n
 
 
+## Local position of plot `index` (inside plots on the building ring,
+## outside plots on the field ring, matching Outskirts.field_position).
+static func plot_pos(town: Town, index: int) -> Vector3:
+	return ring_pos(plot_angle(town, index), BUILDING_RING if bool(town.plots[index]["inside"]) else FIELD_RING)
+
+
+static func plot_angle(town: Town, index: int) -> float:
+	var group: Array[int] = []
+	var inside: bool = bool(town.plots[index]["inside"])
+	for i: int in town.plots.size():
+		if bool(town.plots[i]["inside"]) == inside:
+			group.append(i)
+	return ring_angle(group.find(index), group.size(), 1.0 if inside else 1.2)
+
+
 ## Build target under a point in the town's local space: "town_hall" for
-## the centre, a building slot id, "houses", "field:N", or "" for nothing.
+## the centre, "plot:N" for a plot, "wall" near the wall, or "" for nothing.
 static func target_at(town: Town, local: Vector3) -> String:
 	var p := Vector2(local.x, local.z)
-	var best: String = ""
-	var best_d: float = 3.2
-	var cands: Dictionary = {"town_hall": Vector3(0, 0, -1.5)}
-	for i: int in SLOT_ORDER.size():
-		cands[SLOT_ORDER[i]] = ring_pos(ring_angle(i, SLOT_ORDER.size(), 1.0), BUILDING_RING)
-	for i: int in 10:
-		var hp: Vector3 = ring_pos(ring_angle(i, 10, 1.0), HOUSE_RING)
-		if Vector2(hp.x, hp.z).distance_to(p) < best_d:
-			best_d = Vector2(hp.x, hp.z).distance_to(p)
-			best = "houses"
-	for id: String in cands:
-		var c: Vector3 = cands[id]
-		var d: float = Vector2(c.x, c.z).distance_to(p)
-		if d < best_d:
-			best_d = d
-			best = id
-	if best != "":
-		return best
+	if p.distance_to(Vector2(0, -1.5)) < 3.2:
+		return "town_hall"
+	for i: int in town.plots.size():
+		var c: Vector3 = plot_pos(town, i)
+		var r: float = 3.4 if bool(town.plots[i]["inside"]) else 6.0
+		if Vector2(c.x, c.z).distance_to(p) < r:
+			return Town.plot_target(i)
 	if p.length() < WALL_RADIUS + 1.5:
 		return "town_hall" if p.length() < WALL_RADIUS - 2.0 else "wall"
-	for i: int in town.fields.size():
-		var f: Vector3 = ring_pos(ring_angle(i, town.fields.size(), 1.2), FIELD_RING)
-		if Vector2(f.x, f.z).distance_to(p) < 6.0:
-			return Town.field_target(i)
 	return ""
 
 
 func _build_inner(town: Town) -> void:
 	MeshKit.cylinder(_content, WALL_RADIUS - 0.5, 0.06, Vector3(0, 0.03, 0), Color(0.6, 0.52, 0.38), 8)
 	_place_building("town_hall", town.level("town_hall"), Vector3(0, 0, -1.5), 0.0, town.color)
-	var houses: int = clampi(town.level("houses"), 0, 10)
-	for i: int in houses:
-		var a: float = ring_angle(i, 10, 1.0)
-		var h: Node3D = HOUSE_SCENE.instantiate()
-		h.position = ring_pos(a, HOUSE_RING)
-		h.rotation.y = a
-		_content.add_child(h)
-	for i: int in SLOT_ORDER.size():
-		var id: String = SLOT_ORDER[i]
-		var lv: int = town.level(id)
-		var a: float = ring_angle(i, SLOT_ORDER.size(), 1.0)
-		if lv <= 0:
-			MeshKit.box(_content, Vector3(2.5, 0.1, 2.0), ring_pos(a, BUILDING_RING) + Vector3(0, 0.08, 0), Color(0.5, 0.42, 0.3), a)
-			continue
-		_place_building(id, lv, ring_pos(a, BUILDING_RING), a, town.color)
+	for i: int in town.plots.size():
+		if bool(town.plots[i]["inside"]):
+			_build_plot(town, i)
 
 
 func _place_building(id: String, lv: int, pos: Vector3, rot: float, color: Color) -> void:
@@ -216,13 +201,31 @@ func _place_building(id: String, lv: int, pos: Vector3, rot: float, color: Color
 
 
 func _build_fields(town: Town) -> void:
-	for i: int in town.fields.size():
-		var plot: Dictionary = town.fields[i]
-		var a: float = ring_angle(i, town.fields.size(), 1.2)
+	for i: int in town.plots.size():
+		if not bool(town.plots[i]["inside"]):
+			_build_plot(town, i)
+
+
+## One plot: a pad when empty or under construction, a field for production
+## buildings, else the building on a pad (burned: dark pad and fire).
+func _build_plot(town: Town, i: int) -> void:
+	var plot: Dictionary = town.plots[i]
+	var a: float = plot_angle(town, i)
+	var pos: Vector3 = plot_pos(town, i)
+	var b: String = plot["building"]
+	var lv: int = int(plot["level"])
+	if b == "" or lv <= 0:
+		MeshKit.box(_content, Vector3(2.8, 0.1, 2.4) if bool(plot["inside"]) else Vector3(6.5, 0.1, 6.5), pos + Vector3(0, 0.08, 0), PAD_COLOR if b == "" else Palette.TIMBER, a)
+		return
+	if FIELD_IDS.has(b):
 		var f: Node3D = FIELD_SCENE.instantiate()
-		f.set("field_type", plot["type"])
-		f.set("level", int(plot["level"]))
+		f.set("field_type", b)
+		f.set("level", lv)
 		f.set("burned", bool(plot["burned"]))
-		f.position = ring_pos(a, FIELD_RING)
+		f.position = pos
 		f.rotation.y = a
 		_content.add_child(f)
+		return
+	if not bool(plot["inside"]):
+		MeshKit.box(_content, Vector3(6.5, 0.1, 6.5), pos + Vector3(0, 0.05, 0), Color(0.15, 0.13, 0.12) if bool(plot["burned"]) else Palette.SOIL, a)
+	_place_building(b, lv, pos, a, Color(0.2, 0.2, 0.2) if bool(plot["burned"]) else town.color)

@@ -8,7 +8,7 @@ const GLOBAL := {
 	"focus_selection": "Centre on the selection (else home)",
 	"focus_latest_battle": "Jump to the latest battle",
 	"toggle_pause": "Pause / resume",
-	"speed_1": "Speed 1x", "speed_2": "Speed 2x", "speed_3": "Speed 3x",
+	"speed_1": "Speed 1x", "speed_2": "Speed 2x", "speed_3": "Speed 4x",
 	"back_out": "Back: close pop-up, cancel target, deselect, then pause menu",
 }
 const CAMERA: Array = [

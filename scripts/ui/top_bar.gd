@@ -14,7 +14,7 @@ var chips: Dictionary = {}
 var row: HBoxContainer
 ## True when narrow: chips drop the storage cap.
 var compact: bool = false
-var _pop: Label
+var _plots: Label
 var _clock: Label
 var _pause: Button
 var _speed_buttons: Dictionary = {}
@@ -64,12 +64,12 @@ func _ready() -> void:
 		l.tooltip_text = "%s: stock / storage cap, net per minute" % r.capitalize()
 		left.add_child(l)
 		chips[r] = l
-	_chip_icon(left, "pop")
-	_pop = Label.new()
-	_pop.name = "Population"
-	_pop.mouse_filter = Control.MOUSE_FILTER_PASS
-	_pop.tooltip_text = "Population / cap. Each inner building level costs 2, each unit 1. Houses raise the cap."
-	left.add_child(_pop)
+	_chip_icon(left, "build")
+	_plots = Label.new()
+	_plots.name = "Plots"
+	_plots.mouse_filter = Control.MOUSE_FILTER_PASS
+	_plots.tooltip_text = "Plots used / buildable (Town Hall 1: 5, 2: 9, 3: 13). 6 inside the walls, 10 outside."
+	left.add_child(_plots)
 	var mid := HBoxContainer.new()
 	mid.name = "Clock"
 	mid.add_theme_constant_override("separation", 6)
@@ -198,7 +198,7 @@ func refresh() -> void:
 			l.add_theme_color_override("font_color", UiTheme.RED)
 		else:
 			l.remove_theme_color_override("font_color")
-	_pop.text = "%d/%d" % [Economy.population(t), Economy.pop_cap(t)]
+	_plots.text = "Plots %d/%d" % [t.plots_used(), t.plot_cap()]
 	_clock.text = "Day %d  %s" % [int(Game.clock / 600.0) + 1, Game.format_clock(Game.clock)]
 
 

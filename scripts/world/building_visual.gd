@@ -1,5 +1,5 @@
 extends Node3D
-## Visual for one inner building. Grows with its level: the footprint scales
+## Visual for one plot building (or the Town Hall). Grows with its level: the footprint scales
 ## up and higher levels add a second storey or tower.
 ##
 ## When `data/models.json` maps `bld_<building_id>` to a model, that model is
@@ -13,9 +13,7 @@ extends Node3D
 const STYLES: Dictionary = {
 	"town_hall": {"size": Vector3(5.5, 3.5, 4.5), "wall": Palette.STONE, "roof": Palette.ROOF_TILE},
 	"barracks": {"size": Vector3(5.0, 2.2, 3.0), "wall": Palette.TIMBER, "roof": Palette.ROOF_TILE},
-	"warehouse": {"size": Vector3(4.5, 2.6, 3.2), "wall": Palette.TIMBER, "roof": Palette.ROOF_ORANGE},
-	"granary": {"size": Vector3(2.6, 3.0, 2.6), "wall": Palette.PLASTER, "roof": Palette.ROOF_ORANGE, "round": true},
-	"hideout": {"size": Vector3(2.0, 1.0, 2.0), "wall": Palette.STONE_DARK, "roof": Palette.WOOD_DARK},
+	"storehouse": {"size": Vector3(4.5, 2.6, 3.2), "wall": Palette.TIMBER, "roof": Palette.ROOF_ORANGE},
 	"archery_range": {"size": Vector3(4.0, 1.6, 2.6), "wall": Palette.TIMBER, "roof": Palette.ROOF_TILE},
 	"siege_workshop": {"size": Vector3(5.0, 2.8, 4.0), "wall": Palette.WOOD_DARK, "roof": Palette.STONE_DARK},
 	"blacksmith": {"size": Vector3(3.2, 2.0, 2.8), "wall": Palette.STONE_DARK, "roof": Palette.ROOF_TILE},
@@ -23,7 +21,7 @@ const STYLES: Dictionary = {
 	"market": {"size": Vector3(3.6, 1.8, 3.0), "wall": Palette.PLASTER, "roof": Color(0.85, 0.75, 0.3)},
 	"embassy": {"size": Vector3(3.6, 2.6, 3.0), "wall": Palette.PLASTER, "roof": Color(0.4, 0.45, 0.7)},
 	"sawmill": {"size": Vector3(3.6, 1.8, 2.6), "wall": Palette.TIMBER, "roof": Palette.ROOF_ORANGE},
-	"masonry": {"size": Vector3(3.2, 1.8, 2.6), "wall": Palette.STONE, "roof": Palette.ROOF_TILE},
+	"stonemason": {"size": Vector3(3.2, 1.8, 2.6), "wall": Palette.STONE, "roof": Palette.ROOF_TILE},
 	"foundry": {"size": Vector3(3.2, 2.0, 2.6), "wall": Palette.STONE_DARK, "roof": Palette.STONE_DARK},
 	"mill": {"size": Vector3(2.4, 3.2, 2.4), "wall": Palette.PLASTER, "roof": Palette.ROOF_TILE, "round": true},
 }

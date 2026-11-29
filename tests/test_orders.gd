@@ -39,17 +39,17 @@ func test_create_refuses_more_than_the_garrison() -> void:
 func test_army_cap_by_barracks_level() -> void:
 	var expect := {0: 2, 1: 2, 2: 2, 3: 3, 4: 4, 5: 4, 8: 4}
 	for lv: int in expect:
-		_p().levels["barracks"] = lv
+		_p().set_level("barracks", lv)
 		assert_eq(Game.army_cap("player"), int(expect[lv]), "barracks L%d" % lv)
 
 
 func test_cap_blocks_a_third_army() -> void:
-	_p().levels["barracks"] = 1
+	_p().set_level("barracks", 1)
 	assert_not_null(Game.create_army("player", {"footman": 1}))
 	assert_not_null(Game.create_army("player", {"footman": 1}))
 	assert_null(Game.create_army("player", {"footman": 1}))
 	assert_string_contains(Game.create_block_reason("player", {"footman": 1}), "cap")
-	_p().levels["barracks"] = 3
+	_p().set_level("barracks", 3)
 	assert_not_null(Game.create_army("player", {"footman": 1}))
 
 
@@ -120,6 +120,7 @@ func test_eta_uses_slowest_unit() -> void:
 
 func test_raid_marches_fights_and_returns_with_loot() -> void:
 	Game.town("baron").units = {}
+	Game.town("baron").set_level("woodcutter", 1)
 	var a: Army = Game.create_army("player", {"footman": 10})
 	assert_true(Game.issue_order(a.id, Army.Order.RAID, "baron"))
 	assert_eq(a.state, Army.State.MARCHING)

@@ -26,7 +26,7 @@ static func entries() -> Array[Dictionary]:
 		return out
 	for i: int in t.queue.size():
 		var q: Dictionary = t.queue[i]
-		out.append({"icon": "upgrade", "text": "%s L%d %s" % [t.def_of(q["target"])["name"], int(q["to_level"]), Game.format_clock(ceilf(float(q["time_left"])))],
+		out.append({"icon": "upgrade", "text": "%s L%d %s" % [t.queue_label(q), int(q["to_level"]), Game.format_clock(ceilf(float(q["time_left"])))],
 			"progress": 1.0 - float(q["time_left"]) / maxf(float(q["time_total"]), 0.001),
 			"cancel": Game.cancel_upgrade.bind(t.id, i), "tip": "Cancel and refund the build"})
 	for b: String in (Defs.mil("training_buildings") as Array):

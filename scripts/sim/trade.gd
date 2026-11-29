@@ -1,14 +1,14 @@
 class_name Trade
 extends RefCounted
 ## Market trade (GDD section 7): fixed swaps and direct offers between towns.
-## The GDD's fixed swap is 2:1 (3:2 at Market L5); the trade board is the
+## The fixed Quick Swap is 3:1 (2:1 at Market L3); the trade board is the
 ## primary player-facing system (see TradeBoard).
 
 
 ## How many of `give` you hand over per 1 received at a Market swap.
 static func swap_ratio(t: Town) -> float:
-	if t.level("market") >= 5:
-		return float(Defs.trade("swap_ratio_l5"))
+	if t.level("market") >= int(Defs.trade("swap_ratio_top_level")):
+		return float(Defs.trade("swap_ratio_top"))
 	return float(Defs.trade("swap_ratio"))
 
 

@@ -52,7 +52,7 @@
 			"carry": 5,
 			"train_time": 30,
 			"requires": {
-				"barracks": 3
+				"barracks": 2
 			},
 			"class": "infantry",
 			"flags": {
@@ -114,7 +114,7 @@
 			"carry": 4,
 			"train_time": 32,
 			"requires": {
-				"barracks": 3
+				"barracks": 2
 			},
 			"class": "infantry",
 			"flags": {
@@ -173,7 +173,7 @@
 			"carry": 3,
 			"train_time": 30,
 			"requires": {
-				"archery_range": 3
+				"archery_range": 2
 			},
 			"class": "ranged",
 			"flags": {},
@@ -201,8 +201,7 @@
 			"carry": 3,
 			"train_time": 30,
 			"requires": {
-				"archery_range": 2,
-				"blacksmith": 2
+				"archery_range": 2
 			},
 			"class": "ranged",
 			"flags": {},
@@ -230,7 +229,7 @@
 			"carry": 3,
 			"train_time": 40,
 			"requires": {
-				"archery_range": 4
+				"archery_range": 3
 			},
 			"class": "ranged",
 			"flags": {
@@ -292,7 +291,7 @@
 			"carry": 0,
 			"train_time": 90,
 			"requires": {
-				"siege_workshop": 3
+				"siege_workshop": 2
 			},
 			"class": "siege",
 			"flags": {
@@ -311,7 +310,6 @@
 		],
 		"max_batches_per_queue": 5,
 		"max_batch_size": 50,
-		"train_speedup_per_level": 0.05,
 		"march_speed_scale": 0.32,
 		"recall_max_progress": 0.75,
 		"army_cap_base": 2,
@@ -320,11 +318,9 @@
 		"retreat_speed_mult": 1.2,
 		"column_spacing": 1.5,
 		"column_width": 2,
-		"hideout_share": 0.15,
 		"raid_gold_share": 0.25,
 		"raid_burn_fields": 2,
 		"capture_min_units": 10,
-		"repair_cost_share": 0.5,
 		"fort_production_bonus": 0.1,
 		"battle_random": 0.1,
 		"wall_defence_bonus_per_level": 0.1,
@@ -362,7 +358,6 @@
 		"outskirts_inner": 19.0,
 		"outskirts_outer": 45.0,
 		"field_ring": 30.0,
-		"raid_field_time": 8.0,
 		"raid_max_fields": 3,
 		"wall_archer_reach": 20.0,
 		"wall_archer_efficiency": 0.35,

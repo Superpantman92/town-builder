@@ -1,0 +1,801 @@
+{
+	"_comment": "Phase E1 economy (docs/REDESIGN_ECONOMY_SLOTS.md sections 1-5, 9). Rates are per minute at 1x. Costs/times per level: levels[0] is L1.",
+	"plots": {
+		"inside": 6,
+		"outside": 10
+	},
+	"outside_bonus": 0.25,
+	"demolish_refund_share": 0.5,
+	"demolish_refund_resources": [
+		"wood",
+		"stone"
+	],
+	"repair_cost_share": 0.5,
+	"repair_time_share": 0.5,
+	"raid_burn_time_s": 8.0,
+	"hideout_share": 0.15,
+	"capture_level_loss": 1,
+	"capture_min_level": 1,
+	"speeds": [
+		1.0,
+		2.0,
+		4.0
+	],
+	"tool_bonus_per_tier": [
+		0.0,
+		0.15,
+		0.3,
+		0.45
+	],
+	"desertion_interval_s": 10.0,
+	"start": {
+		"stock": {
+			"wood": 50,
+			"stone": 50,
+			"iron": 50,
+			"grain": 50,
+			"gold": 20
+		},
+		"units": {
+			"footman": 4
+		}
+	},
+	"buildings": [
+		{
+			"id": "town_hall",
+			"name": "Town Hall",
+			"kind": "core",
+			"uses_plot": false,
+			"max_level": 3,
+			"start_level": 1,
+			"levels": [
+				{
+					"cost": {},
+					"time": 0
+				},
+				{
+					"cost": {
+						"wood": 200,
+						"stone": 150,
+						"iron": 40
+					},
+					"time": 90
+				},
+				{
+					"cost": {
+						"wood": 500,
+						"stone": 400,
+						"iron": 120,
+						"gold": 100
+					},
+					"time": 180
+				}
+			],
+			"effects": {
+				"plot_cap": [
+					5,
+					9,
+					13
+				],
+				"storage_cap": [
+					300,
+					800,
+					2000
+				],
+				"taxes_gold_per_min": [
+					0,
+					1,
+					2
+				],
+				"build_queue_slots": [
+					2,
+					2,
+					3
+				]
+			},
+			"description": "Sets the plot cap, storage cap, taxes and the highest level any building can reach."
+		},
+		{
+			"id": "wall",
+			"name": "Wall",
+			"kind": "defence",
+			"uses_plot": false,
+			"max_level": 3,
+			"start_level": 0,
+			"levels": [
+				{
+					"cost": {
+						"wood": 20,
+						"stone": 60
+					},
+					"time": 30
+				},
+				{
+					"cost": {
+						"wood": 40,
+						"stone": 200,
+						"iron": 40
+					},
+					"time": 60
+				},
+				{
+					"cost": {
+						"stone": 500,
+						"iron": 120,
+						"gold": 60
+					},
+					"time": 120
+				}
+			],
+			"effects": {
+				"hp": [
+					0,
+					1500,
+					3000,
+					5000
+				],
+				"defender_bonus_per_level": 0.1
+			},
+			"description": "Defends the town. Defenders get +10% armour and accuracy per level."
+		},
+		{
+			"id": "woodcutter",
+			"name": "Woodcutter",
+			"kind": "production",
+			"max_level": 3,
+			"unique": false,
+			"resource": "wood",
+			"levels": [
+				{
+					"cost": {
+						"wood": 15,
+						"stone": 10
+					},
+					"time": 20
+				},
+				{
+					"cost": {
+						"wood": 60,
+						"stone": 40,
+						"iron": 10
+					},
+					"time": 45
+				},
+				{
+					"cost": {
+						"wood": 150,
+						"stone": 120,
+						"iron": 40,
+						"gold": 30
+					},
+					"time": 90
+				}
+			],
+			"output": {
+				"wood": [
+					6,
+					12,
+					20
+				]
+			},
+			"description": "Production: wood 6/12/20 per min (+25% on an outside plot)."
+		},
+		{
+			"id": "quarry",
+			"name": "Quarry",
+			"kind": "production",
+			"max_level": 3,
+			"unique": false,
+			"resource": "stone",
+			"levels": [
+				{
+					"cost": {
+						"wood": 20,
+						"stone": 5
+					},
+					"time": 20
+				},
+				{
+					"cost": {
+						"wood": 60,
+						"stone": 40,
+						"iron": 10
+					},
+					"time": 45
+				},
+				{
+					"cost": {
+						"wood": 150,
+						"stone": 120,
+						"iron": 40,
+						"gold": 30
+					},
+					"time": 90
+				}
+			],
+			"output": {
+				"stone": [
+					6,
+					12,
+					20
+				]
+			},
+			"description": "Production: stone 6/12/20 per min (+25% on an outside plot)."
+		},
+		{
+			"id": "iron_mine",
+			"name": "Iron Mine",
+			"kind": "production",
+			"max_level": 3,
+			"unique": false,
+			"resource": "iron",
+			"levels": [
+				{
+					"cost": {
+						"wood": 20,
+						"stone": 15
+					},
+					"time": 20
+				},
+				{
+					"cost": {
+						"wood": 60,
+						"stone": 40,
+						"iron": 10
+					},
+					"time": 45
+				},
+				{
+					"cost": {
+						"wood": 150,
+						"stone": 120,
+						"iron": 40,
+						"gold": 30
+					},
+					"time": 90
+				}
+			],
+			"output": {
+				"iron": [
+					4,
+					8,
+					14
+				]
+			},
+			"description": "Production: iron 4/8/14 per min (+25% on an outside plot)."
+		},
+		{
+			"id": "farm",
+			"name": "Farm",
+			"kind": "production",
+			"max_level": 3,
+			"unique": false,
+			"resource": "grain",
+			"levels": [
+				{
+					"cost": {
+						"wood": 15,
+						"stone": 10
+					},
+					"time": 20
+				},
+				{
+					"cost": {
+						"wood": 60,
+						"stone": 40,
+						"iron": 10
+					},
+					"time": 45
+				},
+				{
+					"cost": {
+						"wood": 150,
+						"stone": 120,
+						"iron": 40,
+						"gold": 30
+					},
+					"time": 90
+				}
+			],
+			"output": {
+				"grain": [
+					8,
+					16,
+					26
+				]
+			},
+			"description": "Production: grain 8/16/26 per min (+25% on an outside plot)."
+		},
+		{
+			"id": "sawmill",
+			"name": "Sawmill",
+			"kind": "economic",
+			"max_level": 3,
+			"unique": false,
+			"resource": "wood",
+			"levels": [
+				{
+					"cost": {
+						"wood": 30,
+						"stone": 25,
+						"iron": 5
+					},
+					"time": 30
+				},
+				{
+					"cost": {
+						"wood": 80,
+						"stone": 60,
+						"iron": 20
+					},
+					"time": 60
+				},
+				{
+					"cost": {
+						"wood": 180,
+						"stone": 150,
+						"iron": 50,
+						"gold": 40
+					},
+					"time": 120
+				}
+			],
+			"output": {
+				"wood": [
+					2,
+					4,
+					6
+				],
+				"gold": [
+					1,
+					2,
+					4
+				]
+			},
+			"description": "Economic: wood 2/4/6 plus gold 1/2/4 per min."
+		},
+		{
+			"id": "stonemason",
+			"name": "Stonemason",
+			"kind": "economic",
+			"max_level": 3,
+			"unique": false,
+			"resource": "stone",
+			"levels": [
+				{
+					"cost": {
+						"wood": 30,
+						"stone": 25,
+						"iron": 5
+					},
+					"time": 30
+				},
+				{
+					"cost": {
+						"wood": 80,
+						"stone": 60,
+						"iron": 20
+					},
+					"time": 60
+				},
+				{
+					"cost": {
+						"wood": 180,
+						"stone": 150,
+						"iron": 50,
+						"gold": 40
+					},
+					"time": 120
+				}
+			],
+			"output": {
+				"stone": [
+					2,
+					4,
+					6
+				],
+				"gold": [
+					1,
+					2,
+					4
+				]
+			},
+			"description": "Economic: stone 2/4/6 plus gold 1/2/4 per min."
+		},
+		{
+			"id": "foundry",
+			"name": "Foundry",
+			"kind": "economic",
+			"max_level": 3,
+			"unique": false,
+			"resource": "iron",
+			"levels": [
+				{
+					"cost": {
+						"wood": 30,
+						"stone": 25,
+						"iron": 5
+					},
+					"time": 30
+				},
+				{
+					"cost": {
+						"wood": 80,
+						"stone": 60,
+						"iron": 20
+					},
+					"time": 60
+				},
+				{
+					"cost": {
+						"wood": 180,
+						"stone": 150,
+						"iron": 50,
+						"gold": 40
+					},
+					"time": 120
+				}
+			],
+			"output": {
+				"iron": [
+					1,
+					2,
+					4
+				],
+				"gold": [
+					1,
+					2,
+					4
+				]
+			},
+			"description": "Economic: iron 1/2/4 plus gold 1/2/4 per min."
+		},
+		{
+			"id": "mill",
+			"name": "Mill",
+			"kind": "economic",
+			"max_level": 3,
+			"unique": false,
+			"resource": "grain",
+			"levels": [
+				{
+					"cost": {
+						"wood": 30,
+						"stone": 25,
+						"iron": 5
+					},
+					"time": 30
+				},
+				{
+					"cost": {
+						"wood": 80,
+						"stone": 60,
+						"iron": 20
+					},
+					"time": 60
+				},
+				{
+					"cost": {
+						"wood": 180,
+						"stone": 150,
+						"iron": 50,
+						"gold": 40
+					},
+					"time": 120
+				}
+			],
+			"output": {
+				"grain": [
+					2,
+					4,
+					6
+				],
+				"gold": [
+					1,
+					2,
+					4
+				]
+			},
+			"description": "Economic: grain 2/4/6 plus gold 1/2/4 per min."
+		},
+		{
+			"id": "barracks",
+			"name": "Barracks",
+			"kind": "military",
+			"max_level": 3,
+			"unique": true,
+			"levels": [
+				{
+					"cost": {
+						"wood": 10,
+						"stone": 30
+					},
+					"time": 30
+				},
+				{
+					"cost": {
+						"wood": 80,
+						"stone": 80,
+						"iron": 20
+					},
+					"time": 60
+				},
+				{
+					"cost": {
+						"wood": 200,
+						"stone": 200,
+						"iron": 60,
+						"gold": 40
+					},
+					"time": 120
+				}
+			],
+			"description": "L1 Footman and Spearman, L2 the Trained versions, L3 -25% train time and +1 army cap.",
+			"effects": {
+				"train_time_mult": [
+					1.0,
+					1.0,
+					0.75
+				]
+			}
+		},
+		{
+			"id": "archery_range",
+			"name": "Archery Range",
+			"kind": "military",
+			"max_level": 3,
+			"unique": true,
+			"levels": [
+				{
+					"cost": {
+						"wood": 40,
+						"stone": 20
+					},
+					"time": 30
+				},
+				{
+					"cost": {
+						"wood": 90,
+						"stone": 60,
+						"iron": 25
+					},
+					"time": 60
+				},
+				{
+					"cost": {
+						"wood": 200,
+						"stone": 150,
+						"iron": 60,
+						"gold": 40
+					},
+					"time": 120
+				}
+			],
+			"description": "L1 Bowman, L2 Crossbowman and Skilled Bowman, L3 Skilled Arbalest."
+		},
+		{
+			"id": "siege_workshop",
+			"name": "Siege Workshop",
+			"kind": "military",
+			"max_level": 2,
+			"unique": true,
+			"levels": [
+				{
+					"cost": {
+						"wood": 120,
+						"stone": 100,
+						"iron": 40,
+						"gold": 20
+					},
+					"time": 30
+				},
+				{
+					"cost": {
+						"wood": 250,
+						"stone": 200,
+						"iron": 80,
+						"gold": 60
+					},
+					"time": 60
+				}
+			],
+			"description": "Needs Town Hall 2. L1 Catapult, L2 (Town Hall 3) Siege Engine.",
+			"town_hall_for_level": [
+				2,
+				3
+			]
+		},
+		{
+			"id": "blacksmith",
+			"name": "Blacksmith",
+			"kind": "military",
+			"max_level": 3,
+			"unique": true,
+			"levels": [
+				{
+					"cost": {
+						"wood": 40,
+						"stone": 40,
+						"iron": 10
+					},
+					"time": 30
+				},
+				{
+					"cost": {
+						"wood": 100,
+						"stone": 100,
+						"iron": 30,
+						"gold": 20
+					},
+					"time": 60
+				},
+				{
+					"cost": {
+						"wood": 220,
+						"stone": 220,
+						"iron": 80,
+						"gold": 60
+					},
+					"time": 120
+				}
+			],
+			"description": "Weapons, armour and tools research: one tier per level.",
+			"effects": {
+				"weapons_damage_per_tier": 0.1,
+				"armour_per_tier": 2,
+				"tools_bonus_per_tier": 0.15
+			}
+		},
+		{
+			"id": "market",
+			"name": "Market",
+			"kind": "trade",
+			"max_level": 3,
+			"unique": true,
+			"levels": [
+				{
+					"cost": {
+						"wood": 50,
+						"stone": 30
+					},
+					"time": 30
+				},
+				{
+					"cost": {
+						"wood": 120,
+						"stone": 80,
+						"gold": 20
+					},
+					"time": 60
+				},
+				{
+					"cost": {
+						"wood": 250,
+						"stone": 180,
+						"gold": 60
+					},
+					"time": 120
+				}
+			],
+			"description": "Quick Swap at 3:1 (2:1 at L3) and Exchange access.",
+			"effects": {
+				"merchants_per_level": 2,
+				"merchant_carry": 50
+			}
+		},
+		{
+			"id": "embassy",
+			"name": "Embassy",
+			"kind": "diplomacy",
+			"max_level": 2,
+			"unique": true,
+			"levels": [
+				{
+					"cost": {
+						"wood": 80,
+						"stone": 80,
+						"gold": 30
+					},
+					"time": 30
+				},
+				{
+					"cost": {
+						"wood": 160,
+						"stone": 160,
+						"gold": 80
+					},
+					"time": 60
+				}
+			],
+			"description": "Needs Town Hall 2. Alliance slots: 1 at L1, 2 at L2.",
+			"town_hall_for_level": [
+				2,
+				2
+			],
+			"effects": {
+				"ally_slots": [
+					0,
+					1,
+					2
+				]
+			}
+		},
+		{
+			"id": "watchtower",
+			"name": "Watchtower",
+			"kind": "intel",
+			"max_level": 3,
+			"unique": true,
+			"levels": [
+				{
+					"cost": {
+						"wood": 40,
+						"stone": 60
+					},
+					"time": 30
+				},
+				{
+					"cost": {
+						"wood": 120,
+						"stone": 160,
+						"iron": 40,
+						"gold": 40
+					},
+					"time": 60
+				},
+				{
+					"cost": {
+						"wood": 250,
+						"stone": 300,
+						"iron": 80,
+						"gold": 120
+					},
+					"time": 120
+				}
+			],
+			"description": "Intel on incoming armies and rivals."
+		},
+		{
+			"id": "storehouse",
+			"name": "Storehouse",
+			"kind": "storage",
+			"max_level": 3,
+			"unique": true,
+			"levels": [
+				{
+					"cost": {
+						"wood": 30,
+						"stone": 20
+					},
+					"time": 30
+				},
+				{
+					"cost": {
+						"wood": 70,
+						"stone": 50,
+						"iron": 10
+					},
+					"time": 60
+				},
+				{
+					"cost": {
+						"wood": 150,
+						"stone": 120,
+						"iron": 30,
+						"gold": 20
+					},
+					"time": 120
+				}
+			],
+			"description": "+300/+700/+1500 storage. From L2 it is also the Hideout (15% of stock safe from raids).",
+			"effects": {
+				"storage_bonus": [
+					300,
+					700,
+					1500
+				],
+				"hideout_from_level": 2
+			}
+		}
+	]
+}

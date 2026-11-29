@@ -22,20 +22,50 @@ func test_one_controller_per_ai_town_with_difficulty() -> void:
 
 func test_fix_deficit_upgrades_grain_when_negative() -> void:
 	var t: Town = Game.town("warlord")
-	t.units = {"footman": 80}
+	_open(t)
+	t.units = {"footman": 150}
 	assert_lte(float(Economy.net_rates(t)["grain"]), 0.1)
 	var ai: AiController = Game.ai["warlord"]
 	var target: String = ai.fix_deficit(t)
-	assert_true(Town.is_field_target(target))
-	assert_eq(t.fields[Town.field_index(target)]["type"], "farm")
+	assert_true(Town.is_plot_target(target))
+	assert_eq(t.building_of(target), "farm", "builds a Farm on a free plot")
+	assert_false(bool(t.plots[Town.plot_index(target)]["inside"]), "production goes outside (+25%)")
 
 
 func test_fix_deficit_picks_lowest_stock() -> void:
 	var t: Town = Game.town("baron")
+	_open(t)
 	t.stock["stone"] = 5.0
 	var ai: AiController = Game.ai["baron"]
 	var target: String = ai.fix_deficit(t)
-	assert_eq(t.fields[Town.field_index(target)]["type"], "quarry")
+	assert_eq(t.building_of(target), "quarry")
+
+
+## Opening done, Town Hall 2, a little stock.
+func _open(t: Town) -> void:
+	for b: String in (Defs.ai["opening"] as Array):
+		t.set_level(b, 1)
+	t.set_level("town_hall", 2)
+	for r: String in Defs.RESOURCE_IDS:
+		t.stock[r] = maxf(float(t.stock[r]), 100.0)
+
+
+func test_ai_opening_fills_the_plots_then_saves_for_the_town_hall() -> void:
+	var t: Town = Game.town("baron")
+	for r: String in Defs.RESOURCE_IDS:
+		t.stock[r] = 120.0
+	var ai: AiController = Game.ai["baron"]
+	for i: int in 10:
+		ai.fix_deficit(t)
+		ai.spend_build(t)
+		t.advance_queue(1000.0)
+	for b: String in (Defs.ai["opening"] as Array):
+		assert_eq(t.count_of(b), 1, b)
+	assert_eq(t.plots_used(), 5)
+	assert_eq(ai.spend_build(t), "", "plots 5/5: saving for Town Hall 2")
+	for r: String in Defs.RESOURCE_IDS:
+		t.stock[r] = 300.0
+	assert_eq(ai.spend_build(t), "town_hall")
 
 
 func test_training_keeps_grain_positive() -> void:
@@ -64,7 +94,7 @@ func test_grace_period_protects_player() -> void:
 	var ai: AiController = Game.ai["warlord"]
 	for c: Dictionary in ai.rank_targets(t, ai.strike_force(t)):
 		assert_ne(c["id"], "player")
-	Game.clock = 301.0
+	Game.clock = float(Defs.ai["player_grace_period"]) + 1.0
 	var ids: Array = ai.rank_targets(t, ai.strike_force(t)).map(func(c: Dictionary) -> String: return c["id"])
 	assert_has(ids, "player")
 	assert_eq(ids[0], "player", "Warlord goes for the weakest town")
@@ -73,7 +103,7 @@ func test_grace_period_protects_player() -> void:
 func test_ai_meets_weaker_attacker_on_road() -> void:
 	Game.town("baron").units = {"spearman": 30}
 	Game.town("warlord").units = {"footman": 5}
-	Game.town("baron").levels["watchtower"] = 4
+	Game.town("baron").set_level("watchtower", 4)
 	var a: Army = Game.send_army("warlord", "baron", {"footman": 5}, Army.Mode.RAID)
 	var ai: AiController = Game.ai["baron"]
 	assert_eq(ai.defend(Game.town("baron")), "meet")
@@ -104,7 +134,17 @@ func test_fast_forward_match_runs_and_ais_send_armies() -> void:
 	Game.attack_warned.disconnect(ocb)
 	assert_gt(sent.size(), 0, "AIs sent at least one army")
 	assert_gt(_ordered.size(), 0, "AI armies march on the shared order API")
-	assert_gt(_total_levels(), before + 15, "AIs built")
+	# E1 economy is slow by design: in 20 minutes each AI fills its 5 TH1 plots
+	# (the opening) and then saves for Town Hall 2.
+	assert_gte(_total_levels(), before + 15, "AIs built")
+	for id: String in Game.ai:
+		assert_true(AiController.opening_done(Game.town(id)), "%s finished its opening" % id)
+	for id: String in Game.ai:
+		var t: Town = Game.town(id)
+		assert_lte(t.plots_used(), t.plot_cap(), "%s stays within its plots" % id)
+		for p: Dictionary in t.plots:
+			if p["building"] != "":
+				assert_lte(int(p["level"]), maxi(t.level("town_hall"), 1), "%s: no building above the Town Hall" % id)
 	gut.p("AI armies sent in 20 min: %d, events: %d" % [sent.size(), Game.events.size()])
 
 
@@ -117,6 +157,6 @@ func _total_levels() -> int:
 		var t: Town = Game.town(id)
 		for b: String in t.levels:
 			n += int(t.levels[b])
-		for f: Dictionary in t.fields:
-			n += int(f["level"])
+		for p: Dictionary in t.plots:
+			n += int(p["level"])
 	return n

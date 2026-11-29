@@ -26,8 +26,12 @@ func test_layout_hooks() -> void:
 	for n: String in ["ArmiesButton", "DiplomacyButton", "LogButton", "MenuButton"]:
 		var b: Button = ui.top_bar.find_child(n, true, false)
 		assert_eq(b.theme_type_variation, "TextLink", n + " is a text link")
-	for s: int in [1, 2, 3]:
+	for s: int in [1, 2, 4]:
 		assert_not_null(ui.top_bar.find_child("Speed%d" % s, true, false))
+	var plots: Label = ui.top_bar.find_child("Plots", true, false)
+	assert_not_null(plots, "plots counter in the top bar")
+	ui.top_bar.call("refresh")
+	assert_eq(plots.text, "Plots 0/5")
 	ui.select(ActionCatalog.sel_site("player"))
 	assert_eq(ui.grid.get_child_count(), 10, "town grid: Train..Info")
 	assert_eq(ui.grid.columns, 5, "two rows of five")
@@ -40,9 +44,9 @@ func test_queue_bar_shows_training() -> void:
 	var ui: Control = main.ui
 	ui.refresh()
 	assert_eq(ui._queue_text.text, "Queue empty")
-	Game.player_town().queue.append({"target": "houses", "to_level": 2, "time_left": 10.0, "time_total": 20.0})
+	Game.player_town().queue.append({"target": "wall", "building": "wall", "to_level": 1, "time_left": 10.0, "time_total": 20.0})
 	ui.refresh()
-	assert_string_contains(ui._queue_text.text, "Houses")
+	assert_string_contains(ui._queue_text.text, "Wall")
 	assert_almost_eq(ui._queue_progress.value, 0.5, 0.01)
 	Game.paused = false
 
@@ -75,6 +79,9 @@ func test_build_window_tabs_and_cards() -> void:
 			assert_ne(bb.text, "Upgrade", target + " shows its reason")
 			assert_ne(bb.text, "Build", target + " shows its reason")
 	assert_gt(blocked, 0, "some cards are locked at the start")
+	assert_true(ui.modal.build_tab._rows.has("plot:0"), "every plot has a card")
+	Game.player_town().set_level("barracks", 1)
+	ui.refresh()
 	ui.press("train")
 	assert_false(tabs.is_tab_hidden(1), "Train shows when opened with E")
 	assert_true(tabs.is_tab_hidden(0), "Build hides then")
@@ -117,4 +124,33 @@ func test_trade_board_place_and_dismiss() -> void:
 	var own: Button = strip.find_child("Offer%d" % int(mine["id"]), true, false)
 	(own.find_child("Dismiss", true, false) as Button).pressed.emit()
 	assert_true(Game.trade_offer(int(mine["id"])).is_empty(), "red x withdraws your own offer")
+	Game.paused = false
+
+
+func test_plot_opens_the_build_grid_with_reasons() -> void:
+	var main: Node3D = _main()
+	await wait_process_frames(1)
+	Game.paused = true
+	var ui: Control = main.ui
+	var t: Town = Game.player_town()
+	var plot: int = t.outside_plots()[0]
+	ui.select(ActionCatalog.sel_building("player", Town.plot_target(plot)))
+	assert_eq(ui.selection["kind"], "plot")
+	ui.press("build")
+	assert_true(ui.modal.visible)
+	var tab: BuildTab = ui.modal.build_tab
+	assert_eq(tab.plot_index, plot)
+	assert_true(tab._rows.has("woodcutter"), "the grid lists the buildings")
+	assert_false(tab._rows.has("town_hall"), "no plot for the Town Hall")
+	assert_string_contains(tab._header.text, "Plots 0/5")
+	assert_eq((tab._rows["woodcutter"]["button"] as Button).text, "Build")
+	assert_eq((tab._rows["siege_workshop"]["button"] as Button).text, "Needs Town Hall 2")
+	assert_true((tab._rows["embassy"]["button"] as Button).disabled)
+	(tab._rows["woodcutter"]["button"] as Button).pressed.emit()
+	assert_eq(t.plots[plot]["building"], "woodcutter", "one click builds on that plot")
+	assert_eq(tab.plot_index, -1, "back to the town overview")
+	for b: String in ["quarry", "farm", "iron_mine", "barracks"]:
+		t.set_level(b, 1)
+	tab.show_plot(t.free_plot(false))
+	assert_eq((tab._rows["storehouse"]["button"] as Button).text, "Plots 5/5")
 	Game.paused = false

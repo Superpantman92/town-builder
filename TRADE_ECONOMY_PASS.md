@@ -64,7 +64,7 @@ buy/gift send only what fits, swap/execute reject the deal when the received sid
 - The old AI Accept/Decline offer popup is retired; `scripts/ui/offer_popup.gd` was removed.
 
 ## Files
-- Data: `data/resources.json`, `data/buildings.json`, `data/ai.json`.
+- Data: `data/resources.json`, `data/economy.json` (was `buildings.json` before Phase E1), `data/ai.json`.
 - Sim: `scripts/sim/trade_board.gd` (new), `game_state.gd`, `trade.gd`, `exchange.gd`.
 - AI: `scripts/ai/ai_controller.gd`.
 - UI: `scripts/ui/place_trade_panel.gd` (new), `trade_strip.gd` (new), `match_ui.gd`,

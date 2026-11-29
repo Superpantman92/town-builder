@@ -26,22 +26,25 @@ static func portrait(sel: Dictionary) -> Dictionary:
 			out["subtitle"] = "Your capital" if kind == "none" else "Your town · Town Hall L%d" % t.level("town_hall")
 			out["owner"] = t.owner
 			out["color"] = t.color
-			lines.append("Wall L%d · Garrison %d · Pop %d/%d" % [t.level("wall"), t.unit_count(), Economy.population(t), Economy.pop_cap(t)])
+			lines.append("Wall L%d · Garrison %d · Plots %d/%d" % [t.level("wall"), t.unit_count(), t.plots_used(), t.plot_cap()])
 			lines.append("Armies %d/%d · Build queue %d/%d" % [Game.armies_of_town(t.id).size(), Game.army_cap(t.id), t.queue.size(), t.queue_slots()])
 			if not t.queue.is_empty():
 				var q: Dictionary = t.queue[0]
 				out["bar"] = 1.0 - float(q["time_left"]) / maxf(float(q["time_total"]), 0.001)
-				out["bar_text"] = "%s → L%d" % [t.def_of(q["target"])["name"], int(q["to_level"])]
+				out["bar_text"] = "%s → L%d" % [t.queue_label(q), int(q["to_level"])]
 		"building", "plot":
 			var t: Town = Game.town(sel["site"])
 			var target: String = sel["target"]
 			var d: Dictionary = t.def_of(target)
-			out["title"] = String(d.get("name", target))
+			out["title"] = String(d.get("name", "Empty plot"))
 			out["owner"] = t.owner
 			out["color"] = t.color
 			var lv: int = t.target_level(target)
-			out["subtitle"] = "Empty plot · not built yet" if kind == "plot" else "Level %d/%d" % [lv, int(d["max_level"])]
-			lines.append(BuildTab.effect_text(t, target))
+			var where: String = ""
+			if Town.is_plot_target(target):
+				where = " · inside" if bool(t.plots[Town.plot_index(target)]["inside"]) else " · outside (+25%, raidable)"
+			out["subtitle"] = ("Empty plot%s · Plots %d/%d" % [where, t.plots_used(), t.plot_cap()]) if kind == "plot" else "Level %d/%d%s" % [lv, int(d["max_level"]), where]
+			lines.append("Press Build (Q) to choose a building" if kind == "plot" else BuildTab.effect_text(t, target))
 			for q: Dictionary in t.queue:
 				if q["target"] == target:
 					out["bar"] = 1.0 - float(q["time_left"]) / maxf(float(q["time_total"]), 0.001)

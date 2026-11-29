@@ -92,7 +92,7 @@ func test_ui_scale_layouts_fit() -> void:
 		var panel: Rect2 = ui.panel.get_global_rect()
 		assert_true(top.end.y <= panel.position.y, "top bar above the command panel")
 		var menu_b: Control = ui.top_bar.find_child("MenuButton", true, false)
-		var speed3: Control = ui.top_bar.find_child("Speed3", true, false)
+		var speed3: Control = ui.top_bar.find_child("Speed4", true, false)
 		assert_true(menu_b.get_global_rect().end.x <= view.end.x + 1.0, "top bar Menu button on screen at %d%%" % roundi(sc * 100))
 		assert_true(speed3.get_global_rect().end.x <= menu_b.get_global_rect().position.x, "speed and menus don't overlap")
 		var portrait: Rect2 = ui.panel.get_node("Zones/Portrait").get_global_rect()

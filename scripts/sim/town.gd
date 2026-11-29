@@ -1,12 +1,11 @@
 class_name Town
 extends RefCounted
-## One town's state plus its build rules. Scene-independent so it can be
-## unit-tested and driven by the AI later. Economy math lives in Economy.
-
-const FIELD_LAYOUT: Array[String] = [
-	"woodcutter", "woodcutter", "quarry", "quarry",
-	"iron_mine", "iron_mine", "farm", "farm",
-]
+## One town's state plus its build rules (docs/REDESIGN_ECONOMY_SLOTS.md
+## sections 1-4). Scene-independent so it can be unit-tested and driven by
+## the AI. Economy math lives in Economy; numbers in data/economy.json.
+##
+## A town has 6 inside and 10 outside plots (inside first). Any building can
+## go on any plot; the Town Hall and the Wall do not use one.
 
 var id: String = ""
 var display_name: String = ""
@@ -15,11 +14,14 @@ var owner: String = ""
 var color: Color = Color.WHITE
 var is_capital: bool = true
 var stock: Dictionary = {}
-## Inner building id -> level.
+## Levels of the buildings without a plot: "town_hall" and "wall".
 var levels: Dictionary = {}
-## 8 outer plots: {"type": field id, "level": int, "burned": bool}.
-var fields: Array[Dictionary] = []
-## Entries: {"target": String, "to_level": int, "time_total": float, "time_left": float}.
+## 16 plots: {"building": id or "" (empty), "level": int (0 = under
+## construction), "burned": bool, "inside": bool}. Inside plots come first.
+var plots: Array[Dictionary] = []
+## Entries: {"target": "town_hall" / "wall" / "plot:N", "building": id,
+## "to_level": int, "time_total": float, "time_left": float, "cost": Dictionary,
+## "repair": bool}.
 var queue: Array[Dictionary] = []
 ## Garrison: unit id -> count.
 var units: Dictionary = {}
@@ -56,17 +58,116 @@ static func create_start(p_id: String, p_name: String, p_owner: String, p_color:
 	var start: Dictionary = Defs.start
 	for r: String in Defs.RESOURCE_IDS:
 		t.stock[r] = float(start["stock"].get(r, 0))
-	for b: String in Defs.inner_building_ids():
-		t.levels[b] = int(start["buildings"].get(b, 0))
-	for f: String in FIELD_LAYOUT:
-		t.fields.append({"type": f, "level": int(start["field_level"]), "burned": false})
+	t._init_plots()
+	for b: String in ["town_hall", "wall"]:
+		t.levels[b] = int(Defs.building(b).get("start_level", 0))
 	for u: String in (start["units"] as Dictionary):
 		t.units[u] = int(start["units"][u])
 	return t
 
 
+func _init_plots() -> void:
+	plots.clear()
+	var n_in: int = int(Defs.econ("plots")["inside"])
+	var n_out: int = int(Defs.econ("plots")["outside"])
+	for i: int in n_in + n_out:
+		plots.append({"building": "", "level": 0, "burned": false, "inside": i < n_in})
+
+
+static func uses_plot(building_id: String) -> bool:
+	return bool(Defs.building(building_id).get("uses_plot", true))
+
+
+## Working level of a building: the Town Hall / Wall level, else the highest
+## level among its unburned plots (a burned building does nothing).
 func level(building_id: String) -> int:
-	return int(levels.get(building_id, 0))
+	if not uses_plot(building_id):
+		return int(levels.get(building_id, 0))
+	var best: int = 0
+	for p: Dictionary in plots:
+		if p["building"] == building_id and not bool(p["burned"]):
+			best = maxi(best, int(p["level"]))
+	return best
+
+
+## Number of plots holding `building_id` (built or under construction).
+func count_of(building_id: String) -> int:
+	var n: int = 0
+	for p: Dictionary in plots:
+		if p["building"] == building_id:
+			n += 1
+	return n
+
+
+## Plot indices holding `building_id`.
+func plots_of(building_id: String) -> Array[int]:
+	var out: Array[int] = []
+	for i: int in plots.size():
+		if plots[i]["building"] == building_id:
+			out.append(i)
+	return out
+
+
+## Setup helper (tests, scenarios): sets the level of the Town Hall / Wall or
+## of a building's plot, placing it on a free plot first (production on an
+## outside plot, the rest inside when there is room). Level 0 clears it.
+func set_level(building_id: String, lv: int) -> void:
+	if not Defs.buildings.has(building_id):
+		return
+	if not uses_plot(building_id):
+		levels[building_id] = lv
+		return
+	var at: Array[int] = plots_of(building_id)
+	if lv <= 0:
+		for i: int in at:
+			clear_plot(i)
+		return
+	var i: int = at[0] if not at.is_empty() else free_plot(not Economy.is_producer(building_id))
+	if i < 0:
+		return
+	plots[i]["building"] = building_id
+	plots[i]["level"] = lv
+
+
+## First empty plot, inside first when `prefer_inside`, else outside first; -1 if none.
+func free_plot(prefer_inside: bool = true) -> int:
+	var order: Array[int] = []
+	for i: int in plots.size():
+		order.append(i)
+	if not prefer_inside:
+		order.reverse()
+	for want_inside: bool in ([true, false] if prefer_inside else [false, true]):
+		for i: int in order:
+			if plots[i]["building"] == "" and bool(plots[i]["inside"]) == want_inside:
+				return i
+	return -1
+
+
+func clear_plot(i: int) -> void:
+	plots[i]["building"] = ""
+	plots[i]["level"] = 0
+	plots[i]["burned"] = false
+
+
+func plots_used() -> int:
+	var n: int = 0
+	for p: Dictionary in plots:
+		if p["building"] != "":
+			n += 1
+	return n
+
+
+func plot_cap() -> int:
+	return mini(int(Defs.effect_at("town_hall", "plot_cap", level("town_hall"), 0)), plots.size())
+
+
+## Outside plot indices (empty or built).
+func outside_plots() -> Array[int]:
+	var out: Array[int] = []
+	for i: int in plots.size():
+		if not bool(plots[i]["inside"]):
+			out.append(i)
+	return out
 
 
 func unit_count() -> int:
@@ -100,72 +201,86 @@ static func create_fort(p_id: String, p_name: String, garrison: Dictionary, wall
 	t.is_fort = true
 	for r: String in Defs.RESOURCE_IDS:
 		t.stock[r] = 0.0
-	for b: String in Defs.inner_building_ids():
-		t.levels[b] = 0
+	t._init_plots()
+	t.levels["town_hall"] = 0
 	t.levels["wall"] = wall_level
 	for u: String in garrison:
 		t.units[u] = int(garrison[u])
 	return t
 
 
-## Indices of plots of one field type.
-func plots_of(field_type: String) -> Array[int]:
-	var out: Array[int] = []
-	for i: int in fields.size():
-		if fields[i]["type"] == field_type:
-			out.append(i)
-	return out
-
-
 # --- Build targets -------------------------------------------------------
-# A target is an inner building id ("barracks") or a plot key ("field:3").
+# A target is "town_hall", "wall" or a plot key ("plot:3").
 
-static func field_target(index: int) -> String:
-	return "field:%d" % index
-
-
-static func is_field_target(target: String) -> bool:
-	return target.begins_with("field:")
+static func plot_target(index: int) -> String:
+	return "plot:%d" % index
 
 
-static func field_index(target: String) -> int:
-	return int(target.substr(6))
+static func is_plot_target(target: String) -> bool:
+	return target.begins_with("plot:")
+
+
+static func plot_index(target: String) -> int:
+	return int(target.substr(5))
+
+
+func _plot_ok(index: int) -> bool:
+	return index >= 0 and index < plots.size()
+
+
+## Building id of a target ("" for an empty plot).
+func building_of(target: String) -> String:
+	if is_plot_target(target):
+		var i: int = plot_index(target)
+		return String(plots[i]["building"]) if _plot_ok(i) else ""
+	return target
 
 
 func def_of(target: String) -> Dictionary:
-	if is_field_target(target):
-		return Defs.building(fields[field_index(target)]["type"])
-	return Defs.building(target)
+	return Defs.building(building_of(target))
 
 
 func target_level(target: String) -> int:
-	if is_field_target(target):
-		return int(fields[field_index(target)]["level"])
-	return level(target)
+	if is_plot_target(target):
+		var i: int = plot_index(target)
+		return int(plots[i]["level"]) if _plot_ok(i) else 0
+	return int(levels.get(target, 0))
+
+
+func is_burned(target: String) -> bool:
+	if not is_plot_target(target):
+		return false
+	var i: int = plot_index(target)
+	return _plot_ok(i) and bool(plots[i]["burned"])
 
 
 ## Level the target will have after everything already queued completes.
 func planned_level(target: String) -> int:
 	var lv: int = target_level(target)
 	for entry: Dictionary in queue:
-		if entry["target"] == target:
+		if entry["target"] == target and not bool(entry.get("repair", false)):
 			lv = maxi(lv, int(entry["to_level"]))
 	return lv
 
 
+static func level_cost(building_id: String, lv: int) -> Dictionary:
+	return (Defs.level_def(building_id, lv).get("cost", {}) as Dictionary).duplicate()
+
+
+static func level_time(building_id: String, lv: int) -> float:
+	return float(Defs.level_def(building_id, lv).get("time", 0.0))
+
+
 func upgrade_cost(target: String) -> Dictionary:
-	return Economy.level_cost(def_of(target), planned_level(target))
+	return level_cost(building_of(target), planned_level(target) + 1)
 
 
 func upgrade_time(target: String) -> float:
-	return Economy.build_time(planned_level(target), level("town_hall"))
+	return level_time(building_of(target), planned_level(target) + 1)
 
 
 func queue_slots() -> int:
-	var slots: int = int(Defs.econ("base_queue_slots"))
-	if level("town_hall") >= int(Defs.econ("extra_queue_slot_town_hall_level")):
-		slots += 1
-	return slots
+	return maxi(int(Defs.effect_at("town_hall", "build_queue_slots", level("town_hall"), 1)), 1)
 
 
 func can_afford(cost: Dictionary) -> bool:
@@ -175,32 +290,83 @@ func can_afford(cost: Dictionary) -> bool:
 	return true
 
 
+func _pay(cost: Dictionary) -> void:
+	for r: String in cost:
+		stock[r] = float(stock.get(r, 0.0)) - float(cost[r])
+
+
+## Town Hall level a building needs to reach level `lv`: the level itself
+## (no building above the Town Hall) or its own `town_hall_for_level`.
+static func town_hall_needed(building_id: String, lv: int) -> int:
+	if building_id == "town_hall":
+		return 0
+	var need: int = lv
+	var per: Array = Defs.building(building_id).get("town_hall_for_level", [])
+	if lv >= 1 and lv <= per.size():
+		need = maxi(need, int(per[lv - 1]))
+	return need
+
+
+## "" when `building_id` can be built on empty plot `index`, else a short
+## reason for the UI ("Plots 5/5", "Needs Town Hall 2", ...).
+func build_block_reason(index: int, building_id: String) -> String:
+	var d: Dictionary = Defs.building(building_id)
+	if d.is_empty() or not uses_plot(building_id):
+		return "Unknown building"
+	if not _plot_ok(index):
+		return "No such plot"
+	if plots[index]["building"] != "":
+		return "Plot taken"
+	if bool(d.get("unique", false)) and count_of(building_id) > 0:
+		return "Already built"
+	if plots_used() >= plot_cap():
+		return "Plots %d/%d" % [plots_used(), plot_cap()]
+	var th: int = town_hall_needed(building_id, 1)
+	if level("town_hall") < th:
+		return "Needs Town Hall %d" % th
+	if queue.size() >= queue_slots():
+		return "Build queue full"
+	if not can_afford(level_cost(building_id, 1)):
+		return "Not enough resources"
+	return ""
+
+
+func can_build(index: int, building_id: String) -> bool:
+	return build_block_reason(index, building_id) == ""
+
+
+## Pays and queues `building_id` on empty plot `index` (it holds the plot at
+## level 0 while under construction). Returns false if blocked.
+func start_build(index: int, building_id: String) -> bool:
+	if not can_build(index, building_id):
+		return false
+	var cost: Dictionary = level_cost(building_id, 1)
+	var time: float = level_time(building_id, 1)
+	_pay(cost)
+	plots[index]["building"] = building_id
+	plots[index]["level"] = 0
+	plots[index]["burned"] = false
+	queue.append({"target": plot_target(index), "building": building_id, "to_level": 1,
+		"time_total": time, "time_left": time, "cost": cost, "repair": false})
+	return true
+
+
 ## Returns "" when the upgrade can start, otherwise a short reason for the UI.
 func upgrade_block_reason(target: String) -> String:
-	var d: Dictionary = def_of(target)
+	var b: String = building_of(target)
+	var d: Dictionary = Defs.building(b)
 	if d.is_empty():
-		return "Unknown building"
+		return "Empty plot" if is_plot_target(target) else "Unknown building"
+	if _repairing(target):
+		return "Repairing"
 	var next: int = planned_level(target) + 1
 	if next > int(d["max_level"]):
 		return "Max level"
-	if is_field_target(target) and bool(fields[field_index(target)]["burned"]):
+	if is_burned(target):
 		return "Burned"
-	if d["location"] == "inside" and target != "town_hall":
-		var cap: int = level("town_hall") * int(Defs.econ("level_cap_per_town_hall_level"))
-		if next > cap:
-			return "Needs Town Hall %d" % ceili(next / float(Defs.econ("level_cap_per_town_hall_level")))
-	var req: Dictionary = d["requires"]
-	for b: String in req:
-		if level(b) < int(req[b]):
-			return "Needs %s %d" % [Defs.building(b)["name"], int(req[b])]
-	if d["kind"] == "workshop":
-		var need: int = int(Defs.econ("workshop_field_level_required"))
-		for i: int in plots_of(d["field"]):
-			if int(fields[i]["level"]) < need:
-				return "Needs both %ss at L%d" % [Defs.building(d["field"])["name"], need]
-	if d["location"] == "inside" and target != "houses":
-		if Economy.population(self) + int(Defs.econ("pop_per_building_level")) > Economy.pop_cap(self):
-			return "Needs more Houses"
+	var th: int = town_hall_needed(b, next)
+	if level("town_hall") < th:
+		return "Needs Town Hall %d" % th
 	if queue.size() >= queue_slots():
 		return "Build queue full"
 	if not can_afford(upgrade_cost(target)):
@@ -218,14 +384,14 @@ func start_upgrade(target: String) -> bool:
 		return false
 	var cost: Dictionary = upgrade_cost(target)
 	var time: float = upgrade_time(target)
-	for r: String in cost:
-		stock[r] = float(stock[r]) - float(cost[r])
-	queue.append({"target": target, "to_level": planned_level(target) + 1, "time_total": time, "time_left": time, "cost": cost})
+	_pay(cost)
+	queue.append({"target": target, "building": building_of(target), "to_level": planned_level(target) + 1,
+		"time_total": time, "time_left": time, "cost": cost, "repair": false})
 	return true
 
 
 ## Cancels queued build `index` and refunds its full cost. Later builds of
-## the same target move down one level.
+## the same target move down one level; a cancelled new building frees its plot.
 func cancel_upgrade(index: int) -> bool:
 	if index < 0 or index >= queue.size():
 		return false
@@ -234,9 +400,14 @@ func cancel_upgrade(index: int) -> bool:
 	for r: String in cost:
 		stock[r] = float(stock.get(r, 0.0)) + float(cost[r])
 	queue.remove_at(index)
+	if bool(entry.get("repair", false)):
+		return true
 	for e: Dictionary in queue:
-		if e["target"] == entry["target"] and int(e["to_level"]) > int(entry["to_level"]):
+		if e["target"] == entry["target"] and int(e["to_level"]) > int(entry["to_level"]) and not bool(e.get("repair", false)):
 			e["to_level"] = int(e["to_level"]) - 1
+	var target: String = entry["target"]
+	if is_plot_target(target) and target_level(target) == 0 and planned_level(target) == 0:
+		clear_plot(plot_index(target))
 	return true
 
 
@@ -249,36 +420,126 @@ func advance_queue(dt: float) -> Array[Dictionary]:
 			done.append(entry)
 	for entry: Dictionary in done:
 		queue.erase(entry)
-		_apply_level(entry["target"], int(entry["to_level"]))
+		if bool(entry.get("repair", false)):
+			var i: int = plot_index(entry["target"])
+			if _plot_ok(i):
+				plots[i]["burned"] = false
+		else:
+			_apply_level(entry["target"], int(entry["to_level"]))
 	return done
 
 
 func _apply_level(target: String, new_level: int) -> void:
-	if is_field_target(target):
-		fields[field_index(target)]["level"] = new_level
+	if is_plot_target(target):
+		var i: int = plot_index(target)
+		if _plot_ok(i) and plots[i]["building"] != "":
+			plots[i]["level"] = maxi(int(plots[i]["level"]), new_level)
 	else:
-		levels[target] = new_level
+		levels[target] = maxi(int(levels.get(target, 0)), new_level)
 
 
-# --- Field repair (GDD section 5) -----------------------------------------
+## Name for a queue entry: "Woodcutter" or "Repair Woodcutter".
+func queue_label(entry: Dictionary) -> String:
+	var b: String = String(entry.get("building", building_of(String(entry.get("target", "")))))
+	var n: String = String(Defs.building(b).get("name", "Build"))
+	return "Repair " + n if bool(entry.get("repair", false)) else n
 
-## 50% of the cost of the plot's last upgrade (level - 1 -> level).
-func repair_cost(index: int) -> Dictionary:
-	var plot: Dictionary = fields[index]
-	var full: Dictionary = Economy.level_cost(Defs.building(plot["type"]), maxi(int(plot["level"]) - 1, 0))
+
+func _repairing(target: String) -> bool:
+	for e: Dictionary in queue:
+		if e["target"] == target and bool(e.get("repair", false)):
+			return true
+	return false
+
+
+func _queued(target: String) -> bool:
+	for e: Dictionary in queue:
+		if e["target"] == target:
+			return true
+	return false
+
+
+# --- Demolish (section 1) -------------------------------------------------
+
+## Wood and stone handed back: 50% of what all its levels cost.
+func demolish_refund(index: int) -> Dictionary:
 	var out: Dictionary = {}
-	for r: String in full:
-		out[r] = roundf(float(full[r]) * float(Defs.mil("repair_cost_share")))
+	if not _plot_ok(index) or plots[index]["building"] == "":
+		return out
+	var b: String = plots[index]["building"]
+	var share: float = float(Defs.econ("demolish_refund_share"))
+	for lv: int in range(1, int(plots[index]["level"]) + 1):
+		var cost: Dictionary = level_cost(b, lv)
+		for r: String in (Defs.econ("demolish_refund_resources") as Array):
+			if cost.has(r):
+				out[r] = float(out.get(r, 0.0)) + float(cost[r])
+	for r: String in out.keys():
+		out[r] = floorf(float(out[r]) * share)
+		if float(out[r]) <= 0.0:
+			out.erase(r)
 	return out
 
 
-func repair_field(index: int) -> bool:
-	if index < 0 or index >= fields.size() or not bool(fields[index]["burned"]):
+func demolish_block_reason(index: int) -> String:
+	if not _plot_ok(index) or plots[index]["building"] == "":
+		return "Empty plot"
+	if _queued(plot_target(index)):
+		return "Busy: cancel its build first"
+	return ""
+
+
+## Free and instant: refunds 50% of the wood and stone and frees the plot.
+func demolish(index: int) -> bool:
+	if demolish_block_reason(index) != "":
+		return false
+	var refund: Dictionary = demolish_refund(index)
+	for r: String in refund:
+		stock[r] = minf(float(stock.get(r, 0.0)) + float(refund[r]), Economy.cap(self, r))
+	clear_plot(index)
+	return true
+
+
+# --- Repair (section 4) ---------------------------------------------------
+
+## 50% of the plot building's last upgrade cost, gold included.
+func repair_cost(index: int) -> Dictionary:
+	var out: Dictionary = {}
+	if not _plot_ok(index) or plots[index]["building"] == "":
+		return out
+	var full: Dictionary = level_cost(plots[index]["building"], maxi(int(plots[index]["level"]), 1))
+	for r: String in full:
+		var v: float = roundf(float(full[r]) * float(Defs.econ("repair_cost_share")))
+		if v > 0.0:
+			out[r] = v
+	return out
+
+
+## Half the build time of its current level.
+func repair_time(index: int) -> float:
+	if not _plot_ok(index) or plots[index]["building"] == "":
+		return 0.0
+	return level_time(plots[index]["building"], maxi(int(plots[index]["level"]), 1)) * float(Defs.econ("repair_time_share"))
+
+
+func repair_block_reason(index: int) -> String:
+	if not _plot_ok(index) or not bool(plots[index]["burned"]):
+		return "Not burned"
+	if _repairing(plot_target(index)):
+		return "Repairing"
+	if queue.size() >= queue_slots():
+		return "Build queue full"
+	if not can_afford(repair_cost(index)):
+		return "Not enough resources"
+	return ""
+
+
+## Pays and queues the repair; the building works again when it finishes.
+func repair_plot(index: int) -> bool:
+	if repair_block_reason(index) != "":
 		return false
 	var cost: Dictionary = repair_cost(index)
-	if not can_afford(cost):
-		return false
-	for r: String in cost:
-		stock[r] = float(stock[r]) - float(cost[r])
-	fields[index]["burned"] = false
+	var time: float = repair_time(index)
+	_pay(cost)
+	queue.append({"target": plot_target(index), "building": plots[index]["building"], "to_level": int(plots[index]["level"]),
+		"time_total": time, "time_left": time, "cost": cost, "repair": true})
 	return true

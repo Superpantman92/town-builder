@@ -1,14 +1,17 @@
 {
 	"loop_interval": 15.0,
-	"player_grace_period": 300.0,
+	"player_grace_period": 360.0,
 	"difficulty": {"easy": 0.8, "normal": 1.0, "hard": 1.25},
 	"raid_ratio": 1.2,
 	"capture_ratio": 1.8,
 	"min_army": 6,
+	"opening": ["woodcutter", "quarry", "farm", "iron_mine", "barracks"],
 	"economy": {
 		"grain_upgrade_threshold": 0.1,
 		"grain_train_threshold": 0.3,
-		"batch_grain_divisor": 0.2
+		"batch_grain_divisor": 0.2,
+		"military_plot_reserve": 1,
+		"max_producers_by_town_hall": [4, 6, 8]
 	},
 	"personalities": {
 		"baron": {
@@ -19,7 +22,7 @@
 			"burn": false,
 			"prefers_forts": false,
 			"army_share": 0.5,
-			"build": {"wall": 5, "watchtower": 4, "warehouse": 2, "granary": 2, "houses": 2, "town_hall": 2, "market": 2, "barracks": 1, "archery_range": 2},
+			"build": {"wall": 5, "watchtower": 3, "storehouse": 2, "town_hall": 3, "market": 1, "barracks": 2, "archery_range": 2, "mill": 1, "stonemason": 1},
 			"train": {"spearman": 2, "bowman": 3, "footman": 1, "catapult": 0.5}
 		},
 		"warlord": {
@@ -31,7 +34,7 @@
 			"prefers_forts": false,
 			"army_share": 0.8,
 			"target_weakest": true,
-			"build": {"barracks": 5, "houses": 3, "granary": 2, "town_hall": 2, "archery_range": 2, "blacksmith": 1, "siege_workshop": 1},
+			"build": {"barracks": 5, "storehouse": 1, "town_hall": 3, "archery_range": 2, "blacksmith": 1, "siege_workshop": 1, "foundry": 1},
 			"train": {"footman": 4, "spearman": 2, "bowman": 1, "catapult": 1}
 		},
 		"merchant": {
@@ -42,7 +45,7 @@
 			"burn": false,
 			"prefers_forts": true,
 			"army_share": 0.6,
-			"build": {"market": 5, "houses": 2, "warehouse": 3, "granary": 2, "town_hall": 2, "embassy": 2, "barracks": 1, "archery_range": 2},
+			"build": {"market": 4, "storehouse": 3, "town_hall": 3, "embassy": 2, "barracks": 2, "archery_range": 1, "sawmill": 1, "mill": 1},
 			"train": {"footman": 2, "spearman": 2, "bowman": 2, "catapult": 0.5}
 		}
 	},
@@ -55,8 +58,9 @@
 		"betrayal_penalty": 60
 	},
 	"trade": {
-		"swap_ratio": 2.0,
-		"swap_ratio_l5": 1.5,
+		"swap_ratio": 3.0,
+		"swap_ratio_top": 2.0,
+		"swap_ratio_top_level": 3,
 		"merchants_per_level": 2,
 		"merchant_carry": 50,
 		"ai_accept_spare_stock": 5,

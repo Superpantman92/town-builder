@@ -120,7 +120,7 @@ func test_wall_bonus_helps_defenders() -> void:
 	var att: Dictionary = {"footman": 14, "bowman": 8}
 	var def: Dictionary = {"footman": 6, "bowman": 10}
 	var town: Town = Town.create_start("d", "D", "baron", Color.RED)
-	town.levels["wall"] = 2
+	town.set_level("wall", 2)
 	var lost_open: int = 0
 	var lost_wall: int = 0
 	for seed_value: int in [1, 2, 3]:
@@ -142,7 +142,7 @@ func test_wall_archers_get_range_and_accuracy() -> void:
 
 func test_wall_3_needs_siege_engine_to_breach() -> void:
 	var town: Town = Town.create_start("d", "D", "baron", Color.RED)
-	town.levels["wall"] = 3
+	town.set_level("wall", 3)
 	var ctx: Dictionary = {"seed": 4, "mode": Army.Mode.CAPTURE}
 	var r: BattleResult = Runner.resolve({"trained_footman": 40, "catapult": 3}, null, {"footman": 2}, town, ctx)
 	assert_false(r.attacker_won)
@@ -155,7 +155,7 @@ func test_wall_3_needs_siege_engine_to_breach() -> void:
 
 func test_melee_can_hack_a_low_wall_gate() -> void:
 	var town: Town = Town.create_start("d", "D", "baron", Color.RED)
-	town.levels["wall"] = 1
+	town.set_level("wall", 1)
 	var r: BattleResult = Runner.resolve({"footman": 20}, null, {"footman": 3}, town, {"seed": 2, "mode": Army.Mode.CAPTURE})
 	assert_true(r.gate_breached)
 	assert_true(r.attacker_won)
@@ -190,7 +190,7 @@ func test_archers_win_at_range_but_lose_in_melee() -> void:
 
 func test_raid_plunder_window_and_wall_archers() -> void:
 	var town: Town = Town.create_start("d", "D", "baron", Color.RED)
-	town.levels["wall"] = 2
+	town.set_level("wall", 2)
 	var r: BattleResult = Runner.resolve({"footman": 10}, null, {"footman": 6, "bowman": 8}, town, {"seed": 3, "mode": Army.Mode.RAID})
 	assert_eq(r.context, BattleSim.Context.RAID)
 	assert_true(r.attacker_won, "raiders leave with loot")

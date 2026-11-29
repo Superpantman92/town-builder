@@ -1,59 +1,70 @@
 class_name Economy
 extends RefCounted
-## Static economy formulas (GDD section 2 and 3). Rates are per minute.
+## Static economy formulas (docs/REDESIGN_ECONOMY_SLOTS.md sections 1-2).
+## Rates are per minute at 1x; numbers live in data/economy.json.
+##
+## Nothing produces until its building exists and the Town Hall itself
+## produces nothing. Production and economic buildings make their output by
+## level, +25% on an outside plot, 0 while burned. The only flat income is
+## the Town Hall's taxes (0 / 1 / 2 gold per minute).
 
 const PRODUCED: Array[String] = ["wood", "stone", "iron", "grain"]
 const TOOL_FOR: Dictionary = {"wood": "axes", "stone": "picks", "iron": "picks", "grain": "ploughs"}
 
 
-static func field_rate(field_level: int, burned: bool = false) -> float:
-	if burned or field_level <= 0:
-		return 0.0
-	return float(Defs.econ("field_base_per_min")) * pow(float(Defs.econ("field_growth")), field_level - 1)
+## True for buildings with an "output" table (production and economic).
+static func is_producer(building_id: String) -> bool:
+	return not (Defs.building(building_id).get("output", {}) as Dictionary).is_empty()
 
 
-## min(level x average of its fields, sum of its fields).
-static func workshop_rate(workshop_level: int, field_rates: Array[float]) -> float:
-	if workshop_level <= 0 or field_rates.is_empty():
-		return 0.0
-	var total: float = 0.0
-	for r: float in field_rates:
-		total += r
-	var avg: float = total / field_rates.size()
-	return minf(workshop_level * avg, total)
+## Base output per minute of `building_id` at `lv` (no bonuses).
+static func base_output(building_id: String, lv: int) -> Dictionary:
+	var out: Dictionary = {}
+	var table: Dictionary = Defs.building(building_id).get("output", {})
+	if lv < 1:
+		return out
+	for r: String in table:
+		var arr: Array = table[r]
+		if not arr.is_empty():
+			out[r] = float(arr[mini(lv, arr.size()) - 1])
+	return out
+
+
+## Output per minute of plot `index`: base by level, +25% outside, 0 when burned or empty.
+static func plot_output(town: Town, index: int) -> Dictionary:
+	var p: Dictionary = town.plots[index]
+	if p["building"] == "" or bool(p["burned"]) or int(p["level"]) < 1:
+		return {}
+	var out: Dictionary = base_output(p["building"], int(p["level"]))
+	if not bool(p["inside"]):
+		var mult: float = 1.0 + float(Defs.econ("outside_bonus"))
+		for r: String in out:
+			out[r] = float(out[r]) * mult
+	return out
 
 
 static func tool_multiplier(town: Town, resource: String) -> float:
-	var tier: int = clampi(int(town.tools.get(TOOL_FOR.get(resource, ""), 0)), 0, 3)
+	if not TOOL_FOR.has(resource):
+		return 1.0
+	var tier: int = clampi(int(town.tools.get(TOOL_FOR[resource], 0)), 0, 3)
 	var bonus: Array = Defs.econ("tool_bonus_per_tier")
 	return 1.0 + float(bonus[tier])
 
 
-static func field_rates_for(town: Town, resource: String) -> Array[float]:
-	var out: Array[float] = []
-	for plot: Dictionary in town.fields:
-		if Defs.building(plot["type"])["resource"] == resource:
-			out.append(field_rate(int(plot["level"]), bool(plot["burned"])))
-	return out
-
-
-static func workshop_for(resource: String) -> String:
-	for w: String in Defs.ids_of_kind("workshop"):
-		if Defs.building(w)["resource"] == resource:
-			return w
-	return ""
-
-
-## Gross production of wood/stone/iron/grain per minute, tools included.
+## Gross production per minute of wood/stone/iron/grain and gold from
+## buildings, tools and fort / difficulty bonuses included (no taxes).
 static func production(town: Town) -> Dictionary:
 	var out: Dictionary = {}
 	for r: String in PRODUCED:
-		var rates: Array[float] = field_rates_for(town, r)
-		var outer: float = 0.0
-		for v: float in rates:
-			outer += v
-		var inner: float = workshop_rate(town.level(workshop_for(r)), rates)
-		out[r] = (outer + inner) * tool_multiplier(town, r) * (1.0 + town.production_bonus) * town.production_mult
+		out[r] = 0.0
+	out["gold"] = 0.0
+	for i: int in town.plots.size():
+		var o: Dictionary = plot_output(town, i)
+		for r: String in o:
+			out[r] = float(out.get(r, 0.0)) + float(o[r])
+	var mult: float = (1.0 + town.production_bonus) * town.production_mult
+	for r: String in out:
+		out[r] = float(out[r]) * mult * tool_multiplier(town, r)
 	return out
 
 
@@ -65,57 +76,37 @@ static func upkeep(town: Town) -> float:
 	return total
 
 
-static func population(town: Town) -> int:
-	var lv: int = 0
-	for b: String in town.levels:
-		lv += int(town.levels[b])
-	return lv * int(Defs.econ("pop_per_building_level")) + (town.unit_count() + Town.count_units(town.away)) * int(Defs.econ("pop_per_unit"))
+## Flat Town Hall taxes, gold per minute.
+static func taxes(town: Town) -> float:
+	if town.is_fort:
+		return 0.0
+	return float(Defs.effect_at("town_hall", "taxes_gold_per_min", town.level("town_hall"), 0.0))
 
 
-static func pop_cap(town: Town) -> int:
-	return town.level("houses") * int(Defs.econ("pop_cap_per_house_level"))
-
-
-static func taxes(town: Town, grain_net: float) -> float:
-	var gold: float = population(town) / 10.0 * float(Defs.econ("gold_per_10_pop_per_min"))
-	if grain_net > 0.0:
-		gold *= float(Defs.econ("tax_grain_surplus_mult"))
-	return gold
-
-
-## Net change per minute for every resource (grain minus upkeep, gold = taxes).
+## Net change per minute for every resource (grain minus upkeep, gold plus taxes).
 static func net_rates(town: Town) -> Dictionary:
 	var out: Dictionary = production(town)
 	out["grain"] = float(out["grain"]) - upkeep(town)
-	out["gold"] = taxes(town, out["grain"])
+	out["gold"] = float(out["gold"]) + taxes(town)
 	return out
 
 
-static func storage_cap(store_level: int) -> float:
-	return float(Defs.econ("storage_base")) * pow(float(Defs.econ("storage_growth")), store_level)
+## Storage cap per resource: Town Hall cap plus the Storehouse bonus.
+static func storage_cap(town: Town) -> float:
+	var base: float = float(Defs.effect_at("town_hall", "storage_cap", maxi(town.level("town_hall"), 1), 0.0))
+	return base + float(Defs.effect_at("storehouse", "storage_bonus", town.level("storehouse"), 0.0))
 
 
 static func cap(town: Town, resource: String) -> float:
-	var store: String = Defs.resources[resource]["capped_by"]
-	if store == "":
+	if String(Defs.resources[resource].get("capped_by", "")) == "":
 		return INF
-	return storage_cap(town.level(store))
+	return storage_cap(town)
 
 
-static func level_cost(def: Dictionary, current_level: int) -> Dictionary:
-	var out: Dictionary = {}
-	var mult: float = pow(float(Defs.econ("cost_growth")), current_level)
-	var base: Dictionary = def.get("base_cost", {})
-	for r: String in base:
-		if float(base[r]) > 0.0:
-			out[r] = roundf(float(base[r]) * mult)
-	return out
-
-
-## Seconds to go from current_level to current_level + 1.
-static func build_time(current_level: int, town_hall_level: int) -> float:
-	var t: float = float(Defs.econ("build_time_base_s")) * pow(float(Defs.econ("build_time_growth")), current_level)
-	return t / (1.0 + float(Defs.econ("town_hall_build_speed_per_level")) * town_hall_level)
+## True when the Storehouse is high enough to work as the Hideout.
+static func has_hideout(town: Town) -> bool:
+	var from: int = int((Defs.building("storehouse").get("effects", {}) as Dictionary).get("hideout_from_level", 99))
+	return town.level("storehouse") >= from
 
 
 ## Advances stock by dt seconds, clamps to caps and handles desertion.
@@ -123,7 +114,7 @@ static func build_time(current_level: int, town_hall_level: int) -> float:
 static func tick(town: Town, dt: float, rng: RandomNumberGenerator) -> Array[String]:
 	var net: Dictionary = net_rates(town)
 	for r: String in Defs.RESOURCE_IDS:
-		var v: float = float(town.stock.get(r, 0.0)) + float(net[r]) * dt / 60.0
+		var v: float = float(town.stock.get(r, 0.0)) + float(net.get(r, 0.0)) * dt / 60.0
 		town.stock[r] = clampf(v, 0.0, cap(town, r))
 	var deserted: Array[String] = []
 	if float(town.stock["grain"]) <= 0.0 and float(net["grain"]) < 0.0 and town.unit_count() > 0:

@@ -1,39 +1,92 @@
 class_name BuildTab
 extends ScrollContainer
-## Build tab of the sub-screen modal (the build grid): every inner building
-## slot and outer field plot as a card with level, effect, next cost and an
-## Upgrade / Build / Repair button that shows its block reason.
+## Build tab of the sub-screen modal. Two views (docs/REDESIGN_ECONOMY_SLOTS.md):
+## - Plot build grid (`plot_index` >= 0 on an empty plot): one card per
+##   building that can go on a plot, with output, L1 cost and time and a
+##   Build button that shows its block reason ("Plots 5/5", "Needs Town Hall 2").
+## - Town overview (otherwise): Town Hall, Wall and every plot with level,
+##   effect, next cost and Upgrade / Repair, or "Build here" on empty plots.
 
 var town_id: String = Game.PLAYER_TOWN
-## target -> {"title": Label, "info": Label, "cost": Label, "button": Button}
+## Plot the build grid is for, or -1 for the town overview.
+var plot_index: int = -1
+## key -> {"title": Label, "info": Label, "cost": Label, "button": Button}.
+## Keys: "town_hall" / "wall" / "plot:N" in the overview, building ids in the grid.
 var _rows: Dictionary = {}
 var _grid: GridContainer
+var _header: Label
+var _mode: String = ""
 
 
 func _ready() -> void:
 	name = "Build"
 	horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	var box := VBoxContainer.new()
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	box.add_theme_constant_override("separation", 6)
+	add_child(box)
+	_header = Label.new()
+	_header.name = "Header"
+	_header.add_theme_font_size_override("font_size", 13)
+	_header.add_theme_color_override("font_color", Color("#D9B97A"))
+	box.add_child(_header)
 	_grid = GridContainer.new()
 	_grid.name = "Grid"
 	_grid.columns = 3
 	_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_grid.add_theme_constant_override("h_separation", 8)
 	_grid.add_theme_constant_override("v_separation", 8)
-	add_child(_grid)
-	var targets: Array[String] = Defs.inner_building_ids()
-	for i: int in Game.town(town_id).fields.size():
-		targets.append(Town.field_target(i))
-	for target: String in targets:
-		_grid.add_child(_make_card(target))
+	box.add_child(_grid)
 	Game.resources_changed.connect(_on_changed)
 	refresh()
 
 
-func _make_card(target: String) -> Control:
+## Shows the build grid for empty plot `index`, or the overview for -1.
+func show_plot(index: int) -> void:
+	plot_index = index
+	refresh()
+
+
+## Picks the view from a selection (an empty plot opens its build grid).
+func set_selection(sel: Dictionary) -> void:
+	var target: String = String(sel.get("target", ""))
+	var t: Town = Game.town(town_id)
+	if t != null and sel.get("kind", "") == "plot" and Town.is_plot_target(target):
+		show_plot(Town.plot_index(target))
+	else:
+		show_plot(-1)
+
+
+func _grid_mode() -> bool:
+	var t: Town = Game.town(town_id)
+	return t != null and plot_index >= 0 and plot_index < t.plots.size() and t.plots[plot_index]["building"] == ""
+
+
+func _rebuild(mode: String) -> void:
+	_mode = mode
+	for c: Node in _grid.get_children():
+		_grid.remove_child(c)
+		c.queue_free()
+	_rows.clear()
+	var t: Town = Game.town(town_id)
+	if t == null:
+		return
+	var keys: Array[String] = []
+	if mode == "grid":
+		keys = Defs.plot_building_ids()
+	else:
+		keys = ["town_hall", "wall"]
+		for i: int in t.plots.size():
+			keys.append(Town.plot_target(i))
+	for k: String in keys:
+		_grid.add_child(_make_card(k))
+
+
+func _make_card(key: String) -> Control:
 	# Mockup card: "Name  Lx/y", short effect, muted "Next: cost | time" and a
-	# gold Upgrade / Build button, or a greyed requirement ("Needs Warehouse 3").
+	# gold Upgrade / Build button, or a greyed requirement ("Needs Town Hall 2").
 	var card := PanelContainer.new()
-	card.name = target.replace(":", "_")
+	card.name = key.replace(":", "_")
 	card.theme_type_variation = "Card"
 	card.custom_minimum_size = Vector2(212, 0)
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -64,18 +117,27 @@ func _make_card(target: String) -> Control:
 	button.custom_minimum_size = Vector2(0, 32)
 	button.focus_mode = Control.FOCUS_NONE
 	button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	button.pressed.connect(_on_upgrade.bind(target))
+	button.pressed.connect(_on_pressed.bind(key))
 	text.add_child(button)
-	_rows[target] = {"title": title, "info": info, "cost": cost, "button": button}
+	_rows[key] = {"title": title, "info": info, "cost": cost, "button": button}
 	return card
 
 
-func _on_upgrade(target: String) -> void:
+func _on_pressed(key: String) -> void:
 	var t: Town = Game.town(town_id)
-	if Town.is_field_target(target) and bool(t.fields[Town.field_index(target)]["burned"]):
-		Game.request_repair(town_id, Town.field_index(target))
+	if t == null:
+		return
+	if _mode == "grid":
+		if Game.request_build(town_id, plot_index, key):
+			show_plot(-1)
+		return
+	if Town.is_plot_target(key) and t.building_of(key) == "":
+		show_plot(Town.plot_index(key))
+		return
+	if t.is_burned(key):
+		Game.request_repair(town_id, Town.plot_index(key))
 	else:
-		Game.request_upgrade(town_id, target)
+		Game.request_upgrade(town_id, key)
 	refresh()
 
 
@@ -86,57 +148,118 @@ func _on_changed(id: String) -> void:
 
 func refresh() -> void:
 	var t: Town = Game.town(town_id)
-	if t == null:
+	if t == null or _grid == null:
 		return
-	for target: String in _rows:
-		var row: Dictionary = _rows[target]
-		var d: Dictionary = t.def_of(target)
-		var lv: int = t.target_level(target)
+	var mode: String = "grid" if _grid_mode() else "overview"
+	if mode != _mode:
+		_rebuild(mode)
+	if mode == "grid":
+		_header.text = "Build on %s plot %d%s  ·  Plots %d/%d" % [
+			"inside" if bool(t.plots[plot_index]["inside"]) else "outside", plot_index + 1,
+			"" if bool(t.plots[plot_index]["inside"]) else " (+25% output, raidable)",
+			t.plots_used(), t.plot_cap()]
+		_refresh_grid(t)
+	else:
+		_header.text = "Town Hall L%d  ·  Plots %d/%d  ·  Storage %d" % [t.level("town_hall"), t.plots_used(), t.plot_cap(), int(Economy.storage_cap(t))]
+		_refresh_overview(t)
+
+
+func _refresh_grid(t: Town) -> void:
+	for b: String in _rows:
+		var row: Dictionary = _rows[b]
+		var d: Dictionary = Defs.building(b)
+		(row["title"] as Label).text = "%s  (max L%d)" % [d["name"], int(d["max_level"])]
+		(row["info"] as Label).text = output_text(b, 1, not bool(t.plots[plot_index]["inside"])) + String(d["description"])
+		(row["cost"] as Label).text = "Cost: %s  |  %s" % [cost_text(Town.level_cost(b, 1)), Game.format_clock(Town.level_time(b, 1))]
+		var reason: String = t.build_block_reason(plot_index, b)
+		var btn: Button = row["button"]
+		btn.disabled = reason != ""
+		btn.text = "Build" if reason == "" else (ActionCatalog.short_text(t, Town.level_cost(b, 1)) if reason == "Not enough resources" else reason)
+		btn.tooltip_text = "%s\n%s" % [btn.text, d["description"]]
+
+
+func _refresh_overview(t: Town) -> void:
+	for key: String in _rows:
+		var row: Dictionary = _rows[key]
+		var btn: Button = row["button"]
+		if Town.is_plot_target(key) and t.building_of(key) == "":
+			var i: int = Town.plot_index(key)
+			(row["title"] as Label).text = "Empty plot %d" % (i + 1)
+			(row["info"] as Label).text = "Inside the walls: safe until a capture." if bool(t.plots[i]["inside"]) else "Outside: +25% output, can be raided and burned."
+			(row["cost"] as Label).text = ""
+			var full: bool = t.plots_used() >= t.plot_cap()
+			btn.disabled = full
+			btn.text = "Plots %d/%d" % [t.plots_used(), t.plot_cap()] if full else "Build here"
+			btn.tooltip_text = "Open the build grid for this plot"
+			continue
+		var d: Dictionary = t.def_of(key)
+		var lv: int = t.target_level(key)
 		(row["title"] as Label).text = "%s  L%d/%d" % [d["name"], lv, int(d["max_level"])]
-		(row["info"] as Label).text = effect_text(t, target)
-		var reason: String = t.upgrade_block_reason(target)
+		(row["info"] as Label).text = effect_text(t, key)
+		var reason: String = t.upgrade_block_reason(key)
 		var maxed: bool = reason == "Max level"
-		(row["cost"] as Label).text = "" if maxed else "Next: %s  |  %s" % [cost_text(t.upgrade_cost(target)), Game.format_clock(t.upgrade_time(target))]
-		var b: Button = row["button"]
-		b.disabled = reason != ""
-		var sel: Dictionary = ActionCatalog.sel_building(town_id, target)
-		if sel["kind"] == "own_town":
-			sel = {"kind": "building", "site": town_id, "target": target, "army": -1}
+		(row["cost"] as Label).text = "" if maxed else "Next: %s  |  %s" % [cost_text(t.upgrade_cost(key)), Game.format_clock(t.upgrade_time(key))]
+		btn.disabled = reason != ""
+		var sel: Dictionary = {"kind": "building", "site": town_id, "target": key, "army": -1}
+		if key == "town_hall":
+			sel = {"kind": "own_town", "site": town_id, "target": "", "army": -1}
 		var shown: String = ActionCatalog.disabled_reason(sel, "upgrade")
-		b.text = ("Build" if lv == 0 else "Upgrade") if reason == "" else shown
-		b.tooltip_text = ActionCatalog.tooltip_text(sel, "upgrade")
+		btn.text = ("Build" if lv == 0 else "Upgrade") if reason == "" else shown
+		btn.tooltip_text = ActionCatalog.tooltip_text(sel, "upgrade")
 		if reason == "Burned":
-			var repair: Dictionary = t.repair_cost(Town.field_index(target))
-			b.disabled = not t.can_afford(repair)
-			b.text = "Repair"
-			b.tooltip_text = "Repair: %s" % cost_text(repair)
-			(row["cost"] as Label).text = "Repair: %s" % cost_text(repair)
+			var i: int = Town.plot_index(key)
+			var repair: Dictionary = t.repair_cost(i)
+			var r: String = t.repair_block_reason(i)
+			btn.disabled = r != ""
+			btn.text = "Repair" if r == "" else r
+			btn.tooltip_text = "Repair: %s  |  %s" % [cost_text(repair), Game.format_clock(t.repair_time(i))]
+			(row["cost"] as Label).text = "Repair: %s  |  %s" % [cost_text(repair), Game.format_clock(t.repair_time(i))]
 
 
 static func cost_text(cost: Dictionary) -> String:
 	var parts: PackedStringArray = []
 	for r: String in Defs.RESOURCE_IDS:
-		if cost.has(r):
+		if float(cost.get(r, 0.0)) > 0.0:
 			parts.append("%d %s" % [int(cost[r]), r])
-	return ", ".join(parts)
+	return ", ".join(parts) if not parts.is_empty() else "free"
+
+
+## "+7.5 wood/min. " for a producer at `lv` (outside bonus when `outside`), else "".
+static func output_text(building_id: String, lv: int, outside: bool) -> String:
+	var o: Dictionary = Economy.base_output(building_id, lv)
+	if o.is_empty():
+		return ""
+	var mult: float = 1.0 + (float(Defs.econ("outside_bonus")) if outside else 0.0)
+	var parts: PackedStringArray = []
+	for r: String in o:
+		parts.append("+%s %s" % [String.num(float(o[r]) * mult, 1), r])
+	return "%s/min. " % ", ".join(parts)
 
 
 static func effect_text(t: Town, target: String) -> String:
 	var d: Dictionary = t.def_of(target)
+	if d.is_empty():
+		return "Empty plot"
 	var lv: int = t.target_level(target)
-	match d["kind"]:
-		"field":
-			var plot: Dictionary = t.fields[Town.field_index(target)]
-			var rate: float = Economy.field_rate(lv, bool(plot["burned"])) * Economy.tool_multiplier(t, d["resource"])
-			return "%s+%.1f %s/min" % ["BURNED  " if plot["burned"] else "", rate, d["resource"]]
-		"workshop":
-			var rate: float = Economy.workshop_rate(lv, Economy.field_rates_for(t, d["resource"])) * Economy.tool_multiplier(t, d["resource"])
-			return "+%.1f %s/min. %s" % [rate, d["resource"], d["description"]]
+	var b: String = t.building_of(target)
+	if Town.is_plot_target(target):
+		var i: int = Town.plot_index(target)
+		var burned: String = "BURNED: produces nothing until repaired. " if t.is_burned(target) else ""
+		if lv <= 0:
+			return "Under construction. " + String(d["description"])
+		if Economy.is_producer(b):
+			var o: Dictionary = Economy.plot_output(t, i)
+			var parts: PackedStringArray = []
+			for r: String in o:
+				parts.append("+%s %s" % [String.num(float(o[r]) * Economy.tool_multiplier(t, r), 1), r])
+			return "%s%s/min%s" % [burned, ", ".join(parts) if not parts.is_empty() else "0", "" if bool(t.plots[i]["inside"]) else " (outside +25%)"]
+		if b == "storehouse":
+			return "%sStorage %d. %s" % [burned, int(Economy.storage_cap(t)), d["description"]]
+		return burned + String(d["description"])
 	match target:
-		"houses":
-			return "Pop cap %d. %s" % [Economy.pop_cap(t), d["description"]]
-		"warehouse", "granary":
-			return "Cap %d. %s" % [int(Economy.storage_cap(lv)), d["description"]]
+		"town_hall":
+			return "Plots %d/%d · Storage %d · Taxes %d gold/min" % [t.plots_used(), t.plot_cap(), int(Economy.storage_cap(t)), int(Economy.taxes(t))]
 		"wall":
-			return "HP %d. %s" % [int(d["effects"]["hp"][lv]), d["description"]]
-	return d["description"]
+			var hp: Array = d["effects"]["hp"]
+			return "HP %d. %s" % [int(hp[clampi(lv, 0, hp.size() - 1)]), d["description"]]
+	return String(d["description"])

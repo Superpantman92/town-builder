@@ -9,7 +9,11 @@ func before_each() -> void:
 	Game.paused = true
 	Game.ai_enabled = false
 	for id: String in Game.town_order:
-		(Game.towns[id] as Town).units = {}
+		var t: Town = Game.towns[id]
+		t.units = {}
+		# A small economy outside the walls so raids have buildings to hit.
+		for b: String in ["woodcutter", "quarry", "iron_mine", "farm"]:
+			t.set_level(b, 1)
 
 
 func after_each() -> void:
@@ -35,7 +39,11 @@ func _road_fight(seed_value: int, mine: Dictionary, theirs: Dictionary) -> Dicti
 	Game.new_game(seed_value)
 	Game.paused = true
 	for id: String in Game.town_order:
-		(Game.towns[id] as Town).units = {}
+		var t: Town = Game.towns[id]
+		t.units = {}
+		# A small economy outside the walls so raids have buildings to hit.
+		for b: String in ["woodcutter", "quarry", "iron_mine", "farm"]:
+			t.set_level(b, 1)
 	var a: Army = _army("player", mine)
 	var b: Army = _army("baron", theirs)
 	Game.issue_order(a.id, Army.Order.RAID, "baron")
@@ -125,17 +133,19 @@ func test_undefended_raid_loots_burns_and_carries_home() -> void:
 	_step_until(func() -> bool: return a.state == Army.State.RAIDING, 400.0)
 	assert_eq(a.state, Army.State.RAIDING, "raiders leave the road at the outskirts")
 	assert_true(Outskirts.in_ring(Game.roads.position_of("baron"), a.position(Game.roads)))
-	Game.step(float(Defs.mil("raid_field_time")) * 0.5)
+	Game.step(float(Defs.econ("raid_burn_time_s")) * 0.5)
 	_step_until(func() -> bool: return Game.raid_progress(a) > 0.0, 60.0)
 	assert_gt(Game.raid_progress(a), 0.0, "progress ring fills on a field")
 	_step_until(func() -> bool: return bool(a.raid.get("leaving", false)), 300.0)
 	assert_true(bool(a.raid.get("leaving", false)), "raid looted all its fields")
 	assert_eq(int(a.raid.get("i", 0)), int(Defs.mil("raid_max_fields")), "loot can visit 3 fields")
 	var burned: int = 0
-	for f: Dictionary in t.fields:
+	for f: Dictionary in t.plots:
 		if bool(f["burned"]):
 			burned += 1
-	assert_eq(burned, int(Defs.mil("raid_burn_fields")), "only the 2-field burn cap burns")
+	assert_eq(burned, int(Defs.mil("raid_max_fields")), "3 richest outside buildings raided and burned")
+	assert_eq(float(Economy.production(t)["wood"]) + float(Economy.production(t)["stone"]) + float(Economy.production(t)["iron"]) + float(Economy.production(t)["grain"]),
+		[7.5, 7.5, 5.0, 10.0].reduce(func(a: float, b: float) -> float: return a + b) - _burned_output(t), "burned buildings stop producing")
 	_step_until(func() -> bool: return a.state != Army.State.RAIDING, 200.0)
 	assert_false(a.loot.is_empty(), "carrying loot")
 	assert_lt(float(t.stock["wood"]) + float(t.stock["grain"]), 120.0)
@@ -145,29 +155,35 @@ func test_undefended_raid_loots_burns_and_carries_home() -> void:
 	assert_true(float(Game.player_town().stock["wood"]) >= wood_before)
 
 
+func _burned_output(t: Town) -> float:
+	var n: float = 0.0
+	for i: int in t.plots.size():
+		if bool(t.plots[i]["burned"]):
+			for r: String in Economy.base_output(t.plots[i]["building"], 1):
+				n += float(Economy.base_output(t.plots[i]["building"], 1)[r]) * 1.25
+	return n
+
+
 func test_burn_off_leaves_fields_intact() -> void:
 	var t: Town = Game.town("baron")
 	var a: Army = _army("player", {"footman": 20})
 	Game.issue_order(a.id, Army.Order.RAID, "baron")
 	_step_until(func() -> bool: return a.order == Army.Order.RETURN, 600.0)
-	for f: Dictionary in t.fields:
+	for f: Dictionary in t.plots:
 		assert_false(bool(f["burned"]))
 
 
 func test_raid_takes_field_share_and_respects_hideout() -> void:
 	var t: Town = Game.town("baron")
 	t.stock = {"wood": 100.0, "stone": 0.0, "iron": 0.0, "grain": 0.0, "gold": 0.0}
-	var wood_field: int = -1
-	for i: int in t.fields.size():
-		if Outskirts.field_resource(t, i) == "wood":
-			wood_field = i
-			break
-	var n: int = t.plots_of(t.fields[wood_field]["type"]).size()
+	var wood_field: int = t.plots_of("woodcutter")[0]
+	assert_eq(Outskirts.field_resource(t, wood_field), "wood")
+	var n: int = 1
 	var share: Dictionary = Outskirts.field_share(t, wood_field)
 	assert_almost_eq(float(share["wood"]), floorf(100.0 / n), 1.0)
-	t.levels["hideout"] = 1
+	t.set_level("storehouse", 2)
 	share = Outskirts.field_share(t, wood_field)
-	assert_almost_eq(float(share["wood"]), floorf(100.0 * (1.0 - float(Defs.mil("hideout_share"))) / n), 1.0)
+	assert_almost_eq(float(share["wood"]), floorf(100.0 * (1.0 - float(Defs.econ("hideout_share"))) / n), 1.0)
 	var got: Dictionary = Outskirts.loot_field(t, wood_field, 10.0)
 	assert_eq(float(got["wood"]), 10.0, "within carry")
 	assert_eq(Outskirts.richest_fields(t, 1), [wood_field] as Array[int])
@@ -309,7 +325,7 @@ func test_banner_buttons_issue_the_right_orders() -> void:
 
 func test_wall_archers_shoot_raiders_in_the_inner_outskirts() -> void:
 	var t: Town = Game.town("baron")
-	t.levels["wall"] = 2
+	t.set_level("wall", 2)
 	t.units = {"bowman": 20}
 	assert_gt(Outskirts.wall_archer_dps(t, "footman"), 0.0)
 	var a: Army = _army("player", {"footman": 10})
@@ -317,7 +333,7 @@ func test_wall_archers_shoot_raiders_in_the_inner_outskirts() -> void:
 	_step_until(func() -> bool: return a.order == Army.Order.RETURN or not Game.armies.has(a), 600.0)
 	assert_true(not Game.armies.has(a) or a.size() < 10, "archers on the walls cost the raiders men")
 	var p: Vector3 = Game.roads.position_of("baron")
-	assert_true(Outskirts.in_archer_reach(p, Outskirts.field_position(p, 0)), "fields lie in the archers' reach")
+	assert_true(Outskirts.in_archer_reach(p, Outskirts.field_position(p, t, t.outside_plots()[0])), "fields lie in the archers' reach")
 	assert_false(Outskirts.in_archer_reach(p, p + Vector3(44, 0, 0)))
 
 
@@ -341,8 +357,8 @@ func test_wall_army_bowmen_shoot_raiders_even_with_an_empty_garrison() -> void:
 	assert_eq(raider2.size(), 10)
 
 
-func test_speeds_are_1_2_3() -> void:
-	assert_eq(Game.SPEEDS, [1.0, 2.0, 3.0] as Array[float])
+func test_speeds_are_1_2_4() -> void:
+	assert_eq(Game.SPEEDS, [1.0, 2.0, 4.0] as Array[float])
 
 
 func test_main_scene_draws_battles_and_banner_buttons_order() -> void:

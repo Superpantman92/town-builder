@@ -27,7 +27,7 @@ func _army(town_id: String, units: Dictionary) -> Army:
 ## Orders `units` from the player at `target` and puts them on its doorstep.
 func _assault(target: String, units: Dictionary, wall: int, garrison: Dictionary) -> Army:
 	var dest: Town = Game.site(target)
-	dest.levels["wall"] = wall
+	dest.set_level("wall", wall)
 	dest.units = garrison.duplicate()
 	var a: Army = _army("player", units)
 	assert_true(Game.issue_order(a.id, Army.Order.ATTACK, target))
@@ -82,7 +82,7 @@ func test_attack_on_walled_town_is_a_live_siege_with_wall_slots() -> void:
 
 func test_defend_walls_army_takes_wall_slots_with_bonuses() -> void:
 	var dest: Town = Game.player_town()
-	dest.levels["wall"] = 2
+	dest.set_level("wall", 2)
 	var d: Army = _army("player", {"bowman": 6, "footman": 6})
 	assert_true(Game.issue_order(d.id, Army.Order.DEFEND_WALLS, "player"))
 	assert_eq(d.state, Army.State.DEPLOYED)

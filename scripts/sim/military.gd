@@ -53,13 +53,12 @@ static func requirement_reason(town: Town, unit_id: String) -> String:
 	return ""
 
 
-## Seconds for one unit: train_time, 5% faster per building level above the requirement.
+## Seconds for one unit: train_time x the building's `train_time_mult` at
+## its level (Barracks L3: -25%).
 static func unit_train_time(town: Town, unit_id: String) -> float:
 	var u: Dictionary = Defs.unit(unit_id)
 	var b: String = training_building(unit_id)
-	var need: int = int((u.get("requires", {}) as Dictionary).get(b, 1))
-	var above: int = maxi(town.level(b) - need, 0)
-	return float(u["train_time"]) * maxf(1.0 - float(Defs.mil("train_speedup_per_level")) * above, 0.1)
+	return float(u["train_time"]) * maxf(float(Defs.effect_at(b, "train_time_mult", town.level(b), 1.0)), 0.1)
 
 
 ## "" when a batch can be queued, otherwise a short reason for the UI.
@@ -72,9 +71,6 @@ static func train_block_reason(town: Town, unit_id: String, count: int) -> Strin
 	var b: String = training_building(unit_id)
 	if queue_of(town, b).size() >= int(Defs.mil("max_batches_per_queue")):
 		return "Queue full"
-	var pop_needed: int = (queued_units(town) + count) * int(Defs.econ("pop_per_unit"))
-	if Economy.population(town) + pop_needed > Economy.pop_cap(town):
-		return "Needs more Houses"
 	if not town.can_afford(batch_cost(unit_id, count)):
 		return "Not enough resources"
 	return ""

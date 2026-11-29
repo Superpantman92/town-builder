@@ -140,6 +140,8 @@ func open(tab: String, sel: Dictionary = {}) -> void:
 	for k: int in TABS.size():
 		tabs.set_tab_hidden(k, k != i and TABS[k] != "info")
 	tabs.current_tab = i
+	if tab == "build":
+		build_tab.set_selection(sel)
 	var site: Town = Game.site(sel.get("site", ""))
 	if tab == "trade" and site != null and site.owner != Game.PLAYER_TOWN:
 		trade_tab.call("set_partner", site.owner)

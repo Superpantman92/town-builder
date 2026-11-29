@@ -6,8 +6,8 @@ extends RefCounted
 ##
 ## A selection is a Dictionary {"kind", "site", "target", "army"}:
 ##   none        nothing picked: the capital's summary
-##   building    own building or field ("target" = building id / "field:N")
-##   plot        own empty building slot (level 0)
+##   building    own built plot or the Wall ("target" = "plot:N" / "wall")
+##   plot        own empty plot ("target" = "plot:N"): Build opens its grid
 ##   own_town    own town (Town Hall / town centre)
 ##   enemy_town  rival town (or an ally's)
 ##   fort        neutral or captured fort
@@ -24,7 +24,8 @@ extends RefCounted
 const ACTIONS := {
 	"upgrade": ["Upgrade", "Up", KEY_U, "Queue the next level"],
 	"info": ["Info", "i", KEY_I, "What it does and what the next level gives"],
-	"repair": ["Repair", "Re", KEY_Z, "Repair the burned field (output 0 until then)"],
+	"repair": ["Repair", "Re", KEY_Z, "Repair the burned building: 50% of its last cost, half its build time (output 0 until then)"],
+	"demolish": ["Demolish", "Dm", KEY_BACKSPACE, "Free: refunds 50% of its wood and stone and frees the plot"],
 	"build": ["Build", "Bu", KEY_Q, "Open the build grid"],
 	"train": ["Train", "Tr", KEY_E, "Open the training screen"],
 	"research": ["Research", "Re", KEY_Y, "Blacksmith weapon and armour tiers"],
@@ -55,7 +56,7 @@ const ACTIONS := {
 const SETS := {
 	"none": ["build", "train", "research", "trade", "place_trade", "diplomacy", "new_army"],
 	"own_town": ["train", "build", "research", "trade", "place_trade", "diplomacy", "new_army", "defend_walls", "upgrade", "info"],
-	"plot": ["build", "upgrade", "info"],
+	"plot": ["build", "info"],
 	"enemy_town": ["raid", "capture", "alliance", "trade", "gift", "intel"],
 	"fort": ["capture", "intel"],
 	"exchange": ["trade", "info"],
@@ -107,7 +108,7 @@ static func sel_building(town_id: String, target: String) -> Dictionary:
 	if target == "town_hall":
 		return sel_site(town_id)
 	var kind: String = "building"
-	if not Town.is_field_target(target) and t.level(target) <= 0:
+	if Town.is_plot_target(target) and t.building_of(target) == "":
 		kind = "plot"
 	return {"kind": kind, "site": town_id, "target": target, "army": -1}
 
@@ -128,11 +129,14 @@ static func actions_for(sel: Dictionary) -> Array[String]:
 		var target: String = sel["target"]
 		out.append("upgrade")
 		out.append("info")
-		for extra: String in BUILDING_SPECIALS.get(target, []):
-			out.append(extra)
 		var t: Town = Game.town(sel["site"])
-		if t != null and Town.is_field_target(target) and bool(t.fields[Town.field_index(target)]["burned"]):
+		var b: String = t.building_of(target) if t != null else target
+		for extra: String in BUILDING_SPECIALS.get(b, []):
+			out.append(extra)
+		if t != null and t.is_burned(target):
 			out.append("repair")
+		if Town.is_plot_target(target):
+			out.append("demolish")
 		return out
 	for id: String in SETS.get(kind, []):
 		out.append(id)
@@ -156,6 +160,8 @@ static func key_label(id: String) -> String:
 	var k: int = int(ACTIONS[id][2])
 	if k == KEY_DELETE:
 		return "Del"
+	if k == KEY_BACKSPACE:
+		return "Bksp"
 	return OS.get_keycode_string(k)
 
 
@@ -255,10 +261,18 @@ static func disabled_reason(sel: Dictionary, id: String) -> String:
 			return r
 		"repair":
 			var target: String = sel.get("target", "")
-			if not Town.is_field_target(target) or not bool(t.fields[Town.field_index(target)]["burned"]):
+			if t == null or not t.is_burned(target):
 				return "Not burned"
-			var cost: Dictionary = t.repair_cost(Town.field_index(target))
-			return short_text(t, cost)
+			var r: String = t.repair_block_reason(Town.plot_index(target))
+			return short_text(t, t.repair_cost(Town.plot_index(target))) if r == "Not enough resources" else r
+		"demolish":
+			var target: String = sel.get("target", "")
+			if t == null or not Town.is_plot_target(target):
+				return "Nothing to demolish"
+			return t.demolish_block_reason(Town.plot_index(target))
+		"build":
+			if sel.get("kind", "") == "plot" and t != null and t.plots_used() >= t.plot_cap():
+				return "Plots %d/%d" % [t.plots_used(), t.plot_cap()]
 		"research":
 			if me == null or me.level("blacksmith") < 1:
 				return "Needs Blacksmith 1"
@@ -389,8 +403,8 @@ static func cost_of(sel: Dictionary, id: String) -> Dictionary:
 			return {"cost": t.upgrade_cost(target), "time": t.upgrade_time(target)}
 		"repair":
 			var target: String = sel.get("target", "")
-			if Town.is_field_target(target):
-				return {"cost": t.repair_cost(Town.field_index(target)), "time": 0.0}
+			if Town.is_plot_target(target):
+				return {"cost": t.repair_cost(Town.plot_index(target)), "time": t.repair_time(Town.plot_index(target))}
 		"alliance":
 			return {"cost": {"gold": float(Defs.diplo("alliance_cost_gold"))}, "time": 0.0}
 	return {}
@@ -467,7 +481,10 @@ static func run(sel: Dictionary, id: String) -> String:
 		"upgrade":
 			Game.request_upgrade(sel["site"], upgrade_target(sel))
 		"repair":
-			Game.request_repair(sel["site"], Town.field_index(sel["target"]))
+			Game.request_repair(sel["site"], Town.plot_index(sel["target"]))
+		"demolish":
+			Game.request_demolish(sel["site"], Town.plot_index(sel["target"]))
+			return "deselect"
 		"build", "train", "research", "diplomacy", "info":
 			return "modal:" + id
 		"trade":

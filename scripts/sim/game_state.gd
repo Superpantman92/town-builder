@@ -39,7 +39,8 @@ signal fields_changed(town_id: String)
 signal walls_changed(town_id: String)
 
 ## Time controls 1x / 2x / 3x (P pauses). docs/REDESIGN_ARMIES_UI.md 1.8.
-const SPEEDS: Array[float] = [1.0, 2.0, 3.0]
+## Game speeds on keys 1 / 2 / 3 (data/economy.json "speeds": 1x, 2x, 4x).
+var SPEEDS: Array[float] = []
 const PLAYER_TOWN := "player"
 
 var towns: Dictionary = {}
@@ -96,6 +97,9 @@ var has_view: bool = false
 
 
 func _ready() -> void:
+	SPEEDS.clear()
+	for v: Variant in (Defs.econ("speeds") as Array):
+		SPEEDS.append(float(v))
 	new_game()
 
 
@@ -220,9 +224,31 @@ func cancel_research(town_id: String, index: int) -> bool:
 	return true
 
 
+## Repairs a burned plot building (queued, half its build time).
 func request_repair(town_id: String, index: int) -> bool:
 	var t: Town = town(town_id)
-	if t == null or not t.repair_field(index):
+	if t == null or not t.repair_plot(index):
+		return false
+	build_started.emit(town_id, Town.plot_target(index))
+	resources_changed.emit(town_id)
+	return true
+
+
+## Builds `building_id` on empty plot `index`.
+func request_build(town_id: String, index: int, building_id: String) -> bool:
+	var t: Town = town(town_id)
+	if t == null or not t.start_build(index, building_id):
+		return false
+	build_started.emit(town_id, Town.plot_target(index))
+	fields_changed.emit(town_id)
+	resources_changed.emit(town_id)
+	return true
+
+
+## Demolishes the building on plot `index` (free, refunds 50% wood and stone).
+func request_demolish(town_id: String, index: int) -> bool:
+	var t: Town = town(town_id)
+	if t == null or not t.demolish(index):
 		return false
 	fields_changed.emit(town_id)
 	resources_changed.emit(town_id)
@@ -1864,7 +1890,7 @@ func _begin_raid(a: Army) -> void:
 	# The army has arrived: its incoming-attack warning is done (GDD 15).
 	warnings.erase(a.id)
 	a.raid = {"town": t.id, "fields": Outskirts.richest_fields(t, int(Defs.mil("raid_max_fields"))),
-		"i": 0, "t": 0.0, "entry": here, "leaving": false, "burned": 0}
+		"i": 0, "t": 0.0, "entry": here, "leaving": false}
 	if a.owner == PLAYER_TOWN:
 		log_event("%s raids the outskirts of %s" % [a.name if a.name != "" else "Army", t.display_name])
 	elif t.owner == PLAYER_TOWN:
@@ -1884,7 +1910,7 @@ func outskirts_defended(town_id: String, attacker_owner: String) -> bool:
 func raid_progress(a: Army) -> float:
 	if a.raid.is_empty():
 		return 0.0
-	return clampf(float(a.raid["t"]) / float(Defs.mil("raid_field_time")), 0.0, 1.0)
+	return clampf(float(a.raid["t"]) / float(Defs.econ("raid_burn_time_s")), 0.0, 1.0)
 
 
 func _step_raid(a: Army, dt: float) -> void:
@@ -1908,7 +1934,7 @@ func _step_raid(a: Army, dt: float) -> void:
 			a.turn_home()
 		return
 	var f: int = int(fields[int(a.raid["i"])])
-	var goal: Vector3 = Outskirts.field_position(roads.position_of(t.id), f, t.fields.size())
+	var goal: Vector3 = Outskirts.field_position(roads.position_of(t.id), t, f)
 	a.world_pos = a.world_pos.move_toward(goal, step_len)
 	if t.level("wall") > 0 and Outskirts.in_archer_reach(roads.position_of(t.id), a.world_pos):
 		_wall_archers_fire(a, t, dt)
@@ -1917,16 +1943,13 @@ func _step_raid(a: Army, dt: float) -> void:
 	if a.world_pos.distance_to(goal) > 0.5 or outskirts_defended(t.id, a.owner):
 		return
 	a.raid["t"] = float(a.raid["t"]) + dt
-	if float(a.raid["t"]) < float(Defs.mil("raid_field_time")):
+	if float(a.raid["t"]) < float(Defs.econ("raid_burn_time_s")):
 		return
 	var got: Dictionary = Outskirts.loot_field(t, f, a.carry_left())
 	a.add_loot(got)
-	# E1 replaces field burns with outside-plot burns; until then a raid burns
-	# at most raid_burn_fields of the fields it loots (GDD 5 / 13: 2).
-	if a.burn_fields and int(a.raid.get("burned", 0)) < int(Defs.mil("raid_burn_fields")) \
-			and not bool(t.fields[f]["burned"]):
-		t.fields[f]["burned"] = true
-		a.raid["burned"] = int(a.raid.get("burned", 0)) + 1
+	# E1: raids burn the outside plots they loot (not the old field-burn cap).
+	if a.burn_fields and not bool(t.plots[f]["burned"]):
+		t.plots[f]["burned"] = true
 	fields_changed.emit(t.id)
 	resources_changed.emit(t.id)
 	a.raid["i"] = int(a.raid["i"]) + 1
@@ -1936,7 +1959,10 @@ func _step_raid(a: Army, dt: float) -> void:
 func _finish_raid_log(a: Army, t: Town) -> void:
 	if t == null or (a.owner != PLAYER_TOWN and t.owner != PLAYER_TOWN):
 		return
-	var burned: int = int(a.raid.get("burned", 0))
+	var burned: int = 0
+	for f: Variant in a.raid["fields"]:
+		if bool(t.plots[int(f)]["burned"]):
+			burned += 1
 	var text: String = "Raid on %s: %s" % [t.display_name, _loot_text(a.loot, "looted ") if not a.loot.is_empty() else "nothing to loot"]
 	if a.burn_fields and burned > 0:
 		text += ", burned %d field%s" % [burned, "" if burned == 1 else "s"]
