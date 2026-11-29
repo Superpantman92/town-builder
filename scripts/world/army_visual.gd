@@ -10,7 +10,7 @@ const MAX_FIGURES := 24
 ## Camera distance beyond which the army is drawn as a token.
 const STRATEGIC_DISTANCE := 150.0
 const BANNER_MODEL_HEIGHT := 3.2
-const MODEL_PALETTE := preload("res://assets/models/lumbria_palette.tres")
+const MODEL_PALETTE_PATH := "res://assets/models/lumbria_palette.tres"
 
 static var _owner_materials: Dictionary[Color, StandardMaterial3D] = {}
 
@@ -107,10 +107,11 @@ func _apply_owner_colour(model: Node3D) -> void:
 		var instance: MeshInstance3D = child
 		if instance.mesh == null or instance.mesh.get_surface_count() != 1:
 			continue
-		if instance.mesh.surface_get_material(0) != MODEL_PALETTE:
+		var source: Material = instance.mesh.surface_get_material(0)
+		if source == null or source.resource_path != MODEL_PALETTE_PATH:
 			continue
 		if not _owner_materials.has(color):
-			var material: StandardMaterial3D = MODEL_PALETTE.duplicate()
+			var material: StandardMaterial3D = source.duplicate()
 			material.albedo_color = color
 			_owner_materials[color] = material
 		instance.material_override = _owner_materials[color]

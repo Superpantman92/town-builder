@@ -11,6 +11,9 @@ extends Node3D
 
 const SOLDIER_SIZE := Vector3(0.6, 1.7, 0.6)
 const MODEL_TURN := Basis(Vector3.UP, PI)
+## Crowds can use their imported lower-detail meshes closer to the camera.
+const COMBAT_MODEL_LOD_BIAS := 0.25
+const COMBAT_MODEL_SHADOW_DISTANCE := 60.0
 const FLASH_TIME := 0.12
 const TIP_TIME := 0.4
 const FADE_START := 1.5
@@ -212,6 +215,8 @@ func _unit_multimesh(v: Dictionary, team: int, unit_id: String) -> MultiMesh:
 		multi.transform_format = MultiMesh.TRANSFORM_3D
 		multi.use_colors = true
 		multi.mesh = unit_mesh(unit_id)
+		if multi.mesh is ArrayMesh:
+			mm.lod_bias = COMBAT_MODEL_LOD_BIAS
 		mm.multimesh = multi
 		var sm := StandardMaterial3D.new()
 		sm.vertex_color_use_as_albedo = true
@@ -251,13 +256,14 @@ func _update_view(e: Engagement, v: Dictionary) -> void:
 	bb.scale = Vector3(maxf(1.0 - bal, 0.01), 1, 1)
 	bb.position.x = 5.0 * bal
 	# LOD: from far away the marker, bar and army tokens tell the story.
-	var near: bool = cam == null or cam.global_position.distance_to(e.center) < LOD_DISTANCE
-	_update_soldiers(e, v, near)
+	var distance: float = cam.global_position.distance_to(e.center) if cam != null else 0.0
+	var near: bool = distance < LOD_DISTANCE
+	_update_soldiers(e, v, near, distance < COMBAT_MODEL_SHADOW_DISTANCE)
 	_update_projectiles(e, v, near and not e.sim.far)
 	_update_siege(e, v)
 
 
-func _update_soldiers(e: Engagement, v: Dictionary, near: bool) -> void:
+func _update_soldiers(e: Engagement, v: Dictionary, near: bool, model_shadows: bool) -> void:
 	var colors: Array[Color] = [side_color(e, 0), side_color(e, 1)]
 	var buckets: Dictionary = {}
 	for s: BattleSim.Soldier in e.sim.soldiers:
@@ -276,6 +282,9 @@ func _update_soldiers(e: Engagement, v: Dictionary, near: bool) -> void:
 		mmi.visible = near
 		if not near:
 			continue
+		if multi.mesh is ArrayMesh:
+			mmi.cast_shadow = (GeometryInstance3D.SHADOW_CASTING_SETTING_ON if model_shadows
+					else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 		if multi.instance_count < list.size():
 			multi.instance_count = list.size() + 8
 		multi.visible_instance_count = list.size()
