@@ -82,9 +82,9 @@ func fit() -> void:
 	var vp: Vector2 = get_viewport_rect().size
 	var w: float = minf(720.0, vp.x - 32.0)
 	var room: float = vp.y - UiTheme.TOP_BAR_H - UiTheme.PANEL_H - 16.0
-	var h: float = 480.0
+	var h: float = minf(480.0, room)
 	var centre_y: float = (UiTheme.TOP_BAR_H - UiTheme.PANEL_H) / 2.0
-	if room < h:
+	if room < 360.0:
 		# Not enough room above the panel: centre on the whole view instead.
 		h = minf(h, vp.y - UiTheme.TOP_BAR_H - 16.0)
 		centre_y = UiTheme.TOP_BAR_H / 2.0

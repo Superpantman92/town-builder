@@ -130,7 +130,7 @@ Data lives in `data/units.json` (`military`). Code: `scripts/sim/battle_sim.gd` 
 - Capture ring (ATTACK only): once the gate is open and no defender is left inside the walls (wall archers don't count), or attackers stand in the 8 m ring on the Town Hall (`capture_radius`), a 60 s banner ring starts (`capture_time`). It only runs while attackers are in the ring and pauses while any defender is in it. When it completes the town flips (section 13: survivors of the strongest attacking army become the garrison if >= 10, every building -1, stock halved); otherwise the army walks home. The broken gate is repaired when the siege ends.
 - Far sim: an engagement more than 140 m from the camera focus (`far_view_distance`) runs the same rules on a 0.2 s (5 Hz) tick (`far_tick`) and draws no projectiles. GUT checks near vs far win rates over 200 seeds stay within 10%.
 - Rendering: one MultiMesh per unit type per team per battle (ModelLibrary `unit_<id>` meshes when present), pooled projectile MultiMeshes per kind on a ballistic arc; beyond 230 m only the marker, strength bar and army tokens are drawn.
-- Stress test: main menu "Stress test", `?stress=1` on the web build or `-- --stress` opens a 300-soldier wall assault and logs FPS once a second (`[stress] ...`).
+- Stress test: main menu "Stress test" (small debug button), `?stress=1` on the web build (auto-starts from the main menu once per session) or `-- --stress` opens a 300-soldier wall assault and logs FPS once a second (`[stress] ...`).
 
 ## 15. Prototype numbers added in phase 4
 Data lives in `data/ai.json` (AI, diplomacy, trade) and `data/units.json` (`military`).
@@ -155,3 +155,10 @@ Data lives in `data/ai.json` (AI, diplomacy, trade) and `data/units.json` (`mili
 - Wall archers: garrison ranged units (up to the wall's 31 slots) shoot raiders within 20 m outside the wall: damage/s = count x (mean hit - target armour, min 1) x accuracy / interval x 0.35.
 - Time controls: Pause (P), 1x / 2x / 3x (1 / 2 / 3). Orders are allowed while paused. Diplomacy moved to G. Space jumps to the latest battle.
 - Incoming-attack banner: [Defend Outskirts] [Defend Walls] [Meet on road] send the threatened town's garrison (formed into a new army) or the nearest free home army. Meet on road halts at the first node on the attacker's path the defender reaches 2 s before it, else at the town.
+
+## 17. Phase C-b numbers (menus, settings, polish)
+- New Game: difficulty Easy / Normal / Hard (AI production x0.8 / x1.0 / x1.25), AI rivals 1-3 (Baron, then Warlord, then Merchant are active; the rest stay dormant: they grow and hold their walls but never form armies), seed (blank = random; Restart replays the same seed, difficulty and rival count).
+- Settings: volume 0-100% (Master bus), UI scale 80-150% in 5% steps (root content scale; every panel, menu and button), edge scroll on/off, hotkey letters on buttons on/off. Saved to `user://settings.cfg`.
+- Train cards: click = 1, Shift-click = 5, Ctrl-click = the largest batch you can afford; +5 and Max buttons do the same.
+- Site name labels keep a constant on-screen size and fade from full at 95 m camera distance to hidden at 55 m, so they never cover the town view.
+- Continue (save/load) is not in yet: the match state (armies mid-march, live battles) needs a proper serializer; the button is left out until then.
