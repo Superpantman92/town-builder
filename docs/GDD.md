@@ -11,13 +11,13 @@
 
 ## 2. Resources
 Wood, Stone, Iron, Grain + Gold. Warehouse (wood/stone/iron) and Granary (grain) have caps; Gold uncapped in Treasury.
-50/50 rule: half of each resource from OUTER fields (outside walls, 8 plots, 2 per resource: Woodcutter, Quarry, Iron Mine, Farm; L1–10; 10/min at L1, x1.35 per level; raidable/burnable), half from INNER workshops (Sawmill, Masonry, Foundry, Mill; L1–5; each level adds output = average of its two fields, capped by level; safe unless town falls).
+50/50 rule: half of each resource from OUTER fields (outside walls, 8 plots, 2 per resource: Woodcutter, Quarry, Iron Mine, Farm; L1–10; 16/min at L1, x1.35 per level; raidable/burnable), half from INNER workshops (Sawmill, Masonry, Foundry, Mill; L1–5; each level adds output = average of its two fields, capped by level; safe unless town falls).
 Grain upkeep per unit; at 0 grain one random unit deserts every 10 s.
 Gold: taxes 1 gold / 10 pop / min (x1.2 if grain surplus positive); Market/Exchange sales; raid loot. Spent on elite units, upgrades, alliances.
 Tools (Blacksmith tiers 1–3): Axes +15/30/45% wood; Picks same for stone & iron; Ploughs same for grain.
 
 ## 3. Buildings (inside walls)
-Cost = base x 1.6^level; build time = 20 s x 1.5^level. One build queue (+1 at Town Hall 3).
+Cost = base x 1.6^level; build time = 12 s x 1.5^level. One build queue (+1 at Town Hall 3).
 - Town Hall L1–5: caps other buildings at TH level x2; +10% build speed/level.
 - Houses L1–10: +20 pop cap/level; each building level costs 2 pop.
 - Warehouse & Granary L1–10: cap 800 x 1.4^level. Hideout (Warehouse L3+) protects 15% of stock from raids.
@@ -27,7 +27,7 @@ Cost = base x 1.6^level; build time = 20 s x 1.5^level. One build queue (+1 at T
 - Siege Workshop L1–3: catapult L1, siege engine L3; needs TH3.
 - Blacksmith L1–3: Weapons (+10% dmg/tier), Armour (+2/tier), Tools.
 - Watchtower L0–4: intel (sec 6).
-- Market L1–5: trade (sec 7).
+- Market L1–5: trade board, Market swaps and trader level (sec 7); buildable at Town Hall 1.
 - Embassy L1–3: alliances, 1/2/2 ally slots.
 
 ## 4. Units (cost W/S/I/G + gold, upkeep grain/min, HP, armour, damage, range, accuracy, speed m/s, carry, train time, req)
@@ -61,9 +61,10 @@ Forts: neutral, 20 units, L2 wall, no economy. Owner gets +10% production, forwa
 Allies share intel at their own level.
 
 ## 7. Trade and alliances
-- Market: post offers to AI towns (e.g. 200 wood for 120 iron); AI accepts if it matches its deficit and isn't hostile. 2 merchants per Market level, 500 carry each; merchants walk roads.
-- Fixed swap at any Market: 3:1 any resource, 2:1 at Market L5.
-- Lumbria Exchange: buy/sell for gold. mid = base x 20 / stock, clamped 0.4–2.5x base, 10% spread, stock drifts back to reference. Base: wood 1, stone 1, iron 2, grain 1 gold.
+- Trade board (primary; Place Trade K, also on the right-edge strip): Place Trade opens a panel with "I'll give" and "Give me" resource pickers. It is available from Town Hall 1 with no Market; the trader level is max(1, Market level). Lot size = trader level + 1 (L1 = 2, L5 = 6) and is applied to BOTH sides of the ratio, so a L1 trader offering 12 wood for 12 gold posts six 2-wood-for-2-gold lots. Steps 5 / 50 / 500 unlock at L1 / L2 / L3; the maximum give side per offer is 50 / 200 / 500 / 1000 / 2000 for trader L1–L5. Ratios are 1:1, 2:1, 1:2, 3:1, 1:3, 3:2 and 2:3 (give:want). Offers are rounded down to whole lots; there is no remainder lot. The give side is escrowed when posted, so it cannot be spent twice, and cancelling refunds the unsold lots. One click on a rival offer buys exactly one lot; a click on your own offer withdraws it. If the buyer's store (or the seller's store for the payment) cannot hold a whole lot, the lot is rejected and nothing is charged. AI rivals post fair-ish surplus-for-deficit offers on their loop and buy lots from player offers.
+- Direct Market offers: post to AI towns (e.g. 200 wood for 120 iron); AI accepts if it matches its deficit and isn't hostile. 2 merchants per Market level, 500 carry each; merchants walk roads. Buildable at Town Hall 1.
+- Fixed swap at any Market: 2:1 any resource, 3:2 (1.5:1) at Market L5.
+- Lumbria Exchange: buy/sell for gold. mid = base x 20 / stock, clamped 0.4–2.5x base, 5% spread (no instant fee), stock drifts back to reference. Base: wood 1, stone 1, iron 2, grain 1 gold. Buying fills only the room left in the store and charges only that amount.
 
 ## 7b. Alliances
 Propose at Embassy for 100 gold; slots 1/2/2 by Embassy level. AI relations -100..+100, accepts at >= +30. Fair trade +5, gift +1 per 50 resources, raiding that AI -50. Allies can't attack each other, share intel at their Watchtower level, can send reinforcements along roads that defend as your own. Raiding an ally breaks the alliance and drops all AI relations with you by 60.
@@ -78,7 +79,7 @@ Difficulty multiplies AI production 0.8 / 1.0 / 1.25. No AI attacks the player i
 
 ## 9. Win condition and start
 Win: control 3 of 4 towns (capital counts; forts don't). Lose: capital falls while holding no other town. AI towns can capture each other and the player.
-Start: Town Hall 1, Wall 0, Barracks 1, Warehouse 1, Granary 1, 2 Houses, all 8 fields L1, workshops L0, 300 of each resource, 100 gold, 6 footmen.
+Start: Town Hall 1, Wall 0, Barracks 1, Warehouse 1, Granary 1, 2 Houses, all 8 fields L1, workshops L0, 500 of each resource, 200 gold, 6 footmen.
 
 ## 10. Art direction
 Warm stylised low-poly medieval, 3/4 isometric camera. Grey crenellated stone walls, square towers, gatehouse, blue banners; timber houses with red-tile roofs; palisades, pines, bushes; dirt battlefields, stone bridges. Chunky readable units: player blue, enemies rust/brown. Arrows visibly in flight, catapult smoke, small fires on hits. Placeholder low-poly tonight.
@@ -91,9 +92,9 @@ Only towns count toward win (not forts); resources wood/stone/iron/grain + gold;
 
 ## 12. Prototype numbers added in phase 1
 Data lives in `data/*.json`; these are the values picked where the sections above leave a gap.
-- Base costs (W/S/I/G, gold 0), cost = base x 1.6^current level: Town Hall 120/120/80/60; Houses 80/50/20/40; Warehouse 90/90/40/20; Granary 90/60/30/20; Hideout 60/100/40/20; Wall 100/150/60/30; Barracks 100/80/90/40; Archery Range 120/60/70/40; Siege Workshop 150/150/120/60; Blacksmith 80/100/150/40; Watchtower 100/120/40/30; Market 100/80/50/80; Embassy 120/120/60/80; Sawmill 60/100/60/40; Masonry 120/40/60/40; Foundry 110/90/30/50; Mill 100/80/60/20; Woodcutter 40/60/50/30; Quarry 60/30/50/30; Iron Mine 70/60/30/30; Farm 60/60/50/15.
-- Build time = 20 s x 1.5^current level / (1 + 0.1 x Town Hall level).
-- Requirements: Hideout needs Warehouse 3; Archery Range and Blacksmith need Barracks 1; Siege Workshop needs Town Hall 3 + Barracks 2; Market needs Town Hall 2; Embassy needs Town Hall 2 + Market 1. Every workshop level needs both of its fields at L2+. Inner buildings (not Town Hall) are capped at Town Hall level x 2; fields only at L10.
+- Base costs (W/S/I/G, gold 0), cost = base x 1.6^current level: Town Hall 84/84/56/42; Houses 56/35/14/28; Warehouse 63/63/28/14; Granary 63/42/21/14; Hideout 60/100/40/20; Wall 100/150/60/30; Barracks 100/80/90/40; Archery Range 120/60/70/40; Siege Workshop 150/150/120/60; Blacksmith 80/100/150/40; Watchtower 100/120/40/30; Market 60/45/30/40; Embassy 120/120/60/80; Sawmill 60/100/60/40; Masonry 120/40/60/40; Foundry 110/90/30/50; Mill 100/80/60/20; Woodcutter 28/42/35/21; Quarry 42/21/35/21; Iron Mine 49/42/21/21; Farm 42/42/35/11.
+- Build time = 12 s x 1.5^current level / (1 + 0.1 x Town Hall level).
+- Requirements: Hideout needs Warehouse 3; Archery Range and Blacksmith need Barracks 1; Siege Workshop needs Town Hall 3 + Barracks 2; Market has no requirement (buildable at Town Hall 1); Embassy needs Town Hall 2 + Market 1. Every workshop level needs both of its fields at L2+. Inner buildings (not Town Hall) are capped at Town Hall level x 2; fields only at L10.
 - Population counts inner building levels only (2 pop each) plus 1 per unit; outer fields cost no pop. Houses can always be upgraded even at the pop cap. Start pop: 6 levels x 2 + 6 footmen = 18 / 40.
 - Houses is one building whose level is the house count; the start "2 Houses" is Houses at level 2.
 - Inner workshop output per level is the average of its two fields, capped at their sum (so L2 already matches the fields while both are equal; higher levels help when one field lags or is burned).
@@ -139,9 +140,9 @@ Data lives in `data/ai.json` (AI, diplomacy, trade) and `data/units.json` (`mili
 - Meet on road: the banner offers all or half of the threatened town's garrison and an intercept node from the attacker's remaining path (nearest to the town first). Uses `Game.intercept`. Hold at town is the default.
 - AI loop every 15 s game time: defend (meet on road if own garrison power >= attacker estimate; estimate = exact units at intel L4, else attacker count x a footman), fix the lowest-stock resource field (grain first when grain net <= +1/min), one weighted build pick, one weighted train batch (only while grain net >= +3/min, batch 1–5), then attack. Power = sum count x hp x average damage; defence = garrison power x (1 + 10% per wall level). Strike force = army_share of the garrison (Baron 0.5, Warlord 0.8, Merchant 0.6), at least 6 units, one army out at a time. Raid if ratio > max(1.2, personality attack ratio) or the target has no garrison; capture if ratio > 1.8 (and > the personality ratio) and it has siege (forts are only captured). Personality attack ratios: Baron 2.5, Warlord 1.2, Merchant 1.5. Warlord targets the lowest defence and burns fields; the Merchant goes after forts. No AI target is the player before 300 s.
 - Difficulty multiplies AI production: Easy 0.8, Normal 1.0, Hard 1.25 (`Town.production_mult`).
-- AI diplomacy: relations between AIs drift by sign(sum of their ally biases) each loop (Baron +10, Warlord -20, Merchant +25); two positive-bias AIs ally at >= +30. AIs propose 150-for-120 trades to the player (8% x trade bias per loop) when relations are not negative.
-- Market: 2 merchants per level x 500 carry caps an offer. Prototype: trades are delivered instantly (no walking carts yet). AI accepts an offer when relations >= 0, it keeps 50 spare of what it gives, the offer is fair (give value >= 0.8 x want value at Exchange base prices), and it needs what it gets (its deficit or it has less of it). A fair trade gives +5 relation. Fixed swap 3:1, 2:1 at Market L5.
-- Exchange: mid = base x 20 / (stock / 1000), reference stock 20000 (so mid = base at reference), clamped 0.4–2.5x base; buy = mid x 1.05, sell = mid x 0.95; plus a 10% instant-trade fee each way (no merchant walk). Stock drifts 5% per minute toward the reference.
+- AI diplomacy: relations between AIs drift by sign(sum of their ally biases) each loop (Baron +10, Warlord -20, Merchant +25); two positive-bias AIs ally at >= +30. AI rivals post fair-ish board offers from surplus for their deficit (chance `ai_offer_chance` per loop) and buy one lot from a player offer when they want it (`ai_buy_chance`). The old pop-up 150-for-120 AI offer is retired; the trade board replaces it.
+- Market: 2 merchants per level x 500 carry caps a direct offer. Prototype: trades are delivered instantly (no walking carts yet). AI accepts a direct offer when relations >= 0, it keeps 50 spare of what it gives, the offer is fair (give value >= 0.8 x want value at Exchange base prices), and it needs what it gets (its deficit or it has less of it). A fair trade gives +5 relation. Fixed swap 2:1, 3:2 at Market L5. The trade board (section 7) is the primary path; its offers need no Market and use escrow.
+- Exchange: mid = base x 20 / (stock / 1000), reference stock 20000 (so mid = base at reference), clamped 0.4–2.5x base; buy = mid x 1.025, sell = mid x 0.975 (5% spread, no instant fee; no merchant walk). Stock drifts 5% per minute toward the reference. Buying never clamps goods away: it fills the room left and charges only for that amount.
 - Alliances: 100 gold per proposal (paid even if declined), accepted at relation >= +30, slots 0/1/2/2 by Embassy level. Gifts +1 per 50 resources. Sending a raid or capture at an AI costs -50 with it; at an ally, the alliance breaks and every relation drops by 60. Breaking an alliance by hand costs -20 with that AI. Allied REINFORCE armies join the ally's garrison.
 - Win: hold 3 towns. Lose: hold none. The map pauses on the end screen.
 - Catapult friendly fire: missed stones deviate half as far (0.5x miss offset), and friendly soldiers inside the splash are hit only 25% of the time.
@@ -162,3 +163,62 @@ Data lives in `data/ai.json` (AI, diplomacy, trade) and `data/units.json` (`mili
 - Train cards: click = 1, Shift-click = 5, Ctrl-click = the largest batch you can afford; +5 and Max buttons do the same.
 - Site name labels keep a constant on-screen size and fade from full at 95 m camera distance to hidden at 55 m, so they never cover the town view.
 - Continue (save/load) is not in yet: the match state (armies mid-march, live battles) needs a proper serializer; the button is left out until then.
+
+## 18. Playtest pass: early economy + trade (branch deepseek/trade-economy-pass)
+The formulas did not change: field output = base x growth^level, cost = base x cost_growth^level, build time = base x time_growth^level / (1 + 0.1 x Town Hall level), 8 outer fields + inner workshops, the 50/50 rule and Town Hall caps all stay. Only the tuning values and the trade rules changed.
+
+### 18.1 Start, production and build time
+| Value | Before | After |
+| --- | --- | --- |
+| Start wood / stone / iron / grain | 300 each | **500 each** |
+| Start gold | 100 | **200** |
+| `field_base_per_min` | 10.0 | **16.0** |
+| `field_growth` | 1.35 | 1.35 (unchanged) |
+| `cost_growth` | 1.6 | 1.6 (unchanged) |
+| `build_time_base_s` | 20.0 | **12.0** |
+| `build_time_growth` | 1.5 | 1.5 (unchanged) |
+
+The first field upgrade at Town Hall 1 now costs 1.6x the new bases and takes 12 x 1.5 / 1.1 = **16.4 s** (before: 20 x 1.5 / 1.1 = 27.3 s). All 8 starting fields produce **32/min** of their resource (before: 20/min), so the opening minute is roughly 60% faster.
+
+### 18.2 Base costs (W/S/I/G, cost = base x 1.6^level)
+| Building | Before | After | Change |
+| --- | --- | --- | --- |
+| Town Hall | 120/120/80/60 | **84/84/56/42** | -30% |
+| Houses | 80/50/20/40 | **56/35/14/28** | -30% |
+| Warehouse | 90/90/40/20 | **63/63/28/14** | -30% |
+| Granary | 90/60/30/20 | **63/42/21/14** | -30% |
+| Market | 100/80/50/80 | **60/45/30/40** | -40% |
+| Woodcutter | 40/60/50/30 | **28/42/35/21** | -30% |
+| Quarry | 60/30/50/30 | **42/21/35/21** | -30% |
+| Iron Mine | 70/60/30/30 | **49/42/21/21** | -30% |
+| Farm | 60/60/50/15 | **42/42/35/11** | -30% |
+
+All other building bases (Hideout, Wall, Barracks, Archery Range, Siege Workshop, Blacksmith, Watchtower, Embassy, the four workshops) are unchanged. The Market requirement changed from **Town Hall 2 -> none**, so it can be built at Town Hall 1 for 60/45/30/40.
+
+### 18.3 Market swaps and the Exchange
+| Value | Before | After |
+| --- | --- | --- |
+| Market swap | 3:1 | **2:1** |
+| Market L5 swap | 2:1 | **3:2 (1.5:1)** |
+| Exchange spread | 0.10 | **0.05** |
+| Exchange instant fee | 0.10 | **0.00** |
+| Exchange buy | mid x 1.05 x 1.10 | **mid x 1.025** |
+| Exchange sell | mid x 0.95 x 0.90 | **mid x 0.975** |
+
+`Exchange.buy`, `Trade.swap`, `Trade.execute` and `Game.gift` now check the receiver's storage room before charging. They never clamp goods away: buy/gift send only what fits, swap/execute reject the whole deal when the received side would overflow.
+
+### 18.4 Trade board policy
+| Trader level | Lot size (both sides) | Steps unlocked | Max give side per offer |
+| --- | --- | --- | --- |
+| L1 (Town Hall, no Market) | 2 | 5 | 50 |
+| L2 (Market 2) | 3 | 5, 50 | 200 |
+| L3 (Market 3) | 4 | 5, 50, 500 | 500 |
+| L4 (Market 4) | 5 | 5, 50, 500 | 1000 |
+| L5 (Market 5) | 6 | 5, 50, 500 | 2000 |
+
+- Trader level = `max(1, Market level)`. Place Trade is available from Town Hall 1; no Market is needed for the board. A Market raises the trader level and the direct-offer merchant capacity.
+- Ratios (give:want): 1:1, 2:1, 1:2, 3:1, 1:3, 3:2, 2:3. The lot size multiplies both sides, so the ratio stays exact and every lot is a whole number. Example: L1 trader, 12 wood for 12 gold, lot size 2 -> **six clicks of 2 wood for 2 gold**.
+- Amounts are rounded down to whole lots when placed (no remainder lot). Changing the ratio keeps the "I'll give" amount and recomputes "Give me"; editing either amount recomputes the other.
+- The give side is **escrowed** when the offer is posted. Cancelling refunds the unsold lots. A click on a rival's tile buys exactly one lot; a click on your own tile withdraws the offer.
+- Storage cap: if one whole lot would overflow the buyer's Warehouse/Granary (or the seller's store for the payment), the lot is rejected and nothing is charged.
+- AI rivals post fair-ish surplus-for-deficit offers on their 15 s loop (Exchange-value ratio closest to 1:1, sized by trader level and spare stock) and buy lots from player offers. Both sides share the right-edge strip and the same `Game.trade_offers` list.

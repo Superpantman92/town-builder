@@ -13,9 +13,9 @@ Context: the user played B1 and said the UI is the main issue. He wants proper b
 
 ## C2. What each click does (no hidden actions)
 - Left-click anything on the map selects it and fills the bottom panel. Right-click only repeats a visible button, as a shortcut. Clicking empty ground clears the selection and shows the capital's summary.
-- Own building: Upgrade (U), Info (I), plus its special actions (Barracks: Train buttons; Market: Trade; Embassy: Diplomacy; Watchtower: Intel), and Repair if burned.
+- Own building: Upgrade (U), Info (I), plus its special actions (Barracks: Train buttons; Market: Trade and Place Trade; Embassy: Diplomacy; Watchtower: Intel), and Repair if burned.
 - Empty plot: Build, which opens the grid of buildable buildings.
-- Own town: Train, Build, Research, Trade, Diplomacy, New Army, Defend Walls (all garrison).
+- Own town: Train, Build, Research, Trade, Place Trade, Diplomacy, New Army, Defend Walls (all garrison).
 - Enemy or neutral town: Raid (R), Capture (C), Offer Alliance (L), Trade (T), Send Gift (G), View Intel (V). Raid and Capture first open an army picker (your armies or the garrison, with ETA and outcome band), then Send. That's 3 clicks counting the confirm.
 - Fort: Capture, View Intel.
 - Own army: Attack (A), Raid (R), Defend Outskirts (O), Defend Walls (W), Halt (H), Return (B), Retreat (X), Split, Merge, Burn Fields toggle, Fight to the Last toggle. Attack and Raid then wait for a target click, with a changed cursor and a hint bar: "Click a town to raid. Esc to cancel".

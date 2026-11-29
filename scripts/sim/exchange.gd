@@ -4,8 +4,7 @@ extends RefCounted
 ## mid = base x 20 / stock, with stock counted in lots of reference / 20
 ## (so mid = base at the reference stock), clamped 0.4-2.5x base. Buy = mid x (1 + spread/2), sell =
 ## mid x (1 - spread/2). Stock drifts back to the reference over time.
-## Prototype: trades are instant with an extra 10% fee instead of walking
-## merchants to the Exchange node.
+## Prototype: trades are instant; the 5% spread is the whole cost (no instant fee).
 
 ## resource -> stock held by the Exchange.
 var stock: Dictionary = {}
@@ -43,14 +42,22 @@ func sell_price(resource: String) -> float:
 	return mid_price(resource, float(stock[resource])) * (1.0 - float(Defs.trade("exchange_spread")) / 2.0) * (1.0 - fee)
 
 
-## Town buys `amount` of `resource`. Returns false if it can't pay / store.
+## Town buys `amount` of `resource`. Fills only what fits in the store and
+## charges for that amount; returns false when nothing fits or it can't pay.
 func buy(t: Town, resource: String, amount: float) -> bool:
-	var cost: float = buy_price(resource) * amount
-	if amount <= 0.0 or float(t.stock["gold"]) < cost or float(stock[resource]) < amount:
+	if amount <= 0.0 or float(stock.get(resource, 0.0)) <= 0.0:
+		return false
+	var cap: float = Economy.cap(t, resource)
+	var room: float = INF if is_inf(cap) else maxf(0.0, cap - float(t.stock.get(resource, 0.0)))
+	var filled: float = minf(amount, minf(room, float(stock[resource])))
+	if filled <= 0.0:
+		return false
+	var cost: float = buy_price(resource) * filled
+	if float(t.stock["gold"]) < cost:
 		return false
 	t.stock["gold"] = float(t.stock["gold"]) - cost
-	t.stock[resource] = minf(float(t.stock[resource]) + amount, Economy.cap(t, resource))
-	stock[resource] = float(stock[resource]) - amount
+	t.stock[resource] = float(t.stock[resource]) + filled
+	stock[resource] = float(stock[resource]) - filled
 	return true
 
 

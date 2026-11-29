@@ -7,7 +7,7 @@ const TOPICS: Array = [
 	[Color(0.2, 0.4, 0.85), "Training", "Select your town and press Train (E), or select a Barracks / Archery Range / Siege Workshop. Click a unit card for 1, Shift for 5, Ctrl for as many as you can afford."],
 	[Color(0.85, 0.6, 0.2), "Armies and orders", "New Army (N) forms one from the garrison. Select it: Attack (A) or Raid (R), then click a town. Defend Walls (W), Defend Outskirts (O), Halt (H), Return (B), Retreat (X)."],
 	[Color(0.85, 0.15, 0.1), "Enemy towns", "Click a rival: Raid, Capture (pick an army, then Send), Offer Alliance, Trade, Send Gift, View Intel. A red banner warns you of incoming attacks."],
-	[Color(0.88, 0.66, 0.16), "Trade and alliances", "Market: swap 3:1 (2:1 at L5) or post offers. Exchange: buy/sell for gold. Embassy: allies share intel and can't attack each other."],
+	[Color(0.88, 0.66, 0.16), "Trade and alliances", "Trade board (K): post offers from Town Hall 1; each click buys one lot. Market: swap 2:1 (3:2 at L5), buildable at TH1. Exchange: buy/sell for gold with a 5% spread. Embassy: allies share intel and can't attack each other."],
 	[Color(0.55, 0.25, 0.7), "Win", "Hold 3 of the 4 towns to win. You lose when your last town falls. No AI attacks you in the first 5 minutes."],
 ]
 

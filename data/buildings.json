@@ -8,10 +8,10 @@
 			"min_level": 1,
 			"max_level": 5,
 			"base_cost": {
-				"wood": 120,
-				"stone": 120,
-				"iron": 80,
-				"grain": 60,
+				"wood": 84,
+				"stone": 84,
+				"iron": 56,
+				"grain": 42,
 				"gold": 0
 			},
 			"requires": {},
@@ -29,10 +29,10 @@
 			"min_level": 1,
 			"max_level": 10,
 			"base_cost": {
-				"wood": 80,
-				"stone": 50,
-				"iron": 20,
-				"grain": 40,
+				"wood": 56,
+				"stone": 35,
+				"iron": 14,
+				"grain": 28,
 				"gold": 0
 			},
 			"requires": {},
@@ -49,10 +49,10 @@
 			"min_level": 1,
 			"max_level": 10,
 			"base_cost": {
-				"wood": 90,
-				"stone": 90,
-				"iron": 40,
-				"grain": 20,
+				"wood": 63,
+				"stone": 63,
+				"iron": 28,
+				"grain": 14,
 				"gold": 0
 			},
 			"requires": {},
@@ -73,10 +73,10 @@
 			"min_level": 1,
 			"max_level": 10,
 			"base_cost": {
-				"wood": 90,
-				"stone": 60,
-				"iron": 30,
-				"grain": 20,
+				"wood": 63,
+				"stone": 42,
+				"iron": 21,
+				"grain": 14,
 				"gold": 0
 			},
 			"requires": {},
@@ -246,20 +246,18 @@
 			"min_level": 0,
 			"max_level": 5,
 			"base_cost": {
-				"wood": 100,
-				"stone": 80,
-				"iron": 50,
-				"grain": 80,
+				"wood": 60,
+				"stone": 45,
+				"iron": 30,
+				"grain": 40,
 				"gold": 0
 			},
-			"requires": {
-				"town_hall": 2
-			},
+			"requires": {},
 			"effects": {
 				"merchants_per_level": 2,
 				"merchant_carry": 500
 			},
-			"description": "Trade with other towns."
+			"description": "Trade board, Market swaps and trader level. Buildable at Town Hall 1."
 		},
 		{
 			"id": "embassy",
@@ -389,10 +387,10 @@
 			"min_level": 1,
 			"max_level": 10,
 			"base_cost": {
-				"wood": 40,
-				"stone": 60,
-				"iron": 50,
-				"grain": 30,
+				"wood": 28,
+				"stone": 42,
+				"iron": 35,
+				"grain": 21,
 				"gold": 0
 			},
 			"requires": {},
@@ -410,10 +408,10 @@
 			"min_level": 1,
 			"max_level": 10,
 			"base_cost": {
-				"wood": 60,
-				"stone": 30,
-				"iron": 50,
-				"grain": 30,
+				"wood": 42,
+				"stone": 21,
+				"iron": 35,
+				"grain": 21,
 				"gold": 0
 			},
 			"requires": {},
@@ -431,10 +429,10 @@
 			"min_level": 1,
 			"max_level": 10,
 			"base_cost": {
-				"wood": 70,
-				"stone": 60,
-				"iron": 30,
-				"grain": 30,
+				"wood": 49,
+				"stone": 42,
+				"iron": 21,
+				"grain": 21,
 				"gold": 0
 			},
 			"requires": {},
@@ -452,10 +450,10 @@
 			"min_level": 1,
 			"max_level": 10,
 			"base_cost": {
-				"wood": 60,
-				"stone": 60,
-				"iron": 50,
-				"grain": 15,
+				"wood": 42,
+				"stone": 42,
+				"iron": 35,
+				"grain": 11,
 				"gold": 0
 			},
 			"requires": {},

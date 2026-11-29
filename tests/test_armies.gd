@@ -131,8 +131,8 @@ func test_burn_toggle_burns_two_fields_and_repair_costs_half() -> void:
 	assert_eq(burned.size(), 2)
 	assert_eq(burned[0], 5)
 	assert_almost_eq(Economy.field_rate(3, true), 0.0, 0.001)
-	# Last upgrade of an Iron Mine L3 is L2 -> L3: 70 wood x 1.6^2 = 179.2; half = 90.
-	assert_eq(float(t.repair_cost(5)["wood"]), roundf(roundf(70.0 * 2.56) * 0.5))
+	# Last upgrade of an Iron Mine L3 is L2 -> L3: 49 wood x 1.6^2 = 125.4; half = 63.
+	assert_eq(float(t.repair_cost(5)["wood"]), roundf(roundf(49.0 * 2.56) * 0.5))
 	var wood: float = float(t.stock["wood"])
 	assert_true(t.repair_field(5))
 	assert_false(bool(t.fields[5]["burned"]))

@@ -28,8 +28,8 @@ func test_start_state() -> void:
 		assert_eq(int(p["level"]), 1)
 		assert_false(p["burned"])
 	for r: String in ["wood", "stone", "iron", "grain"]:
-		assert_eq(float(town.stock[r]), 300.0, r)
-	assert_eq(float(town.stock["gold"]), 100.0)
+		assert_eq(float(town.stock[r]), 500.0, r)
+	assert_eq(float(town.stock["gold"]), 200.0)
 	assert_eq(town.units, {"footman": 6})
 
 
@@ -42,16 +42,27 @@ func test_cost_formula() -> void:
 
 
 func test_build_time_formula() -> void:
-	assert_almost_eq(Economy.build_time(0, 0), 20.0, 0.001)
-	assert_almost_eq(Economy.build_time(2, 0), 45.0, 0.001)
-	assert_almost_eq(Economy.build_time(1, 1), 30.0 / 1.1, 0.001)
-	assert_almost_eq(town.upgrade_time("field:0"), 30.0 / 1.1, 0.001)
+	assert_almost_eq(Economy.build_time(0, 0), 12.0, 0.001)
+	assert_almost_eq(Economy.build_time(2, 0), 27.0, 0.001)
+	assert_almost_eq(Economy.build_time(1, 1), 18.0 / 1.1, 0.001)
+	assert_almost_eq(town.upgrade_time("field:0"), 18.0 / 1.1, 0.001)
+
+
+func test_market_is_available_at_town_hall_1_and_cheap() -> void:
+	_rich()
+	assert_eq(town.upgrade_block_reason("market"), "")
+	assert_true(town.can_upgrade("market"))
+	var cost: Dictionary = town.upgrade_cost("market")
+	assert_eq(float(cost["wood"]), 60.0)
+	assert_eq(float(cost["stone"]), 45.0)
+	assert_eq(float(cost["iron"]), 30.0)
+	assert_eq(float(cost["grain"]), 40.0)
 
 
 func test_upgrade_deducts_and_completes() -> void:
 	var cost: Dictionary = town.upgrade_cost("field:0")
 	assert_true(town.start_upgrade("field:0"))
-	assert_eq(float(town.stock["wood"]), 300.0 - float(cost["wood"]))
+	assert_eq(float(town.stock["wood"]), 500.0 - float(cost["wood"]))
 	assert_eq(town.queue.size(), 1)
 	var t: float = float(town.queue[0]["time_total"])
 	assert_eq(town.advance_queue(t - 0.5).size(), 0)

@@ -1,6 +1,8 @@
 class_name Trade
 extends RefCounted
-## Market trade (GDD section 7): fixed swaps and offers between towns.
+## Market trade (GDD section 7): fixed swaps and direct offers between towns.
+## The GDD's fixed swap is 2:1 (3:2 at Market L5); the trade board is the
+## primary player-facing system (see TradeBoard).
 
 
 ## How many of `give` you hand over per 1 received at a Market swap.
@@ -19,11 +21,16 @@ static func capacity(t: Town) -> float:
 
 
 ## Fixed swap at your own Market: pay `amount` of `give`, get amount / ratio of `want`.
+## Rejects the whole swap when the received goods would overflow the store.
 static func swap(t: Town, give: String, want: String, amount: float) -> bool:
 	if t.level("market") < 1 or give == want or amount <= 0.0 or float(t.stock.get(give, 0.0)) < amount:
 		return false
+	var gain: float = amount / swap_ratio(t)
+	var cap: float = Economy.cap(t, want)
+	if not is_inf(cap) and float(t.stock[want]) + gain > cap:
+		return false
 	t.stock[give] = float(t.stock[give]) - amount
-	t.stock[want] = minf(float(t.stock[want]) + amount / swap_ratio(t), Economy.cap(t, want))
+	t.stock[want] = float(t.stock[want]) + gain
 	return true
 
 
@@ -57,12 +64,19 @@ static func ai_accepts(t: Town, give: String, give_amt: float, want: String, wan
 	return fair and needed
 
 
-## Moves resources both ways between two towns (instant delivery).
+## Moves resources both ways between two towns (instant delivery). Rejects the
+## whole trade when either side's store would overflow, so nothing is clamped
+## away after payment.
 static func execute(a: Town, give: String, give_amt: float, b: Town, want: String, want_amt: float) -> bool:
 	if float(a.stock.get(give, 0.0)) < give_amt or float(b.stock.get(want, 0.0)) < want_amt:
 		return false
+	var b_cap: float = Economy.cap(b, give)
+	var a_cap: float = Economy.cap(a, want)
+	if (not is_inf(b_cap) and float(b.stock[give]) + give_amt > b_cap) \
+			or (not is_inf(a_cap) and float(a.stock[want]) + want_amt > a_cap):
+		return false
 	a.stock[give] = float(a.stock[give]) - give_amt
-	b.stock[give] = minf(float(b.stock[give]) + give_amt, Economy.cap(b, give))
+	b.stock[give] = float(b.stock[give]) + give_amt
 	b.stock[want] = float(b.stock[want]) - want_amt
-	a.stock[want] = minf(float(a.stock[want]) + want_amt, Economy.cap(a, want))
+	a.stock[want] = float(a.stock[want]) + want_amt
 	return true

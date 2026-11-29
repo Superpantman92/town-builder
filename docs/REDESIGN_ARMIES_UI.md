@@ -72,7 +72,7 @@
 - Intercept: select the army, right-click a road point to Halt there.
 - Build or upgrade: click a building in 3D (hover shows name and level), then [Upgrade]. Cost shows green if affordable, red if not, with a tooltip like "short 40 iron". Empty plots show [+], which opens a build grid.
 - Train: in the Train tab, click a unit card to queue 1; Shift-click queues 5, Ctrl-click queues the max. The queue sits at the bottom of the panel with cancel buttons.
-- Trade tab, three sections: Quick swap (3:1), Post offer (two dropdowns plus amounts), Exchange (live prices, buy and sell, spread shown).
+- Trade tab, four sections: Trade board (Place Trade, right-edge offer strip), Quick swap (2:1), Post offer (two dropdowns plus amounts), Exchange (live prices, buy and sell, spread shown).
 ### 2.4 Town view
 - Clicking your own town zooms in smoothly. Floating level badges on buildings, a hammer badge while upgrading. Hovering a field shows a yield chip. Esc zooms back out.
 ### 2.5 Hotkeys (all shown in tooltips)

@@ -28,6 +28,8 @@ func test_main_scene_builds_world_and_ui() -> void:
 	assert_not_null(ui.get_node("CommandPanel/Zones/MinimapZone/Minimap"))
 	assert_not_null(ui.get_node("QueueChips"))
 	assert_not_null(ui.get_node("Toasts"))
+	assert_not_null(ui.get_node("TradeStrip"))
+	assert_not_null(ui.get_node("PlaceTradePanel"))
 
 
 func test_no_legacy_ui_nodes() -> void:
@@ -139,4 +141,72 @@ func test_enemy_town_raid_via_picker_three_clicks() -> void:
 	var layer: Node3D = main.get_node("Armies")
 	layer.sync()
 	assert_true(layer.visuals.has(a.id))
+	Game.paused = false
+
+
+func test_place_trade_is_visible_from_the_start_and_esc_closes_it() -> void:
+	var main: Node3D = _main()
+	await wait_process_frames(1)
+	Game.paused = true
+	var ui: Control = main.ui
+	ui.select(ActionCatalog.sel_none())
+	assert_true(ui.buttons.has("place_trade"), "Place Trade is in the start command grid")
+	assert_false((ui.buttons["place_trade"] as ActionButton).disabled, "available at Town Hall 1 with no Market")
+	(ui.buttons["place_trade"] as ActionButton).pressed.emit()
+	assert_true(ui.place_trade_panel.visible, "the right-side panel opens")
+	assert_false(ui.trade_strip.visible, "the strip steps aside while placing")
+	var place_button: Button = ui.place_trade_panel.find_child("PlaceButton", true, false)
+	assert_not_null(place_button, "the panel has its Place Trade button")
+	place_button.pressed.emit()
+	assert_eq(Game.trade_offers.size(), 1, "the panel posts the offer")
+	var offer: Dictionary = Game.trade_offers[0]
+	assert_eq(String(offer["owner"]), "player")
+	assert_gt(int(offer["lots_total"]), 0)
+	assert_true(ui.handle_key(KEY_ESCAPE), "Esc closes Place Trade")
+	assert_false(ui.place_trade_panel.visible)
+	assert_true(ui.trade_strip.visible)
+	ui.trade_strip.call("refresh")
+	assert_not_null(ui.trade_strip.find_child("Offer%d" % int(offer["id"]), true, false), "offer tile appears")
+	Game.paused = false
+
+
+func test_trade_tab_has_a_place_trade_button() -> void:
+	var main: Node3D = _main()
+	await wait_process_frames(1)
+	Game.paused = true
+	var ui: Control = main.ui
+	ui.open_modal("trade")
+	await wait_process_frames(1)
+	var found: bool = false
+	for b: Node in ui.modal.trade_tab.find_children("*", "Button", true, false):
+		if (b as Button).text == "Place Trade":
+			found = true
+			(b as Button).pressed.emit()
+			break
+	assert_true(found, "the Trade tab exposes Place Trade")
+	assert_true(ui.place_trade_panel.visible, "it opens the right-side panel")
+	assert_false(ui.modal.visible, "the centred modal steps aside")
+	Game.paused = false
+
+
+func test_offer_strip_click_buys_one_lot() -> void:
+	var main: Node3D = _main()
+	await wait_process_frames(1)
+	Game.paused = true
+	var ui: Control = main.ui
+	var offer: Dictionary = Game.place_trade_offer("merchant", "wood", "gold", Vector2i(1, 1), 12.0)
+	assert_false(offer.is_empty())
+	ui.trade_strip.call("refresh")
+	await wait_process_frames(1)
+	var tile: Button = ui.trade_strip.find_child("Offer%d" % int(offer["id"]), true, false)
+	assert_not_null(tile, "the AI offer has a strip tile")
+	var p: Town = Game.player_town()
+	var wood_before: float = float(p.stock["wood"])
+	var gold_before: float = float(p.stock["gold"])
+	var chimes: int = Sfx.trades
+	tile.pressed.emit()
+	assert_almost_eq(float(p.stock["wood"]), wood_before + float(offer["give_per_lot"]), 0.001)
+	assert_almost_eq(float(p.stock["gold"]), gold_before - float(offer["want_per_lot"]), 0.001)
+	assert_eq(int(offer["lots_left"]), 5, "one lot ticked off")
+	assert_eq(Sfx.trades, chimes + 1, "trade chime")
 	Game.paused = false
