@@ -26,20 +26,20 @@ func mid_price(resource: String) -> float:
 	return market.price(resource)
 
 
-## Spread by Market level: 5% / 3% / 1% at L1 / L2 / L3.
-func buy_price(resource: String, level: int = 1) -> float:
-	return mid_price(resource) * (1.0 + Market.exchange_spread_for(level) / 2.0)
+## Buying is the Bank's job now: one buy price in the whole game, at 130% of
+## the shared market mid (docs/REDESIGN_ECONOMY_SLOTS.md section 13). These
+## helpers stay so old callers and the plan screen keep working.
+func buy_price(resource: String, _level: int = 1) -> float:
+	return float(Bank.buy_price(resource))
 
 
 func sell_price(resource: String, level: int = 1) -> float:
 	return mid_price(resource) * (1.0 - Market.exchange_spread_for(level) / 2.0)
 
 
-## Whole silver a buy costs: the displayed per-unit buy price rounds up, then
-## scales with the amount.
+## Whole silver a buy costs at the Bank's marked-up price.
 func buy_cost(resource: String, amount: float, level: int = 1) -> int:
-	var unit: int = maxi(1, ceili(buy_price(resource, level) - 0.000001))
-	return maxi(1, ceili(float(unit) * maxf(0.0, amount) - 0.000001))
+	return Bank.buy_cost(resource, amount, level)
 
 
 ## Whole silver a sell pays: the displayed per-unit sell price rounds down.
@@ -48,47 +48,15 @@ func sell_gain(resource: String, amount: float, level: int = 1) -> int:
 	return maxi(0, int(floorf(float(unit) * maxf(0.0, amount) + 0.000001)))
 
 
-## Town buys `amount` of `resource`. Fills only what fits in the store and
-## charges for that amount; returns false when nothing fits or it can't pay.
+## Town buys `amount` of `resource` from the Bank. Fills only what fits in the
+## store and charges for that amount; returns false when it cannot buy.
 func buy(t: Town, resource: String, amount: float, now: float = -1.0) -> bool:
-	var at: float = _now(now)
-	if buy_block_reason(t, resource, amount, at) != "":
-		return false
-	var cap: float = Economy.cap(t, resource)
-	var room: float = INF if is_inf(cap) else maxf(0.0, cap - float(t.stock.get(resource, 0.0)))
-	var filled: float = minf(amount, room)
-	var cost: int = buy_cost(resource, filled, t.level("market"))
-	if not t.spend_exchange_volume(filled, at):
-		return false
-	if not Treasury.pay(t, cost):
-		return false
-	t.stock[resource] = float(t.stock[resource]) + filled
-	market.nudge(resource, filled, 1)
-	return true
+	return Bank.buy(t, resource, amount, now)
 
 
-## "" when the town may buy `amount` now, else a short UI reason. With no
-## Market the Exchange is closed; volume is a rolling per-minute allowance.
+## "" when the town may buy `amount` now, else a short UI reason.
 func buy_block_reason(t: Town, resource: String, amount: float, now: float = -1.0) -> String:
-	if t == null:
-		return "No town"
-	if t.level("market") < 1:
-		return "Build a Market"
-	if resource == "gold" or not Market.base_prices().has(resource):
-		return "Can't trade that"
-	if amount <= 0.0:
-		return "Choose an amount"
-	var cap: float = Economy.cap(t, resource)
-	var room: float = INF if is_inf(cap) else maxf(0.0, cap - float(t.stock.get(resource, 0.0)))
-	var filled: float = minf(amount, room)
-	if filled <= 0.0:
-		return "Storage full for %s" % resource.capitalize()
-	var cost: int = buy_cost(resource, filled, t.level("market"))
-	if not Treasury.can_pay(t, cost):
-		return "Not enough money (need %s)" % Currency.format(cost)
-	if filled > t.exchange_volume_left(_now(now)) + 0.000001:
-		return _volume_reason(t)
-	return ""
+	return Bank.buy_block_reason(t, resource, amount, now)
 
 
 func sell(t: Town, resource: String, amount: float, now: float = -1.0) -> bool:

@@ -28,7 +28,9 @@
 		],
 		"gold_reserve_min": 120.0,
 		"gold_wage_reserve_minutes": 3.0,
-		"gold_low": 150.0
+		"gold_low": 150.0,
+		"ai_bank_buy_reserve": 150.0,
+		"ai_bank_buy_max": 10.0
 	},
 	"personalities": {
 		"baron": {

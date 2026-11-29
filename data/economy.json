@@ -203,8 +203,10 @@
 		},
 		"bank": {
 			"buy_share": 0.45,
+			"buy_markup": 1.3,
 			"surplus_reserve": 50.0,
-			"surplus_cap_share": 0.25
+			"surplus_cap_share": 0.25,
+			"grain_reserve_upkeep_minutes": 2.0
 		},
 		"bank_offer": {
 			"first_at_s": 120.0,

@@ -81,7 +81,7 @@ Shortfalls (intervals and the damage penalty are in `data/economy.json`):
 Silver buys soldiers; buildings and repairs are paid in resources. The sinks that remain are:
 - Buying trained, skilled and siege units (silver/gold is the majority of their purchase price).
 - Silver wages for trained, skilled and siege units.
-- Buying resources at the Lumbria Exchange (the market buy price in silver).
+- Buying resources at the Bank (130% of the market mid, rounded up per unit).
 - Selling surplus resources to the town-centre **Bank** (the Exchange's cheap sell side), which pays 45% of the market mid in silver/gold (section 13).
 - There is **no buyer/taker fee** any more: taking a trade-board lot earns the taker a Market-level bonus too (section 12 J).
 
@@ -177,7 +177,7 @@ The top bar shows the price under each resource; trade-board tiles, bonuses and 
 - The bonuses are credited to the seller's and taker's treasuries in whole silver; the player sees a toast/log line such as `Sold 10 wood for 10 stone (+2g)` or `Bought 10 wood for 10 stone (+1g)`.
 
 ### Exchange
-The Exchange spread is **5% / 3% / 1%** at Market L1 / L2 / L3 around the shared market mid, now in silver. A direct buy costs the market buy price (ceil to whole silver) and a direct sell pays the market sell price (floor to whole silver); there is no extra trade-board bonus on an Exchange sale. Base prices come only from the `market` block in `data/economy.json`; `data/ai.json` no longer carries `trade.exchange_base`. At Market L3 the Exchange also unlocks **Bulk Sell**: up to 50 of one resource at the mid price (no spread), once per 60s.
+The Exchange spread is **5% / 3% / 1%** at Market L1 / L2 / L3 around the shared market mid, now in silver. Buying is the Bank's single **130%** price (ceil per unit; the old Exchange buy path routes to `Game.bank_buy`), while a direct sell still pays the market sell price (floor to whole silver); there is no extra trade-board bonus on an Exchange sale. Base prices come only from the `market` block in `data/economy.json`; `data/ai.json` no longer carries `trade.exchange_base`. At Market L3 the Exchange also unlocks **Bulk Sell**: up to 50 of one resource at the mid price (no spread), once per 60s.
 
 ### Market tiers (L1 to L3)
 A Market is cheap and purchased early: **L1 is 15 wood + 10 stone and takes 10s at Town Hall 1**, so it is affordable from the opening 50/50 stock with plenty left. It uses an inside plot and stays unique. **L1 unlocks essentially all trading**: posting and taking trade-board offers, the Exchange, Quick Swap, bonuses and price drift from your trades. **L2 adds the price-trend view and better caps; L3 adds Bulk Sell and the top caps/spread.**
@@ -293,23 +293,27 @@ Data: `raid_downtime: {smoulder_s: 180, repair_min_s: 90}` in `data/economy.json
 
 ## 13. Bank & coins
 
-The Bank is the owner's 21:40 addition. It is **unlocked by Market L1**, lives in the **town centre** (a selectable action/button on the town overview, no new plot and no new building id), and **is the Exchange's cheap sell side**: it stands ready to BUY wood, stone, iron and grain at **45% of the market mid** (`market.bank.buy_share`), floored to whole silver, paid in silver/gold coins. It still shares the per-town rolling Exchange volume cap (`40 / 100 / 250` units per 60s). It is always available with Market L1; only the volume cap can pause it.
+The Bank is the owner's 21:40 addition, extended at 23:03 to **sell every produced resource as well as buy it**. It is **unlocked by Market L1**, lives in the **town centre** (a selectable action/button on the town overview, no new plot and no new building id), and uses the per-town rolling Exchange volume cap (`40 / 100 / 250` units per 60s) for both directions. It is always available with Market L1; only the volume cap can pause it.
 
-| Resource | Base mid | Bank L1 | Bank L2 | Bank L3 |
-|---|---|---|---|---|
-| Wood | 10s | 4s | 4s | 4s |
-| Stone | 10s | 4s | 4s | 4s |
-| Iron | 20s | 9s | 9s | 9s |
-| Grain | 10s | 4s | 4s | 4s |
+Prices per unit at the current mid (they rise and fall with the shared market):
 
-(Prices are per unit at the current mid, so they rise and fall with the shared market. The poor 45% rate is deliberate: the Bank is the quick, always-open liquidation backstop; the trade board pays more.)
+| Resource | Base mid | We buy at (45%, floored) | We sell at (130%, rounded up) |
+|---|---|---|---|
+| Wood | 10s | 4s | 13s |
+| Stone | 10s | 4s | 13s |
+| Iron | 20s | 9s | 26s |
+| Grain | 10s | 4s | 13s |
+
+The poor 45% buy-from-you rate is deliberate: the Bank is the quick, always-open liquidation backstop; the trade board pays more. The **130% sell-to-you markup** (`market.bank.buy_markup: 1.30`) is the one buy price in the game: the old Exchange buy path now routes to `Game.bank_buy`, so there is no cheaper 5%-spread buy. Buying pays through `Treasury.pay` (silver first, then whole gold coins are broken).
 
 Bank rules:
-- No Market -> block reason `Build a Market`; the Bank panel and button are disabled.
-- The Bank lists one row per resource with its standing price and **Sell 1 / 5 / 10 / Max / All** buttons. `Max` is `min(stock, Exchange volume left)`; `All` attempts the whole row (blocked by the same volume cap when it cannot fit).
-- **Sell surplus** button (`Game.bank_sell_surplus(town_id)`): sells everything above a reserve of `max(50, 25% of that resource's storage cap)` per resource, stopping when the volume window is used up. `Game.bank_surplus_amount(town_id, res)` exposes the reserve maths.
-- `Game.bank_sell(town_id, res, amount)` is the per-resource API; proceeds are credited through `Treasury.add`, so they stack into the 0..100 silver balance and auto-convert to gold above 100.
-- The AI uses `Game.ai_bank_sell` on the same 45% price and volume cap: above its 40-unit resource reserve it sells the surplus to the Bank before posting on the trade board. It obeys the Bank offer caps below.
+- No Market -> block reason `Build a Market`; the Bank panel and button are disabled. Buying also needs room in the store: a full store is blocked with `Storage full for <resource>`, and a request larger than the room fills only the room and charges for that amount. Buy and sell units share the rolling Exchange volume cap; a trade over the remaining allowance is blocked with `Exchange volume used (N/min)`.
+- The Bank price board is **one row per resource**: icon/name | **We buy at** (`Game.bank_sell_price(res)`, 45%) | **We sell at** (`Game.bank_buy_price(res)`, 130%) | your stock | **Sell 1 / 5 / 10 / All / Max** | **Buy 1 / 5 / 10**. Both prices use `Currency.format` (e.g. `1g 3s`). The panel refreshes live.
+- `Game.bank_buy(town_id, res, amount)` buys at the marked-up price and returns a bool; `Game.bank_buy_price(res)` / `Game.bank_sell_price(res)` expose the two standing prices. `Game.bank_buy_block_reason` gives the UI reason. Proceeds and costs go through `Treasury`, so the 0..100 silver balance converts above 100 and payments spend silver first.
+- `Game.bank_sell(town_id, res, amount)` stays the per-resource sell-to-Bank API; proceeds are credited through `Treasury.add`.
+- **Sell surplus** (`Game.bank_sell_surplus(town_id)`) sells everything above a reserve of `max(50, 25% of that resource's storage cap)` per resource, stopping when the volume window is used up. **Sell surplus grain** (`Game.bank_sell_surplus_grain_units(town_id)`) is the one-click grain version: its reserve additionally keeps **at least 2 minutes of the town's current grain upkeep** (`market.bank.grain_reserve_upkeep_minutes: 2.0`), so a sale never starves the army. `Game.bank_surplus_amount(town_id, res)` exposes the reserve maths.
+- The Bank panel has a prominent **Sell surplus grain** button beside the all-resource **Sell surplus** button. A second one-click **Sell grain** button sits on the top bar next to the grain chip, so the common sale needs no modal.
+- The AI uses `Game.ai_bank_sell` on the same 45% price and volume cap: above its 40-unit resource reserve it sells the surplus to the Bank before posting on the trade board. It may also use `Game.ai_bank_buy` when it is short of a resource and rich in coin (`ai_bank_buy_reserve` 150s, at most 10 units at a time), obeying the same 130% price, storage and volume caps. It obeys the Bank offer caps below.
 - The Bank does **not** post normal offers. It posts one occasional discounted offer instead (section 12 J): 20 units of the global-surplus resource in 5-unit lots at 70% of market, first at 2:00, 90s lifetime, 240s cooldown, max one active, 10 units per town.
 - The trade board's `gold` side remains **silver value** (a 1-gold ask on the board is 1s), so board prices and old tests keep their meaning; the Bank is the way to turn resources into actual gold coins.
 

@@ -30,7 +30,7 @@ const ACTIONS := {
 	"train": ["Train", "Tr", KEY_E, "Open the training screen"],
 	"research": ["Research", "Re", KEY_Y, "Blacksmith tiers and Watchtower intel (Spy Network, Royal Cartographers)"],
 	"trade": ["Trade", "Tr", KEY_T, "Trade board, Market swaps, offers and the Exchange"],
-	"bank": ["Bank", "Ba", KEY_9, "Sell wood, stone, iron or grain to the town-centre Bank (needs Market L1)"],
+	"bank": ["Bank", "Ba", KEY_9, "Buy or sell wood, stone, iron and grain at the town-centre Bank (needs Market L1)"],
 	"place_trade": ["Place Trade", "Pl", KEY_K, "Post an offer on the trade board (needs a Market)"],
 	"diplomacy": ["Diplomacy", "Di", KEY_D, "Relations, gifts and alliances"],
 	"new_army": ["New Army", "Ne", KEY_N, "Form an army from the garrison"],

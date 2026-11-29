@@ -162,13 +162,14 @@ func refresh() -> void:
 
 
 func _make_tile(offer: Dictionary) -> void:
-	# Mockup tile: [get icon] ratio [trader level icons], red x top-right;
-	# a small line underneath keeps the lot sizes, seller and lots left.
+	# Viewer-first tile: who offers, what YOU give, what YOU get, the bonus on
+	# completion, then lots left and expiry. Click a rival tile to buy one lot;
+	# click your own to withdraw the unsold lots.
 	var id: int = int(offer["id"])
 	var b := Button.new()
 	b.name = "Offer%d" % id
 	b.focus_mode = Control.FOCUS_NONE
-	b.custom_minimum_size = Vector2(0, 78)
+	b.custom_minimum_size = Vector2(0, 118)
 	b.mouse_filter = Control.MOUSE_FILTER_STOP
 	b.add_theme_stylebox_override("normal", _tile_box(false))
 	b.add_theme_stylebox_override("hover", _tile_box(true))
@@ -182,60 +183,81 @@ func _make_tile(offer: Dictionary) -> void:
 	col.add_theme_constant_override("separation", 2)
 	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(col)
-	var main := HBoxContainer.new()
-	main.name = "Main"
-	main.add_theme_constant_override("separation", 6)
-	main.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	col.add_child(main)
-	var get_icon := _tile_icon(String(offer["give"]), 20)
-	main.add_child(get_icon)
+	var head := HBoxContainer.new()
+	head.name = "TileHeader"
+	head.add_theme_constant_override("separation", 5)
+	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_child(head)
+	var offerer := Label.new()
+	offerer.name = "Offerer"
+	offerer.add_theme_font_size_override("font_size", 11)
+	offerer.add_theme_color_override("font_color", UiTheme.GOLD)
+	offerer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	offerer.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	head.add_child(offerer)
 	var ratio := Label.new()
 	ratio.name = "Ratio"
-	ratio.add_theme_font_size_override("font_size", 16)
-	ratio.add_theme_color_override("font_color", UiTheme.TEXT)
-	main.add_child(ratio)
-	var pay_icon := _tile_icon(String(offer["want"]), 20)
-	main.add_child(pay_icon)
-	var spacer := Control.new()
-	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	main.add_child(spacer)
+	ratio.add_theme_font_size_override("font_size", 12)
+	ratio.add_theme_color_override("font_color", Color(UiTheme.TEXT, 0.75))
+	head.add_child(ratio)
 	var level := HBoxContainer.new()
 	level.name = "TraderLevel"
 	level.add_theme_constant_override("separation", 1)
 	level.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	main.add_child(level)
-	var meta := HBoxContainer.new()
-	meta.add_theme_constant_override("separation", 4)
-	meta.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	col.add_child(meta)
-	var amounts := Label.new()
-	amounts.add_theme_font_size_override("font_size", 10)
-	amounts.add_theme_color_override("font_color", Color(UiTheme.TEXT, 0.8))
-	meta.add_child(amounts)
-	var get_amount := Label.new()
-	get_amount.visible = false
-	var pay_amount := Label.new()
-	pay_amount.visible = false
-	meta.add_child(get_amount)
-	meta.add_child(pay_amount)
-	var seller := Label.new()
-	seller.add_theme_font_size_override("font_size", 10)
-	seller.add_theme_color_override("font_color", Color(UiTheme.TEXT, 0.65))
-	seller.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	seller.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	meta.add_child(seller)
-	var lots := Label.new()
-	lots.add_theme_font_size_override("font_size", 10)
-	lots.add_theme_color_override("font_color", UiTheme.GOLD)
-	lots.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	meta.add_child(lots)
+	head.add_child(level)
+	var give_row := HBoxContainer.new()
+	give_row.name = "GiveRow"
+	give_row.add_theme_constant_override("separation", 4)
+	give_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_child(give_row)
+	var give_label := Label.new()
+	give_label.name = "GiveLabel"
+	give_label.add_theme_font_size_override("font_size", 11)
+	give_label.add_theme_color_override("font_color", Color(UiTheme.TEXT, 0.9))
+	give_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	give_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	give_row.add_child(give_label)
+	var give_icon := _tile_icon(String(offer["want"]), 18)
+	give_icon.name = "GiveIcon"
+	give_row.add_child(give_icon)
+	var get_row := HBoxContainer.new()
+	get_row.name = "GetRow"
+	get_row.add_theme_constant_override("separation", 4)
+	get_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_child(get_row)
+	var get_label := Label.new()
+	get_label.name = "GetLabel"
+	get_label.add_theme_font_size_override("font_size", 11)
+	get_label.add_theme_color_override("font_color", Color(UiTheme.TEXT, 0.9))
+	get_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	get_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	get_row.add_child(get_label)
+	var get_icon := _tile_icon(String(offer["give"]), 18)
+	get_icon.name = "GetIcon"
+	get_row.add_child(get_icon)
 	var deal := Label.new()
 	deal.name = "Deal"
 	deal.add_theme_font_size_override("font_size", 9)
 	deal.add_theme_color_override("font_color", Color(UiTheme.GOLD, 0.9))
-	deal.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	deal.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	col.add_child(deal)
+	var meta := HBoxContainer.new()
+	meta.name = "TileMeta"
+	meta.add_theme_constant_override("separation", 4)
+	meta.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_child(meta)
+	var lots := Label.new()
+	lots.name = "Lots"
+	lots.add_theme_font_size_override("font_size", 9)
+	lots.add_theme_color_override("font_color", UiTheme.GOLD)
+	meta.add_child(lots)
+	var expiry := Label.new()
+	expiry.name = "Expiry"
+	expiry.add_theme_font_size_override("font_size", 9)
+	expiry.add_theme_color_override("font_color", Color(UiTheme.TEXT, 0.6))
+	expiry.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	expiry.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	meta.add_child(expiry)
 	var x := Button.new()
 	x.name = "Dismiss"
 	UiTheme.set_button_icon(x, "close", 10)
@@ -256,15 +278,15 @@ func _make_tile(offer: Dictionary) -> void:
 	b.add_child(x)
 	_tiles[id] = {
 		"button": b,
-		"get_amount": get_amount,
-		"pay_amount": pay_amount,
-		"amounts": amounts,
+		"offerer": offerer,
+		"get_label": get_label,
+		"give_label": give_label,
 		"get_icon": get_icon,
-		"pay_icon": pay_icon,
+		"give_icon": give_icon,
 		"ratio": ratio,
 		"level": level,
-		"seller": seller,
 		"lots": lots,
+		"expiry": expiry,
 		"deal": deal,
 		"dismiss": x,
 	}
@@ -302,14 +324,18 @@ func _update_tile(id: int, offer: Dictionary) -> void:
 	var want: String = String(offer["want"])
 	var lots_left: int = int(offer["lots_left"])
 	var own: bool = String(offer["owner"]) == Game.PLAYER_TOWN
-	(tile["get_amount"] as Label).text = Currency.amount_text(give, float(offer["give_per_lot"]))
-	(tile["pay_amount"] as Label).text = Currency.amount_text(want, float(offer["want_per_lot"]))
-	(tile["get_icon"] as TextureRect).texture = UiTheme.icon(give)
-	(tile["pay_icon"] as TextureRect).texture = UiTheme.icon(want)
+	# Viewer's perspective: a rival's tile asks YOU for the want side and gives
+	# you the give side; your own tile shows what you posted and hope to get.
+	var you_give: String = give if own else want
+	var you_give_amt: float = float(offer["give_per_lot"]) if own else float(offer["want_per_lot"])
+	var you_get: String = want if own else give
+	var you_get_amt: float = float(offer["want_per_lot"]) if own else float(offer["give_per_lot"])
+	(tile["give_label"] as Label).text = "You GIVE: " + Currency.amount_text(you_give, you_give_amt)
+	(tile["get_label"] as Label).text = "You GET: " + Currency.amount_text(you_get, you_get_amt)
+	(tile["give_icon"] as TextureRect).texture = UiTheme.icon(you_give)
+	(tile["get_icon"] as TextureRect).texture = UiTheme.icon(you_get)
 	(tile["ratio"] as Label).text = "%d:%d" % [int(offer["ratio_g"]), int(offer["ratio_w"])]
-	(tile["amounts"] as Label).text = "%s for %s" % [
-		Currency.amount_text(give, float(offer["give_per_lot"])),
-		Currency.amount_text(want, float(offer["want_per_lot"]))]
+	(tile["offerer"] as Label).text = _offerer_text(offer, own)
 	var level: HBoxContainer = tile["level"]
 	var lv: int = clampi(int(offer.get("trader_level", 1)), 1, 3)
 	if level.get_child_count() != lv:
@@ -317,43 +343,72 @@ func _update_tile(id: int, offer: Dictionary) -> void:
 			level.remove_child(c)
 			c.queue_free()
 		for i: int in lv:
-			var ti := _tile_icon("trader", 16)
+			var ti := _tile_icon("trader", 14)
 			ti.modulate = UiTheme.GOLD
 			level.add_child(ti)
 	level.tooltip_text = "Trader level %d" % int(offer.get("trader_level", 1))
 	(tile["dismiss"] as Button).tooltip_text = "Withdraw your offer" if own else "Hide this offer"
-	(tile["seller"] as Label).text = "Yours" if own else String(Game.owner_name(String(offer["owner"]))).replace("The ", "")
-	(tile["lots"] as Label).text = "%d lot%s" % [lots_left, "" if lots_left == 1 else "s"]
-	var priced: String = give if give != "gold" else want
-	if priced != "gold":
-		var market_level: int = Game.trader_level(Game.PLAYER_TOWN)
-		var raw: int = TradeBoard.bonus_silver(offer, int(offer.get("trader_level", 1))) if own \
-			else TradeBoard.taker_bonus_silver(offer, market_level)
-		var paid: int = raw
-		var buyer: Town = Game.player_town()
-		if buyer != null:
-			paid = mini(raw, buyer.trade_bonus_left(Game.clock))
-		var capped: String = " capped" if paid < raw else ""
-		if own:
-			(tile["deal"] as Label).text = "Market %s · +%s bonus%s" % [Game.market.price_text(priced), Currency.format(raw), capped]
-		else:
-			(tile["deal"] as Label).text = "Market %s · +%s bonus%s" % [Game.market.price_text(priced), Currency.format(raw), capped]
-	else:
-		(tile["deal"] as Label).text = ""
+	(tile["lots"] as Label).text = "%d lot%s left" % [lots_left, "" if lots_left == 1 else "s"]
+	(tile["expiry"] as Label).text = "Expires in %s" % Game.format_clock(ceilf(TradeBoard.expiry_left(offer, Game.clock)))
+	var bonus: Dictionary = _bonus_preview(offer, own)
+	var bonus_text: String = "Bonus on completion: +%s for you, +%s for them" % [
+		Currency.format(int(bonus["you"])), Currency.format(int(bonus["them"]))]
+	if bool(bonus["capped"]):
+		bonus_text += " (bonus capped)"
+	(tile["deal"] as Label).text = bonus_text
 	var b: Button = tile["button"]
 	b.add_theme_stylebox_override("normal", _tile_box(false, own))
 	b.add_theme_stylebox_override("hover", _tile_box(true, own))
 	b.add_theme_stylebox_override("pressed", _tile_box(true, own))
 	var expiry: String = "Expires in %s" % Game.format_clock(ceilf(TradeBoard.expiry_left(offer, Game.clock)))
 	if own:
-		b.tooltip_text = "Your offer: %s for %s (%d lots left).\n%s.\nClick to withdraw the unsold lots." % [
+		b.tooltip_text = "Your offer: give %s for %s (%d lots left).\n%s.\n%s\nClick to withdraw the unsold lots." % [
 			Currency.amount_text(give, float(offer["give_amount"])),
-			Currency.amount_text(want, float(offer["want_amount"])), lots_left, expiry]
+			Currency.amount_text(want, float(offer["want_amount"])), lots_left, bonus_text, expiry]
 	else:
-		b.tooltip_text = "Buy one lot: pay %s, get %s.\n%d of %d lots left · %s L%d\n%s." % [
+		b.tooltip_text = "Buy one lot: you give %s and get %s.\n%s\n%d of %d lots left · %s L%d\n%s." % [
 			Currency.amount_text(want, float(offer["want_per_lot"])),
 			Currency.amount_text(give, float(offer["give_per_lot"])),
-			lots_left, int(offer["lots_total"]), Game.owner_name(String(offer["owner"])), int(offer["trader_level"]), expiry]
+			bonus_text, lots_left, int(offer["lots_total"]), Game.owner_name(String(offer["owner"])),
+			int(offer["trader_level"]), expiry]
+
+
+## Line 1 name: "Bank (discount)", "Your offer", or "<town> (<faction>)".
+func _offerer_text(offer: Dictionary, own: bool) -> String:
+	if TradeBoard.is_bank(offer):
+		return "Bank (discount)"
+	if own:
+		return "Your offer"
+	var owner: String = String(offer.get("owner", ""))
+	var town: Town = Game.town(String(offer.get("town_id", "")))
+	if town != null:
+		return "%s (%s)" % [town.display_name, Game.owner_name(owner)]
+	return Game.owner_name(owner)
+
+
+## Whole-silver bonus preview from the viewer's side, with the real level
+## rates and each known party's rolling 60s cap. Bank offers pay no bonus.
+func _bonus_preview(offer: Dictionary, own: bool) -> Dictionary:
+	var out: Dictionary = {"you": 0, "them": 0, "capped": false}
+	if TradeBoard.is_bank(offer):
+		return out
+	var viewer: Town = Game.player_town()
+	var viewer_level: int = viewer.level("market") if viewer != null else 0
+	var seller_level: int = int(offer.get("trader_level", 1))
+	var seller: Town = Game.town(String(offer.get("town_id", "")))
+	if own:
+		out["you"] = TradeBoard.bonus_silver(offer, viewer_level)
+		out["them"] = TradeBoard.taker_bonus_silver(offer, seller_level)
+		if viewer != null:
+			out["capped"] = int(out["you"]) > viewer.trade_bonus_left(Game.clock)
+	else:
+		out["you"] = TradeBoard.taker_bonus_silver(offer, viewer_level)
+		out["them"] = TradeBoard.bonus_silver(offer, seller_level)
+		if viewer != null:
+			out["capped"] = int(out["you"]) > viewer.trade_bonus_left(Game.clock)
+		if seller != null and int(out["them"]) > seller.trade_bonus_left(Game.clock):
+			out["capped"] = true
+	return out
 
 
 func _tile_box(hover: bool, own: bool = false) -> StyleBoxFlat:

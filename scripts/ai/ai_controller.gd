@@ -56,6 +56,7 @@ func think() -> void:
 	recall_idle()
 	last["defend"] = defend(t)
 	last["repair"] = repair_burned(t)
+	last["bank_buy"] = Game.ai_bank_buy(t.id)
 	last["fix"] = fix_deficit(t)
 	last["build"] = spend_build(t)
 	last["train"] = spend_train(t)

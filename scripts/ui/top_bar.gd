@@ -20,6 +20,7 @@ var _plots: Label
 var _gold_label: Label
 var _silver_label: Label
 var _net_label: Label
+var _sell_grain: Button
 var _clock: Label
 var _pause: Button
 var _speed_buttons: Dictionary = {}
@@ -86,6 +87,17 @@ func _ready() -> void:
 			cell.add_child(price)
 			prices[r] = price
 		left.add_child(cell)
+	# One-click grain sale without opening the Bank (next to the grain chip).
+	_sell_grain = Button.new()
+	_sell_grain.name = "SellSurplusGrain"
+	_sell_grain.text = "Sell grain"
+	_sell_grain.theme_type_variation = "BarButton"
+	_sell_grain.focus_mode = Control.FOCUS_NONE
+	_sell_grain.custom_minimum_size = Vector2(72, 24)
+	_sell_grain.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_sell_grain.tooltip_text = "Sell surplus grain to the Bank, keeping max(50, 25% of storage) and 2 minutes of upkeep"
+	_sell_grain.pressed.connect(_sell_surplus_grain)
+	left.add_child(_sell_grain)
 	# Two coin balances: whole gold and the 0..100 silver stack, plus the net rate.
 	var gold_cell := HBoxContainer.new()
 	gold_cell.name = "GoldCell"
@@ -276,7 +288,21 @@ func refresh() -> void:
 		else:
 			l.remove_theme_color_override("font_color")
 	_plots.text = "Plots %d/%d" % [t.plots_used(), t.plot_cap()]
+	_sell_grain.disabled = t.level("market") < 1 or Game.bank_surplus_amount(t.id, "grain") < 1.0
 	_clock.text = "Day %d  %s" % [int(Game.clock / 600.0) + 1, Game.format_clock(Game.clock)]
+
+
+## Quick one-click grain sale from the top bar (same reserve rules as the Bank).
+func _sell_surplus_grain() -> void:
+	var t: Town = Game.player_town()
+	if t == null:
+		return
+	var sold: int = Game.bank_sell_surplus_grain_units(t.id)
+	if sold > 0:
+		Game.log_event("Sold %d surplus grain to the Bank" % sold)
+	else:
+		Game.log_event("No surplus grain above the reserve to sell")
+	refresh()
 
 
 func _refresh_speed() -> void:

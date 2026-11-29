@@ -83,11 +83,11 @@ func test_swap_ratios() -> void:
 
 
 func test_exchange_pricing_and_clamp() -> void:
-	var ex := Exchange.new()
+	var ex := Exchange.new(Game.market)
 	assert_almost_eq(ex.mid_price("wood"), 10.0, 0.001, "market base in silver")
 	assert_almost_eq(ex.mid_price("iron"), 20.0, 0.001)
 	assert_gt(ex.buy_price("wood"), ex.sell_price("wood"))
-	assert_eq(ex.buy_cost("wood", 1.0), 11, "5% spread rounds the buy up")
+	assert_eq(ex.buy_cost("wood", 1.0), 13, "the Bank sells at 130% of the 10s mid")
 	assert_eq(ex.sell_gain("wood", 1.0), 9, "5% spread rounds the sell down")
 	var t: Town = Game.player_town()
 	t.set_level("market", 1)

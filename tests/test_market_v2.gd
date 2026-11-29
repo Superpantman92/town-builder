@@ -136,11 +136,10 @@ func test_l3_bulk_sell_is_mid_price_once_per_60s() -> void:
 	assert_string_contains(Game.bulk_sell_block_reason("player", "wood", 51.0), "50")
 
 
-func test_exchange_spread_falls_with_market_level() -> void:
+func test_exchange_sell_spread_falls_with_market_level_and_bank_buy_is_one_price() -> void:
 	var ex: Exchange = Game.exchange
-	assert_almost_eq(ex.buy_price("iron", 1), 20.5, 0.001, "5% spread L1")
-	assert_almost_eq(ex.buy_price("iron", 3), 20.1, 0.001, "1% spread L3")
-	assert_gt(ex.buy_price("iron", 1), ex.buy_price("iron", 2))
-	assert_gt(ex.buy_price("iron", 2), ex.buy_price("iron", 3))
+	assert_eq(ex.buy_price("iron", 1), 26.0, "one buy price: Bank 130% of the 20s mid")
+	assert_eq(ex.buy_price("iron", 3), 26.0, "the Bank markup does not change with Market level")
 	assert_lt(ex.sell_price("iron", 1), ex.sell_price("iron", 3))
+	assert_gt(ex.sell_price("iron", 1), Bank.sell_price("iron"), "the Exchange sell side still beats the Bank's 45%")
 	assert_eq(Market.exchange_spread_for(0), 0.05, "no Market falls back to the L1 spread")

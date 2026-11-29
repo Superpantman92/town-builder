@@ -106,7 +106,7 @@ func _ready() -> void:
 	ex.add_child(_lbl("Exchange"))
 	_ex_amt = _spin(ex, 10)
 	_ex_res = _options(ex, RES)
-	_btn(ex, "Buy", "Buy at the market price in silver (5% spread)", func() -> void:
+	_btn(ex, "Buy", "Buy from the Bank at 130% of the market price (rounded up)", func() -> void:
 		var r: String = RES[_ex_res.selected]
 		var a: float = _ex_amt.value
 		var reason: String = Game.exchange_block_reason(Game.PLAYER_TOWN, r, a, true)

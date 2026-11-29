@@ -91,15 +91,16 @@ func test_no_taker_fee_and_gold_want_is_the_only_gold_cost() -> void:
 	assert_eq(int(gold_offer["lots_left"]), 5, "the offer is untouched")
 
 
-func test_exchange_buy_and_sell_use_the_market_price_without_a_bonus() -> void:
+func test_exchange_buy_and_sell_use_one_bank_buy_price_without_a_bonus() -> void:
 	town.set_level("market", 1)
 	town.stock["gold"] = 100
 	town.stock["silver"] = 0
 	town.stock["wood"] = 50.0
 	var mid: float = Game.market.price("wood")
 	assert_almost_eq(mid, 10.0, 0.001)
+	assert_eq(Game.bank_buy_price("wood"), 13, "the Bank sells at 130% of the 10s mid")
 	assert_true(Game.exchange_trade("player", "wood", 1.0, true))
-	assert_eq(Treasury.total_silver(town), 989, "the market buy price is 11s")
+	assert_eq(Treasury.total_silver(town), 987, "the old Exchange buy path now pays the Bank's 13s")
 	assert_eq(float(town.stock["wood"]), 51.0)
 	assert_gt(Game.market.price("wood"), mid, "buying nudges the price up")
 	var gold_before: int = Treasury.total_silver(town)
@@ -188,8 +189,11 @@ func test_top_bar_and_trade_tile_show_market_values() -> void:
 	assert_not_null(tile)
 	var deal: Label = tile.find_child("Deal", true, false)
 	assert_not_null(deal)
-	assert_string_contains(deal.text, "Market 1g")
-	assert_string_contains(deal.text, "+1s bonus")
+	assert_string_contains(deal.text, "Bonus on completion")
+	assert_string_contains(deal.text, "+1s for you")
+	assert_string_contains(deal.text, "+2s for them")
+	assert_string_contains((tile.find_child("GiveLabel", true, false) as Label).text, "You GIVE")
+	assert_string_contains((tile.find_child("GetLabel", true, false) as Label).text, "You GET")
 
 
 func test_board_buys_raise_and_your_sold_offer_lowers_the_price() -> void:
