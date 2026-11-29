@@ -14,6 +14,10 @@ extends Node3D
 
 var distance: float = 110.0
 var _dragging: bool = false
+## Edge-scroll waits for a real mouse move over the view. Before the pointer
+## enters the canvas (web) the reported position is (0, 0), which would drag
+## the camera to the top-left corner and away from e.g. the stress battle.
+var mouse_seen: bool = false
 
 @onready var camera: Camera3D = $Camera3D
 
@@ -43,7 +47,7 @@ func _process(delta: float) -> void:
 		move.x -= 1
 	if Input.is_key_pressed(KEY_RIGHT):
 		move.x += 1
-	if edge_pan and not _dragging and DisplayServer.window_is_focused():
+	if edge_pan and mouse_seen and not _dragging and DisplayServer.window_is_focused():
 		var vp: Viewport = get_viewport()
 		var m: Vector2 = vp.get_mouse_position()
 		var size: Vector2 = vp.get_visible_rect().size
@@ -54,6 +58,16 @@ func _process(delta: float) -> void:
 			elif m.y > size.y - edge_margin: move.y += 1
 	if move != Vector2.ZERO:
 		_pan(move.normalized() * pan_speed * (distance / 110.0) * delta)
+
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion:
+		mouse_seen = true
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_MOUSE_EXIT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+		mouse_seen = false
 
 
 func _unhandled_input(event: InputEvent) -> void:

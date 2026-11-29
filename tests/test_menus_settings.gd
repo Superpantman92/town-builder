@@ -292,4 +292,5 @@ func test_stress_camera_starts_on_the_battle() -> void:
 	var cam: Vector3 = main.camera_rig.position
 	var d: float = Vector2(cam.x, cam.z).distance_to(Vector2(e.center.x, e.center.z))
 	assert_lt(d, 15.0, "camera centred on the battle, not the home town")
+	assert_false(main.camera_rig.mouse_seen, "no edge-scroll drift before the pointer moves")
 	st.queue_free()
