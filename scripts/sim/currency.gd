@@ -1,8 +1,9 @@
 class_name Currency
 extends RefCounted
-## Gold / silver display and rounding (docs/REDESIGN_ECONOMY_SLOTS.md section 11).
-## The treasury is stored as integer silver in stock["gold"]; 10 silver = 1 gold.
-## Display omits a zero remainder ("30g", "5s", "0s") and keeps the sign on debt.
+## Gold / silver display and rounding (docs/REDESIGN_ECONOMY_SLOTS.md
+## sections 11 and 13). The treasury is two balances (whole gold coins plus
+## 0..100 silver coins) managed by Treasury; 10 silver = 1 gold. Display omits
+## a zero remainder ("30g", "5s", "0s") and keeps the sign on debt.
 
 const DEFAULT_SILVER_PER_GOLD := 10
 

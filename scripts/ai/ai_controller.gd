@@ -200,9 +200,11 @@ func _cost_of(t: Town, b: String, target: String) -> Dictionary:
 
 ## True when paying `cost` still leaves `keep` in stock.
 static func _leaves(t: Town, cost: Dictionary, keep: Dictionary) -> bool:
-	for r: String in Defs.RESOURCE_IDS:
+	for r: String in ["wood", "stone", "iron", "grain"]:
 		if float(t.stock.get(r, 0.0)) - float(cost.get(r, 0.0)) < float(keep.get(r, 0.0)):
 			return false
+	if Treasury.total_silver(t) - Treasury.cost_silver(cost) < Treasury.cost_silver(keep):
+		return false
 	return true
 
 
@@ -232,8 +234,8 @@ func _gold_reserve(t: Town) -> float:
 func _can_train(t: Town, u: String, count: int) -> bool:
 	if not Defs.units.has(u) or Military.train_block_reason(t, u, count) != "":
 		return false
-	var gold_cost: float = float(Military.batch_cost(u, count).get("gold", 0.0))
-	return float(t.stock.get("gold", 0.0)) - gold_cost >= _gold_reserve(t)
+	var coin_cost: int = Treasury.cost_silver(Military.batch_cost(u, count))
+	return float(Treasury.total_silver(t) - coin_cost) >= _gold_reserve(t)
 
 
 ## Trains the largest affordable batch while grain stays net positive and a
@@ -552,6 +554,8 @@ func diplomacy(t: Town) -> void:
 		# Same Embassy slots and acceptance rule as the player (Game.propose_alliance).
 		if bias > 0 and other_bias > 0:
 			Game.propose_alliance(owner, other)
+	# Bank: sell a surplus at the same standing BUY price the player gets.
+	Game.ai_bank_sell(t.id)
 	# Trade board: post a fair offer from surplus and take a player's lot.
 	Game.ai_post_trade(t.id)
 	Game.ai_take_trade(t.id)

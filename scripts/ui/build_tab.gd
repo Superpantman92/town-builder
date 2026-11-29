@@ -82,9 +82,8 @@ func _rebuild(mode: String) -> void:
 		return
 	var keys: Array[String] = []
 	if mode == "grid":
-		for b: String in Defs.plot_building_ids():
-			if t.plot_allows_building(plot_index, b):
-				keys.append(b)
+		for b: String in t.allowed_buildings_for_plot(plot_index):
+			keys.append(b)
 	else:
 		keys = ["town_hall", "wall"]
 		for i: int in t.plots.size():
@@ -244,9 +243,12 @@ func _refresh_overview(t: Town) -> void:
 
 static func cost_text(cost: Dictionary) -> String:
 	var parts: PackedStringArray = []
-	for r: String in Defs.RESOURCE_IDS:
+	for r: String in ["wood", "stone", "iron", "grain"]:
 		if float(cost.get(r, 0.0)) > 0.0:
 			parts.append("%d %s" % [int(cost[r]), r])
+	var coin: String = Treasury.format_cost(cost)
+	if coin != "free":
+		parts.append(coin)
 	return ", ".join(parts) if not parts.is_empty() else "free"
 
 

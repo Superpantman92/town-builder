@@ -29,6 +29,12 @@
 			"name": "Gold",
 			"capped_by": "",
 			"exchange_base": 1
+		},
+		{
+			"id": "silver",
+			"name": "Silver",
+			"capped_by": "",
+			"exchange_base": 0.1
 		}
 	]
 }

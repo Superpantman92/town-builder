@@ -13,7 +13,7 @@ func before_each() -> void:
 	for id: String in Game.town_order:
 		var t: Town = Game.towns[id]
 		t.units = {}
-		t.stock = {"wood": 50.0, "stone": 50.0, "iron": 50.0, "grain": 50.0, "gold": 300}
+		t.stock = {"wood": 50.0, "stone": 50.0, "iron": 50.0, "grain": 50.0, "gold": 30, "silver": 0}
 	Game.player_town().units = {"footman": 50}
 
 
@@ -67,7 +67,7 @@ func test_burn_every_raid_even_with_empty_stock_and_full_carry() -> void:
 	var baron: Town = Game.town("baron")
 	baron.set_level("woodcutter", 1)
 	baron.set_level("farm", 1)
-	baron.stock = {"wood": 0.0, "stone": 0.0, "iron": 0.0, "grain": 0.0, "gold": 0}
+	baron.stock = {"wood": 0.0, "stone": 0.0, "iron": 0.0, "grain": 0.0, "gold": 0, "silver": 0}
 	var a: Army = _army("player", {"footman": 6})
 	# Fill the carry before the first tile: resources cannot be looted, but
 	# every tile must still burn.
@@ -86,7 +86,7 @@ func test_gold_theft_is_eight_percent_scaled_by_reward_and_capped_at_three_tiles
 	var baron: Town = Game.town("baron")
 	for b: String in ["woodcutter", "quarry", "farm"]:
 		baron.set_level(b, 1)
-	baron.stock = {"wood": 0.0, "stone": 0.0, "iron": 0.0, "grain": 0.0, "gold": 1000}
+	baron.stock = {"wood": 0.0, "stone": 0.0, "iron": 0.0, "grain": 0.0, "gold": 100, "silver": 0}
 	var targets: Array = []
 	var raidable: Array[int] = Outskirts.raidable_plots(baron)
 	for i: int in 3:
@@ -102,7 +102,7 @@ func test_gold_theft_is_eight_percent_scaled_by_reward_and_capped_at_three_tiles
 	# 8% of the current treasury per tile: floor(1000 x 0.08) + floor(920 x 0.08)
 	# + floor(847 x 0.08) = 80 + 73 + 67 = 220.
 	assert_eq(int(a.loot.get("gold", 0)), 220, "8% per tile at the 100% reward")
-	assert_eq(int(baron.stock["gold"]), 780, "never negative, taken from the current treasury")
+	assert_eq(Treasury.total_silver(baron), 780, "never negative, taken from the current treasury")
 	assert_lte(int(a.loot.get("gold", 0)), 240, "never more than three tiles' worth")
 	assert_eq(Game.raid_reward_pct("baron"), 80, "the arrival drops the reward for later raids")
 
@@ -110,12 +110,12 @@ func test_gold_theft_is_eight_percent_scaled_by_reward_and_capped_at_three_tiles
 func test_gold_theft_is_zero_when_the_defender_is_broke() -> void:
 	var baron: Town = Game.town("baron")
 	baron.set_level("woodcutter", 1)
-	baron.stock = {"wood": 0.0, "stone": 0.0, "iron": 0.0, "grain": 0.0, "gold": 0}
+	baron.stock = {"wood": 0.0, "stone": 0.0, "iron": 0.0, "grain": 0.0, "gold": 0, "silver": 0}
 	var plot: int = baron.plots_of("woodcutter")[0]
 	var a: Army = _send_at_door("player", [{"town_id": "baron", "plot": plot}], {"footman": 6})
 	_step_until(func() -> bool: return bool(baron.plots[plot]["burned"]), 200.0)
 	assert_false(a.loot.has("gold"))
-	assert_eq(int(baron.stock["gold"]), 0)
+	assert_eq(Treasury.total_silver(baron), 0)
 	assert_true(bool(baron.plots[plot]["burned"]), "still burns a broke town")
 
 
@@ -138,18 +138,20 @@ func test_send_cost_charged_blocked_and_not_refunded_on_recall() -> void:
 	assert_eq(cost, 30, "20s base + 2s per unit")
 	var add: int = Game.send_cost_silver({"trained_footman": 10}, Army.Mode.CAPTURE)
 	assert_eq(add, 200, "150s base + 5s per unit")
-	var gold: int = int(p.stock["gold"])
+	var gold: int = Treasury.total_silver(p)
 	var a: Army = Game.send_army("player", "baron", {"footman": 5}, Army.Mode.RAID)
 	assert_not_null(a)
-	assert_eq(int(p.stock["gold"]), gold - cost, "paid at launch")
+	assert_eq(Treasury.total_silver(p), gold - cost, "paid at launch")
 	assert_true(Game.recall_army(a.id))
-	assert_eq(int(p.stock["gold"]), gold - cost, "recall does not refund it")
+	assert_eq(Treasury.total_silver(p), gold - cost, "recall does not refund it")
 	p.stock["gold"] = 0
+	p.stock["silver"] = 0
 	assert_null(Game.send_army("player", "baron", {"footman": 5}, Army.Mode.RAID))
 	assert_eq(Game.send_block_reason("player", "baron", {"footman": 5}, Army.Mode.RAID),
 		"Needs %s" % Currency.format(cost))
 	# Formed armies obey the same rule.
 	p.stock["gold"] = 0
+	p.stock["silver"] = 0
 	Town.add_units(p.units, {"footman": 5})
 	var formed: Army = Game.create_army("player", {"footman": 5})
 	assert_eq(Game.order_block_reason(formed.id, Army.Order.RAID, "baron"),
@@ -168,10 +170,10 @@ func test_multi_target_raid_visits_two_towns_and_burns_both() -> void:
 		{"town_id": "baron", "plot": b_plot},
 		{"town_id": "warlord", "plot": w_plot},
 	]
-	var gold: int = int(Game.player_town().stock["gold"])
+	var gold: int = Treasury.total_silver(Game.player_town())
 	var a: Army = Game.send_raid("player", targets, {"footman": 10})
 	assert_not_null(a)
-	assert_eq(gold - int(Game.player_town().stock["gold"]), Game.send_cost_silver(a.units, Army.Mode.RAID),
+	assert_eq(gold - Treasury.total_silver(Game.player_town()), Game.send_cost_silver(a.units, Army.Mode.RAID),
 		"the send cost is paid once for the whole list")
 	a.travelled = a.path_length - 0.01
 	Game.step(0.1)
@@ -188,7 +190,7 @@ func test_archers_shoot_raiders_without_a_wall_and_a_raid_without_archers_loses_
 	var baron: Town = Game.town("baron")
 	baron.set_level("woodcutter", 1)
 	baron.set_level("farm", 1)
-	baron.stock = {"wood": 200.0, "stone": 200.0, "iron": 200.0, "grain": 200.0, "gold": 2000}
+	baron.stock = {"wood": 200.0, "stone": 200.0, "iron": 200.0, "grain": 200.0, "gold": 200, "silver": 0}
 	# No Wall, but a garrison of bowmen.
 	baron.units = {"bowman": 80}
 	var plot: int = baron.plots_of("woodcutter")[0]
@@ -212,7 +214,7 @@ func test_placement_rules_for_player_and_ai() -> void:
 	var t: Town = Game.player_town()
 	var outside: int = t.outside_plots()[0]
 	var inside: int = 0
-	t.stock = {"wood": 500.0, "stone": 500.0, "iron": 500.0, "grain": 500.0, "gold": 5000}
+	t.stock = {"wood": 500.0, "stone": 500.0, "iron": 500.0, "grain": 500.0, "gold": 500, "silver": 0}
 	assert_eq(t.build_block_reason(outside, "barracks"), "Raw production only outside the walls")
 	assert_eq(t.build_block_reason(inside, "woodcutter"), "Production goes outside the walls")
 	assert_eq(t.build_block_reason(outside, "woodcutter"), "")
@@ -247,12 +249,13 @@ func test_ai_pays_send_costs_and_skips_unprofitable_raids() -> void:
 	var ai: AiController = Game.ai["baron"]
 	Game.clock = float(Defs.ai["player_grace_period"]) + 1.0
 	baron.units = {"footman": 30}
-	baron.stock["gold"] = 500
-	var gold: int = int(baron.stock["gold"])
+	baron.stock["gold"] = 50
+	baron.stock["silver"] = 0
+	var gold: int = Treasury.total_silver(baron)
 	var cost: int = Game.send_cost_silver({"footman": 10}, Army.Mode.RAID)
 	var a: Army = ai.order_army(baron, {"footman": 10}, Army.Order.RAID, "player")
 	assert_not_null(a)
-	assert_eq(int(baron.stock["gold"]), gold - cost, "the AI pays the same launch cost")
+	assert_eq(Treasury.total_silver(baron), gold - cost, "the AI pays the same launch cost")
 	# A target with no outer buildings has no loot, so a raid is not worth it.
 	var player: Town = Game.player_town()
 	player.units = {}
@@ -283,7 +286,8 @@ func test_ai_trains_and_keeps_bowmen_after_two_raids() -> void:
 	t.stock["grain"] = 300.0
 	t.stock["wood"] = 500.0
 	t.stock["iron"] = 500.0
-	t.stock["gold"] = 1000
+	t.stock["gold"] = 100
+	t.stock["silver"] = 0
 	Game._note_raid_suffered("baron")
 	Game._note_raid_suffered("baron")
 	var ai: AiController = Game.ai["baron"]
@@ -298,12 +302,13 @@ func test_ai_trains_and_keeps_bowmen_after_two_raids() -> void:
 
 func test_reinforcements_walking_to_a_raiding_army_pay_nothing() -> void:
 	var p: Town = Game.player_town()
-	p.stock["gold"] = 300
+	p.stock["gold"] = 30
+	p.stock["silver"] = 0
 	var a: Army = Game.send_army("player", "baron", {"footman": 5}, Army.Mode.RAID)
 	assert_not_null(a)
-	var after_launch: int = int(p.stock["gold"])
+	var after_launch: int = Treasury.total_silver(p)
 	Game._spawn_walker(p, a, {"bowman": 1})
-	assert_eq(int(p.stock["gold"]), after_launch, "a walking reinforcement is free")
+	assert_eq(Treasury.total_silver(p), after_launch, "a walking reinforcement is free")
 
 
 func test_gold_does_not_consume_carry_capacity() -> void:

@@ -5,9 +5,10 @@ extends PanelContainer
 
 signal place_trade_requested
 
-const TABS: Array[String] = ["build", "train", "research", "trade", "diplomacy", "info"]
+const TABS: Array[String] = ["build", "train", "research", "trade", "bank", "diplomacy", "info"]
 const MilitaryTabScript: GDScript = preload("res://scripts/ui/military_tab.gd")
 const DiplomacyPanelScript: GDScript = preload("res://scripts/ui/diplomacy_panel.gd")
+const BankPanelScript: GDScript = preload("res://scripts/ui/bank_panel.gd")
 
 var tabs: TabContainer
 var build_tab: BuildTab
@@ -15,6 +16,7 @@ var train_tab: MilitaryTab
 var research_tab: MilitaryTab
 var trade_tab: PanelContainer
 var diplomacy_tab: PanelContainer
+var bank_tab: PanelContainer
 var info_label: RichTextLabel
 var _title: Label
 var _sel: Dictionary = {}
@@ -65,6 +67,7 @@ func _ready() -> void:
 	research_tab.name = "Research"
 	trade_tab = _scroll_wrap("Trade", DiplomacyPanelScript.new(), "trade")
 	trade_tab.connect("place_trade_requested", func() -> void: place_trade_requested.emit())
+	bank_tab = _scroll_wrap("Bank", BankPanelScript.new(), "bank")
 	diplomacy_tab = _scroll_wrap("Diplomacy", DiplomacyPanelScript.new(), "diplomacy")
 	var info_scroll := ScrollContainer.new()
 	info_scroll.name = "Info"
@@ -191,7 +194,7 @@ func _process(delta: float) -> void:
 func refresh() -> void:
 	var t: String = current()
 	_title.text = {"build": "Build", "train": "Train", "research": "Research", "trade": "Trade",
-		"diplomacy": "Diplomacy", "info": "Info"}[t].to_upper()
+		"bank": "Bank", "diplomacy": "Diplomacy", "info": "Info"}[t].to_upper()
 	match t:
 		"build":
 			build_tab.refresh()
@@ -201,6 +204,8 @@ func refresh() -> void:
 			research_tab.refresh()
 		"trade":
 			trade_tab.call("refresh")
+		"bank":
+			bank_tab.call("refresh")
 		"diplomacy":
 			diplomacy_tab.call("refresh")
 		"info":

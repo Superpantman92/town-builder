@@ -8,7 +8,7 @@ signal diplomacy_pressed
 signal log_pressed
 signal menu_pressed
 
-const SHOWN: Array[String] = ["wood", "stone", "iron", "grain", "gold"]
+const SHOWN: Array[String] = ["wood", "stone", "iron", "grain"]
 
 var chips: Dictionary = {}
 ## Produced resource -> the small market-price label under its chip.
@@ -17,6 +17,9 @@ var row: HBoxContainer
 ## True when narrow: chips drop the storage cap.
 var compact: bool = false
 var _plots: Label
+var _gold_label: Label
+var _silver_label: Label
+var _net_label: Label
 var _clock: Label
 var _pause: Button
 var _speed_buttons: Dictionary = {}
@@ -83,6 +86,38 @@ func _ready() -> void:
 			cell.add_child(price)
 			prices[r] = price
 		left.add_child(cell)
+	# Two coin balances: whole gold and the 0..100 silver stack, plus the net rate.
+	var gold_cell := HBoxContainer.new()
+	gold_cell.name = "GoldCell"
+	gold_cell.add_theme_constant_override("separation", 3)
+	gold_cell.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	left.add_child(gold_cell)
+	_coin_icon(gold_cell, "gold")
+	_gold_label = Label.new()
+	_gold_label.name = "Gold"
+	_gold_label.add_theme_font_size_override("font_size", 13)
+	_gold_label.mouse_filter = Control.MOUSE_FILTER_PASS
+	_gold_label.tooltip_text = "Gold coins (10 silver = 1 gold). Gold is unbounded."
+	gold_cell.add_child(_gold_label)
+	var silver_cell := HBoxContainer.new()
+	silver_cell.name = "SilverCell"
+	silver_cell.add_theme_constant_override("separation", 3)
+	silver_cell.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	left.add_child(silver_cell)
+	_coin_icon(silver_cell, "silver")
+	_silver_label = Label.new()
+	_silver_label.name = "Silver"
+	_silver_label.add_theme_font_size_override("font_size", 13)
+	_silver_label.mouse_filter = Control.MOUSE_FILTER_PASS
+	_silver_label.tooltip_text = "Silver coins (0..100). Above 100 the excess auto-converts 10s -> 1g."
+	silver_cell.add_child(_silver_label)
+	_net_label = Label.new()
+	_net_label.name = "NetRate"
+	_net_label.add_theme_font_size_override("font_size", 10)
+	_net_label.add_theme_color_override("font_color", Color(UiTheme.TEXT, 0.7))
+	_net_label.mouse_filter = Control.MOUSE_FILTER_PASS
+	_net_label.tooltip_text = "Net treasury change per minute, in silver value."
+	silver_cell.add_child(_net_label)
 	left.add_child(_chip_icon("build"))
 	_plots = Label.new()
 	_plots.name = "Plots"
@@ -151,6 +186,14 @@ func fit_row() -> void:
 	row.position = Vector2(0, 0)
 
 
+func _coin_icon(parent: Control, coin: String) -> void:
+	var ic := _chip_icon("gold")
+	ic.name = "Icon_" + coin
+	if coin == "silver":
+		ic.modulate = Color(0.82, 0.86, 0.92)
+	parent.add_child(ic)
+
+
 func _chip_icon(r: String) -> TextureRect:
 	var ic := TextureRect.new()
 	ic.name = "Icon_" + r
@@ -201,15 +244,20 @@ func refresh() -> void:
 	if t == null:
 		return
 	var net: Dictionary = Economy.net_rates(t)
+	var gold: int = Treasury.gold(t)
+	var silver: int = Treasury.silver(t)
+	_gold_label.text = "Gold %d" % gold
+	_silver_label.text = "Silver %d" % silver
+	var coin_rate: float = float(net.get("gold", 0.0))
+	var rate_text: String = Currency.format_rate(coin_rate)
+	_net_label.text = rate_text
+	_net_label.add_theme_color_override("font_color", UiTheme.RED if coin_rate < 0.0 else Color(UiTheme.TEXT, 0.7))
 	for r: String in SHOWN:
 		var l: Label = chips[r]
 		var amount: float = float(t.stock[r])
 		var rate: float = float(net.get(r, 0.0))
-		var cap: float = Economy.cap(t, r) if r != "gold" else INF
-		if r == "gold":
-			var rate_text: String = Currency.format_rate(rate)
-			l.text = Currency.format(int(amount)) + ((" " + rate_text) if rate_text != "" else "")
-		elif compact:
+		var cap: float = Economy.cap(t, r)
+		if compact:
 			l.text = "%d %s" % [int(amount), _signed(rate)]
 		else:
 			l.text = "%d/%d %s" % [int(amount), int(cap), _signed(rate)]

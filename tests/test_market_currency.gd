@@ -29,9 +29,11 @@ func test_currency_format() -> void:
 	assert_eq(Currency.format_rate(0.0), "")
 
 
-func test_start_treasury_is_300_silver_and_shows_30g() -> void:
-	assert_eq(int(town.stock["gold"]), 300)
-	assert_eq(Currency.format(int(town.stock["gold"])), "30g")
+func test_start_treasury_is_300_silver_as_20g_plus_100s() -> void:
+	assert_eq(Treasury.gold(town), 20)
+	assert_eq(Treasury.silver(town), 100)
+	assert_eq(Treasury.total_silver(town), 300)
+	assert_eq(Currency.format(Treasury.total_silver(town)), "30g")
 	assert_eq(Currency.format(240), "24g")
 
 
@@ -39,11 +41,11 @@ func test_four_footmen_cost_240_silver_plus_8_iron() -> void:
 	var t: Town = Town.create_start("x", "X", "player", Color.BLUE)
 	t.set_level("barracks", 1)
 	var batch: Dictionary = Military.batch_cost("footman", 4)
-	assert_eq(int(batch["gold"]), 240)
+	assert_eq(int(batch["silver"]), 240, "cheap units are priced in silver")
 	assert_eq(int(batch["iron"]), 8)
 	assert_eq(Military.train_block_reason(t, "footman", 4), "", "the 300s opening covers four")
 	assert_true(Military.queue_training(t, "footman", 4))
-	assert_eq(int(t.stock["gold"]), 60)
+	assert_eq(Treasury.total_silver(t), 60, "paid 100s then broke 14g")
 
 
 func test_trade_board_seller_and_taker_bonuses() -> void:
@@ -53,16 +55,16 @@ func test_trade_board_seller_and_taker_bonuses() -> void:
 	merchant.stock["stone"] = 100.0
 	var offer: Dictionary = Game.place_trade_offer("player", "wood", "stone", Vector2i(2, 1), 10.0)
 	assert_false(offer.is_empty(), "a 10-wood lot at Market L1 (2:1 lots of 2)")
-	var player_gold: int = int(town.stock["gold"])
-	var merchant_gold: int = int(merchant.stock["gold"])
+	var player_gold: int = Treasury.total_silver(town)
+	var merchant_gold: int = Treasury.total_silver(merchant)
 	var value: float = TradeBoard.market_value(offer)
 	assert_almost_eq(value, 20.0, 0.001, "2 wood x 10s per lot")
 	assert_eq(TradeBoard.bonus_silver(offer, 1), 4, "20% of 20s per lot")
 	assert_eq(TradeBoard.taker_bonus_silver(offer, 1), 2, "10% of 20s per lot")
 	for i: int in 5:
 		assert_true(Game.take_trade_lot(int(offer["id"]), "merchant"), "lot %d" % (i + 1))
-	assert_eq(int(town.stock["gold"]), player_gold + 20, "five 20% seller bonuses in silver")
-	assert_eq(int(merchant.stock["gold"]), merchant_gold + 10, "five 10% taker bonuses in silver")
+	assert_eq(Treasury.total_silver(town), player_gold + 20, "five 20% seller bonuses in silver")
+	assert_eq(Treasury.total_silver(merchant), merchant_gold + 10, "five 10% taker bonuses in silver")
 	assert_string_contains(str(Game.events), "Sold 2 wood for 1 stone (+4s)")
 
 
@@ -75,31 +77,34 @@ func test_no_taker_fee_and_gold_want_is_the_only_gold_cost() -> void:
 	var offer: Dictionary = Game.place_trade_offer("merchant", "wood", "stone", Vector2i(1, 1), 5.0)
 	assert_false(offer.is_empty())
 	town.stock["gold"] = 0
+	town.stock["silver"] = 0
 	assert_eq(TradeBoard.buy_block_reason(offer, town, merchant), "")
 	assert_true(Game.take_trade_lot(int(offer["id"])))
-	assert_eq(int(town.stock["gold"]), 1, "the 10% taker bonus is income, not a fee")
+	assert_eq(Treasury.total_silver(town), 1, "the 10% taker bonus is income, not a fee")
 	# Want is gold: the buyer still has to pay the ask itself.
 	var gold_offer: Dictionary = Game.place_trade_offer("merchant", "wood", "gold", Vector2i(1, 1), 5.0)
 	assert_false(gold_offer.is_empty())
 	town.stock["gold"] = 0
-	assert_string_contains(TradeBoard.buy_block_reason(gold_offer, town, merchant), "Not enough gold")
+	town.stock["silver"] = 0
+	assert_string_contains(TradeBoard.buy_block_reason(gold_offer, town, merchant), "Not enough money")
 	assert_false(Game.take_trade_lot(int(gold_offer["id"])))
 	assert_eq(int(gold_offer["lots_left"]), 5, "the offer is untouched")
 
 
 func test_exchange_buy_and_sell_use_the_market_price_without_a_bonus() -> void:
 	town.set_level("market", 1)
-	town.stock["gold"] = 1000
+	town.stock["gold"] = 100
+	town.stock["silver"] = 0
 	town.stock["wood"] = 50.0
 	var mid: float = Game.market.price("wood")
 	assert_almost_eq(mid, 10.0, 0.001)
 	assert_true(Game.exchange_trade("player", "wood", 1.0, true))
-	assert_eq(int(town.stock["gold"]), 989, "the market buy price is 11s")
+	assert_eq(Treasury.total_silver(town), 989, "the market buy price is 11s")
 	assert_eq(float(town.stock["wood"]), 51.0)
 	assert_gt(Game.market.price("wood"), mid, "buying nudges the price up")
-	var gold_before: int = int(town.stock["gold"])
+	var gold_before: int = Treasury.total_silver(town)
 	assert_true(Game.exchange_trade("player", "wood", 10.0, false))
-	assert_eq(int(town.stock["gold"]), gold_before + 90, "10 x 9s sell price, no 10% bonus")
+	assert_eq(Treasury.total_silver(town), gold_before + 90, "10 x 9s sell price, no 10% bonus")
 	assert_lt(Game.market.price("wood"), mid + 0.001, "selling nudges the price down")
 
 
@@ -133,10 +138,10 @@ func test_treasury_holds_whole_silver_and_keeps_a_fraction() -> void:
 	town.units = {"crossbowman": 1}
 	town.stock["grain"] = 300.0
 	Economy.tick(town, 60.0, Game.rng)
-	assert_eq(int(town.stock["gold"]), 308, "8 whole silver credited")
+	assert_eq(Treasury.total_silver(town), 308, "8 whole silver credited")
 	assert_almost_eq(town.gold_remainder, 0.5, 0.001, "half a silver carried")
 	Economy.tick(town, 60.0, Game.rng)
-	assert_eq(int(town.stock["gold"]), 317, "the carried half crosses with the next minute")
+	assert_eq(Treasury.total_silver(town), 317, "the carried half crosses with the next minute")
 
 
 func test_unit_costs_and_wages_match_the_silver_table() -> void:
@@ -154,8 +159,13 @@ func test_unit_costs_and_wages_match_the_silver_table() -> void:
 	}
 	for u: String in expected:
 		var d: Dictionary = Defs.unit(u)
-		assert_eq(int(d["cost"]["gold"]), int(expected[u][0]), u + " cost")
+		assert_eq(Treasury.cost_silver(d["cost"]), int(expected[u][0]), u + " cost")
+		assert_true(d["cost"].has("silver") or d["cost"].has("gold"), u + " states its coin")
 		assert_almost_eq(float(d["gold_upkeep"]), float(expected[u][1]), 0.001, u + " wage")
+	# Early units are silver-priced, the trained/skilled/siege tiers are gold.
+	assert_true(Defs.unit("footman")["cost"].has("silver"))
+	assert_true(Defs.unit("trained_footman")["cost"].has("gold"))
+	assert_eq(int(Defs.unit("trained_footman")["cost"]["gold"]), 20, "200s as 20 whole gold")
 
 
 func test_top_bar_and_trade_tile_show_market_values() -> void:
@@ -166,7 +176,9 @@ func test_top_bar_and_trade_tile_show_market_values() -> void:
 	await wait_process_frames(2)
 	var ui: Control = main.ui
 	ui.top_bar.call("refresh")
-	assert_string_contains((ui.top_bar.find_child("Gold", true, false) as Label).text, "30g")
+	assert_string_contains((ui.top_bar.find_child("Gold", true, false) as Label).text, "20")
+	assert_string_contains((ui.top_bar.find_child("Silver", true, false) as Label).text, "100")
+	assert_not_null(ui.top_bar.find_child("NetRate", true, false), "net rate is shown next to the coins")
 	assert_eq((ui.top_bar.find_child("Price_wood", true, false) as Label).text, "1g")
 	assert_eq((ui.top_bar.find_child("Price_iron", true, false) as Label).text, "2g")
 	var offer: Dictionary = Game.place_trade_offer("merchant", "wood", "gold", Vector2i(1, 1), 5.0)

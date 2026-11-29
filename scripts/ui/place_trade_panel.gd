@@ -325,8 +325,8 @@ func _sync_level(reset_amount: bool) -> void:
 		b.set_pressed_no_signal(on and s == _step)
 	_sub.text = "Trader L%d · max %d · give side escrowed · offers expire after %s." % [
 		level, cap, Game.format_clock(TradeBoard.expiry_seconds(level))]
-	_give_stock.text = "Stock %s" % Currency.amount_text(_selected(_give_res), float(Game.player_town().stock[_selected(_give_res)]))
-	_want_stock.text = "Stock %s" % Currency.amount_text(_selected(_want_res), float(Game.player_town().stock[_selected(_want_res)]))
+	_give_stock.text = "Stock %s" % _stock_text(_selected(_give_res))
+	_want_stock.text = "Stock %s" % _stock_text(_selected(_want_res))
 	for ratio: Vector2i in _ratio_buttons:
 		(_ratio_buttons[ratio] as Button).set_pressed_no_signal(ratio == _ratio)
 	if _syncing:
@@ -485,6 +485,15 @@ func _place_trade() -> void:
 	_give_amount = int(offer["give_amount"])
 	_want_amount = int(offer["want_amount"])
 	refresh()
+
+
+func _stock_text(resource: String) -> String:
+	var t: Town = Game.player_town()
+	if t == null:
+		return "0"
+	if resource == "gold":
+		return Currency.format(Treasury.total_silver(t))
+	return Currency.amount_text(resource, float(t.stock.get(resource, 0.0)))
 
 
 func _selected(ob: OptionButton) -> String:

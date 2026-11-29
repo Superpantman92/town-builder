@@ -41,13 +41,13 @@ func test_selection_kinds() -> void:
 
 func test_button_sets_per_selection() -> void:
 	assert_eq(_ids(ActionCatalog.sel_site("player")),
-		["train", "build", "research", "trade", "place_trade", "diplomacy", "new_army", "defend_walls", "upgrade", "info"] as Array[String])
+		["train", "build", "research", "trade", "bank", "place_trade", "diplomacy", "new_army", "defend_walls", "upgrade", "info"] as Array[String])
 	assert_eq(_ids(ActionCatalog.sel_site("baron")),
 		["raid", "capture", "alliance", "trade", "gift", "intel"] as Array[String])
 	assert_eq(_ids(ActionCatalog.sel_site("fort_east")), ["capture", "intel"] as Array[String])
 	var b: Array[String] = _ids(_sel_of("barracks"))
 	assert_eq(b, ["upgrade", "info", "train", "demolish"] as Array[String], "Barracks: Train, Demolish")
-	for pair: Array in [["market", "trade"], ["embassy", "diplomacy"], ["watchtower", "intel"], ["blacksmith", "research"]]:
+	for pair: Array in [["market", "trade"], ["market", "bank"], ["embassy", "diplomacy"], ["watchtower", "intel"], ["blacksmith", "research"]]:
 		assert_true(_ids(_sel_of(pair[0])).has(pair[1]), "%s: %s" % pair)
 	assert_true(_ids(_sel_of("market")).has("place_trade"), "Market: Place Trade")
 	var free: int = Game.player_town().free_plot()

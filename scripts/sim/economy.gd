@@ -89,7 +89,7 @@ static func gold_upkeep(town: Town) -> float:
 ## True while gold is at 0 and at least one unit is owed wages. These units
 ## fight at reduced damage and no new units train until gold comes in.
 static func wages_unpaid(town: Town) -> bool:
-	return float(town.stock.get("gold", 0.0)) <= 0.0 and gold_upkeep(town) > 0.0
+	return Treasury.total_silver(town) <= 0 and gold_upkeep(town) > 0.0
 
 
 ## Flat Town Hall taxes, silver per minute.
@@ -170,10 +170,12 @@ static func tick(town: Town, dt: float, rng: RandomNumberGenerator) -> Array[Str
 	return deserted
 
 
-## The treasury holds whole silver only. Fractional income accrues on the town
-## and is credited once it crosses 1s; a fractional charge likewise waits for
-## the next whole silver. If the treasury is empty the unpaid remainder is
-## dropped (wages are already handled by wages_unpaid / desertion).
+## The treasury holds whole coins only (whole gold + 0..100 silver). Fractional
+## income accrues on the town and is credited once it crosses 1s of silver
+## value; a fractional charge likewise waits for the next whole silver. If the
+## treasury is empty the unpaid remainder is dropped (wages are already handled
+## by wages_unpaid / desertion). Each whole credit/debit goes through Treasury,
+## so the silver cap and 10s -> 1g conversion always apply.
 static func _tick_treasury(town: Town, delta: float) -> void:
 	town.gold_remainder += delta
 	var whole: int = 0
@@ -184,12 +186,10 @@ static func _tick_treasury(town: Town, delta: float) -> void:
 	if whole == 0:
 		return
 	town.gold_remainder -= float(whole)
-	var current: int = int(town.stock.get("gold", 0))
 	if whole > 0:
-		town.stock["gold"] = current + whole
+		Treasury.add(town, whole)
 	else:
-		var paid: int = mini(-whole, current)
-		town.stock["gold"] = current - paid
+		var paid: int = Treasury.take(town, -whole)
 		if paid < -whole:
 			town.gold_remainder = 0.0
 
@@ -234,9 +234,10 @@ static func _desert_one(town: Town, wage_only: bool) -> String:
 		var d: Dictionary = Defs.unit(u)
 		if wage_only and float(d.get("gold_upkeep", 0.0)) <= 0.0:
 			continue
-		var value: float = 0.0
-		for r: String in (d.get("cost", {}) as Dictionary):
-			value += float(d["cost"][r])
+		var cost: Dictionary = d.get("cost", {})
+		var value: float = float(Treasury.cost_silver(cost))
+		for r: String in ["wood", "stone", "iron", "grain"]:
+			value += float(cost.get(r, 0.0))
 		if value < pick_value:
 			pick_value = value
 			pick = u

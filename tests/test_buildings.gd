@@ -39,7 +39,9 @@ func test_start_state() -> void:
 	assert_eq(town.plot_cap(), 5)
 	for r: String in ["wood", "stone", "iron", "grain"]:
 		assert_eq(float(town.stock[r]), 50.0, r)
-	assert_eq(int(town.stock["gold"]), 300)
+	assert_eq(Treasury.total_silver(town), 300, "300 silver value, split into 20g + 100s")
+	assert_eq(town.gold(), 20)
+	assert_eq(town.silver(), 100)
 	assert_eq(town.units, {"footman": 4})
 
 

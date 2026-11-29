@@ -247,10 +247,10 @@ static func buy_block_reason(offer: Dictionary, buyer: Town, seller: Town) -> St
 	var want: String = String(offer["want"])
 	var give_per_lot: int = int(offer["give_per_lot"])
 	var want_per_lot: int = int(offer["want_per_lot"])
-	var gold_needed: int = want_per_lot if want == "gold" else 0
-	if int(buyer.stock.get("gold", 0)) < gold_needed:
-		return "Not enough gold (need %s)" % Currency.format(gold_needed)
-	if want != "gold" and float(buyer.stock.get(want, 0.0)) < float(want_per_lot):
+	if want == "gold":
+		if not Treasury.can_pay(buyer, want_per_lot):
+			return "Not enough money (need %s)" % Currency.format(want_per_lot)
+	elif float(buyer.stock.get(want, 0.0)) < float(want_per_lot):
 		return "Not enough %s (need %d)" % [want.capitalize(), want_per_lot]
 	# Never clamp goods away: reject the whole lot when either side is full.
 	if room(buyer, give) < float(give_per_lot):
@@ -271,15 +271,16 @@ static func apply_lot(offer: Dictionary, buyer: Town, seller: Town, now: float =
 	var give_per_lot: int = int(offer["give_per_lot"])
 	var want_per_lot: int = int(offer["want_per_lot"])
 	if want == "gold":
-		buyer.stock["gold"] = int(buyer.stock.get("gold", 0)) - want_per_lot
+		if not Treasury.pay(buyer, want_per_lot):
+			return {}
 		if seller != null:
-			seller.stock["gold"] = int(seller.stock.get("gold", 0)) + want_per_lot
+			Treasury.add(seller, want_per_lot)
 	else:
 		buyer.stock[want] = float(buyer.stock[want]) - float(want_per_lot)
 		if seller != null:
 			seller.stock[want] = float(seller.stock[want]) + float(want_per_lot)
 	if give == "gold":
-		buyer.stock["gold"] = int(buyer.stock.get("gold", 0)) + give_per_lot
+		Treasury.add(buyer, give_per_lot)
 	else:
 		buyer.stock[give] = float(buyer.stock[give]) + float(give_per_lot)
 	# Both parties earn a Market-level bonus from the same market value. Each
@@ -331,7 +332,7 @@ static func refund_remaining(offer: Dictionary, seller: Town) -> float:
 		return refund
 	var give: String = String(offer["give"])
 	if give == "gold":
-		seller.stock["gold"] = int(seller.stock.get("gold", 0)) + int(refund)
+		Treasury.add(seller, int(refund))
 		return refund
 	var max_v: float = Economy.cap(seller, give)
 	var room: float = INF if is_inf(max_v) else maxf(0.0, max_v - float(seller.stock.get(give, 0.0)))
@@ -404,7 +405,7 @@ static func ai_offer(t: Town) -> Dictionary:
 		return {}
 	var want: String = ""
 	var give: String = ""
-	if float(t.stock.get("gold", 0.0)) < float(config().get("ai_gold_low", 150.0)):
+	if Treasury.total_silver(t) < int(config().get("ai_gold_low", 150.0)):
 		# Gold is the unit currency now: sell a surplus for gold when short.
 		want = "gold"
 		give = _surplus(t, want)
@@ -479,4 +480,13 @@ static func ai_wants(offer: Dictionary, t: Town) -> bool:
 		return false
 	if Trade.deficit(t) == give:
 		return true
-	return float(t.stock.get(give, 0.0)) < float(config().get("ai_want_ratio", 0.75)) * float(t.stock.get(want, 0.0))
+	var have_give: float = _amount(t, give)
+	var have_want: float = _amount(t, want)
+	return have_give < float(config().get("ai_want_ratio", 0.75)) * have_want
+
+
+## Coin-aware stock helper: "gold" is silver value, resources are units.
+static func _amount(t: Town, resource: String) -> float:
+	if resource == "gold":
+		return float(Treasury.total_silver(t))
+	return float(t.stock.get(resource, 0.0))

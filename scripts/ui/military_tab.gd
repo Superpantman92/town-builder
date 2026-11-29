@@ -411,12 +411,12 @@ static func units_text(d: Dictionary) -> String:
 
 static func cost_short(cost: Dictionary) -> String:
 	var parts: PackedStringArray = []
-	for r: String in Defs.RESOURCE_IDS:
+	for r: String in ["wood", "stone", "iron", "grain"]:
 		if float(cost.get(r, 0.0)) > 0.0:
-			if r == "gold":
-				parts.append(Currency.format(Currency.round_half_up(float(cost[r]))))
-			else:
-				parts.append("%d%s" % [int(cost[r]), r.substr(0, 1).to_upper()])
+			parts.append("%d%s" % [int(cost[r]), r.substr(0, 1).to_upper()])
+	var coin: String = Treasury.format_cost(cost)
+	if coin != "free":
+		parts.append(coin)
 	return "/".join(parts)
 
 

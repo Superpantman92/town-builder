@@ -98,7 +98,7 @@ func test_return_merges_units_and_loot() -> void:
 
 func test_raid_loot_respects_carry_and_gold_share() -> void:
 	var t: Town = Town.create_start("x", "X", "baron", Color.RED)
-	t.stock = {"wood": 100.0, "stone": 100.0, "iron": 100.0, "grain": 100.0, "gold": 400.0}
+	t.stock = {"wood": 100.0, "stone": 100.0, "iron": 100.0, "grain": 100.0, "gold": 40, "silver": 0}
 	var loot: Dictionary = War.take_loot(t, 240.0)
 	assert_eq(float(loot["gold"]), 100.0)
 	var total: float = 0.0
@@ -107,12 +107,12 @@ func test_raid_loot_respects_carry_and_gold_share() -> void:
 	assert_true(total <= 240.0)
 	assert_eq(float(loot["wood"]), 35.0)
 	assert_eq(float(t.stock["wood"]), 65.0)
-	assert_eq(float(t.stock["gold"]), 300.0)
+	assert_eq(Treasury.total_silver(t), 300, "the rest of the treasury")
 
 
 func test_raid_gold_capped_at_25_percent_with_huge_carry() -> void:
 	var t: Town = Town.create_start("x", "X", "baron", Color.RED)
-	t.stock = {"wood": 100.0, "stone": 0.0, "iron": 0.0, "grain": 0.0, "gold": 1000.0}
+	t.stock = {"wood": 100.0, "stone": 0.0, "iron": 0.0, "grain": 0.0, "gold": 100, "silver": 0}
 	var loot: Dictionary = War.take_loot(t, 100000.0)
 	assert_eq(float(loot["gold"]), 250.0)
 	assert_eq(float(loot["wood"]), 100.0)
@@ -120,14 +120,14 @@ func test_raid_gold_capped_at_25_percent_with_huge_carry() -> void:
 
 func test_storehouse_level_1_is_not_a_hideout() -> void:
 	var t: Town = Town.create_start("x", "X", "baron", Color.RED)
-	t.stock = {"wood": 100.0, "stone": 0.0, "iron": 0.0, "grain": 0.0, "gold": 0.0}
+	t.stock = {"wood": 100.0, "stone": 0.0, "iron": 0.0, "grain": 0.0, "gold": 0, "silver": 0}
 	t.set_level("storehouse", 1)
 	assert_eq(float(War.take_loot(t, 100000.0)["wood"]), 100.0)
 
 
 func test_hideout_protects_15_percent() -> void:
 	var t: Town = Town.create_start("x", "X", "baron", Color.RED)
-	t.stock = {"wood": 100.0, "stone": 0.0, "iron": 0.0, "grain": 0.0, "gold": 0.0}
+	t.stock = {"wood": 100.0, "stone": 0.0, "iron": 0.0, "grain": 0.0, "gold": 0, "silver": 0}
 	t.set_level("storehouse", 2)
 	var loot: Dictionary = War.take_loot(t, 100000.0)
 	assert_eq(float(loot["wood"]), 85.0)

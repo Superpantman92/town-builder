@@ -33,7 +33,7 @@ func test_layout_hooks() -> void:
 	ui.top_bar.call("refresh")
 	assert_eq(plots.text, "Plots 0/5")
 	ui.select(ActionCatalog.sel_site("player"))
-	assert_eq(ui.grid.get_child_count(), 10, "town grid: Train..Info")
+	assert_eq(ui.grid.get_child_count(), 11, "town grid: Train..Info plus Bank")
 	assert_eq(ui.grid.columns, 5, "two rows of five")
 
 

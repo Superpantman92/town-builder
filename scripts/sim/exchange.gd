@@ -60,7 +60,8 @@ func buy(t: Town, resource: String, amount: float, now: float = -1.0) -> bool:
 	var cost: int = buy_cost(resource, filled, t.level("market"))
 	if not t.spend_exchange_volume(filled, at):
 		return false
-	t.stock["gold"] = int(t.stock["gold"]) - cost
+	if not Treasury.pay(t, cost):
+		return false
 	t.stock[resource] = float(t.stock[resource]) + filled
 	market.nudge(resource, filled, 1)
 	return true
@@ -83,8 +84,8 @@ func buy_block_reason(t: Town, resource: String, amount: float, now: float = -1.
 	if filled <= 0.0:
 		return "Storage full for %s" % resource.capitalize()
 	var cost: int = buy_cost(resource, filled, t.level("market"))
-	if int(t.stock.get("gold", 0.0)) < cost:
-		return "Not enough gold (need %s)" % Currency.format(cost)
+	if not Treasury.can_pay(t, cost):
+		return "Not enough money (need %s)" % Currency.format(cost)
 	if filled > t.exchange_volume_left(_now(now)) + 0.000001:
 		return _volume_reason(t)
 	return ""
@@ -98,7 +99,7 @@ func sell(t: Town, resource: String, amount: float, now: float = -1.0) -> bool:
 	if not t.spend_exchange_volume(amount, at):
 		return false
 	t.stock[resource] = float(t.stock[resource]) - amount
-	t.stock["gold"] = int(t.stock.get("gold", 0)) + gain
+	Treasury.add(t, gain)
 	market.nudge(resource, amount, -1)
 	return true
 
@@ -157,7 +158,7 @@ func bulk_sell(t: Town, resource: String, amount: float, now: float = -1.0) -> b
 		return false
 	var gain: int = Currency.round_half_up(mid_price(resource) * amount)
 	t.stock[resource] = float(t.stock[resource]) - amount
-	t.stock["gold"] = int(t.stock.get("gold", 0)) + gain
+	Treasury.add(t, gain)
 	t.bulk_sell_at = at
 	market.nudge(resource, amount, -1)
 	return true

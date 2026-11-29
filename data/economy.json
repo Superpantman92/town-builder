@@ -1,5 +1,5 @@
 {
-	"_comment": "Phase E1 economy (docs/REDESIGN_ECONOMY_SLOTS.md sections 1-9) with Phase E2 unit costs and the gold/silver market. The treasury is integer silver in stock['gold'] (10 silver = 1 gold); market prices are silver per unit. Rates are per minute at 1x. Costs/times per level: levels[0] is L1.",
+	"_comment": "Phase E1 economy (docs/REDESIGN_ECONOMY_SLOTS.md sections 1-9) with Phase E2 unit costs and the gold/silver market. The treasury is stock['gold'] whole gold coins plus stock['silver'] 0..100 silver (10 silver = 1 gold); market prices are silver per unit. Rates are per minute at 1x. Costs/times per level: levels[0] is L1.",
 	"plots": {
 		"inside": 6,
 		"outside": 10
@@ -108,7 +108,8 @@
 			"stone": 50,
 			"iron": 50,
 			"grain": 50,
-			"gold": 300
+			"gold": 20,
+			"silver": 100
 		},
 		"units": {
 			"footman": 4
@@ -116,6 +117,7 @@
 	},
 	"market": {
 		"silver_per_gold": 10,
+		"silver_cap": 100,
 		"base_prices": {
 			"wood": 10,
 			"stone": 10,
@@ -211,6 +213,7 @@
 	"buildings": [
 		{
 			"id": "town_hall",
+			"zone": "inside",
 			"name": "Town Hall",
 			"kind": "core",
 			"uses_plot": false,
@@ -264,6 +267,7 @@
 		},
 		{
 			"id": "wall",
+			"zone": "inside",
 			"name": "Wall",
 			"kind": "defence",
 			"uses_plot": false,
@@ -306,6 +310,7 @@
 		},
 		{
 			"id": "woodcutter",
+			"zone": "outside",
 			"name": "Woodcutter",
 			"kind": "production",
 			"max_level": 3,
@@ -347,6 +352,7 @@
 		},
 		{
 			"id": "quarry",
+			"zone": "outside",
 			"name": "Quarry",
 			"kind": "production",
 			"max_level": 3,
@@ -388,6 +394,7 @@
 		},
 		{
 			"id": "iron_mine",
+			"zone": "outside",
 			"name": "Iron Mine",
 			"kind": "production",
 			"max_level": 3,
@@ -429,6 +436,7 @@
 		},
 		{
 			"id": "farm",
+			"zone": "outside",
 			"name": "Farm",
 			"kind": "production",
 			"max_level": 3,
@@ -470,6 +478,7 @@
 		},
 		{
 			"id": "sawmill",
+			"zone": "inside",
 			"name": "Sawmill",
 			"kind": "economic",
 			"max_level": 3,
@@ -517,6 +526,7 @@
 		},
 		{
 			"id": "stonemason",
+			"zone": "inside",
 			"name": "Stonemason",
 			"kind": "economic",
 			"max_level": 3,
@@ -564,6 +574,7 @@
 		},
 		{
 			"id": "foundry",
+			"zone": "inside",
 			"name": "Foundry",
 			"kind": "economic",
 			"max_level": 3,
@@ -611,6 +622,7 @@
 		},
 		{
 			"id": "mill",
+			"zone": "inside",
 			"name": "Mill",
 			"kind": "economic",
 			"max_level": 3,
@@ -658,6 +670,7 @@
 		},
 		{
 			"id": "barracks",
+			"zone": "inside",
 			"name": "Barracks",
 			"kind": "military",
 			"max_level": 3,
@@ -703,6 +716,7 @@
 		},
 		{
 			"id": "archery_range",
+			"zone": "inside",
 			"name": "Archery Range",
 			"kind": "military",
 			"max_level": 3,
@@ -743,6 +757,7 @@
 		},
 		{
 			"id": "siege_workshop",
+			"zone": "inside",
 			"name": "Siege Workshop",
 			"kind": "military",
 			"max_level": 2,
@@ -779,6 +794,7 @@
 		},
 		{
 			"id": "blacksmith",
+			"zone": "inside",
 			"name": "Blacksmith",
 			"kind": "military",
 			"max_level": 3,
@@ -818,6 +834,7 @@
 		},
 		{
 			"id": "market",
+			"zone": "inside",
 			"name": "Market",
 			"kind": "trade",
 			"max_level": 3,
@@ -855,6 +872,7 @@
 		},
 		{
 			"id": "embassy",
+			"zone": "inside",
 			"name": "Embassy",
 			"kind": "diplomacy",
 			"max_level": 2,
@@ -892,6 +910,7 @@
 		},
 		{
 			"id": "watchtower",
+			"zone": "inside",
 			"name": "Watchtower",
 			"kind": "intel",
 			"max_level": 3,
@@ -925,6 +944,7 @@
 		},
 		{
 			"id": "storehouse",
+			"zone": "inside",
 			"name": "Storehouse",
 			"kind": "storage",
 			"max_level": 3,
@@ -975,7 +995,7 @@
 				"stone": 0,
 				"iron": 2,
 				"grain": 0,
-				"gold": 60
+				"silver": 60
 			},
 			"upkeep": 0.2,
 			"gold_upkeep": 0.0,
@@ -987,7 +1007,7 @@
 				"stone": 0,
 				"iron": 2,
 				"grain": 0,
-				"gold": 60
+				"silver": 60
 			},
 			"upkeep": 0.2,
 			"gold_upkeep": 0.0,
@@ -999,7 +1019,7 @@
 				"stone": 0,
 				"iron": 0,
 				"grain": 0,
-				"gold": 60
+				"silver": 60
 			},
 			"upkeep": 0.2,
 			"gold_upkeep": 0.0,
@@ -1011,7 +1031,7 @@
 				"stone": 0,
 				"iron": 8,
 				"grain": 0,
-				"gold": 200
+				"gold": 20
 			},
 			"upkeep": 0.5,
 			"gold_upkeep": 1.0,
@@ -1023,7 +1043,7 @@
 				"stone": 0,
 				"iron": 9,
 				"grain": 0,
-				"gold": 200
+				"gold": 20
 			},
 			"upkeep": 0.5,
 			"gold_upkeep": 1.0,
@@ -1035,7 +1055,7 @@
 				"stone": 0,
 				"iron": 10,
 				"grain": 0,
-				"gold": 240
+				"gold": 24
 			},
 			"upkeep": 0.5,
 			"gold_upkeep": 1.5,
@@ -1047,7 +1067,7 @@
 				"stone": 0,
 				"iron": 4,
 				"grain": 0,
-				"gold": 220
+				"gold": 22
 			},
 			"upkeep": 0.5,
 			"gold_upkeep": 1.5,
@@ -1059,7 +1079,7 @@
 				"stone": 0,
 				"iron": 14,
 				"grain": 0,
-				"gold": 450
+				"gold": 45
 			},
 			"upkeep": 0.8,
 			"gold_upkeep": 3.0,
@@ -1071,7 +1091,7 @@
 				"stone": 15,
 				"iron": 10,
 				"grain": 0,
-				"gold": 500
+				"gold": 50
 			},
 			"upkeep": 1.0,
 			"gold_upkeep": 3.0,
@@ -1083,7 +1103,7 @@
 				"stone": 25,
 				"iron": 30,
 				"grain": 0,
-				"gold": 1000
+				"gold": 100
 			},
 			"upkeep": 1.5,
 			"gold_upkeep": 6.0,
@@ -1103,12 +1123,20 @@
 	},
 	"army_send_cost": {
 		"raid": {
-			"base": 20,
-			"per_unit": 2
+			"base": {
+				"silver": 20
+			},
+			"per_unit": {
+				"silver": 2
+			}
 		},
 		"capture": {
-			"base": 150,
-			"per_unit": 5
+			"base": {
+				"gold": 15
+			},
+			"per_unit": {
+				"silver": 5
+			}
 		}
 	},
 	"wall_archer_damage_per_level": 0.15

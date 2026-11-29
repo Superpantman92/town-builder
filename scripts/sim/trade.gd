@@ -30,12 +30,13 @@ static func swap_block_reason(t: Town, give: String, want: String, amount: float
 		return "Pick two different resources"
 	if amount <= 0.0:
 		return "Choose an amount"
-	if float(t.stock.get(give, 0.0)) < amount:
-		return "Not enough %s" % give.capitalize()
+	if _amount(t, give) < amount:
+		return "Not enough %s" % ("money" if give == "gold" else give.capitalize())
 	var gain: float = amount / swap_ratio(t)
-	var cap: float = Economy.cap(t, want)
-	if not is_inf(cap) and float(t.stock[want]) + gain > cap:
-		return "Storage full for %s" % want.capitalize()
+	if want != "gold":
+		var cap: float = Economy.cap(t, want)
+		if not is_inf(cap) and float(t.stock[want]) + gain > cap:
+			return "Storage full for %s" % want.capitalize()
 	return ""
 
 
@@ -46,11 +47,12 @@ static func swap(t: Town, give: String, want: String, amount: float) -> bool:
 		return false
 	var gain: float = amount / swap_ratio(t)
 	if give == "gold":
-		t.stock[give] = int(t.stock[give]) - Currency.round_half_up(amount)
+		if not Treasury.pay(t, Currency.round_half_up(amount)):
+			return false
 	else:
 		t.stock[give] = float(t.stock[give]) - amount
 	if want == "gold":
-		t.stock[want] = int(t.stock[want]) + Currency.round_half_up(gain)
+		Treasury.add(t, Currency.round_half_up(gain))
 	else:
 		t.stock[want] = float(t.stock[want]) + gain
 	return true
@@ -79,11 +81,11 @@ static func deficit(t: Town) -> String:
 static func ai_accepts(t: Town, give: String, give_amt: float, want: String, want_amt: float, relation: int) -> bool:
 	if relation < 0 or give == want or give_amt <= 0.0 or want_amt <= 0.0:
 		return false
-	if float(t.stock.get(want, 0.0)) < want_amt + float(Defs.trade("ai_accept_spare_stock")):
+	if _amount(t, want) < want_amt + float(Defs.trade("ai_accept_spare_stock")):
 		return false
 	var base: Dictionary = Exchange.base_prices()
 	var fair: bool = give_amt * float(base[give]) >= 0.8 * want_amt * float(base[want])
-	var needed: bool = deficit(t) == give or float(t.stock[give]) < float(t.stock[want])
+	var needed: bool = deficit(t) == give or _amount(t, give) < _amount(t, want)
 	return fair and needed
 
 
@@ -93,23 +95,35 @@ static func ai_accepts(t: Town, give: String, give_amt: float, want: String, wan
 static func execute(a: Town, give: String, give_amt: float, b: Town, want: String, want_amt: float) -> bool:
 	if give == want or give_amt <= 0.0 or want_amt <= 0.0:
 		return false
-	if float(a.stock.get(give, 0.0)) < give_amt or float(b.stock.get(want, 0.0)) < want_amt:
+	if _amount(a, give) < give_amt or _amount(b, want) < want_amt:
 		return false
-	var b_cap: float = Economy.cap(b, give)
-	var a_cap: float = Economy.cap(a, want)
-	if (not is_inf(b_cap) and float(b.stock[give]) + give_amt > b_cap) \
-			or (not is_inf(a_cap) and float(a.stock[want]) + want_amt > a_cap):
-		return false
+	if give != "gold":
+		var b_cap: float = Economy.cap(b, give)
+		if not is_inf(b_cap) and float(b.stock[give]) + give_amt > b_cap:
+			return false
+	if want != "gold":
+		var a_cap: float = Economy.cap(a, want)
+		if not is_inf(a_cap) and float(a.stock[want]) + want_amt > a_cap:
+			return false
 	if give == "gold":
-		a.stock[give] = int(a.stock[give]) - Currency.round_half_up(give_amt)
-		b.stock[give] = int(b.stock[give]) + Currency.round_half_up(give_amt)
+		if not Treasury.pay(a, Currency.round_half_up(give_amt)):
+			return false
+		Treasury.add(b, Currency.round_half_up(give_amt))
 	else:
 		a.stock[give] = float(a.stock[give]) - give_amt
 		b.stock[give] = float(b.stock[give]) + give_amt
 	if want == "gold":
-		b.stock[want] = int(b.stock[want]) - Currency.round_half_up(want_amt)
-		a.stock[want] = int(a.stock[want]) + Currency.round_half_up(want_amt)
+		if not Treasury.pay(b, Currency.round_half_up(want_amt)):
+			return false
+		Treasury.add(a, Currency.round_half_up(want_amt))
 	else:
 		b.stock[want] = float(b.stock[want]) - want_amt
 		a.stock[want] = float(a.stock[want]) + want_amt
 	return true
+
+
+## Coin-aware stock helper: "gold" is silver value, resources are units.
+static func _amount(t: Town, resource: String) -> float:
+	if resource == "gold":
+		return float(Treasury.total_silver(t))
+	return float(t.stock.get(resource, 0.0))

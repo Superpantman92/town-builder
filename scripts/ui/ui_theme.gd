@@ -34,7 +34,7 @@ const MINIMAP := 186.0
 
 ## Text fallback per resource when its SVG icon is missing. Every glyph used in
 ## the UI must exist in the bundled Inter / Cinzel fonts (see test_glyphs.gd).
-const RESOURCE_GLYPHS := {"wood": "W", "stone": "S", "iron": "I", "grain": "G", "gold": "$", "pop": "P"}
+const RESOURCE_GLYPHS := {"wood": "W", "stone": "S", "iron": "I", "grain": "G", "gold": "$", "silver": "s", "pop": "P"}
 ## Owner banner shapes, distinct per team (colourblind-friendly).
 const BANNER_SHAPES := {"player": "▲", "baron": "■", "warlord": "◆", "merchant": "●", "neutral": "▼"}
 

@@ -162,7 +162,8 @@ func test_gold_wages_show_in_net_rates() -> void:
 
 func test_gold_at_zero_deserts_wage_units_after_60s_then_every_15s() -> void:
 	town.units = {"footman": 1, "trained_footman": 2}
-	town.stock["gold"] = 0.0
+	town.stock["gold"] = 0
+	town.stock["silver"] = 0
 	town.stock["grain"] = 300.0
 	var gone: Array[String] = Economy.tick(town, 59.0, rng)
 	assert_eq(gone.size(), 0, "cheap footmen draw no wages and nothing leaves in the grace period")
@@ -178,13 +179,15 @@ func test_gold_at_zero_deserts_wage_units_after_60s_then_every_15s() -> void:
 
 func test_gold_restored_resets_the_unpaid_clock() -> void:
 	town.units = {"trained_footman": 1}
-	town.stock["gold"] = 0.0
+	town.stock["gold"] = 0
+	town.stock["silver"] = 0
 	town.stock["grain"] = 300.0
 	Economy.tick(town, 50.0, rng)
-	town.stock["gold"] = 100.0
+	Treasury.add(town, 100)
 	Economy.tick(town, 0.5, rng)
 	assert_almost_eq(town.gold_unpaid_timer, 0.0, 0.001)
-	town.stock["gold"] = 0.0
+	town.stock["gold"] = 0
+	town.stock["silver"] = 0
 	Economy.tick(town, 59.0, rng)
 	assert_eq(int(town.units["trained_footman"]), 1, "the 60 s grace starts again")
 	Economy.tick(town, 1.0, rng)

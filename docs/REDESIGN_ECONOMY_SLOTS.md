@@ -1,5 +1,5 @@
 # Lumbria: Economy & Build-Slot Redesign (Phases E1 to E3)
-Author: Game Designer agent, from Super PantMan's design (29 Nov 2026). Builds on the PR #121 scale (start 50 of each resource; the starting treasury is 30 gold = 300 silver). The currency is **10 silver = 1 gold**, stored as integer silver in `stock["gold"]`. All values are per minute at 1x and are tunable starting values. **Implement after Phase D (#122) lands.** Put all values in `data/economy.json`.
+Author: Game Designer agent, from Super PantMan's design (29 Nov 2026). Builds on the PR #121 scale (start 50 of each resource; the starting treasury is **20 gold + 100 silver = 300 silver value**). The currency is **10 silver = 1 gold**, stored as two balances: `stock["gold"]` = whole gold coins and `stock["silver"]` = 0..100 silver coins (section 11). All values are per minute at 1x and are tunable starting values. **Implement after Phase D (#122) lands.** Put all values in `data/economy.json`.
 
 ## 1. Town Hall & slots
 - Fixed plots per town: 6 INSIDE the walls and 10 OUTSIDE in the outskirts, 16 in total. **Outside plots accept ONLY raw production: Woodcutter, Quarry, Iron Mine and Farm.** **Inside plots accept everything EXCEPT those four**: Sawmill, Stonemason, Foundry, Mill, Market, Barracks, Archery Range, Siege Workshop, Blacksmith, Embassy, Watchtower and Storehouse. The Town Hall and the Wall don't use a plot.
@@ -55,20 +55,20 @@ All use a plot. L2 needs TH2 and L3 needs TH3. Costs are W/S/I; Phase E2 removed
 The speeds are 1x, 2x and 4x (4x replaces 3x), on the 1, 2 and 3 keys.
 
 ## 6. Units
-Silver is the main currency for buying soldiers (10 silver = 1 gold). Cheap units cost 60s (6g) plus a little iron or wood; trained, skilled and siege units scale up with silver still the majority of the price and only a modest resource add-on. Upkeep is per minute: grain for every unit, plus silver wages for trained / skilled / siege units; wages stay exactly 1.5s/min (displayed as 2s) instead of being rounded in data. Combat stats stay as in GDD section 4. This table and its costs, upkeep, wages and train times live in `data/economy.json` under `"units"`; combat stats stay in `data/units.json`.
+Currency costs are stated in the coin that fits the phase of the game (10 silver = 1 gold): **cheap early units cost silver** (`{"silver": 60}`), while **trained, skilled and siege units cost whole gold** (`{"gold": 20}` etc.). Purchasing power is unchanged from the old single-silver table (60s = 6g = 60 silver value). Upkeep is per minute: grain for every unit, plus silver wages for trained / skilled / siege units; wages stay exactly 1.5s/min (displayed as 2s) instead of being rounded in data. Combat stats stay as in GDD section 4. This table and its costs, upkeep, wages and train times live in `data/economy.json` under `"units"`; combat stats stay in `data/units.json`.
 
 | Unit | Cost | Upkeep (per min) | Train |
 |---|---|---|---|
-| Footman | 60s (6g) + 2 iron | 0.2 grain | 4s |
-| Spearman | 60s (6g) + 2 iron | 0.2 grain | 4s |
-| Bowman | 60s (6g) + 2 wood | 0.2 grain | 5s |
-| Trained Footman | 200s (20g) + 8 iron + 2 wood | 0.5 grain + 1s | 8s |
-| Trained Spearman | 200s (20g) + 9 iron + 2 wood | 0.5 grain + 1s | 8s |
-| Crossbowman | 240s (24g) + 10 iron + 5 wood | 0.5 grain + 1.5s | 9s |
-| Skilled Bowman | 220s (22g) + 8 wood + 4 iron | 0.5 grain + 1.5s | 9s |
-| Skilled Arbalest | 450s (45g) + 14 iron + 10 wood | 0.8 grain + 3s | 13s |
-| Catapult | 500s (50g) + 15 wood + 15 stone + 10 iron | 1 grain + 3s | 20s |
-| Siege Engine | 1000s (100g) + 30 wood + 25 stone + 30 iron | 1.5 grain + 6s | 30s |
+| Footman | 60s + 2 iron | 0.2 grain | 4s |
+| Spearman | 60s + 2 iron | 0.2 grain | 4s |
+| Bowman | 60s + 2 wood | 0.2 grain | 5s |
+| Trained Footman | 20g + 8 iron + 2 wood | 0.5 grain + 1s | 8s |
+| Trained Spearman | 20g + 9 iron + 2 wood | 0.5 grain + 1s | 8s |
+| Crossbowman | 24g + 10 iron + 5 wood | 0.5 grain + 1.5s | 9s |
+| Skilled Bowman | 22g + 8 wood + 4 iron | 0.5 grain + 1.5s | 9s |
+| Skilled Arbalest | 45g + 14 iron + 10 wood | 0.8 grain + 3s | 13s |
+| Catapult | 50g + 15 wood + 15 stone + 10 iron | 1 grain + 3s | 20s |
+| Siege Engine | 100g + 30 wood + 25 stone + 30 iron | 1.5 grain + 6s | 30s |
 
 Every training building has parallel slots by level: Barracks and Archery Range 5 / 10 / 15, Siege Workshop 5 / 10 (data in each building's `effects.train_slots`). Each unit runs its own timer; queued units beyond the slot cap wait and start as soon as a slot frees. Finished units join the army chosen in the Train panel (or Garrison) as described in `docs/REDESIGN_ARMIES_UI.md`.
 
@@ -81,6 +81,7 @@ Silver buys soldiers; buildings and repairs are paid in resources. The sinks tha
 - Buying trained, skilled and siege units (silver/gold is the majority of their purchase price).
 - Silver wages for trained, skilled and siege units.
 - Buying resources at the Lumbria Exchange (the market buy price in silver).
+- Selling surplus resources to the town-centre **Bank** (the Exchange sell side), which pays the market sell price in silver/gold (section 13).
 - There is **no buyer/taker fee** any more: taking a trade-board lot earns the taker a Market-level bonus too (section 12 J).
 
 Income arrives from:
@@ -116,7 +117,7 @@ There is now FOG OF WAR. Every town and road location is always known. You can a
 Allies share their intel level with you. Each AI acts on its own intel level, which follows its Watchtower level.
 
 ## 9. Pacing target (1x, Normal)
-- 0:00: start with 50 of each resource, 300 silver (30g), 4 footmen and TH1 (0/5 plots). Build a Woodcutter and a Quarry outside, leaving 15 wood and 35 stone.
+- 0:00: start with 50 of each resource, **20 gold + 100 silver (300s value)**, 4 footmen and TH1 (0/5 plots). Build a Woodcutter and a Quarry outside, leaving 15 wood and 35 stone.
 - 0:20: wood and stone start flowing at 12.5 per minute each (outside plots).
 - About 1:30: build a Farm, so grain starts flowing.
 - About 3:00: build an Iron Mine, so all four resources are flowing.
@@ -139,7 +140,9 @@ Allies share their intel level with you. Each AI acts on its own intel level, wh
   - Acceptance: each level reveals exactly what the table in section 8 says (covered by tests), and the first report arrives at 10:00 game time at every speed.
 
 ## 11. Market currency (gold and silver)
-The treasury is **integer silver** in the existing `stock["gold"]` key. **10 silver = 1 gold.** Every old gold amount was multiplied by 10 so purchasing power is unchanged, then displayed as gold+silver by `Currency.format`:
+The treasury is **two balances**: `stock["gold"]` holds whole gold coins and `stock["silver"]` holds 0..100 silver coins. **10 silver = 1 gold.** Silver above 100 auto-converts in 10s -> 1g steps (`while silver > 100: silver -= 10; gold += 1`), so silver always ends in 0..100; gold is unbounded. Exactly 100 silver is allowed and does not convert. Every add/charge goes through `Treasury.add` / `Treasury.pay` so the rule is never bypassed. `Game.gold_of(town_id)` / `Game.silver_of(town_id)`, `Town.gold()` / `Town.silver()` and `Town.total_silver_value()` expose the balances. A new game starts at **20g + 100s** (300 silver value); old single-silver saves migrate with `Treasury.migrate_stock` (305 -> 30g 5s).
+
+Display uses `Currency.format` (`0s`, `5s`, `1g`, `2g 5s`, `30g`):
 
 | Silver | Display |
 |---|---|
@@ -150,7 +153,7 @@ The treasury is **integer silver** in the existing `stock["gold"]` key. **10 sil
 | 300 | `30g` |
 | -25 | `-2g 5s` |
 
-Income and wages are float rates per minute, but the treasury only holds whole silver. `Economy.tick` accrues a fractional remainder on the town (`Town.gold_remainder`) and credits/charges whole silver as it crosses 1s. Instant costs round up (buy price, trade fee) and instant income rounds down (Exchange sell proceeds); trade bonuses round half-up. The top bar shows the treasury and net rate, e.g. `30g +1g` or `2g 5s +10s`.
+Income and wages are float rates per minute, but the treasury only holds whole coins. `Economy.tick` accrues a fractional remainder on the town (`Town.gold_remainder`) and credits/charges whole silver of value as it crosses 1s; each credit is an `Treasury.add`, so the cap/conversion applies. Costs are expressed as `{"silver": 60}` or `{"gold": 20}` (or both), converted with `Treasury.cost_silver` (gold x 10 + silver). Payment spends silver first, then breaks gold coins (1g -> 10s) and keeps the change; a short treasury blocks the action with `Needs Xg Ys`. Instant costs round up (buy price, fee) and instant income rounds down (Exchange sell proceeds); trade bonuses round half-up. The top bar shows both balances and the net rate, e.g. `Gold 20  Silver 100` with `+1g`.
 
 ### Market prices
 One shared `Market` object (`Game.market`) holds a price in silver per produced resource. Base prices live in `data/economy.json` -> `market.base_prices`:
@@ -227,11 +230,11 @@ This section supersedes the raid and trade numbers above where they differ. All 
 - Resource and gold loot are multiplied by `reward / 100` when each tile is looted. A multi-town raid drops the reward once per town visited, not once per tile.
 - `Game.raid_reward_pct(owner)` and `Game.raid_preview(from_town, target_town, units, tiles)` are public. The preview returns `{reward_pct, expected_loot (resources + gold), send_cost_silver}`. The enemy town info text shows the reward %, and the raid picker shows expected loot vs the silver cost.
 
-### E. Send cost (silver, non-refundable)
+### E. Send cost (silver then gold, non-refundable)
 `data/economy.json` -> `army_send_cost`:
 - RAID: **20s base + 2s per unit**.
-- CAPTURE (attack / conquer): **150s base + 5s per unit**.
-- Paid from the sending town's treasury at launch, never refunded (recall, defeat or disband included). If short, send/order is blocked with `Needs Xg Ys` (`Currency.format`).
+- CAPTURE (attack / conquer): **15g base + 5s per unit** (the same 150s + 5s; data states `{"gold": 15}` / `{"silver": 5}`).
+- Paid through `Treasury` from the sending town at launch (silver first, then gold), never refunded (recall, defeat or disband included). If short, send/order is blocked with `Needs Xg Ys` (`Currency.format`).
 - Reinforcements walking to an army already on a raid pay nothing. DEFEND, HALT, RETURN and INTERCEPT orders are free.
 
 ### F. Multi-target raids
@@ -249,13 +252,13 @@ This section supersedes the raid and trade numbers above where they differ. All 
 ### H. Placement
 - **Outside: raw production only** (Woodcutter, Quarry, Iron Mine, Farm). Block reason: `Raw production only outside the walls`.
 - **Inside: everything except those four** (economic buildings, Market, Barracks, Archery Range, Siege Workshop, Blacksmith, Embassy, Watchtower, Storehouse). Block reason: `Production goes outside the walls`.
-- Enforced by `Town.build_block_reason` / `Game.request_build`, the AI build planner, `Town.set_level` placement and the Build tab (the grid only lists the buildings allowed on the clicked plot).
+- Every building in `data/economy.json` declares `"zone": "outside"` (the four raw producers) or `"zone": "inside"` (everything else). Enforced by `Town.zone_of`, `Town.can_place` / `plot_allows_building`, `Town.build_block_reason`, `Game.request_build`, the AI build planner, `Town.set_level` placement and the Build tab (`Town.allowed_buildings_for_plot` is the one list the UI uses).
 
 ### I. AI
 - The AI pays the same send costs, obeys the same burn/repair/gold/reward rules and can send single-town multi-tile raid lists.
 - When choosing raid targets it values expected loot at market prices plus stolen silver, multiplies by the target's reward %, subtracts the send cost, and skips targets whose score is <= 0. It prefers high-reward, high-value targets.
 - When an AI town has suffered **>= 2** raids in the last 300s it prioritises training bowmen and keeps them in the garrison (they are excluded from the strike force while the pressure lasts).
-- Each personality builds a Market around 3:00 and posts/takes offers when it has a surplus.
+- Each personality builds a Market around 3:00, sells surplus to the Bank (same prices and caps as the player) and posts/takes offers when it has a surplus.
 
 ### J. Market v2
 - **L1:** 15 wood + 10 stone, 10s, Town Hall 1. L2 80/50/10 (45s, TH2) and L3 160/120/15 (90s, TH3).
@@ -267,6 +270,33 @@ This section supersedes the raid and trade numbers above where they differ. All 
 - **Lumbria Merchants' Guild:** owner `guild`, not a town, cannot be raided, needs no Market, infinite stock and earns no bonus. At game start and every 20s it tops up to **4** live offers, each a 5-10 unit resource-for-resource or resource-for-silver lot near market price, lifetime 90s. Taking a guild lot needs Market L1 and earns the taker's bonus.
 - **Data:** `market.trader` (limits), `market.trade_rewards` (bonuses/caps/window), `market.exchange_spread_by_level`, `market.trend_window_s`, `market.bulk_sell`, `market.guild`; AI board chance/cap in `data/ai.json` -> `trade.board`.
 - **Tune:** an active Market L1 trader earns roughly **20-40s/min** from bonuses (inside the 40s rolling cap), and the section 9 pacing windows (TH2 12-15 min, TH3 28-32 min) still hold.
+
+## 13. Bank & coins
+
+The Bank is the owner's 21:40 addition. It is **unlocked by Market L1**, lives in the **town centre** (a selectable action/button on the town overview, no new plot and no new building id), and **is the Exchange sell side**: it stands ready to BUY wood, stone, iron and grain at the market **sell price** (mid x (1 - spread / 2), floored to whole silver). It therefore shares the Market-level spread (`5% / 3% / 1%`) and the per-town rolling Exchange volume cap (`40 / 100 / 250` units per 60s) with the Exchange. Selling to the Bank uses `Exchange.sell`, so the price drift, volume events and town signals are identical.
+
+| Resource | Base mid | Bank L1 price | Bank L2 price | Bank L3 price |
+|---|---|---|---|---|
+| Wood | 10s | 9s | 9s | 9s |
+| Stone | 10s | 9s | 9s | 9s |
+| Iron | 20s | 19s | 19s | 19s |
+| Grain | 10s | 9s | 9s | 9s |
+
+(Prices are per unit at the current mid, clamped by the section 11 band; the floor makes the 3% / 1% spreads collapse to the same whole silver at these bases. Prices rise and fall with the shared market.)
+
+Bank rules:
+- No Market -> block reason `Build a Market`; the Bank panel and button are disabled.
+- The Bank lists one row per resource with its standing price and **Sell 1 / 5 / 10 / Max** buttons. Max is `min(stock, Exchange volume left)`.
+- Proceeds are credited through `Treasury.add`, so they stack into the 0..100 silver balance and auto-convert to gold above 100.
+- The AI uses `Game.ai_bank_sell` on the same rules and caps: above a 40-unit resource reserve it sells the surplus to the Bank before posting on the trade board.
+- The trade board's `gold` side remains **silver value** (a 1-gold ask on the board is 1s), so board prices and old tests keep their meaning; the Bank is the way to turn resources into actual gold coins.
+
+Coin rules (section 11):
+- `stock["gold"]` = whole gold coins, `stock["silver"]` = 0..100 silver.
+- On add: `while silver > 100: silver -= 10; gold += 1` (large deposits convert in one step with the same result). From 0g 95s, `+20s -> 2g 95s`; from 1g 95s, `+20s -> 3g 95s`; from empty, `+1000s -> 90g 100s`.
+- Exactly 100s stays 100s; the next silver converts 10s.
+- Pay: use silver first, then break as many 1g coins as needed; the change stays in silver. A 3g 45s treasury paying 60s becomes 1g 5s. A short treasury blocks with `Needs Xg Ys` and moves nothing.
+- New game/start: 20g + 100s = 300s value. Migration helper: `Treasury.migrate_stock`.
 
 ## Assumptions
 - Capture lowers buildings by at most 1 level, down to L1.

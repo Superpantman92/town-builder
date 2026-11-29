@@ -4,8 +4,10 @@ extends RefCounted
 ## sections 1-4). Scene-independent so it can be unit-tested and driven by
 ## the AI. Economy math lives in Economy; numbers in data/economy.json.
 ##
-## A town has 6 inside and 10 outside plots (inside first). Any building can
-## go on any plot; the Town Hall and the Wall do not use one.
+## A town has 6 inside and 10 outside plots (inside first). Data drives which
+## building may go where: every economy.json building has a "zone" ("outside"
+## raw production, "inside" everything else); the Town Hall and Wall skip
+## plots and the Bank is a Market-L1 town-centre service with no plot.
 
 var id: String = ""
 var display_name: String = ""
@@ -84,6 +86,9 @@ static func create_start(p_id: String, p_name: String, p_owner: String, p_color:
 	var start: Dictionary = Defs.start
 	for r: String in Defs.RESOURCE_IDS:
 		t.stock[r] = int(start["stock"].get(r, 0)) if r == "gold" else float(start["stock"].get(r, 0))
+	# Two coin balances: whole gold plus 0..100 silver (section 11).
+	t.stock["gold"] = maxi(0, int(start["stock"].get("gold", 0)))
+	t.stock["silver"] = clampi(int(start["stock"].get("silver", 0)), 0, Treasury.silver_cap())
 	t._init_plots()
 	for b: String in ["town_hall", "wall"]:
 		t.levels[b] = int(Defs.building(b).get("start_level", 0))
@@ -100,22 +105,47 @@ func _init_plots() -> void:
 		plots.append({"building": "", "level": 0, "burned": false, "inside": i < n_in})
 
 
-## The four raw-production buildings. These are the ONLY buildings allowed on
-## an outside plot; everything else is an inside-only building.
+## The four raw-production buildings (fallback if a definition has no zone).
 const RAW_PRODUCTION: Array[String] = ["woodcutter", "quarry", "iron_mine", "farm"]
 
 
+## The zone a building needs, from data/economy.json. The four raw producers
+## are "outside"; every other building is "inside". Missing data falls back to
+## the old raw-production list so partial test data still behaves.
+static func zone_of(building_id: String) -> String:
+	var zone: String = String(Defs.building(building_id).get("zone", ""))
+	if zone == "outside" or zone == "inside":
+		return zone
+	return "outside" if RAW_PRODUCTION.has(building_id) else "inside"
+
+
 static func is_raw_production(building_id: String) -> bool:
-	return RAW_PRODUCTION.has(building_id)
+	return zone_of(building_id) == "outside"
 
 
-## True when `building_id` may go on plot `index` (raw outside, the rest inside).
+## True when `building_id` may go on plot `index`: outside plots accept only
+## zone "outside", inside plots only zone "inside".
 func plot_allows_building(index: int, building_id: String) -> bool:
 	if not _plot_ok(index):
 		return false
-	if bool(plots[index]["inside"]):
-		return not is_raw_production(building_id)
-	return is_raw_production(building_id)
+	if not uses_plot(building_id) or Defs.building(building_id).is_empty():
+		return false
+	var inside: bool = bool(plots[index]["inside"])
+	return (zone_of(building_id) == "inside") == inside
+
+
+## Named helper used by placement paths and tests: building on a plot side.
+func can_place(building_id: String, index: int) -> bool:
+	return plot_allows_building(index, building_id)
+
+
+## Every building the Build UI may list for plot `index` (data order).
+func allowed_buildings_for_plot(index: int) -> Array[String]:
+	var out: Array[String] = []
+	for b: String in Defs.plot_building_ids():
+		if plot_allows_building(index, b):
+			out.append(b)
+	return out
 
 
 static func uses_plot(building_id: String) -> bool:
@@ -166,7 +196,7 @@ func set_level(building_id: String, lv: int) -> void:
 		for i: int in at:
 			clear_plot(i)
 		return
-	var i: int = at[0] if not at.is_empty() else free_plot(not is_raw_production(building_id))
+	var i: int = at[0] if not at.is_empty() else free_plot(zone_of(building_id) == "inside")
 	if i < 0:
 		return
 	plots[i]["building"] = building_id
@@ -245,6 +275,7 @@ static func create_fort(p_id: String, p_name: String, garrison: Dictionary, wall
 	t.is_fort = true
 	for r: String in Defs.RESOURCE_IDS:
 		t.stock[r] = 0 if r == "gold" else 0.0
+	t.stock["silver"] = 0
 	t._init_plots()
 	t.levels["town_hall"] = 0
 	t.levels["wall"] = wall_level
@@ -329,9 +360,11 @@ func queue_slots() -> int:
 
 func can_afford(cost: Dictionary) -> bool:
 	for r: String in cost:
+		if is_currency(r):
+			continue
 		if float(stock.get(r, 0.0)) < float(cost[r]):
 			return false
-	return true
+	return Treasury.can_afford_cost(self, cost)
 
 
 ## Adds a refund / credit without ever destroying the overflow: what does not
@@ -341,7 +374,10 @@ func credit(resource: String, amount: float) -> void:
 	if amount <= 0.0:
 		return
 	if resource == "gold":
-		stock["gold"] = int(stock.get("gold", 0)) + int(amount)
+		Treasury.add(self, Currency.round_half_up(float(amount) * float(Treasury.silver_per_gold())))
+		return
+	if resource == "silver":
+		Treasury.add(self, Currency.round_half_up(float(amount)))
 		return
 	var cap: float = Economy.cap(self, resource)
 	var room: float = INF if is_inf(cap) else maxf(0.0, cap - float(stock.get(resource, 0.0)))
@@ -424,17 +460,39 @@ func credit_trade_bonus(raw: int, now: float) -> Dictionary:
 	var left: int = trade_bonus_left(now)
 	var paid: int = mini(amount, left)
 	if paid > 0:
-		stock["gold"] = int(stock.get("gold", 0)) + paid
+		Treasury.add(self, paid)
 		trade_bonus_events.append({"at": now, "silver": paid})
 	return {"silver": paid, "capped": paid < amount}
 
 
+## Deducts resources and currency. Currency goes through Treasury, so silver
+## is spent first and gold coins break only when needed.
 func _pay(cost: Dictionary) -> void:
 	for r: String in cost:
-		if r == "gold":
-			stock[r] = int(stock.get(r, 0)) - Currency.round_half_up(float(cost[r]))
-		else:
-			stock[r] = float(stock.get(r, 0.0)) - float(cost[r])
+		if is_currency(r):
+			continue
+		stock[r] = float(stock.get(r, 0.0)) - float(cost[r])
+	Treasury.pay_cost(self, cost)
+
+
+## True for the two coin keys (not resources).
+static func is_currency(key: String) -> bool:
+	return key == "gold" or key == "silver"
+
+
+## Whole gold coins.
+func gold() -> int:
+	return Treasury.gold(self)
+
+
+## Silver coins (0..100).
+func silver() -> int:
+	return Treasury.silver(self)
+
+
+## Whole treasury in silver value (10 silver = 1 gold).
+func total_silver_value() -> int:
+	return Treasury.total_silver(self)
 
 
 ## Town Hall level a building needs to reach level `lv`: the level itself
@@ -659,7 +717,7 @@ func repair_cost(index: int) -> Dictionary:
 		return out
 	var full: Dictionary = level_cost(plots[index]["building"], maxi(int(plots[index]["level"]), 1))
 	for r: String in full:
-		if r == "gold":
+		if is_currency(r):
 			continue
 		var v: float = roundf(float(full[r]) * float(Defs.econ("repair_cost_share")))
 		if v > 0.0:

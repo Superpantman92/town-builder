@@ -58,7 +58,8 @@ static func _value(amounts: Dictionary) -> float:
 	for resource: String in Defs.RESOURCE_IDS:
 		var amount: float = float(amounts.get(resource, 0.0))
 		if resource == "gold":
-			total += amount / per_gold
+			# Whole gold coins plus the 0..100 silver balance, in gold-equivalent.
+			total += amount + float(amounts.get("silver", 0.0)) / per_gold
 		else:
 			total += amount * float(Defs.resources[resource]["exchange_base"])
 	return total

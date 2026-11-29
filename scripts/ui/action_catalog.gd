@@ -30,6 +30,7 @@ const ACTIONS := {
 	"train": ["Train", "Tr", KEY_E, "Open the training screen"],
 	"research": ["Research", "Re", KEY_Y, "Blacksmith tiers and Watchtower intel (Spy Network, Royal Cartographers)"],
 	"trade": ["Trade", "Tr", KEY_T, "Trade board, Market swaps, offers and the Exchange"],
+	"bank": ["Bank", "Ba", KEY_9, "Sell wood, stone, iron or grain to the town-centre Bank (needs Market L1)"],
 	"place_trade": ["Place Trade", "Pl", KEY_K, "Post an offer on the trade board (needs a Market)"],
 	"diplomacy": ["Diplomacy", "Di", KEY_D, "Relations, gifts and alliances"],
 	"new_army": ["New Army", "Ne", KEY_N, "Form an army from the garrison"],
@@ -54,7 +55,7 @@ const ACTIONS := {
 ## Button set per selection kind, in grid order (5 x 3 = 15 max).
 const SETS := {
 	"none": ["build", "train", "research", "trade", "place_trade", "diplomacy", "new_army"],
-	"own_town": ["train", "build", "research", "trade", "place_trade", "diplomacy", "new_army", "defend_walls", "upgrade", "info"],
+	"own_town": ["train", "build", "research", "trade", "bank", "place_trade", "diplomacy", "new_army", "defend_walls", "upgrade", "info"],
 	"plot": ["build", "info"],
 	"enemy_town": ["raid", "capture", "alliance", "trade", "gift", "intel"],
 	"fort": ["capture", "intel"],
@@ -67,7 +68,7 @@ const SETS := {
 ## Extra buttons a building adds after Upgrade / Info.
 const BUILDING_SPECIALS := {
 	"barracks": ["train"], "archery_range": ["train"], "siege_workshop": ["train"],
-	"market": ["trade", "place_trade"], "embassy": ["diplomacy"], "watchtower": ["intel", "research"], "blacksmith": ["research"],
+	"market": ["trade", "bank", "place_trade"], "embassy": ["diplomacy"], "watchtower": ["intel", "research"], "blacksmith": ["research"],
 }
 
 const ORDERS := {
@@ -193,13 +194,13 @@ static func upgrade_target(sel: Dictionary) -> String:
 ## "Short 40 iron" (the biggest gaps first, at most two), or "".
 static func short_text(t: Town, cost: Dictionary) -> String:
 	var parts: PackedStringArray = []
-	for r: String in Defs.RESOURCE_IDS:
+	for r: String in ["wood", "stone", "iron", "grain"]:
 		var gap: float = float(cost.get(r, 0.0)) - float(t.stock.get(r, 0.0))
 		if gap > 0.0:
-			if r == "gold":
-				parts.append(Currency.format(ceili(gap)))
-			else:
-				parts.append("%d %s" % [ceili(gap), r])
+			parts.append("%d %s" % [ceili(gap), r])
+	var coin_gap: int = Treasury.cost_silver(cost) - Treasury.total_silver(t)
+	if coin_gap > 0:
+		parts.append(Currency.format(coin_gap))
 	if parts.is_empty():
 		return ""
 	return "Short " + ", ".join(parts.slice(0, 2))
@@ -288,6 +289,11 @@ static func disabled_reason(sel: Dictionary, id: String) -> String:
 		"trade":
 			if me == null:
 				return "No town"
+		"bank":
+			if me == null:
+				return "No town"
+			if me.level("market") < 1:
+				return "Build a Market"
 		"place_trade":
 			if me == null:
 				return "No town"
@@ -454,12 +460,16 @@ static func tooltip_bbcode(sel: Dictionary, id: String) -> String:
 	var t: Town = Game.player_town()
 	if not c.is_empty():
 		var parts: PackedStringArray = []
-		for r: String in Defs.RESOURCE_IDS:
+		for r: String in ["wood", "stone", "iron", "grain"]:
 			var n: float = float((c["cost"] as Dictionary).get(r, 0.0))
 			if n <= 0.0:
 				continue
 			var ok: bool = t != null and float(t.stock.get(r, 0.0)) >= n
 			parts.append("[color=%s]%s %d[/color]" % ["#7bd88f" if ok else "#ff6b5e", UiTheme.icon_bb(r), int(n)])
+		var coin: int = Treasury.cost_silver(c["cost"] as Dictionary)
+		if coin > 0:
+			var coin_ok: bool = t != null and Treasury.can_pay(t, coin)
+			parts.append("[color=%s]%s[/color]" % ["#7bd88f" if coin_ok else "#ff6b5e", Currency.format(coin)])
 		lines.append("  ".join(parts))
 		if float(c["time"]) > 0.0:
 			lines.append(UiTheme.icon_bb("time") + " " + Game.format_clock(float(c["time"])))
@@ -468,9 +478,12 @@ static func tooltip_bbcode(sel: Dictionary, id: String) -> String:
 
 static func cost_text(cost: Dictionary) -> String:
 	var parts: PackedStringArray = []
-	for r: String in Defs.RESOURCE_IDS:
+	for r: String in ["wood", "stone", "iron", "grain"]:
 		if float(cost.get(r, 0.0)) > 0.0:
 			parts.append("%d %s" % [int(cost[r]), r])
+	var coin: String = Treasury.format_cost(cost)
+	if coin != "free":
+		parts.append(coin)
 	return ", ".join(parts)
 
 
@@ -492,7 +505,7 @@ static func run(sel: Dictionary, id: String) -> String:
 		"demolish":
 			Game.request_demolish(sel["site"], Town.plot_index(sel["target"]))
 			return "deselect"
-		"build", "train", "research", "diplomacy", "info":
+		"build", "train", "research", "diplomacy", "bank", "info":
 			return "modal:" + id
 		"trade":
 			return "modal:trade"

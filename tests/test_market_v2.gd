@@ -9,7 +9,8 @@ func before_each() -> void:
 	Game.player_town().set_level("market", 1)
 	for r: String in ["wood", "stone", "iron", "grain"]:
 		Game.player_town().stock[r] = 200.0
-	Game.player_town().stock["gold"] = 1000
+	Game.player_town().stock["gold"] = 100
+	Game.player_town().stock["silver"] = 0
 
 
 func after_each() -> void:
@@ -57,13 +58,13 @@ func test_both_parties_earn_on_a_real_lot_and_the_cap_applies() -> void:
 		assert_true(Game.take_trade_lot(int(offer["id"]), "baron"))
 	assert_eq(player.trade_bonus_used(Game.clock), 20, "10 lots x 20% of 10s")
 	assert_eq(baron.trade_bonus_used(Game.clock), 10, "10 lots x 10% of 10s")
-	var player_gold: int = int(player.stock["gold"])
+	var player_gold: int = Treasury.total_silver(player)
 	# The player now takes the baron's matching offer: another 10s taker bonus.
 	var theirs: Dictionary = Game.place_trade_offer("baron", "wood", "stone", Vector2i(1, 1), 10.0)
 	assert_false(theirs.is_empty())
 	for i: int in 10:
 		assert_true(Game.take_trade_lot(int(theirs["id"]), "player"))
-	assert_eq(int(player.stock["gold"]), player_gold + 10, "taker bonus on top of the goods swap")
+	assert_eq(Treasury.total_silver(player), player_gold + 10, "taker bonus on top of the goods swap")
 	assert_eq(player.trade_bonus_used(Game.clock), 30)
 	# A third sale values 20s, but only 10s of cap is left.
 	var big: Dictionary = Game.place_trade_offer("player", "wood", "stone", Vector2i(1, 1), 10.0)
@@ -84,14 +85,14 @@ func test_an_active_l1_trader_earns_20_to_40_silver_per_minute() -> void:
 	baron.set_level("market", 1)
 	baron.stock["stone"] = 200.0
 	var player: Town = Game.player_town()
-	var gold: int = int(player.stock["gold"])
+	var gold: int = Treasury.total_silver(player)
 	var mine: Dictionary = Game.place_trade_offer("player", "wood", "stone", Vector2i(1, 1), 10.0)
 	for i: int in 10:
 		Game.take_trade_lot(int(mine["id"]), "baron")
 	var theirs: Dictionary = Game.place_trade_offer("baron", "wood", "stone", Vector2i(1, 1), 10.0)
 	for i: int in 10:
 		Game.take_trade_lot(int(theirs["id"]), "player")
-	var earned: int = int(player.stock["gold"]) - gold
+	var earned: int = Treasury.total_silver(player) - gold
 	assert_between(earned, 20, 40, "an active L1 trader earns a real early silver income")
 	assert_eq(player.trade_bonus_used(Game.clock), earned, "the silver is the trade bonus, not goods arbitrage")
 	assert_lte(earned, player.trade_bonus_cap())
@@ -104,11 +105,11 @@ func test_guild_offers_are_seeded_refreshed_and_have_infinite_stock() -> void:
 	assert_true(bool(first["infinite"]))
 	# Taking still needs a Market and earns only the taker's bonus.
 	var player: Town = Game.player_town()
-	var gold: int = int(player.stock["gold"])
+	var gold: int = Treasury.total_silver(player)
 	assert_true(Game.take_trade_lot(int(first["id"])))
 	assert_true(Game.trade_offer(int(first["id"])).is_empty() == false, "infinite stock: the offer stays")
 	assert_eq(Game.trade_offers_of("guild").size(), 4)
-	assert_true(int(player.stock["gold"]) >= gold - int(first["want_per_lot"] if String(first["want"]) == "gold" else 0),
+	assert_true(Treasury.total_silver(player) >= gold - int(first["want_per_lot"] if String(first["want"]) == "gold" else 0),
 		"the guild takes no seller bonus")
 	assert_gt(player.trade_bonus_used(Game.clock), 0, "taking a guild lot earns the taker bonus")
 	# Remove one and the 20s top-up brings the guild back to four.
@@ -136,10 +137,11 @@ func test_l3_bulk_sell_is_mid_price_once_per_60s() -> void:
 	player.set_level("market", 3)
 	player.stock["wood"] = 100.0
 	player.stock["gold"] = 0
+	player.stock["silver"] = 0
 	var mid: float = Game.market.price("wood")
 	assert_true(Game.bulk_sell("player", "wood", 50.0))
 	assert_almost_eq(float(player.stock["wood"]), 50.0, 0.001)
-	assert_eq(int(player.stock["gold"]), Currency.round_half_up(mid * 50.0), "mid price, no spread")
+	assert_eq(Treasury.total_silver(player), Currency.round_half_up(mid * 50.0), "mid price, no spread")
 	assert_string_contains(Game.bulk_sell_block_reason("player", "wood", 50.0), "ready in")
 	Game.clock += 60.1
 	assert_true(Game.bulk_sell("player", "wood", 50.0), "cooldown rolls after 60s")
