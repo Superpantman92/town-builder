@@ -49,16 +49,27 @@ func test_clicks_select_and_fill_the_panel() -> void:
 	Game.ai_enabled = false
 	var ui: Control = main.ui
 	var site: Node3D = main.world.sites["player"]
-	# Barracks slot (index 0 in the ring) -> building.
 	var TownVisual: GDScript = preload("res://scripts/world/town_visual.gd")
-	var local: Vector3 = TownVisual.ring_pos(TownVisual.ring_angle(0, TownVisual.SLOT_ORDER.size(), 1.0), TownVisual.BUILDING_RING)
+	var pt: Town = Game.player_town()
+	# Empty inside plot 0 -> plot selection with Build.
+	var local: Vector3 = TownVisual.plot_pos(pt, 0)
 	var sel: Dictionary = main.selection_at(site.to_global(local))
+	assert_eq(sel["kind"], "plot")
+	assert_eq(sel["target"], "plot:0")
+	ui.select(sel)
+	assert_true(ui.buttons.has("build"))
+	# A Barracks on that plot -> building with Upgrade and Train.
+	pt.set_level("barracks", 1)
+	sel = main.selection_at(site.to_global(local))
 	assert_eq(sel["kind"], "building")
-	assert_eq(sel["target"], "barracks")
 	ui.select(sel)
 	assert_true(ui.buttons.has("upgrade"))
 	assert_true(ui.buttons.has("train"))
+	assert_true(ui.buttons.has("demolish"))
 	assert_string_contains(ui._portrait_title.text, "Barracks")
+	# Outside plot -> plot on the field ring.
+	var out: int = pt.outside_plots()[3]
+	assert_eq(main.selection_at(site.to_global(TownVisual.plot_pos(pt, out)))["target"], Town.plot_target(out))
 	# Centre -> own town.
 	assert_eq(main.selection_at(Game.roads.position_of("player") + Vector3(0, 0, 0.5))["kind"], "own_town")
 	# Rival town.
@@ -78,22 +89,30 @@ func test_upgrade_button_queues_build_in_one_click() -> void:
 	await wait_process_frames(1)
 	Game.paused = true
 	var ui: Control = main.ui
-	ui.select(ActionCatalog.sel_building("player", "field:0"))
+	var pt: Town = Game.player_town()
+	for r: String in Defs.RESOURCE_IDS:
+		pt.stock[r] = 5000.0
+	pt.set_level("town_hall", 2)
+	pt.set_level("woodcutter", 1)
+	pt.set_level("quarry", 1)
+	pt.set_level("farm", 1)
+	ui.select(ActionCatalog.sel_building("player", Town.plot_target(pt.plots_of("woodcutter")[0])))
 	var b: ActionButton = ui.buttons["upgrade"]
 	assert_false(b.disabled)
 	assert_string_contains(b.tooltip_text, "(U)")
 	b.pressed.emit()
 	assert_eq(Game.player_town().queue.size(), 1)
+	assert_true(Game.request_upgrade("player", Town.plot_target(pt.plots_of("farm")[0])))
 	ui.refresh()
-	ui.select(ActionCatalog.sel_building("player", "field:1"))
+	ui.select(ActionCatalog.sel_building("player", Town.plot_target(pt.plots_of("quarry")[0])))
 	assert_true((ui.buttons["upgrade"] as ActionButton).disabled)
 	assert_string_starts_with((ui.buttons["upgrade"] as ActionButton).tooltip_text, "Build queue full")
 	# Queue chip with a cancel x.
 	var chips: HBoxContainer = ui.queue_chips
 	chips.refresh()
-	assert_eq(chips.get_child_count(), 1)
+	assert_eq(chips.get_child_count(), 2)
 	(chips.get_child(0).get_node("Row/Cancel") as Button).pressed.emit()
-	assert_eq(Game.player_town().queue.size(), 0, "x cancels the build")
+	assert_eq(Game.player_town().queue.size(), 1, "x cancels the build")
 	Game.paused = false
 
 
@@ -102,6 +121,7 @@ func test_train_modal_trains_and_cancels() -> void:
 	await wait_process_frames(1)
 	Game.paused = true
 	var ui: Control = main.ui
+	Game.player_town().set_level("barracks", 1)
 	ui.select(ActionCatalog.sel_site("player"))
 	(ui.buttons["train"] as ActionButton).pressed.emit()
 	assert_true(ui.modal.visible)

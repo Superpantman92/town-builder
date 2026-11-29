@@ -12,18 +12,25 @@ func _ids(sel: Dictionary) -> Array[String]:
 	return ActionCatalog.actions_for(sel)
 
 
+## Puts `b` (level 1) in the player town and returns its plot selection.
+func _sel_of(b: String) -> Dictionary:
+	var t: Town = Game.player_town()
+	if t.count_of(b) == 0:
+		t.set_level(b, 1)
+	return ActionCatalog.sel_building("player", Town.plot_target(t.plots_of(b)[0]))
+
+
 func test_selection_kinds() -> void:
 	assert_eq(ActionCatalog.sel_site("player")["kind"], "own_town")
 	assert_eq(ActionCatalog.sel_site("baron")["kind"], "enemy_town")
 	assert_eq(ActionCatalog.sel_site("fort_west")["kind"], "fort")
 	assert_eq(ActionCatalog.sel_site("exchange")["kind"], "exchange")
 	assert_eq(ActionCatalog.sel_site("")["kind"], "none")
-	assert_eq(ActionCatalog.sel_building("player", "barracks")["kind"], "building")
-	assert_eq(ActionCatalog.sel_building("player", "field:0")["kind"], "building")
+	assert_eq(_sel_of("barracks")["kind"], "building")
+	assert_eq(ActionCatalog.sel_building("player", "wall")["kind"], "building")
 	assert_eq(ActionCatalog.sel_building("player", "town_hall")["kind"], "own_town")
-	Game.player_town().set_level("embassy", 0)
-	assert_eq(ActionCatalog.sel_building("player", "embassy")["kind"], "plot")
-	assert_eq(ActionCatalog.sel_building("baron", "barracks")["kind"], "enemy_town", "rival buildings select the town")
+	assert_eq(ActionCatalog.sel_building("player", "plot:5")["kind"], "plot")
+	assert_eq(ActionCatalog.sel_building("baron", "plot:0")["kind"], "enemy_town", "rival buildings select the town")
 	Game.player_town().units = {"footman": 10}
 	var mine: Army = Game.create_army("player", {"footman": 5})
 	assert_eq(ActionCatalog.sel_army(mine.id)["kind"], "own_army")
@@ -38,14 +45,13 @@ func test_button_sets_per_selection() -> void:
 	assert_eq(_ids(ActionCatalog.sel_site("baron")),
 		["raid", "capture", "alliance", "trade", "gift", "intel"] as Array[String])
 	assert_eq(_ids(ActionCatalog.sel_site("fort_east")), ["capture", "intel"] as Array[String])
-	var b: Array[String] = _ids(ActionCatalog.sel_building("player", "barracks"))
-	assert_eq(b, ["upgrade", "info", "train"] as Array[String], "Barracks: Train buttons")
+	var b: Array[String] = _ids(_sel_of("barracks"))
+	assert_eq(b, ["upgrade", "info", "train", "demolish"] as Array[String], "Barracks: Train, Demolish")
 	for pair: Array in [["market", "trade"], ["embassy", "diplomacy"], ["watchtower", "intel"], ["blacksmith", "research"]]:
-		Game.player_town().levels[pair[0]] = 1
-		assert_true(_ids(ActionCatalog.sel_building("player", pair[0])).has(pair[1]), "%s: %s" % pair)
-	assert_true(_ids(ActionCatalog.sel_building("player", "market")).has("place_trade"), "Market: Place Trade")
-	Game.player_town().set_level("embassy", 0)
-	assert_eq(_ids(ActionCatalog.sel_building("player", "embassy")), ["build", "upgrade", "info"] as Array[String])
+		assert_true(_ids(_sel_of(pair[0])).has(pair[1]), "%s: %s" % pair)
+	assert_true(_ids(_sel_of("market")).has("place_trade"), "Market: Place Trade")
+	var free: int = Game.player_town().free_plot()
+	assert_eq(_ids(ActionCatalog.sel_building("player", Town.plot_target(free))), ["build", "info"] as Array[String])
 	Game.player_town().units = {"footman": 10}
 	var a: Army = Game.create_army("player", {"footman": 5})
 	var army_ids: Array[String] = _ids(ActionCatalog.sel_army(a.id))
@@ -67,16 +73,39 @@ func test_every_set_fits_the_grid_and_has_tooltips_with_hotkeys() -> void:
 
 
 func test_repair_shows_only_when_burned() -> void:
-	var sel: Dictionary = ActionCatalog.sel_building("player", "field:0")
+	var sel: Dictionary = _sel_of("farm")
 	assert_false(_ids(sel).has("repair"))
-	Game.player_town().fields[0]["burned"] = true
+	Game.player_town().plots[Town.plot_index(sel["target"])]["burned"] = true
 	assert_true(_ids(sel).has("repair"))
 	assert_string_contains(ActionCatalog.disabled_reason(sel, "upgrade"), "Burned")
+	assert_eq(ActionCatalog.disabled_reason(sel, "repair"), "")
+	assert_eq(ActionCatalog.run(sel, "repair"), "")
+	assert_eq(Game.player_town().queue.size(), 1, "repair is queued")
+
+
+func test_plot_build_reasons() -> void:
+	var t: Town = Game.player_town()
+	var sel: Dictionary = ActionCatalog.sel_building("player", Town.plot_target(t.outside_plots()[0]))
+	assert_eq(ActionCatalog.disabled_reason(sel, "build"), "")
+	assert_eq(ActionCatalog.run(sel, "build"), "modal:build")
+	for b: String in ["woodcutter", "quarry", "farm", "iron_mine", "barracks"]:
+		t.set_level(b, 1)
+	assert_eq(ActionCatalog.disabled_reason(sel, "build"), "Plots 5/5")
+
+
+func test_demolish_action() -> void:
+	var t: Town = Game.player_town()
+	var sel: Dictionary = _sel_of("woodcutter")
+	assert_eq(ActionCatalog.disabled_reason(sel, "demolish"), "")
+	assert_eq(ActionCatalog.run(sel, "demolish"), "deselect")
+	assert_eq(t.count_of("woodcutter"), 0)
+	assert_eq(float(t.stock["wood"]), 57.0, "refund 50% of 15 wood")
 
 
 func test_disabled_reasons() -> void:
 	var t: Town = Game.player_town()
-	var field: Dictionary = ActionCatalog.sel_building("player", "field:0")
+	t.set_level("town_hall", 2)
+	var field: Dictionary = _sel_of("farm")
 	assert_eq(ActionCatalog.disabled_reason(field, "upgrade"), "")
 	assert_eq(ActionCatalog.disabled_reason(ActionCatalog.sel_site("player"), "trade"), "", "Trade opens from Town Hall 1")
 	assert_eq(ActionCatalog.disabled_reason(ActionCatalog.sel_site("player"), "place_trade"), "", "Place Trade opens from Town Hall 1")
@@ -115,9 +144,11 @@ func test_army_reasons() -> void:
 
 func test_run_actions() -> void:
 	var t: Town = Game.player_town()
-	var field: Dictionary = ActionCatalog.sel_building("player", "field:0")
+	var field: Dictionary = ActionCatalog.sel_building("player", "wall")
 	assert_eq(ActionCatalog.run(field, "upgrade"), "")
 	assert_eq(t.queue.size(), 1, "Upgrade queues the build (1 click)")
+	assert_eq(ActionCatalog.run(ActionCatalog.sel_site("player"), "train"), "blocked", "no Barracks yet")
+	t.set_level("barracks", 1)
 	assert_eq(ActionCatalog.run(ActionCatalog.sel_site("player"), "train"), "modal:train")
 	assert_eq(ActionCatalog.run(ActionCatalog.sel_site("player"), "place_trade"), "panel:place_trade")
 	t.units = {"footman": 10}

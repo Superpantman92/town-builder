@@ -6,6 +6,9 @@ const Runner := preload("res://tests/sim_runner.gd")
 
 func before_each() -> void:
 	Game.new_game(7)
+	# These tests were written for a 6-footman garrison (E1 starts with 4).
+	for id: String in Game.town_order:
+		(Game.towns[id] as Town).units = {"footman": 6}
 	Game.paused = true
 
 
@@ -115,29 +118,68 @@ func test_raid_gold_capped_at_25_percent_with_huge_carry() -> void:
 	assert_eq(float(loot["wood"]), 100.0)
 
 
+func test_storehouse_level_1_is_not_a_hideout() -> void:
+	var t: Town = Town.create_start("x", "X", "baron", Color.RED)
+	t.stock = {"wood": 100.0, "stone": 0.0, "iron": 0.0, "grain": 0.0, "gold": 0.0}
+	t.set_level("storehouse", 1)
+	assert_eq(float(War.take_loot(t, 100000.0)["wood"]), 100.0)
+
+
 func test_hideout_protects_15_percent() -> void:
 	var t: Town = Town.create_start("x", "X", "baron", Color.RED)
 	t.stock = {"wood": 100.0, "stone": 0.0, "iron": 0.0, "grain": 0.0, "gold": 0.0}
-	t.set_level("hideout", 1)
+	t.set_level("storehouse", 2)
 	var loot: Dictionary = War.take_loot(t, 100000.0)
 	assert_eq(float(loot["wood"]), 85.0)
 	assert_eq(float(t.stock["wood"]), 15.0)
 
 
-func test_burn_toggle_burns_two_fields_and_repair_costs_half() -> void:
+func test_burn_hits_outside_buildings_only_and_repair_costs_half() -> void:
 	var t: Town = Town.create_start("x", "X", "baron", Color.RED)
-	t.fields[5]["level"] = 3
-	var burned: Array[int] = War.burn_fields(t, 2)
-	assert_eq(burned.size(), 2)
-	assert_eq(burned[0], 5)
-	assert_almost_eq(Economy.field_rate(3, true), 0.0, 0.001)
-	# Last upgrade of an Iron Mine L3 is L2 -> L3: 5 wood x 1.6^2 = 12.8; half = 6.5 -> 7.
-	assert_eq(float(t.repair_cost(5)["wood"]), roundf(roundf(5.0 * 2.56) * 0.5))
-	var wood: float = float(t.stock["wood"])
-	assert_true(t.repair_field(5))
-	assert_false(bool(t.fields[5]["burned"]))
-	assert_lt(float(t.stock["wood"]), wood)
-	assert_false(t.repair_field(5))
+	t.set_level("town_hall", 3)
+	t.set_level("barracks", 2)
+	t.set_level("farm", 1)
+	t.set_level("iron_mine", 3)
+	var mine: int = t.plots_of("iron_mine")[0]
+	assert_true(bool(t.plots[t.plots_of("barracks")[0]]["inside"]))
+	var burned: Array[int] = War.burn_fields(t, 5)
+	assert_eq(burned.size(), 2, "only the two outside buildings")
+	assert_eq(burned[0], mine, "highest level first")
+	assert_false(bool(t.plots[t.plots_of("barracks")[0]]["burned"]), "inside buildings are safe")
+	assert_eq(float(Economy.production(t)["iron"]), 0.0, "burned: produces nothing")
+	assert_eq(float(Economy.production(t)["grain"]), 0.0)
+	assert_eq(t.level("iron_mine"), 0, "a burned building does not count")
+	# Last upgrade of an Iron Mine L3: 150/120/40/30 -> half, gold included.
+	assert_eq(t.repair_cost(mine), {"wood": 75.0, "stone": 60.0, "iron": 20.0, "gold": 15.0})
+	assert_almost_eq(t.repair_time(mine), 45.0, 0.001, "half of 90 s")
+	for r: String in Defs.RESOURCE_IDS:
+		t.stock[r] = 500.0
+	assert_true(t.repair_plot(mine))
+	assert_eq(float(t.stock["gold"]), 485.0)
+	assert_false(t.repair_plot(mine), "already repairing")
+	assert_eq(t.upgrade_block_reason(Town.plot_target(mine)), "Repairing")
+	t.advance_queue(44.0)
+	assert_true(bool(t.plots[mine]["burned"]))
+	t.advance_queue(1.5)
+	assert_false(bool(t.plots[mine]["burned"]))
+	assert_almost_eq(float(Economy.production(t)["iron"]), 14.0 * 1.25, 0.001, "produces again")
+	assert_eq(int(t.plots[mine]["level"]), 3, "repair keeps the level")
+
+
+func test_capture_lowers_every_building_one_level_to_l1() -> void:
+	var t: Town = Town.create_start("x", "X", "baron", Color.RED)
+	t.set_level("town_hall", 3)
+	t.set_level("wall", 1)
+	t.set_level("barracks", 3)
+	t.set_level("farm", 1)
+	t.start_build(t.free_plot(), "market")
+	War.apply_capture(t, "player", Color.BLUE, {"footman": 10})
+	assert_eq(t.level("town_hall"), 2)
+	assert_eq(t.level("wall"), 1)
+	assert_eq(t.level("barracks"), 2)
+	assert_eq(t.level("farm"), 1, "never below L1")
+	assert_eq(t.count_of("market"), 0, "an unfinished building is lost")
+	assert_eq(t.queue.size(), 0)
 
 
 func test_raid_end_to_end_with_burn() -> void:
@@ -145,10 +187,13 @@ func test_raid_end_to_end_with_burn() -> void:
 	# (Phase B1), the garrison behind the walls is not fought.
 	var t: Town = Game.player_town()
 	t.units = {"trained_footman": 30}
+	var baron: Town = Game.town("baron")
+	for b: String in ["woodcutter", "farm", "quarry"]:
+		baron.set_level(b, 1)
+	baron.set_level("barracks", 1)
 	var a: Army = Game.send_army("player", "baron", {"trained_footman": 30}, Army.Mode.RAID, true)
 	assert_true(a.burn_fields)
 	assert_eq(a.order, Army.Order.RAID)
-	var baron: Town = Game.town("baron")
 	var garrison: int = baron.unit_count()
 	var guard: int = 0
 	while a.mode != Army.Mode.RETURN and guard < 4000:
@@ -158,9 +203,10 @@ func test_raid_end_to_end_with_burn() -> void:
 	assert_eq(baron.unit_count(), garrison, "outskirts raid leaves the garrison alone")
 	assert_false(a.loot.is_empty())
 	var burned: int = 0
-	for plot: Dictionary in baron.fields:
+	for plot: Dictionary in baron.plots:
 		if plot["burned"]:
 			burned += 1
+			assert_false(bool(plot["inside"]), "only outside buildings burn")
 	assert_between(burned, 1, int(Defs.mil("raid_max_fields")))
 	var loot_wood: float = float(a.loot.get("wood", 0.0))
 	var wood_before: float = float(t.stock["wood"])
@@ -213,6 +259,7 @@ func test_forts_have_garrison_and_give_production_bonus() -> void:
 	assert_eq(fort.level("wall"), 2)
 	assert_eq(fort.owner, "neutral")
 	var t: Town = Game.player_town()
+	t.set_level("woodcutter", 1)
 	var base: float = float(Economy.production(t)["wood"])
 	t.units = {"trained_footman": 50}
 	var a: Army = Game.send_army("player", "fort_west", {"trained_footman": 50}, Army.Mode.CAPTURE)

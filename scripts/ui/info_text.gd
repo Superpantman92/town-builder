@@ -31,7 +31,7 @@ static func portrait(sel: Dictionary) -> Dictionary:
 			if not t.queue.is_empty():
 				var q: Dictionary = t.queue[0]
 				out["bar"] = 1.0 - float(q["time_left"]) / maxf(float(q["time_total"]), 0.001)
-				out["bar_text"] = "%s → L%d" % [t.def_of(q["target"])["name"], int(q["to_level"])]
+				out["bar_text"] = "%s → L%d" % [t.queue_label(q), int(q["to_level"])]
 		"building", "plot":
 			var t: Town = Game.town(sel["site"])
 			var target: String = sel["target"]

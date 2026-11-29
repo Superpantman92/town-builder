@@ -112,6 +112,8 @@ func plots_of(building_id: String) -> Array[int]:
 ## of a building's plot, placing it on a free plot first (production on an
 ## outside plot, the rest inside when there is room). Level 0 clears it.
 func set_level(building_id: String, lv: int) -> void:
+	if not Defs.buildings.has(building_id):
+		return
 	if not uses_plot(building_id):
 		levels[building_id] = lv
 		return
@@ -434,6 +436,13 @@ func _apply_level(target: String, new_level: int) -> void:
 			plots[i]["level"] = maxi(int(plots[i]["level"]), new_level)
 	else:
 		levels[target] = maxi(int(levels.get(target, 0)), new_level)
+
+
+## Name for a queue entry: "Woodcutter" or "Repair Woodcutter".
+func queue_label(entry: Dictionary) -> String:
+	var b: String = String(entry.get("building", building_of(String(entry.get("target", "")))))
+	var n: String = String(Defs.building(b).get("name", "Build"))
+	return "Repair " + n if bool(entry.get("repair", false)) else n
 
 
 func _repairing(target: String) -> bool:

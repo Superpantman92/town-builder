@@ -1,4 +1,6 @@
 extends GutTest
+## Plots, Town Hall caps, build / upgrade / demolish costs and times
+## (docs/REDESIGN_ECONOMY_SLOTS.md sections 1-3).
 
 var town: Town
 
@@ -12,128 +14,196 @@ func _rich() -> void:
 		town.stock[r] = 100000.0
 
 
+func _finish_queue() -> void:
+	town.advance_queue(10000.0)
+
+
+## Index of the n-th outside plot.
+func _out(n: int) -> int:
+	return town.outside_plots()[n]
+
+
 func test_start_state() -> void:
 	assert_eq(town.level("town_hall"), 1)
 	assert_eq(town.level("wall"), 0)
-	assert_eq(town.level("barracks"), 1)
-	assert_eq(town.level("warehouse"), 1)
-	assert_eq(town.level("granary"), 1)
-	assert_eq(town.level("houses"), 2)
-	for w: String in Defs.ids_of_kind("workshop"):
-		assert_eq(town.level(w), 0, w)
-	assert_eq(town.fields.size(), 8)
-	for f: String in Defs.ids_of_kind("field"):
-		assert_eq(town.plots_of(f).size(), 2, f)
-	for p: Dictionary in town.fields:
-		assert_eq(int(p["level"]), 1)
-		assert_false(p["burned"])
+	assert_eq(town.plots.size(), 16)
+	var inside: int = 0
+	for p: Dictionary in town.plots:
+		assert_eq(p["building"], "")
+		assert_eq(int(p["level"]), 0)
+		if bool(p["inside"]):
+			inside += 1
+	assert_eq(inside, 6)
+	assert_eq(town.outside_plots().size(), 10)
+	assert_eq(town.plots_used(), 0)
+	assert_eq(town.plot_cap(), 5)
 	for r: String in ["wood", "stone", "iron", "grain"]:
 		assert_eq(float(town.stock[r]), 50.0, r)
 	assert_eq(float(town.stock["gold"]), 20.0)
-	assert_eq(town.units, {"footman": 6})
+	assert_eq(town.units, {"footman": 4})
 
 
-func test_cost_formula() -> void:
-	var base: Dictionary = Defs.building("barracks")["base_cost"]
-	var cost: Dictionary = town.upgrade_cost("barracks")
-	assert_eq(float(cost["wood"]), roundf(float(base["wood"]) * 1.6))
-	var wall: Dictionary = town.upgrade_cost("wall")
-	assert_eq(float(wall["stone"]), float(Defs.building("wall")["base_cost"]["stone"]))
+func test_plot_caps_by_town_hall_level() -> void:
+	for pair: Array in [[1, 5], [2, 9], [3, 13]]:
+		town.set_level("town_hall", pair[0])
+		assert_eq(town.plot_cap(), int(pair[1]), "TH%d" % pair[0])
 
 
-func test_build_time_formula() -> void:
-	assert_almost_eq(Economy.build_time(0, 0), 12.0, 0.001)
-	assert_almost_eq(Economy.build_time(2, 0), 27.0, 0.001)
-	assert_almost_eq(Economy.build_time(1, 1), 18.0 / 1.1, 0.001)
-	assert_almost_eq(town.upgrade_time("field:0"), 18.0 / 1.1, 0.001)
-
-
-func test_market_is_available_at_town_hall_1_and_cheap() -> void:
-	_rich()
-	assert_eq(town.upgrade_block_reason("market"), "")
-	assert_true(town.can_upgrade("market"))
-	var cost: Dictionary = town.upgrade_cost("market")
-	assert_eq(float(cost["wood"]), 6.0)
-	assert_eq(float(cost["stone"]), 4.0)
-	assert_eq(float(cost["iron"]), 3.0)
-	assert_eq(float(cost["grain"]), 4.0)
-
-
-func test_upgrade_deducts_and_completes() -> void:
-	var cost: Dictionary = town.upgrade_cost("field:0")
-	assert_true(town.start_upgrade("field:0"))
-	assert_eq(float(town.stock["wood"]), 50.0 - float(cost["wood"]))
-	assert_eq(town.queue.size(), 1)
-	var t: float = float(town.queue[0]["time_total"])
-	assert_eq(town.advance_queue(t - 0.5).size(), 0)
-	assert_eq(int(town.fields[0]["level"]), 1)
+func test_build_costs_time_and_holds_the_plot() -> void:
+	var p: int = _out(0)
+	assert_eq(Town.level_cost("woodcutter", 1), {"wood": 15.0, "stone": 10.0})
+	assert_eq(Town.level_time("woodcutter", 1), 20.0)
+	assert_true(town.start_build(p, "woodcutter"))
+	assert_eq(float(town.stock["wood"]), 35.0)
+	assert_eq(float(town.stock["stone"]), 40.0)
+	assert_eq(town.plots[p]["building"], "woodcutter")
+	assert_eq(int(town.plots[p]["level"]), 0, "under construction")
+	assert_eq(town.plots_used(), 1)
+	assert_eq(town.level("woodcutter"), 0)
+	assert_eq(town.advance_queue(19.5).size(), 0)
 	assert_eq(town.advance_queue(1.0).size(), 1)
-	assert_eq(int(town.fields[0]["level"]), 2)
-	assert_eq(town.queue.size(), 0)
+	assert_eq(town.level("woodcutter"), 1)
+	assert_eq(town.build_block_reason(p, "quarry"), "Plot taken")
 
 
-func test_queue_limit_and_town_hall_3_slot() -> void:
+func test_level_costs_and_times_match_spec() -> void:
+	assert_eq(Town.level_cost("quarry", 1), {"wood": 20.0, "stone": 5.0})
+	assert_eq(Town.level_cost("farm", 1), {"wood": 15.0, "stone": 10.0})
+	assert_eq(Town.level_cost("iron_mine", 1), {"wood": 20.0, "stone": 15.0})
+	for b: String in ["woodcutter", "quarry", "iron_mine", "farm"]:
+		assert_eq(Town.level_cost(b, 2), {"wood": 60.0, "stone": 40.0, "iron": 10.0}, b)
+		assert_eq(Town.level_cost(b, 3), {"wood": 150.0, "stone": 120.0, "iron": 40.0, "gold": 30.0}, b)
+		assert_eq([Town.level_time(b, 1), Town.level_time(b, 2), Town.level_time(b, 3)], [20.0, 45.0, 90.0], b)
+	for b: String in ["sawmill", "stonemason", "foundry", "mill"]:
+		assert_eq(Town.level_cost(b, 1), {"wood": 30.0, "stone": 25.0, "iron": 5.0}, b)
+		assert_eq(Town.level_cost(b, 2), {"wood": 80.0, "stone": 60.0, "iron": 20.0}, b)
+		assert_eq(Town.level_cost(b, 3), {"wood": 180.0, "stone": 150.0, "iron": 50.0, "gold": 40.0}, b)
+		assert_eq([Town.level_time(b, 1), Town.level_time(b, 2), Town.level_time(b, 3)], [30.0, 60.0, 120.0], b)
+	assert_eq(Town.level_cost("town_hall", 2), {"wood": 200.0, "stone": 150.0, "iron": 40.0})
+	assert_eq(Town.level_time("town_hall", 2), 90.0)
+	assert_eq(Town.level_cost("town_hall", 3), {"wood": 500.0, "stone": 400.0, "iron": 120.0, "gold": 100.0})
+	assert_eq(Town.level_time("town_hall", 3), 180.0)
+	assert_eq(Town.level_cost("barracks", 1), {"wood": 30.0, "stone": 30.0})
+	assert_eq(Town.level_cost("siege_workshop", 1), {"wood": 120.0, "stone": 100.0, "iron": 40.0, "gold": 20.0})
+	assert_eq(Town.level_cost("wall", 3), {"stone": 500.0, "iron": 120.0, "gold": 60.0})
+	assert_eq(Town.level_cost("storehouse", 2), {"wood": 70.0, "stone": 50.0, "iron": 10.0})
+
+
+func test_plot_cap_blocks_the_sixth_building() -> void:
 	_rich()
-	assert_eq(town.queue_slots(), 1)
-	assert_true(town.start_upgrade("field:0"))
-	assert_eq(town.upgrade_block_reason("field:1"), "Build queue full")
-	town.queue.clear()
+	var ids: Array[String] = ["woodcutter", "quarry", "farm", "iron_mine", "woodcutter"]
+	for i: int in ids.size():
+		assert_eq(town.build_block_reason(_out(i), ids[i]), "", ids[i])
+		town.start_build(_out(i), ids[i])
+		_finish_queue()
+	assert_eq(town.plots_used(), 5)
+	assert_eq(town.build_block_reason(_out(5), "farm"), "Plots 5/5")
+	assert_eq(town.build_block_reason(0, "barracks"), "Plots 5/5")
+	town.set_level("town_hall", 2)
+	assert_eq(town.build_block_reason(0, "barracks"), "")
+
+
+func test_no_building_above_the_town_hall() -> void:
+	_rich()
+	town.start_build(_out(0), "woodcutter")
+	_finish_queue()
+	var target: String = Town.plot_target(_out(0))
+	assert_eq(town.upgrade_block_reason(target), "Needs Town Hall 2")
+	assert_eq(town.upgrade_block_reason("wall"), "")
+	town.set_level("wall", 1)
+	assert_eq(town.upgrade_block_reason("wall"), "Needs Town Hall 2")
+	town.set_level("town_hall", 2)
+	assert_eq(town.upgrade_block_reason(target), "")
+	assert_true(town.start_upgrade(target))
+	_finish_queue()
+	assert_eq(town.level("woodcutter"), 2)
+	assert_eq(town.upgrade_block_reason(target), "Needs Town Hall 3")
 	town.set_level("town_hall", 3)
-	town.set_level("houses", 10)
+	assert_true(town.start_upgrade(target))
+	_finish_queue()
+	assert_eq(town.upgrade_block_reason(target), "Max level")
+	assert_eq(town.upgrade_block_reason("town_hall"), "Max level")
+
+
+func test_town_hall_requirements_for_siege_and_embassy() -> void:
+	_rich()
+	assert_eq(town.build_block_reason(0, "siege_workshop"), "Needs Town Hall 2")
+	assert_eq(town.build_block_reason(0, "embassy"), "Needs Town Hall 2")
+	town.set_level("town_hall", 2)
+	assert_eq(town.build_block_reason(0, "siege_workshop"), "")
+	town.start_build(0, "siege_workshop")
+	_finish_queue()
+	assert_eq(town.upgrade_block_reason("plot:0"), "Needs Town Hall 3")
+	town.set_level("town_hall", 3)
+	town.start_upgrade("plot:0")
+	_finish_queue()
+	assert_eq(town.upgrade_block_reason("plot:0"), "Max level")
+
+
+func test_unique_buildings_only_once() -> void:
+	_rich()
+	town.start_build(0, "barracks")
+	assert_eq(town.build_block_reason(1, "barracks"), "Already built")
+	assert_eq(town.build_block_reason(1, "woodcutter"), "", "production buildings can repeat")
+
+
+func test_queue_slots_by_town_hall() -> void:
+	_rich()
 	assert_eq(town.queue_slots(), 2)
-	assert_true(town.start_upgrade("field:0"))
-	assert_true(town.start_upgrade("field:1"))
-	assert_false(town.start_upgrade("field:2"))
+	assert_true(town.start_build(_out(0), "woodcutter"))
+	assert_true(town.start_build(_out(1), "quarry"))
+	assert_eq(town.build_block_reason(_out(2), "farm"), "Build queue full")
+	town.set_level("town_hall", 3)
+	assert_eq(town.queue_slots(), 3)
 
 
 func test_not_enough_resources() -> void:
 	town.stock["wood"] = 0.0
-	assert_eq(town.upgrade_block_reason("barracks"), "Not enough resources")
-	assert_false(town.start_upgrade("barracks"))
+	assert_eq(town.build_block_reason(0, "barracks"), "Not enough resources")
+	assert_false(town.start_build(0, "barracks"))
 	assert_eq(town.queue.size(), 0)
+	assert_eq(town.plots_used(), 0)
 
 
-func test_town_hall_caps_levels() -> void:
-	_rich()
-	town.set_level("barracks", 2)
-	assert_eq(town.upgrade_block_reason("barracks"), "Needs Town Hall 2")
-	town.set_level("town_hall", 2)
-	assert_true(town.can_upgrade("barracks"))
+func test_cancel_new_building_refunds_and_frees_the_plot() -> void:
+	assert_true(town.start_build(_out(0), "woodcutter"))
+	assert_true(town.cancel_upgrade(0))
+	assert_eq(float(town.stock["wood"]), 50.0)
+	assert_eq(town.plots[_out(0)]["building"], "")
+	assert_eq(town.plots_used(), 0)
 
 
-func test_building_requirements() -> void:
-	_rich()
-	town.set_level("town_hall", 2)
-	assert_eq(town.upgrade_block_reason("siege_workshop"), "Needs Town Hall 3")
-	assert_eq(town.upgrade_block_reason("hideout"), "Needs Warehouse 3")
-	town.set_level("town_hall", 3)
-	assert_eq(town.upgrade_block_reason("siege_workshop"), "Needs Barracks 2")
-	town.set_level("barracks", 2)
-	assert_true(town.can_upgrade("siege_workshop"))
-
-
-func test_workshop_needs_both_fields_at_level_2() -> void:
-	_rich()
-	assert_string_contains(town.upgrade_block_reason("sawmill"), "Woodcutter")
-	var plots: Array[int] = town.plots_of("woodcutter")
-	town.fields[plots[0]]["level"] = 2
-	assert_string_contains(town.upgrade_block_reason("sawmill"), "Woodcutter")
-	town.fields[plots[1]]["level"] = 2
-	assert_true(town.can_upgrade("sawmill"))
-
-
-func test_pop_cap_blocks_inner_but_not_houses() -> void:
+func test_demolish_refunds_half_wood_and_stone_and_frees_the_plot() -> void:
 	_rich()
 	town.set_level("town_hall", 2)
-	town.units["footman"] = 26
-	assert_eq(town.upgrade_block_reason("barracks"), "Needs more Houses")
-	assert_true(town.can_upgrade("houses"))
-	assert_true(town.can_upgrade("field:0"))
+	var p: int = _out(0)
+	town.start_build(p, "woodcutter")
+	_finish_queue()
+	town.start_upgrade(Town.plot_target(p))
+	_finish_queue()
+	# Invested 15+60 wood, 10+40 stone, 10 iron.
+	assert_eq(town.demolish_refund(p), {"wood": 37.0, "stone": 25.0})
+	for r: String in Defs.RESOURCE_IDS:
+		town.stock[r] = 0.0
+	assert_true(town.demolish(p))
+	assert_eq(float(town.stock["wood"]), 37.0)
+	assert_eq(float(town.stock["stone"]), 25.0)
+	assert_eq(float(town.stock["iron"]), 0.0)
+	assert_eq(town.plots[p]["building"], "")
+	assert_eq(town.plots_used(), 0)
+	assert_false(town.demolish(p), "nothing left to demolish")
 
 
-func test_max_level() -> void:
-	_rich()
-	town.set_level("town_hall", 5)
-	assert_eq(town.upgrade_block_reason("town_hall"), "Max level")
-	town.fields[0]["level"] = 10
-	assert_eq(town.upgrade_block_reason("field:0"), "Max level")
+func test_demolish_blocked_while_building() -> void:
+	town.start_build(0, "barracks")
+	assert_eq(town.demolish_block_reason(0), "Busy: cancel its build first")
+
+
+func test_set_level_places_producers_outside_and_others_inside() -> void:
+	town.set_level("farm", 2)
+	town.set_level("barracks", 1)
+	assert_false(bool(town.plots[town.plots_of("farm")[0]]["inside"]))
+	assert_true(bool(town.plots[town.plots_of("barracks")[0]]["inside"]))
+	assert_eq(town.level("farm"), 2)
+	town.set_level("farm", 0)
+	assert_eq(town.count_of("farm"), 0)

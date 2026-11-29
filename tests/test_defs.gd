@@ -1,10 +1,10 @@
 extends GutTest
 
 const EXPECTED_BUILDINGS: Array[String] = [
-	"town_hall", "houses", "warehouse", "granary", "hideout", "wall", "barracks",
-	"archery_range", "siege_workshop", "blacksmith", "watchtower", "market", "embassy",
-	"sawmill", "masonry", "foundry", "mill",
-	"woodcutter", "quarry", "iron_mine", "farm",
+	"town_hall", "wall", "woodcutter", "quarry", "iron_mine", "farm",
+	"sawmill", "stonemason", "foundry", "mill",
+	"barracks", "archery_range", "siege_workshop", "blacksmith", "market", "embassy",
+	"watchtower", "storehouse",
 ]
 
 
@@ -13,29 +13,30 @@ func test_resources_load() -> void:
 		assert_true(Defs.resources.has(r), r)
 
 
-func test_every_building_is_defined() -> void:
+func test_every_building_is_defined_with_a_cost_and_time_per_level() -> void:
+	assert_eq(Defs.building_order.size(), EXPECTED_BUILDINGS.size())
 	for id: String in EXPECTED_BUILDINGS:
 		var b: Dictionary = Defs.building(id)
 		assert_false(b.is_empty(), id)
 		if b.is_empty():
 			continue
-		assert_true(b["location"] in ["inside", "outside"], id)
 		assert_true(int(b["max_level"]) >= 1, id)
-		for r: String in ["wood", "stone", "iron", "grain"]:
-			assert_true((b["base_cost"] as Dictionary).has(r), "%s cost %s" % [id, r])
-		for req: String in (b["requires"] as Dictionary):
-			assert_true(Defs.buildings.has(req), "%s requires %s" % [id, req])
+		assert_eq((b["levels"] as Array).size(), int(b["max_level"]), id)
+		for lv: int in range(1, int(b["max_level"]) + 1):
+			assert_true(Defs.level_def(id, lv).has("cost"), "%s L%d cost" % [id, lv])
+			assert_true(Defs.level_def(id, lv).has("time"), "%s L%d time" % [id, lv])
 
 
-func test_fields_are_outside_and_workshops_link_fields() -> void:
-	assert_eq(Defs.ids_of_kind("field").size(), 4)
-	for id: String in Defs.ids_of_kind("field"):
-		assert_eq(Defs.building(id)["location"], "outside")
-	assert_eq(Defs.ids_of_kind("workshop").size(), 4)
-	for id: String in Defs.ids_of_kind("workshop"):
-		var field: String = Defs.building(id)["field"]
-		assert_eq(Defs.building(field)["kind"], "field")
-		assert_eq(Defs.building(field)["resource"], Defs.building(id)["resource"])
+func test_only_town_hall_and_wall_skip_plots() -> void:
+	assert_eq(Defs.plot_building_ids().size(), EXPECTED_BUILDINGS.size() - 2)
+	assert_false(Defs.plot_building_ids().has("town_hall"))
+	assert_false(Defs.plot_building_ids().has("wall"))
+	assert_eq(int(Defs.econ("plots")["inside"]), 6)
+	assert_eq(int(Defs.econ("plots")["outside"]), 10)
+
+
+func test_speeds_are_1_2_4() -> void:
+	assert_eq(Game.SPEEDS, [1.0, 2.0, 4.0] as Array[float])
 
 
 func test_all_ten_units_load_and_validate() -> void:
@@ -52,7 +53,7 @@ func test_unit_stats_match_gdd() -> void:
 	assert_almost_eq(float(f["upkeep"]), 0.1, 0.001)
 	var xbow: Dictionary = Defs.unit("crossbowman")
 	assert_eq(float(xbow["attack_interval"]), 2.5)
-	assert_eq(int(xbow["requires"]["blacksmith"]), 2)
+	assert_eq(int(xbow["requires"]["archery_range"]), 2)
 	assert_eq(int(xbow["cost"]["gold"]), 1)
 	var ram: Dictionary = Defs.unit("siege_engine")
 	assert_almost_eq(float(ram["upkeep"]), 0.4, 0.001)

@@ -26,8 +26,9 @@ func test_fix_deficit_upgrades_grain_when_negative() -> void:
 	assert_lte(float(Economy.net_rates(t)["grain"]), 0.1)
 	var ai: AiController = Game.ai["warlord"]
 	var target: String = ai.fix_deficit(t)
-	assert_true(Town.is_field_target(target))
-	assert_eq(t.fields[Town.field_index(target)]["type"], "farm")
+	assert_true(Town.is_plot_target(target))
+	assert_eq(t.building_of(target), "farm", "builds a Farm on a free plot")
+	assert_false(bool(t.plots[Town.plot_index(target)]["inside"]), "production goes outside (+25%)")
 
 
 func test_fix_deficit_picks_lowest_stock() -> void:
@@ -35,7 +36,24 @@ func test_fix_deficit_picks_lowest_stock() -> void:
 	t.stock["stone"] = 5.0
 	var ai: AiController = Game.ai["baron"]
 	var target: String = ai.fix_deficit(t)
-	assert_eq(t.fields[Town.field_index(target)]["type"], "quarry")
+	assert_eq(t.building_of(target), "quarry")
+
+
+func test_ai_keeps_a_plot_for_the_barracks_and_upgrades_when_full() -> void:
+	var t: Town = Game.town("baron")
+	for r: String in Defs.RESOURCE_IDS:
+		t.stock[r] = 250.0
+	var ai: AiController = Game.ai["baron"]
+	for i: int in 8:
+		ai.fix_deficit(t)
+		t.advance_queue(1000.0)
+	assert_eq(t.plots_used(), 4, "one of 5 plots left for the Barracks")
+	assert_eq(AiController.build_target(t, "barracks").begins_with("new:"), true)
+	t.set_level("barracks", 1)
+	ai.fix_deficit(t)
+	t.advance_queue(1000.0)
+	assert_eq(t.plots_used(), 5)
+	assert_lte(t.plots_used(), t.plot_cap())
 
 
 func test_training_keeps_grain_positive() -> void:
@@ -64,7 +82,7 @@ func test_grace_period_protects_player() -> void:
 	var ai: AiController = Game.ai["warlord"]
 	for c: Dictionary in ai.rank_targets(t, ai.strike_force(t)):
 		assert_ne(c["id"], "player")
-	Game.clock = 301.0
+	Game.clock = float(Defs.ai["player_grace_period"]) + 1.0
 	var ids: Array = ai.rank_targets(t, ai.strike_force(t)).map(func(c: Dictionary) -> String: return c["id"])
 	assert_has(ids, "player")
 	assert_eq(ids[0], "player", "Warlord goes for the weakest town")
@@ -105,6 +123,12 @@ func test_fast_forward_match_runs_and_ais_send_armies() -> void:
 	assert_gt(sent.size(), 0, "AIs sent at least one army")
 	assert_gt(_ordered.size(), 0, "AI armies march on the shared order API")
 	assert_gt(_total_levels(), before + 15, "AIs built")
+	for id: String in Game.ai:
+		var t: Town = Game.town(id)
+		assert_lte(t.plots_used(), t.plot_cap(), "%s stays within its plots" % id)
+		for p: Dictionary in t.plots:
+			if p["building"] != "":
+				assert_lte(int(p["level"]), maxi(t.level("town_hall"), 1), "%s: no building above the Town Hall" % id)
 	gut.p("AI armies sent in 20 min: %d, events: %d" % [sent.size(), Game.events.size()])
 
 
@@ -117,6 +141,6 @@ func _total_levels() -> int:
 		var t: Town = Game.town(id)
 		for b: String in t.levels:
 			n += int(t.levels[b])
-		for f: Dictionary in t.fields:
-			n += int(f["level"])
+		for p: Dictionary in t.plots:
+			n += int(p["level"])
 	return n

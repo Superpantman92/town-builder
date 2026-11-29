@@ -24,13 +24,15 @@ func test_step_ticks_clock_and_economy() -> void:
 	watch_signals(Game)
 	Game.step(30.0)
 	assert_almost_eq(Game.clock, 30.0, 0.001)
-	assert_almost_eq(float(Game.player_town().stock["wood"]), 51.6, 0.001)
+	assert_almost_eq(float(Game.player_town().stock["wood"]), 50.0, 0.001, "nothing produces before it is built")
 	assert_signal_emitted(Game, "resources_changed")
 
 
 func test_request_upgrade_finishes_with_signal() -> void:
 	watch_signals(Game)
-	assert_true(Game.request_upgrade("player", "field:0"))
+	var plot: int = Game.player_town().outside_plots()[0]
+	assert_true(Game.request_build("player", plot, "woodcutter"))
 	assert_signal_emitted(Game, "build_started")
 	Game.step(60.0)
-	assert_signal_emitted_with_parameters(Game, "build_finished", ["player", "field:0", 2])
+	assert_signal_emitted_with_parameters(Game, "build_finished", ["player", Town.plot_target(plot), 1])
+	assert_almost_eq(float(Economy.production(Game.player_town())["wood"]), 7.5, 0.001)

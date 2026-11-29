@@ -5,6 +5,9 @@ extends GutTest
 
 func before_each() -> void:
 	Game.new_game(21)
+	# These tests were written for a 6-footman garrison (E1 starts with 4).
+	for id: String in Game.town_order:
+		(Game.towns[id] as Town).units = {"footman": 6}
 	Game.paused = true
 
 
