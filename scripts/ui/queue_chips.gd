@@ -1,0 +1,94 @@
+extends HBoxContainer
+## Queue chips above the command panel (C1): every build, training batch and
+## research in progress, each with a progress fill and a cancel ✕.
+
+var _timer: float = 0.0
+
+
+func _ready() -> void:
+	name = "QueueChips"
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	refresh()
+
+
+func _process(delta: float) -> void:
+	_timer += delta
+	if _timer >= 0.25:
+		_timer = 0.0
+		refresh()
+
+
+## [{"text", "progress", "cancel": Callable}] for the player's town.
+static func entries() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var t: Town = Game.player_town()
+	if t == null:
+		return out
+	for i: int in t.queue.size():
+		var q: Dictionary = t.queue[i]
+		out.append({"text": "▲ %s L%d %s" % [t.def_of(q["target"])["name"], int(q["to_level"]), Game.format_clock(ceilf(float(q["time_left"])))],
+			"progress": 1.0 - float(q["time_left"]) / maxf(float(q["time_total"]), 0.001),
+			"cancel": Game.cancel_upgrade.bind(t.id, i), "tip": "Cancel and refund the build"})
+	for b: String in (Defs.mil("training_buildings") as Array):
+		var q: Array = Military.queue_of(t, b)
+		for i: int in q.size():
+			var batch: Dictionary = q[i]
+			out.append({"text": "♟ %d %s %s" % [int(batch["count"]), Defs.unit(batch["unit"])["name"], Game.format_clock(ceilf(float(batch["time_left"])))],
+				"progress": (1.0 - float(batch["time_left"]) / maxf(float(batch["unit_time"]), 0.001)) if i == 0 else 0.0,
+				"cancel": Game.cancel_training.bind(t.id, b, i), "tip": "Cancel the batch (refunds what is not trained yet)"})
+	for i: int in t.research_queue.size():
+		var r: Dictionary = t.research_queue[i]
+		out.append({"text": "⚒ %s %d %s" % [Defs.research["names"][r["line"]], int(r["to_tier"]), Game.format_clock(ceilf(float(r["time_left"])))],
+			"progress": 1.0 - float(r["time_left"]) / maxf(float(r["time_total"]), 0.001),
+			"cancel": Game.cancel_research.bind(t.id, i), "tip": "Cancel and refund the research"})
+	return out
+
+
+func refresh() -> void:
+	var list: Array[Dictionary] = entries()
+	while get_child_count() > list.size():
+		var c: Node = get_child(get_child_count() - 1)
+		remove_child(c)
+		c.queue_free()
+	while get_child_count() < list.size():
+		add_child(_make_chip())
+	for i: int in list.size():
+		var chip: PanelContainer = get_child(i)
+		var e: Dictionary = list[i]
+		(chip.get_node("Row/Text") as Label).text = String(e["text"])
+		(chip.get_node("Row/Text/Bar") as ProgressBar).value = float(e["progress"])
+		var x: Button = chip.get_node("Row/Cancel")
+		x.tooltip_text = String(e["tip"])
+		chip.set_meta("cancel", e["cancel"])
+
+
+func _make_chip() -> PanelContainer:
+	var chip := PanelContainer.new()
+	chip.name = "Chip"
+	var row := HBoxContainer.new()
+	row.name = "Row"
+	chip.add_child(row)
+	var l := Label.new()
+	l.name = "Text"
+	l.add_theme_font_size_override("font_size", 12)
+	row.add_child(l)
+	var bar := ProgressBar.new()
+	bar.name = "Bar"
+	bar.max_value = 1.0
+	bar.show_percentage = false
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	bar.offset_top = -3
+	l.add_child(bar)
+	var x := Button.new()
+	x.name = "Cancel"
+	x.text = "✕"
+	x.focus_mode = Control.FOCUS_NONE
+	x.add_theme_font_size_override("font_size", 11)
+	x.custom_minimum_size = Vector2(22, 22)
+	x.pressed.connect(func() -> void:
+		var cb: Callable = chip.get_meta("cancel")
+		cb.call()
+		refresh())
+	row.add_child(x)
+	return chip

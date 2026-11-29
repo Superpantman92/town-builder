@@ -220,7 +220,23 @@ func start_upgrade(target: String) -> bool:
 	var time: float = upgrade_time(target)
 	for r: String in cost:
 		stock[r] = float(stock[r]) - float(cost[r])
-	queue.append({"target": target, "to_level": planned_level(target) + 1, "time_total": time, "time_left": time})
+	queue.append({"target": target, "to_level": planned_level(target) + 1, "time_total": time, "time_left": time, "cost": cost})
+	return true
+
+
+## Cancels queued build `index` and refunds its full cost. Later builds of
+## the same target move down one level.
+func cancel_upgrade(index: int) -> bool:
+	if index < 0 or index >= queue.size():
+		return false
+	var entry: Dictionary = queue[index]
+	var cost: Dictionary = entry.get("cost", {})
+	for r: String in cost:
+		stock[r] = float(stock.get(r, 0.0)) + float(cost[r])
+	queue.remove_at(index)
+	for e: Dictionary in queue:
+		if e["target"] == entry["target"] and int(e["to_level"]) > int(entry["to_level"]):
+			e["to_level"] = int(e["to_level"]) - 1
 	return true
 
 

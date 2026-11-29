@@ -161,6 +161,37 @@ static func _breach_fallback(seg_len: float, h: float) -> Node3D:
 	return n
 
 
+## Build target under a point in the town's local space: "town_hall" for
+## the centre, a building slot id, "houses", "field:N", or "" for nothing.
+static func target_at(town: Town, local: Vector3) -> String:
+	var p := Vector2(local.x, local.z)
+	var best: String = ""
+	var best_d: float = 3.2
+	var cands: Dictionary = {"town_hall": Vector3(0, 0, -1.5)}
+	for i: int in SLOT_ORDER.size():
+		cands[SLOT_ORDER[i]] = ring_pos(ring_angle(i, SLOT_ORDER.size(), 1.0), BUILDING_RING)
+	for i: int in 10:
+		var hp: Vector3 = ring_pos(ring_angle(i, 10, 1.0), HOUSE_RING)
+		if Vector2(hp.x, hp.z).distance_to(p) < best_d:
+			best_d = Vector2(hp.x, hp.z).distance_to(p)
+			best = "houses"
+	for id: String in cands:
+		var c: Vector3 = cands[id]
+		var d: float = Vector2(c.x, c.z).distance_to(p)
+		if d < best_d:
+			best_d = d
+			best = id
+	if best != "":
+		return best
+	if p.length() < WALL_RADIUS + 1.5:
+		return "town_hall" if p.length() < WALL_RADIUS - 2.0 else "wall"
+	for i: int in town.fields.size():
+		var f: Vector3 = ring_pos(ring_angle(i, town.fields.size(), 1.2), FIELD_RING)
+		if Vector2(f.x, f.z).distance_to(p) < 6.0:
+			return Town.field_target(i)
+	return ""
+
+
 func _build_inner(town: Town) -> void:
 	MeshKit.cylinder(_content, WALL_RADIUS - 0.5, 0.06, Vector3(0, 0.03, 0), Color(0.6, 0.52, 0.38), 8)
 	_place_building("town_hall", town.level("town_hall"), Vector3(0, 0, -1.5), 0.0, town.color)

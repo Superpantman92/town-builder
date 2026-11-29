@@ -1,39 +1,27 @@
 extends Node3D
-## Main scene glue: clicks on the map, hotkeys, and which panel is open.
+## Main scene glue: map clicks select things for the command panel, hotkeys,
+## and the world layers. All UI lives in MatchUI (scripts/ui/match_ui.gd).
 
 @onready var camera_rig: Node3D = $CameraRig
 @onready var world: Node3D = $World
-@onready var hud: PanelContainer = $UI/HUD
-@onready var town_panel: PanelContainer = $UI/TownPanel
-@onready var site_info: PanelContainer = $UI/SiteInfo
-@onready var send_dialog: PanelContainer = $UI/SendArmyDialog
-@onready var army_panel: PanelContainer = $UI/ArmyPanel
 @onready var armies: Node3D = $Armies
 
 const WarningBanner := preload("res://scripts/ui/warning_banner.gd")
 const EndScreen := preload("res://scripts/ui/end_screen.gd")
 const Tutorial := preload("res://scripts/ui/tutorial.gd")
-const DiplomacyPanel := preload("res://scripts/ui/diplomacy_panel.gd")
 const OfferPopup := preload("res://scripts/ui/offer_popup.gd")
-const ArmyCommand := preload("res://scripts/ui/army_command.gd")
+const MatchUI := preload("res://scripts/ui/match_ui.gd")
+const TownVisual := preload("res://scripts/world/town_visual.gd")
 const RoutePreview := preload("res://scripts/world/route_preview.gd")
 const EngagementLayer := preload("res://scripts/world/engagement_layer.gd")
 const StressTest := preload("res://scripts/world/stress_test.gd")
 
-var diplomacy: PanelContainer
-## Phase A roster rail, command bar and radial.
-var command: Control
+## Phase C top bar, command panel, pop-ups.
+var ui: Control
 var route_preview: Node3D
 
 
 func _ready() -> void:
-	town_panel.hide()
-	site_info.hide()
-	send_dialog.hide()
-	army_panel.hide()
-	hud.town_button_pressed.connect(toggle_town_panel)
-	town_panel.send_army_requested.connect(open_send_dialog)
-	site_info.send_army_requested.connect(open_send_dialog)
 	Game.ai_enabled = true
 	var battles := EngagementLayer.new()
 	battles.name = "EngagementLayer"
@@ -41,54 +29,34 @@ func _ready() -> void:
 	route_preview = RoutePreview.new()
 	route_preview.name = "RoutePreview"
 	add_child(route_preview)
-	command = ArmyCommand.new()
-	command.name = "ArmyCommand"
-	command.route_preview = route_preview
-	$UI.add_child(command)
-	command.army_selected.connect(func(id: int) -> void: armies.selected_id = id)
+	ui = MatchUI.new()
+	ui.camera_rig = camera_rig
+	ui.route_preview = route_preview
+	$UI.add_child(ui)
+	ui.minimap.set("camera_rig", camera_rig)
+	ui.army_selected.connect(func(id: int) -> void: armies.selected_id = id)
 	var banner := WarningBanner.new()
 	banner.anchor_left = 0.5
 	banner.anchor_right = 0.5
 	banner.offset_left = -290.0
 	banner.offset_right = 290.0
-	banner.offset_top = 40.0
+	banner.offset_top = UiTheme.TOP_BAR_H + 6.0
 	banner.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	banner.theme = UiTheme.get_theme()
 	$UI.add_child(banner)
 	var tut := Tutorial.new()
-	tut.anchor_left = 1.0
-	tut.anchor_right = 1.0
-	tut.anchor_top = 1.0
-	tut.anchor_bottom = 1.0
-	tut.offset_left = -400.0
-	tut.offset_right = -10.0
-	tut.offset_top = -130.0
-	tut.offset_bottom = -10.0
-	tut.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	tut.offset_left = 8.0
+	tut.offset_right = 398.0
+	tut.offset_top = UiTheme.TOP_BAR_H + 8.0
+	tut.theme = UiTheme.get_theme()
 	$UI.add_child(tut)
-	diplomacy = DiplomacyPanel.new()
-	diplomacy.offset_left = 340.0
-	diplomacy.offset_top = 44.0
-	diplomacy.hide()
-	$UI.add_child(diplomacy)
-	var dip_btn := Button.new()
-	dip_btn.name = "DiplomacyButton"
-	dip_btn.text = "Diplomacy (G)"
-	dip_btn.tooltip_text = "Relations, alliances, trade offers, Market swaps and the Lumbria Exchange"
-	dip_btn.focus_mode = Control.FOCUS_NONE
-	dip_btn.anchor_top = 1.0
-	dip_btn.anchor_bottom = 1.0
-	dip_btn.offset_left = 8.0
-	dip_btn.offset_top = -40.0
-	dip_btn.offset_bottom = -8.0
-	dip_btn.offset_right = 138.0
-	dip_btn.pressed.connect(toggle_diplomacy)
-	$UI.add_child(dip_btn)
 	var offer := OfferPopup.new()
 	offer.anchor_left = 0.5
 	offer.anchor_right = 0.5
 	offer.offset_left = -200.0
 	offer.offset_right = 200.0
-	offer.offset_top = 130.0
+	offer.offset_top = 150.0
+	offer.theme = UiTheme.get_theme()
 	$UI.add_child(offer)
 	var end := EndScreen.new()
 	end.anchor_left = 0.5
@@ -99,6 +67,7 @@ func _ready() -> void:
 	end.offset_right = 200.0
 	end.offset_top = -120.0
 	end.offset_bottom = 120.0
+	end.theme = UiTheme.get_theme()
 	$UI.add_child(end)
 	Game.match_ended.connect(_on_match_ended)
 	focus_player()
@@ -128,42 +97,11 @@ func _on_match_ended(_won: bool) -> void:
 	Game.paused = true
 
 
-func toggle_diplomacy() -> void:
-	diplomacy.visible = not diplomacy.visible
-	if diplomacy.visible:
-		diplomacy.refresh()
-
-
 func focus_player() -> void:
 	camera_rig.focus(Game.roads.position_of(Game.PLAYER_TOWN))
 
 
-func toggle_town_panel() -> void:
-	if town_panel.visible:
-		town_panel.hide()
-	else:
-		open_site(Game.PLAYER_TOWN)
-
-
-func open_send_dialog(target: String = "") -> void:
-	send_dialog.open(Game.PLAYER_TOWN, target)
-
-
-func open_army(army_id: int) -> void:
-	army_panel.show_army(army_id)
-
-
-func open_site(site_id: String) -> void:
-	if site_id == Game.PLAYER_TOWN:
-		site_info.hide()
-		town_panel.show()
-		town_panel.refresh()
-	elif site_id != "":
-		site_info.show_site(site_id)
-
-
 func _process(_delta: float) -> void:
-	camera_rig.set("order_keys", command.selected_id >= 0 and Game.army(command.selected_id) != null)
 	# Fights far from here run the FAR sim (5 Hz, no projectile visuals).
 	Game.view_point = camera_rig.position
 	Game.has_view = true
@@ -186,31 +124,32 @@ func toggle_pause() -> void:
 	Game.speed_changed.emit(Game.speed)
 
 
-## One action per key (docs 2.5). Army orders A R O W H B X live in
-## ArmyCommand.KEYS and only fire while an army is selected; none of these
-## keys overlaps them, so H is Halt and nothing else.
+## Global keys (docs 2.5 + PHASE_C_ADDENDUM). Selection actions (A R O W H
+## B X, U I, R C L T G V, ...) live in ActionCatalog.ACTIONS and only fire
+## for the selection whose grid shows them; no key is in both maps and the
+## camera pans with arrows / edge-scroll / middle-drag only.
 const HOTKEYS := {
-	KEY_F: "focus_selection", KEY_SPACE: "focus_latest_battle", KEY_T: "toggle_town_panel",
-	KEY_G: "toggle_diplomacy", KEY_P: "toggle_pause", KEY_1: "speed_1", KEY_2: "speed_2",
-	KEY_3: "speed_3", KEY_ESCAPE: "back_out",
+	KEY_F: "focus_selection", KEY_SPACE: "focus_latest_battle", KEY_P: "toggle_pause",
+	KEY_1: "speed_1", KEY_2: "speed_2", KEY_3: "speed_3", KEY_ESCAPE: "back_out",
 }
 
 
-## F: centre on the selected army, else on the home town.
+## F: centre on the selection (army, site), else on the home town.
 func focus_selection() -> void:
-	var a: Army = Game.army(command.selected_id) if command.selected_id >= 0 else null
+	var sel: Dictionary = ui.selection
+	var a: Army = Game.army(int(sel.get("army", -1)))
 	if a != null:
 		camera_rig.focus(a.position(Game.roads))
+	elif sel.get("kind", "none") != "none" and Game.roads.nodes.has(String(sel.get("site", ""))):
+		camera_rig.focus(Game.roads.position_of(sel["site"]))
 	else:
 		focus_player()
 
 
+## Esc: pop-up, target mode, selection, then the menu.
 func back_out() -> void:
-	town_panel.hide()
-	site_info.hide()
-	send_dialog.hide()
-	army_panel.hide()
-	diplomacy.hide()
+	if not ui.back_out():
+		ui.call("_toggle", ui.menu_popup)
 
 
 ## Runs the action bound to `keycode`. False when the key is unbound.
@@ -226,32 +165,58 @@ func run_hotkey(keycode: int) -> bool:
 	return true
 
 
+## What a left-click on the map selects (C2): an army, an own building /
+## field / plot, a site, else nothing (the capital's summary).
+func selection_at(ground: Vector3) -> Dictionary:
+	var army_id: int = armies.army_at(ground)
+	if army_id >= 0:
+		return ActionCatalog.sel_army(army_id)
+	for id: String in Game.town_order:
+		var t: Town = Game.town(id)
+		if t.owner != Game.PLAYER_TOWN or not world.sites.has(id):
+			continue
+		var local: Vector3 = (world.sites[id] as Node3D).to_local(ground)
+		var target: String = TownVisual.target_at(t, local)
+		if target != "":
+			return ActionCatalog.sel_building(id, target)
+	return ActionCatalog.sel_site(world.site_at(ground))
+
+
+## Nearest road node within `radius` of a ground point, or "".
+static func road_node_at(ground: Vector3, radius: float = 14.0) -> String:
+	var best: String = ""
+	var best_d: float = radius
+	for id: String in Game.roads.nodes:
+		var p: Vector3 = Game.roads.position_of(id)
+		var d: float = Vector2(ground.x, ground.z).distance_to(Vector2(p.x, p.z))
+		if d < best_d:
+			best_d = d
+			best = id
+	return best
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
-		if command.handle_key((event as InputEventKey).keycode):
+		var key: int = (event as InputEventKey).keycode
+		if key != KEY_ESCAPE and ui.handle_key(key):
 			get_viewport().set_input_as_handled()
 			return
-		if run_hotkey((event as InputEventKey).keycode):
+		if run_hotkey(key):
 			get_viewport().set_input_as_handled()
+	elif event is InputEventMouseMotion and ui.pending != "":
+		ui.hover_target(world.site_at(camera_rig.ground_at((event as InputEventMouseMotion).position)))
 	elif event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
-		if mb.button_index == MOUSE_BUTTON_RIGHT and mb.pressed and command.selected_id >= 0:
-			var g: Vector3 = camera_rig.ground_at(mb.position)
-			if not command.open_radial(world.site_at(g), mb.position):
-				# Not an enemy town: intercept, hold at that road point.
-				command.hold_here(g)
+		if not mb.pressed:
 			return
-		if mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed:
-			var ground: Vector3 = camera_rig.ground_at(mb.position)
-			if command.pending_order != Army.Order.NONE:
-				command.click_target(world.site_at(ground))
-				return
-			var army_id: int = armies.army_at(ground)
-			if army_id >= 0:
-				var a: Army = Game.army(army_id)
-				if a != null and a.owner == Game.PLAYER_TOWN and a.name != "":
-					command.select(army_id)
-				else:
-					open_army(army_id)
+		var ground: Vector3 = camera_rig.ground_at(mb.position)
+		if mb.button_index == MOUSE_BUTTON_RIGHT:
+			if ui.pending != "":
+				ui.cancel_target()
 			else:
-				open_site(world.site_at(ground))
+				ui.right_click(world.site_at(ground), road_node_at(ground))
+		elif mb.button_index == MOUSE_BUTTON_LEFT:
+			if ui.pending != "":
+				ui.click_target(world.site_at(ground))
+				return
+			ui.select(selection_at(ground))

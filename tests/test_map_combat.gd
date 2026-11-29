@@ -339,9 +339,10 @@ func test_main_scene_draws_battles_and_banner_buttons_order() -> void:
 	main.focus_latest_battle()
 	var rig: Node3D = main.get_node("CameraRig")
 	assert_almost_eq(rig.position.x, e.center.x, 0.01, "Space jumps to the latest battle")
-	main.command.select(a.id)
-	main._process(0.016)
-	assert_true(bool(rig.get("order_keys")), "A/W are orders while an army is selected")
+	main.ui.select(ActionCatalog.sel_army(a.id))
+	var before: Vector3 = rig.position
+	assert_true(main.ui.handle_key(KEY_W), "W is Defend Walls while an army is selected")
+	assert_eq(rig.position, before, "W never pans the camera")
 	var raider: Army = _army("warlord", {"footman": 6})
 	Game.issue_order(raider.id, Army.Order.RAID, "player")
 	Game.player_town().units = {"footman": 5}

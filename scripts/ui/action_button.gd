@@ -1,0 +1,87 @@
+class_name ActionButton
+extends Button
+## 64x64 action grid button (C4): 48 px glyph, name underneath, hotkey letter
+## bottom-right in a dark pill. Disabled = 40% opacity and greyscale, never
+## hidden; the rich tooltip leads with the reason in red.
+
+signal action_pressed(action_id: String)
+
+var action_id: String = ""
+var bbcode: String = ""
+var _glyph: Label
+var _name: Label
+var _key: Label
+
+
+func _init(p_action: String = "") -> void:
+	action_id = p_action
+	name = "Act_" + p_action
+	custom_minimum_size = Vector2(UiTheme.BUTTON, UiTheme.BUTTON)
+	focus_mode = Control.FOCUS_NONE
+	clip_contents = true
+	_glyph = Label.new()
+	_glyph.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_glyph.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_glyph.offset_bottom = -12
+	_glyph.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_glyph.add_theme_font_size_override("font_size", 28)
+	_glyph.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_glyph)
+	_name = Label.new()
+	_name.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	_name.offset_top = -18
+	_name.offset_bottom = -3
+	_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_name.add_theme_font_size_override("font_size", 10)
+	_name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_name.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_name)
+	_key = Label.new()
+	_key.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_key.offset_left = -22
+	_key.offset_top = 2
+	_key.offset_right = -2
+	_key.offset_bottom = 16
+	_key.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_key.add_theme_font_size_override("font_size", 11)
+	_key.add_theme_color_override("font_color", UiTheme.GOLD)
+	var pill := StyleBoxFlat.new()
+	pill.bg_color = Color(0, 0, 0, 0.65)
+	pill.set_corner_radius_all(6)
+	_key.add_theme_stylebox_override("normal", pill)
+	_key.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_key)
+	pressed.connect(func() -> void: action_pressed.emit(action_id))
+	if p_action != "":
+		_glyph.text = ActionCatalog.glyph(p_action)
+		_name.text = ActionCatalog.label(p_action)
+		_key.text = ActionCatalog.key_label(p_action)
+
+
+## Refreshes enabled state, active style and both tooltips for a selection.
+func update_for(sel: Dictionary) -> void:
+	var reason: String = ActionCatalog.disabled_reason(sel, action_id)
+	disabled = reason != ""
+	tooltip_text = ActionCatalog.tooltip_text(sel, action_id)
+	bbcode = ActionCatalog.tooltip_bbcode(sel, action_id)
+	modulate = Color(1, 1, 1, 0.4) if disabled else Color.WHITE
+	_glyph.modulate = Color(0.7, 0.7, 0.7) if disabled else UiTheme.TEXT
+	var active: bool = ActionCatalog.is_active(sel, action_id)
+	if active:
+		add_theme_stylebox_override("normal", UiTheme.active_box())
+		add_theme_stylebox_override("hover", UiTheme.active_box())
+	else:
+		remove_theme_stylebox_override("normal")
+		remove_theme_stylebox_override("hover")
+	if action_id == "upgrade" and not disabled:
+		_name.text = "Build" if ActionCatalog.title(sel, "upgrade").begins_with("Build") else "Upgrade"
+
+
+func _make_custom_tooltip(_for_text: String) -> Object:
+	var rt := RichTextLabel.new()
+	rt.bbcode_enabled = true
+	rt.fit_content = true
+	rt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	rt.custom_minimum_size = Vector2(280, 0)
+	rt.text = bbcode if bbcode != "" else tooltip_text
+	return rt

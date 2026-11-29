@@ -18,25 +18,26 @@ var _ex_res: OptionButton
 var _ex_amt: SpinBox
 var _ex_info: Label
 var _status: Label
+## "diplomacy", "trade" or "all".
+var section: String = "all"
+var relations_box: VBoxContainer
+var trade_box: VBoxContainer
 
 
 func _ready() -> void:
 	name = "DiplomacyPanel"
-	custom_minimum_size = Vector2(520, 0)
-	var col := VBoxContainer.new()
-	add_child(col)
-	var head := HBoxContainer.new()
-	col.add_child(head)
-	var title := Label.new()
-	title.text = "Diplomacy and trade"
-	title.add_theme_font_size_override("font_size", 16)
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	head.add_child(title)
-	var close := Button.new()
-	close.text = "X"
-	close.focus_mode = Control.FOCUS_NONE
-	close.pressed.connect(hide)
-	head.add_child(close)
+	add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	var outer := VBoxContainer.new()
+	add_child(outer)
+	relations_box = VBoxContainer.new()
+	relations_box.name = "Relations"
+	outer.add_child(relations_box)
+	trade_box = VBoxContainer.new()
+	trade_box.name = "TradeBox"
+	outer.add_child(trade_box)
+	relations_box.visible = section != "trade"
+	trade_box.visible = section != "diplomacy"
+	var col: VBoxContainer = relations_box
 	for o: String in RIVALS:
 		var row := HBoxContainer.new()
 		col.add_child(row)
@@ -58,7 +59,7 @@ func _ready() -> void:
 		var prop := _btn(row, "Propose", "Propose an alliance (100 gold; accepted at relation >= +30)", func() -> void: _say(Game.propose_alliance(Game.PLAYER_TOWN, o), "Alliance accepted", "Alliance declined"))
 		var brk := _btn(row, "Break", "Break the alliance", func() -> void: Game.break_alliance(Game.PLAYER_TOWN, o))
 		_rows[o] = {"bar": bar, "status": st, "gift": gift, "propose": prop, "break": brk}
-	col.add_child(HSeparator.new())
+	col = trade_box
 	var offer := HBoxContainer.new()
 	col.add_child(offer)
 	offer.add_child(_lbl("Offer to"))
@@ -90,7 +91,7 @@ func _ready() -> void:
 	_ex_info = _lbl("")
 	col.add_child(_ex_info)
 	_status = _lbl("")
-	col.add_child(_status)
+	outer.add_child(_status)
 	Game.diplomacy_changed.connect(refresh)
 
 
@@ -103,6 +104,13 @@ func _process(_delta: float) -> void:
 	if visible:
 		var r: String = RES[maxi(_ex_res.selected, 0)]
 		_ex_info.text = "%s: buy %.2f / sell %.2f gold each" % [r.capitalize(), Game.exchange.buy_price(r), Game.exchange.sell_price(r)]
+
+
+## Trade with a rival from its town card: preselects it as the partner.
+func set_partner(owner: String) -> void:
+	var i: int = RIVALS.find(owner)
+	if i >= 0:
+		_offer_to.select(i)
 
 
 func refresh() -> void:
