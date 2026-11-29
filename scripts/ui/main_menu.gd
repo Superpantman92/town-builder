@@ -1,6 +1,6 @@
 extends Node3D
 ## Main menu: title over the map with a slowly orbiting camera; New game
-## (Easy / Normal / Hard), How to play, Skirmish test, Quit (hidden on web).
+## (Easy / Normal / Hard), How to play, Stress test (FPS debug), Quit (hidden on web).
 
 const MAIN_SCENE := "res://scenes/main.tscn"
 const MapBuilder := preload("res://scripts/world/map_builder.gd")
@@ -65,7 +65,7 @@ func _build_ui() -> void:
 	box.add_child(_difficulty)
 	_button(box, "NewGame", "New game", "Start a match against the Baron, the Warlord and the Merchant", start_game)
 	_button(box, "HowToPlayButton", "How to play", "The rules in one page", func() -> void: _how.show())
-	_button(box, "Skirmish", "Skirmish test", "Battle sandbox with preset armies", start_skirmish)
+	_button(box, "StressTest", "Stress test", "Debug: 300 soldiers fight a wall assault on the map, FPS logged to the console (also ?stress=1)", start_stress_test)
 	var quit := _button(box, "Quit", "Quit", "Close the game", func() -> void: get_tree().quit())
 	quit.visible = not OS.has_feature("web")
 	_how = HowToPlay.new()
@@ -95,14 +95,15 @@ func difficulty() -> String:
 
 func start_game() -> void:
 	Game.new_game(-1, difficulty())
-	Game.start_skirmish = false
+	Game.stress_test = false
 	Game.paused = false
 	get_tree().change_scene_to_file(MAIN_SCENE)
 
 
-func start_skirmish() -> void:
+## Debug: a match that opens with a 300-unit battle and logs FPS (docs 1.7).
+func start_stress_test() -> void:
 	Game.new_game(-1, difficulty())
-	Game.start_skirmish = true
+	Game.stress_test = true
 	Game.paused = false
 	get_tree().change_scene_to_file(MAIN_SCENE)
 

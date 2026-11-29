@@ -35,7 +35,7 @@ func test_capture_of_last_town_ends_match() -> void:
 	Game.player_town().units = {}
 	Game.town("warlord").units = {"trained_footman": 40}
 	var a: Army = Game.send_army("warlord", "player", {"trained_footman": 40}, Army.Mode.CAPTURE)
-	for i: int in 400:
+	for i: int in 2400:
 		Game.step(0.5)
 		if Game.match_over:
 			break
@@ -49,7 +49,7 @@ func test_menu_scene_has_buttons() -> void:
 	var menu: Node3D = (load("res://scenes/menu.tscn") as PackedScene).instantiate()
 	add_child_autofree(menu)
 	await wait_process_frames(1)
-	for n: String in ["NewGame", "HowToPlayButton", "Skirmish", "Difficulty"]:
+	for n: String in ["NewGame", "HowToPlayButton", "StressTest", "Difficulty"]:
 		assert_not_null(menu.find_child(n, true, false), n)
 	assert_eq(menu.difficulty(), "normal")
 

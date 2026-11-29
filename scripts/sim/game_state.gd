@@ -16,10 +16,6 @@ signal army_arrived(army: Army)
 signal army_removed(army_id: int)
 signal battle_resolved(army: Army, site_id: String, result: BattleResult)
 signal site_captured(site_id: String, new_owner: String)
-## A battle involving the player is ready to be watched (phase 3). The world
-## pauses until `finish_battle` applies the result. Keys: "sim", "army",
-## "site_id", "title".
-signal battle_started(battle: Dictionary)
 ## Two hostile armies met on a road and fought where they met.
 signal road_battle_resolved(attacker: Army, defender: Army, result: BattleResult)
 ## A hostile army was sent at a town (phase 4 warnings). Everyone hears it;
@@ -35,6 +31,8 @@ signal engagement_started(engagement: Engagement)
 signal engagement_ended(engagement: Engagement)
 ## A town's field plots changed (raided / burned).
 signal fields_changed(town_id: String)
+## A siege broke a town's gate or wall (Town.breach) or the breach was repaired.
+signal walls_changed(town_id: String)
 
 ## Time controls 1x / 2x / 3x (P pauses). docs/REDESIGN_ARMIES_UI.md 1.8.
 const SPEEDS: Array[float] = [1.0, 2.0, 3.0]
@@ -54,9 +52,6 @@ var paused: bool = false
 var rng := RandomNumberGenerator.new()
 ## Most recent event log lines, oldest first.
 var events: Array[String] = []
-## The battle being watched in the Battle view, or {}. Road and outskirts
-## fights never open it (they are live Engagements on the map, Phase B1).
-var pending_battle: Dictionary = {}
 ## "id|id" of army pairs that already fought on the road (no rematches).
 var _met: Dictionary = {}
 ## army id -> {"town": target town id, "skew": fixed ETA skew (Intel)}.
@@ -70,8 +65,8 @@ var match_over: bool = false
 ## Player match stats for the end screen.
 var stats: Dictionary = {}
 var exchange := Exchange.new()
-## Set by the main menu: the main scene opens the Skirmish test on start.
-var start_skirmish: bool = false
+## Set by the main menu / ?stress=1: the main scene opens the 300-unit FPS test.
+var stress_test: bool = false
 ## Tutorial hints already shown this session.
 var tutorial_done: bool = false
 ## Real-time battles on the map (Phase B1).
@@ -80,6 +75,10 @@ var _next_engagement_id: int = 1
 ## Where the most recent battle started (Space jumps there).
 var latest_battle_pos: Vector3 = Vector3.ZERO
 var has_latest_battle: bool = false
+## Where the camera looks (set by the main scene every frame). Engagements
+## farther than far_view_distance run the FAR sim at 5 Hz (docs 1.7).
+var view_point: Vector3 = Vector3.ZERO
+var has_view: bool = false
 
 
 func _ready() -> void:
@@ -95,7 +94,6 @@ func new_game(seed_value: int = -1, p_difficulty: String = "") -> void:
 		rng.randomize()
 	clock = 0.0
 	events.clear()
-	pending_battle = {}
 	_met.clear()
 	engagements.clear()
 	_next_engagement_id = 1
@@ -500,35 +498,6 @@ func _road_battle(att: Army, def: Army) -> void:
 	_start_engagement(att, att.position(roads), def, def.position(roads))
 
 
-## Winner keeps its mission (an interceptor goes home), loser's survivors go home.
-func _apply_road_battle(att: Army, def: Army, result: BattleResult) -> Dictionary:
-	var involves_player: bool = att.owner == "player" or def.owner == "player"
-	for pair: Array in [[att, result.attacker_losses, result.attacker_survivors], [def, result.defender_losses, result.defender_survivors]]:
-		var army_obj: Army = pair[0]
-		var home: Town = town(army_obj.origin)
-		if home != null:
-			Town.add_units(home.away, pair[1], -1)
-		army_obj.units = (pair[2] as Dictionary).duplicate()
-		army_obj.speed = Army.march_speed(army_obj.units)
-	var winner: Army = att if result.attacker_won else def
-	var loser: Army = def if result.attacker_won else att
-	road_battle_resolved.emit(att, def, result)
-	_count_battle(winner.owner, loser.owner, result.attacker_losses if att.owner == PLAYER_TOWN else result.defender_losses)
-	if involves_player:
-		log_event("Road battle: %s beat %s (lost %d vs %d)" % [owner_name(winner.owner), owner_name(loser.owner),
-			Town.count_units(result.attacker_losses if winner == att else result.defender_losses),
-			Town.count_units(result.defender_losses if winner == att else result.attacker_losses)])
-	for army_obj: Army in [winner, loser]:
-		if army_obj.size() <= 0:
-			_remove_army(army_obj)
-		elif army_obj == winner and (army_obj.state == Army.State.HALTED or army_obj.state == Army.State.DEPLOYED):
-			pass
-		elif army_obj == loser or army_obj.mode == Army.Mode.INTERCEPT:
-			if army_obj.mode != Army.Mode.RETURN:
-				army_obj.turn_home()
-	return {"loot": {}, "burned": 0, "captured": false}
-
-
 func _count_battle(winner: String, loser: String, player_losses: Dictionary) -> void:
 	if winner == PLAYER_TOWN:
 		stats["battles_won"] = int(stats["battles_won"]) + 1
@@ -630,80 +599,6 @@ func _battle(a: Army, home: Town, dest: Town) -> void:
 		_begin_raid(a)
 		return
 	_order_battle(a, home, dest)
-
-
-## Applies the watched battle (the view calls this when the sim ends, or on
-## Skip after running it to the end). Returns the summary for the end screen.
-func finish_battle() -> Dictionary:
-	if pending_battle.is_empty():
-		return {}
-	var b: Dictionary = pending_battle
-	var sim: BattleSim = b["sim"]
-	var result: BattleResult = sim.run_to_end()
-	var summary: Dictionary = {}
-	if String(b.get("kind", "site")) == "site":
-		var a: Army = b["army"]
-		armies.append(a)
-		summary = _apply_site_battle(a, town(a.origin), site(b["site_id"]), result)
-	else:
-		summary = _apply_road_battle(b["army"], b["defender_army"], result)
-	pending_battle = {}
-	paused = false
-	return summary
-
-
-## Applies a site battle result; returns {"loot", "burned", "captured"}.
-func _apply_site_battle(a: Army, home: Town, dest: Town, result: BattleResult) -> Dictionary:
-	var summary: Dictionary = {"loot": {}, "burned": 0, "captured": false}
-	var defender_owner: String = dest.owner
-	var involves_player: bool = a.owner == "player" or defender_owner == "player"
-	Town.add_units(dest.units, result.defender_losses, -1)
-	Town.add_units(home.away, result.attacker_losses, -1)
-	a.units = result.attacker_survivors.duplicate()
-	battle_resolved.emit(a, dest.id, result)
-	var att_owner_won: bool = result.attacker_won
-	_count_battle(a.owner if att_owner_won else defender_owner, defender_owner if att_owner_won else a.owner,
-		result.attacker_losses if a.owner == PLAYER_TOWN else result.defender_losses)
-	var verb: String = "Raid" if a.mode == Army.Mode.RAID else "Attack"
-	if result.attacker_won and a.mode == Army.Mode.CAPTURE and War.can_capture(a.units):
-		Town.add_units(home.away, a.units, -1)
-		War.apply_capture(dest, a.owner, home.color, a.units)
-		if dest.is_fort:
-			update_production_bonuses()
-		site_captured.emit(dest.id, a.owner)
-		check_match_end()
-		summary["captured"] = true
-		if involves_player:
-			log_event("%s captured by %s" % [dest.display_name, owner_name(a.owner)])
-		_remove_army(a)
-	elif result.attacker_won:
-		var text: String = "%s on %s won" % [verb, dest.display_name]
-		if a.mode == Army.Mode.RAID:
-			a.loot = War.take_loot(dest, Army.total_carry(a.units))
-			summary["loot"] = a.loot.duplicate()
-			text = "Raid on %s: %s" % [dest.display_name, _loot_text(a.loot, "looted ")]
-			if a.loot.is_empty():
-				text = "Raid on %s: nothing to loot" % dest.display_name
-			if a.burn_fields and not dest.is_fort:
-				var burned: Array[int] = War.burn_fields(dest, int(Defs.mil("raid_burn_fields")))
-				summary["burned"] = burned.size()
-				if not burned.is_empty():
-					text += ", burned %d field%s" % [burned.size(), "" if burned.size() == 1 else "s"]
-		else:
-			text += " but only %d units left, too few to hold it" % a.size()
-		if involves_player:
-			log_event(text)
-		a.turn_home()
-	else:
-		if involves_player:
-			var why: String = " (%s)" % result.note if result.note != "" else ""
-			log_event("%s on %s failed%s: lost %d units" % [verb, dest.display_name, why, Town.count_units(result.attacker_losses)])
-		if a.size() > 0:
-			a.turn_home()
-		else:
-			_remove_army(a)
-	resources_changed.emit(dest.id)
-	return summary
 
 
 static func _loot_text(loot: Dictionary, prefix: String) -> String:
@@ -1220,46 +1115,67 @@ func stationed_defenders(site_id: String, attacker: String, outskirts: bool) -> 
 
 ## Order-driven attack on a site. Outskirts defenders are fought first as a
 ## live Engagement in the outskirts ring (no walls); the army re-arrives when
-## it wins and only then assaults the garrison plus wall defenders.
-## The wall / garrison assault still uses the instant BattleResolver until
-## Phase B2 (walls, siege and capture on the map).
+## it wins and only then assaults the walls: a live SIEGE Engagement at the
+## gate with the garrison and wall defenders (docs 1.6). Nothing is resolved
+## instantly.
 func _order_battle(a: Army, home: Town, dest: Town) -> void:
 	if not armies.has(a) or a.mode == Army.Mode.RETURN or a.size() <= 0:
 		return
 	if _engage_outskirts(a, dest):
 		return
-	a.off_road = false
-	if a.owner == PLAYER_TOWN or dest.owner == PLAYER_TOWN:
-		log_event("Wall assault on %s: quick-resolved (live wall battles come in Phase B2)" % dest.display_name)
+	var running: Engagement = siege_at(dest.id)
+	if running != null:
+		var side: int = join_side(running, a)
+		if side == BattleSim.ATTACKER:
+			var at: Vector3 = running.center - running.fwd * float(Defs.mil("siege_deploy_distance"))
+			a.off_road = true
+			a.world_pos = at
+			running.add_army(a, side, at, home)
+			a.engagement_id = running.id
+		else:
+			a.turn_home()
+		return
+	_start_siege(a, home, dest)
+
+
+## The live siege at `site_id`, or null.
+func siege_at(site_id: String) -> Engagement:
+	for e: Engagement in engagements:
+		if e.siege and e.site_id == site_id:
+			return e
+	return null
+
+
+## Wall / garrison assault: the garrison mans the walls (ranged in the wall
+## slots, melee 6 m inside the gate), DEFEND_WALLS and idle armies in the
+## square join it, and the attacker deploys outside the gate.
+func _start_siege(a: Army, home: Town, dest: Town) -> Engagement:
 	var walls: Array[Army] = stationed_defenders(dest.id, a.owner, false)
-	var before: Dictionary = {}
+	var garrison: Dictionary = _clean_units(dest.units)
+	# The garrison steps out onto the walls (still counted in upkeep / pop).
+	dest.units = {}
+	Town.add_units(dest.away, garrison)
+	var e := Engagement.create_siege(_next_engagement_id, dest, roads.position_of(dest.id), a, home, garrison, rng.randi())
+	_next_engagement_id += 1
+	a.engagement_id = e.id
+	a.off_road = true
+	a.world_pos = e.center - e.fwd * float(Defs.mil("siege_deploy_distance"))
 	for w: Army in walls:
-		Town.add_units(dest.units, w.units)
-	for u: String in dest.units:
-		before[u] = int(dest.units[u])
-	var sim2: BattleSim = BattleResolver.build(a.units, home, dest.units.duplicate(), dest, {
-		"mode": a.mode, "hold_at_town": true, "rng": rng,
-	})
-	var summary: Dictionary = _apply_site_battle(a, home, dest, sim2.run_to_end())
-	# Hand survivors back to the wall armies in proportion to what they brought.
-	for w: Army in walls:
-		var wh: Town = town(w.origin)
-		var back: Dictionary = {}
-		for u: String in w.units:
-			var total: int = int(before.get(u, 0))
-			var left: int = 0 if bool(summary["captured"]) else int(dest.units.get(u, 0))
-			var keep: int = mini(int(floor(float(w.units[u]) * float(left) / maxf(float(total), 1.0))), left)
-			back[u] = keep
-			if not bool(summary["captured"]):
-				dest.units[u] = left - keep
-		if wh != null:
-			var lost: Dictionary = w.units.duplicate()
-			Town.add_units(lost, back, -1)
-			Town.add_units(wh.away, lost, -1)
-		w.units = _clean_units(back)
-		if w.size() <= 0:
-			_remove_army(w)
-	dest.units = _clean_units(dest.units)
+		if w.engagement_id >= 0:
+			continue
+		e.add_army(w, BattleSim.DEFENDER, e.center + e.fwd * 6.0, town(w.origin))
+		w.engagement_id = e.id
+	engagements.append(e)
+	latest_battle_pos = e.center
+	has_latest_battle = true
+	engagement_started.emit(e)
+	resources_changed.emit(dest.id)
+	if a.owner == PLAYER_TOWN or dest.owner == PLAYER_TOWN:
+		var note: String = ""
+		if dest.level("wall") >= int(Defs.mil("capture_needs_siege_engine_wall_level")) and int(a.units.get("siege_engine", 0)) <= 0:
+			note = " - Wall L%d: no Siege Engine, the gate will hold" % dest.level("wall")
+		log_event("Siege of %s: %s at the walls (Space to watch)%s" % [dest.display_name, a.name if a.owner == PLAYER_TOWN and a.name != "" else owner_name(a.owner), note])
+	return e
 
 
 ## Starts (or joins) a live outskirts fight between attacker `a`, standing at
@@ -1397,11 +1313,19 @@ func _join_engagements() -> void:
 
 func _step_engagements(dt: float) -> void:
 	var morale: float = float(Defs.mil("morale_retreat_strength"))
+	var far_d: float = float(Defs.mil("far_view_distance"))
 	for e: Engagement in engagements.duplicate():
+		e.set_far(has_view and Vector2(e.center.x - view_point.x, e.center.z - view_point.z).length() > far_d)
+		var was_open: bool = e.breach_age >= 0.0
 		e.step(dt)
+		if e.siege and not was_open and e.breach_age >= 0.0:
+			_on_breach(e)
 		if not e.sim.finished and not e.deploying():
 			for a: Army in e.active_armies():
 				if e.retreating.has(a.id) or a.fight_to_last:
+					continue
+				if e.siege and e.side_of(a) == BattleSim.DEFENDER:
+					# Wall defenders hold to the last: they are home.
 					continue
 				if e.alive_of(a) > 0 and e.strength_of(a) <= morale:
 					e.start_retreat(a)
@@ -1449,6 +1373,9 @@ func _leave_engagement(e: Engagement, a: Army, fled: bool) -> void:
 
 
 func _end_engagement(e: Engagement) -> void:
+	if e.siege:
+		_end_siege(e)
+		return
 	var win: int = e.winner_side()
 	var result := BattleResult.new()
 	result.attacker_won = win == BattleSim.ATTACKER
@@ -1504,6 +1431,119 @@ func _end_engagement(e: Engagement) -> void:
 		log_event("Battle won by %s (you lost %d)" % [owner_name(winner_owner), Town.count_units(player_lost)])
 	if first[0] != null and first[1] != null:
 		road_battle_resolved.emit(first[0], first[1], result)
+	engagement_ended.emit(e)
+
+
+## The gate (or a wall segment) broke: the town shows the broken gate / gap.
+func _on_breach(e: Engagement) -> void:
+	var t: Town = site(e.site_id)
+	if t == null:
+		return
+	t.breach = "wall" if e.sim.wall_breached else "gate"
+	walls_changed.emit(t.id)
+	for side: Array in e.sides:
+		for a: Army in side:
+			if a.owner == PLAYER_TOWN or t.owner == PLAYER_TOWN:
+				log_event("BREACH at %s: the %s is down, fighting in the gap" % [t.display_name, t.breach])
+				return
+
+
+## Ends a siege: books every army, hands the garrison survivors back, and on
+## a completed capture ring flips the town (level loss, halved stock, GDD 5).
+func _end_siege(e: Engagement) -> void:
+	var win: int = e.winner_side()
+	var dest: Town = site(e.site_id)
+	engagements.erase(e)
+	var garrison_in: Dictionary = e.joined_units.get(Engagement.GARRISON_KEY, {})
+	var garrison_left: Dictionary = e.survivors_of(Engagement.GARRISON_KEY)
+	var def_owner: String = dest.owner
+	Town.add_units(dest.away, garrison_in, -1)
+	var lead: Army = null
+	for a: Army in e.sides[0]:
+		if not e.left.has(a.id) and (lead == null or e.alive_of(a) > e.alive_of(lead)):
+			lead = a
+	var att_owner: String = lead.owner if lead != null else (e.sides[0][0] as Army).owner
+	var involves_player: bool = att_owner == PLAYER_TOWN or def_owner == PLAYER_TOWN
+	var result := BattleResult.new()
+	result.attacker_won = win == BattleSim.ATTACKER
+	result.context = e.sim.context
+	result.duration = e.sim.time
+	result.gate_damage = e.sim.gate_damage
+	result.wall_damage = e.sim.wall_damage
+	result.gate_breached = e.sim.has_wall() and e.sim.gate_open()
+	result.kills = e.sim.kills.duplicate()
+	result.defender_survivors = garrison_left
+	result.defender_losses = e.losses_of(Engagement.GARRISON_KEY)
+	if e.sides[0].size() > 0:
+		var first: Army = e.sides[0][0]
+		result.attacker_survivors = e.survivors(first)
+		result.attacker_losses = e.losses(first)
+	if win == BattleSim.DEFENDER and e.sim.note == "" and e.sim.has_wall() and not e.sim.gate_open() \
+			and dest.level("wall") >= int(Defs.mil("capture_needs_siege_engine_wall_level")):
+		e.sim.note = "Wall L%d needs a Siege Engine" % dest.level("wall")
+	result.note = e.sim.note
+	for s: int in 2:
+		for a: Army in e.sides[s]:
+			if e.left.has(a.id):
+				continue
+			if s == win:
+				_leave_engagement(e, a, false)
+				if a.size() <= 0:
+					_remove_army(a)
+					continue
+				a.reform_left = float(Defs.mil("reform_time"))
+				a.peak_size = maxi(a.peak_size, a.size())
+			elif s == BattleSim.DEFENDER and a.origin == dest.id:
+				# The town's own wall armies fall with it.
+				_leave_engagement(e, a, false)
+				var home: Town = town(a.origin)
+				if home != null:
+					Town.add_units(home.away, a.units, -1)
+				a.units = {}
+				_remove_army(a)
+			else:
+				_leave_engagement(e, a, true)
+	_count_battle(att_owner if win == 0 else def_owner, def_owner if win == 0 else att_owner, {})
+	var captured: bool = false
+	if win == BattleSim.ATTACKER and e.sim.captured and lead != null and armies.has(lead) and War.can_capture(lead.units):
+		var home: Town = town(lead.origin)
+		if home != null:
+			Town.add_units(home.away, lead.units, -1)
+		War.apply_capture(dest, lead.owner, home.color if home != null else dest.color, lead.units)
+		if dest.is_fort:
+			update_production_bonuses()
+		captured = true
+		_remove_army(lead)
+		for a: Army in e.sides[0]:
+			if armies.has(a) and a.engagement_id < 0 and a.mode != Army.Mode.RETURN:
+				a.turn_home()
+		site_captured.emit(dest.id, att_owner)
+		if involves_player:
+			log_event("%s captured by %s after holding the Town Hall for %ds" % [dest.display_name, owner_name(att_owner), roundi(e.sim.capture_time)])
+		check_match_end()
+	else:
+		Town.add_units(dest.units, garrison_left)
+		for a: Army in e.sides[0]:
+			if not armies.has(a) or a.engagement_id >= 0:
+				continue
+			if win == BattleSim.ATTACKER and a.mode == Army.Mode.RAID:
+				a.add_loot(War.take_loot(dest, a.carry_left()))
+			if a.mode != Army.Mode.RETURN:
+				a.turn_home()
+		if involves_player:
+			if win == BattleSim.ATTACKER and e.sim.captured:
+				log_event("Siege of %s won, but too few units are left to hold it" % dest.display_name)
+			elif win == BattleSim.ATTACKER:
+				log_event("Siege of %s won" % dest.display_name)
+			else:
+				var why: String = " (%s)" % result.note if result.note != "" else ""
+				log_event("Siege of %s failed%s: attackers lost %d units" % [dest.display_name, why, Town.count_units(result.attacker_losses)])
+	if dest.breach != "":
+		dest.breach = ""
+		walls_changed.emit(dest.id)
+	if lead != null:
+		battle_resolved.emit(lead, dest.id, result)
+	resources_changed.emit(dest.id)
 	engagement_ended.emit(e)
 
 

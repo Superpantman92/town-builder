@@ -334,7 +334,6 @@
 		"raid_plunder_time": 30.0,
 		"gate_hp_share": 0.4,
 		"gate_half_width": 2.5,
-		"wall_width": 44.0,
 		"wall_range_bonus": 0.25,
 		"wall_ranged_damage_taken": 0.5,
 		"wall_accuracy_cap": 0.95,
@@ -344,7 +343,7 @@
 		"splash_friendly_hit_chance": 0.25,
 		"miss_offset_max": 4.0,
 		"stray_hit_radius": 0.7,
-		"max_soldiers_per_side": 80,
+		"max_soldiers_per_side": 150,
 		"projectile_speed": {
 			"arrow": 32.0,
 			"bolt": 42.0,
@@ -365,7 +364,19 @@
 		"raid_max_fields": 3,
 		"wall_archer_reach": 20.0,
 		"wall_archer_efficiency": 0.35,
-		"map_sim_step": 0.5
+		"map_sim_step": 0.5,
+		"far_tick": 0.2,
+		"wall_slots_per_segment": 10,
+		"wall_front_segments": 3,
+		"melee_gate_depth": 6.0,
+		"siege_time_limit": 600.0,
+		"siege_deploy_distance": 30.0,
+		"capture_time": 60.0,
+		"capture_radius": 8.0,
+		"catapult_segment_share": 0.5,
+		"town_wall_radius": 19.0,
+		"fort_wall_radius": 7.0,
+		"far_view_distance": 140.0
 	},
 	"research": {
 		"lines": [
