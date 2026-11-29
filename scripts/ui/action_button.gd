@@ -1,6 +1,6 @@
 class_name ActionButton
 extends Button
-## 64x64 action grid button (C4): 48 px glyph, name underneath, hotkey letter
+## 64x64 action grid button (C4): flat SVG icon (assets/icons/), name underneath, hotkey letter
 ## bottom-right in a dark pill. Disabled = 40% opacity and greyscale, never
 ## hidden; the rich tooltip leads with the reason in red.
 
@@ -9,6 +9,7 @@ signal action_pressed(action_id: String)
 var action_id: String = ""
 var bbcode: String = ""
 var _glyph: Label
+var _icon: TextureRect
 var _name: Label
 var _key: Label
 
@@ -27,6 +28,17 @@ func _init(p_action: String = "") -> void:
 	_glyph.add_theme_font_size_override("font_size", 28)
 	_glyph.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_glyph)
+	_icon = TextureRect.new()
+	_icon.name = "Icon"
+	_icon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_icon.offset_left = 14
+	_icon.offset_right = -14
+	_icon.offset_top = 6
+	_icon.offset_bottom = -20
+	_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_icon)
 	_name = Label.new()
 	_name.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	_name.offset_top = -18
@@ -52,8 +64,12 @@ func _init(p_action: String = "") -> void:
 	_key.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_key)
 	pressed.connect(func() -> void: action_pressed.emit(action_id))
+	_key.visible = Settings.show_hotkeys
+	Settings.changed.connect(func() -> void: _key.visible = Settings.show_hotkeys)
 	if p_action != "":
-		_glyph.text = ActionCatalog.glyph(p_action)
+		_icon.texture = UiTheme.icon(p_action)
+		# Flat SVG icon; the text glyph is only a fallback.
+		_glyph.text = ActionCatalog.glyph(p_action) if _icon.texture == null else ""
 		_name.text = ActionCatalog.label(p_action)
 		_key.text = ActionCatalog.key_label(p_action)
 
@@ -66,6 +82,8 @@ func update_for(sel: Dictionary) -> void:
 	bbcode = ActionCatalog.tooltip_bbcode(sel, action_id)
 	modulate = Color(1, 1, 1, 0.4) if disabled else Color.WHITE
 	_glyph.modulate = Color(0.7, 0.7, 0.7) if disabled else UiTheme.TEXT
+	# Disabled: greyscale-ish icon (C4).
+	_icon.modulate = Color(0.55, 0.55, 0.55) if disabled else Color.WHITE
 	var active: bool = ActionCatalog.is_active(sel, action_id)
 	if active:
 		add_theme_stylebox_override("normal", UiTheme.active_box())

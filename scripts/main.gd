@@ -71,14 +71,23 @@ func _ready() -> void:
 	$UI.add_child(end)
 	Game.match_ended.connect(_on_match_ended)
 	focus_player()
-	if Game.stress_test or StressTest.requested():
+	camera_rig.edge_pan = Settings.edge_scroll
+	Settings.changed.connect(_on_settings_changed)
+	if Game.stress_test or StressTest.should_auto_start():
 		Game.stress_test = false
+		StressTest.consumed = true
 		var st := StressTest.new()
 		st.name = "StressTest"
 		add_child(st)
 
 
+func _on_settings_changed() -> void:
+	camera_rig.edge_pan = Settings.edge_scroll
+
+
 func _exit_tree() -> void:
+	if Settings.changed.is_connected(_on_settings_changed):
+		Settings.changed.disconnect(_on_settings_changed)
 	Game.ai_enabled = false
 	Game.has_view = false
 	if Game.match_ended.is_connected(_on_match_ended):

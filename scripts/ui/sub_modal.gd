@@ -21,12 +21,7 @@ var _timer: float = 0.0
 
 func _ready() -> void:
 	name = "SubModal"
-	set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	offset_left = -360
-	offset_right = 360
-	# Centred in the map area between the top bar and the command panel.
-	offset_top = -308
-	offset_bottom = 132
+	set_anchors_preset(Control.PRESET_CENTER)
 	grow_horizontal = Control.GROW_DIRECTION_BOTH
 	grow_vertical = Control.GROW_DIRECTION_BOTH
 	var col := VBoxContainer.new()
@@ -34,8 +29,8 @@ func _ready() -> void:
 	var head := HBoxContainer.new()
 	col.add_child(head)
 	_title = Label.new()
-	_title.add_theme_font_size_override("font_size", 18)
-	_title.add_theme_color_override("font_color", UiTheme.GOLD)
+	_title.name = "Title"
+	_title.theme_type_variation = "Heading"
 	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(_title)
 	var close := Button.new()
@@ -43,6 +38,7 @@ func _ready() -> void:
 	close.text = "✕"
 	close.tooltip_text = "Close (Esc)"
 	close.focus_mode = Control.FOCUS_NONE
+	close.custom_minimum_size = Vector2(40, 36)
 	close.pressed.connect(hide)
 	head.add_child(close)
 	tabs = TabContainer.new()
@@ -70,8 +66,32 @@ func _ready() -> void:
 	info_label.fit_content = true
 	info_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	info_scroll.add_child(info_label)
+	tabs.add_theme_constant_override("icon_max_width", 18)
+	for i: int in TABS.size():
+		tabs.set_tab_icon(i, UiTheme.icon(TABS[i]))
 	tabs.tab_changed.connect(func(_i: int) -> void: refresh())
+	get_viewport().size_changed.connect(fit)
 	hide()
+
+
+## ~720x480, centred in the map area between the top bar and the command
+## panel; shrinks (and may cover the panel) when the scaled view is small.
+func fit() -> void:
+	if not is_inside_tree():
+		return
+	var vp: Vector2 = get_viewport_rect().size
+	var w: float = minf(720.0, vp.x - 32.0)
+	var room: float = vp.y - UiTheme.TOP_BAR_H - UiTheme.PANEL_H - 16.0
+	var h: float = minf(480.0, room)
+	var centre_y: float = (UiTheme.TOP_BAR_H - UiTheme.PANEL_H) / 2.0
+	if room < 360.0:
+		# Not enough room above the panel: centre on the whole view instead.
+		h = minf(h, vp.y - UiTheme.TOP_BAR_H - 16.0)
+		centre_y = UiTheme.TOP_BAR_H / 2.0
+	offset_left = -w / 2.0
+	offset_right = w / 2.0
+	offset_top = centre_y - h / 2.0
+	offset_bottom = centre_y + h / 2.0
 
 
 func _scroll_wrap(tab_name: String, panel: PanelContainer, section: String) -> PanelContainer:
@@ -92,6 +112,7 @@ func open(tab: String, sel: Dictionary = {}) -> void:
 	if tab == "trade" and site != null and site.owner != Game.PLAYER_TOWN:
 		trade_tab.call("set_partner", site.owner)
 	show()
+	fit()
 	refresh()
 
 

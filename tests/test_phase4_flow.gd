@@ -49,7 +49,7 @@ func test_menu_scene_has_buttons() -> void:
 	var menu: Node3D = (load("res://scenes/menu.tscn") as PackedScene).instantiate()
 	add_child_autofree(menu)
 	await wait_process_frames(1)
-	for n: String in ["NewGame", "HowToPlayButton", "StressTest", "Difficulty"]:
+	for n: String in ["NewGame", "HowToPlayButton", "SettingsButton", "CreditsButton", "StressTest", "Difficulty", "AiCount", "Seed"]:
 		assert_not_null(menu.find_child(n, true, false), n)
 	assert_eq(menu.difficulty(), "normal")
 

@@ -106,8 +106,14 @@ func test_catapult_splash_hits_a_clump() -> void:
 	sim.launch(cat, clump[2])
 	for i: int in 30:
 		sim.advance_projectiles(0.1)
+	# Phase C-b: full 60 - 2 armour at the impact, less towards the rim, nearest 4 only.
+	assert_almost_eq(clump[2].hp, 100.0 - 58.0, 0.001, "full damage at the impact")
+	var hurt: int = 0
 	for s: BattleSim.Soldier in clump:
-		assert_almost_eq(s.hp, 100.0 - 58.0, 0.001, "60 - 2 armour to everyone within 3 m")
+		if s.hp < 100.0:
+			hurt += 1
+			assert_true(s.hp >= clump[2].hp, "falloff: no one takes more than the centre")
+	assert_eq(hurt, 4, "max 4 soldiers per stone")
 
 
 func test_wall_bonus_helps_defenders() -> void:
@@ -200,3 +206,34 @@ func test_large_armies_are_scaled_to_the_soldier_cap() -> void:
 	assert_true(r.attacker_won)
 	assert_lte(int(r.attacker_survivors["footman"]), 200)
 	assert_eq(int(r.defender_losses["footman"]), 40)
+
+
+## Phase C-b balance: a stone into a packed defence hits at most
+## `splash_max_victims` soldiers, with damage falling off to the rim.
+func test_catapult_splash_is_capped_with_falloff() -> void:
+	var sim: BattleSim = _sim()
+	var cat: BattleSim.Soldier = sim.add_soldier("catapult", 0, Vector2(0, -25))
+	var packed: Array[BattleSim.Soldier] = []
+	for i: int in 12:
+		var f: BattleSim.Soldier = sim.add_soldier("footman", 1, Vector2.from_angle(TAU * i / 12.0) * (0.3 + 0.13 * i))
+		f.hp = 1e6
+		packed.append(f)
+	var p := BattleSim.Projectile.new()
+	p.team = 0
+	p.shooter_unit = "catapult"
+	p.to = Vector2.ZERO
+	p.hit = true
+	p.dmin = 60.0
+	p.dmax = 60.0
+	p.splash = float(Defs.unit("catapult")["flags"]["splash_radius"])
+	sim.call("_land", p)
+	var hurt: int = 0
+	for f: BattleSim.Soldier in packed:
+		if f.hp < 1e6:
+			hurt += 1
+	assert_eq(hurt, int(Defs.mil("splash_max_victims")), "only the nearest few are hit")
+	assert_gt(1e6 - packed[0].hp, 1e6 - packed[3].hp, "damage falls off from the centre")
+	assert_eq(p.splash, 2.0)
+	assert_almost_eq(BattleSim.splash_falloff(0.0, 2.0), 1.0, 0.001)
+	assert_almost_eq(BattleSim.splash_falloff(2.0, 2.0), 0.4, 0.001)
+	assert_not_null(cat)

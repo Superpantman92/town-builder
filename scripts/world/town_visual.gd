@@ -52,15 +52,8 @@ func rebuild() -> void:
 	_build_walls(town)
 	_build_inner(town)
 	_build_fields(town)
-	var label := Label3D.new()
-	label.text = town.display_name
-	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	label.pixel_size = 0.09
-	label.font_size = 48
-	label.outline_size = 9
-	label.modulate = town.color.lightened(0.35)
+	var label := SiteLabel.new(town.display_name, 44, town.color.lightened(0.35))
 	label.position = Vector3(0, 14, 0)
-	label.no_depth_test = true
 	_content.add_child(label)
 
 

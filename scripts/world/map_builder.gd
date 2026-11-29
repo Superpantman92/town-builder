@@ -35,6 +35,7 @@ func build() -> void:
 			"fort":
 				site = FORT_SCENE.instantiate()
 				site.set("display_name", n["name"])
+				site.set("fort_id", id)
 			"exchange":
 				site = EXCHANGE_SCENE.instantiate()
 		if site == null:

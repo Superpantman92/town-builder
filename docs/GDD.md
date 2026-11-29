@@ -39,7 +39,7 @@ Cost = base x 1.6^level; build time = 20 s x 1.5^level. One build queue (+1 at T
 - Skilled Bowman 80/0/40/20 +5g, 1, 80, 1, 10–14, 24 m, 70%, 6, 25, 30s, Range 3
 - Crossbowman 50/10/70/15 +10g, 1, 90, 3, 18–24 every 2.5 s, 18 m, 70%, 4.5, 25, 30s, Range 2 + Blacksmith 2
 - Skilled Arbalest 70/20/110/20 +20g, 2, 110, 4, 26–34 every 3 s ignores 50% armour, 22 m, 80%, 4, 25, 40s, Range 4
-- Short-range Catapult 150/120/60/30 +20g, 3, 200, 2, 60 to units (3 m splash) or 150 to walls/buildings, 30 m, 40%, 3, 0, 60s, Siege 1; can't breach walls L3+ alone
+- Short-range Catapult 150/120/60/30 +20g, 3, 200, 2, 60 to units (2 m splash, falloff, max 4 hit) or 150 to walls/buildings, 30 m, 40%, 3, 0, 60s, Siege 1; can't breach walls L3+ alone
 - Siege Engine (covered ram) 250/150/150/40 +40g, 4, 450, 8, 300 to walls/gates/buildings only, melee, 2.5, 0, 90s, Siege 3
 Combat: damage = uniform roll - armour (min 1). Real projectiles; a miss deviates and can hit someone else. Units target nearest enemy. Spears beat melee charge, archers beat slow units, catapults beat clumps, melee beats archers once closed. Wall defenders +25% range, -50% ranged damage taken. Gate HP = 40% of wall HP, default breach point.
 
@@ -130,7 +130,7 @@ Data lives in `data/units.json` (`military`). Code: `scripts/sim/battle_sim.gd` 
 - Capture ring (ATTACK only): once the gate is open and no defender is left inside the walls (wall archers don't count), or attackers stand in the 8 m ring on the Town Hall (`capture_radius`), a 60 s banner ring starts (`capture_time`). It only runs while attackers are in the ring and pauses while any defender is in it. When it completes the town flips (section 13: survivors of the strongest attacking army become the garrison if >= 10, every building -1, stock halved); otherwise the army walks home. The broken gate is repaired when the siege ends.
 - Far sim: an engagement more than 140 m from the camera focus (`far_view_distance`) runs the same rules on a 0.2 s (5 Hz) tick (`far_tick`) and draws no projectiles. GUT checks near vs far win rates over 200 seeds stay within 10%.
 - Rendering: one MultiMesh per unit type per team per battle (ModelLibrary `unit_<id>` meshes when present), pooled projectile MultiMeshes per kind on a ballistic arc; beyond 230 m only the marker, strength bar and army tokens are drawn.
-- Stress test: main menu "Stress test", `?stress=1` on the web build or `-- --stress` opens a 300-soldier wall assault and logs FPS once a second (`[stress] ...`).
+- Stress test: main menu "Stress test" (small debug button), `?stress=1` on the web build (auto-starts from the main menu once per session) or `-- --stress` opens a 300-soldier wall assault and logs FPS once a second (`[stress] ...`).
 
 ## 15. Prototype numbers added in phase 4
 Data lives in `data/ai.json` (AI, diplomacy, trade) and `data/units.json` (`military`).
@@ -145,6 +145,7 @@ Data lives in `data/ai.json` (AI, diplomacy, trade) and `data/units.json` (`mili
 - Alliances: 100 gold per proposal (paid even if declined), accepted at relation >= +30, slots 0/1/2/2 by Embassy level. Gifts +1 per 50 resources. Sending a raid or capture at an AI costs -50 with it; at an ally, the alliance breaks and every relation drops by 60. Breaking an alliance by hand costs -20 with that AI. Allied REINFORCE armies join the ally's garrison.
 - Win: hold 3 towns. Lose: hold none. The map pauses on the end screen.
 - Catapult friendly fire: missed stones deviate half as far (0.5x miss offset), and friendly soldiers inside the splash are hit only 25% of the time.
+- Catapult splash vs units (Phase C-b balance pass, for Game Designer review). Before: every soldier within 3 m took the full 60 damage, so one stone into the packed gate defence after a breach hit 8-12 men at once. After: radius 2 m (`splash_radius`), damage falls off linearly from 100% at the impact to 40% at the rim (`splash_falloff_edge` 0.4), and only the nearest 4 soldiers are hit (`splash_max_victims` 4). Structure damage (150 to walls/gates) is unchanged.
 
 ## 16. Prototype numbers added in redesign Phase B1 (real-time map combat)
 - Road encounters: hostile (not allied) armies within 25 m on the same road edge or node stop, 2 s deploy, then fight in place with the TABS-lite rules (`Engagement` wraps a ROAD `BattleSim`). Battle line: melee front, spears 1.6 m behind, ranged 8 m behind, siege 12 m behind. Engagement ring 40 m: armies entering it join (allies on their ally's side; idle and wall armies in a town square don't). Winner re-forms for 3 s, then resumes its order. Long game steps are sliced into 0.5 s so armies can't walk through each other.
@@ -154,3 +155,10 @@ Data lives in `data/ai.json` (AI, diplomacy, trade) and `data/units.json` (`mili
 - Wall archers: garrison ranged units (up to the wall's 31 slots) shoot raiders within 20 m outside the wall: damage/s = count x (mean hit - target armour, min 1) x accuracy / interval x 0.35.
 - Time controls: Pause (P), 1x / 2x / 3x (1 / 2 / 3). Orders are allowed while paused. Diplomacy moved to G. Space jumps to the latest battle.
 - Incoming-attack banner: [Defend Outskirts] [Defend Walls] [Meet on road] send the threatened town's garrison (formed into a new army) or the nearest free home army. Meet on road halts at the first node on the attacker's path the defender reaches 2 s before it, else at the town.
+
+## 17. Phase C-b numbers (menus, settings, polish)
+- New Game: difficulty Easy / Normal / Hard (AI production x0.8 / x1.0 / x1.25), AI rivals 1-3 (Baron, then Warlord, then Merchant are active; the rest stay dormant: they grow and hold their walls but never form armies), seed (blank = random; Restart replays the same seed, difficulty and rival count).
+- Settings: volume 0-100% (Master bus), UI scale 80-150% in 5% steps (root content scale; every panel, menu and button), edge scroll on/off, hotkey letters on buttons on/off. Saved to `user://settings.cfg`.
+- Train cards: click = 1, Shift-click = 5, Ctrl-click = the largest batch you can afford; +5 and Max buttons do the same.
+- Site name labels keep a constant on-screen size and fade from full at 95 m camera distance to hidden at 55 m, so they never cover the town view.
+- Continue (save/load) is not in yet: the match state (armies mid-march, live battles) needs a proper serializer; the button is left out until then.

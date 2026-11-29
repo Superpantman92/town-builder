@@ -434,7 +434,7 @@ static func tooltip_bbcode(sel: Dictionary, id: String) -> String:
 			if n <= 0.0:
 				continue
 			var ok: bool = t != null and float(t.stock.get(r, 0.0)) >= n
-			parts.append("[color=%s]%s %d[/color]" % ["#7bd88f" if ok else "#ff6b5e", UiTheme.resource_glyph(r), int(n)])
+			parts.append("[color=%s]%s %d[/color]" % ["#7bd88f" if ok else "#ff6b5e", UiTheme.icon_bb(r), int(n)])
 		lines.append("  ".join(parts))
 		if float(c["time"]) > 0.0:
 			lines.append("⏱ " + Game.format_clock(float(c["time"])))
