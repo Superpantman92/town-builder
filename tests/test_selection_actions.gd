@@ -34,7 +34,7 @@ func test_selection_kinds() -> void:
 
 func test_button_sets_per_selection() -> void:
 	assert_eq(_ids(ActionCatalog.sel_site("player")),
-		["train", "build", "research", "trade", "diplomacy", "new_army", "defend_walls", "upgrade", "info"] as Array[String])
+		["train", "build", "research", "trade", "place_trade", "diplomacy", "new_army", "defend_walls", "upgrade", "info"] as Array[String])
 	assert_eq(_ids(ActionCatalog.sel_site("baron")),
 		["raid", "capture", "alliance", "trade", "gift", "intel"] as Array[String])
 	assert_eq(_ids(ActionCatalog.sel_site("fort_east")), ["capture", "intel"] as Array[String])
@@ -43,6 +43,7 @@ func test_button_sets_per_selection() -> void:
 	for pair: Array in [["market", "trade"], ["embassy", "diplomacy"], ["watchtower", "intel"], ["blacksmith", "research"]]:
 		Game.player_town().levels[pair[0]] = 1
 		assert_true(_ids(ActionCatalog.sel_building("player", pair[0])).has(pair[1]), "%s: %s" % pair)
+	assert_true(_ids(ActionCatalog.sel_building("player", "market")).has("place_trade"), "Market: Place Trade")
 	Game.player_town().levels["embassy"] = 0
 	assert_eq(_ids(ActionCatalog.sel_building("player", "embassy")), ["build", "upgrade", "info"] as Array[String])
 	Game.player_town().units = {"footman": 10}
@@ -77,6 +78,8 @@ func test_disabled_reasons() -> void:
 	var t: Town = Game.player_town()
 	var field: Dictionary = ActionCatalog.sel_building("player", "field:0")
 	assert_eq(ActionCatalog.disabled_reason(field, "upgrade"), "")
+	assert_eq(ActionCatalog.disabled_reason(ActionCatalog.sel_site("player"), "trade"), "", "Trade opens from Town Hall 1")
+	assert_eq(ActionCatalog.disabled_reason(ActionCatalog.sel_site("player"), "place_trade"), "", "Place Trade opens from Town Hall 1")
 	for r: String in Defs.RESOURCE_IDS:
 		t.stock[r] = 0.0
 	var reason: String = ActionCatalog.disabled_reason(field, "upgrade")
@@ -116,6 +119,7 @@ func test_run_actions() -> void:
 	assert_eq(ActionCatalog.run(field, "upgrade"), "")
 	assert_eq(t.queue.size(), 1, "Upgrade queues the build (1 click)")
 	assert_eq(ActionCatalog.run(ActionCatalog.sel_site("player"), "train"), "modal:train")
+	assert_eq(ActionCatalog.run(ActionCatalog.sel_site("player"), "place_trade"), "panel:place_trade")
 	t.units = {"footman": 10}
 	assert_eq(ActionCatalog.run(ActionCatalog.sel_site("baron"), "raid"), "picker:raid")
 	var a: Army = Game.create_army("player", {"footman": 4})

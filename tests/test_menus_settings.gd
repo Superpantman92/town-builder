@@ -212,6 +212,10 @@ func test_button_sounds() -> void:
 	b.gui_input.emit(e)
 	assert_eq(Sfx.thunks, t + 1, "dull thunk on a disabled press")
 	assert_gt(Sfx.click_stream.data.size(), 0)
+	var before_trade: int = Sfx.trades
+	Sfx.trade()
+	assert_eq(Sfx.trades, before_trade + 1, "trade chime hook")
+	assert_gt(Sfx.trade_stream.data.size(), 0)
 
 
 func test_keybind_list_covers_every_key() -> void:

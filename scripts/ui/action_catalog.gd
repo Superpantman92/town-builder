@@ -27,7 +27,8 @@ const ACTIONS := {
 	"build": ["Build", "▦", KEY_Q, "Open the build grid"],
 	"train": ["Train", "♟", KEY_E, "Open the training screen"],
 	"research": ["Research", "⚒", KEY_Y, "Blacksmith weapon and armour tiers"],
-	"trade": ["Trade", "⇄", KEY_T, "Market swaps, trade offers and the Exchange"],
+	"trade": ["Trade", "⇄", KEY_T, "Trade board, Market swaps, offers and the Exchange"],
+	"place_trade": ["Place Trade", "⇄", KEY_K, "Post an offer on the trade board (from Town Hall 1)"],
 	"diplomacy": ["Diplomacy", "☖", KEY_D, "Relations, gifts and alliances"],
 	"new_army": ["New Army", "✦", KEY_N, "Form an army from the garrison"],
 	"defend_walls": ["Defend Walls", "♜", KEY_W, "Man the walls (wall bonus)"],
@@ -51,8 +52,8 @@ const ACTIONS := {
 
 ## Button set per selection kind, in grid order (5 x 3 = 15 max).
 const SETS := {
-	"none": ["build", "train", "research", "trade", "diplomacy", "new_army"],
-	"own_town": ["train", "build", "research", "trade", "diplomacy", "new_army", "defend_walls", "upgrade", "info"],
+	"none": ["build", "train", "research", "trade", "place_trade", "diplomacy", "new_army"],
+	"own_town": ["train", "build", "research", "trade", "place_trade", "diplomacy", "new_army", "defend_walls", "upgrade", "info"],
 	"plot": ["build", "upgrade", "info"],
 	"enemy_town": ["raid", "capture", "alliance", "trade", "gift", "intel"],
 	"fort": ["capture", "intel"],
@@ -65,7 +66,7 @@ const SETS := {
 ## Extra buttons a building adds after Upgrade / Info.
 const BUILDING_SPECIALS := {
 	"barracks": ["train"], "archery_range": ["train"], "siege_workshop": ["train"],
-	"market": ["trade"], "embassy": ["diplomacy"], "watchtower": ["intel"], "blacksmith": ["research"],
+	"market": ["trade", "place_trade"], "embassy": ["diplomacy"], "watchtower": ["intel"], "blacksmith": ["research"],
 }
 
 const ORDERS := {
@@ -268,12 +269,16 @@ static func disabled_reason(sel: Dictionary, id: String) -> String:
 					return ""
 			return "Needs Barracks 1"
 		"trade":
-			if sel.get("kind", "") == "enemy_town" or sel.get("kind", "") == "exchange":
-				if sel.get("kind", "") == "enemy_town":
-					return Game.trade_block_reason(Game.PLAYER_TOWN, 0.0)
-				return ""
-			if me == null or me.level("market") < 1:
-				return "Needs Market 1"
+			if me == null:
+				return "No town"
+		"place_trade":
+			if me == null:
+				return "No town"
+			var cfg: Dictionary = TradeBoard.config()
+			if Game.trade_offers.size() >= int(cfg.get("max_active_offers", 8)):
+				return "Trade board full"
+			if Game.trade_offers_of(Game.PLAYER_TOWN).size() >= int(cfg.get("max_offers_per_owner", 2)):
+				return "You already have offers up"
 		"new_army":
 			if me == null or me.unit_count() == 0:
 				return "No units in the garrison"
@@ -466,6 +471,8 @@ static func run(sel: Dictionary, id: String) -> String:
 			return "modal:" + id
 		"trade":
 			return "modal:trade"
+		"place_trade":
+			return "panel:place_trade"
 		"intel":
 			return "modal:info"
 		"new_army":

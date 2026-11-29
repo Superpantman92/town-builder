@@ -28,8 +28,13 @@ const BANNER_SHAPES := {"player": "▲", "baron": "■", "warlord": "◆", "merc
 const BODY_FONT := "res://assets/fonts/Inter.ttf"
 const HEADING_FONT := "res://assets/fonts/Cinzel.ttf"
 const ICON_DIR := "res://assets/icons/"
+## Actions that reuse an existing flat icon (no new binary asset).
+const ICON_ALIASES := {"place_trade": "trade"}
 ## Main menu / pause menu buttons (C4).
 const MENU_BUTTON := Vector2(280, 56)
+## Right-edge trade offer strip and its Place Trade panel.
+const STRIP_W := 208.0
+const TRADE_PANEL_W := 360.0
 
 static var _theme: Theme
 static var _fonts: Dictionary = {}
@@ -56,13 +61,15 @@ static func font(heading: bool = false) -> Font:
 
 ## Flat SVG icon for an action or resource id (assets/icons/<id>.svg), or null.
 static func icon(id: String) -> Texture2D:
-	var p: String = ICON_DIR + id + ".svg"
+	var key: String = String(ICON_ALIASES.get(id, id))
+	var p: String = ICON_DIR + key + ".svg"
 	return load(p) as Texture2D if ResourceLoader.exists(p) else null
 
 
 ## BBCode inline icon for tooltips and labels.
 static func icon_bb(id: String, size: int = 14) -> String:
-	var p: String = ICON_DIR + id + ".svg"
+	var key: String = String(ICON_ALIASES.get(id, id))
+	var p: String = ICON_DIR + key + ".svg"
 	return "[img=%d]%s[/img]" % [size, p] if ResourceLoader.exists(p) else resource_glyph(id)
 
 

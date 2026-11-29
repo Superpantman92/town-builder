@@ -8,7 +8,7 @@ const HINTS: Array[String] = [
 	"Arrows, screen edge or middle-drag pan; wheel zooms. Click a rival town for Raid, Capture, Alliance and Trade.",
 	"Send army: RAID to loot and burn fields, CAPTURE to take the town. You can recall until 75% of the way.",
 	"A red banner means an attack is coming. Build a Watchtower for better intel, then Meet on road or Hold at town.",
-	"Market and Embassy (Trade T, Diplomacy D) let you trade with and ally the rivals. P pauses.",
+	"Market (buildable at Town Hall 1) and Embassy (Trade T, Place Trade K, Diplomacy D) let you trade with and ally the rivals. P pauses.",
 	"Goal: hold 3 of the 4 towns. AIs leave you alone for the first 5 minutes. Good luck!",
 ]
 

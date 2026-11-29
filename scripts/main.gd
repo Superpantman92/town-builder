@@ -9,7 +9,6 @@ extends Node3D
 const WarningBanner := preload("res://scripts/ui/warning_banner.gd")
 const EndScreen := preload("res://scripts/ui/end_screen.gd")
 const Tutorial := preload("res://scripts/ui/tutorial.gd")
-const OfferPopup := preload("res://scripts/ui/offer_popup.gd")
 const MatchUI := preload("res://scripts/ui/match_ui.gd")
 const TownVisual := preload("res://scripts/world/town_visual.gd")
 const RoutePreview := preload("res://scripts/world/route_preview.gd")
@@ -50,14 +49,6 @@ func _ready() -> void:
 	tut.offset_top = UiTheme.TOP_BAR_H + 8.0
 	tut.theme = UiTheme.get_theme()
 	$UI.add_child(tut)
-	var offer := OfferPopup.new()
-	offer.anchor_left = 0.5
-	offer.anchor_right = 0.5
-	offer.offset_left = -200.0
-	offer.offset_right = 200.0
-	offer.offset_top = 150.0
-	offer.theme = UiTheme.get_theme()
-	$UI.add_child(offer)
 	var end := EndScreen.new()
 	end.anchor_left = 0.5
 	end.anchor_right = 0.5

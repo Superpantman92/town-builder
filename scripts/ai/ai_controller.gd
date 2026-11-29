@@ -277,21 +277,6 @@ func diplomacy(t: Town) -> void:
 			Game.diplomacy.make_alliance(owner, other)
 			Game.log_event("%s and %s formed an alliance" % [Game.owner_name(owner), Game.owner_name(other)])
 			Game.diplomacy_changed.emit()
-	# Offer a trade to the player now and then.
-	var p: Town = Game.player_town()
-	if p != null and p.owner == Game.PLAYER_TOWN and Game.diplomacy.relation(owner, Game.PLAYER_TOWN) >= 0:
-		if rng.randf() < 0.08 * float(personality.get("trade_bias", 1.0)):
-			var want: String = Trade.deficit(t)
-			var give: String = _surplus(t, want)
-			if want != "" and give != "" and float(p.stock[want]) > 200.0:
-				Game.trade_offered.emit({"from": t.id, "give": give, "give_amount": 150.0, "want": want, "want_amount": 120.0})
-
-
-func _surplus(t: Town, not_this: String) -> String:
-	var best: String = ""
-	var best_v: float = 250.0
-	for r: String in Economy.PRODUCED:
-		if r != not_this and float(t.stock[r]) > best_v:
-			best_v = float(t.stock[r])
-			best = r
-	return best
+	# Trade board: post a fair offer from surplus and take a player's lot.
+	Game.ai_post_trade(t.id)
+	Game.ai_take_trade(t.id)

@@ -32,7 +32,7 @@
 		}
 	],
 	"economy": {
-		"field_base_per_min": 10.0,
+		"field_base_per_min": 16.0,
 		"field_growth": 1.35,
 		"storage_base": 800.0,
 		"storage_growth": 1.4,
@@ -43,7 +43,7 @@
 		"pop_cap_per_house_level": 20,
 		"desertion_interval_s": 10.0,
 		"cost_growth": 1.6,
-		"build_time_base_s": 20.0,
+		"build_time_base_s": 12.0,
 		"build_time_growth": 1.5,
 		"town_hall_build_speed_per_level": 0.1,
 		"base_queue_slots": 1,
@@ -59,11 +59,11 @@
 	},
 	"start": {
 		"stock": {
-			"wood": 300,
-			"stone": 300,
-			"iron": 300,
-			"grain": 300,
-			"gold": 100
+			"wood": 500,
+			"stone": 500,
+			"iron": 500,
+			"grain": 500,
+			"gold": 200
 		},
 		"buildings": {
 			"town_hall": 1,

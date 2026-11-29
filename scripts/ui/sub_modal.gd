@@ -3,6 +3,8 @@ extends PanelContainer
 ## Research | Trade | Diplomacy | Info. Esc or X closes it. The game keeps
 ## running unless paused. (Phase C-b polishes the content.)
 
+signal place_trade_requested
+
 const TABS: Array[String] = ["build", "train", "research", "trade", "diplomacy", "info"]
 const MilitaryTabScript: GDScript = preload("res://scripts/ui/military_tab.gd")
 const DiplomacyPanelScript: GDScript = preload("res://scripts/ui/diplomacy_panel.gd")
@@ -57,6 +59,7 @@ func _ready() -> void:
 	tabs.add_child(research_tab)
 	research_tab.name = "Research"
 	trade_tab = _scroll_wrap("Trade", DiplomacyPanelScript.new(), "trade")
+	trade_tab.connect("place_trade_requested", func() -> void: place_trade_requested.emit())
 	diplomacy_tab = _scroll_wrap("Diplomacy", DiplomacyPanelScript.new(), "diplomacy")
 	var info_scroll := ScrollContainer.new()
 	info_scroll.name = "Info"

@@ -1,6 +1,8 @@
 extends PanelContainer
 ## Diplomacy panel: each rival with relation bar, alliance status and
-## Gift / Propose / Break; trade offers, Market swaps and the Exchange.
+## Gift / Propose / Break; the trade board, Market swaps and the Exchange.
+
+signal place_trade_requested
 
 const RIVALS: Array[String] = ["baron", "warlord", "merchant"]
 const RES: Array[String] = ["wood", "stone", "iron", "grain"]
@@ -17,6 +19,7 @@ var _swap_amt: SpinBox
 var _ex_res: OptionButton
 var _ex_amt: SpinBox
 var _ex_info: Label
+var _board_info: Label
 var _status: Label
 ## "diplomacy", "trade" or "all".
 var section: String = "all"
@@ -60,6 +63,19 @@ func _ready() -> void:
 		var brk := _btn(row, "Break", "Break the alliance", func() -> void: Game.break_alliance(Game.PLAYER_TOWN, o))
 		_rows[o] = {"bar": bar, "status": st, "gift": gift, "propose": prop, "break": brk}
 	col = trade_box
+	var board := HBoxContainer.new()
+	col.add_child(board)
+	var board_title := _lbl("Trade board")
+	board_title.theme_type_variation = "Heading"
+	board_title.add_theme_font_size_override("font_size", 15)
+	board.add_child(board_title)
+	_board_info = _lbl("")
+	_board_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_board_info.add_theme_font_size_override("font_size", 11)
+	_board_info.add_theme_color_override("font_color", Color(UiTheme.TEXT, 0.7))
+	board.add_child(_board_info)
+	_btn(board, "Place Trade", "Open the Place Trade panel (K). Available from Town Hall 1; the give side is escrowed.", func() -> void:
+		place_trade_requested.emit())
 	var offer := HBoxContainer.new()
 	col.add_child(offer)
 	offer.add_child(_lbl("Offer to"))
@@ -70,7 +86,7 @@ func _ready() -> void:
 	_want_amt = _spin(offer, 120)
 	_want = _options(offer, RES)
 	_want.select(2)
-	_btn(offer, "Post", "Send the offer with your merchants (Market needed)", _post_offer)
+	_btn(offer, "Post", "Send a direct offer with your merchants (Market needed)", _post_offer)
 	var swap := HBoxContainer.new()
 	col.add_child(swap)
 	swap.add_child(_lbl("Market swap"))
@@ -79,15 +95,15 @@ func _ready() -> void:
 	swap.add_child(_lbl("->"))
 	_swap_want = _options(swap, RES)
 	_swap_want.select(2)
-	_btn(swap, "Swap", "Fixed swap 3:1 at any Market (2:1 at Market L5)", func() -> void:
-		_say(Game.market_swap(Game.PLAYER_TOWN, RES[_swap_give.selected], RES[_swap_want.selected], _swap_amt.value), "Swapped", "Can't swap (Market needed, enough stock)"))
+	_btn(swap, "Swap", "Fixed swap 2:1 at any Market (3:2 at Market L5)", func() -> void:
+		_say(Game.market_swap(Game.PLAYER_TOWN, RES[_swap_give.selected], RES[_swap_want.selected], _swap_amt.value), "Swapped", "Can't swap (Market needed, enough stock, storage room)"))
 	var ex := HBoxContainer.new()
 	col.add_child(ex)
 	ex.add_child(_lbl("Exchange"))
 	_ex_amt = _spin(ex, 100)
 	_ex_res = _options(ex, RES)
-	_btn(ex, "Buy", "Buy for gold (instant, +10% fee)", func() -> void: _say(Game.exchange_trade(Game.PLAYER_TOWN, RES[_ex_res.selected], _ex_amt.value, true), "Bought", "Can't buy"))
-	_btn(ex, "Sell", "Sell for gold (instant, -10% fee)", func() -> void: _say(Game.exchange_trade(Game.PLAYER_TOWN, RES[_ex_res.selected], _ex_amt.value, false), "Sold", "Can't sell"))
+	_btn(ex, "Buy", "Buy for gold (5% spread, no instant fee)", func() -> void: _say(Game.exchange_trade(Game.PLAYER_TOWN, RES[_ex_res.selected], _ex_amt.value, true), "Bought", "Can't buy"))
+	_btn(ex, "Sell", "Sell for gold (5% spread, no instant fee)", func() -> void: _say(Game.exchange_trade(Game.PLAYER_TOWN, RES[_ex_res.selected], _ex_amt.value, false), "Sold", "Can't sell"))
 	_ex_info = _lbl("")
 	col.add_child(_ex_info)
 	_status = _lbl("")
@@ -114,6 +130,10 @@ func set_partner(owner: String) -> void:
 
 
 func refresh() -> void:
+	if _board_info != null:
+		var level: int = Game.trader_level(Game.PLAYER_TOWN)
+		_board_info.text = "Trader L%d · max %d · %d live offers" % [
+			level, TradeBoard.max_offer(level), Game.trade_offers.size()]
 	for o: String in _rows:
 		var row: Dictionary = _rows[o]
 		var rel: int = Game.diplomacy.relation(Game.PLAYER_TOWN, o)

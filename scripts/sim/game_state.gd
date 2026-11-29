@@ -23,8 +23,12 @@ signal road_battle_resolved(attacker: Army, defender: Army, result: BattleResult
 signal attack_warned(army: Army, town_id: String)
 ## Win (true) or lose (false) for the player.
 signal match_ended(won: bool)
-## An AI town proposes a trade to the player: {"from", "give", "want"}.
-signal trade_offered(offer: Dictionary)
+## The player / AI trade board changed (offer posted, lot taken, withdrawn).
+signal trade_board_changed
+## One lot moved on the board (for the strip's bounce, fly and chime).
+signal trade_lot_taken(offer: Dictionary, buyer_owner: String, give: String, give_amount: float, want: String, want_amount: float)
+## A fresh match was created (new_game); live UI clears its board.
+signal match_started
 signal diplomacy_changed
 ## Phase B1 map combat: a real-time battle started / ended on the world map.
 signal engagement_started(engagement: Engagement)
@@ -69,6 +73,12 @@ var match_over: bool = false
 ## Player match stats for the end screen.
 var stats: Dictionary = {}
 var exchange := Exchange.new()
+## Live trade-board offers. Each: {id, owner, town_id, from, give, want,
+## give_amount, want_amount, give_per_lot, want_per_lot, lot_size, lots_total,
+## lots_left, trader_level, created_at}. The give side is escrowed (already
+## deducted from the seller's stock).
+var trade_offers: Array[Dictionary] = []
+var _next_trade_offer_id: int = 1
 ## Set by the main menu / ?stress=1: the main scene opens the 300-unit FPS test.
 var stress_test: bool = false
 ## Tutorial hints already shown this session.
@@ -108,6 +118,8 @@ func new_game(seed_value: int = -1, p_difficulty: String = "", p_ai_count: int =
 	warnings.clear()
 	diplomacy = Diplomacy.new()
 	exchange = Exchange.new()
+	trade_offers.clear()
+	_next_trade_offer_id = 1
 	match_over = false
 	stats = {"battles_won": 0, "battles_lost": 0, "units_trained": 0, "units_lost": 0, "gathered": 0.0}
 	towns.clear()
@@ -136,6 +148,8 @@ func new_game(seed_value: int = -1, p_difficulty: String = "", p_ai_count: int =
 			if active < ai_count:
 				ai[id] = AiController.new(id, t.owner)
 				active += 1
+	match_started.emit()
+	trade_board_changed.emit()
 
 
 func town(id: String) -> Town:
@@ -681,27 +695,15 @@ func propose_trade(from_town: String, to_town: String, give: String, give_amt: f
 		if a.owner == PLAYER_TOWN:
 			log_event("%s declined your offer" % owner_name(b.owner))
 		return false
-	Trade.execute(a, give, give_amt, b, want, want_amt)
+	if not Trade.execute(a, give, give_amt, b, want, want_amt):
+		if a.owner == PLAYER_TOWN:
+			log_event("%s hasn't room for that trade" % owner_name(b.owner))
+		return false
 	diplomacy.on_fair_trade(a.owner, b.owner)
 	diplomacy_changed.emit()
 	if a.owner == PLAYER_TOWN:
 		log_event("Trade with %s: %d %s for %d %s" % [owner_name(b.owner), int(give_amt), give, int(want_amt), want])
 	resources_changed.emit(from_town)
-	return true
-
-
-## Accepts an AI offer {"from", "give", "give_amount", "want", "want_amount"}.
-func accept_offer(offer: Dictionary) -> bool:
-	var ai_town: Town = town(offer["from"])
-	var p: Town = player_town()
-	if ai_town == null or p == null:
-		return false
-	if not Trade.execute(ai_town, offer["give"], float(offer["give_amount"]), p, offer["want"], float(offer["want_amount"])):
-		return false
-	diplomacy.on_fair_trade(ai_town.owner, PLAYER_TOWN)
-	diplomacy_changed.emit()
-	log_event("Accepted %s's offer: got %d %s" % [owner_name(ai_town.owner), int(offer["give_amount"]), offer["give"]])
-	resources_changed.emit(PLAYER_TOWN)
 	return true
 
 
@@ -723,15 +725,237 @@ func exchange_trade(town_id: String, resource: String, amount: float, buying: bo
 	return ok
 
 
-## Gift resources to another owner's capital (+1 relation per 50).
+# --- Trade board (GDD section 7) --------------------------------------------
+
+func trader_level(town_id: String) -> int:
+	return TradeBoard.trader_level(town(town_id))
+
+
+func trade_offer(offer_id: int) -> Dictionary:
+	for offer: Dictionary in trade_offers:
+		if int(offer["id"]) == offer_id:
+			return offer
+	return {}
+
+
+## Offers currently posted by one owner ("player", "baron", ...).
+func trade_offers_of(owner: String) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for offer: Dictionary in trade_offers:
+		if String(offer["owner"]) == owner:
+			out.append(offer)
+	return out
+
+
+## "" when this player / AI town can post the offer, else a short UI reason.
+func trade_board_block_reason(town_id: String, give: String, want: String,
+		ratio: Vector2i, give_amount: float) -> String:
+	var t: Town = town(town_id)
+	if t == null:
+		return "No town"
+	if not TradeBoard.RESOURCES.has(give) or not TradeBoard.RESOURCES.has(want):
+		return "Pick a resource"
+	if give == want:
+		return "Pick two different resources"
+	if ratio.x < 1 or ratio.y < 1:
+		return "Pick a ratio"
+	var level: int = TradeBoard.trader_level(t)
+	var cap: int = TradeBoard.max_offer(level)
+	if give_amount <= 0.0:
+		return "Choose an amount"
+	if give_amount > float(cap):
+		return "Trader L%d allows %d per offer" % [level, cap]
+	var cfg: Dictionary = TradeBoard.config()
+	var active: int = trade_offers.size()
+	if active >= int(cfg.get("max_active_offers", 8)):
+		return "Trade board full"
+	if trade_offers_of(t.owner).size() >= int(cfg.get("max_offers_per_owner", 2)):
+		return "You already have %d offers up" % int(cfg.get("max_offers_per_owner", 2))
+	var terms: Dictionary = TradeBoard.terms_for_ratio(level, ratio, give_amount)
+	if terms.is_empty() or not bool(terms.get("ok", false)):
+		return "Need at least %d %s (one lot)" % [TradeBoard.lot_size(level) * ratio.x, give.capitalize()]
+	var need: float = float(terms["give_amount"])
+	if float(t.stock.get(give, 0.0)) < need:
+		return "Need %d %s (you have %d)" % [int(need), give.capitalize(), int(float(t.stock.get(give, 0.0)))]
+	return ""
+
+
+## Posts an offer and escrows the give side. Returns {} when blocked.
+func place_trade_offer(town_id: String, give: String, want: String,
+		ratio: Vector2i, give_amount: float) -> Dictionary:
+	var t: Town = town(town_id)
+	if t == null or trade_board_block_reason(town_id, give, want, ratio, give_amount) != "":
+		return {}
+	var level: int = TradeBoard.trader_level(t)
+	var terms: Dictionary = TradeBoard.terms_for_ratio(level, ratio, give_amount)
+	return _post_trade_terms(t, give, want, terms)
+
+
+## Convenience for callers that only know both amounts (tests, scripts).
+func place_trade_offer_amounts(town_id: String, give: String, want: String,
+		give_amount: float, want_amount: float) -> Dictionary:
+	var t: Town = town(town_id)
+	if t == null:
+		return {}
+	var terms: Dictionary = TradeBoard.terms_for_amounts(TradeBoard.trader_level(t), give_amount, want_amount)
+	if terms.is_empty() or not bool(terms.get("ok", false)):
+		return {}
+	var ratio: Vector2i = Vector2i(int(terms["ratio_g"]), int(terms["ratio_w"]))
+	if trade_board_block_reason(town_id, give, want, ratio, give_amount) != "":
+		return {}
+	return _post_trade_terms(t, give, want, terms)
+
+
+func _post_trade_terms(t: Town, give: String, want: String, terms: Dictionary) -> Dictionary:
+	var amount: float = float(terms["give_amount"])
+	if float(t.stock.get(give, 0.0)) < amount:
+		return {}
+	# Escrow: the give side leaves the seller's stock now, so it cannot be
+	# spent or offered twice. Cancelling refunds the unsold lots.
+	t.stock[give] = float(t.stock[give]) - amount
+	var offer: Dictionary = {
+		"id": _next_trade_offer_id,
+		"owner": t.owner,
+		"town_id": t.id,
+		"from": t.id,
+		"give": give,
+		"want": want,
+		"give_amount": amount,
+		"want_amount": float(terms["want_amount"]),
+		"give_per_lot": int(terms["give_per_lot"]),
+		"want_per_lot": int(terms["want_per_lot"]),
+		"lot_size": int(terms["lot_size"]),
+		"ratio_g": int(terms["ratio_g"]),
+		"ratio_w": int(terms["ratio_w"]),
+		"lots_total": int(terms["lots"]),
+		"lots_left": int(terms["lots"]),
+		"trader_level": TradeBoard.trader_level(t),
+		"created_at": clock,
+	}
+	_next_trade_offer_id += 1
+	trade_offers.append(offer)
+	if t.owner == PLAYER_TOWN:
+		log_event("Posted trade: %d %s for %d %s (%d lots of %d:%d)" % [
+			int(offer["give_amount"]), give, int(offer["want_amount"]), want,
+			int(offer["lots_total"]), int(offer["ratio_g"]), int(offer["ratio_w"])])
+	resources_changed.emit(t.id)
+	trade_board_changed.emit()
+	return offer
+
+
+## Buys exactly one lot. Rejects (and charges nothing) when either store is
+## full or the buyer cannot pay. Returns true when the lot moved.
+func take_trade_lot(offer_id: int, buyer_town_id: String = PLAYER_TOWN) -> bool:
+	var offer: Dictionary = trade_offer(offer_id)
+	if offer.is_empty():
+		return false
+	var buyer: Town = town(buyer_town_id)
+	var seller: Town = town(String(offer["town_id"]))
+	var reason: String = TradeBoard.buy_block_reason(offer, buyer, seller)
+	if reason != "":
+		if buyer != null and buyer.owner == PLAYER_TOWN:
+			log_event("Can't take that lot: %s" % reason)
+		return false
+	var moved: Dictionary = TradeBoard.apply_lot(offer, buyer, seller)
+	var buyer_owner: String = buyer.owner
+	var snapshot: Dictionary = offer.duplicate(true)
+	if int(offer["lots_left"]) <= 0:
+		trade_offers.erase(offer)
+	if buyer_owner == PLAYER_TOWN:
+		log_event("Bought %d %s for %d %s (%d lots left)" % [
+			int(moved["give_amount"]), moved["give"], int(moved["want_amount"]), moved["want"],
+			int(moved["lots_left"])])
+	elif seller != null and seller.owner == PLAYER_TOWN:
+		log_event("%s bought %d %s for %d %s (%d lots left)" % [
+			owner_name(buyer_owner), int(moved["give_amount"]), moved["give"],
+			int(moved["want_amount"]), moved["want"], int(moved["lots_left"])])
+	resources_changed.emit(buyer_town_id)
+	if seller != null:
+		resources_changed.emit(seller.id)
+	trade_lot_taken.emit(snapshot, buyer_owner, String(moved["give"]),
+		float(moved["give_amount"]), String(moved["want"]), float(moved["want_amount"]))
+	trade_board_changed.emit()
+	return true
+
+
+## Withdraws an offer and refunds every unsold lot to the seller's store.
+func cancel_trade_offer(offer_id: int, town_id: String = "") -> bool:
+	var offer: Dictionary = trade_offer(offer_id)
+	if offer.is_empty():
+		return false
+	if town_id != "" and String(offer["town_id"]) != town_id:
+		return false
+	if town_id == PLAYER_TOWN and String(offer["owner"]) != PLAYER_TOWN:
+		return false
+	var seller: Town = town(String(offer["town_id"]))
+	if seller == null:
+		return false
+	var refund: float = TradeBoard.refund_remaining(offer, seller)
+	trade_offers.erase(offer)
+	if seller.owner == PLAYER_TOWN:
+		log_event("Withdrew trade: %d %s returned" % [int(refund), offer["give"]])
+	resources_changed.emit(seller.id)
+	trade_board_changed.emit()
+	return true
+
+
+## AI loop hook: maybe post one board offer. `force` skips the random gate.
+func ai_post_trade(town_id: String, force: bool = false) -> Dictionary:
+	var t: Town = town(town_id)
+	if t == null:
+		return {}
+	var cfg: Dictionary = TradeBoard.config()
+	if trade_offers_of(t.owner).size() >= int(cfg.get("max_offers_per_owner", 2)):
+		return {}
+	if trade_offers.size() >= int(cfg.get("max_active_offers", 8)):
+		return {}
+	if not force and rng.randf() > float(cfg.get("ai_offer_chance", 0.5)):
+		return {}
+	var terms: Dictionary = TradeBoard.ai_offer(t)
+	if terms.is_empty():
+		return {}
+	var give: String = String(terms["give"])
+	var want: String = String(terms["want"])
+	if trade_board_block_reason(town_id, give, want,
+			Vector2i(int(terms["ratio_g"]), int(terms["ratio_w"])), float(terms["give_amount"])) != "":
+		return {}
+	return _post_trade_terms(t, give, want, terms)
+
+
+## AI loop hook: maybe buy one lot from a player offer.
+func ai_take_trade(town_id: String, force: bool = false) -> bool:
+	var t: Town = town(town_id)
+	if t == null:
+		return false
+	if not force and rng.randf() > float(TradeBoard.config().get("ai_buy_chance", 0.6)):
+		return false
+	for offer: Dictionary in trade_offers:
+		if String(offer["owner"]) != PLAYER_TOWN:
+			continue
+		var seller: Town = town(String(offer["town_id"]))
+		if TradeBoard.buy_block_reason(offer, t, seller) != "":
+			continue
+		if not TradeBoard.ai_wants(offer, t):
+			continue
+		return take_trade_lot(int(offer["id"]), town_id)
+	return false
+
+
+## Gift resources to another owner's capital (+1 relation per 50). Sends only
+## what fits in the receiver's store and charges the giver for that amount.
 func gift(from_town: String, to_owner: String, resource: String, amount: float) -> bool:
 	var a: Town = town(from_town)
 	var b: Town = _first_town_of(to_owner)
 	if a == null or b == null or amount <= 0.0 or float(a.stock.get(resource, 0.0)) < amount:
 		return false
-	a.stock[resource] = float(a.stock[resource]) - amount
-	b.stock[resource] = minf(float(b.stock[resource]) + amount, Economy.cap(b, resource) if resource != "gold" else INF)
-	diplomacy.on_gift(a.owner, to_owner, amount)
+	var cap: float = Economy.cap(b, resource) if resource != "gold" else INF
+	var room: float = INF if is_inf(cap) else maxf(0.0, cap - float(b.stock.get(resource, 0.0)))
+	var sent: float = minf(amount, room)
+	if sent <= 0.0:
+		return false
+	a.stock[resource] = float(a.stock[resource]) - sent
+	b.stock[resource] = float(b.stock[resource]) + sent
+	diplomacy.on_gift(a.owner, to_owner, sent)
 	diplomacy_changed.emit()
 	resources_changed.emit(from_town)
 	return true

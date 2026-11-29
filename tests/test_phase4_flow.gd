@@ -58,7 +58,7 @@ func test_main_scene_has_phase4_ui() -> void:
 	var main: Node3D = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	add_child_autofree(main)
 	await wait_process_frames(1)
-	for n: String in ["WarningBanner", "Tutorial", "DiplomacyPanel", "EndScreen", "OfferPopup", "DiplomacyButton"]:
+	for n: String in ["WarningBanner", "Tutorial", "DiplomacyPanel", "EndScreen", "TradeStrip", "PlaceTradePanel", "DiplomacyButton"]:
 		assert_not_null(main.find_child(n, true, false), n)
 	Game.town("warlord").units = {"footman": 4}
 	Game.send_army("warlord", "player", {"footman": 4}, Army.Mode.RAID)
@@ -75,9 +75,9 @@ func test_swap_ratios() -> void:
 	t.levels["market"] = 1
 	var iron: float = float(t.stock["iron"])
 	assert_true(Trade.swap(t, "wood", "iron", 90.0))
-	assert_almost_eq(float(t.stock["iron"]), iron + 30.0, 0.01)
+	assert_almost_eq(float(t.stock["iron"]), iron + 45.0, 0.01)
 	t.levels["market"] = 5
-	assert_almost_eq(Trade.swap_ratio(t), 2.0, 0.001)
+	assert_almost_eq(Trade.swap_ratio(t), 1.5, 0.001)
 	assert_eq(Trade.capacity(t), 5000.0)
 
 
@@ -90,7 +90,7 @@ func test_exchange_pricing_and_clamp() -> void:
 	assert_almost_eq(Exchange.mid_price("wood", 1.0), 2.5, 0.001, "clamped high")
 	var ex := Exchange.new()
 	assert_gt(ex.buy_price("wood"), ex.sell_price("wood"))
-	assert_almost_eq(ex.buy_price("wood"), 1.05 * 1.1, 0.001)
+	assert_almost_eq(ex.buy_price("wood"), 1.025, 0.001, "5% spread, no instant fee")
 	var t: Town = Game.player_town()
 	var gold: float = float(t.stock["gold"])
 	assert_true(ex.sell(t, "wood", 100.0))

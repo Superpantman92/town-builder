@@ -53,7 +53,7 @@ static func portrait(sel: Dictionary) -> Dictionary:
 				out["title"] = String(Game.roads.nodes[sel["site"]]["name"])
 				out["subtitle"] = "Neutral market · trade for gold"
 				out["color"] = Color(0.9, 0.8, 0.4)
-				lines.append("Buy and sell resources for gold, +/-10% fee")
+				lines.append("Buy and sell resources for gold, 5% spread")
 			else:
 				out["title"] = t.display_name
 				out["owner"] = t.owner

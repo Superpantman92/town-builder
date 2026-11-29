@@ -31,6 +31,8 @@ var form: PanelContainer
 var log_panel: PanelContainer
 var armies_popup: PanelContainer
 var menu_popup: Control
+var trade_strip: Control
+var place_trade_panel: Control
 var buttons: Dictionary = {}
 var _grid_ids: Array[String] = []
 var _portrait_title: Label
@@ -66,13 +68,18 @@ func _ready() -> void:
 	add_child(queue_chips)
 	toasts = preload("res://scripts/ui/toasts.gd").new()
 	toasts.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-	toasts.offset_left = -330
-	toasts.offset_right = -8
+	toasts.offset_left = -UiTheme.STRIP_W - 330
+	toasts.offset_right = -UiTheme.STRIP_W - 8
 	toasts.offset_top = UiTheme.TOP_BAR_H + 8
 	toasts.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	add_child(toasts)
 	_build_hint()
+	trade_strip = preload("res://scripts/ui/trade_strip.gd").new()
+	trade_strip.set("top_bar", top_bar)
+	trade_strip.connect("place_trade_pressed", open_place_trade)
+	add_child(trade_strip)
 	modal = preload("res://scripts/ui/sub_modal.gd").new()
+	modal.connect("place_trade_requested", open_place_trade)
 	add_child(modal)
 	picker = preload("res://scripts/ui/army_picker.gd").new()
 	add_child(picker)
@@ -82,6 +89,9 @@ func _ready() -> void:
 	form = preload("res://scripts/ui/army_form.gd").new()
 	add_child(form)
 	form.formed.connect(func(a: Army) -> void: select(ActionCatalog.sel_army(a.id)))
+	place_trade_panel = preload("res://scripts/ui/place_trade_panel.gd").new()
+	add_child(place_trade_panel)
+	place_trade_panel.connect("closed", _on_place_trade_closed)
 	_build_log()
 	_build_armies_popup()
 	_build_menu()
@@ -241,6 +251,7 @@ func _build_menu() -> void:
 
 
 func _toggle(p: Control) -> void:
+	close_place_trade()
 	var show_it: bool = not p.visible
 	for other: Control in [log_panel, armies_popup, menu_popup]:
 		other.hide()
@@ -317,7 +328,11 @@ func _on_army_removed(id: int) -> void:
 
 func _process(delta: float) -> void:
 	# Toasts share the top-right corner with the centred pop-ups: hide them meanwhile.
-	toasts.visible = not (modal.visible or picker.visible or form.visible or log_panel.visible or armies_popup.visible or menu_popup.visible)
+	toasts.visible = not (modal.visible or picker.visible or form.visible or log_panel.visible or armies_popup.visible or menu_popup.visible or place_trade_panel.visible)
+	# At narrow scaled sizes the centred modal can reach the right edge; give it
+	# the stage while it is open and bring the offer strip back afterwards.
+	var narrow: bool = get_viewport_rect().size.x < 1120.0
+	trade_strip.visible = not place_trade_panel.visible and not (modal.visible and narrow)
 	_timer += delta
 	if _timer >= 0.25:
 		_timer = 0.0
@@ -365,6 +380,8 @@ func press(id: String) -> String:
 			picker.call("open", kind, String(selection["site"]))
 	elif result.begins_with("form:"):
 		form.call("open", result.substr(5), int(selection.get("army", -1)))
+	elif result.begins_with("panel:"):
+		open_place_trade()
 	elif result.begins_with("select_army:"):
 		select(ActionCatalog.sel_army(int(result.substr(12))))
 	elif result == "deselect":
@@ -375,7 +392,33 @@ func press(id: String) -> String:
 
 
 func open_modal(tab: String) -> void:
+	close_place_trade()
+	if get_viewport_rect().size.x < 1120.0:
+		trade_strip.hide()
 	modal.call("open", tab, selection)
+
+
+## Opens the right-side Place Trade panel; the offer strip steps aside.
+func open_place_trade() -> void:
+	if modal.visible:
+		modal.hide()
+	for p: Control in [picker, form, log_panel, armies_popup]:
+		p.hide()
+	trade_strip.hide()
+	place_trade_panel.call("open")
+
+
+func close_place_trade() -> void:
+	if place_trade_panel != null and place_trade_panel.visible:
+		place_trade_panel.hide()
+	if trade_strip != null:
+		trade_strip.show()
+		trade_strip.call("refresh")
+
+
+func _on_place_trade_closed() -> void:
+	trade_strip.show()
+	trade_strip.call("refresh")
 
 
 ## Hotkeys for the current selection's buttons. True when handled.
@@ -397,6 +440,9 @@ func handle_key(keycode: int) -> bool:
 func back_out() -> bool:
 	if menu_popup.visible:
 		menu_popup.call("back")
+		return true
+	if place_trade_panel.visible:
+		close_place_trade()
 		return true
 	for p: Control in [picker, form, modal, log_panel, armies_popup]:
 		if p.visible:
