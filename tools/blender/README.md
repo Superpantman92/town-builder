@@ -14,7 +14,7 @@ Pass IDs after `--` to export individual models. Use `--output` to write to a di
 blender --background --factory-startup --python-exit-code 1 --python tools/blender/export.py -- bld_quarry bld_sawmill wall_gate
 ```
 
-Each generated GLB uses one mesh surface, flat normals, packed UVs and a vertex-coloured material. The palette starts with the colours in `scripts/world/palette.gd`. Model dimensions are in metres. Buildings face Blender −Y, which becomes Godot +Z on export. The origin is at ground level in the centre of the footprint. The watchtower and other flagged buildings export a `FlagTop` marker for the owner's flag.
+Each generated GLB uses one mesh surface, flat normals, packed UVs and a vertex-coloured material. The palette starts with the colours in `scripts/world/palette.gd`. Model dimensions are in metres, with the origin at ground level. Buildings face Blender −Y, which becomes Godot +Z on export. Units and the army banner face Godot −Z and use neutral vertex colours for team tinting. The watchtower and other flagged buildings export a `FlagTop` marker for the owner's flag.
 
 The generator prints triangle counts and checks the mesh budgets. The existing Town Hall is a separate asset. After regenerating, run `./tools/run_tests.sh` to import the GLBs and check scene wiring. Commit the GLBs with the corresponding Godot `.import` metadata.
 

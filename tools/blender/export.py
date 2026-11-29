@@ -13,6 +13,7 @@ sys.path.insert(0, str(SCRIPT_DIR))
 import buildings
 import defenses
 import production
+import units
 from geometry import Model
 
 
@@ -37,6 +38,10 @@ MODELS = {
     "wall_gate": defenses.wall_gate,
     "wall_gate_broken": defenses.wall_gate_broken,
     "wall_breach": defenses.wall_breach,
+    "unit_footman": units.footman,
+    "unit_spearman": units.spearman,
+    "unit_bowman": units.bowman,
+    "army_banner": units.army_banner,
 }
 
 
@@ -55,6 +60,12 @@ def palette_material():
 def export(asset_id, output, material):
     model = Model(asset_id)
     MODELS[asset_id](model)
+    is_army_model = asset_id.startswith("unit_") or asset_id == "army_banner"
+    if is_army_model:
+        # Turn the posed figures so their front exports towards Godot -Z.
+        for point in model.vertices:
+            point.x *= -1
+            point.y *= -1
     obj = model.mesh_object(material)
     bpy.context.view_layer.objects.active = obj
     obj.select_set(True)
@@ -71,7 +82,9 @@ def export(asset_id, output, material):
         marker.select_set(True)
     obj.data.calc_loop_triangles()
     triangles = len(obj.data.loop_triangles)
-    limit = 1200 if asset_id.startswith("wall_") else 4999
+    limit = 750 if is_army_model else 4999
+    if asset_id.startswith("wall_"):
+        limit = 1200
     if triangles > limit:
         raise ValueError(f"{asset_id}: {triangles} triangles exceed the {limit} triangle budget")
     bpy.ops.export_scene.gltf(

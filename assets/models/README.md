@@ -7,7 +7,7 @@ Buildings use the id `bld_<building_id>` (for example `bld_town_hall`). They are
 
 The outside production plots also use `bld_<building_id>`. Their models fit the existing seven-metre pads, with level posts along the edge and a scorched pad and flames when burned. `field_wheat` points to the same model as `bld_farm`.
 
-The plot buildings, wall panels and gates use the procedural Blender pipeline documented in [tools/blender/README.md](../../tools/blender/README.md).
+The plot buildings, wall panels, gates, infantry and army banner use the procedural Blender pipeline documented in [tools/blender/README.md](../../tools/blender/README.md).
 
 ## Town Hall pipeline
 

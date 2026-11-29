@@ -7,9 +7,10 @@ extends Node3D
 ## ballistic arc (hidden for far / 5 Hz fights), breach dust, the Town Hall
 ## capture ring, plus the raid progress ring over looted fields and the faint
 ## outskirts border of each town in the owner's tint.
-## Placeholder primitives only; reads Game, holds no game state.
+## Reads Game and holds no game state.
 
 const SOLDIER_SIZE := Vector3(0.6, 1.7, 0.6)
+const MODEL_TURN := Basis(Vector3.UP, PI)
 const FLASH_TIME := 0.12
 const TIP_TIME := 0.4
 const FADE_START := 1.5
@@ -168,7 +169,7 @@ static func _projectile_mesh(kind: String) -> Mesh:
 	return b
 
 
-## Placeholder mesh per unit type (origin at the feet): a ModelLibrary model
+## Mesh per unit type (origin at the feet): a ModelLibrary model
 ## when `unit_<id>` maps to one, else a primitive sized for its class.
 static func unit_mesh(unit_id: String) -> Mesh:
 	var scene: PackedScene = ModelLibrary.scene_for("unit_" + unit_id)
@@ -313,6 +314,9 @@ func _soldier_xform(e: Engagement, s: BattleSim.Soldier, h: float, from_feet: bo
 		y -= fade * 0.8
 		if fade >= 1.0:
 			basis = basis.scaled(Vector3.ZERO)
+	if from_feet:
+		# Imported figures face -Z; the unturned battle basis points along +Z.
+		basis = basis * MODEL_TURN
 	return Transform3D(basis, p + Vector3(0, y, 0))
 
 

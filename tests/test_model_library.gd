@@ -2,6 +2,7 @@ extends GutTest
 ## ModelLibrary drop-in: ids map to .glb files, missing ones fall back.
 
 const DUMMY := "res://tests/fixtures/dummy_unit.glb"
+const EngagementLayer := preload("res://scripts/world/engagement_layer.gd")
 
 
 func after_each() -> void:
@@ -48,6 +49,7 @@ func test_generated_models_share_the_vertex_colour_material() -> void:
 
 
 func test_missing_model_falls_back_to_the_primitive() -> void:
+	ModelLibrary.set_model("unit_footman", "res://assets/models/does_not_exist.glb")
 	var n: Node3D = ModelLibrary.instance("unit_footman", _fallback)
 	assert_eq(n.name, "Primitive")
 	assert_eq(n.get_meta("model_fallback"), "unit_footman")
@@ -55,6 +57,15 @@ func test_missing_model_falls_back_to_the_primitive() -> void:
 	var e: Node3D = ModelLibrary.instance("no_such_id")
 	assert_not_null(e)
 	e.free()
+
+
+func test_battle_models_are_single_surface_meshes_at_the_feet() -> void:
+	for id: String in ["footman", "spearman", "bowman"]:
+		var mesh: Mesh = EngagementLayer.unit_mesh(id)
+		assert_true(mesh is ArrayMesh, id + " uses an imported mesh")
+		assert_eq(mesh.get_surface_count(), 1, id + " keeps one battle surface")
+		assert_almost_eq(mesh.get_aabb().position.y, 0.0, 0.01, id + " sits at the feet")
+	assert_true(ModelLibrary.has_model("army_banner"))
 
 
 func test_pointing_an_id_at_a_dummy_glb_needs_no_code() -> void:

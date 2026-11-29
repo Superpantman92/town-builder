@@ -4,6 +4,8 @@ extends GutTest
 
 const BUILDING_SCENE := preload("res://scenes/art/building.tscn")
 const FIELD_SCENE := preload("res://scenes/art/field_plot.tscn")
+const FORT_SCENE := preload("res://scenes/art/fort.tscn")
+const TownVisual := preload("res://scripts/world/town_visual.gd")
 
 
 func after_each() -> void:
@@ -117,6 +119,32 @@ func test_missing_production_model_uses_primitives() -> void:
 	var field: Node3D = _field("woodcutter")
 	assert_null(_model_child(field))
 	assert_gt(field.get_child_count(), 2, "The clearing and trees still spawn")
+
+
+func test_gate_model_scales_to_the_door_opening() -> void:
+	var parent := Node3D.new()
+	add_child_autofree(parent)
+	var gate: Node3D = TownVisual.make_gate(false, 4.0)
+	parent.add_child(gate)
+	assert_eq(gate.get_meta("model_id", ""), "wall_gate")
+	var bounds: AABB = _model_bounds(parent, gate)
+	assert_almost_eq(bounds.position.y, 0.0, 0.01)
+	assert_almost_eq(bounds.size.y, 4.0, 0.01)
+
+
+func test_fort_replaces_the_gate_when_breached() -> void:
+	var site: Town = Game.site("fort_west")
+	var previous_breach: String = site.breach
+	site.breach = ""
+	var fort: Node3D = FORT_SCENE.instantiate()
+	fort.set("fort_id", "fort_west")
+	add_child_autofree(fort)
+	assert_eq(fort.get_node("Gate").get_meta("model_id", ""), "wall_gate")
+	site.breach = "gate"
+	Game.walls_changed.emit("fort_west")
+	assert_null(fort.get_node_or_null("Gate"), "The old gate is removed")
+	assert_eq(fort.get_node("GateBroken").get_meta("model_id", ""), "wall_gate_broken")
+	site.breach = previous_breach
 
 
 func test_model_grows_with_level() -> void:
