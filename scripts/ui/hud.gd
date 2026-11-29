@@ -14,7 +14,9 @@ var _speed_buttons: Dictionary = {}
 
 func _ready() -> void:
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 18)
+	row.add_theme_constant_override("separation", 14)
+	theme = Theme.new()
+	theme.default_font_size = 14
 	add_child(row)
 	for r: String in SHOWN:
 		var l := Label.new()
@@ -33,6 +35,7 @@ func _ready() -> void:
 	_clock = Label.new()
 	_clock.name = "Clock"
 	row.add_child(_clock)
+	_clock.tooltip_text = "Rates are per minute"
 	for s: float in Game.SPEEDS:
 		var b := Button.new()
 		b.text = "%dx" % int(s)
@@ -63,11 +66,11 @@ func refresh() -> void:
 		return
 	var net: Dictionary = Economy.net_rates(t)
 	for r: String in SHOWN:
-		var text: String = "%s %d/%d (%s/m)" % [r.capitalize(), int(t.stock[r]), int(Economy.cap(t, r)), _signed(float(net[r]))]
+		var text: String = "%s %d/%d %s" % [r.capitalize(), int(t.stock[r]), int(Economy.cap(t, r)), _signed(float(net[r]))]
 		if r == "grain":
-			text = "Grain %d/%d (%s/m, upkeep %d)" % [int(t.stock[r]), int(Economy.cap(t, r)), _signed(float(net[r])), int(Economy.upkeep(t))]
+			text = "Grain %d/%d %s (upkeep %d)" % [int(t.stock[r]), int(Economy.cap(t, r)), _signed(float(net[r])), int(Economy.upkeep(t))]
 		(_labels[r] as Label).text = text
-	_gold.text = "Gold %d (%s/m)" % [int(t.stock["gold"]), _signed(float(net["gold"]))]
+	_gold.text = "Gold %d %s" % [int(t.stock["gold"]), _signed(float(net["gold"]))]
 	_pop.text = "Pop %d/%d" % [Economy.population(t), Economy.pop_cap(t)]
 	_clock.text = Game.format_clock(Game.clock)
 

@@ -24,8 +24,9 @@ func _ready() -> void:
 	var label := Label3D.new()
 	label.text = "Lumbria Exchange"
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	label.font_size = 80
-	label.outline_size = 16
+	label.pixel_size = 0.09
+	label.font_size = 40
+	label.outline_size = 8
 	label.no_depth_test = true
 	label.modulate = Color(1.0, 0.9, 0.6)
 	label.position = Vector3(0, 10, 0)

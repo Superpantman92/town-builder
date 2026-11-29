@@ -20,8 +20,9 @@ func _ready() -> void:
 	var label := Label3D.new()
 	label.text = display_name
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	label.font_size = 64
-	label.outline_size = 14
+	label.pixel_size = 0.09
+	label.font_size = 32
+	label.outline_size = 7
 	label.no_depth_test = true
 	label.position = Vector3(0, 11, 0)
 	add_child(label)

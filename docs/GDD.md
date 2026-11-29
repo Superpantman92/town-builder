@@ -85,3 +85,14 @@ P1 map/roads/economy skeleton; P2 buildings/upgrades/build queue/HUD; P3 trainin
 
 ## Assumptions to confirm with Super PantMan
 Only towns count toward win (not forts); resources wood/stone/iron/grain + gold; AI can capture player's town.
+
+## 12. Prototype numbers added in phase 1
+Data lives in `data/*.json`; these are the values picked where the sections above leave a gap.
+- Base costs (W/S/I/G, gold 0), cost = base x 1.6^current level: Town Hall 120/120/80/60; Houses 80/50/20/40; Warehouse 90/90/40/20; Granary 90/60/30/20; Hideout 60/100/40/20; Wall 100/150/60/30; Barracks 100/80/90/40; Archery Range 120/60/70/40; Siege Workshop 150/150/120/60; Blacksmith 80/100/150/40; Watchtower 100/120/40/30; Market 100/80/50/80; Embassy 120/120/60/80; Sawmill 60/100/60/40; Masonry 120/40/60/40; Foundry 110/90/30/50; Mill 100/80/60/20; Woodcutter 40/60/50/30; Quarry 60/30/50/30; Iron Mine 70/60/30/30; Farm 60/60/50/15.
+- Build time = 20 s x 1.5^current level / (1 + 0.1 x Town Hall level).
+- Requirements: Hideout needs Warehouse 3; Archery Range and Blacksmith need Barracks 1; Siege Workshop needs Town Hall 3 + Barracks 2; Market needs Town Hall 2; Embassy needs Town Hall 2 + Market 1. Every workshop level needs both of its fields at L2+. Inner buildings (not Town Hall) are capped at Town Hall level x 2; fields only at L10.
+- Population counts inner building levels only (2 pop each) plus 1 per unit; outer fields cost no pop. Houses can always be upgraded even at the pop cap. Start pop: 6 levels x 2 + 6 footmen = 18 / 40.
+- Houses is one building whose level is the house count; the start "2 Houses" is Houses at level 2.
+- Inner workshop output per level is the average of its two fields, capped at their sum (so L2 already matches the fields while both are equal; higher levels help when one field lags or is burned).
+- Attack interval where the GDD gives none: melee 1.0 s, bows 2.0 s, catapult 6.0 s, siege engine 4.0 s. Melee range 1.2 m, spears 2.0 m.
+- Owner colours: player blue, Baron purple, Warlord red, Merchant gold. Town names: Ashford (player), Greywatch (Baron), Redmoor (Warlord), Goldhaven (Merchant). Forts: Westmarch, Eastmarch.

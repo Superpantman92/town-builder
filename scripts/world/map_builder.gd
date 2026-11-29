@@ -23,7 +23,7 @@ func _ready() -> void:
 
 func build() -> void:
 	var roads: RoadGraph = Game.roads
-	MeshKit.box(self, Vector3(MAP_HALF * 2.0 + 40.0, 1.0, MAP_HALF * 2.0 + 40.0), Vector3(0, -0.5, 0), Palette.GRASS)
+	MeshKit.box(self, Vector3(MAP_HALF * 6.0, 1.0, MAP_HALF * 6.0), Vector3(0, -0.5, 0), Palette.GRASS)
 	_build_roads(roads)
 	for id: String in roads.nodes:
 		var n: Dictionary = roads.nodes[id]

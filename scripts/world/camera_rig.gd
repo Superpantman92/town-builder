@@ -1,12 +1,12 @@
 extends Node3D
-## 3/4 isometric-style camera: 45 deg yaw, ~40 deg pitch, narrow perspective.
+## 3/4 isometric-style camera: 45 deg yaw (player town at the south of the view), ~40 deg pitch, narrow perspective.
 ## WASD / arrows, screen-edge and right-drag pan; mouse wheel zoom.
 
 @export var pan_speed: float = 60.0
 @export var min_distance: float = 40.0
 @export var max_distance: float = 260.0
 @export var pitch_deg: float = 40.0
-@export var yaw_deg: float = 45.0
+@export var yaw_deg: float = -45.0
 @export var bounds: float = 120.0
 @export var edge_margin: float = 6.0
 @export var edge_pan: bool = true

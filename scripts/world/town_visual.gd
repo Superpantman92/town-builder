@@ -47,8 +47,9 @@ func rebuild() -> void:
 	var label := Label3D.new()
 	label.text = town.display_name
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	label.font_size = 96
-	label.outline_size = 18
+	label.pixel_size = 0.09
+	label.font_size = 48
+	label.outline_size = 9
 	label.modulate = town.color.lightened(0.35)
 	label.position = Vector3(0, 14, 0)
 	label.no_depth_test = true
