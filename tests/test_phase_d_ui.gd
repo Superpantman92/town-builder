@@ -26,8 +26,12 @@ func test_layout_hooks() -> void:
 	for n: String in ["ArmiesButton", "DiplomacyButton", "LogButton", "MenuButton"]:
 		var b: Button = ui.top_bar.find_child(n, true, false)
 		assert_eq(b.theme_type_variation, "TextLink", n + " is a text link")
-	for s: int in [1, 2, 3]:
+	for s: int in [1, 2, 4]:
 		assert_not_null(ui.top_bar.find_child("Speed%d" % s, true, false))
+	var plots: Label = ui.top_bar.find_child("Plots", true, false)
+	assert_not_null(plots, "plots counter in the top bar")
+	ui.top_bar.call("refresh")
+	assert_eq(plots.text, "Plots 0/5")
 	ui.select(ActionCatalog.sel_site("player"))
 	assert_eq(ui.grid.get_child_count(), 10, "town grid: Train..Info")
 	assert_eq(ui.grid.columns, 5, "two rows of five")
@@ -40,9 +44,9 @@ func test_queue_bar_shows_training() -> void:
 	var ui: Control = main.ui
 	ui.refresh()
 	assert_eq(ui._queue_text.text, "Queue empty")
-	Game.player_town().queue.append({"target": "houses", "to_level": 2, "time_left": 10.0, "time_total": 20.0})
+	Game.player_town().queue.append({"target": "wall", "building": "wall", "to_level": 1, "time_left": 10.0, "time_total": 20.0})
 	ui.refresh()
-	assert_string_contains(ui._queue_text.text, "Houses")
+	assert_string_contains(ui._queue_text.text, "Wall")
 	assert_almost_eq(ui._queue_progress.value, 0.5, 0.01)
 	Game.paused = false
 
@@ -75,6 +79,9 @@ func test_build_window_tabs_and_cards() -> void:
 			assert_ne(bb.text, "Upgrade", target + " shows its reason")
 			assert_ne(bb.text, "Build", target + " shows its reason")
 	assert_gt(blocked, 0, "some cards are locked at the start")
+	assert_true(ui.modal.build_tab._rows.has("plot:0"), "every plot has a card")
+	Game.player_town().set_level("barracks", 1)
+	ui.refresh()
 	ui.press("train")
 	assert_false(tabs.is_tab_hidden(1), "Train shows when opened with E")
 	assert_true(tabs.is_tab_hidden(0), "Build hides then")

@@ -18,8 +18,12 @@ func _player() -> Town:
 	return Game.player_town()
 
 
+## The merchant with a Farm, so its grain is not its deficit (E1 starts with no buildings).
 func _merchant() -> Town:
-	return Game.town("merchant")
+	var m: Town = Game.town("merchant")
+	if m.count_of("farm") == 0:
+		m.set_level("farm", 1)
+	return m
 
 
 func test_lot_maths_5_for_5_at_l1_is_five_clicks() -> void:

@@ -22,7 +22,8 @@ func test_one_controller_per_ai_town_with_difficulty() -> void:
 
 func test_fix_deficit_upgrades_grain_when_negative() -> void:
 	var t: Town = Game.town("warlord")
-	t.units = {"footman": 80}
+	_open(t)
+	t.units = {"footman": 150}
 	assert_lte(float(Economy.net_rates(t)["grain"]), 0.1)
 	var ai: AiController = Game.ai["warlord"]
 	var target: String = ai.fix_deficit(t)
@@ -33,27 +34,38 @@ func test_fix_deficit_upgrades_grain_when_negative() -> void:
 
 func test_fix_deficit_picks_lowest_stock() -> void:
 	var t: Town = Game.town("baron")
+	_open(t)
 	t.stock["stone"] = 5.0
 	var ai: AiController = Game.ai["baron"]
 	var target: String = ai.fix_deficit(t)
 	assert_eq(t.building_of(target), "quarry")
 
 
-func test_ai_keeps_a_plot_for_the_barracks_and_upgrades_when_full() -> void:
+## Opening done, Town Hall 2, a little stock.
+func _open(t: Town) -> void:
+	for b: String in (Defs.ai["opening"] as Array):
+		t.set_level(b, 1)
+	t.set_level("town_hall", 2)
+	for r: String in Defs.RESOURCE_IDS:
+		t.stock[r] = maxf(float(t.stock[r]), 100.0)
+
+
+func test_ai_opening_fills_the_plots_then_saves_for_the_town_hall() -> void:
 	var t: Town = Game.town("baron")
 	for r: String in Defs.RESOURCE_IDS:
-		t.stock[r] = 250.0
+		t.stock[r] = 120.0
 	var ai: AiController = Game.ai["baron"]
-	for i: int in 8:
+	for i: int in 10:
 		ai.fix_deficit(t)
+		ai.spend_build(t)
 		t.advance_queue(1000.0)
-	assert_eq(t.plots_used(), 4, "one of 5 plots left for the Barracks")
-	assert_eq(AiController.build_target(t, "barracks").begins_with("new:"), true)
-	t.set_level("barracks", 1)
-	ai.fix_deficit(t)
-	t.advance_queue(1000.0)
+	for b: String in (Defs.ai["opening"] as Array):
+		assert_eq(t.count_of(b), 1, b)
 	assert_eq(t.plots_used(), 5)
-	assert_lte(t.plots_used(), t.plot_cap())
+	assert_eq(ai.spend_build(t), "", "plots 5/5: saving for Town Hall 2")
+	for r: String in Defs.RESOURCE_IDS:
+		t.stock[r] = 300.0
+	assert_eq(ai.spend_build(t), "town_hall")
 
 
 func test_training_keeps_grain_positive() -> void:
@@ -122,7 +134,11 @@ func test_fast_forward_match_runs_and_ais_send_armies() -> void:
 	Game.attack_warned.disconnect(ocb)
 	assert_gt(sent.size(), 0, "AIs sent at least one army")
 	assert_gt(_ordered.size(), 0, "AI armies march on the shared order API")
-	assert_gt(_total_levels(), before + 15, "AIs built")
+	# E1 economy is slow by design: in 20 minutes each AI fills its 5 TH1 plots
+	# (the opening) and then saves for Town Hall 2.
+	assert_gte(_total_levels(), before + 15, "AIs built")
+	for id: String in Game.ai:
+		assert_true(AiController.opening_done(Game.town(id)), "%s finished its opening" % id)
 	for id: String in Game.ai:
 		var t: Town = Game.town(id)
 		assert_lte(t.plots_used(), t.plot_cap(), "%s stays within its plots" % id)

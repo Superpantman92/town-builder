@@ -65,10 +65,10 @@ func think() -> void:
 
 # --- 1) Economy -----------------------------------------------------------
 
-## Economy on plots (docs/REDESIGN_ECONOMY_SLOTS.md): for the most-needed
-## resource (grain first when its net rate is not positive) it builds a
-## production building on a free outside plot while plots are left (keeping
-## `military_plot_reserve` free until it has a Barracks), else upgrades its
+## Economy on plots (docs/REDESIGN_ECONOMY_SLOTS.md): the opening (see
+## spend_build) comes first; then for the most-needed resource (grain first
+## when its net rate is not positive) it builds a production building on a
+## free outside plot up to `max_producers_by_town_hall`, else upgrades its
 ## lowest building of that resource, else its economic building.
 ## Returns the target queued or "".
 func _econ(key: String, fallback: float) -> float:
@@ -83,7 +83,7 @@ func fix_deficit(t: Town) -> String:
 	if res == "":
 		return ""
 	var reserve: int = int(_econ("military_plot_reserve", 1)) if t.count_of("barracks") == 0 else 0
-	if t.plots_used() + reserve < t.plot_cap():
+	if opening_done(t) and t.plots_used() + reserve < t.plot_cap() and producers(t) < max_producers(t):
 		var plot: int = t.free_plot(false)
 		if plot >= 0 and t.can_build(plot, FIELD_FOR[res]) and Game.request_build(t.id, plot, FIELD_FOR[res]):
 			return Town.plot_target(plot)
@@ -98,6 +98,30 @@ func fix_deficit(t: Town) -> String:
 		if t.can_upgrade(target) and Game.request_upgrade(t.id, target):
 			return target
 	return ""
+
+
+## True once every building of the opening (data/ai.json) exists.
+static func opening_done(t: Town) -> bool:
+	for b: String in (Defs.ai.get("opening", []) as Array):
+		if t.count_of(b) == 0:
+			return false
+	return true
+
+
+## Production buildings it has (built or under construction).
+static func producers(t: Town) -> int:
+	var n: int = 0
+	for r: String in FIELD_FOR:
+		n += t.count_of(FIELD_FOR[r])
+	return n
+
+
+## How many production buildings the AI wants at its Town Hall level
+## (data/ai.json economy.max_producers_by_town_hall), leaving the other
+## plots for its personality's buildings.
+func max_producers(t: Town) -> int:
+	var arr: Array = (Defs.ai.get("economy", {}) as Dictionary).get("max_producers_by_town_hall", [4, 6, 8])
+	return int(arr[clampi(t.level("town_hall"), 1, arr.size()) - 1])
 
 
 ## First resource with no production building yet ("" when all four flow).
@@ -138,13 +162,42 @@ func _weighted_pick(weights: Dictionary, ok: Callable) -> String:
 ## Picks a building from the personality's weights that it can build (on a
 ## free plot) or upgrade now, and queues it. Returns the building id or "".
 func spend_build(t: Town) -> String:
-	var pick: String = _weighted_pick(personality["build"], func(b: String) -> bool: return build_target(t, b) != "")
+	# Opening (data/ai.json "opening"): the first missing one is built before
+	# anything else, saving up for it when short.
+	for b: String in (Defs.ai.get("opening", []) as Array):
+		if t.count_of(b) == 0:
+			var first: String = build_target(t, b)
+			if first.begins_with("new:") and Game.request_build(t.id, int(first.substr(4)), b):
+				return b
+			if t.plots_used() < t.plot_cap():
+				return ""
+	# Plots full: the Town Hall comes first; other spending must leave its cost.
+	var th_cost: Dictionary = {}
+	if t.plots_used() >= t.plot_cap() and t.upgrade_block_reason("town_hall") not in ["Max level", "Unknown building"]:
+		if t.can_upgrade("town_hall") and Game.request_upgrade(t.id, "town_hall"):
+			return "town_hall"
+		th_cost = t.upgrade_cost("town_hall")
+	var pick: String = _weighted_pick(personality["build"], func(b: String) -> bool:
+		var target: String = build_target(t, b)
+		return target != "" and (th_cost.is_empty() or _leaves(t, _cost_of(t, b, target), th_cost)))
 	if pick == "":
 		return ""
 	var target: String = build_target(t, pick)
 	if target.begins_with("new:"):
 		return pick if Game.request_build(t.id, int(target.substr(4)), pick) else ""
 	return pick if Game.request_upgrade(t.id, target) else ""
+
+
+func _cost_of(t: Town, b: String, target: String) -> Dictionary:
+	return Town.level_cost(b, 1) if target.begins_with("new:") else t.upgrade_cost(target)
+
+
+## True when paying `cost` still leaves `keep` in stock.
+static func _leaves(t: Town, cost: Dictionary, keep: Dictionary) -> bool:
+	for r: String in Defs.RESOURCE_IDS:
+		if float(t.stock.get(r, 0.0)) - float(cost.get(r, 0.0)) < float(keep.get(r, 0.0)):
+			return false
+	return true
 
 
 ## How the AI would advance `b` now: "town_hall" / "wall" / "plot:N" to

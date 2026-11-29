@@ -105,6 +105,7 @@ func test_demolish_action() -> void:
 func test_disabled_reasons() -> void:
 	var t: Town = Game.player_town()
 	t.set_level("town_hall", 2)
+	t.stock["wood"] = 100.0
 	var field: Dictionary = _sel_of("farm")
 	assert_eq(ActionCatalog.disabled_reason(field, "upgrade"), "")
 	assert_eq(ActionCatalog.disabled_reason(ActionCatalog.sel_site("player"), "trade"), "", "Trade opens from Town Hall 1")
@@ -144,6 +145,7 @@ func test_army_reasons() -> void:
 
 func test_run_actions() -> void:
 	var t: Town = Game.player_town()
+	t.stock["stone"] = 100.0
 	var field: Dictionary = ActionCatalog.sel_building("player", "wall")
 	assert_eq(ActionCatalog.run(field, "upgrade"), "")
 	assert_eq(t.queue.size(), 1, "Upgrade queues the build (1 click)")
@@ -207,7 +209,7 @@ func test_defend_walls_all_garrison() -> void:
 func test_cancel_upgrade_refunds() -> void:
 	var t: Town = Game.player_town()
 	var before: float = float(t.stock["wood"])
-	assert_true(Game.request_upgrade("player", "field:0"))
+	assert_true(Game.request_build("player", t.outside_plots()[0], "woodcutter"))
 	assert_lt(float(t.stock["wood"]), before)
 	assert_true(Game.cancel_upgrade("player", 0))
 	assert_almost_eq(float(t.stock["wood"]), before, 0.01)

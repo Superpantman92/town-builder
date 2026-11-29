@@ -74,11 +74,11 @@ func test_swap_ratios() -> void:
 	assert_false(Trade.swap(t, "wood", "iron", 90.0), "needs a Market")
 	t.set_level("market", 1)
 	var iron: float = float(t.stock["iron"])
-	assert_true(Trade.swap(t, "wood", "iron", 40.0))
-	assert_almost_eq(float(t.stock["iron"]), iron + 20.0, 0.01)
-	t.set_level("market", 5)
-	assert_almost_eq(Trade.swap_ratio(t), 1.5, 0.001)
-	assert_eq(Trade.capacity(t), 500.0)
+	assert_true(Trade.swap(t, "wood", "iron", 30.0))
+	assert_almost_eq(float(t.stock["iron"]), iron + 10.0, 0.01, "Quick Swap 3:1")
+	t.set_level("market", 3)
+	assert_almost_eq(Trade.swap_ratio(t), 2.0, 0.001, "2:1 at Market L3")
+	assert_eq(Trade.capacity(t), 300.0)
 
 
 func test_exchange_pricing_and_clamp() -> void:

@@ -83,7 +83,7 @@ func test_level_costs_and_times_match_spec() -> void:
 	assert_eq(Town.level_time("town_hall", 2), 90.0)
 	assert_eq(Town.level_cost("town_hall", 3), {"wood": 500.0, "stone": 400.0, "iron": 120.0, "gold": 100.0})
 	assert_eq(Town.level_time("town_hall", 3), 180.0)
-	assert_eq(Town.level_cost("barracks", 1), {"wood": 30.0, "stone": 30.0})
+	assert_eq(Town.level_cost("barracks", 1), {"wood": 10.0, "stone": 30.0}, "tuned from 30/30 so section 9 plays out")
 	assert_eq(Town.level_cost("siege_workshop", 1), {"wood": 120.0, "stone": 100.0, "iron": 40.0, "gold": 20.0})
 	assert_eq(Town.level_cost("wall", 3), {"stone": 500.0, "iron": 120.0, "gold": 60.0})
 	assert_eq(Town.level_cost("storehouse", 2), {"wood": 70.0, "stone": 50.0, "iron": 10.0})

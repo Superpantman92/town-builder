@@ -5,11 +5,13 @@
 	"raid_ratio": 1.2,
 	"capture_ratio": 1.8,
 	"min_army": 6,
+	"opening": ["woodcutter", "quarry", "farm", "iron_mine", "barracks"],
 	"economy": {
 		"grain_upgrade_threshold": 0.1,
 		"grain_train_threshold": 0.3,
 		"batch_grain_divisor": 0.2,
-		"military_plot_reserve": 1
+		"military_plot_reserve": 1,
+		"max_producers_by_town_hall": [4, 6, 8]
 	},
 	"personalities": {
 		"baron": {

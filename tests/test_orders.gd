@@ -120,6 +120,7 @@ func test_eta_uses_slowest_unit() -> void:
 
 func test_raid_marches_fights_and_returns_with_loot() -> void:
 	Game.town("baron").units = {}
+	Game.town("baron").set_level("woodcutter", 1)
 	var a: Army = Game.create_army("player", {"footman": 10})
 	assert_true(Game.issue_order(a.id, Army.Order.RAID, "baron"))
 	assert_eq(a.state, Army.State.MARCHING)

@@ -507,7 +507,7 @@
 			"levels": [
 				{
 					"cost": {
-						"wood": 30,
+						"wood": 10,
 						"stone": 30
 					},
 					"time": 30
