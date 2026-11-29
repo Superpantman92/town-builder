@@ -2,7 +2,7 @@ extends Control
 ## Right-edge vertical trade board (GDD section 7). One tile per live offer:
 ## what you get, what you pay, the ratio, the seller's trader level and lots
 ## left. Click a rival's tile to buy one lot; click your own to withdraw.
-## Lots bounce, resource icons fly to the top-bar chips and Sfx.trade() chimes.
+## Lots bounce and resource icons fly to the top-bar chips when a trade goes through.
 
 signal place_trade_pressed
 
@@ -375,9 +375,7 @@ func _take(id: int) -> void:
 	if reason != "":
 		_say(reason)
 		return
-	if Game.take_trade_lot(id):
-		Sfx.trade()
-	else:
+	if not Game.take_trade_lot(id):
 		_say("That lot could not be taken")
 
 

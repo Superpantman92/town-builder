@@ -134,6 +134,7 @@ func test_match_delivers_toast_and_modal_and_reopens_original_from_log() -> void
 	var toast: PanelContainer = ui.toasts.get_child(ui.toasts.get_child_count() - 1)
 	assert_eq((toast.get_child(0) as Label).text, "[10:00] Advisor report available")
 	assert_true(ui.back_out())
+	await wait_for_signal(report.closed, 0.5)
 	assert_false(report.visible)
 	Game.player_town().set_level("watchtower", 3)
 	# Ordinary log lines can roll off while an advisor report stays readable.

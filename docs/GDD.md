@@ -392,3 +392,17 @@ report with the intel level available when it arrived.
 - Military Power sums the purchase cost value of all living units of the faction, including garrisons and field armies.
 - Stock and unit costs use the base exchange values (wood 1, stone 1, iron 2, grain 1, gold 1).
 - Weak / Moderate / Strong / Dominant cutoffs are 50 / 125 / 250 for Economic Power and 64 / 256 / 768 for Military Power. A score at a cutoff enters the higher band.
+
+## 21. UI motion and feedback
+
+- Menu, action, and list buttons hover at 103% scale over 100 ms and press at 97% over 60 ms.
+  The selected action keeps a gold rim and plays a 180 ms scale pulse. Tabs keep a gold
+  underline on the selected tab and fade in the new content.
+- Pause, screen panels, sub-modals and queue entries fade over 180 ms. Build cards and Train
+  rows stagger by 10 ms, capped at 60 ms. Queue fills ease to updated progress over 200 ms.
+- Hover, click and disabled feedback come from the button. Placement sounds when construction starts.
+  Construction completion and accepted Train and Research requests play confirmation. Training
+  completion has its own cue. Failed build and train requests play an error, and a completed
+  trade-board lot involving the player plays the trade chime.
+- The short procedural cues use 22.05 kHz mono audio. Volume defaults to 80%.
+  Mute defaults to off and preserves the selected volume. Both settings persist.

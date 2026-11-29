@@ -140,6 +140,7 @@ func test_train_modal_trains_and_cancels() -> void:
 	(tab._queue_rows["barracks"][0]["cancel"] as Button).pressed.emit()
 	assert_eq(Military.queue_of(Game.player_town(), "barracks").size(), 0)
 	assert_true(ui.handle_key(KEY_ESCAPE), "Esc closes the modal")
+	await wait_for_signal(ui.modal.visibility_changed, 0.5)
 	assert_false(ui.modal.visible)
 	Game.paused = false
 
@@ -209,6 +210,7 @@ func test_trade_tab_has_a_place_trade_button() -> void:
 			break
 	assert_true(found, "the Trade tab exposes Place Trade")
 	assert_true(ui.place_trade_panel.visible, "it opens the right-side panel")
+	await wait_for_signal(ui.modal.visibility_changed, 0.5)
 	assert_false(ui.modal.visible, "the centred modal steps aside")
 	Game.paused = false
 

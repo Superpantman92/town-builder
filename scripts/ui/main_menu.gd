@@ -120,7 +120,9 @@ func _build_ui() -> void:
 	stress.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	stress.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	stress.pressed.connect(start_stress_test)
+	UiMotion.bind_button(stress)
 	ui.add_child(stress)
+	UiMotion.fade_in(col)
 
 
 func _button(n: String, text: String, tip: String, cb: Callable) -> Button:
@@ -132,6 +134,7 @@ func _button(n: String, text: String, tip: String, cb: Callable) -> Button:
 	b.custom_minimum_size = UiTheme.MENU_BUTTON
 	b.focus_mode = Control.FOCUS_NONE
 	b.pressed.connect(cb)
+	UiMotion.bind_button(b)
 	menu.add_child(b)
 	return b
 
@@ -142,7 +145,7 @@ func _open(p: ScreenPanel) -> void:
 
 
 func _show_menu() -> void:
-	ui.get_node("Front").show()
+	UiMotion.reveal(ui.get_node("Front"))
 
 
 ## Esc closes the open screen.

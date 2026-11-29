@@ -12,6 +12,7 @@ var _glyph: Label
 var _icon: TextureRect
 var _name: Label
 var _key: Label
+var _active: bool = false
 
 
 func _init(p_action: String = "") -> void:
@@ -75,7 +76,7 @@ func _init(p_action: String = "") -> void:
 
 
 ## Refreshes enabled state, active style and both tooltips for a selection.
-func update_for(sel: Dictionary) -> void:
+func update_for(sel: Dictionary, panel_active: bool = false) -> void:
 	var reason: String = ActionCatalog.disabled_reason(sel, action_id)
 	disabled = reason != ""
 	tooltip_text = ActionCatalog.tooltip_text(sel, action_id)
@@ -84,15 +85,25 @@ func update_for(sel: Dictionary) -> void:
 	_glyph.modulate = Color(0.7, 0.7, 0.7) if disabled else UiTheme.TEXT
 	# Disabled: greyscale-ish icon (C4).
 	_icon.modulate = Color(0.55, 0.55, 0.55) if disabled else Color.WHITE
-	var active: bool = ActionCatalog.is_active(sel, action_id)
-	if active:
-		add_theme_stylebox_override("normal", UiTheme.active_box())
-		add_theme_stylebox_override("hover", UiTheme.active_box())
-	else:
-		remove_theme_stylebox_override("normal")
-		remove_theme_stylebox_override("hover")
+	var active: bool = panel_active or ActionCatalog.is_active(sel, action_id)
+	if active != _active:
+		_active = active
+		if active:
+			var gold: StyleBoxFlat = UiTheme.active_box()
+			add_theme_stylebox_override("normal", gold)
+			add_theme_stylebox_override("hover", gold)
+			add_theme_stylebox_override("pressed", gold)
+			UiMotion.select_button(self)
+		else:
+			remove_theme_stylebox_override("normal")
+			remove_theme_stylebox_override("hover")
+			remove_theme_stylebox_override("pressed")
 	if action_id == "upgrade" and not disabled:
 		_name.text = "Build" if ActionCatalog.title(sel, "upgrade").begins_with("Build") else "Upgrade"
+
+
+func _ready() -> void:
+	UiMotion.bind_button(self)
 
 
 func _make_custom_tooltip(_for_text: String) -> Object:

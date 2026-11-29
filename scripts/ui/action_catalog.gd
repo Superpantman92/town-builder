@@ -487,9 +487,11 @@ static func run(sel: Dictionary, id: String) -> String:
 	var t: Town = _town(sel)
 	match id:
 		"upgrade":
-			Game.request_upgrade(sel["site"], upgrade_target(sel))
+			if not Game.request_upgrade(sel["site"], upgrade_target(sel)):
+				return "blocked"
 		"repair":
-			Game.request_repair(sel["site"], Town.plot_index(sel["target"]))
+			if not Game.request_repair(sel["site"], Town.plot_index(sel["target"])):
+				return "blocked"
 		"demolish":
 			Game.request_demolish(sel["site"], Town.plot_index(sel["target"]))
 			return "deselect"
