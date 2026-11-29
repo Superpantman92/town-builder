@@ -48,6 +48,11 @@ func sync() -> void:
 
 
 static func side_color(e: Engagement, side: int) -> Color:
+	if e.siege and side == BattleSim.DEFENDER:
+		# The garrison fights in the town's colours.
+		var site: Town = Game.site(e.site_id)
+		if site != null:
+			return Color(0.2, 0.4, 0.85) if site.owner == Game.PLAYER_TOWN else (Color(0.62, 0.32, 0.18) if site.owner == "neutral" else site.color)
 	for a: Army in e.sides[side]:
 		if a.owner == Game.PLAYER_TOWN:
 			return Color(0.2, 0.4, 0.85)
@@ -83,6 +88,10 @@ func _make_view(e: Engagement) -> Dictionary:
 	marker.pixel_size = 0.05
 	marker.modulate = Color(1, 0.85, 0.4)
 	marker.position = e.center + Vector3(0, 12, 0)
+	if e.siege:
+		# Close-up siege view: keep the marker above the gatehouse, smaller.
+		marker.pixel_size = 0.03
+		marker.position = e.center + Vector3(0, 17, 0)
 	root.add_child(marker)
 	var bar := Node3D.new()
 	bar.position = e.center + Vector3(0, 9, 0)
@@ -128,7 +137,7 @@ func _make_view(e: Engagement) -> Dictionary:
 		cl.no_depth_test = true
 		cl.font_size = 44
 		cl.outline_size = 9
-		cl.pixel_size = 0.05
+		cl.pixel_size = 0.035
 		cl.modulate = Color(0.95, 0.8, 0.35)
 		cl.position = cring.position + Vector3(0, 7, 0)
 		root.add_child(cl)

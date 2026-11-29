@@ -1174,7 +1174,7 @@ func _start_siege(a: Army, home: Town, dest: Town) -> Engagement:
 		var note: String = ""
 		if dest.level("wall") >= int(Defs.mil("capture_needs_siege_engine_wall_level")) and int(a.units.get("siege_engine", 0)) <= 0:
 			note = " - Wall L%d: no Siege Engine, the gate will hold" % dest.level("wall")
-		log_event("Siege of %s: %s assaults the walls (Space to watch)%s" % [dest.display_name, owner_name(a.owner), note])
+		log_event("Siege of %s: %s at the walls (Space to watch)%s" % [dest.display_name, a.name if a.owner == PLAYER_TOWN and a.name != "" else owner_name(a.owner), note])
 	return e
 
 
