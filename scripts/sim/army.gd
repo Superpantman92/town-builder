@@ -2,9 +2,9 @@ class_name Army
 extends RefCounted
 ## One army marching along the road graph (GDD section 5).
 
-enum Mode { RAID, CAPTURE, REINFORCE, RETURN }
+enum Mode { RAID, CAPTURE, REINFORCE, RETURN, INTERCEPT }
 
-const MODE_NAMES: Array[String] = ["Raid", "Capture", "Reinforce", "Return"]
+const MODE_NAMES: Array[String] = ["Raid", "Capture", "Reinforce", "Return", "Intercept"]
 
 var id: int = 0
 var owner: String = ""
@@ -25,6 +25,9 @@ var path_length: float = 0.0
 var travelled: float = 0.0
 ## Metres per second of game time.
 var speed: float = 1.0
+## INTERCEPT: id of the incoming army this one waits for at `target`.
+var intercept_army: int = -1
+var _roads_ref: RoadGraph
 
 
 static func create(p_id: int, p_owner: String, p_origin: String, p_target: String, p_mode: Mode, p_units: Dictionary, roads: RoadGraph) -> Army:
@@ -38,6 +41,7 @@ static func create(p_id: int, p_owner: String, p_origin: String, p_target: Strin
 	a.path = roads.shortest_path(p_origin, p_target)
 	a.path_length = roads.path_length(a.path)
 	a.speed = march_speed(a.units)
+	a._roads_ref = roads
 	return a
 
 
@@ -115,6 +119,40 @@ func turn_home() -> void:
 
 func position(roads: RoadGraph) -> Vector3:
 	return roads.position_along(path, travelled)
+
+
+## Road edge [from, to] the army is on now (both the last node when waiting).
+func current_edge() -> Array[String]:
+	if path.size() < 2:
+		var n: String = path[0] if not path.is_empty() else origin
+		return [n, n]
+	var left: float = travelled
+	for i: int in range(1, path.size()):
+		var seg: float = _seg_len(i)
+		if left < seg or i == path.size() - 1:
+			if left >= seg:
+				return [path[i], path[i]]
+			return [path[i - 1], path[i]]
+		left -= seg
+	return [path[path.size() - 1], path[path.size() - 1]]
+
+
+func _seg_len(i: int) -> float:
+	if _roads_ref == null:
+		return 0.0
+	return _roads_ref.position_of(path[i - 1]).distance_to(_roads_ref.position_of(path[i]))
+
+
+## True when both armies stand on the same road edge (a node counts as on
+## every edge that touches it).
+static func share_edge(a: Army, b: Army) -> bool:
+	var ea: Array[String] = a.current_edge()
+	var eb: Array[String] = b.current_edge()
+	if ea[0] == ea[1]:
+		return eb.has(ea[0])
+	if eb[0] == eb[1]:
+		return ea.has(eb[0])
+	return (ea[0] == eb[0] and ea[1] == eb[1]) or (ea[0] == eb[1] and ea[1] == eb[0])
 
 
 func mode_name() -> String:
