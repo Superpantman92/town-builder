@@ -8,7 +8,6 @@ func before_each() -> void:
 
 
 func after_each() -> void:
-	Game.interactive_battles = false
 	Game.paused = false
 
 
@@ -50,30 +49,19 @@ func test_skirmish_picker_starts_a_battle() -> void:
 	assert_gt(v.sim.soldiers.size(), 0)
 
 
-func test_player_battle_opens_view_and_applies_result_on_continue() -> void:
+func test_player_raid_stays_on_the_map() -> void:
 	var main: Node3D = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	add_child_autofree(main)
 	await wait_process_frames(1)
 	Game.paused = true
-	assert_true(Game.interactive_battles)
 	var t: Town = Game.player_town()
 	t.units = {"trained_footman": 30}
 	var a: Army = Game.send_army("player", "baron", {"trained_footman": 30}, Army.Mode.RAID)
+	assert_eq(a.order, Army.Order.RAID, "legacy send goes through the order API")
 	Game.step(a.eta() + 0.1)
-	assert_not_null(main.battle, "battle view opened")
-	assert_false(Game.pending_battle.is_empty())
-	assert_true(Game.paused, "world waits for the battle")
-	assert_false(main.get_node("UI").visible)
-	main.battle.skip()
-	assert_true(main.battle.end_panel.visible)
-	assert_eq(a.mode, Army.Mode.RETURN, "result applied when the sim ends")
-	assert_true(Game.paused, "still paused behind the end screen")
-	assert_eq(Game.town("baron").unit_count(), 0)
-	main.close_battle()
-	assert_null(main.battle)
-	assert_false(Game.paused)
+	assert_null(main.battle, "no separate battle view")
+	assert_true(Game.pending_battle.is_empty())
 	assert_true(main.get_node("UI").visible)
-	assert_true(Game.armies.has(a))
 
 
 func test_f8_opens_skirmish() -> void:

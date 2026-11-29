@@ -139,20 +139,27 @@ func test_burn_toggle_burns_two_fields_and_repair_costs_half() -> void:
 
 
 func test_raid_end_to_end_with_burn() -> void:
+	# Legacy send_army RAID = RAID order: loots and burns the outskirts fields
+	# (Phase B1), the garrison behind the walls is not fought.
 	var t: Town = Game.player_town()
 	t.units = {"trained_footman": 30}
 	var a: Army = Game.send_army("player", "baron", {"trained_footman": 30}, Army.Mode.RAID, true)
 	assert_true(a.burn_fields)
-	Game.step(a.eta() + 0.1)
+	assert_eq(a.order, Army.Order.RAID)
 	var baron: Town = Game.town("baron")
-	assert_eq(baron.unit_count(), 0)
+	var garrison: int = baron.unit_count()
+	var guard: int = 0
+	while a.mode != Army.Mode.RETURN and guard < 4000:
+		Game.step(0.1)
+		guard += 1
 	assert_eq(a.mode, Army.Mode.RETURN)
+	assert_eq(baron.unit_count(), garrison, "outskirts raid leaves the garrison alone")
 	assert_false(a.loot.is_empty())
 	var burned: int = 0
 	for plot: Dictionary in baron.fields:
 		if plot["burned"]:
 			burned += 1
-	assert_eq(burned, 2)
+	assert_between(burned, 1, int(Defs.mil("raid_max_fields")))
 	var loot_wood: float = float(a.loot.get("wood", 0.0))
 	var wood_before: float = float(t.stock["wood"])
 	Game.step(a.eta() + 0.1)
