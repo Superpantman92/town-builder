@@ -6,9 +6,9 @@ const HINTS: Array[String] = [
 	"Town Hall 1 gives 5 plots (top bar: Plots 0/5). Outside plots give +25% but raiders can burn them. Upgrade the Town Hall for more plots and levels.",
 	"Click your town centre, then Train (E). Watch your grain upkeep.",
 	"Arrows, screen edge or middle-drag pan; wheel zooms. Click a rival town for Raid, Capture, Alliance and Trade.",
-	"Send army: RAID to loot and burn fields, CAPTURE to take the town. You can recall until 75% of the way.",
-	"A red banner means an attack is coming. Build a Watchtower for better intel, then Meet on road or Hold at town.",
-	"Market (buildable at Town Hall 1) and Embassy (Trade T, Place Trade K, Diplomacy D) let you trade with and ally the rivals. P pauses.",
+	"Click your town, press New Army (N) to form one, then RAID (R) or CAPTURE (C) and click a target. Recall is free until 75% of the march.",
+	"A red banner means an attack is coming. Build a Watchtower for better intel, then answer with Defend Outskirts, Defend Walls or Meet on road.",
+	"Market (buildable at Town Hall 1) and Embassy (only needed for alliances) unlock trade. Trade is T, Place Trade is K, Diplomacy is D. P pauses.",
 	"Goal: hold 3 of the 4 towns. AIs leave you alone for the first 6 minutes. Good luck!",
 ]
 

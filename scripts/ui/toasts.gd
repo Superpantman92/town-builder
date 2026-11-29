@@ -36,6 +36,10 @@ func push(line: String) -> void:
 
 
 func _process(delta: float) -> void:
+	# A modal hides the stack; freezing the ages keeps short-lived events
+	# (training done, outbid, attack warning) readable when it closes.
+	if not visible:
+		return
 	for c: Node in get_children():
 		var p := c as Control
 		var age: float = float(p.get_meta("age", 0.0)) + delta

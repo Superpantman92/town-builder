@@ -313,13 +313,14 @@ func _update_tile(id: int, offer: Dictionary) -> void:
 	b.add_theme_stylebox_override("normal", _tile_box(false, own))
 	b.add_theme_stylebox_override("hover", _tile_box(true, own))
 	b.add_theme_stylebox_override("pressed", _tile_box(true, own))
+	var expiry: String = "Expires in %s" % Game.format_clock(ceilf(TradeBoard.expiry_left(offer, Game.clock)))
 	if own:
-		b.tooltip_text = "Your offer: %d %s for %d %s (%d lots left).\nClick to withdraw the unsold lots." % [
-			int(offer["give_amount"]), give, int(offer["want_amount"]), want, lots_left]
+		b.tooltip_text = "Your offer: %d %s for %d %s (%d lots left).\n%s.\nClick to withdraw the unsold lots." % [
+			int(offer["give_amount"]), give, int(offer["want_amount"]), want, lots_left, expiry]
 	else:
-		b.tooltip_text = "Buy one lot: pay %d %s, get %d %s.\n%d of %d lots left · %s L%d" % [
+		b.tooltip_text = "Buy one lot: pay %d %s, get %d %s.\n%d of %d lots left · %s L%d\n%s." % [
 			int(offer["want_per_lot"]), want, int(offer["give_per_lot"]), give,
-			lots_left, int(offer["lots_total"]), Game.owner_name(String(offer["owner"])), int(offer["trader_level"])]
+			lots_left, int(offer["lots_total"]), Game.owner_name(String(offer["owner"])), int(offer["trader_level"]), expiry]
 
 
 func _tile_box(hover: bool, own: bool = false) -> StyleBoxFlat:

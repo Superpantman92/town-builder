@@ -95,7 +95,7 @@ func _ready() -> void:
 	swap.add_child(_lbl("->"))
 	_swap_want = _options(swap, RES)
 	_swap_want.select(2)
-	_btn(swap, "Swap", "Fixed swap 2:1 at any Market (3:2 at Market L5)", func() -> void:
+	_btn(swap, "Swap", "Fixed swap 3:1 (2:1 at Market L3)", func() -> void:
 		_say(Game.market_swap(Game.PLAYER_TOWN, RES[_swap_give.selected], RES[_swap_want.selected], _swap_amt.value), "Swapped", "Can't swap (Market needed, enough stock, storage room)"))
 	var ex := HBoxContainer.new()
 	col.add_child(ex)

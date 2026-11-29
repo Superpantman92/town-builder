@@ -36,3 +36,15 @@ func test_request_upgrade_finishes_with_signal() -> void:
 	Game.step(60.0)
 	assert_signal_emitted_with_parameters(Game, "build_finished", ["player", Town.plot_target(plot), 1])
 	assert_almost_eq(float(Economy.production(Game.player_town())["wood"]), 12.5, 0.001)
+	assert_string_contains(str(Game.events), "Woodcutter L1 complete")
+
+
+func test_desertion_is_written_to_the_event_log() -> void:
+	Game.ai_enabled = false
+	var t: Town = Game.player_town()
+	t.units = {"footman": 2}
+	t.stock["grain"] = 0.0
+	Game.events.clear()
+	Game.step(11.0)
+	assert_string_contains(str(Game.events), "deserted")
+	assert_eq(t.unit_count(), 1, "one unit leaves after the 10 s grain interval")

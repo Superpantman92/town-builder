@@ -47,6 +47,11 @@ static func is_expired(offer: Dictionary, now: float) -> bool:
 	return now - float(offer.get("created_at", now)) >= expiry_seconds()
 
 
+## Seconds until the offer expires (0 when it is already due).
+static func expiry_left(offer: Dictionary, now: float) -> float:
+	return maxf(0.0, expiry_seconds() - (now - float(offer.get("created_at", now))))
+
+
 ## True when a new lot is a better deal for the taker than `old`: it gives
 ## more of the same resource for each unit of the wanted resource.
 static func better_for_taker(new_give: int, new_want: int, old: Dictionary) -> bool:

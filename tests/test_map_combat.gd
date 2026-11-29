@@ -337,6 +337,17 @@ func test_wall_archers_shoot_raiders_in_the_inner_outskirts() -> void:
 	assert_false(Outskirts.in_archer_reach(p, p + Vector3(44, 0, 0)))
 
 
+func test_wall_archer_dps_uses_the_raiders_armour_research() -> void:
+	var t: Town = Game.town("baron")
+	t.set_level("wall", 2)
+	t.units = {"bowman": 20}
+	var home: Town = Game.player_town()
+	var base: float = Outskirts.wall_archer_dps(t, "footman", {}, home)
+	home.research["armour"] = 3
+	var armoured: float = Outskirts.wall_archer_dps(t, "footman", {}, home)
+	assert_lt(armoured, base, "Blacksmith armour reduces incoming wall-archer damage")
+
+
 func test_wall_army_bowmen_shoot_raiders_even_with_an_empty_garrison() -> void:
 	var t: Town = Game.player_town()
 	t.levels["wall"] = 2

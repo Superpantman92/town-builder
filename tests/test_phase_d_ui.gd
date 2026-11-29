@@ -127,6 +127,30 @@ func test_trade_board_place_and_dismiss() -> void:
 	Game.paused = false
 
 
+func test_tutorial_covers_new_army_and_the_real_banner_buttons() -> void:
+	var hints: Array = preload("res://scripts/ui/tutorial.gd").HINTS
+	var parts: PackedStringArray = []
+	for h: Variant in hints:
+		parts.append(String(h))
+	var text: String = "\n".join(parts)
+	assert_string_contains(text, "New Army (N)", "the only way to form an army is taught")
+	assert_string_contains(text, "Defend Walls", "matches the warning banner button")
+	assert_false(text.contains("Hold at town"), "no non-existent button name")
+
+
+func test_toasts_wait_while_hidden_by_a_modal() -> void:
+	var toasts: Control = preload("res://scripts/ui/toasts.gd").new()
+	add_child_autofree(toasts)
+	await wait_process_frames(1)
+	toasts.call("push", "Training complete")
+	toasts.visible = false
+	toasts.call("_process", 10.0)
+	assert_eq(toasts.get_child_count(), 1, "hidden toasts do not age away")
+	toasts.visible = true
+	toasts.call("_process", 6.0)
+	assert_eq(toasts.get_child_count(), 0, "they resume their normal lifetime")
+
+
 func test_plot_opens_the_build_grid_with_reasons() -> void:
 	var main: Node3D = _main()
 	await wait_process_frames(1)

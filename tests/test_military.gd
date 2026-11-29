@@ -7,7 +7,7 @@ var town: Town
 func before_each() -> void:
 	town = Town.create_start("t", "Test", "player", Color.BLUE)
 	for r: String in Defs.RESOURCE_IDS:
-		town.stock[r] = 10000.0
+		town.stock[r] = 300.0
 	town.set_level("barracks", 1)
 
 
@@ -41,12 +41,12 @@ func test_requirements_gate_units() -> void:
 
 func test_cost_deducted_on_queue_and_refunded_on_cancel() -> void:
 	assert_true(Military.queue_training(town, "footman", 3))
-	assert_almost_eq(float(town.stock["gold"]), 10000.0 - 18.0, 0.01)
-	assert_almost_eq(float(town.stock["iron"]), 10000.0 - 6.0, 0.01)
-	assert_almost_eq(float(town.stock["wood"]), 10000.0, 0.01, "cheap soldiers cost no wood")
+	assert_almost_eq(float(town.stock["gold"]), 300.0 - 18.0, 0.01)
+	assert_almost_eq(float(town.stock["iron"]), 300.0 - 6.0, 0.01)
+	assert_almost_eq(float(town.stock["wood"]), 300.0, 0.01, "cheap soldiers cost no wood")
 	assert_true(Military.cancel_training(town, "barracks", 0))
-	assert_almost_eq(float(town.stock["gold"]), 10000.0, 0.01)
-	assert_almost_eq(float(town.stock["iron"]), 10000.0, 0.01)
+	assert_almost_eq(float(town.stock["gold"]), 300.0, 0.01)
+	assert_almost_eq(float(town.stock["iron"]), 300.0, 0.01)
 	assert_eq(Military.queue_of(town, "barracks").size(), 0)
 
 
@@ -56,8 +56,8 @@ func test_cancel_refunds_only_untrained_part() -> void:
 	Military.advance_training(town, 4.01)
 	assert_eq(int(town.units["footman"]), 9, "five of six footmen trained in parallel")
 	Military.cancel_training(town, "barracks", 0)
-	assert_almost_eq(float(town.stock["gold"]), 10000.0 - 30.0, 0.01, "the one waiting unit's gold refunded")
-	assert_almost_eq(float(town.stock["iron"]), 10000.0 - 10.0, 0.01)
+	assert_almost_eq(float(town.stock["gold"]), 300.0 - 30.0, 0.01, "the one waiting unit's gold refunded")
+	assert_almost_eq(float(town.stock["iron"]), 300.0 - 10.0, 0.01)
 
 
 func test_queue_completes_in_train_time() -> void:
@@ -186,7 +186,7 @@ func test_research_needs_blacksmith_level_and_costs_scale() -> void:
 	assert_eq(Military.research_block_reason(town, "weapons"), "Needs Blacksmith 1")
 	town.set_level("blacksmith", 1)
 	assert_true(Military.start_research(town, "weapons"))
-	assert_almost_eq(float(town.stock["iron"]), 10000.0 - 20.0, 0.01)
+	assert_almost_eq(float(town.stock["iron"]), 300.0 - 20.0, 0.01)
 	assert_false(Military.research_cost(1).has("gold"), "Blacksmith research never costs gold")
 	assert_eq(Military.research_block_reason(town, "armour"), "Research busy")
 	Military.advance_research(town, 60.0)

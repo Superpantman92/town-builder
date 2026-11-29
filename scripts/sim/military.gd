@@ -115,7 +115,7 @@ static func cancel_training(town: Town, building_id: String, index: int) -> bool
 	var batch: Dictionary = q[index]
 	var share: float = float(batch["count"]) / float(batch["total"])
 	for r: String in (batch["cost"] as Dictionary):
-		town.stock[r] = float(town.stock.get(r, 0.0)) + float(batch["cost"][r]) * share
+		town.credit(r, float(batch["cost"][r]) * share)
 	q.remove_at(index)
 	return true
 

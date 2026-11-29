@@ -130,6 +130,15 @@ func test_disabled_reasons() -> void:
 	assert_string_starts_with(ActionCatalog.disabled_reason(baron, "gift"), "Short")
 
 
+func test_outcome_band_uses_the_data_wall_bonus() -> void:
+	Game.player_town().units = {"footman": 10}
+	Game.town("baron").units = {"footman": 10}
+	Game.town("baron").set_level("wall", 1)
+	# Equal power with Wall L1 (+10%): 1 / 1.1 = 0.91, i.e. Even. The old
+	# hardcoded 25% would have made this Risky (1 / 1.25 = 0.8).
+	assert_eq(ActionCatalog.outcome_band({"footman": 10}, "baron"), "Even")
+
+
 func test_army_reasons() -> void:
 	Game.player_town().units = {"footman": 10}
 	var a: Army = Game.create_army("player", {"footman": 1})

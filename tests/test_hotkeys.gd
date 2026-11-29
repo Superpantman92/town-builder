@@ -55,6 +55,23 @@ func test_letter_keys_never_pan() -> void:
 		assert_true(k in [KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT])
 
 
+func test_home_resets_zoom_and_centres_the_capital() -> void:
+	Game.new_game(3)
+	var main: Node3D = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	add_child_autofree(main)
+	await get_tree().process_frame
+	Game.ai_enabled = false
+	assert_eq(Main.HOTKEYS.get(KEY_HOME, ""), "focus_home", "Home is documented and bound")
+	var rig: Node3D = main.get_node("CameraRig")
+	rig.call("focus", Vector3(50, 0, 50))
+	rig.set("distance", 240.0)
+	assert_true(main.run_hotkey(KEY_HOME))
+	assert_almost_eq(float(rig.get("distance")), 110.0, 0.001, "default zoom restored")
+	var home: Vector3 = Game.roads.position_of("player")
+	assert_almost_eq((rig as Node3D).position.x, home.x, 0.001)
+	assert_almost_eq((rig as Node3D).position.z, home.z, 0.001)
+
+
 func test_h_without_selection_does_nothing_and_p_pauses() -> void:
 	Game.new_game(3)
 	var main: Node3D = (load("res://scenes/main.tscn") as PackedScene).instantiate()
@@ -74,4 +91,9 @@ func test_h_without_selection_does_nothing_and_p_pauses() -> void:
 	assert_true(Game.paused, "P pauses")
 	assert_true(main.run_hotkey(KEY_P))
 	assert_false(Game.paused)
+	Game.paused = true
+	assert_true(main.run_hotkey(KEY_2))
+	assert_false(Game.paused, "speed keys resume like the top-bar speed buttons")
+	assert_almost_eq(Game.speed, 2.0, 0.001)
+	Game.speed = 1.0
 	Game.paused = false
