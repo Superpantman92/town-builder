@@ -1,6 +1,10 @@
 extends Node3D
-## Placeholder visual for one inner building. Grows with its level:
-## the footprint scales up and higher levels add a second storey or tower.
+## Visual for one inner building. Grows with its level: the footprint scales
+## up and higher levels add a second storey or tower.
+##
+## When `data/models.json` maps `bld_<building_id>` to a model, that model is
+## used instead of the primitives, scaled by level. A `FlagTop` node inside
+## the model marks where the town's banner flies.
 
 @export var building_id: String = "barracks"
 @export var level: int = 1
@@ -31,6 +35,9 @@ func _ready() -> void:
 	var style: Dictionary = STYLES.get(building_id, STYLES["barracks"])
 	var size: Vector3 = style["size"]
 	var grow: float = 1.0 + 0.1 * (level - 1)
+	if ModelLibrary.has_model(model_id()):
+		_add_model(grow)
+		return
 	size = Vector3(size.x * grow, size.y * (1.0 + 0.06 * (level - 1)), size.z * grow)
 	if style.get("round", false):
 		MeshKit.cylinder(self, size.x / 2.0, size.y, Vector3(0, size.y / 2.0, 0), style["wall"], 8)
@@ -50,3 +57,18 @@ func _ready() -> void:
 		MeshKit.box(self, Vector3(4.0, 0.3, 0.15), Vector3(0, size.y * 0.75, size.x / 2.0 + 0.2), Palette.WOOD_DARK)
 	elif building_id == "foundry":
 		MeshKit.cylinder(self, 0.35, 2.0, Vector3(-size.x / 3.0, size.y + 1.2, 0), Palette.STONE_DARK, 6)
+
+
+func model_id() -> String:
+	return "bld_" + building_id
+
+
+func _add_model(grow: float) -> void:
+	var model: Node3D = ModelLibrary.instance(model_id())
+	model.scale = Vector3.ONE * grow
+	add_child(model)
+	var flag_top: Node3D = model.find_child("FlagTop", true, false) as Node3D
+	if flag_top != null:
+		# Flag cloth hanging from the model's own pole, in the town's colour.
+		var top: Vector3 = model.transform * flag_top.position
+		MeshKit.box(self, Vector3(1.4, 0.9, 0.06) * grow, top + Vector3(0.7, -0.55, 0) * grow, banner_color)

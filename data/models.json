@@ -9,6 +9,7 @@
 		"unit_siege_engine": "res://assets/models/unit_siege_engine.glb",
 		"army_banner": "res://assets/models/army_banner.glb",
 		"bld_barracks_l1": "res://assets/models/bld_barracks_l1.glb",
+		"bld_town_hall": "res://assets/models/bld_town_hall.glb",
 		"wall_segment": "res://assets/models/wall_segment.glb",
 		"wall_gate": "res://assets/models/wall_gate.glb",
 		"wall_gate_broken": "res://assets/models/wall_gate_broken.glb",
