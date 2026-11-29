@@ -44,6 +44,9 @@ func _ready() -> void:
 	close.custom_minimum_size = Vector2(36, 32)
 	close.pressed.connect(hide)
 	head.add_child(close)
+	var rule := HSeparator.new()
+	rule.name = "Rule"
+	col.add_child(rule)
 	tabs = TabContainer.new()
 	tabs.name = "Tabs"
 	tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -84,10 +87,22 @@ func fit() -> void:
 	if not is_inside_tree():
 		return
 	var vp: Vector2 = get_viewport_rect().size
-	var w: float = minf(720.0, vp.x - 32.0)
+	var w: float = minf(700.0, vp.x - 32.0)
 	var room: float = vp.y - UiTheme.TOP_BAR_H - UiTheme.PANEL_H - 16.0
-	var h: float = minf(480.0, room)
+	var h: float = minf(440.0, room)
 	var centre_y: float = (UiTheme.TOP_BAR_H - UiTheme.PANEL_H) / 2.0
+	# Mockup: the attack banner sits above the window, never on top of it.
+	var below: float = banner_bottom()
+	if below > 0.0:
+		var top: float = below + 6.0
+		var bottom: float = vp.y - UiTheme.PANEL_H - 6.0
+		if bottom - top >= 300.0:
+			h = minf(h, bottom - top)
+			offset_left = -w / 2.0
+			offset_right = w / 2.0
+			offset_top = top - vp.y / 2.0
+			offset_bottom = top + h - vp.y / 2.0
+			return
 	if room < 360.0:
 		# Not enough room above the panel: centre on the whole view instead.
 		h = minf(h, vp.y - UiTheme.TOP_BAR_H - 16.0)
@@ -96,6 +111,15 @@ func fit() -> void:
 	offset_right = w / 2.0
 	offset_top = centre_y - h / 2.0
 	offset_bottom = centre_y + h / 2.0
+
+
+## Bottom edge of a visible attack-alert banner in this viewport, else 0.
+func banner_bottom() -> float:
+	for n: Node in get_tree().get_nodes_in_group("alert_banner"):
+		var c: Control = n as Control
+		if c != null and c.is_visible_in_tree():
+			return c.get_global_rect().end.y
+	return 0.0
 
 
 func _scroll_wrap(tab_name: String, panel: PanelContainer, section: String) -> PanelContainer:
@@ -134,6 +158,7 @@ func _process(delta: float) -> void:
 	_timer += delta
 	if _timer >= 0.5:
 		_timer = 0.0
+		fit()
 		refresh()
 
 

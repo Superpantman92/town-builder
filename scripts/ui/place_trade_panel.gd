@@ -99,6 +99,7 @@ func _ready() -> void:
 	col.add_child(_summary)
 	_place = Button.new()
 	_place.name = "PlaceButton"
+	_place.theme_type_variation = "GoldButton"
 	_place.text = "Place Trade"
 	_place.focus_mode = Control.FOCUS_NONE
 	_place.custom_minimum_size.y = 34

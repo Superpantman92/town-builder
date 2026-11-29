@@ -85,6 +85,7 @@ func _ready() -> void:
 		l.add_theme_font_size_override("font_size", 12)
 		row.add_child(l)
 		var button := Button.new()
+		button.theme_type_variation = "GoldButton"
 		button.custom_minimum_size = Vector2(130, 0)
 		button.focus_mode = Control.FOCUS_NONE
 		button.pressed.connect(_on_research.bind(line))
@@ -106,6 +107,7 @@ func _make_unit_row(u: String) -> Control:
 	row.add_child(l)
 	var button := Button.new()
 	button.name = "Train"
+	button.theme_type_variation = "GoldButton"
 	button.custom_minimum_size = Vector2(150, 32)
 	button.focus_mode = Control.FOCUS_NONE
 	button.pressed.connect(func() -> void:

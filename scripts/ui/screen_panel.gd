@@ -43,6 +43,9 @@ func _init(p_title: String = "", p_size: Vector2 = Vector2(720, 480)) -> void:
 	close_button.custom_minimum_size = Vector2(40, 36)
 	close_button.pressed.connect(close)
 	head.add_child(close_button)
+	var rule := HSeparator.new()
+	rule.name = "Rule"
+	col.add_child(rule)
 	scroll = ScrollContainer.new()
 	scroll.name = "Scroll"
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED

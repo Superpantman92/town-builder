@@ -51,6 +51,7 @@ func _ready() -> void:
 	col.add_child(_burn)
 	_send = Button.new()
 	_send.name = "Send"
+	_send.theme_type_variation = "GoldButton"
 	_send.text = "Send"
 	_send.tooltip_text = "Send the picked army (Enter)"
 	_send.focus_mode = Control.FOCUS_NONE

@@ -72,6 +72,19 @@ static func font(heading: bool = false) -> Font:
 	return out
 
 
+## Inter at weight 600 for gold buttons (mockup button labels).
+static func semibold() -> Font:
+	if _fonts.has("s"):
+		return _fonts["s"]
+	var out: Font = font(false)
+	if out is FontVariation:
+		var v := (out as FontVariation).duplicate() as FontVariation
+		v.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): 600}
+		out = v
+	_fonts["s"] = out
+	return out
+
+
 ## Flat SVG icon for an action or resource id (assets/icons/<id>.svg), or null.
 static func icon(id: String) -> Texture2D:
 	var key: String = String(ICON_ALIASES.get(id, id))
@@ -147,7 +160,7 @@ static func get_theme() -> Theme:
 	_gold_variation(t, "BigButton")
 	# Gold call-to-action buttons (Build card Upgrade / Build, Place, OK).
 	t.set_type_variation("GoldButton", "Button")
-	t.set_font("font", "GoldButton", font(true))
+	t.set_font("font", "GoldButton", semibold())
 	t.set_font_size("font_size", "GoldButton", 14)
 	_gold_variation(t, "GoldButton")
 	# Flat text links (top bar Armies | Diplomacy | Log | Menu).
@@ -208,6 +221,12 @@ static func get_theme() -> Theme:
 	t.set_stylebox("panel", "TooltipPanel", tip)
 	t.set_color("font_color", "TooltipLabel", TEXT)
 	t.set_font_size("font_size", "TooltipLabel", 13)
+	# Thin gold rule under window titles (mockup BUILD header).
+	var rule := StyleBoxLine.new()
+	rule.color = Color(FRAME, 0.7)
+	rule.thickness = 1
+	t.set_stylebox("separator", "HSeparator", rule)
+	t.set_constant("separation", "HSeparator", 6)
 	t.set_constant("separation", "HBoxContainer", GAP)
 	t.set_constant("separation", "VBoxContainer", 4)
 	t.set_constant("h_separation", "GridContainer", GAP)

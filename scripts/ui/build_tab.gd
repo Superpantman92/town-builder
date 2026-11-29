@@ -42,9 +42,7 @@ func _make_card(target: String) -> Control:
 	card.add_child(text)
 	var title := Label.new()
 	title.name = "Title"
-	title.theme_type_variation = "Heading"
 	title.add_theme_font_size_override("font_size", 15)
-	title.add_theme_color_override("font_color", UiTheme.TEXT)
 	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	var info := Label.new()
 	info.name = "Info"

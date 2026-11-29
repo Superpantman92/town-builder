@@ -63,6 +63,7 @@ func open(p_mode: String, p_army: int = -1) -> void:
 	_col.add_child(row2)
 	var ok := Button.new()
 	ok.name = "Confirm"
+	ok.theme_type_variation = "GoldButton"
 	ok.text = "Confirm"
 	ok.tooltip_text = "Form the army"
 	ok.focus_mode = Control.FOCUS_NONE

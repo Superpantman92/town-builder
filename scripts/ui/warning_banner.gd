@@ -24,6 +24,7 @@ const CHOICES: Array[Array] = [
 
 func _ready() -> void:
 	name = "WarningBanner"
+	add_to_group("alert_banner")
 	_style = StyleBoxFlat.new()
 	_style.bg_color = UiTheme.ALERT
 	_style.border_color = Color(1.0, 0.45, 0.35, 0.55)

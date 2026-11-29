@@ -25,6 +25,7 @@ func _ready() -> void:
 	col.add_child(row)
 	var again := Button.new()
 	again.name = "PlayAgain"
+	again.theme_type_variation = "GoldButton"
 	again.text = "Play again"
 	again.pressed.connect(func() -> void:
 		Game.new_game(-1, Game.difficulty)
