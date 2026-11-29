@@ -84,7 +84,11 @@ Win: control 3 of 4 towns (capital counts; forts don't). Lose: capital falls whi
 Start: Town Hall 1, Wall 0, Barracks 1, Warehouse 1, Granary 1, 2 Houses, all 8 fields L1, workshops L0, 50 of each resource, 20 gold, 6 footmen.
 
 ## 10. Art direction
-Warm stylised low-poly medieval, 3/4 isometric camera. Grey crenellated stone walls, square towers, gatehouse, blue banners; timber houses with red-tile roofs; palisades, pines, bushes; dirt battlefields, stone bridges. Chunky readable units: player blue, enemies rust/brown. Arrows visibly in flight, catapult smoke, small fires on hits. Placeholder low-poly tonight.
+Warm stylised low-poly medieval, 3/4 isometric camera. Grey crenellated stone walls, square towers, gatehouse, blue banners; timber houses with red-tile roofs; palisades, pines, bushes; dirt battlefields, stone bridges. Chunky readable units: player blue, enemies rust/brown. Arrows visibly in flight, catapult smoke, small fires on hits.
+
+Modelled production sites fit their 7 m pads and feature pines and log piles, a terraced stone pit, a timbered mine entrance with rails, and rows of wheat. Economic and civic buildings use warm stone, timber, and tile with visible tools and work areas. The Town Hall sets the 5,000-triangle building budget. Modular stone panels, square piers and gate states stay below 1,200 triangles each. Wall spans fit nominal 5 m panels to the existing rings, corner and gatehouse piers scale from a 2.4 m shaft width and 4.7 m overall height, and gates scale from a 2.8 m door height.
+
+Footmen, spearmen and bowmen use a single owner-tinted surface, with a 750-triangle budget per figure. Combat formations use a 0.25 LOD bias to switch to their imported lower-detail meshes closer to the camera. Modelled battle figures cast shadows within 60 m of the camera. The 3.2 m army banner scales to the strategic token.
 
 ## 11. Suggested phases
 P1 map/roads/economy skeleton; P2 buildings/upgrades/build queue/HUD; P3 training, road marching, TABS-lite combat; P4 raids/captures/walls/warnings/intel/recall; P5 AI/Market/Exchange/alliances; P6 win/lose flow, balance, polish.

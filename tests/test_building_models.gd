@@ -3,6 +3,9 @@ extends GutTest
 ## FlagTop marker, and fall back to primitives otherwise.
 
 const BUILDING_SCENE := preload("res://scenes/art/building.tscn")
+const FIELD_SCENE := preload("res://scenes/art/field_plot.tscn")
+const FORT_SCENE := preload("res://scenes/art/fort.tscn")
+const TownVisual := preload("res://scripts/world/town_visual.gd")
 
 
 func after_each() -> void:
@@ -23,6 +26,25 @@ func _model_child(b: Node3D) -> Node3D:
 		if c.has_meta("model_id"):
 			return c as Node3D
 	return null
+
+
+func _field(id: String, burned: bool = false) -> Node3D:
+	var field: Node3D = FIELD_SCENE.instantiate()
+	field.set("field_type", id)
+	field.set("burned", burned)
+	add_child_autofree(field)
+	return field
+
+
+func _model_bounds(visual: Node3D, model: Node3D) -> AABB:
+	var bounds := AABB()
+	var first := true
+	for mi: Node in model.find_children("*", "MeshInstance3D", true, false):
+		var mesh_instance: MeshInstance3D = mi
+		var local: AABB = visual.global_transform.affine_inverse() * mesh_instance.global_transform * mesh_instance.get_aabb()
+		bounds = local if first else bounds.merge(local)
+		first = false
+	return bounds
 
 
 func test_town_hall_model_is_mapped_and_imports() -> void:
@@ -48,18 +70,81 @@ func test_town_hall_uses_the_model_with_a_team_flag_on_its_pole() -> void:
 
 func test_model_sits_on_the_ground_and_fits_the_footprint() -> void:
 	var b: Node3D = _building("town_hall", 1)
-	var box := AABB()
-	var first := true
-	for mi: Node in _model_child(b).find_children("*", "MeshInstance3D", true, false):
-		var m: MeshInstance3D = mi
-		var bb: AABB = b.global_transform.affine_inverse() * m.global_transform * m.get_aabb()
-		box = bb if first else box.merge(bb)
-		first = false
+	var box: AABB = _model_bounds(b, _model_child(b))
 	assert_almost_eq(box.position.y, 0.0, 0.1, "Origin at the base")
 	assert_lt(box.size.x, 6.0)
 	assert_lt(box.size.z, 6.0)
 	assert_almost_eq(box.get_center().x, 0.0, 0.3, "Centred on the footprint")
 	assert_almost_eq(box.get_center().z, 0.0, 0.3, "Centred on the footprint")
+
+
+func test_production_models_fit_their_pads() -> void:
+	for id: String in ["woodcutter", "quarry", "iron_mine", "farm"]:
+		var field: Node3D = _field(id)
+		_assert_model_footprint(field, id, 7.0)
+
+
+func test_economic_models_fit_inside_plots() -> void:
+	for id: String in ["sawmill", "stonemason", "foundry", "mill"]:
+		var building: Node3D = _building(id, 1)
+		_assert_model_footprint(building, id, 5.0)
+
+
+func _assert_model_footprint(visual: Node3D, id: String, max_size: float) -> void:
+	var model: Node3D = _model_child(visual)
+	assert_not_null(model, id + " uses the imported model")
+	if model == null:
+		return
+	assert_eq(model.get_meta("model_id"), "bld_" + id)
+	var bounds: AABB = _model_bounds(visual, model)
+	assert_gt(bounds.get_volume(), 0.0, id + " has geometry")
+	assert_almost_eq(bounds.position.y, 0.0, 0.05, id + " sits on the ground")
+	assert_lte(bounds.size.x, max_size, id + " fits the plot width")
+	assert_lte(bounds.size.z, max_size, id + " fits the plot depth")
+	assert_almost_eq(bounds.get_center().x, 0.0, 0.25, id + " is centred on X")
+	assert_almost_eq(bounds.get_center().z, 0.0, 0.25, id + " is centred on Z")
+
+
+func test_burned_plot_uses_the_fire_fallback() -> void:
+	var field: Node3D = _field("farm", true)
+	assert_true(ModelLibrary.has_model("bld_farm"))
+	assert_null(_model_child(field))
+	assert_eq((field.get("_flames") as Array).size(), 6, "Burned plots keep their fire")
+	var pad: MeshInstance3D = field.get_child(0)
+	assert_eq((pad.material_override as StandardMaterial3D).albedo_color, Color(0.15, 0.13, 0.12))
+
+
+func test_missing_production_model_uses_primitives() -> void:
+	ModelLibrary.set_model("bld_woodcutter", "res://assets/models/does_not_exist.glb")
+	var field: Node3D = _field("woodcutter")
+	assert_null(_model_child(field))
+	assert_gt(field.get_child_count(), 2, "The clearing and trees still spawn")
+
+
+func test_gate_model_scales_to_the_door_opening() -> void:
+	var parent := Node3D.new()
+	add_child_autofree(parent)
+	var gate: Node3D = TownVisual.make_gate(false, 4.0)
+	parent.add_child(gate)
+	assert_eq(gate.get_meta("model_id", ""), "wall_gate")
+	var bounds: AABB = _model_bounds(parent, gate)
+	assert_almost_eq(bounds.position.y, 0.0, 0.01)
+	assert_almost_eq(bounds.size.y, 4.0, 0.01)
+
+
+func test_fort_replaces_the_gate_when_breached() -> void:
+	var site: Town = Game.site("fort_west")
+	var previous_breach: String = site.breach
+	site.breach = ""
+	var fort: Node3D = FORT_SCENE.instantiate()
+	fort.set("fort_id", "fort_west")
+	add_child_autofree(fort)
+	assert_eq(fort.get_node("Gate").get_meta("model_id", ""), "wall_gate")
+	site.breach = "gate"
+	Game.walls_changed.emit("fort_west")
+	assert_null(fort.get_node_or_null("Gate"), "The old gate is removed")
+	assert_eq(fort.get_node("GateBroken").get_meta("model_id", ""), "wall_gate_broken")
+	site.breach = previous_breach
 
 
 func test_model_grows_with_level() -> void:

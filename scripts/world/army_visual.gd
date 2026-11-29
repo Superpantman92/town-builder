@@ -9,6 +9,10 @@ extends Node3D
 const MAX_FIGURES := 24
 ## Camera distance beyond which the army is drawn as a token.
 const STRATEGIC_DISTANCE := 150.0
+const BANNER_MODEL_HEIGHT := 3.2
+const MODEL_PALETTE_PATH := "res://assets/models/lumbria_palette.tres"
+
+static var _owner_materials: Dictionary[Color, StandardMaterial3D] = {}
 
 var army_id: int = -1
 var color: Color = Color.WHITE
@@ -30,7 +34,7 @@ func _ready() -> void:
 	_token = Node3D.new()
 	_token.name = "Token"
 	add_child(_token)
-	MeshKit.banner(_token, Vector3(0, 0, 0), color, 7.0)
+	_token.add_child(_make_banner(7.0))
 	MeshKit.box(_token, Vector3(4.2, 0.5, 0.2), Vector3(0, 8.2, 0), Color(0.08, 0.08, 0.1))
 	_bar_fill = MeshKit.box(_token, Vector3(4.0, 0.4, 0.25), Vector3(0, 8.2, 0), Color(0.3, 0.85, 0.35))
 	_label = Label3D.new()
@@ -73,18 +77,44 @@ func _rebuild(a: Army) -> void:
 			if kinds.size() < MAX_FIGURES:
 				kinds.append(u)
 	var slots: Array[Vector2] = column_slots(kinds.size())
-	var bearer: Node3D = ModelLibrary.instance("army_banner", func() -> Node3D:
-		var b := Node3D.new()
-		MeshKit.banner(b, Vector3.ZERO, color, 3.2)
-		return b)
-	_column.add_child(bearer)
+	_column.add_child(_make_banner(BANNER_MODEL_HEIGHT))
 	for i: int in kinds.size():
 		var u: String = kinds[i]
 		var fig: Node3D = ModelLibrary.instance("unit_" + u, _primitive_soldier)
 		fig.position = Vector3(slots[i].x, 0, slots[i].y)
 		# Models face -Z by convention; the column marches towards +Z.
 		fig.rotation.y = PI
+		_apply_owner_colour(fig)
 		_column.add_child(fig)
+
+
+func _make_banner(height: float) -> Node3D:
+	var banner: Node3D = ModelLibrary.instance("army_banner", func() -> Node3D:
+		var fallback := Node3D.new()
+		MeshKit.banner(fallback, Vector3.ZERO, color, height)
+		return fallback)
+	if banner.has_meta("model_id"):
+		banner.scale.y = height / BANNER_MODEL_HEIGHT
+		banner.rotation.y = PI
+		_apply_owner_colour(banner)
+	return banner
+
+
+func _apply_owner_colour(model: Node3D) -> void:
+	if not model.has_meta("model_id"):
+		return
+	for child: Node in model.find_children("*", "MeshInstance3D", true, false):
+		var instance: MeshInstance3D = child
+		if instance.mesh == null or instance.mesh.get_surface_count() != 1:
+			continue
+		var source: Material = instance.mesh.surface_get_material(0)
+		if source == null or source.resource_path != MODEL_PALETTE_PATH:
+			continue
+		if not _owner_materials.has(color):
+			var material: StandardMaterial3D = source.duplicate()
+			material.albedo_color = color
+			_owner_materials[color] = material
+		instance.material_override = _owner_materials[color]
 
 
 func _primitive_soldier() -> Node3D:

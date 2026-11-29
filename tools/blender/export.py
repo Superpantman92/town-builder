@@ -1,0 +1,124 @@
+"""Build the original Lumbria models and export binary glTF scenes."""
+
+import argparse
+import sys
+from pathlib import Path
+
+import bpy
+
+# Blender --python does not put the script directory on sys.path.
+SCRIPT_DIR = Path(__file__).resolve().parent
+sys.path.insert(0, str(SCRIPT_DIR))
+
+import buildings
+import defenses
+import production
+import units
+from geometry import Model
+
+
+MODELS = {
+    "bld_woodcutter": production.woodcutter,
+    "bld_quarry": production.quarry,
+    "bld_iron_mine": production.iron_mine,
+    "bld_farm": production.farm,
+    "bld_sawmill": buildings.sawmill,
+    "bld_stonemason": buildings.stonemason,
+    "bld_foundry": buildings.foundry,
+    "bld_mill": buildings.mill,
+    "bld_watchtower": buildings.watchtower,
+    "bld_barracks": buildings.barracks,
+    "bld_archery_range": buildings.archery_range,
+    "bld_siege_workshop": buildings.siege_workshop,
+    "bld_blacksmith": buildings.blacksmith,
+    "bld_market": buildings.market,
+    "bld_embassy": buildings.embassy,
+    "bld_storehouse": buildings.storehouse,
+    "wall_segment": defenses.wall_segment,
+    "wall_tower": defenses.wall_tower,
+    "wall_gate": defenses.wall_gate,
+    "wall_gate_broken": defenses.wall_gate_broken,
+    "wall_breach": defenses.wall_breach,
+    "unit_footman": units.footman,
+    "unit_spearman": units.spearman,
+    "unit_bowman": units.bowman,
+    "army_banner": units.army_banner,
+}
+
+
+def palette_material():
+    material = bpy.data.materials.new("Lumbria Palette")
+    material.use_nodes = True
+    material.use_backface_culling = True
+    shader = material.node_tree.nodes.get("Principled BSDF")
+    shader.inputs["Roughness"].default_value = 0.88
+    colours = material.node_tree.nodes.new("ShaderNodeVertexColor")
+    colours.layer_name = "Palette"
+    material.node_tree.links.new(colours.outputs["Color"], shader.inputs["Base Color"])
+    return material
+
+
+def export(asset_id, output, material):
+    model = Model(asset_id)
+    MODELS[asset_id](model)
+    is_army_model = asset_id.startswith("unit_") or asset_id == "army_banner"
+    if is_army_model:
+        # Turn the posed figures so their front exports towards Godot -Z.
+        for point in model.vertices:
+            point.x *= -1
+            point.y *= -1
+    obj = model.mesh_object(material)
+    bpy.context.view_layer.objects.active = obj
+    obj.select_set(True)
+    # Pack non-overlapping UV islands for future texture work.
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.uv.smart_project(island_margin=0.004)
+    bpy.ops.object.mode_set(mode="OBJECT")
+
+    if model.flag_top:
+        marker = bpy.data.objects.new("FlagTop", None)
+        bpy.context.collection.objects.link(marker)
+        marker.location = model.flag_top
+        marker.select_set(True)
+    obj.data.calc_loop_triangles()
+    triangles = len(obj.data.loop_triangles)
+    limit = 750 if is_army_model else 4999
+    if asset_id.startswith("wall_"):
+        limit = 1200
+    if triangles > limit:
+        raise ValueError(f"{asset_id}: {triangles} triangles exceed the {limit} triangle budget")
+    bpy.ops.export_scene.gltf(
+        filepath=str(output / f"{asset_id}.glb"),
+        export_format="GLB",
+        use_selection=True,
+        export_yup=True,
+        export_texcoords=True,
+        export_normals=True,
+        export_cameras=False,
+        export_lights=False,
+    )
+    print(f"{asset_id}: {triangles:,} triangles", flush=True)
+    for node in list(bpy.context.selected_objects):
+        bpy.data.objects.remove(node, do_unlink=True)
+    bpy.data.meshes.remove(bpy.data.meshes[asset_id])
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output", type=Path, default=SCRIPT_DIR.parents[1] / "assets" / "models")
+    parser.add_argument("models", nargs="*", metavar="MODEL_ID")
+    args = parser.parse_args(sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else [])
+    ids = args.models or list(MODELS)
+    for asset_id in ids:
+        if asset_id not in MODELS:
+            parser.error(f"unknown model id: {asset_id}")
+    args.output.mkdir(parents=True, exist_ok=True)
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    material = palette_material()
+    for asset_id in ids:
+        export(asset_id, args.output, material)
+
+
+if __name__ == "__main__":
+    main()
