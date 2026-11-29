@@ -1,0 +1,120 @@
+extends GutTest
+## Phase D visual redesign (docs/ref/ui_mockup_v1.png): layout hooks, the
+## Build | Info window and its gold card buttons, the alert banner headline,
+## and the trade board Place / red x dismiss.
+
+
+func before_each() -> void:
+	Game.new_game(3)
+
+
+func _main() -> Node3D:
+	var main: Node3D = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	add_child_autofree(main)
+	return main
+
+
+func test_layout_hooks() -> void:
+	var main: Node3D = _main()
+	await wait_process_frames(2)
+	var ui: Control = main.ui
+	assert_not_null(ui.get_node("CommandPanel/Zones/Portrait/TownCard"), "bottom-left town card")
+	assert_not_null(ui.get_node("CommandPanel/Zones/Portrait/QueueBar"), "queue bar under the card")
+	assert_not_null(ui.get_node("CommandPanel/Zones/MinimapZone/Frame"), "framed minimap")
+	var crest: TextureRect = ui.find_child("Crest", true, false)
+	assert_not_null(crest.texture, "crest is an SVG icon, not a glyph")
+	for n: String in ["ArmiesButton", "DiplomacyButton", "LogButton", "MenuButton"]:
+		var b: Button = ui.top_bar.find_child(n, true, false)
+		assert_eq(b.theme_type_variation, "TextLink", n + " is a text link")
+	for s: int in [1, 2, 3]:
+		assert_not_null(ui.top_bar.find_child("Speed%d" % s, true, false))
+	ui.select(ActionCatalog.sel_site("player"))
+	assert_eq(ui.grid.get_child_count(), 10, "town grid: Train..Info")
+	assert_eq(ui.grid.columns, 5, "two rows of five")
+
+
+func test_queue_bar_shows_training() -> void:
+	var main: Node3D = _main()
+	await wait_process_frames(1)
+	Game.paused = true
+	var ui: Control = main.ui
+	ui.refresh()
+	assert_eq(ui._queue_text.text, "Queue empty")
+	Game.player_town().queue.append({"target": "houses", "to_level": 2, "time_left": 10.0, "time_total": 20.0})
+	ui.refresh()
+	assert_string_contains(ui._queue_text.text, "Houses")
+	assert_almost_eq(ui._queue_progress.value, 0.5, 0.01)
+	Game.paused = false
+
+
+func test_build_window_tabs_and_cards() -> void:
+	var main: Node3D = _main()
+	await wait_process_frames(1)
+	Game.paused = true
+	var ui: Control = main.ui
+	ui.select(ActionCatalog.sel_site("player"))
+	ui.press("build")
+	assert_true(ui.modal.visible)
+	var tabs: TabContainer = ui.modal.tabs
+	for i: int in tabs.get_tab_count():
+		var id: String = ui.modal.TABS[i]
+		assert_eq(tabs.is_tab_hidden(i), not (id in ["build", "info"]), "Build | Info only: " + id)
+	assert_eq(ui.modal._title.text, "BUILD")
+	var th: Dictionary = ui.modal.build_tab._rows["town_hall"]
+	assert_string_contains((th["title"] as Label).text, "Town Hall")
+	assert_string_contains((th["title"] as Label).text, "L1/")
+	assert_string_starts_with((th["cost"] as Label).text, "Next: ")
+	var b: Button = th["button"]
+	assert_eq(b.theme_type_variation, "GoldButton")
+	# A card whose requirement is not met shows it greyed on the button.
+	var blocked: int = 0
+	for target: String in ui.modal.build_tab._rows:
+		var bb: Button = ui.modal.build_tab._rows[target]["button"]
+		if bb.disabled:
+			blocked += 1
+			assert_ne(bb.text, "Upgrade", target + " shows its reason")
+			assert_ne(bb.text, "Build", target + " shows its reason")
+	assert_gt(blocked, 0, "some cards are locked at the start")
+	ui.press("train")
+	assert_false(tabs.is_tab_hidden(1), "Train shows when opened with E")
+	assert_true(tabs.is_tab_hidden(0), "Build hides then")
+	Game.paused = false
+
+
+func test_banner_headline_and_buttons() -> void:
+	var main: Node3D = _main()
+	await wait_process_frames(1)
+	var banner: Node = main.find_child("WarningBanner", true, false)
+	assert_not_null(banner)
+	assert_not_null(banner.get("title"), "headline label")
+	for k: String in ["outskirts", "walls", "road"]:
+		assert_not_null(banner.find_child("Respond_" + k, true, false), k)
+
+
+func test_trade_board_place_and_dismiss() -> void:
+	var main: Node3D = _main()
+	await wait_process_frames(1)
+	Game.paused = true
+	var ui: Control = main.ui
+	var strip: Control = ui.trade_strip
+	(strip.find_child("Place", true, false) as Button).pressed.emit()
+	assert_true(ui.place_trade_panel.visible, "Place opens the Place Trade panel")
+	ui.close_place_trade()
+	var offer: Dictionary = Game.place_trade_offer("merchant", "wood", "gold", Vector2i(1, 1), 5.0)
+	strip.call("refresh")
+	await wait_process_frames(1)
+	var tile: Button = strip.find_child("Offer%d" % int(offer["id"]), true, false)
+	assert_not_null(tile)
+	assert_eq((tile.find_child("Ratio", true, false) as Label).text, "1:1")
+	assert_gt(tile.find_child("TraderLevel", true, false).get_child_count(), 0, "trader level icons")
+	assert_eq((strip.find_child("Count", true, false) as Label).text, "1")
+	(tile.find_child("Dismiss", true, false) as Button).pressed.emit()
+	assert_eq(Game.trade_offers.size(), 1, "a rival offer stays on the market")
+	assert_eq((strip.find_child("Count", true, false) as Label).text, "0", "but leaves your board")
+	var mine: Dictionary = Game.place_trade_offer("player", "wood", "gold", Vector2i(1, 1), 5.0)
+	strip.call("refresh")
+	await wait_process_frames(1)
+	var own: Button = strip.find_child("Offer%d" % int(mine["id"]), true, false)
+	(own.find_child("Dismiss", true, false) as Button).pressed.emit()
+	assert_true(Game.trade_offer(int(mine["id"])).is_empty(), "red x withdraws your own offer")
+	Game.paused = false

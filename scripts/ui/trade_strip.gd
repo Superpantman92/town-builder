@@ -12,6 +12,8 @@ var _count: Label
 var _status: Label
 var _empty: Label
 var _tiles: Dictionary = {}
+## Rival offer ids the player hid with the red x (own offers are withdrawn).
+var dismissed: Dictionary = {}
 var _status_timer: float = 0.0
 var _refresh_timer: float = 0.0
 
@@ -34,24 +36,27 @@ func _ready() -> void:
 	add_child(col)
 	var head := PanelContainer.new()
 	head.name = "Header"
-	var hs := UiTheme.box(UiTheme.PANEL, UiTheme.BORDER, 1)
-	hs.content_margin_left = 8
+	var hs := UiTheme.panel_box()
+	hs.content_margin_left = 10
 	hs.content_margin_right = 6
-	hs.content_margin_top = 4
-	hs.content_margin_bottom = 4
+	hs.content_margin_top = 6
+	hs.content_margin_bottom = 6
 	head.add_theme_stylebox_override("panel", hs)
 	col.add_child(head)
+	var hcol := VBoxContainer.new()
+	hcol.add_theme_constant_override("separation", 2)
+	head.add_child(hcol)
 	var hrow := HBoxContainer.new()
-	head.add_child(hrow)
+	hcol.add_child(hrow)
 	var title := Label.new()
-	title.text = "Trade Board"
+	title.text = "TRADE BOARD"
 	title.theme_type_variation = "Heading"
-	title.add_theme_font_size_override("font_size", 14)
+	title.add_theme_font_size_override("font_size", 15)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hrow.add_child(title)
 	_count = Label.new()
 	_count.name = "Count"
-	_count.add_theme_font_size_override("font_size", 12)
+	_count.add_theme_font_size_override("font_size", 14)
 	_count.add_theme_color_override("font_color", UiTheme.GOLD)
 	_count.custom_minimum_size.x = 18
 	_count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -65,6 +70,12 @@ func _ready() -> void:
 	place.custom_minimum_size = Vector2(52, 24)
 	place.pressed.connect(func() -> void: place_trade_pressed.emit())
 	hrow.add_child(place)
+	var sub := Label.new()
+	sub.name = "Hint"
+	sub.text = "Click an offer to buy one lot."
+	sub.add_theme_font_size_override("font_size", 10)
+	sub.add_theme_color_override("font_color", Color(UiTheme.TEXT, 0.65))
+	hcol.add_child(sub)
 	_status = Label.new()
 	_status.name = "Status"
 	_status.add_theme_font_size_override("font_size", 11)
@@ -129,7 +140,8 @@ func _on_match_started() -> void:
 func refresh() -> void:
 	var live: Dictionary = {}
 	for offer: Dictionary in Game.trade_offers:
-		live[int(offer["id"])] = offer
+		if not dismissed.has(int(offer["id"])):
+			live[int(offer["id"])] = offer
 	for id: int in _tiles.keys():
 		if not live.has(id):
 			_fade_out(id)
@@ -144,44 +156,66 @@ func refresh() -> void:
 
 
 func _make_tile(offer: Dictionary) -> void:
+	# Mockup tile: [get icon] ratio [trader level icons], red x top-right;
+	# a small line underneath keeps the lot sizes, seller and lots left.
 	var id: int = int(offer["id"])
 	var b := Button.new()
 	b.name = "Offer%d" % id
 	b.focus_mode = Control.FOCUS_NONE
-	b.custom_minimum_size = Vector2(0, 74)
+	b.custom_minimum_size = Vector2(0, 62)
 	b.mouse_filter = Control.MOUSE_FILTER_STOP
 	b.add_theme_stylebox_override("normal", _tile_box(false))
 	b.add_theme_stylebox_override("hover", _tile_box(true))
 	b.add_theme_stylebox_override("pressed", _tile_box(true))
 	var col := VBoxContainer.new()
 	col.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	col.offset_left = 8
-	col.offset_right = -8
-	col.offset_top = 4
+	col.offset_left = 10
+	col.offset_right = -24
+	col.offset_top = 6
 	col.offset_bottom = -4
-	col.add_theme_constant_override("separation", 0)
+	col.add_theme_constant_override("separation", 2)
 	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(col)
-	var get_row := _pair_row("GET", UiTheme.GOLD, offer["give"])
-	col.add_child(get_row["row"])
-	var pay_row := _pair_row("PAY", UiTheme.AMBER, offer["want"])
-	col.add_child(pay_row["row"])
+	var main := HBoxContainer.new()
+	main.name = "Main"
+	main.add_theme_constant_override("separation", 6)
+	main.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_child(main)
+	var get_icon := _tile_icon(String(offer["give"]), 20)
+	main.add_child(get_icon)
+	var ratio := Label.new()
+	ratio.name = "Ratio"
+	ratio.add_theme_font_size_override("font_size", 16)
+	ratio.add_theme_color_override("font_color", UiTheme.TEXT)
+	main.add_child(ratio)
+	var pay_icon := _tile_icon(String(offer["want"]), 20)
+	main.add_child(pay_icon)
+	var spacer := Control.new()
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	main.add_child(spacer)
+	var level := HBoxContainer.new()
+	level.name = "TraderLevel"
+	level.add_theme_constant_override("separation", 1)
+	level.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	main.add_child(level)
 	var meta := HBoxContainer.new()
 	meta.add_theme_constant_override("separation", 4)
 	meta.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_child(meta)
-	var ratio := Label.new()
-	ratio.add_theme_font_size_override("font_size", 10)
-	ratio.add_theme_color_override("font_color", UiTheme.GOLD)
-	meta.add_child(ratio)
-	var mid := Label.new()
-	mid.add_theme_font_size_override("font_size", 10)
-	mid.add_theme_color_override("font_color", Color(UiTheme.TEXT, 0.65))
-	mid.text = " · "
-	meta.add_child(mid)
+	var amounts := Label.new()
+	amounts.add_theme_font_size_override("font_size", 10)
+	amounts.add_theme_color_override("font_color", Color(UiTheme.TEXT, 0.8))
+	meta.add_child(amounts)
+	var get_amount := Label.new()
+	get_amount.visible = false
+	var pay_amount := Label.new()
+	pay_amount.visible = false
+	meta.add_child(get_amount)
+	meta.add_child(pay_amount)
 	var seller := Label.new()
 	seller.add_theme_font_size_override("font_size", 10)
-	seller.add_theme_color_override("font_color", Color(UiTheme.TEXT, 0.8))
+	seller.add_theme_color_override("font_color", Color(UiTheme.TEXT, 0.65))
 	seller.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	seller.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	meta.add_child(seller)
@@ -190,45 +224,61 @@ func _make_tile(offer: Dictionary) -> void:
 	lots.add_theme_color_override("font_color", UiTheme.GOLD)
 	lots.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	meta.add_child(lots)
+	var x := Button.new()
+	x.name = "Dismiss"
+	UiTheme.set_button_icon(x, "close", 10)
+	x.focus_mode = Control.FOCUS_NONE
+	x.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	x.offset_left = -22
+	x.offset_right = -4
+	x.offset_top = 4
+	x.offset_bottom = 22
+	var xs := UiTheme.box(Color("#B3261E"), Color("#E0574C"), 1, 3)
+	xs.set_content_margin_all(2)
+	var xh := xs.duplicate() as StyleBoxFlat
+	xh.bg_color = Color("#D63A30")
+	x.add_theme_stylebox_override("normal", xs)
+	x.add_theme_stylebox_override("hover", xh)
+	x.add_theme_stylebox_override("pressed", xh)
+	x.pressed.connect(func() -> void: dismiss(id))
+	b.add_child(x)
 	_tiles[id] = {
 		"button": b,
-		"get_amount": get_row["amount"],
-		"pay_amount": pay_row["amount"],
-		"get_icon": get_row["icon"],
-		"pay_icon": pay_row["icon"],
+		"get_amount": get_amount,
+		"pay_amount": pay_amount,
+		"amounts": amounts,
+		"get_icon": get_icon,
+		"pay_icon": pay_icon,
 		"ratio": ratio,
+		"level": level,
 		"seller": seller,
 		"lots": lots,
+		"dismiss": x,
 	}
 	b.pressed.connect(func() -> void: _take(id))
 	_list.add_child(b)
 	_update_tile(id, offer)
 
 
-func _pair_row(tag: String, colour: Color, resource: String) -> Dictionary:
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 4)
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var tag_label := Label.new()
-	tag_label.text = tag
-	tag_label.add_theme_font_size_override("font_size", 9)
-	tag_label.add_theme_color_override("font_color", colour)
-	tag_label.custom_minimum_size.x = 26
-	row.add_child(tag_label)
+func _tile_icon(resource: String, px: float) -> TextureRect:
 	var icon := TextureRect.new()
 	icon.texture = UiTheme.icon(resource)
-	icon.custom_minimum_size = Vector2(16, 16)
+	icon.custom_minimum_size = Vector2(px, px)
 	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_child(icon)
-	var amount := Label.new()
-	amount.add_theme_font_size_override("font_size", 12)
-	amount.add_theme_color_override("font_color", UiTheme.TEXT)
-	amount.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	row.add_child(amount)
-	return {"row": row, "icon": icon, "amount": amount}
+	return icon
+
+
+## Red x: withdraw your own offer, or hide a rival's offer from the board.
+func dismiss(id: int) -> void:
+	var offer: Dictionary = Game.trade_offer(id)
+	if not offer.is_empty() and String(offer["owner"]) == Game.PLAYER_TOWN:
+		Game.cancel_trade_offer(id, Game.PLAYER_TOWN)
+	else:
+		dismissed[id] = true
+	refresh()
 
 
 func _update_tile(id: int, offer: Dictionary) -> void:
@@ -244,6 +294,19 @@ func _update_tile(id: int, offer: Dictionary) -> void:
 	(tile["get_icon"] as TextureRect).texture = UiTheme.icon(give)
 	(tile["pay_icon"] as TextureRect).texture = UiTheme.icon(want)
 	(tile["ratio"] as Label).text = "%d:%d" % [int(offer["ratio_g"]), int(offer["ratio_w"])]
+	(tile["amounts"] as Label).text = "%d %s for %d %s" % [int(offer["give_per_lot"]), give, int(offer["want_per_lot"]), want]
+	var level: HBoxContainer = tile["level"]
+	var lv: int = clampi(int(offer.get("trader_level", 1)), 1, 3)
+	if level.get_child_count() != lv:
+		for c: Node in level.get_children():
+			level.remove_child(c)
+			c.queue_free()
+		for i: int in lv:
+			var ti := _tile_icon("trader", 16)
+			ti.modulate = UiTheme.GOLD
+			level.add_child(ti)
+	level.tooltip_text = "Trader level %d" % int(offer.get("trader_level", 1))
+	(tile["dismiss"] as Button).tooltip_text = "Withdraw your offer" if own else "Hide this offer"
 	(tile["seller"] as Label).text = "Yours" if own else String(Game.owner_name(String(offer["owner"]))).replace("The ", "")
 	(tile["lots"] as Label).text = "%d lot%s" % [lots_left, "" if lots_left == 1 else "s"]
 	var b: Button = tile["button"]
@@ -260,9 +323,9 @@ func _update_tile(id: int, offer: Dictionary) -> void:
 
 
 func _tile_box(hover: bool, own: bool = false) -> StyleBoxFlat:
-	var fill: Color = UiTheme.HOVER if hover else Color(0.086, 0.106, 0.137, 0.96)
-	var border: Color = UiTheme.GOLD if hover else (Color(UiTheme.GOLD, 0.55) if own else UiTheme.BORDER)
-	var sb := UiTheme.box(fill, border, 1, 8)
+	var fill: Color = UiTheme.HOVER if hover else Color(0.075, 0.08, 0.088, 0.92)
+	var border: Color = UiTheme.GOLD if hover else (Color(UiTheme.GOLD, 0.7) if own else Color(UiTheme.TEXT, 0.35))
+	var sb := UiTheme.box(fill, border, 1, 10)
 	sb.content_margin_left = 0
 	sb.content_margin_right = 0
 	sb.content_margin_top = 0
