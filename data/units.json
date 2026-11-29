@@ -27,7 +27,8 @@
 			"class": "infantry",
 			"flags": {
 				"melee": true
-			}
+			},
+			"trained_at": "barracks"
 		},
 		{
 			"id": "trained_footman",
@@ -56,7 +57,8 @@
 			"class": "infantry",
 			"flags": {
 				"melee": true
-			}
+			},
+			"trained_at": "barracks"
 		},
 		{
 			"id": "spearman",
@@ -87,7 +89,8 @@
 				"melee": true,
 				"strikes_first": true,
 				"vs_siege_mult": 2.0
-			}
+			},
+			"trained_at": "barracks"
 		},
 		{
 			"id": "trained_spearman",
@@ -117,7 +120,8 @@
 			"flags": {
 				"melee": true,
 				"vs_siege_mult": 2.0
-			}
+			},
+			"trained_at": "barracks"
 		},
 		{
 			"id": "bowman",
@@ -144,7 +148,8 @@
 				"archery_range": 1
 			},
 			"class": "ranged",
-			"flags": {}
+			"flags": {},
+			"trained_at": "archery_range"
 		},
 		{
 			"id": "skilled_bowman",
@@ -171,7 +176,8 @@
 				"archery_range": 3
 			},
 			"class": "ranged",
-			"flags": {}
+			"flags": {},
+			"trained_at": "archery_range"
 		},
 		{
 			"id": "crossbowman",
@@ -199,7 +205,8 @@
 				"blacksmith": 2
 			},
 			"class": "ranged",
-			"flags": {}
+			"flags": {},
+			"trained_at": "archery_range"
 		},
 		{
 			"id": "skilled_arbalest",
@@ -228,7 +235,8 @@
 			"class": "ranged",
 			"flags": {
 				"armour_pierce": 0.5
-			}
+			},
+			"trained_at": "archery_range"
 		},
 		{
 			"id": "catapult",
@@ -259,7 +267,8 @@
 				"splash_radius": 3.0,
 				"structure_damage": 150,
 				"cannot_breach_wall_level": 3
-			}
+			},
+			"trained_at": "siege_workshop"
 		},
 		{
 			"id": "siege_engine",
@@ -290,7 +299,54 @@
 				"melee": true,
 				"structures_only": true,
 				"structure_damage": 300
-			}
+			},
+			"trained_at": "siege_workshop"
 		}
-	]
+	],
+	"military": {
+		"training_buildings": [
+			"barracks",
+			"archery_range",
+			"siege_workshop"
+		],
+		"max_batches_per_queue": 5,
+		"max_batch_size": 50,
+		"train_speedup_per_level": 0.05,
+		"march_speed_scale": 0.32,
+		"recall_max_progress": 0.75,
+		"hideout_share": 0.15,
+		"raid_gold_share": 0.25,
+		"raid_burn_fields": 2,
+		"capture_min_units": 10,
+		"repair_cost_share": 0.5,
+		"fort_production_bonus": 0.1,
+		"battle_random": 0.1,
+		"wall_defence_bonus_per_level": 0.1,
+		"capture_needs_siege_engine_wall_level": 3
+	},
+	"research": {
+		"lines": [
+			"weapons",
+			"armour",
+			"tools"
+		],
+		"names": {
+			"weapons": "Weapons",
+			"armour": "Armour",
+			"tools": "Tools"
+		},
+		"max_tier": 3,
+		"base_cost": {
+			"wood": 150,
+			"stone": 100,
+			"iron": 200,
+			"grain": 0,
+			"gold": 20
+		},
+		"cost_growth": 1.8,
+		"base_time_s": 60.0,
+		"time_growth": 1.5,
+		"weapons_damage_per_tier": 0.1,
+		"armour_per_tier": 2
+	}
 }

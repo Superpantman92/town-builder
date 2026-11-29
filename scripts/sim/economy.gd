@@ -53,14 +53,15 @@ static func production(town: Town) -> Dictionary:
 		for v: float in rates:
 			outer += v
 		var inner: float = workshop_rate(town.level(workshop_for(r)), rates)
-		out[r] = (outer + inner) * tool_multiplier(town, r)
+		out[r] = (outer + inner) * tool_multiplier(town, r) * (1.0 + town.production_bonus)
 	return out
 
 
 static func upkeep(town: Town) -> float:
 	var total: float = 0.0
-	for u: String in town.units:
-		total += float(Defs.unit(u).get("upkeep", 0)) * int(town.units[u])
+	for d: Dictionary in [town.units, town.away]:
+		for u: String in d:
+			total += float(Defs.unit(u).get("upkeep", 0)) * int(d[u])
 	return total
 
 
@@ -68,7 +69,7 @@ static func population(town: Town) -> int:
 	var lv: int = 0
 	for b: String in town.levels:
 		lv += int(town.levels[b])
-	return lv * int(Defs.econ("pop_per_building_level")) + town.unit_count() * int(Defs.econ("pop_per_unit"))
+	return lv * int(Defs.econ("pop_per_building_level")) + (town.unit_count() + Town.count_units(town.away)) * int(Defs.econ("pop_per_unit"))
 
 
 static func pop_cap(town: Town) -> int:

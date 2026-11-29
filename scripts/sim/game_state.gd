@@ -7,6 +7,9 @@ signal build_started(town_id: String, target: String)
 signal build_finished(town_id: String, target: String, new_level: int)
 signal unit_deserted(town_id: String, unit_id: String)
 signal speed_changed(speed: float)
+signal training_finished(town_id: String, unit_id: String, count: int)
+signal research_finished(town_id: String, line: String, tier: int)
+signal event_logged(text: String)
 
 const SPEEDS: Array[float] = [1.0, 2.0, 4.0]
 const PLAYER_TOWN := "player"
@@ -19,6 +22,8 @@ var clock: float = 0.0
 var speed: float = 1.0
 var paused: bool = false
 var rng := RandomNumberGenerator.new()
+## Most recent event log lines, oldest first.
+var events: Array[String] = []
 
 
 func _ready() -> void:
@@ -31,6 +36,7 @@ func new_game(seed_value: int = -1) -> void:
 	else:
 		rng.randomize()
 	clock = 0.0
+	events.clear()
 	towns.clear()
 	town_order.clear()
 	roads = RoadGraph.from_dict(Defs.map)
@@ -66,6 +72,30 @@ func request_upgrade(town_id: String, target: String) -> bool:
 	return true
 
 
+func request_training(town_id: String, unit_id: String, count: int) -> bool:
+	var t: Town = town(town_id)
+	if t == null or not Military.queue_training(t, unit_id, count):
+		return false
+	resources_changed.emit(town_id)
+	return true
+
+
+func cancel_training(town_id: String, building_id: String, index: int) -> bool:
+	var t: Town = town(town_id)
+	if t == null or not Military.cancel_training(t, building_id, index):
+		return false
+	resources_changed.emit(town_id)
+	return true
+
+
+func request_research(town_id: String, line: String) -> bool:
+	var t: Town = town(town_id)
+	if t == null or not Military.start_research(t, line):
+		return false
+	resources_changed.emit(town_id)
+	return true
+
+
 func _process(delta: float) -> void:
 	if not paused:
 		step(delta * speed)
@@ -80,7 +110,23 @@ func step(dt: float) -> void:
 			unit_deserted.emit(id, u)
 		for entry: Dictionary in t.advance_queue(dt):
 			build_finished.emit(id, entry["target"], int(entry["to_level"]))
+		for done: Dictionary in Military.advance_training(t, dt):
+			training_finished.emit(id, done["unit"], int(done["count"]))
+			if t.owner == "player":
+				log_event("Training complete: %d %s" % [int(done["count"]), Defs.unit(done["unit"])["name"]])
+		for r: Dictionary in Military.advance_research(t, dt):
+			research_finished.emit(id, r["line"], int(r["to_tier"]))
+			if t.owner == "player":
+				log_event("Research complete: %s tier %d" % [Defs.research["names"][r["line"]], int(r["to_tier"])])
 		resources_changed.emit(id)
+
+
+func log_event(text: String) -> void:
+	var line: String = "[%s] %s" % [format_clock(clock), text]
+	events.append(line)
+	if events.size() > 50:
+		events.remove_at(0)
+	event_logged.emit(line)
 
 
 static func format_clock(seconds: float) -> String:

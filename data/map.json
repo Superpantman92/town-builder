@@ -5,7 +5,12 @@
 		{"id": "warlord", "name": "Redmoor", "owner": "warlord", "color": "#c8322a", "capital": true},
 		{"id": "merchant", "name": "Goldhaven", "owner": "merchant", "color": "#e0a92a", "capital": true}
 	],
+	"forts": [
+		{"id": "fort_west", "wall": 2, "garrison": {"footman": 8, "spearman": 6, "bowman": 6}},
+		{"id": "fort_east", "wall": 2, "garrison": {"footman": 8, "spearman": 6, "bowman": 6}}
+	],
 	"owners": {
+		"neutral": "Neutral",
 		"player": "You",
 		"baron": "The Baron",
 		"warlord": "The Warlord",

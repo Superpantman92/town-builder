@@ -19,6 +19,10 @@ var start: Dictionary = {}
 var buildings: Dictionary = {}
 var units: Dictionary = {}
 var map: Dictionary = {}
+## Military tuning from units.json ("military"): training, marching, raids.
+var military: Dictionary = {}
+## Blacksmith research tuning from units.json ("research").
+var research: Dictionary = {}
 var building_order: Array[String] = []
 var unit_order: Array[String] = []
 
@@ -41,9 +45,12 @@ func reload() -> void:
 		building_order.append(entry["id"])
 	units.clear()
 	unit_order.clear()
-	for entry: Dictionary in load_json(UNITS_PATH).get("units", []):
+	var unit_data: Dictionary = load_json(UNITS_PATH)
+	for entry: Dictionary in unit_data.get("units", []):
 		units[entry["id"]] = entry
 		unit_order.append(entry["id"])
+	military = unit_data.get("military", {})
+	research = unit_data.get("research", {})
 	map = load_json(MAP_PATH)
 
 
@@ -61,6 +68,10 @@ static func load_json(path: String) -> Dictionary:
 
 func econ(key: String) -> Variant:
 	return economy[key]
+
+
+func mil(key: String) -> Variant:
+	return military[key]
 
 
 func building(id: String) -> Dictionary:
