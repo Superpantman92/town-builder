@@ -113,6 +113,8 @@ func test_match_alerts_cover_incoming_warnings_and_formed_and_garrison_orders() 
 	_assert_flash(alert, "RAID", UiTheme.RED)
 	assert_true(warning.visible)
 	assert_true(warning.find_child("Respond_walls", true, false).visible)
+	assert_almost_eq(alert.get_global_rect().get_center(), alert.get_viewport_rect().get_center(),
+		Vector2.ONE, "the flash is centred in the viewport")
 	assert_false(warning.get_global_rect().intersects(alert.get_global_rect()))
 
 	Game.player_town().units["footman"] = 3

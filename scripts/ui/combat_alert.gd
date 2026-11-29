@@ -2,6 +2,7 @@ extends PanelContainer
 ## A single, click-through flash for combat events.
 
 const HOLD_TIME := 2.0
+const BANNER_SIZE := Vector2(340, 64)
 const ENTER_SCALE := Vector2(0.92, 0.92)
 const EXIT_SCALE := Vector2(1.04, 1.04)
 
@@ -15,8 +16,14 @@ func _ready() -> void:
 	name = "CombatAlert"
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	theme = UiTheme.get_theme()
-	custom_minimum_size = Vector2(340, 64)
-	set_anchors_and_offsets_preset(Control.PRESET_CENTER, Control.PRESET_MODE_MINSIZE)
+	custom_minimum_size = BANNER_SIZE
+	set_anchors_preset(Control.PRESET_CENTER)
+	offset_left = -BANNER_SIZE.x / 2.0
+	offset_right = BANNER_SIZE.x / 2.0
+	offset_top = -BANNER_SIZE.y / 2.0
+	offset_bottom = BANNER_SIZE.y / 2.0
+	grow_horizontal = Control.GROW_DIRECTION_BOTH
+	grow_vertical = Control.GROW_DIRECTION_BOTH
 	resized.connect(_center_pivot)
 	_center_pivot()
 	_panel = UiTheme.box(UiTheme.FILL, UiTheme.FRAME, 1, 6)
@@ -46,7 +53,6 @@ func _ready() -> void:
 	row.add_child(title)
 	_hold = Timer.new()
 	_hold.one_shot = true
-	_hold.ignore_time_scale = true
 	add_child(_hold)
 	_hold.timeout.connect(func() -> void: UiMotion.dismiss(self, Callable(), EXIT_SCALE))
 	AlertBus.raid_incoming.connect(_incoming_raid)
