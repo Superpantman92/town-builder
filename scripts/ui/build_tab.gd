@@ -17,6 +17,8 @@ func _ready() -> void:
 	_grid.name = "Grid"
 	_grid.columns = 3
 	_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_grid.add_theme_constant_override("h_separation", 8)
+	_grid.add_theme_constant_override("v_separation", 8)
 	add_child(_grid)
 	var targets: Array[String] = Defs.inner_building_ids()
 	for i: int in Game.town(town_id).fields.size():
@@ -28,26 +30,40 @@ func _ready() -> void:
 
 
 func _make_card(target: String) -> Control:
+	# Mockup card: "Name  Lx/y", short effect, muted "Next: cost | time" and a
+	# gold Upgrade / Build button, or a greyed requirement ("Needs Warehouse 3").
 	var card := PanelContainer.new()
 	card.name = target.replace(":", "_")
+	card.theme_type_variation = "Card"
 	card.custom_minimum_size = Vector2(212, 0)
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var text := VBoxContainer.new()
+	text.add_theme_constant_override("separation", 4)
 	card.add_child(text)
 	var title := Label.new()
-	title.add_theme_font_size_override("font_size", 14)
+	title.name = "Title"
+	title.add_theme_font_size_override("font_size", 15)
+	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	var info := Label.new()
+	info.name = "Info"
 	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	info.add_theme_font_size_override("font_size", 11)
-	info.custom_minimum_size = Vector2(190, 30)
+	info.custom_minimum_size = Vector2(180, 30)
+	info.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var cost := Label.new()
+	cost.name = "Cost"
 	cost.add_theme_font_size_override("font_size", 11)
 	cost.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	cost.modulate = Color(0.9, 0.85, 0.7)
+	cost.add_theme_color_override("font_color", Color("#D9B97A"))
 	text.add_child(title)
 	text.add_child(info)
 	text.add_child(cost)
 	var button := Button.new()
+	button.name = "Action"
+	button.theme_type_variation = "GoldButton"
+	button.custom_minimum_size = Vector2(0, 32)
 	button.focus_mode = Control.FOCUS_NONE
+	button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	button.pressed.connect(_on_upgrade.bind(target))
 	text.add_child(button)
 	_rows[target] = {"title": title, "info": info, "cost": cost, "button": button}

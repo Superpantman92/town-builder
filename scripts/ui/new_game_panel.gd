@@ -43,7 +43,7 @@ func _init() -> void:
 	start_button = Button.new()
 	start_button.name = "Start"
 	start_button.text = "Start"
-	start_button.theme_type_variation = "BigButton"
+	start_button.theme_type_variation = "BigGold"
 	start_button.custom_minimum_size = UiTheme.MENU_BUTTON
 	start_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	start_button.tooltip_text = "Start the match (Enter)"

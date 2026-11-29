@@ -28,6 +28,12 @@ func _ready() -> void:
 	custom_minimum_size.y = UiTheme.TOP_BAR_H
 	var sb := UiTheme.panel_box()
 	sb.set_corner_radius_all(0)
+	sb.bg_color = Color(0.03, 0.035, 0.04, 0.9)
+	sb.set_border_width_all(0)
+	sb.border_width_bottom = 1
+	sb.shadow_size = 4
+	sb.content_margin_left = 14
+	sb.content_margin_right = 14
 	sb.content_margin_top = 2
 	sb.content_margin_bottom = 2
 	add_theme_stylebox_override("panel", sb)
@@ -46,7 +52,7 @@ func _ready() -> void:
 	var left := HBoxContainer.new()
 	left.name = "Resources"
 	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	left.add_theme_constant_override("separation", 10)
+	left.add_theme_constant_override("separation", 6)
 	row.add_child(left)
 	for r: String in SHOWN:
 		_chip_icon(left, r)
@@ -54,6 +60,7 @@ func _ready() -> void:
 		l.name = r.capitalize()
 		l.mouse_filter = Control.MOUSE_FILTER_PASS
 		l.add_theme_font_size_override("font_size", 13)
+		l.custom_minimum_size.x = 0
 		l.tooltip_text = "%s: stock / storage cap, net per minute" % r.capitalize()
 		left.add_child(l)
 		chips[r] = l
@@ -65,10 +72,12 @@ func _ready() -> void:
 	left.add_child(_pop)
 	var mid := HBoxContainer.new()
 	mid.name = "Clock"
+	mid.add_theme_constant_override("separation", 6)
 	row.add_child(mid)
 	_clock = Label.new()
 	_clock.name = "Time"
-	_clock.custom_minimum_size.x = 100
+	_clock.custom_minimum_size.x = 110
+	_clock.add_theme_font_size_override("font_size", 14)
 	_clock.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_clock.mouse_filter = Control.MOUSE_FILTER_PASS
 	_clock.tooltip_text = "Day and match time. Rates are per minute."
@@ -91,10 +100,15 @@ func _ready() -> void:
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	right.alignment = BoxContainer.ALIGNMENT_END
 	row.add_child(right)
-	_text_button(right, "ArmiesButton", "Armies", "Your armies: click one to select it").pressed.connect(func() -> void: armies_pressed.emit())
-	_text_button(right, "DiplomacyButton", "Diplomacy", "Relations, gifts and alliances (D with your town selected)").pressed.connect(func() -> void: diplomacy_pressed.emit())
-	_text_button(right, "LogButton", "Log", "Full event log").pressed.connect(func() -> void: log_pressed.emit())
-	_text_button(right, "MenuButton", "Menu", "Pause menu (Esc with nothing selected)").pressed.connect(func() -> void: menu_pressed.emit())
+	right.add_theme_constant_override("separation", 4)
+	# Mockup: plain text links split by thin gold rules.
+	_link(right, "ArmiesButton", "Armies", "Your armies: click one to select it").pressed.connect(func() -> void: armies_pressed.emit())
+	_rule(right)
+	_link(right, "DiplomacyButton", "Diplomacy", "Relations, gifts and alliances (D with your town selected)").pressed.connect(func() -> void: diplomacy_pressed.emit())
+	_rule(right)
+	_link(right, "LogButton", "Log", "Full event log").pressed.connect(func() -> void: log_pressed.emit())
+	_rule(right)
+	_link(right, "MenuButton", "Menu", "Pause menu (Esc with nothing selected)").pressed.connect(func() -> void: menu_pressed.emit())
 	Game.speed_changed.connect(func(_s: float) -> void: _refresh_speed())
 	refresh()
 	_refresh_speed()
@@ -139,6 +153,21 @@ func _text_button(parent: Control, p_name: String, text: String, tip: String) ->
 	b.theme_type_variation = "BarButton"
 	parent.add_child(b)
 	return b
+
+
+func _link(parent: Control, p_name: String, text: String, tip: String) -> Button:
+	var b := _text_button(parent, p_name, text, tip)
+	b.theme_type_variation = "TextLink"
+	return b
+
+
+func _rule(parent: Control) -> void:
+	var r := ColorRect.new()
+	r.color = Color(UiTheme.FRAME, 0.9)
+	r.custom_minimum_size = Vector2(1, 16)
+	r.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(r)
 
 
 func _process(delta: float) -> void:

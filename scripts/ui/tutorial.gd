@@ -18,18 +18,19 @@ var _label: Label
 
 func _ready() -> void:
 	name = "Tutorial"
-	custom_minimum_size = Vector2(380, 0)
+	custom_minimum_size = Vector2(UiTheme.CARD_W, 0)
 	var col := VBoxContainer.new()
 	add_child(col)
 	_label = Label.new()
 	_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_label.add_theme_font_size_override("font_size", 13)
+	_label.add_theme_font_size_override("font_size", 12)
 	col.add_child(_label)
 	var row := HBoxContainer.new()
 	col.add_child(row)
 	var next := Button.new()
 	next.name = "Next"
 	next.text = "Next"
+	next.theme_type_variation = "GoldButton"
 	next.focus_mode = Control.FOCUS_NONE
 	next.pressed.connect(advance)
 	row.add_child(next)

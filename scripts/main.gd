@@ -37,15 +37,16 @@ func _ready() -> void:
 	var banner := WarningBanner.new()
 	banner.anchor_left = 0.5
 	banner.anchor_right = 0.5
-	banner.offset_left = -290.0
-	banner.offset_right = 290.0
+	banner.offset_left = -260.0
+	banner.offset_right = 260.0
 	banner.offset_top = UiTheme.TOP_BAR_H + 6.0
 	banner.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	banner.theme = UiTheme.get_theme()
 	$UI.add_child(banner)
 	var tut := Tutorial.new()
-	tut.offset_left = 8.0
-	tut.offset_right = 398.0
+	# Town-card width so it clears the centred Build window (Phase D).
+	tut.offset_left = 10.0
+	tut.offset_right = 10.0 + UiTheme.CARD_W
 	tut.offset_top = UiTheme.TOP_BAR_H + 8.0
 	tut.theme = UiTheme.get_theme()
 	$UI.add_child(tut)

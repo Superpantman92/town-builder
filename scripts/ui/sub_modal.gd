@@ -33,6 +33,7 @@ func _ready() -> void:
 	_title = Label.new()
 	_title.name = "Title"
 	_title.theme_type_variation = "Heading"
+	_title.add_theme_font_size_override("font_size", 22)
 	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(_title)
 	var close := Button.new()
@@ -40,9 +41,12 @@ func _ready() -> void:
 	UiTheme.set_button_icon(close, "close")
 	close.tooltip_text = "Close (Esc)"
 	close.focus_mode = Control.FOCUS_NONE
-	close.custom_minimum_size = Vector2(40, 36)
+	close.custom_minimum_size = Vector2(36, 32)
 	close.pressed.connect(hide)
 	head.add_child(close)
+	var rule := HSeparator.new()
+	rule.name = "Rule"
+	col.add_child(rule)
 	tabs = TabContainer.new()
 	tabs.name = "Tabs"
 	tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -83,10 +87,22 @@ func fit() -> void:
 	if not is_inside_tree():
 		return
 	var vp: Vector2 = get_viewport_rect().size
-	var w: float = minf(720.0, vp.x - 32.0)
+	var w: float = minf(700.0, vp.x - 32.0)
 	var room: float = vp.y - UiTheme.TOP_BAR_H - UiTheme.PANEL_H - 16.0
-	var h: float = minf(480.0, room)
+	var h: float = minf(440.0, room)
 	var centre_y: float = (UiTheme.TOP_BAR_H - UiTheme.PANEL_H) / 2.0
+	# Mockup: the attack banner sits above the window, never on top of it.
+	var below: float = banner_bottom()
+	if below > 0.0:
+		var top: float = below + 6.0
+		var bottom: float = vp.y - UiTheme.PANEL_H - 6.0
+		if bottom - top >= 300.0:
+			h = minf(h, bottom - top)
+			offset_left = -w / 2.0
+			offset_right = w / 2.0
+			offset_top = top - vp.y / 2.0
+			offset_bottom = top + h - vp.y / 2.0
+			return
 	if room < 360.0:
 		# Not enough room above the panel: centre on the whole view instead.
 		h = minf(h, vp.y - UiTheme.TOP_BAR_H - 16.0)
@@ -95,6 +111,15 @@ func fit() -> void:
 	offset_right = w / 2.0
 	offset_top = centre_y - h / 2.0
 	offset_bottom = centre_y + h / 2.0
+
+
+## Bottom edge of a visible attack-alert banner in this viewport, else 0.
+func banner_bottom() -> float:
+	for n: Node in get_tree().get_nodes_in_group("alert_banner"):
+		var c: Control = n as Control
+		if c != null and c.is_visible_in_tree():
+			return c.get_global_rect().end.y
+	return 0.0
 
 
 func _scroll_wrap(tab_name: String, panel: PanelContainer, section: String) -> PanelContainer:
@@ -110,6 +135,10 @@ func _scroll_wrap(tab_name: String, panel: PanelContainer, section: String) -> P
 func open(tab: String, sel: Dictionary = {}) -> void:
 	_sel = sel
 	var i: int = maxi(TABS.find(tab), 0)
+	# Mockup: the window shows its own section plus an Info tab
+	# ("Build | Info"); hotkeys and the action grid open the others.
+	for k: int in TABS.size():
+		tabs.set_tab_hidden(k, k != i and TABS[k] != "info")
 	tabs.current_tab = i
 	var site: Town = Game.site(sel.get("site", ""))
 	if tab == "trade" and site != null and site.owner != Game.PLAYER_TOWN:
@@ -129,13 +158,14 @@ func _process(delta: float) -> void:
 	_timer += delta
 	if _timer >= 0.5:
 		_timer = 0.0
+		fit()
 		refresh()
 
 
 func refresh() -> void:
 	var t: String = current()
 	_title.text = {"build": "Build", "train": "Train", "research": "Research", "trade": "Trade",
-		"diplomacy": "Diplomacy", "info": "Info"}[t]
+		"diplomacy": "Diplomacy", "info": "Info"}[t].to_upper()
 	match t:
 		"build":
 			build_tab.refresh()

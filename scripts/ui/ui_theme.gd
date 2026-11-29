@@ -1,15 +1,24 @@
 class_name UiTheme
 extends RefCounted
-## The one Theme for the match UI (docs/PHASE_C_ADDENDUM.md C4): dark slate
-## glass panels, gold accent, 8 px radius, 8 px gap. Built in code and set
-## on the UI root, so no node carries its own colour overrides.
+## The one Theme for the match UI (Phase D, docs/ref/ui_mockup_v1.png): dark
+## translucent panels with a thin gold border, Cinzel gold headings, gold
+## action buttons, 8 px radius, 8 px gap. Built in code and set on the UI
+## root, so no node carries its own colour overrides.
 
-const PANEL := Color(0.082, 0.102, 0.133, 0.88)
-const FILL := Color("#222A36")
-const BORDER := Color("#3A4556")
-const HOVER := Color("#2E3848")
-const PRESSED := Color("#1A2029")
+const PANEL := Color(0.055, 0.06, 0.068, 0.86)
+const FILL := Color("#1C1F24")
+const BORDER := Color("#3C3B37")
+## Thin gold panel border (the mockup's frame colour).
+const FRAME := Color("#8C713C")
+const HOVER := Color("#2A2C30")
+const PRESSED := Color("#121417")
 const GOLD := Color("#E2B54A")
+## Gold button fill, its light rim and the dark text on it.
+const GOLD_FILL := Color("#C9A04A")
+const GOLD_LIGHT := Color("#F0D48A")
+const GOLD_DARK := Color("#7A5A22")
+const INK := Color("#1B1408")
+const ALERT := Color(0.52, 0.09, 0.07, 0.9)
 const TEXT := Color("#E8E6E1")
 const RED := Color("#FF6B5E")
 const AMBER := Color("#F0A830")
@@ -19,6 +28,9 @@ const GAP := 8
 const TOP_BAR_H := 40.0
 const PANEL_H := 216.0
 const BUTTON := 64.0
+## Bottom-left town card width and the bottom-right minimap side.
+const CARD_W := 270.0
+const MINIMAP := 186.0
 
 ## Text fallback per resource when its SVG icon is missing. Every glyph used in
 ## the UI must exist in the bundled Inter / Cinzel fonts (see test_glyphs.gd).
@@ -57,6 +69,19 @@ static func font(heading: bool = false) -> Font:
 		v.fallbacks = [ThemeDB.fallback_font]
 		out = v
 	_fonts[key] = out
+	return out
+
+
+## Inter at weight 600 for gold buttons (mockup button labels).
+static func semibold() -> Font:
+	if _fonts.has("s"):
+		return _fonts["s"]
+	var out: Font = font(false)
+	if out is FontVariation:
+		var v := (out as FontVariation).duplicate() as FontVariation
+		v.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): 600}
+		out = v
+	_fonts["s"] = out
 	return out
 
 
@@ -104,7 +129,7 @@ static func box(fill: Color, border: Color = Color(0, 0, 0, 0), width: int = 0, 
 
 
 static func panel_box() -> StyleBoxFlat:
-	var sb := box(PANEL, BORDER, 1, 10)
+	var sb := box(PANEL, FRAME, 1, 10)
 	sb.set_content_margin_all(GAP)
 	sb.shadow_color = Color(0, 0, 0, 0.35)
 	sb.shadow_size = 6
@@ -132,6 +157,48 @@ static func get_theme() -> Theme:
 	t.set_type_variation("BigButton", "Button")
 	t.set_font("font", "BigButton", font(true))
 	t.set_font_size("font_size", "BigButton", 20)
+	# Dark glass with a thin gold frame and gold Cinzel text.
+	var big := box(Color(PANEL, 0.9), FRAME, 1, 6)
+	big.shadow_color = Color(0, 0, 0, 0.4)
+	big.shadow_size = 4
+	var big_hover := big.duplicate() as StyleBoxFlat
+	big_hover.border_color = GOLD
+	big_hover.bg_color = Color(0.13, 0.12, 0.1, 0.92)
+	var big_pressed := big.duplicate() as StyleBoxFlat
+	big_pressed.bg_color = PRESSED
+	t.set_stylebox("normal", "BigButton", big)
+	t.set_stylebox("hover", "BigButton", big_hover)
+	t.set_stylebox("pressed", "BigButton", big_pressed)
+	t.set_stylebox("hover_pressed", "BigButton", big_hover)
+	t.set_stylebox("disabled", "BigButton", box(Color(PANEL, 0.6), Color(BORDER, 0.6), 1, 6))
+	t.set_stylebox("focus", "BigButton", StyleBoxEmpty.new())
+	t.set_color("font_color", "BigButton", GOLD)
+	t.set_color("font_hover_color", "BigButton", GOLD_LIGHT)
+	t.set_color("font_pressed_color", "BigButton", GOLD)
+	# The one primary menu action (New Game, Resume, Start): gold fill.
+	t.set_type_variation("BigGold", "BigButton")
+	t.set_font("font", "BigGold", font(true))
+	t.set_font_size("font_size", "BigGold", 20)
+	_gold_variation(t, "BigGold")
+	# Gold call-to-action buttons (Build card Upgrade / Build, Place, OK).
+	t.set_type_variation("GoldButton", "Button")
+	t.set_font("font", "GoldButton", semibold())
+	t.set_font_size("font_size", "GoldButton", 14)
+	_gold_variation(t, "GoldButton")
+	# Flat text links (top bar Armies | Diplomacy | Log | Menu).
+	t.set_type_variation("TextLink", "Button")
+	for st: String in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:
+		var e := StyleBoxEmpty.new()
+		e.content_margin_left = 6
+		e.content_margin_right = 6
+		t.set_stylebox(st, "TextLink", e)
+	t.set_color("font_color", "TextLink", TEXT)
+	t.set_color("font_hover_color", "TextLink", GOLD)
+	t.set_color("font_pressed_color", "TextLink", GOLD)
+	t.set_font_size("font_size", "TextLink", 14)
+	# Card inside a panel (build cards, town card rows, trade offers).
+	t.set_type_variation("Card", "PanelContainer")
+	t.set_stylebox("panel", "Card", card_box())
 	t.set_stylebox("panel", "TabContainer", box(Color(0, 0, 0, 0.15), BORDER, 1))
 	t.set_stylebox("tab_selected", "TabContainer", box(Color(GOLD, 0.2), GOLD, 1, 6))
 	t.set_stylebox("tab_unselected", "TabContainer", box(FILL, BORDER, 1, 6))
@@ -176,6 +243,12 @@ static func get_theme() -> Theme:
 	t.set_stylebox("panel", "TooltipPanel", tip)
 	t.set_color("font_color", "TooltipLabel", TEXT)
 	t.set_font_size("font_size", "TooltipLabel", 13)
+	# Thin gold rule under window titles (mockup BUILD header).
+	var rule := StyleBoxLine.new()
+	rule.color = Color(FRAME, 0.7)
+	rule.thickness = 1
+	t.set_stylebox("separator", "HSeparator", rule)
+	t.set_constant("separation", "HSeparator", 6)
 	t.set_constant("separation", "HBoxContainer", GAP)
 	t.set_constant("separation", "VBoxContainer", 4)
 	t.set_constant("h_separation", "GridContainer", GAP)
@@ -194,6 +267,15 @@ static func get_theme() -> Theme:
 		b.content_margin_bottom = 2
 		t.set_stylebox(st, "BarButton", b)
 	t.set_font_size("font_size", "BarButton", 13)
+	# Toggled bar buttons (1x / 2x / 3x, pause) light up gold like the mockup.
+	for st: String in ["pressed", "hover_pressed"]:
+		var on := active_box()
+		on.content_margin_left = 8
+		on.content_margin_right = 8
+		on.content_margin_top = 2
+		on.content_margin_bottom = 2
+		t.set_stylebox(st, "BarButton", on)
+	t.set_color("font_pressed_color", "BarButton", GOLD)
 	_theme = t
 	return t
 
@@ -201,3 +283,36 @@ static func get_theme() -> Theme:
 ## Gold "active / toggled on" style for a button.
 static func active_box() -> StyleBoxFlat:
 	return box(Color(GOLD, 0.2), GOLD, 1)
+
+
+## A card inside a panel: slightly lighter glass, hairline border.
+static func card_box() -> StyleBoxFlat:
+	var sb := box(Color(0.11, 0.115, 0.125, 0.92), BORDER, 1, 8)
+	sb.set_content_margin_all(10)
+	return sb
+
+
+## Gold button skin (fill, light rim, dark Cinzel text) for a type variation.
+static func _gold_variation(t: Theme, type: String) -> void:
+	var normal := box(GOLD_FILL, GOLD_LIGHT, 1, 6)
+	normal.border_width_bottom = 2
+	normal.border_color = GOLD_LIGHT
+	normal.shadow_color = Color(0, 0, 0, 0.45)
+	normal.shadow_size = 3
+	normal.shadow_offset = Vector2(0, 1)
+	var hover := normal.duplicate() as StyleBoxFlat
+	hover.bg_color = GOLD_FILL.lightened(0.15)
+	var pressed := normal.duplicate() as StyleBoxFlat
+	pressed.bg_color = GOLD_DARK
+	var disabled := box(Color(0.16, 0.165, 0.175, 0.75), Color(BORDER, 0.8), 1, 6)
+	t.set_stylebox("normal", type, normal)
+	t.set_stylebox("hover", type, hover)
+	t.set_stylebox("pressed", type, pressed)
+	t.set_stylebox("hover_pressed", type, hover)
+	t.set_stylebox("disabled", type, disabled)
+	t.set_stylebox("focus", type, StyleBoxEmpty.new())
+	t.set_color("font_color", type, INK)
+	t.set_color("font_hover_color", type, INK)
+	t.set_color("font_pressed_color", type, GOLD_LIGHT)
+	t.set_color("font_hover_pressed_color", type, INK)
+	t.set_color("font_disabled_color", type, Color(TEXT, 0.45))

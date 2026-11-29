@@ -55,7 +55,7 @@ func _button(n: String, text: String, tip: String, cb: Callable) -> Button:
 	b.name = n
 	b.text = text
 	b.tooltip_text = tip
-	b.theme_type_variation = "BigButton"
+	b.theme_type_variation = "BigGold" if n in ["NewGame", "Resume"] else "BigButton"
 	b.custom_minimum_size = UiTheme.MENU_BUTTON
 	b.focus_mode = Control.FOCUS_NONE
 	b.pressed.connect(cb)
