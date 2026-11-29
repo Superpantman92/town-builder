@@ -271,3 +271,16 @@ func test_far_engagements_tick_at_5hz() -> void:
 	assert_false(e.sim.far)
 	assert_almost_eq(e.sim.tick, 0.1, 0.0001, "near: 10 Hz")
 	Game.has_view = false
+
+
+func test_no_battle_scene_code_remains() -> void:
+	for path: String in ["res://scenes/battle/battle.tscn", "res://scripts/battle/battle_view.gd",
+			"res://scripts/battle/soldier_layer.gd", "res://scripts/sim/battle_resolver.gd",
+			"res://scenes/art/battle_wall.tscn", "res://scenes/art/siege.tscn"]:
+		assert_false(FileAccess.file_exists(path), "%s is gone" % path)
+	assert_false(DirAccess.dir_exists_absolute("res://scenes/battle"))
+	for m: String in ["finish_battle", "open_skirmish"]:
+		assert_false(Game.has_method(m), "Game.%s is gone" % m)
+	assert_false(Game.has_signal("battle_started"))
+	assert_null(Game.get("pending_battle"))
+	assert_false(BattleSim.new().has_method("run_to_end"), "no instant resolver")
