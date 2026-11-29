@@ -941,7 +941,7 @@ func ai_take_trade(town_id: String, force: bool = false) -> bool:
 	return false
 
 
-## Gift resources to another owner's capital (+1 relation per 50). Sends only
+## Gift resources to another owner's capital (+1 relation per 5). Sends only
 ## what fits in the receiver's store and charges the giver for that amount.
 func gift(from_town: String, to_owner: String, resource: String, amount: float) -> bool:
 	var a: Town = town(from_town)
@@ -992,7 +992,7 @@ func alliance_block_reason(from_owner: String, to_owner: String) -> String:
 	return ""
 
 
-## Pays 100 gold and asks; the AI accepts at relation >= +30.
+## Pays 10 gold and asks; the AI accepts at relation >= +30.
 func propose_alliance(from_owner: String, to_owner: String) -> bool:
 	if alliance_block_reason(from_owner, to_owner) != "":
 		return false

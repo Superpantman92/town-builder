@@ -74,11 +74,11 @@ func test_swap_ratios() -> void:
 	assert_false(Trade.swap(t, "wood", "iron", 90.0), "needs a Market")
 	t.levels["market"] = 1
 	var iron: float = float(t.stock["iron"])
-	assert_true(Trade.swap(t, "wood", "iron", 90.0))
-	assert_almost_eq(float(t.stock["iron"]), iron + 45.0, 0.01)
+	assert_true(Trade.swap(t, "wood", "iron", 40.0))
+	assert_almost_eq(float(t.stock["iron"]), iron + 20.0, 0.01)
 	t.levels["market"] = 5
 	assert_almost_eq(Trade.swap_ratio(t), 1.5, 0.001)
-	assert_eq(Trade.capacity(t), 5000.0)
+	assert_eq(Trade.capacity(t), 500.0)
 
 
 func test_exchange_pricing_and_clamp() -> void:
@@ -93,7 +93,7 @@ func test_exchange_pricing_and_clamp() -> void:
 	assert_almost_eq(ex.buy_price("wood"), 1.025, 0.001, "5% spread, no instant fee")
 	var t: Town = Game.player_town()
 	var gold: float = float(t.stock["gold"])
-	assert_true(ex.sell(t, "wood", 100.0))
+	assert_true(ex.sell(t, "wood", 20.0))
 	assert_gt(float(t.stock["gold"]), gold)
 	ex.stock["wood"] = ref * 2.0
 	ex.drift(600.0)
@@ -103,10 +103,10 @@ func test_exchange_pricing_and_clamp() -> void:
 func test_relation_changes_and_alliance_threshold() -> void:
 	var d: Diplomacy = Game.diplomacy
 	Game.player_town().levels["embassy"] = 1
-	Game.player_town().stock["gold"] = 500.0
+	Game.player_town().stock["gold"] = 50.0
 	assert_false(Game.propose_alliance("player", "merchant"), "relation 0 < 30")
-	assert_eq(int(Game.player_town().stock["gold"]), 400)
-	assert_true(Game.gift("player", "merchant", "wood", 250.0))
+	assert_eq(int(Game.player_town().stock["gold"]), 40)
+	assert_true(Game.gift("player", "merchant", "wood", 25.0))
 	assert_eq(d.relation("player", "merchant"), 5)
 	d.on_fair_trade("player", "merchant")
 	assert_eq(d.relation("player", "merchant"), 10)
@@ -127,11 +127,11 @@ func test_relation_changes_and_alliance_threshold() -> void:
 
 func test_ai_accepts_trade_by_deficit_and_relation() -> void:
 	var m: Town = Game.town("merchant")
-	m.stock["iron"] = 600.0
-	m.stock["wood"] = 50.0
-	assert_true(Trade.ai_accepts(m, "wood", 200.0, "iron", 100.0, 0))
-	assert_false(Trade.ai_accepts(m, "wood", 200.0, "iron", 100.0, -10), "hostile")
-	assert_false(Trade.ai_accepts(m, "wood", 50.0, "iron", 100.0, 0), "unfair")
+	m.stock["iron"] = 60.0
+	m.stock["wood"] = 5.0
+	assert_true(Trade.ai_accepts(m, "wood", 20.0, "iron", 10.0, 0))
+	assert_false(Trade.ai_accepts(m, "wood", 20.0, "iron", 10.0, -10), "hostile")
+	assert_false(Trade.ai_accepts(m, "wood", 5.0, "iron", 10.0, 0), "unfair")
 	Game.player_town().levels["market"] = 1
-	assert_true(Game.propose_trade("player", "merchant", "wood", 200.0, "iron", 100.0))
+	assert_true(Game.propose_trade("player", "merchant", "wood", 20.0, "iron", 10.0))
 	assert_eq(Game.diplomacy.relation("player", "merchant"), 5)

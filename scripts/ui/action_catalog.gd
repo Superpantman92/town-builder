@@ -34,8 +34,8 @@ const ACTIONS := {
 	"defend_walls": ["Defend Walls", "♜", KEY_W, "Man the walls (wall bonus)"],
 	"raid": ["Raid", "♨", KEY_R, "Loot the outskirts, optionally burn fields"],
 	"capture": ["Capture", "⚑", KEY_C, "Siege the town and take it"],
-	"alliance": ["Offer Alliance", "♡", KEY_L, "Propose an alliance (100 gold, needs +30 relation)"],
-	"gift": ["Send Gift", "✉", KEY_G, "Gift 100 of your most plentiful resource (+2 relation)"],
+	"alliance": ["Offer Alliance", "♡", KEY_L, "Propose an alliance (10 gold, needs +30 relation)"],
+	"gift": ["Send Gift", "✉", KEY_G, "Gift 10 of your most plentiful resource (+2 relation)"],
 	"intel": ["View Intel", "◉", KEY_V, "What your Watchtower knows"],
 	"attack": ["Attack", "⚔", KEY_A, "March on a town to capture it"],
 	"defend_outskirts": ["Defend Outskirts", "⛨", KEY_O, "Hold the field ring (no wall bonus)"],
@@ -75,7 +75,7 @@ const ORDERS := {
 	"retreat": Army.Order.RETREAT,
 }
 
-const GIFT_AMOUNT := 100.0
+const GIFT_AMOUNT := 10.0
 
 
 # --- Selections ---------------------------------------------------------------

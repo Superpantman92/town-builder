@@ -65,8 +65,13 @@ func think() -> void:
 
 ## Upgrades the lowest field of the most-needed resource (grain first when
 ## its net rate is not positive). Returns the target queued or "".
+func _econ(key: String, fallback: float) -> float:
+	return float((Defs.ai.get("economy", {}) as Dictionary).get(key, fallback))
+
+
 func fix_deficit(t: Town) -> String:
-	var res: String = "grain" if float(Economy.net_rates(t)["grain"]) <= 1.0 else Trade.deficit(t)
+	var grain_net: float = float(Economy.net_rates(t)["grain"])
+	var res: String = "grain" if grain_net <= _econ("grain_upgrade_threshold", 0.1) else Trade.deficit(t)
 	if res == "":
 		return ""
 	var plots: Array[int] = t.plots_of(FIELD_FOR[res])
@@ -110,9 +115,9 @@ func spend_build(t: Town) -> String:
 ## Trains a batch while grain stays net positive afterwards.
 func spend_train(t: Town) -> String:
 	var grain_net: float = float(Economy.net_rates(t)["grain"])
-	if grain_net < 3.0:
+	if grain_net < _econ("grain_train_threshold", 0.3):
 		return ""
-	var count: int = clampi(int(grain_net / 2.0), 1, 5)
+	var count: int = clampi(int(grain_net / _econ("batch_grain_divisor", 0.2)), 1, 5)
 	var pick: String = _weighted_pick(personality["train"], func(u: String) -> bool:
 		return Defs.units.has(u) and Military.train_block_reason(t, u, count) == "")
 	if pick != "" and Game.request_training(t.id, pick, count):

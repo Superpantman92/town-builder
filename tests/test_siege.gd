@@ -147,7 +147,7 @@ func test_l3_wall_holds_without_a_siege_engine() -> void:
 
 func test_capture_completes_after_60_seconds_of_holding_the_hall() -> void:
 	var baron: Town = Game.town("baron")
-	baron.stock["wood"] = 800.0
+	baron.stock["wood"] = 80.0
 	_assault("baron", {"trained_footman": 40, "siege_engine": 1}, 1, {"footman": 3})
 	var e: Engagement = Game.siege_at("baron")
 	var t: float = 0.0
