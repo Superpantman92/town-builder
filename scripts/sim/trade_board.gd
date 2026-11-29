@@ -33,7 +33,7 @@ static func lot_size(level: int) -> int:
 static func max_offer(level: int) -> int:
 	if level < 1:
 		return 0
-	var arr: Array = config().get("max_offer_by_level", [20, 50, 150])
+	var arr: Array = config().get("max_offer_by_level", [30, 80, 200])
 	return int(arr[clampi(level, 1, arr.size()) - 1])
 
 
@@ -41,28 +41,32 @@ static func max_offer(level: int) -> int:
 static func max_offers_per_owner(level: int) -> int:
 	if level < 1:
 		return 0
-	var arr: Array = config().get("max_offers_per_owner_by_level", [2, 3, 4])
+	var arr: Array = config().get("max_offers_per_owner_by_level", [3, 5, 7])
 	return int(arr[clampi(level, 1, arr.size()) - 1])
 
 
 ## Maximum live offers on the whole board (data/ai.json trade.board.board_cap).
 static func board_cap() -> int:
 	var cfg: Dictionary = config()
-	return maxi(1, int(cfg.get("board_cap", cfg.get("max_active_offers", 8))))
+	return maxi(1, int(cfg.get("board_cap", cfg.get("max_active_offers", 14))))
 
 
-## Offers expire after this many seconds of game time at 1x.
-static func expiry_seconds() -> float:
-	return maxf(1.0, float(config().get("expiry_s", 90.0)))
+## Offers expire after this many seconds of game time at 1x: 90/120/150 by
+## Market level. The value is stored on each offer at posting time.
+static func expiry_seconds(level: int = 1) -> float:
+	var arr: Array = config().get("expiry_s_by_level", [90.0, 120.0, 150.0])
+	var lv: int = clampi(maxi(level, 1), 1, arr.size())
+	var by_level: float = float(arr[lv - 1])
+	return maxf(1.0, by_level if level >= 1 else float(config().get("expiry_s", by_level)))
 
 
 static func is_expired(offer: Dictionary, now: float) -> bool:
-	return now - float(offer.get("created_at", now)) >= expiry_seconds()
+	return now - float(offer.get("created_at", now)) >= float(offer.get("expiry_s", expiry_seconds()))
 
 
 ## Seconds until the offer expires (0 when it is already due).
 static func expiry_left(offer: Dictionary, now: float) -> float:
-	return maxf(0.0, expiry_seconds() - (now - float(offer.get("created_at", now))))
+	return maxf(0.0, float(offer.get("expiry_s", expiry_seconds())) - (now - float(offer.get("created_at", now))))
 
 
 ## True when a new lot is a better deal for the taker than `old`: it gives
@@ -203,18 +207,19 @@ static func market_value(offer: Dictionary, p_market: Market = null) -> float:
 	return 0.0
 
 
-## 10% of the market value of the goods the seller sold, whole silver.
-static func bonus_silver(offer: Dictionary, p_market: Market = null) -> int:
-	return maxi(0, Currency.round_half_up(market_value(offer, p_market) * Market.trade_bonus_share()))
+## The neutral Lumbria Merchants' Guild: not a town, no Market, infinite stock.
+static func is_guild(offer: Dictionary) -> bool:
+	return String(offer.get("owner", "")) == "guild" or bool(offer.get("guild", false))
 
 
-## 5% of the market value of the goods the buyer receives, whole silver.
-## Costs round up so a tiny lot still pays at least 1s when it has value.
-static func fee_silver(offer: Dictionary, p_market: Market = null) -> int:
-	var value: float = market_value(offer, p_market)
-	if value <= 0.0:
-		return 0
-	return maxi(0, ceili(value * Market.trade_fee_share() - 0.000001))
+## 20/25/30% of the market value of the goods the seller sold, whole silver.
+static func bonus_silver(offer: Dictionary, seller_level: int = 1, p_market: Market = null) -> int:
+	return maxi(0, Currency.round_half_up(market_value(offer, p_market) * Market.seller_bonus_share(seller_level)))
+
+
+## 10/13/16% of the market value of the goods the taker receives, whole silver.
+static func taker_bonus_silver(offer: Dictionary, taker_level: int = 1, p_market: Market = null) -> int:
+	return maxi(0, Currency.round_half_up(market_value(offer, p_market) * Market.taker_bonus_share(taker_level)))
 
 
 ## Free room in a town's store for `resource` (INF for gold).
@@ -227,63 +232,68 @@ static func room(t: Town, resource: String) -> float:
 	return maxf(0.0, cap - float(t.stock.get(resource, 0.0)))
 
 
-## "" when `buyer` can take one lot from `offer` held by `seller`.
+## "" when `buyer` can take one lot from `offer` held by `seller` (null for a
+## guild offer). There is no taker fee: the buyer only pays the want side.
 static func buy_block_reason(offer: Dictionary, buyer: Town, seller: Town) -> String:
 	if offer.is_empty() or int(offer.get("lots_left", 0)) <= 0:
 		return "Sold out"
-	if buyer == null or seller == null:
+	if buyer == null:
 		return "No town"
 	if buyer.level("market") < 1:
 		return "Build a Market"
-	if buyer.owner == seller.owner:
+	if seller != null and buyer.owner == seller.owner:
 		return "That is your own offer"
 	var give: String = String(offer["give"])
 	var want: String = String(offer["want"])
 	var give_per_lot: int = int(offer["give_per_lot"])
 	var want_per_lot: int = int(offer["want_per_lot"])
-	var fee: int = fee_silver(offer)
-	var gold_needed: int = fee + (want_per_lot if want == "gold" else 0)
+	var gold_needed: int = want_per_lot if want == "gold" else 0
 	if int(buyer.stock.get("gold", 0)) < gold_needed:
-		return "Not enough gold (need %s incl. fee)" % Currency.format(gold_needed)
+		return "Not enough gold (need %s)" % Currency.format(gold_needed)
 	if want != "gold" and float(buyer.stock.get(want, 0.0)) < float(want_per_lot):
 		return "Not enough %s (need %d)" % [want.capitalize(), want_per_lot]
 	# Never clamp goods away: reject the whole lot when either side is full.
 	if room(buyer, give) < float(give_per_lot):
 		return "Storage full for %s" % give.capitalize()
-	if room(seller, want) < float(want_per_lot):
+	if seller != null and room(seller, want) < float(want_per_lot):
 		return "Seller storage full for %s" % want.capitalize()
 	return ""
 
 
-## Mutates a checked offer and both towns. Returns what moved, plus the
-## seller bonus and buyer fee in whole silver. The give side is already in
-## escrow, so it is credited to the buyer but not deducted from the seller.
-static func apply_lot(offer: Dictionary, buyer: Town, seller: Town) -> Dictionary:
+## Mutates a checked offer and both towns. Returns what moved, plus the seller
+## and taker bonuses in whole silver and whether either was capped. The give
+## side is already in escrow, so it is credited to the buyer but not deducted
+## from the seller. Guild offers have no seller and never run out.
+static func apply_lot(offer: Dictionary, buyer: Town, seller: Town, now: float = -1.0) -> Dictionary:
+	var at: float = Game.clock if now < 0.0 else now
 	var give: String = String(offer["give"])
 	var want: String = String(offer["want"])
 	var give_per_lot: int = int(offer["give_per_lot"])
 	var want_per_lot: int = int(offer["want_per_lot"])
 	if want == "gold":
 		buyer.stock["gold"] = int(buyer.stock.get("gold", 0)) - want_per_lot
-		seller.stock["gold"] = int(seller.stock.get("gold", 0)) + want_per_lot
+		if seller != null:
+			seller.stock["gold"] = int(seller.stock.get("gold", 0)) + want_per_lot
 	else:
 		buyer.stock[want] = float(buyer.stock[want]) - float(want_per_lot)
-		seller.stock[want] = float(seller.stock[want]) + float(want_per_lot)
+		if seller != null:
+			seller.stock[want] = float(seller.stock[want]) + float(want_per_lot)
 	if give == "gold":
 		buyer.stock["gold"] = int(buyer.stock.get("gold", 0)) + give_per_lot
 	else:
 		buyer.stock[give] = float(buyer.stock[give]) + float(give_per_lot)
-	var fee: int = fee_silver(offer)
-	var bonus: int = bonus_silver(offer)
-	if fee > 0:
-		buyer.stock["gold"] = int(buyer.stock.get("gold", 0)) - fee
-	if bonus > 0:
-		seller.stock["gold"] = int(seller.stock.get("gold", 0)) + bonus
+	# Both parties earn a Market-level bonus from the same market value. Each
+	# town's rolling 60s cap is enforced on its own books.
+	var raw_seller: int = bonus_silver(offer, seller.level("market") if seller != null else 0) if seller != null else 0
+	var raw_taker: int = taker_bonus_silver(offer, buyer.level("market"))
+	var seller_paid: Dictionary = seller.credit_trade_bonus(raw_seller, at) if seller != null else {"silver": 0, "capped": false}
+	var taker_paid: Dictionary = buyer.credit_trade_bonus(raw_taker, at)
 	# Demand from the player's side: taking a lot buys its commodity (up);
 	# having your own offer taken sells it (down). AI-to-AI lots are a
-	# reallocation between rivals and leave the shared price alone.
+	# reallocation between rivals and leave the shared price alone. Guild
+	# lots count as the player/taker buying.
 	var player_bought: bool = buyer.owner == Game.PLAYER_TOWN
-	var player_sold: bool = seller.owner == Game.PLAYER_TOWN
+	var player_sold: bool = seller != null and seller.owner == Game.PLAYER_TOWN
 	if give != "gold":
 		if player_bought:
 			market().nudge(give, give_per_lot, 1)
@@ -294,7 +304,8 @@ static func apply_lot(offer: Dictionary, buyer: Town, seller: Town) -> Dictionar
 			market().nudge(want, want_per_lot, -1)
 		elif player_sold:
 			market().nudge(want, want_per_lot, 1)
-	offer["lots_left"] = int(offer["lots_left"]) - 1
+	if not bool(offer.get("infinite", false)):
+		offer["lots_left"] = int(offer["lots_left"]) - 1
 	return {
 		"give": give,
 		"give_amount": give_per_lot,
@@ -302,8 +313,12 @@ static func apply_lot(offer: Dictionary, buyer: Town, seller: Town) -> Dictionar
 		"want_amount": want_per_lot,
 		"lots_left": int(offer["lots_left"]),
 		"value": market_value(offer),
-		"fee": fee,
-		"bonus": bonus,
+		"bonus": int(seller_paid.get("silver", 0)),
+		"taker_bonus": int(taker_paid.get("silver", 0)),
+		"seller_capped": bool(seller_paid.get("capped", false)),
+		"taker_capped": bool(taker_paid.get("capped", false)),
+		"raw_seller_bonus": raw_seller,
+		"raw_taker_bonus": raw_taker,
 	}
 
 
@@ -327,6 +342,56 @@ static func refund_remaining(offer: Dictionary, seller: Town) -> float:
 	if leftover > 0.000001:
 		seller.pending_refunds[give] = float(seller.pending_refunds.get(give, 0.0)) + leftover
 	return refund
+
+
+# --- Guild ----------------------------------------------------------------
+
+## A small neutral Lumbria Merchants' Guild offer near the market price: a
+## 5-10 unit resource-for-resource or resource-for-silver lot. The guild has
+## infinite stock and no Market. `id` / `now` are supplied by Game.
+static func guild_offer(id: int, now: float, rng: RandomNumberGenerator = null) -> Dictionary:
+	var cfg: Dictionary = Market.guild_config()
+	var lo: int = maxi(1, int(cfg.get("lot_min", 5)))
+	var hi: int = maxi(lo, int(cfg.get("lot_max", 10)))
+	var jitter: float = maxf(0.0, float(cfg.get("price_jitter", 0.15)))
+	var m: Market = market()
+	var produced: Array[String] = ["wood", "stone", "iron", "grain"]
+	var roll_rng: RandomNumberGenerator = rng if rng != null else Game.rng
+	var give: String = produced[roll_rng.randi_range(0, produced.size() - 1)]
+	var amount: int = roll_rng.randi_range(lo, hi)
+	var roll: float = 1.0 + roll_rng.randf_range(-jitter, jitter)
+	var want: String = "gold"
+	var want_amount: int = maxi(1, int(roundf(float(amount) * m.price(give) * roll)))
+	if roll_rng.randf() < 0.5:
+		var others: Array[String] = produced.duplicate()
+		others.erase(give)
+		want = others[roll_rng.randi_range(0, others.size() - 1)]
+		want_amount = clampi(int(roundf(float(amount) * m.price(give) / maxf(m.price(want), 0.001) * roll)), lo, hi)
+	var ratio_g: int = amount
+	var ratio_w: int = want_amount
+	var d: int = _gcd(ratio_g, ratio_w)
+	return {
+		"id": id,
+		"owner": "guild",
+		"town_id": "",
+		"from": "",
+		"guild": true,
+		"infinite": true,
+		"give": give,
+		"want": want,
+		"give_amount": float(amount),
+		"want_amount": float(want_amount),
+		"give_per_lot": amount,
+		"want_per_lot": want_amount,
+		"lot_size": 1,
+		"ratio_g": ratio_g / d,
+		"ratio_w": ratio_w / d,
+		"lots_total": 1,
+		"lots_left": 1,
+		"trader_level": 1,
+		"created_at": now,
+		"expiry_s": maxf(1.0, float(cfg.get("lifetime_s", 90.0))),
+	}
 
 
 # --- AI ---------------------------------------------------------------------

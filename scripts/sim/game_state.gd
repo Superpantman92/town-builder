@@ -97,6 +97,10 @@ var exchange := Exchange.new(market)
 ## deducted from the seller's stock).
 var trade_offers: Array[Dictionary] = []
 var _next_trade_offer_id: int = 1
+## Raid-reward bookkeeping: owner -> Array of game times a raid arrived.
+var _raid_events: Dictionary = {}
+## Next game time the neutral guild tops its board offers up.
+var _next_guild_offer: float = 20.0
 ## Set by the main menu / ?stress=1: the main scene opens the 300-unit FPS test.
 var stress_test: bool = false
 ## Tutorial hints already shown this session.
@@ -149,6 +153,8 @@ func new_game(seed_value: int = -1, p_difficulty: String = "", p_ai_count: int =
 	exchange = Exchange.new(market)
 	trade_offers.clear()
 	_next_trade_offer_id = 1
+	_raid_events.clear()
+	_next_guild_offer = float(Market.guild_config().get("interval_s", 20.0))
 	match_over = false
 	stats = {"battles_won": 0, "battles_lost": 0, "units_trained": 0, "units_lost": 0, "gathered": 0.0}
 	towns.clear()
@@ -183,6 +189,7 @@ func new_game(seed_value: int = -1, p_difficulty: String = "", p_ai_count: int =
 	_advisor_sample = {}
 	_next_advisor_report = float(Intel.config()["report_interval_s"])
 	_next_advisor_sample = _next_advisor_report - float(Intel.config()["report_delay_s"])
+	_seed_guild_offers()
 	match_started.emit()
 	trade_board_changed.emit()
 
@@ -351,6 +358,47 @@ func request_research(town_id: String, line: String) -> bool:
 	return true
 
 
+## Silver a launch costs: RAID 20s + 2s/unit, CAPTURE 150s + 5s/unit. Every
+## other mode is free. Data: economy.json -> army_send_cost.
+static func send_cost_silver(p_units: Dictionary, mode: Army.Mode) -> int:
+	var key: String = ""
+	if mode == Army.Mode.RAID:
+		key = "raid"
+	elif mode == Army.Mode.CAPTURE:
+		key = "capture"
+	if key == "":
+		return 0
+	var cfg: Dictionary = Defs.econ("army_send_cost").get(key, {})
+	return int(cfg.get("base", 0)) + int(cfg.get("per_unit", 0)) * Town.count_units(p_units)
+
+
+## "" when the sending town can pay, else "Needs Xg Ys".
+func send_cost_block_reason(from_town: String, p_units: Dictionary, mode: Army.Mode) -> String:
+	var cost: int = send_cost_silver(p_units, mode)
+	if cost <= 0:
+		return ""
+	var t: Town = town(from_town)
+	if t == null:
+		return "No town"
+	if int(t.stock.get("gold", 0)) < cost:
+		return "Needs %s" % Currency.format(cost)
+	return ""
+
+
+func _pay_send_cost(from_town: String, p_units: Dictionary, mode: Army.Mode) -> bool:
+	var cost: int = send_cost_silver(p_units, mode)
+	if cost <= 0:
+		return true
+	var t: Town = town(from_town)
+	if t == null or int(t.stock.get("gold", 0)) < cost:
+		return false
+	t.stock["gold"] = int(t.stock.get("gold", 0)) - cost
+	if t.owner == PLAYER_TOWN:
+		log_event("%s launch: -%s from %s" % [Army.MODE_NAMES[mode], Currency.format(cost), t.display_name])
+	resources_changed.emit(from_town)
+	return true
+
+
 ## "" when the army can be sent, otherwise a short reason for the UI.
 func send_block_reason(from_town: String, target: String, p_units: Dictionary, mode: Army.Mode) -> String:
 	var t: Town = town(from_town)
@@ -377,6 +425,9 @@ func send_block_reason(from_town: String, target: String, p_units: Dictionary, m
 		return "Bad mode"
 	if roads.shortest_path(from_town, target).is_empty():
 		return "No road"
+	var cost_reason: String = send_cost_block_reason(from_town, p_units, mode)
+	if cost_reason != "":
+		return cost_reason
 	return ""
 
 
@@ -395,7 +446,9 @@ func send_army(from_town: String, target: String, p_units: Dictionary, mode: Arm
 	Town.add_units(t.away, picked)
 	var a := Army.create(_next_army_id, t.owner, from_town, target, mode, picked, roads)
 	_next_army_id += 1
+	# Deprecated: every raid burns now. Kept on the field for old saves/UI.
 	a.burn_fields = burn_fields and mode == Army.Mode.RAID
+	a.raid_targets = []
 	armies.append(a)
 	if mode == Army.Mode.RAID or mode == Army.Mode.CAPTURE:
 		# Stand in the square, then take the matching order (it routes, warns
@@ -414,6 +467,100 @@ func send_army(from_town: String, target: String, p_units: Dictionary, mode: Arm
 	if t.owner == "player":
 		log_event("%s sent: %d units to %s, ETA %s" % [a.mode_name(), a.size(), site(target).display_name, format_clock(a.eta())])
 	return a
+
+
+## "" when `targets` is a valid multi-target raid from `from_town`: 1-5
+## {town_id, plot} outer plots of rival towns, each reachable by road.
+func raid_targets_block_reason(from_town: String, targets: Array, p_units: Dictionary = {}) -> String:
+	var max_targets: int = int(Defs.econ("raid_max_targets"))
+	if targets.is_empty():
+		return "Pick at least one tile"
+	if targets.size() > max_targets:
+		return "At most %d raid tiles" % max_targets
+	var seen: Dictionary = {}
+	var first_town: String = ""
+	var home: Town = town(from_town)
+	if home == null:
+		return "No town"
+	for raw: Variant in targets:
+		if not (raw is Dictionary):
+			return "Bad target"
+		var tgt: Dictionary = raw
+		var town_id: String = String(tgt.get("town_id", ""))
+		var plot: int = int(tgt.get("plot", -1))
+		var dest: Town = site(town_id)
+		if dest == null or dest.is_fort:
+			return "Outer plots of towns only"
+		if dest.owner == home.owner or diplomacy.allied(dest.owner, home.owner):
+			return "That site is yours"
+		if plot < 0 or plot >= dest.plots.size() or bool(dest.plots[plot]["inside"]):
+			return "Outer plots only"
+		if dest.plots[plot]["building"] == "" or int(dest.plots[plot]["level"]) <= 0:
+			return "Empty plot"
+		var key: String = "%s:%d" % [town_id, plot]
+		if seen.has(key):
+			return "Duplicate tile"
+		seen[key] = true
+		if first_town == "":
+			first_town = town_id
+		if roads.shortest_path(from_town, town_id).is_empty():
+			return "No road"
+	if not p_units.is_empty():
+		var reason: String = send_block_reason(from_town, first_town, p_units, Army.Mode.RAID)
+		if reason != "":
+			return reason
+	return ""
+
+
+## Launches a raid on up to `raid_max_targets` outer plots across towns. The
+## send cost is paid once at launch; the army visits them in order and walks
+## the roads between towns. Old single-target send_army still works.
+func send_raid(from_town: String, targets: Array, p_units: Dictionary) -> Army:
+	var reason: String = raid_targets_block_reason(from_town, targets, p_units)
+	if reason != "":
+		return null
+	var t: Town = town(from_town)
+	var picked: Dictionary = {}
+	for u: String in p_units:
+		if int(p_units[u]) > 0:
+			picked[u] = int(p_units[u])
+	if picked.is_empty():
+		return null
+	var first_town: String = String((targets[0] as Dictionary)["town_id"])
+	Town.add_units(t.units, picked, -1)
+	Town.add_units(t.away, picked)
+	var a := Army.create(_next_army_id, t.owner, from_town, first_town, Army.Mode.RAID, picked, roads)
+	_next_army_id += 1
+	for raw: Variant in targets:
+		var tgt: Dictionary = raw
+		a.raid_targets.append({"town_id": String(tgt["town_id"]), "plot": int(tgt["plot"])})
+	armies.append(a)
+	a.station(from_town)
+	if not issue_order(a.id, Army.Order.RAID, first_town):
+		armies.erase(a)
+		Town.add_units(t.away, picked, -1)
+		Town.add_units(t.units, picked)
+		return null
+	army_sent.emit(a)
+	resources_changed.emit(from_town)
+	return a
+
+
+## Changes an existing army to a multi-target raid (cost paid once here).
+func issue_raid(army_id: int, targets: Array) -> bool:
+	var a: Army = army(army_id)
+	if a == null:
+		return false
+	var reason: String = raid_targets_block_reason(a.origin, targets)
+	if reason != "":
+		return false
+	if order_block_reason(a.id, Army.Order.RAID, String((targets[0] as Dictionary)["town_id"])) != "":
+		return false
+	a.raid_targets.clear()
+	for raw: Variant in targets:
+		var tgt: Dictionary = raw
+		a.raid_targets.append({"town_id": String(tgt["town_id"]), "plot": int(tgt["plot"])})
+	return issue_order(a.id, Army.Order.RAID, String((targets[0] as Dictionary)["town_id"]))
 
 
 func _warn(a: Army, target: String) -> void:
@@ -722,6 +869,7 @@ func _step_world(dt: float) -> void:
 				_schedule_live_reports(clock)
 		resources_changed.emit(id)
 	_step_trade_expiry()
+	_step_guild_offers()
 	_step_armies(dt)
 	for id: int in warnings.keys():
 		var w: Army = army(id)
@@ -1022,6 +1170,29 @@ func exchange_trade(town_id: String, resource: String, amount: float, buying: bo
 	return ok
 
 
+## L3 Bulk Sell at the mid price (no spread), once per 60s.
+func bulk_sell(town_id: String, resource: String, amount: float) -> bool:
+	var t: Town = town(town_id)
+	if t == null or exchange.bulk_sell_block_reason(t, resource, amount) != "":
+		return false
+	if not exchange.bulk_sell(t, resource, amount):
+		return false
+	resources_changed.emit(town_id)
+	return true
+
+
+func bulk_sell_block_reason(town_id: String, resource: String, amount: float) -> String:
+	var t: Town = town(town_id)
+	if t == null:
+		return "No town"
+	return exchange.bulk_sell_block_reason(t, resource, amount)
+
+
+## % price change over the last 120s (the L2 trend view).
+func market_trend(resource: String) -> float:
+	return market.trend(resource)
+
+
 ## "" when this town can use the Exchange for `amount` now, else a UI reason.
 func exchange_block_reason(town_id: String, resource: String, amount: float, buying: bool) -> String:
 	var t: Town = town(town_id)
@@ -1056,6 +1227,8 @@ func trade_offers_of(owner: String) -> Array[Dictionary]:
 func _offers_outbid_by(give: String, want: String, give_per_lot: int, want_per_lot: int) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for offer: Dictionary in trade_offers:
+		if TradeBoard.is_guild(offer):
+			continue
 		if TradeBoard.is_worse_offer_for_pair(offer, give, want, give_per_lot, want_per_lot):
 			out.append(offer)
 	return out
@@ -1166,6 +1339,7 @@ func _post_trade_terms(t: Town, give: String, want: String, terms: Dictionary) -
 		"lots_left": int(terms["lots"]),
 		"trader_level": TradeBoard.trader_level(t),
 		"created_at": clock,
+		"expiry_s": TradeBoard.expiry_seconds(TradeBoard.trader_level(t)),
 	}
 	_next_trade_offer_id += 1
 	trade_offers.append(offer)
@@ -1194,13 +1368,44 @@ func _step_trade_expiry() -> void:
 		if not trade_offers.has(offer):
 			continue
 		var seller: Town = town(String(offer["town_id"]))
-		var refund: float = TradeBoard.refund_remaining(offer, seller)
+		var refund: float = TradeBoard.refund_remaining(offer, seller) if seller != null else 0.0
 		trade_offers.erase(offer)
 		if seller != null:
 			resources_changed.emit(seller.id)
 			if seller.owner == PLAYER_TOWN:
 				log_event("Trade offer expired: %d %s returned" % [int(refund), offer["give"]])
 	trade_board_changed.emit()
+
+
+## The neutral Lumbria Merchants' Guild keeps up to 4 small live offers. It
+## needs no Market, has infinite stock, earns no bonus and cannot be raided.
+func _guild_live() -> int:
+	var n: int = 0
+	for offer: Dictionary in trade_offers:
+		if TradeBoard.is_guild(offer):
+			n += 1
+	return n
+
+
+func _seed_guild_offers() -> void:
+	var cfg: Dictionary = Market.guild_config()
+	var max_live: int = int(cfg.get("max_live", 4))
+	# Its own RNG keeps guild rolls from shifting seeded combat outcomes.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = match_seed * 31 + 7 + int(clock * 1000.0)
+	while _guild_live() < max_live and trade_offers.size() < TradeBoard.board_cap():
+		var offer: Dictionary = TradeBoard.guild_offer(_next_trade_offer_id, clock, rng)
+		if offer.is_empty():
+			break
+		_next_trade_offer_id += 1
+		trade_offers.append(offer)
+
+
+func _step_guild_offers() -> void:
+	if clock < _next_guild_offer:
+		return
+	_next_guild_offer = clock + maxf(1.0, float(Market.guild_config().get("interval_s", 20.0)))
+	_seed_guild_offers()
 
 
 func _notify_outbid(offer: Dictionary, refund: float) -> void:
@@ -1219,7 +1424,8 @@ func take_trade_lot(offer_id: int, buyer_town_id: String = PLAYER_TOWN) -> bool:
 	if offer.is_empty():
 		return false
 	var buyer: Town = town(buyer_town_id)
-	var seller: Town = town(String(offer["town_id"]))
+	var guild_offer: bool = TradeBoard.is_guild(offer)
+	var seller: Town = null if guild_offer else town(String(offer["town_id"]))
 	var reason: String = TradeBoard.buy_block_reason(offer, buyer, seller)
 	if reason != "":
 		if buyer != null and buyer.owner == PLAYER_TOWN:
@@ -1228,18 +1434,20 @@ func take_trade_lot(offer_id: int, buyer_town_id: String = PLAYER_TOWN) -> bool:
 	var moved: Dictionary = TradeBoard.apply_lot(offer, buyer, seller)
 	var buyer_owner: String = buyer.owner
 	var snapshot: Dictionary = offer.duplicate(true)
-	if int(offer["lots_left"]) <= 0:
+	if not bool(offer.get("infinite", false)) and int(offer["lots_left"]) <= 0:
 		trade_offers.erase(offer)
-	var fee_text: String = Currency.format(int(moved.get("fee", 0)))
 	var bonus_text: String = Currency.format(int(moved.get("bonus", 0)))
+	var taker_text: String = Currency.format(int(moved.get("taker_bonus", 0)))
+	var capped: bool = bool(moved.get("seller_capped", false)) or bool(moved.get("taker_capped", false))
+	var cap_note: String = " (bonus capped)" if capped else ""
 	if buyer_owner == PLAYER_TOWN:
-		log_event("Bought %s for %s (fee %s)" % [
+		log_event("Bought %s for %s (+%s)%s" % [
 			Currency.amount_text(String(moved["give"]), float(moved["give_amount"])),
-			Currency.amount_text(String(moved["want"]), float(moved["want_amount"])), fee_text])
+			Currency.amount_text(String(moved["want"]), float(moved["want_amount"])), taker_text, cap_note])
 	elif seller != null and seller.owner == PLAYER_TOWN:
-		log_event("Sold %s for %s (+%s)" % [
+		log_event("Sold %s for %s (+%s)%s" % [
 			Currency.amount_text(String(moved["give"]), float(moved["give_amount"])),
-			Currency.amount_text(String(moved["want"]), float(moved["want_amount"])), bonus_text])
+			Currency.amount_text(String(moved["want"]), float(moved["want_amount"])), bonus_text, cap_note])
 	resources_changed.emit(buyer_town_id)
 	if seller != null:
 		resources_changed.emit(seller.id)
@@ -1302,15 +1510,20 @@ func ai_take_trade(town_id: String, force: bool = false) -> bool:
 		return false
 	if not force and rng.randf() > float(TradeBoard.config().get("ai_buy_chance", 0.6)):
 		return false
+	# Faction offers first; the neutral guild is the fallback.
+	var ordered: Array[Dictionary] = []
 	for offer: Dictionary in trade_offers:
-		if String(offer["owner"]) == t.owner:
-			continue
+		if String(offer["owner"]) != t.owner and not TradeBoard.is_guild(offer):
+			ordered.append(offer)
+	for offer: Dictionary in trade_offers:
+		if String(offer["owner"]) != t.owner and TradeBoard.is_guild(offer):
+			ordered.append(offer)
+	for offer: Dictionary in ordered:
 		if String(offer["want"]) == "gold":
 			var econ: Dictionary = Defs.ai.get("economy", {})
 			var reserve: float = maxf(float(econ.get("gold_reserve_min", 120.0)),
 				Economy.gold_upkeep(t) * float(econ.get("gold_wage_reserve_minutes", 3.0)))
-			var fee: int = TradeBoard.fee_silver(offer)
-			if float(t.stock.get("gold", 0.0)) - float(offer["want_per_lot"]) - fee < reserve:
+			if float(t.stock.get("gold", 0.0)) - float(offer["want_per_lot"]) < reserve:
 				continue
 		var seller: Town = town(String(offer["town_id"]))
 		if TradeBoard.buy_block_reason(offer, t, seller) != "":
@@ -1843,6 +2056,11 @@ func order_block_reason(army_id: int, order: Army.Order, target: String = "") ->
 				return "Unknown road point"
 	if target != "" and a.location() != target and (a.route_to(target, roads)["path"] as Array).is_empty():
 		return "No road"
+	if order == Army.Order.ATTACK or order == Army.Order.RAID:
+		var cost_reason: String = send_cost_block_reason(a.origin, a.units,
+			Army.Mode.RAID if order == Army.Order.RAID else Army.Mode.CAPTURE)
+		if cost_reason != "":
+			return cost_reason
 	return ""
 
 
@@ -1880,6 +2098,19 @@ func issue_order(army_id: int, order: Army.Order, target: String = "") -> bool:
 	warnings.erase(a.id)
 	a.off_road = false
 	a.raid = {}
+	var launching: bool = (order == Army.Order.ATTACK or order == Army.Order.RAID) \
+		and not (a.order == order and a.order_target == target)
+	if launching and not _pay_send_cost(a.origin, a.units,
+			Army.Mode.RAID if order == Army.Order.RAID else Army.Mode.CAPTURE):
+		return false
+	if order == Army.Order.RAID:
+		var dest: Town = town(target)
+		if dest != null and (a.raid_targets.is_empty() or String(a.raid_targets[0].get("town_id", "")) != target):
+			a.raid_targets.clear()
+			for plot: int in Outskirts.richest_fields(dest, int(Defs.mil("raid_max_fields"))):
+				a.raid_targets.append({"town_id": target, "plot": plot})
+	else:
+		a.raid_targets.clear()
 	a.order = order
 	a.order_target = target
 	a.speed_mult = float(Defs.mil("retreat_speed_mult")) if order == Army.Order.RETREAT else 1.0
@@ -2446,6 +2677,100 @@ func _recover_loot(e: Engagement, win: int) -> void:
 	e.loot_pool = {}
 
 
+# --- Raid reward & preview (docs section 12 D) ---
+
+func _note_raid_suffered(p_owner: String) -> void:
+	if p_owner == "" or p_owner == "neutral" or p_owner == "guild":
+		return
+	var rows: Array = _raid_events.get(p_owner, [])
+	rows.append(clock)
+	_raid_events[p_owner] = rows
+
+
+func raids_suffered_recent(p_owner: String) -> int:
+	var cfg: Dictionary = Defs.econ("raid_reward")
+	var window: float = float(cfg.get("window_s", 300.0))
+	var rows: Array = _raid_events.get(p_owner, [])
+	var kept: Array = []
+	for at: Variant in rows:
+		if clock - float(at) < window:
+			kept.append(float(at))
+	_raid_events[p_owner] = kept
+	return kept.size()
+
+
+## Current raid reward % for an owner: 100 - 20 x raids in the last 300s,
+## clamped to [20, 100]. Old raids age out automatically.
+func raid_reward_pct(p_owner: String) -> int:
+	var cfg: Dictionary = Defs.econ("raid_reward")
+	var base: int = int(cfg.get("base_pct", 100))
+	var penalty: int = int(cfg.get("penalty_pct", 20))
+	var floor_pct: int = int(cfg.get("floor_pct", 20))
+	return maxi(floor_pct, base - penalty * raids_suffered_recent(p_owner))
+
+
+## {reward_pct, expected_loot (resources + gold), send_cost_silver} for a raid
+## on `target_town`'s `tiles` (plot indices; empty = its richest fields).
+func raid_preview(from_town: String, target_town: String, p_units: Dictionary, tiles: Array = []) -> Dictionary:
+	var dest: Town = site(target_town)
+	if dest == null:
+		return {}
+	var reward: int = raid_reward_pct(dest.owner)
+	var mult: float = float(reward) / 100.0
+	var plots: Array[int] = []
+	if tiles.is_empty():
+		plots = Outskirts.richest_fields(dest, int(Defs.mil("raid_max_fields")))
+	else:
+		for raw: Variant in tiles:
+			if raw is Dictionary:
+				plots.append(int((raw as Dictionary).get("plot", -1)))
+			else:
+				plots.append(int(raw))
+	var expected: Dictionary = {}
+	for plot: int in plots:
+		if plot < 0 or plot >= dest.plots.size():
+			continue
+		var share: Dictionary = Outskirts.field_share(dest, plot, mult)
+		for r: String in share:
+			expected[r] = float(expected.get(r, 0.0)) + float(share[r])
+	# Silver: 8% of the current treasury per tile, capped at 3 tiles' worth.
+	var cfg: Dictionary = Defs.econ("raid_gold")
+	var per_tile: float = float(cfg.get("share_per_tile", 0.08))
+	var cap_tiles: int = int(cfg.get("max_tiles_per_visit", 3))
+	var treasury: float = float(dest.stock.get("gold", 0))
+	var gold: int = 0
+	var gold_cap: int = int(floorf(treasury * per_tile * mult * float(cap_tiles)))
+	for plot: int in plots:
+		if plot < 0 or plot >= dest.plots.size():
+			continue
+		gold = mini(gold_cap, gold + int(floorf(treasury * per_tile * mult)))
+	if gold > 0:
+		expected["gold"] = gold
+	return {
+		"reward_pct": reward,
+		"expected_loot": expected,
+		"send_cost_silver": send_cost_silver(p_units, Army.Mode.RAID),
+	}
+
+
+## Steals this tile's silver share (8% of the current treasury, reward-scaled)
+## without touching carry. The per-visit cap is 3 tiles' worth.
+func _steal_raid_gold(a: Army, t: Town) -> int:
+	var cfg: Dictionary = Defs.econ("raid_gold")
+	var per_tile: float = float(cfg.get("share_per_tile", 0.08))
+	var mult: float = float(a.raid.get("reward", 100)) / 100.0
+	var taken: int = int(a.raid.get("gold_taken", 0))
+	var cap: int = int(a.raid.get("gold_cap", 0))
+	var current: int = int(t.stock.get("gold", 0))
+	var want: int = int(floorf(float(current) * per_tile * mult))
+	var steal: int = maxi(0, mini(want, cap - taken))
+	if steal <= 0:
+		return 0
+	t.stock["gold"] = current - steal
+	a.raid["gold_taken"] = taken + steal
+	return steal
+
+
 # --- Outskirts raids (docs 1.5) ---
 
 ## A RAID army reaching a town's outskirts ring leaves the road to loot.
@@ -2461,18 +2786,73 @@ func _begin_raid(a: Army) -> void:
 	if t == null or t.owner == a.owner or diplomacy.allied(t.owner, a.owner):
 		a.turn_home()
 		return
+	var plots: Array[int] = []
+	for raw: Variant in a.raid_targets:
+		var tgt: Dictionary = raw
+		if String(tgt.get("town_id", "")) == t.id:
+			plots.append(int(tgt.get("plot", -1)))
+	if plots.is_empty():
+		plots = Outskirts.richest_fields(t, int(Defs.mil("raid_max_fields")))
+	if plots.is_empty():
+		# No outer building to raid: nothing to punish here.
+		a.turn_home()
+		return
 	var here: Vector3 = a.position(roads)
 	a.world_pos = here
 	a.off_road = true
 	a.state = Army.State.RAIDING
 	# The army has arrived: its incoming-attack warning is done (GDD 15).
 	warnings.erase(a.id)
-	a.raid = {"town": t.id, "fields": Outskirts.richest_fields(t, int(Defs.mil("raid_max_fields"))),
-		"i": 0, "t": 0.0, "entry": here, "leaving": false}
+	# One raid suffered per army arriving at one town, applied before this
+	# visit's first tile loots (the reduced reward is what this raid earns).
+	_note_raid_suffered(t.owner)
+	var reward: int = raid_reward_pct(t.owner)
+	var cfg: Dictionary = Defs.econ("raid_gold")
+	var per_tile: float = float(cfg.get("share_per_tile", 0.08))
+	var cap_tiles: int = int(cfg.get("max_tiles_per_visit", 3))
+	var gold_start: int = int(t.stock.get("gold", 0))
+	a.raid = {
+		"town": t.id, "targets": plots, "i": 0, "t": 0.0, "entry": here,
+		"leaving": false, "reward": reward,
+		"gold_taken": 0,
+		"gold_cap": int(floorf(float(gold_start) * per_tile * float(cap_tiles) * float(reward) / 100.0)),
+	}
 	if a.owner == PLAYER_TOWN:
-		log_event("%s raids the outskirts of %s" % [a.name if a.name != "" else "Army", t.display_name])
+		log_event("%s raids the outskirts of %s (reward %d%%)" % [a.name if a.name != "" else "Army", t.display_name, reward])
 	elif t.owner == PLAYER_TOWN:
-		log_event("Raiders in the outskirts of %s!" % t.display_name)
+		log_event("Raiders in the outskirts of %s! (your raid reward is %d%%)" % [t.display_name, reward])
+
+
+## Leaves the current town: walk to the next target town, else go home.
+func _leave_raid_town(a: Army, t: Town) -> void:
+	var here_town: String = String(a.raid.get("town", ""))
+	var remaining: Array[Dictionary] = []
+	for raw: Variant in a.raid_targets:
+		var tgt: Dictionary = raw
+		if String(tgt.get("town_id", "")) != here_town:
+			remaining.append(tgt)
+	a.raid_targets = remaining
+	a.raid = {}
+	a.off_road = false
+	var next_town: String = ""
+	for tgt: Dictionary in a.raid_targets:
+		if roads.shortest_path(here_town, String(tgt["town_id"])).size() > 0:
+			next_town = String(tgt["town_id"])
+			break
+	if next_town == "":
+		a.turn_home()
+		return
+	a.order = Army.Order.RAID
+	a.mode = Army.Mode.RAID
+	a.order_target = next_town
+	var next_path: Array[String] = roads.shortest_path(t.id, next_town)
+	a.path = next_path
+	a.path_length = roads.path_length(next_path)
+	a.travelled = 0.0
+	a.target = next_town
+	a.state = Army.State.MARCHING
+	if a.owner == PLAYER_TOWN:
+		log_event("%s marches on to %s" % [a.name if a.name != "" else "Army", town(next_town).display_name])
 
 
 ## Living hostile DEFEND_OUTSKIRTS armies in the ring stop all looting.
@@ -2501,68 +2881,83 @@ func _step_raid(a: Army, dt: float) -> void:
 	var step_len: float = a.speed * dt
 	if t == null or t.owner == a.owner or diplomacy.allied(t.owner, a.owner):
 		a.raid["leaving"] = true
-	var fields: Array = a.raid["fields"]
-	if not bool(a.raid["leaving"]) and (int(a.raid["i"]) >= fields.size() or a.carry_left() <= 0.0):
-		a.raid["leaving"] = true
-		_finish_raid_log(a, t)
+	var town_pos: Vector3 = roads.position_of(String(a.raid["town"]))
+	# Archers fire continuously at raiders anywhere in the ring (no wall needed).
+	if t != null and Outskirts.in_ring(town_pos, a.world_pos):
+		_wall_archers_fire(a, t, dt)
+		if not armies.has(a):
+			return
 	if bool(a.raid["leaving"]):
 		var entry: Vector3 = a.raid["entry"]
 		a.world_pos = a.world_pos.move_toward(entry, step_len)
 		if a.world_pos.distance_to(entry) < 0.05:
-			a.turn_home()
+			_finish_raid_log(a, t)
+			_leave_raid_town(a, t)
 		return
-	var f: int = int(fields[int(a.raid["i"])])
-	var goal: Vector3 = Outskirts.field_position(roads.position_of(t.id), t, f)
+	var targets: Array = a.raid["targets"]
+	if int(a.raid["i"]) >= targets.size():
+		a.raid["leaving"] = true
+		return
+	var f: int = int(targets[int(a.raid["i"])])
+	var goal: Vector3 = Outskirts.field_position(town_pos, t, f)
 	a.world_pos = a.world_pos.move_toward(goal, step_len)
-	if t.level("wall") > 0 and Outskirts.in_archer_reach(roads.position_of(t.id), a.world_pos):
-		_wall_archers_fire(a, t, dt)
-		if not armies.has(a):
-			return
 	if a.world_pos.distance_to(goal) > 0.5 or outskirts_defended(t.id, a.owner):
 		return
 	a.raid["t"] = float(a.raid["t"]) + dt
 	if float(a.raid["t"]) < float(Defs.econ("raid_burn_time_s")):
 		return
-	var got: Dictionary = Outskirts.loot_field(t, f, a.carry_left())
+	# Successful raid: loot what fits (resources only; silver ignores carry),
+	# then burn the tile no matter how much it held.
+	var reward: float = float(a.raid.get("reward", 100)) / 100.0
+	var got: Dictionary = Outskirts.loot_field(t, f, a.carry_left(), reward)
+	var gold: int = _steal_raid_gold(a, t)
+	if gold > 0:
+		got["gold"] = int(gold)
 	a.add_loot(got)
-	# E1: raids burn the outside plots they loot (not the old field-burn cap).
-	if a.burn_fields and not bool(t.plots[f]["burned"]):
-		t.plots[f]["burned"] = true
+	t.plots[f]["burned"] = true
 	fields_changed.emit(t.id)
 	resources_changed.emit(t.id)
 	a.raid["i"] = int(a.raid["i"]) + 1
 	a.raid["t"] = 0.0
+	if a.owner == PLAYER_TOWN:
+		var what: String = _loot_text(got, "").trim_prefix(", ")
+		log_event("Raided %s (%s%s): %s" % [t.display_name, Defs.building(t.plots[f]["building"]).get("name", "plot"),
+			" #%d" % (f + 1), what if what != "" else "nothing to loot, burned"])
 
 
 func _finish_raid_log(a: Army, t: Town) -> void:
-	if t == null or (a.owner != PLAYER_TOWN and t.owner != PLAYER_TOWN):
+	if t == null or a.raid.is_empty():
+		return
+	if a.owner != PLAYER_TOWN and t.owner != PLAYER_TOWN:
 		return
 	var burned: int = 0
-	for f: Variant in a.raid["fields"]:
-		if bool(t.plots[int(f)]["burned"]):
+	for f: Variant in a.raid.get("targets", []):
+		if int(f) >= 0 and int(f) < t.plots.size() and bool(t.plots[int(f)]["burned"]):
 			burned += 1
 	var text: String = "Raid on %s: %s" % [t.display_name, _loot_text(a.loot, "looted ") if not a.loot.is_empty() else "nothing to loot"]
-	if a.burn_fields and burned > 0:
+	if burned > 0:
 		text += ", burned %d field%s" % [burned, "" if burned == 1 else "s"]
 	log_event(text)
 
 
-## Wall archers shoot raiders in the inner 0-20 m of the outskirts.
+## Garrison, DEFEND_WALLS and DEFEND_OUTSKIRTS archers shoot raiders anywhere
+## in the outskirts ring. Wall levels give +15% damage per level; no Wall is
+## needed. Archers in outskirts armies fire on top of their melee engagement.
 func _wall_archers_fire(a: Army, t: Town, dt: float) -> void:
 	var victim: String = ""
 	for u: String in Defs.unit_order:
 		if int(a.units.get(u, 0)) > 0:
 			victim = u
 			break
-	# Bowmen formed into DEFEND_WALLS / idle armies still man the wall. Their
-	# units already left town.units when the army formed, so nothing doubles.
+	if victim == "":
+		return
 	var wall_units: Dictionary = {}
 	for d: Army in stationed_defenders(t.id, a.owner, false):
-		if d.owner != t.owner or d.size() <= 0:
-			continue
-		for u: String in d.units:
-			if int(d.units[u]) > 0 and String(Defs.unit(u).get("class", "")) == "ranged":
-				wall_units[u] = int(wall_units.get(u, 0)) + int(d.units[u])
+		if d.owner == t.owner:
+			_add_ranged(wall_units, d.units)
+	for d: Army in stationed_defenders(t.id, a.owner, true):
+		if d.owner == t.owner:
+			_add_ranged(wall_units, d.units)
 	var home: Town = town(a.origin)
 	a.wounds += Outskirts.wall_archer_dps(t, victim, wall_units, home) * dt
 	while victim != "" and a.wounds > 0.0:
@@ -2581,10 +2976,16 @@ func _wall_archers_fire(a: Army, t: Town, dt: float) -> void:
 					break
 	if a.size() <= 0:
 		if t.owner == PLAYER_TOWN or a.owner == PLAYER_TOWN:
-			log_event("Wall archers of %s shot down the raiders" % t.display_name)
+			log_event("Archers of %s shot down the raiders" % t.display_name)
 		_remove_army(a)
 	else:
 		a.speed = Army.march_speed(a.units)
+
+
+static func _add_ranged(pool: Dictionary, units: Dictionary) -> void:
+	for u: String in units:
+		if int(units[u]) > 0 and String(Defs.unit(u).get("class", "")) == "ranged":
+			pool[u] = int(pool.get(u, 0)) + int(units[u])
 
 
 ## DEFEND_OUTSKIRTS armies deploy where the threat enters the ring and

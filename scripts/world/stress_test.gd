@@ -74,6 +74,7 @@ static func spawn() -> Engagement:
 	Game.walls_changed.emit(TARGET)
 	var home: Town = Game.player_town()
 	Town.add_units(home.units, ATTACKERS)
+	Game.player_town().stock["gold"] = 10000
 	var a: Army = Game.create_army(Game.PLAYER_TOWN, ATTACKERS.duplicate())
 	if a == null or not Game.issue_order(a.id, Army.Order.ATTACK, TARGET):
 		push_warning("stress test: could not order the attack")

@@ -11,7 +11,7 @@
 		"stone"
 	],
 	"repair_cost_share": 0.5,
-	"repair_time_share": 0.5,
+	"repair_time_share": 0.75,
 	"raid_burn_time_s": 8.0,
 	"hideout_share": 0.15,
 	"capture_level_loss": 1,
@@ -23,19 +23,64 @@
 	],
 	"intel": {
 		"base_road_hops": 1,
-		"territory_road_hops": [0, 2, 3, 3, 3],
+		"territory_road_hops": [
+			0,
+			2,
+			3,
+			3,
+			3
+		],
 		"map_wide_level": 3,
 		"inspect_level": 4,
 		"live_level": 5,
 		"live_report_interval_s": 300.0,
 		"stock_estimate_step": 25.0,
 		"research": {
-			"spy_network": {"name": "Spy Network", "level": 4, "needs_watchtower": 3, "needs": "", "cost": {"wood": 60, "stone": 60, "iron": 30}, "time_s": 90.0},
-			"royal_cartographers": {"name": "Royal Cartographers", "level": 5, "needs_watchtower": 3, "needs": "spy_network", "cost": {"wood": 100, "stone": 100, "iron": 50}, "time_s": 150.0}
+			"spy_network": {
+				"name": "Spy Network",
+				"level": 4,
+				"needs_watchtower": 3,
+				"needs": "",
+				"cost": {
+					"wood": 60,
+					"stone": 60,
+					"iron": 30
+				},
+				"time_s": 90.0
+			},
+			"royal_cartographers": {
+				"name": "Royal Cartographers",
+				"level": 5,
+				"needs_watchtower": 3,
+				"needs": "spy_network",
+				"cost": {
+					"wood": 100,
+					"stone": 100,
+					"iron": 50
+				},
+				"time_s": 150.0
+			}
 		},
-		"ai_estimate": {"unknown_town_footmen": 4.0, "unknown_wall_level": 0, "band_ratio_mid": [0.5, 1.0, 1.8, 3.0], "top_band_mult": 1.5},
-		"warning_eta_skew": [0.5, 1.5],
-		"warning_size_ratios": [0.75, 1.33, 2.5],
+		"ai_estimate": {
+			"unknown_town_footmen": 4.0,
+			"unknown_wall_level": 0,
+			"band_ratio_mid": [
+				0.5,
+				1.0,
+				1.8,
+				3.0
+			],
+			"top_band_mult": 1.5
+		},
+		"warning_eta_skew": [
+			0.5,
+			1.5
+		],
+		"warning_size_ratios": [
+			0.75,
+			1.33,
+			2.5
+		],
 		"report_interval_s": 600.0,
 		"report_delay_s": 300.0,
 		"stock_divisor": 10.0,
@@ -82,19 +127,16 @@
 		"nudge_per_unit": 0.002,
 		"max_nudge_per_trade": 0.04,
 		"mean_reversion_per_min": 0.1,
-		"trade_bonus_share": 0.1,
-		"trade_fee_share": 0.05,
-		"exchange_spread": 0.05,
 		"trader": {
 			"max_offer_by_level": [
-				20,
-				50,
-				150
+				30,
+				80,
+				200
 			],
 			"max_offers_per_owner_by_level": [
-				2,
 				3,
-				4
+				5,
+				7
 			],
 			"steps_by_level": [
 				[
@@ -115,11 +157,55 @@
 			"lot_size_base": 0,
 			"lot_size_per_level": 1,
 			"exchange_volume_per_min_by_level": [
-				30,
-				80,
-				200
+				40,
+				100,
+				250
 			],
-			"exchange_volume_window_s": 60.0
+			"exchange_volume_window_s": 60.0,
+			"expiry_s_by_level": [
+				90.0,
+				120.0,
+				150.0
+			],
+			"expiry_s": 90.0
+		},
+		"exchange_spread_by_level": [
+			0.05,
+			0.03,
+			0.01
+		],
+		"trend_window_s": 120.0,
+		"trade_rewards": {
+			"seller_bonus_by_level": [
+				0.2,
+				0.25,
+				0.3
+			],
+			"taker_bonus_by_level": [
+				0.1,
+				0.13,
+				0.16
+			],
+			"cap_silver_by_level": [
+				40,
+				80,
+				150
+			],
+			"window_s": 60.0
+		},
+		"bulk_sell": {
+			"level": 3,
+			"max_amount": 50,
+			"cooldown_s": 60.0,
+			"count_volume": true
+		},
+		"guild": {
+			"interval_s": 20.0,
+			"max_live": 4,
+			"lifetime_s": 90.0,
+			"lot_min": 5,
+			"lot_max": 10,
+			"price_jitter": 0.15
 		}
 	},
 	"buildings": [
@@ -739,10 +825,10 @@
 			"levels": [
 				{
 					"cost": {
-						"wood": 20,
-						"stone": 15
+						"wood": 15,
+						"stone": 10
 					},
-					"time": 15
+					"time": 10
 				},
 				{
 					"cost": {
@@ -761,7 +847,7 @@
 					"time": 90
 				}
 			],
-			"description": "L1 unlocks the trade board, Quick Swap and the Exchange. L2/L3 only raise the amounts you can trade.",
+			"description": "L1 unlocks the trade board, Quick Swap and the Exchange. L2 adds price trends and larger limits; L3 adds Bulk Sell.",
 			"effects": {
 				"merchants_per_level": 2,
 				"merchant_carry": 50
@@ -1003,5 +1089,27 @@
 			"gold_upkeep": 6.0,
 			"train_time": 30
 		}
-	}
+	},
+	"raid_max_targets": 5,
+	"raid_gold": {
+		"share_per_tile": 0.08,
+		"max_tiles_per_visit": 3
+	},
+	"raid_reward": {
+		"base_pct": 100,
+		"penalty_pct": 20,
+		"floor_pct": 20,
+		"window_s": 300.0
+	},
+	"army_send_cost": {
+		"raid": {
+			"base": 20,
+			"per_unit": 2
+		},
+		"capture": {
+			"base": 150,
+			"per_unit": 5
+		}
+	},
+	"wall_archer_damage_per_level": 0.15
 }

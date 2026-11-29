@@ -69,6 +69,7 @@ static func portrait(sel: Dictionary) -> Dictionary:
 				if t.owner != "neutral" and t.owner != Game.PLAYER_TOWN:
 					var rel: int = Game.diplomacy.relation(Game.PLAYER_TOWN, t.owner)
 					lines.append("Relation %+d%s" % [rel, " · Allied" if Game.diplomacy.allied(Game.PLAYER_TOWN, t.owner) else ""])
+					lines.append("Raid reward %d%%" % Game.raid_reward_pct(t.owner))
 		"own_army", "enemy_army":
 			var a: Army = Game.army(int(sel["army"]))
 			if not Game.army_visible(a, Game.PLAYER_TOWN):
@@ -97,8 +98,6 @@ static func portrait(sel: Dictionary) -> Dictionary:
 			out["subtitle"] = "%s%s · %s" % [a.order_name(), " → " + where if where != "" else "", tail]
 			lines.append(units_text(a.units))
 			var flags: PackedStringArray = []
-			if a.burn_fields:
-				flags.append("Burn fields")
 			if a.fight_to_last:
 				flags.append("Fight to the last")
 			if not a.loot.is_empty():

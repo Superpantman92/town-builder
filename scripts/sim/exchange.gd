@@ -26,24 +26,25 @@ func mid_price(resource: String) -> float:
 	return market.price(resource)
 
 
-func buy_price(resource: String) -> float:
-	return mid_price(resource) * (1.0 + Market.exchange_spread() / 2.0)
+## Spread by Market level: 5% / 3% / 1% at L1 / L2 / L3.
+func buy_price(resource: String, level: int = 1) -> float:
+	return mid_price(resource) * (1.0 + Market.exchange_spread_for(level) / 2.0)
 
 
-func sell_price(resource: String) -> float:
-	return mid_price(resource) * (1.0 - Market.exchange_spread() / 2.0)
+func sell_price(resource: String, level: int = 1) -> float:
+	return mid_price(resource) * (1.0 - Market.exchange_spread_for(level) / 2.0)
 
 
 ## Whole silver a buy costs: the displayed per-unit buy price rounds up, then
 ## scales with the amount.
-func buy_cost(resource: String, amount: float) -> int:
-	var unit: int = maxi(1, ceili(buy_price(resource) - 0.000001))
+func buy_cost(resource: String, amount: float, level: int = 1) -> int:
+	var unit: int = maxi(1, ceili(buy_price(resource, level) - 0.000001))
 	return maxi(1, ceili(float(unit) * maxf(0.0, amount) - 0.000001))
 
 
 ## Whole silver a sell pays: the displayed per-unit sell price rounds down.
-func sell_gain(resource: String, amount: float) -> int:
-	var unit: int = maxi(0, int(floorf(sell_price(resource) + 0.000001)))
+func sell_gain(resource: String, amount: float, level: int = 1) -> int:
+	var unit: int = maxi(0, int(floorf(sell_price(resource, level) + 0.000001)))
 	return maxi(0, int(floorf(float(unit) * maxf(0.0, amount) + 0.000001)))
 
 
@@ -56,7 +57,7 @@ func buy(t: Town, resource: String, amount: float, now: float = -1.0) -> bool:
 	var cap: float = Economy.cap(t, resource)
 	var room: float = INF if is_inf(cap) else maxf(0.0, cap - float(t.stock.get(resource, 0.0)))
 	var filled: float = minf(amount, room)
-	var cost: int = buy_cost(resource, filled)
+	var cost: int = buy_cost(resource, filled, t.level("market"))
 	if not t.spend_exchange_volume(filled, at):
 		return false
 	t.stock["gold"] = int(t.stock["gold"]) - cost
@@ -81,7 +82,7 @@ func buy_block_reason(t: Town, resource: String, amount: float, now: float = -1.
 	var filled: float = minf(amount, room)
 	if filled <= 0.0:
 		return "Storage full for %s" % resource.capitalize()
-	var cost: int = buy_cost(resource, filled)
+	var cost: int = buy_cost(resource, filled, t.level("market"))
 	if int(t.stock.get("gold", 0.0)) < cost:
 		return "Not enough gold (need %s)" % Currency.format(cost)
 	if filled > t.exchange_volume_left(_now(now)) + 0.000001:
@@ -93,7 +94,7 @@ func sell(t: Town, resource: String, amount: float, now: float = -1.0) -> bool:
 	var at: float = _now(now)
 	if sell_block_reason(t, resource, amount, at) != "":
 		return false
-	var gain: int = sell_gain(resource, amount)
+	var gain: int = sell_gain(resource, amount, t.level("market"))
 	if not t.spend_exchange_volume(amount, at):
 		return false
 	t.stock[resource] = float(t.stock[resource]) - amount
@@ -117,6 +118,49 @@ func sell_block_reason(t: Town, resource: String, amount: float, now: float = -1
 	if amount > t.exchange_volume_left(_now(now)) + 0.000001:
 		return _volume_reason(t)
 	return ""
+
+
+# --- L3 Bulk Sell ----------------------------------------------------------
+
+## "" when the town may bulk sell now. L3 only, one resource, up to 50 units,
+## once per 60s, at the mid price (no spread).
+func bulk_sell_block_reason(t: Town, resource: String, amount: float, now: float = -1.0) -> String:
+	if t == null:
+		return "No town"
+	var cfg: Dictionary = Market.bulk_sell_config()
+	if t.level("market") < int(cfg.get("level", 3)):
+		return "Needs Market %d" % int(cfg.get("level", 3))
+	if resource == "gold" or not Market.base_prices().has(resource):
+		return "Can't trade that"
+	if amount <= 0.0:
+		return "Choose an amount"
+	var max_amount: float = float(cfg.get("max_amount", 50))
+	if amount > max_amount + 0.000001:
+		return "Bulk Sell allows %d at once" % int(max_amount)
+	if float(t.stock.get(resource, 0.0)) < amount:
+		return "Not enough %s (need %d)" % [resource.capitalize(), ceili(amount)]
+	var at: float = _now(now)
+	var cooldown: float = float(cfg.get("cooldown_s", 60.0))
+	if at - t.bulk_sell_at < cooldown - 0.000001:
+		return "Bulk Sell ready in %s" % Game.format_clock(ceilf(cooldown - (at - t.bulk_sell_at)))
+	if bool(cfg.get("count_volume", true)) and amount > t.exchange_volume_left(at) + 0.000001:
+		return _volume_reason(t)
+	return ""
+
+
+## Sells `amount` at the market mid (no spread). Cooldown and volume checked.
+func bulk_sell(t: Town, resource: String, amount: float, now: float = -1.0) -> bool:
+	var at: float = _now(now)
+	if bulk_sell_block_reason(t, resource, amount, at) != "":
+		return false
+	if bool(Market.bulk_sell_config().get("count_volume", true)) and not t.spend_exchange_volume(amount, at):
+		return false
+	var gain: int = Currency.round_half_up(mid_price(resource) * amount)
+	t.stock[resource] = float(t.stock[resource]) - amount
+	t.stock["gold"] = int(t.stock.get("gold", 0)) + gain
+	t.bulk_sell_at = at
+	market.nudge(resource, amount, -1)
+	return true
 
 
 func _volume_reason(t: Town) -> String:

@@ -32,8 +32,12 @@ var mode: Mode = Mode.RAID
 var units: Dictionary = {}
 ## Resource id -> amount carried home.
 var loot: Dictionary = {}
-## Raid option: burn up to 2 outer fields.
+## Deprecated save/UI field: raids now always burn every tile. The sim never
+## reads it; kept so old saves and the army info text do not break.
 var burn_fields: bool = false
+## Multi-target raid list: [{town_id, plot}, ...] (max raid_max_targets).
+## Empty means the single-target API picks the town's richest fields.
+var raid_targets: Array[Dictionary] = []
 ## Node ids from the start node to `target`.
 var path: Array[String] = []
 var path_length: float = 0.0

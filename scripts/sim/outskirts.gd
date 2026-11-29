@@ -46,10 +46,10 @@ static func in_ring(town_pos: Vector3, p: Vector3) -> bool:
 	return _flat(town_pos).distance_to(_flat(p)) <= outer_radius()
 
 
-## True when `p` is in the inner 0-20 m of the outskirts (wall archers' reach).
+## True when `p` is in the archers' reach: the whole outskirts ring now
+## (garrison / wall / outskirts archers cover every outer plot; no wall needed).
 static func in_archer_reach(town_pos: Vector3, p: Vector3) -> bool:
-	var d: float = _flat(town_pos).distance_to(_flat(p)) - inner_radius()
-	return d <= float(Defs.mil("wall_archer_reach"))
+	return in_ring(town_pos, p)
 
 
 static func _flat(p: Vector3) -> Vector2:
@@ -75,9 +75,10 @@ static func raidable_plots(town: Town) -> Array[int]:
 
 
 ## What raiding plot `index` would take now (no carry limit): its share of
-## the stock of its resource (by level among raidable plots of that
-## resource, Hideout share protected), plus a third of the raidable gold.
-static func field_share(town: Town, index: int) -> Dictionary:
+## the stock of its resource (by level among raidable plots of that resource,
+## Hideout share protected), scaled by the owner's raid reward %. Silver is
+## stolen separately by Game (8% per tile, ignored by carry).
+static func field_share(town: Town, index: int, reward_mult: float = 1.0) -> Dictionary:
 	var res: String = field_resource(town, index)
 	var out: Dictionary = {}
 	if res != "":
@@ -86,12 +87,10 @@ static func field_share(town: Town, index: int) -> Dictionary:
 			if field_resource(town, i) == res:
 				total_lv += maxi(int(town.plots[i]["level"]), 1)
 		var mine: float = float(maxi(int(town.plots[index]["level"]), 1)) / float(maxi(total_lv, 1))
-		var amt: float = floorf(float(town.stock.get(res, 0.0)) * War.lootable_share(town) * mine)
+		var amt: float = floorf(float(town.stock.get(res, 0.0)) * War.lootable_share(town) * mine
+			* clampf(reward_mult, 0.0, 10.0))
 		if amt > 0.0:
 			out[res] = amt
-	var gold: float = floorf(float(town.stock.get("gold", 0.0)) * float(Defs.mil("raid_gold_share")) / float(Defs.mil("raid_max_fields")))
-	if gold > 0.0:
-		out["gold"] = gold
 	return out
 
 
@@ -117,8 +116,9 @@ static func richest_fields(town: Town, count: int) -> Array[int]:
 
 
 ## Loots field `index`: takes its share out of the stock, within `carry`.
-static func loot_field(town: Town, index: int, carry: float) -> Dictionary:
-	var share: Dictionary = field_share(town, index)
+## Resources are scaled by the owner's raid reward %; gold is handled by Game.
+static func loot_field(town: Town, index: int, carry: float, reward_mult: float = 1.0) -> Dictionary:
+	var share: Dictionary = field_share(town, index, reward_mult)
 	var total: float = _sum(share)
 	var out: Dictionary = {}
 	if total <= 0.0 or carry <= 0.0:
@@ -132,17 +132,15 @@ static func loot_field(town: Town, index: int, carry: float) -> Dictionary:
 	return out
 
 
-## Arrow damage per second the town's wall archers deal into the inner
-## outskirts: garrison ranged units (up to the wall's slots) x mean hit
-## minus the target's armour x accuracy / interval x efficiency.
-## `extra_units`: ranged units in wall-stationed armies (already removed from
-## `town.units` when the army formed), counted under the same slot cap.
+## Arrow damage per second the town's archers deal into the outskirts:
+## garrison ranged units plus ranged units in DEFEND_WALLS / DEFEND_OUTSKIRTS
+## armies. No Wall is required; every Wall level gives +15% damage. Damage uses
+## the existing mean hit minus armour x accuracy / interval x efficiency.
 static func wall_archer_dps(town: Town, target_unit: String, extra_units: Dictionary = {},
 		target_town: Town = null) -> float:
-	if town.level("wall") <= 0 or target_unit == "":
+	if target_unit == "":
 		return 0.0
 	var armour: float = float(Military.combatant_stats(target_unit, target_town)["armour"])
-	var slots: int = int(Defs.mil("wall_slots_per_segment")) * int(Defs.mil("wall_front_segments"))
 	var pool: Dictionary = town.units.duplicate()
 	for u: String in extra_units:
 		pool[u] = int(pool.get(u, 0)) + int(extra_units[u])
@@ -151,11 +149,8 @@ static func wall_archer_dps(town: Town, target_unit: String, extra_units: Dictio
 		var n: int = int(pool.get(u, 0))
 		if n <= 0 or String(Defs.unit(u).get("class", "")) != "ranged":
 			continue
-		n = mini(n, slots)
-		slots -= n
 		var st: Dictionary = Military.combatant_stats(u, town)
 		var hit: float = maxf((float(st["damage_min"]) + float(st["damage_max"])) * 0.5 - armour, 1.0)
 		dps += float(n) * hit * float(st["accuracy"]) / maxf(float(st["attack_interval"]), 0.1)
-		if slots <= 0:
-			break
-	return dps * float(Defs.mil("wall_archer_efficiency"))
+	var wall_bonus: float = 1.0 + float(Defs.econ("wall_archer_damage_per_level")) * float(town.level("wall"))
+	return dps * float(Defs.mil("wall_archer_efficiency")) * wall_bonus

@@ -34,7 +34,7 @@ const ACTIONS := {
 	"diplomacy": ["Diplomacy", "Di", KEY_D, "Relations, gifts and alliances"],
 	"new_army": ["New Army", "Ne", KEY_N, "Form an army from the garrison"],
 	"defend_walls": ["Defend Walls", "De", KEY_W, "Man the walls (wall bonus)"],
-	"raid": ["Raid", "Ra", KEY_R, "Loot the outskirts, optionally burn fields"],
+	"raid": ["Raid", "Ra", KEY_R, "Loot and burn the outskirts; every raided tile is burned"],
 	"capture": ["Capture", "Ca", KEY_C, "Siege the town and take it"],
 	"alliance": ["Offer Alliance", "Of", KEY_L, "Propose an alliance (needs an Embassy slot and +30 relation)"],
 	"gift": ["Send Gift", "Se", KEY_G, "Gift 10 of your most plentiful resource (+2 relation)"],
@@ -46,7 +46,6 @@ const ACTIONS := {
 	"retreat": ["Retreat", "Re", KEY_X, "Fast run home (pulls out of a battle)"],
 	"split": ["Split", "Sp", KEY_S, "Split some units into a new army"],
 	"merge": ["Merge", "Me", KEY_M, "Merge into an army standing here"],
-	"burn_fields": ["Burn Fields", "Bu", KEY_4, "Toggle: raids set looted fields on fire"],
 	"fight_to_last": ["Fight to the Last", "Fi", KEY_5, "Toggle: never retreat on its own (normally at 25%)"],
 	"disband": ["Disband", "Di", KEY_DELETE, "Send the units back into the garrison"],
 	"intercept": ["Intercept", "In", KEY_J, "Pick one of your armies to halt on the road ahead of it"],
@@ -61,7 +60,7 @@ const SETS := {
 	"fort": ["capture", "intel"],
 	"exchange": ["trade", "info"],
 	"own_army": ["attack", "raid", "defend_outskirts", "defend_walls", "halt", "return", "retreat",
-		"split", "merge", "burn_fields", "fight_to_last", "disband"],
+		"split", "merge", "fight_to_last", "disband"],
 	"enemy_army": ["intel", "intercept"],
 }
 
@@ -229,8 +228,6 @@ static func is_active(sel: Dictionary, id: String) -> bool:
 	if a == null:
 		return false
 	match id:
-		"burn_fields":
-			return a.burn_fields
 		"fight_to_last":
 			return a.fight_to_last
 	return false
@@ -538,8 +535,6 @@ static func run(sel: Dictionary, id: String) -> String:
 			var other: Army = co_located_army(a)
 			if other != null and Game.merge_armies(a.id, other.id):
 				return "select_army:%d" % other.id
-		"burn_fields":
-			Game.set_burn_fields(a.id, not a.burn_fields)
 		"fight_to_last":
 			Game.set_fight_to_last(a.id, not a.fight_to_last)
 		"disband":

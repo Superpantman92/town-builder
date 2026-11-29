@@ -33,6 +33,10 @@ var pending_refunds: Dictionary = {}
 ## "units": resource units}]. Both buy and sell units count toward
 ## Market.exchange_volume_per_min(level).
 var exchange_volume_events: Array[Dictionary] = []
+## Trade bonuses paid in the rolling 60s cap window: [{"at", "silver"}].
+var trade_bonus_events: Array[Dictionary] = []
+## Last L3 Bulk Sell timestamp (game seconds).
+var bulk_sell_at: float = -10000.0
 ## Blacksmith tool tiers 0..3.
 var tools: Dictionary = {"axes": 0, "picks": 0, "ploughs": 0}
 var desertion_timer: float = 0.0
@@ -96,6 +100,24 @@ func _init_plots() -> void:
 		plots.append({"building": "", "level": 0, "burned": false, "inside": i < n_in})
 
 
+## The four raw-production buildings. These are the ONLY buildings allowed on
+## an outside plot; everything else is an inside-only building.
+const RAW_PRODUCTION: Array[String] = ["woodcutter", "quarry", "iron_mine", "farm"]
+
+
+static func is_raw_production(building_id: String) -> bool:
+	return RAW_PRODUCTION.has(building_id)
+
+
+## True when `building_id` may go on plot `index` (raw outside, the rest inside).
+func plot_allows_building(index: int, building_id: String) -> bool:
+	if not _plot_ok(index):
+		return false
+	if bool(plots[index]["inside"]):
+		return not is_raw_production(building_id)
+	return is_raw_production(building_id)
+
+
 static func uses_plot(building_id: String) -> bool:
 	return bool(Defs.building(building_id).get("uses_plot", true))
 
@@ -144,7 +166,7 @@ func set_level(building_id: String, lv: int) -> void:
 		for i: int in at:
 			clear_plot(i)
 		return
-	var i: int = at[0] if not at.is_empty() else free_plot(not Economy.is_producer(building_id))
+	var i: int = at[0] if not at.is_empty() else free_plot(not is_raw_production(building_id))
 	if i < 0:
 		return
 	plots[i]["building"] = building_id
@@ -368,6 +390,45 @@ func _prune_exchange_volume(now: float) -> void:
 			exchange_volume_events.remove_at(i)
 
 
+# --- Trade bonuses (Market v2: rolling 60s cap per town) --------------------
+
+func trade_bonus_cap() -> int:
+	return Market.trade_bonus_cap(level("market"))
+
+
+func _prune_trade_bonus(now: float) -> void:
+	var window: float = Market.trade_bonus_window()
+	for i: int in range(trade_bonus_events.size() - 1, -1, -1):
+		if now - float(trade_bonus_events[i].get("at", now)) >= window:
+			trade_bonus_events.remove_at(i)
+
+
+func trade_bonus_used(now: float) -> int:
+	_prune_trade_bonus(now)
+	var used: int = 0
+	for e: Dictionary in trade_bonus_events:
+		used += int(e.get("silver", 0))
+	return used
+
+
+func trade_bonus_left(now: float) -> int:
+	return maxi(0, trade_bonus_cap() - trade_bonus_used(now))
+
+
+## Credits a trade bonus up to the rolling cap. Returns the whole silver paid
+## and whether any part of `raw` was capped away.
+func credit_trade_bonus(raw: int, now: float) -> Dictionary:
+	var amount: int = maxi(raw, 0)
+	if amount <= 0:
+		return {"silver": 0, "capped": false}
+	var left: int = trade_bonus_left(now)
+	var paid: int = mini(amount, left)
+	if paid > 0:
+		stock["gold"] = int(stock.get("gold", 0)) + paid
+		trade_bonus_events.append({"at": now, "silver": paid})
+	return {"silver": paid, "capped": paid < amount}
+
+
 func _pay(cost: Dictionary) -> void:
 	for r: String in cost:
 		if r == "gold":
@@ -398,6 +459,10 @@ func build_block_reason(index: int, building_id: String) -> String:
 		return "No such plot"
 	if plots[index]["building"] != "":
 		return "Plot taken"
+	if not plot_allows_building(index, building_id):
+		if bool(plots[index]["inside"]):
+			return "Production goes outside the walls"
+		return "Raw production only outside the walls"
 	if bool(d.get("unique", false)) and count_of(building_id) > 0:
 		return "Already built"
 	if plots_used() >= plot_cap():

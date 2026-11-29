@@ -324,7 +324,7 @@ func _sync_level(reset_amount: bool) -> void:
 		b.tooltip_text = "Step %d" % s if on else "Trader L%d unlocks step %d" % [_unlock_level_for(s), s]
 		b.set_pressed_no_signal(on and s == _step)
 	_sub.text = "Trader L%d · max %d · give side escrowed · offers expire after %s." % [
-		level, cap, Game.format_clock(TradeBoard.expiry_seconds())]
+		level, cap, Game.format_clock(TradeBoard.expiry_seconds(level))]
 	_give_stock.text = "Stock %s" % Currency.amount_text(_selected(_give_res), float(Game.player_town().stock[_selected(_give_res)]))
 	_want_stock.text = "Stock %s" % Currency.amount_text(_selected(_want_res), float(Game.player_town().stock[_selected(_want_res)]))
 	for ratio: Vector2i in _ratio_buttons:
@@ -455,10 +455,10 @@ func _update_preview() -> void:
 	if priced != "gold":
 		var amount: float = float(terms["give_amount"]) if give != "gold" else float(terms["want_amount"])
 		var value: float = Game.market.value(priced, amount)
-		var bonus: int = Currency.round_half_up(value * Market.trade_bonus_share())
-		var fee: int = ceili(value * Market.trade_fee_share() - 0.000001)
-		_deal.text = "Market %s each · bonus +%s if sold · buyer fee %s" % [
-			Game.market.price_text(priced), Currency.format(bonus), Currency.format(fee)]
+		var bonus: int = Currency.round_half_up(value * Market.seller_bonus_share(_level))
+		var taker: int = Currency.round_half_up(value * Market.taker_bonus_share(_level))
+		_deal.text = "Market %s each · seller +%s if sold · taker +%s" % [
+			Game.market.price_text(priced), Currency.format(bonus), Currency.format(taker)]
 	else:
 		_deal.text = ""
 	var reason: String = Game.trade_board_block_reason(Game.PLAYER_TOWN, give, want, _ratio, float(_give_amount))

@@ -214,7 +214,12 @@ func refresh() -> void:
 		else:
 			l.text = "%d/%d %s" % [int(amount), int(cap), _signed(rate)]
 		if prices.has(r):
-			(prices[r] as Label).text = Game.market.price_text(r)
+			var price_text: String = Game.market.price_text(r)
+			if t.level("market") >= 2:
+				var trend: float = Game.market.trend(r)
+				if absf(trend) >= 0.05:
+					price_text += " %s%.0f%%" % ["+" if trend > 0.0 else "", trend]
+			(prices[r] as Label).text = price_text
 		if amount >= cap * 0.9:
 			l.add_theme_color_override("font_color", UiTheme.AMBER)
 			continue

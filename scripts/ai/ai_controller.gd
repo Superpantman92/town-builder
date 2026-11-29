@@ -171,6 +171,12 @@ func spend_build(t: Town) -> String:
 				return b
 			if t.plots_used() < t.plot_cap():
 				return ""
+	# Once the opening is done, get the Barracks up as soon as TH2 frees a
+	# plot: without it the AI can never form an army.
+	if opening_done(t) and t.count_of("barracks") == 0:
+		var barracks_target: String = build_target(t, "barracks")
+		if barracks_target.begins_with("new:") and Game.request_build(t.id, int(barracks_target.substr(4)), "barracks"):
+			return "barracks"
 	# Plots full: the Town Hall comes first; other spending must leave its cost.
 	var th_cost: Dictionary = {}
 	if t.plots_used() >= t.plot_cap() and t.upgrade_block_reason("town_hall") not in ["Max level", "Unknown building"]:
@@ -209,7 +215,7 @@ static func build_target(t: Town, b: String) -> String:
 		return b if t.can_upgrade(b) else ""
 	var at: Array[int] = t.plots_of(b)
 	if at.is_empty():
-		var plot: int = t.free_plot(not Economy.is_producer(b))
+		var plot: int = t.free_plot(not Town.is_raw_production(b))
 		return "new:%d" % plot if plot >= 0 and t.can_build(plot, b) else ""
 	for i: int in at:
 		if t.can_upgrade(Town.plot_target(i)):
@@ -238,6 +244,11 @@ func spend_train(t: Town) -> String:
 	if grain_net < _econ("grain_train_threshold", 0.3):
 		return ""
 	var count: int = clampi(int(grain_net / _econ("batch_grain_divisor", 0.2)), 1, 5)
+	# Under sustained raiding (>= 2 in the last 300s) train bowmen first and
+	# keep them home: ranged defenders are the answer to outskirts raids.
+	if Game.raids_suffered_recent(owner) >= 2 and _can_train(t, "bowman", count):
+		if Game.request_training(t.id, "bowman", count):
+			return "bowman"
 	for c: int in range(count, 0, -1):
 		var pick: String = _weighted_pick(personality["train"], func(u: String) -> bool:
 			return _can_train(t, u, c))
@@ -367,7 +378,10 @@ func _has_army_out() -> bool:
 func strike_force(t: Town) -> Dictionary:
 	var out: Dictionary = {}
 	var share: float = float(personality.get("army_share", 0.5))
+	var keep_archers: bool = Game.raids_suffered_recent(owner) >= 2
 	for u: String in t.units:
+		if keep_archers and String(Defs.unit(u).get("class", "")) == "ranged":
+			continue
 		var n: int = int(floor(int(t.units[u]) * share))
 		if n > 0:
 			out[u] = n
@@ -391,7 +405,17 @@ func rank_targets(t: Town, force: Dictionary) -> Array[Dictionary]:
 		if s.is_fort and not bool(personality.get("prefers_forts", false)) and own < def * 2.5:
 			continue
 		var ratio: float = own / maxf(def, 1.0) if def > 0.0 else 99.0
-		out.append({"id": id, "ratio": ratio, "defence": def, "fort": s.is_fort})
+		var raid_value: float = 0.0
+		var reward: int = Game.raid_reward_pct(s.owner)
+		var send_cost: int = 0
+		if not s.is_fort:
+			var pv: Dictionary = Game.raid_preview(t.id, id, force)
+			send_cost = int(pv.get("send_cost_silver", 0))
+			for r: String in (pv.get("expected_loot", {}) as Dictionary):
+				var amt: float = float(pv["expected_loot"][r])
+				raid_value += amt if r == "gold" else Game.market.value(r, amt)
+		out.append({"id": id, "ratio": ratio, "defence": def, "fort": s.is_fort,
+			"raid_score": raid_value - float(send_cost), "reward": reward})
 	if bool(personality.get("target_weakest", false)):
 		out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["defence"]) < float(b["defence"]))
 	else:
@@ -423,8 +447,16 @@ func attack_plans(t: Town, force: Dictionary) -> Array[Dictionary]:
 	for c: Dictionary in rank_targets(t, force):
 		var s: Town = Game.site(c["id"])
 		var mode: int = choose_mode(float(c["ratio"]), has_siege, known_empty(s), bool(c["fort"]))
-		if mode >= 0:
-			out.append({"mode": mode, "target": String(c["id"])})
+		if mode < 0:
+			continue
+		# A raid must be worth more than its send cost after the target's
+		# reward scaling (raid_preview already applies it). High-reward,
+		# high-value targets sort first.
+		if mode == Army.Mode.RAID and float(c.get("raid_score", 0.0)) <= 0.0:
+			continue
+		var score: float = float(c.get("raid_score", 0.0)) if mode == Army.Mode.RAID else float(c["ratio"])
+		out.append({"mode": mode, "target": String(c["id"]), "score": score})
+	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["score"]) > float(b["score"]))
 	return out
 
 
@@ -436,7 +468,6 @@ func attack(t: Town) -> String:
 		var mode: int = int(plan["mode"])
 		var a: Army = order_army(t, force, Army.Order.ATTACK if mode == Army.Mode.CAPTURE else Army.Order.RAID, plan["target"])
 		if a != null:
-			a.burn_fields = mode == Army.Mode.RAID and bool(personality.get("burn", false))
 			return "%s:%s" % [Army.MODE_NAMES[mode], plan["target"]]
 	return ""
 

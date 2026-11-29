@@ -326,12 +326,18 @@ func _update_tile(id: int, offer: Dictionary) -> void:
 	(tile["lots"] as Label).text = "%d lot%s" % [lots_left, "" if lots_left == 1 else "s"]
 	var priced: String = give if give != "gold" else want
 	if priced != "gold":
-		var fee: int = TradeBoard.fee_silver(offer)
-		var bonus: int = TradeBoard.bonus_silver(offer)
+		var market_level: int = Game.trader_level(Game.PLAYER_TOWN)
+		var raw: int = TradeBoard.bonus_silver(offer, int(offer.get("trader_level", 1))) if own \
+			else TradeBoard.taker_bonus_silver(offer, market_level)
+		var paid: int = raw
+		var buyer: Town = Game.player_town()
+		if buyer != null:
+			paid = mini(raw, buyer.trade_bonus_left(Game.clock))
+		var capped: String = " capped" if paid < raw else ""
 		if own:
-			(tile["deal"] as Label).text = "Market %s · +%s per lot" % [Game.market.price_text(priced), Currency.format(bonus)]
+			(tile["deal"] as Label).text = "Market %s · +%s bonus%s" % [Game.market.price_text(priced), Currency.format(raw), capped]
 		else:
-			(tile["deal"] as Label).text = "Market %s · fee %s" % [Game.market.price_text(priced), Currency.format(fee)]
+			(tile["deal"] as Label).text = "Market %s · +%s bonus%s" % [Game.market.price_text(priced), Currency.format(raw), capped]
 	else:
 		(tile["deal"] as Label).text = ""
 	var b: Button = tile["button"]

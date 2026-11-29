@@ -13,7 +13,7 @@
 		"woodcutter",
 		"quarry",
 		"farm",
-		"iron_mine",
+		"market",
 		"barracks"
 	],
 	"economy": {
@@ -159,7 +159,7 @@
 			"ai_stock_share": 0.25,
 			"ai_min_stock": 10,
 			"ai_want_ratio": 0.75,
-			"board_cap": 8,
+			"board_cap": 14,
 			"expiry_s": 90.0,
 			"ai_gold_low": 150.0
 		}

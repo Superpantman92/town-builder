@@ -82,7 +82,9 @@ func _rebuild(mode: String) -> void:
 		return
 	var keys: Array[String] = []
 	if mode == "grid":
-		keys = Defs.plot_building_ids()
+		for b: String in Defs.plot_building_ids():
+			if t.plot_allows_building(plot_index, b):
+				keys.append(b)
 	else:
 		keys = ["town_hall", "wall"]
 		for i: int in t.plots.size():
