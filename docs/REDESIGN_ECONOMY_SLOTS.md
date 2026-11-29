@@ -1,5 +1,5 @@
 # Lumbria: Economy & Build-Slot Redesign (Phases E1 to E3)
-Author: Game Designer agent, from Super PantMan's design (29 Nov 2026). Builds on the PR #121 scale (start 50 of each resource; Phase E2 raises the starting treasury to 30 gold). All values are per minute at 1x and are tunable starting values. **Implement after Phase D (#122) lands.** Put all values in `data/economy.json`.
+Author: Game Designer agent, from Super PantMan's design (29 Nov 2026). Builds on the PR #121 scale (start 50 of each resource; the starting treasury is 30 gold = 300 silver). The currency is **10 silver = 1 gold**, stored as integer silver in `stock["gold"]`. All values are per minute at 1x and are tunable starting values. **Implement after Phase D (#122) lands.** Put all values in `data/economy.json`.
 
 ## 1. Town Hall & slots
 - Fixed plots per town: 6 INSIDE the walls and 10 OUTSIDE in the outskirts, 16 in total. Any building can go on any plot. The Town Hall and the Wall don't use a plot.
@@ -10,7 +10,7 @@ Author: Game Designer agent, from Super PantMan's design (29 Nov 2026). Builds o
 - TH2 costs 120W 90S 40I and takes 90s. TH3 costs 320W 260S 90I and takes 180s. Both are resource-only; no gold.
 - Storage cap per resource: TH1 300, TH2 800, TH3 2000. A Storehouse adds +300 at L1, +700 at L2, +1500 at L3.
 - The top bar shows plots used, e.g. "Plots 4/5".
-- Nothing produces anything until its building exists, and the Town Hall itself produces nothing. The only flat income is taxes: 0 at TH1, 1 gold/min at TH2, 2 gold/min at TH3.
+- Nothing produces anything until its building exists, and the Town Hall itself produces nothing. The only flat income is taxes: 0 at TH1, 10 silver (1g)/min at TH2, 20 silver (2g)/min at TH3.
 
 ## 2. Resource buildings (output at L1 / L2 / L3; outside plots add 25%)
 PRODUCTION buildings, the main income:
@@ -21,9 +21,9 @@ PRODUCTION buildings, the main income:
 
 ECONOMIC buildings give a little of their resource plus gold:
 - Sawmill (wood), Stonemason (stone), Foundry (iron), Mill (grain).
-- Each gives 2/4/6 of its resource (Foundry iron 1/2/4) plus gold 1/2/4.
+- Each gives 2/4/6 of its resource (Foundry iron 1/2/4) plus 10/20/40 silver (1g/2g/4g) per minute.
 
-Example: 2 Woodcutters plus 1 Sawmill at L1 give 22 wood and 1 gold.
+Example: 2 Woodcutters plus 1 Sawmill at L1 give 22 wood and 10 silver (1g).
 
 Costs (wood/stone/iron) and build times:
 - Woodcutter L1: 15/10
@@ -55,37 +55,39 @@ All use a plot. L2 needs TH2 and L3 needs TH3. Costs are W/S/I; Phase E2 removed
 The speeds are 1x, 2x and 4x (4x replaces 3x), on the 1, 2 and 3 keys.
 
 ## 6. Units
-Gold is the main currency for buying soldiers. Cheap units cost gold plus a little wood or iron; trained, skilled and siege units scale up with gold still the majority of the price and only a modest resource add-on. Upkeep is per minute: grain for every unit, plus gold wages for trained / skilled / siege units. Combat stats stay as in GDD section 4. This table and its costs, upkeep, wages and train times live in `data/economy.json` under `"units"`; combat stats stay in `data/units.json`.
+Silver is the main currency for buying soldiers (10 silver = 1 gold). Cheap units cost 60s (6g) plus a little iron or wood; trained, skilled and siege units scale up with silver still the majority of the price and only a modest resource add-on. Upkeep is per minute: grain for every unit, plus silver wages for trained / skilled / siege units; wages stay exactly 1.5s/min (displayed as 2s) instead of being rounded in data. Combat stats stay as in GDD section 4. This table and its costs, upkeep, wages and train times live in `data/economy.json` under `"units"`; combat stats stay in `data/units.json`.
 
-| Unit | Cost | Upkeep | Train |
+| Unit | Cost | Upkeep (per min) | Train |
 |---|---|---|---|
-| Footman | 6 gold + 2 iron | 0.2 grain | 4s |
-| Spearman | 6 gold + 2 iron | 0.2 grain | 4s |
-| Bowman | 6 gold + 2 wood | 0.2 grain | 5s |
-| Trained Footman | 20 gold + 8 iron + 2 wood | 0.5 grain + 0.1 gold | 8s |
-| Trained Spearman | 20 gold + 9 iron + 2 wood | 0.5 grain + 0.1 gold | 8s |
-| Crossbowman | 24 gold + 10 iron + 5 wood | 0.5 grain + 0.15 gold | 9s |
-| Skilled Bowman | 22 gold + 8 wood + 4 iron | 0.5 grain + 0.15 gold | 9s |
-| Skilled Arbalest | 45 gold + 14 iron + 10 wood | 0.8 grain + 0.3 gold | 13s |
-| Catapult | 50 gold + 15 wood + 15 stone + 10 iron | 1 grain + 0.3 gold | 20s |
-| Siege Engine | 100 gold + 30 wood + 25 stone + 30 iron | 1.5 grain + 0.6 gold | 30s |
+| Footman | 60s (6g) + 2 iron | 0.2 grain | 4s |
+| Spearman | 60s (6g) + 2 iron | 0.2 grain | 4s |
+| Bowman | 60s (6g) + 2 wood | 0.2 grain | 5s |
+| Trained Footman | 200s (20g) + 8 iron + 2 wood | 0.5 grain + 1s | 8s |
+| Trained Spearman | 200s (20g) + 9 iron + 2 wood | 0.5 grain + 1s | 8s |
+| Crossbowman | 240s (24g) + 10 iron + 5 wood | 0.5 grain + 1.5s | 9s |
+| Skilled Bowman | 220s (22g) + 8 wood + 4 iron | 0.5 grain + 1.5s | 9s |
+| Skilled Arbalest | 450s (45g) + 14 iron + 10 wood | 0.8 grain + 3s | 13s |
+| Catapult | 500s (50g) + 15 wood + 15 stone + 10 iron | 1 grain + 3s | 20s |
+| Siege Engine | 1000s (100g) + 30 wood + 25 stone + 30 iron | 1.5 grain + 6s | 30s |
 
 Every training building has parallel slots by level: Barracks and Archery Range 5 / 10 / 15, Siege Workshop 5 / 10 (data in each building's `effects.train_slots`). Each unit runs its own timer; queued units beyond the slot cap wait and start as soon as a slot frees. Finished units join the army chosen in the Train panel (or Garrison) as described in `docs/REDESIGN_ARMIES_UI.md`.
 
 Shortfalls (intervals and the damage penalty are in `data/economy.json`):
 - Grain at 0: one unit deserts every 10s, cheapest units first.
-- Gold at 0: units that draw wages fight at -30% damage and no new units train. After 60s unpaid, one of them deserts every 15s. Cheap units draw no wages, so they do not desert from an empty treasury.
+- Silver at 0: units that draw wages fight at -30% damage and no new units train. After 60s unpaid, one of them deserts every 15s. Cheap units draw no wages, so they do not desert from an empty treasury.
 
-## 7. Gold sinks and gold income
-Gold buys soldiers; buildings and repairs are paid in resources. The gold sinks that remain are:
-- Buying trained, skilled and siege units (gold is the majority of their purchase price).
-- Gold wages for trained, skilled and siege units.
-- Buying resources at the Lumbria Exchange.
+## 7. Silver/gold sinks and income
+Silver buys soldiers; buildings and repairs are paid in resources. The sinks that remain are:
+- Buying trained, skilled and siege units (silver/gold is the majority of their purchase price).
+- Silver wages for trained, skilled and siege units.
+- Buying resources at the Lumbria Exchange (the market buy price in silver).
+- The 5% buyer fee when taking a trade-board lot.
 
-Gold income arrives from:
-- Economic buildings: Sawmill / Stonemason / Foundry / Mill give 1/2/4 gold per minute by level.
-- Town Hall taxes: 1 gold/min at TH2, 2 gold/min at TH3.
-- Selling surplus resources for gold on the trade board (available from Town Hall 1; a higher Market upgrades the trader) and at the Exchange.
+Income arrives from:
+- Economic buildings: Sawmill / Stonemason / Foundry / Mill give 10/20/40 silver (1g/2g/4g) per minute by level.
+- Town Hall taxes: 10 silver (1g)/min at TH2, 20 silver (2g)/min at TH3.
+- Selling surplus resources on the trade board: the ask plus a 10% market-value bonus when your offer is taken (available from Town Hall 1; a higher Market upgrades the trader).
+- Selling resources at the Exchange for the market sell price.
 - Raid loot.
 
 Trade board rules (data in `data/ai.json` -> `trade.board`): offers expire after 90s of game time and their unsold escrow is refunded. A better offer for the same give/want pair replaces worse offers; their escrow is refunded and the owner gets "Your trade was outbid". The board is capped at 8 live offers. A refund that does not fit in the store is parked on the town and credited as room appears, so goods are never clamped away.
@@ -113,13 +115,13 @@ There is now FOG OF WAR. Every town and road location is always known. You can a
 Allies share their intel level with you. Each AI acts on its own intel level, which follows its Watchtower level.
 
 ## 9. Pacing target (1x, Normal)
-- 0:00: start with 50 of each resource, 30 gold, 4 footmen and TH1 (0/5 plots). Build a Woodcutter and a Quarry outside, leaving 15 wood and 35 stone.
+- 0:00: start with 50 of each resource, 300 silver (30g), 4 footmen and TH1 (0/5 plots). Build a Woodcutter and a Quarry outside, leaving 15 wood and 35 stone.
 - 0:20: wood and stone start flowing at 12.5 per minute each (outside plots).
 - About 1:30: build a Farm, so grain starts flowing.
 - About 3:00: build an Iron Mine, so all four resources are flowing.
 - About 4:30: build the Barracks. Plots are now 5/5, so you have to choose.
-- By 5:00: train the first 3 to 4 cheap units. Four Footmen cost 24 gold + 8 iron, so the opening treasury covers them; the next choice is a Storehouse or an economic building.
-- After TH2: add two Woodcutters, one Quarry and a Sawmill on the four new plots, then upgrade a Woodcutter and the Quarry before saving for TH3. The Sawmill plus TH2 taxes are the first sustained gold income; selling surplus on the trade board supplements it.
+- By 5:00: train the first 3 to 4 cheap units. Four Footmen cost 240s (24g) + 8 iron, so the opening treasury covers them; the next choice is a Storehouse or an economic building.
+- After TH2: add two Woodcutters, one Quarry and a Sawmill on the four new plots, then upgrade a Woodcutter and the Quarry before saving for TH3. The Sawmill plus TH2 taxes are the first sustained silver income; selling surplus on the trade board (with its 10% bonus) supplements it.
 - The AI grace period ends at 6:00.
 - Target TH2 at 12 to 15 minutes, TH3 at 28 to 32 minutes, and a full match of about 45 minutes. The headless pacing test lands TH2 at about 12:20 (done 13:50) and TH3 at about 29:00 with that build order.
 
@@ -134,6 +136,45 @@ Allies share their intel level with you. Each AI acts on its own intel level, wh
 - **E3, intel and fog** (Claude Opus, extended thinking)
   - Scope: fog of war, intel levels 0 to 5, the advisor report with its 5-minute-old snapshot and the power formulas, the report modal and log entry, enemy town inspection, and the AI using intel.
   - Acceptance: each level reveals exactly what the table in section 8 says (covered by tests), and the first report arrives at 10:00 game time at every speed.
+
+## 11. Market currency (gold and silver)
+The treasury is **integer silver** in the existing `stock["gold"]` key. **10 silver = 1 gold.** Every old gold amount was multiplied by 10 so purchasing power is unchanged, then displayed as gold+silver by `Currency.format`:
+
+| Silver | Display |
+|---|---|
+| 0 | `0s` |
+| 5 | `5s` |
+| 10 | `1g` |
+| 25 | `2g 5s` |
+| 300 | `30g` |
+| -25 | `-2g 5s` |
+
+Income and wages are float rates per minute, but the treasury only holds whole silver. `Economy.tick` accrues a fractional remainder on the town (`Town.gold_remainder`) and credits/charges whole silver as it crosses 1s. Instant costs round up (buy price, trade fee) and instant income rounds down (Exchange sell proceeds); trade bonuses round half-up. The top bar shows the treasury and net rate, e.g. `30g +1g` or `2g 5s +10s`.
+
+### Market prices
+One shared `Market` object (`Game.market`) holds a price in silver per produced resource. Base prices live in `data/economy.json` -> `market.base_prices`:
+
+| Resource | Base | Clamp band (0.7x to 1.5x) |
+|---|---|---|
+| Wood | 10s | 7s to 15s |
+| Stone | 10s | 7s to 15s |
+| Iron | 20s | 14s to 30s |
+| Grain | 10s | 7s to 15s |
+
+The top bar shows the price under each resource; trade-board tiles, fees/bonuses and the Exchange all read the same price. Taking a board lot whose give side is a resource nudges that price up (you are buying); when your own offer is taken the give side is being sold, so its price drifts down. When the give side is gold, the want-side resource moves the opposite way. Exchange buys lift the price and Exchange sells lower it. AI-to-AI board lots are a reallocation between rivals and do not move the shared price. Each nudge is `0.2% x base per unit`, capped at `4% x base` per trade. A slow mean reversion (`10%` of the gap per minute) pulls prices back toward base, and every price is clamped to the band, so a busy board cannot stick at a cap forever.
+
+### Trade-board bonus and fee
+- **Seller bonus:** when your offer is taken you earn **10%** of the market value of the goods you sold (the give side), rounded half-up to whole silver. A lot worth under 5s can round to 0.
+- **Buyer fee:** taking someone else's lot costs **5%** of the market value of the goods you receive (the give side), rounded up to whole silver. If you cannot pay the fee the whole lot is rejected and nothing moves.
+- If give or want is `gold`, only the commodity side is valued; a gold-for-gold lot has no bonus or fee. Resource-for-resource values the give side.
+- Expired, cancelled and outbid offers refund escrow only: no bonus, no fee.
+- The seller bonus is credited to the seller's treasury in whole silver; the player sees a toast/log line such as `Sold 10 wood for 10 stone (+1g)` or `Bought 10 wood for 10 stone (fee 5s)`.
+
+### Exchange
+The Exchange keeps its 5% spread around the shared market mid, now in silver. A direct buy costs the market buy price (ceil to whole silver) and a direct sell pays the market sell price (floor to whole silver); there is no extra 10% trade-board bonus on an Exchange sale. Base prices come only from the `market` block in `data/economy.json`; `data/ai.json` no longer carries `trade.exchange_base`.
+
+### AI
+The AI uses the same treasury, prices, fee/bonus rules, Exchange prices and unit costs. Its reserve thresholds were scaled x10 (`gold_reserve_min` 120s, `gold_low` 150s, board `ai_gold_low` 150s), and it checks the 5% fee before taking a lot so it cannot overdraw.
 
 ## Assumptions
 - Capture lowers buildings by at most 1 level, down to L1.

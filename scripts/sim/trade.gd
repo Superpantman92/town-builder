@@ -29,8 +29,14 @@ static func swap(t: Town, give: String, want: String, amount: float) -> bool:
 	var cap: float = Economy.cap(t, want)
 	if not is_inf(cap) and float(t.stock[want]) + gain > cap:
 		return false
-	t.stock[give] = float(t.stock[give]) - amount
-	t.stock[want] = float(t.stock[want]) + gain
+	if give == "gold":
+		t.stock[give] = int(t.stock[give]) - Currency.round_half_up(amount)
+	else:
+		t.stock[give] = float(t.stock[give]) - amount
+	if want == "gold":
+		t.stock[want] = int(t.stock[want]) + Currency.round_half_up(gain)
+	else:
+		t.stock[want] = float(t.stock[want]) + gain
 	return true
 
 
@@ -78,8 +84,16 @@ static func execute(a: Town, give: String, give_amt: float, b: Town, want: Strin
 	if (not is_inf(b_cap) and float(b.stock[give]) + give_amt > b_cap) \
 			or (not is_inf(a_cap) and float(a.stock[want]) + want_amt > a_cap):
 		return false
-	a.stock[give] = float(a.stock[give]) - give_amt
-	b.stock[give] = float(b.stock[give]) + give_amt
-	b.stock[want] = float(b.stock[want]) - want_amt
-	a.stock[want] = float(a.stock[want]) + want_amt
+	if give == "gold":
+		a.stock[give] = int(a.stock[give]) - Currency.round_half_up(give_amt)
+		b.stock[give] = int(b.stock[give]) + Currency.round_half_up(give_amt)
+	else:
+		a.stock[give] = float(a.stock[give]) - give_amt
+		b.stock[give] = float(b.stock[give]) + give_amt
+	if want == "gold":
+		b.stock[want] = int(b.stock[want]) - Currency.round_half_up(want_amt)
+		a.stock[want] = int(a.stock[want]) + Currency.round_half_up(want_amt)
+	else:
+		b.stock[want] = float(b.stock[want]) - want_amt
+		a.stock[want] = float(a.stock[want]) + want_amt
 	return true

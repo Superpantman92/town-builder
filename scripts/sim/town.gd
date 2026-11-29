@@ -34,6 +34,9 @@ var tools: Dictionary = {"axes": 0, "picks": 0, "ploughs": 0}
 var desertion_timer: float = 0.0
 ## Seconds of unpaid gold wages since the treasury last had gold.
 var gold_unpaid_timer: float = 0.0
+## Fractional silver per minute not yet credited to / charged from the
+## integer treasury (Economy.tick). Keeps tax and wage rates smooth.
+var gold_remainder: float = 0.0
 ## Lifetime counters, used by balance tests.
 var grain_desertions: int = 0
 var gold_desertions: int = 0
@@ -72,7 +75,7 @@ static func create_start(p_id: String, p_name: String, p_owner: String, p_color:
 	t.is_capital = p_capital
 	var start: Dictionary = Defs.start
 	for r: String in Defs.RESOURCE_IDS:
-		t.stock[r] = float(start["stock"].get(r, 0))
+		t.stock[r] = int(start["stock"].get(r, 0)) if r == "gold" else float(start["stock"].get(r, 0))
 	t._init_plots()
 	for b: String in ["town_hall", "wall"]:
 		t.levels[b] = int(Defs.building(b).get("start_level", 0))
@@ -215,7 +218,7 @@ static func create_fort(p_id: String, p_name: String, garrison: Dictionary, wall
 	t.is_capital = false
 	t.is_fort = true
 	for r: String in Defs.RESOURCE_IDS:
-		t.stock[r] = 0.0
+		t.stock[r] = 0 if r == "gold" else 0.0
 	t._init_plots()
 	t.levels["town_hall"] = 0
 	t.levels["wall"] = wall_level
@@ -311,6 +314,9 @@ func can_afford(cost: Dictionary) -> bool:
 func credit(resource: String, amount: float) -> void:
 	if amount <= 0.0:
 		return
+	if resource == "gold":
+		stock["gold"] = int(stock.get("gold", 0)) + int(amount)
+		return
 	var cap: float = Economy.cap(self, resource)
 	var room: float = INF if is_inf(cap) else maxf(0.0, cap - float(stock.get(resource, 0.0)))
 	var now: float = minf(amount, room)
@@ -323,7 +329,10 @@ func credit(resource: String, amount: float) -> void:
 
 func _pay(cost: Dictionary) -> void:
 	for r: String in cost:
-		stock[r] = float(stock.get(r, 0.0)) - float(cost[r])
+		if r == "gold":
+			stock[r] = int(stock.get(r, 0)) - Currency.round_half_up(float(cost[r]))
+		else:
+			stock[r] = float(stock.get(r, 0.0)) - float(cost[r])
 
 
 ## Town Hall level a building needs to reach level `lv`: the level itself
