@@ -20,7 +20,7 @@ func _init(p_action: String = "") -> void:
 	focus_mode = Control.FOCUS_NONE
 	clip_contents = true
 	_glyph = Label.new()
-	_glyph.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_glyph.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_glyph.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_glyph.offset_bottom = -12
 	_glyph.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -28,7 +28,7 @@ func _init(p_action: String = "") -> void:
 	_glyph.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_glyph)
 	_name = Label.new()
-	_name.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	_name.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	_name.offset_top = -18
 	_name.offset_bottom = -3
 	_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -37,7 +37,7 @@ func _init(p_action: String = "") -> void:
 	_name.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_name)
 	_key = Label.new()
-	_key.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_key.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	_key.offset_left = -22
 	_key.offset_top = 2
 	_key.offset_right = -2

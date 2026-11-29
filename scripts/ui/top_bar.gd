@@ -20,7 +20,7 @@ var _timer: float = 0.0
 
 func _ready() -> void:
 	name = "TopBar"
-	set_anchors_preset(Control.PRESET_TOP_WIDE)
+	set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	offset_bottom = UiTheme.TOP_BAR_H
 	custom_minimum_size.y = UiTheme.TOP_BAR_H
 	var sb := UiTheme.panel_box()
@@ -34,12 +34,13 @@ func _ready() -> void:
 	var left := HBoxContainer.new()
 	left.name = "Resources"
 	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	left.add_theme_constant_override("separation", 14)
+	left.add_theme_constant_override("separation", 10)
 	row.add_child(left)
 	for r: String in SHOWN:
 		var l := Label.new()
 		l.name = r.capitalize()
 		l.mouse_filter = Control.MOUSE_FILTER_PASS
+		l.add_theme_font_size_override("font_size", 13)
 		l.tooltip_text = "%s: stock / storage cap, net per minute" % r.capitalize()
 		left.add_child(l)
 		chips[r] = l
@@ -53,7 +54,7 @@ func _ready() -> void:
 	row.add_child(mid)
 	_clock = Label.new()
 	_clock.name = "Time"
-	_clock.custom_minimum_size.x = 110
+	_clock.custom_minimum_size.x = 100
 	_clock.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_clock.mouse_filter = Control.MOUSE_FILTER_PASS
 	_clock.tooltip_text = "Day and match time. Rates are per minute."
@@ -75,10 +76,10 @@ func _ready() -> void:
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	right.alignment = BoxContainer.ALIGNMENT_END
 	row.add_child(right)
-	_text_button(right, "ArmiesButton", "⚑ Armies", "Your armies: click one to select it").pressed.connect(func() -> void: armies_pressed.emit())
-	_text_button(right, "DiplomacyButton", "☖ Diplomacy", "Relations, gifts and alliances (D with your town selected)").pressed.connect(func() -> void: diplomacy_pressed.emit())
-	_text_button(right, "LogButton", "☰ Log", "Full event log").pressed.connect(func() -> void: log_pressed.emit())
-	_text_button(right, "MenuButton", "≡ Menu", "Pause menu (Esc with nothing selected)").pressed.connect(func() -> void: menu_pressed.emit())
+	_text_button(right, "ArmiesButton", "Armies", "Your armies: click one to select it").pressed.connect(func() -> void: armies_pressed.emit())
+	_text_button(right, "DiplomacyButton", "Diplomacy", "Relations, gifts and alliances (D with your town selected)").pressed.connect(func() -> void: diplomacy_pressed.emit())
+	_text_button(right, "LogButton", "Log", "Full event log").pressed.connect(func() -> void: log_pressed.emit())
+	_text_button(right, "MenuButton", "Menu", "Pause menu (Esc with nothing selected)").pressed.connect(func() -> void: menu_pressed.emit())
 	Game.speed_changed.connect(func(_s: float) -> void: _refresh_speed())
 	refresh()
 	_refresh_speed()
@@ -90,8 +91,7 @@ func _text_button(parent: Control, p_name: String, text: String, tip: String) ->
 	b.text = text
 	b.tooltip_text = tip
 	b.focus_mode = Control.FOCUS_NONE
-	b.custom_minimum_size.y = 34
-	b.add_theme_font_size_override("font_size", 13)
+	b.theme_type_variation = "BarButton"
 	parent.add_child(b)
 	return b
 

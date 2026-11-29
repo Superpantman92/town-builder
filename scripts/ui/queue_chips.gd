@@ -77,7 +77,7 @@ func _make_chip() -> PanelContainer:
 	bar.max_value = 1.0
 	bar.show_percentage = false
 	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	bar.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	bar.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	bar.offset_top = -3
 	l.add_child(bar)
 	var x := Button.new()

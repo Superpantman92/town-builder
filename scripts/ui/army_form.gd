@@ -13,7 +13,7 @@ var _col: VBoxContainer
 
 func _ready() -> void:
 	name = "ArmyForm"
-	set_anchors_preset(Control.PRESET_CENTER)
+	set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	offset_left = -180
 	offset_right = 180
 	offset_top = -150

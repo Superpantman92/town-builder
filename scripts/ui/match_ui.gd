@@ -47,7 +47,7 @@ var _timer: float = 0.0
 
 func _ready() -> void:
 	name = "MatchUI"
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	theme = UiTheme.get_theme()
 	top_bar = preload("res://scripts/ui/top_bar.gd").new()
@@ -58,14 +58,14 @@ func _ready() -> void:
 	top_bar.menu_pressed.connect(func() -> void: _toggle(menu_popup))
 	_build_panel()
 	queue_chips = preload("res://scripts/ui/queue_chips.gd").new()
-	queue_chips.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	queue_chips.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
 	queue_chips.offset_left = 8
 	queue_chips.offset_top = -UiTheme.PANEL_H - 40
 	queue_chips.offset_bottom = -UiTheme.PANEL_H - 6
 	queue_chips.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	add_child(queue_chips)
 	toasts = preload("res://scripts/ui/toasts.gd").new()
-	toasts.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	toasts.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	toasts.offset_left = -330
 	toasts.offset_right = -8
 	toasts.offset_top = UiTheme.TOP_BAR_H + 8
@@ -98,7 +98,7 @@ func _exit_tree() -> void:
 func _build_panel() -> void:
 	panel = PanelContainer.new()
 	panel.name = "CommandPanel"
-	panel.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	panel.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	panel.offset_top = -UiTheme.PANEL_H
 	panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	var sb := UiTheme.panel_box()
@@ -180,7 +180,7 @@ func _build_panel() -> void:
 func _build_hint() -> void:
 	hint = PanelContainer.new()
 	hint.name = "HintBar"
-	hint.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	hint.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	hint.offset_left = -220
 	hint.offset_right = 220
 	hint.offset_top = -UiTheme.PANEL_H - 44
@@ -200,7 +200,7 @@ func _build_hint() -> void:
 func _popup(p_name: String, w: float, h: float) -> PanelContainer:
 	var p := PanelContainer.new()
 	p.name = p_name
-	p.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	p.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	p.offset_left = -w - 8
 	p.offset_right = -8
 	p.offset_top = UiTheme.TOP_BAR_H + 6
@@ -336,6 +336,8 @@ func _on_army_removed(id: int) -> void:
 
 
 func _process(delta: float) -> void:
+	# Toasts share the top-right corner with the centred pop-ups: hide them meanwhile.
+	toasts.visible = not (modal.visible or picker.visible or form.visible or log_panel.visible or armies_popup.visible or menu_popup.visible)
 	_timer += delta
 	if _timer >= 0.25:
 		_timer = 0.0

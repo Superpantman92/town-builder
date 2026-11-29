@@ -21,11 +21,12 @@ var _timer: float = 0.0
 
 func _ready() -> void:
 	name = "SubModal"
-	set_anchors_preset(Control.PRESET_CENTER)
+	set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	offset_left = -360
 	offset_right = 360
-	offset_top = -260
-	offset_bottom = 220
+	# Centred in the map area between the top bar and the command panel.
+	offset_top = -308
+	offset_bottom = 132
 	grow_horizontal = Control.GROW_DIRECTION_BOTH
 	grow_vertical = Control.GROW_DIRECTION_BOTH
 	var col := VBoxContainer.new()

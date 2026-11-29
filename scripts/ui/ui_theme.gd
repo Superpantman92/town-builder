@@ -92,6 +92,16 @@ static func get_theme() -> Theme:
 	var fill := box(GOLD, Color(0, 0, 0, 0), 0, 4)
 	fill.set_content_margin_all(0)
 	t.set_stylebox("fill", "ProgressBar", fill)
+	# Compact buttons for the 40 px top bar.
+	t.set_type_variation("BarButton", "Button")
+	for st: String in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
+		var b: StyleBoxFlat = (t.get_stylebox(st, "Button") as StyleBoxFlat).duplicate()
+		b.content_margin_left = 8
+		b.content_margin_right = 8
+		b.content_margin_top = 2
+		b.content_margin_bottom = 2
+		t.set_stylebox(st, "BarButton", b)
+	t.set_font_size("font_size", "BarButton", 13)
 	_theme = t
 	return t
 

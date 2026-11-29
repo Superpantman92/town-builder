@@ -19,11 +19,11 @@ var _group := ButtonGroup.new()
 
 func _ready() -> void:
 	name = "ArmyPicker"
-	set_anchors_preset(Control.PRESET_CENTER)
+	set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	offset_left = -220
 	offset_right = 220
-	offset_top = -170
-	offset_bottom = 110
+	offset_top = -230
+	offset_bottom = -60
 	grow_horizontal = Control.GROW_DIRECTION_BOTH
 	grow_vertical = Control.GROW_DIRECTION_BOTH
 	var col := VBoxContainer.new()
