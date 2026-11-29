@@ -30,7 +30,7 @@ var picker: PanelContainer
 var form: PanelContainer
 var log_panel: PanelContainer
 var armies_popup: PanelContainer
-var menu_popup: PanelContainer
+var menu_popup: Control
 var buttons: Dictionary = {}
 var _grid_ids: Array[String] = []
 var _portrait_title: Label
@@ -130,8 +130,8 @@ func _build_panel() -> void:
 	lrow.add_child(lcol)
 	_portrait_title = Label.new()
 	_portrait_title.name = "Title"
+	_portrait_title.theme_type_variation = "Heading"
 	_portrait_title.add_theme_font_size_override("font_size", 18)
-	_portrait_title.add_theme_color_override("font_color", UiTheme.GOLD)
 	_portrait_title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	lcol.add_child(_portrait_title)
 	_portrait_sub = Label.new()
@@ -230,34 +230,14 @@ func _build_armies_popup() -> void:
 
 
 func _build_menu() -> void:
-	menu_popup = _popup("MenuPopup", 220, 150)
-	var col := VBoxContainer.new()
-	menu_popup.add_child(col)
-	var resume := Button.new()
-	resume.name = "Resume"
-	resume.text = "Resume"
-	resume.tooltip_text = "Close the menu (Esc)"
-	resume.focus_mode = Control.FOCUS_NONE
-	resume.pressed.connect(menu_popup.hide)
-	col.add_child(resume)
-	var pause := Button.new()
-	pause.name = "Pause"
-	pause.text = "Pause / unpause"
-	pause.tooltip_text = "Pause the game (P)"
-	pause.focus_mode = Control.FOCUS_NONE
-	pause.pressed.connect(func() -> void:
-		Game.paused = not Game.paused
-		Game.speed_changed.emit(Game.speed))
-	col.add_child(pause)
-	var quit := Button.new()
-	quit.name = "QuitToMenu"
-	quit.text = "Quit to Menu"
-	quit.tooltip_text = "Leave the match"
-	quit.focus_mode = Control.FOCUS_NONE
-	quit.pressed.connect(func() -> void:
-		Game.paused = false
-		get_tree().change_scene_to_file("res://scenes/menu.tscn"))
-	col.add_child(quit)
+	# Own layer so the pause menu sits above the banner, offers and tutorial.
+	var layer := CanvasLayer.new()
+	layer.name = "PauseLayer"
+	layer.layer = 5
+	add_child(layer)
+	menu_popup = preload("res://scripts/ui/pause_menu.gd").new()
+	menu_popup.theme = UiTheme.get_theme()
+	layer.add_child(menu_popup)
 
 
 func _toggle(p: Control) -> void:
@@ -402,6 +382,9 @@ func open_modal(tab: String) -> void:
 func handle_key(keycode: int) -> bool:
 	if keycode == KEY_ESCAPE:
 		return back_out()
+	if menu_popup.visible:
+		# The pause menu swallows game keys.
+		return true
 	var id: String = ActionCatalog.action_for_key(selection, keycode)
 	if id == "":
 		return false
@@ -412,7 +395,10 @@ func handle_key(keycode: int) -> bool:
 ## Esc: close a pop-up, else cancel target mode, else deselect. False when
 ## there was nothing to back out of (main then opens the menu).
 func back_out() -> bool:
-	for p: Control in [picker, form, modal, log_panel, armies_popup, menu_popup]:
+	if menu_popup.visible:
+		menu_popup.call("back")
+		return true
+	for p: Control in [picker, form, modal, log_panel, armies_popup]:
 		if p.visible:
 			p.hide()
 			return true

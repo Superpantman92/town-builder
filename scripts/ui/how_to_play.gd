@@ -1,47 +1,34 @@
-extends PanelContainer
-## Short illustrated "How to play" panel (coloured icon chips + text).
-
-signal closed
+extends ScreenPanel
+## How to Play cheat sheet (C3): the rules in a few lines, then every key.
 
 const TOPICS: Array = [
-	[Color(0.55, 0.38, 0.2), "Economy", "Wood, Stone, Iron, Grain + Gold. 50/50 rule: half comes from the 8 outer fields (raidable, burnable), half from inner workshops (safe). Keep grain positive or units desert."],
-	[Color(0.7, 0.7, 0.72), "Building", "Open your Town (T). One build queue; Town Hall caps other buildings at 2x its level. Houses raise the pop cap."],
-	[Color(0.2, 0.4, 0.85), "Training", "Barracks, Archery Range and Siege Workshop train units in batches (Military tab). Blacksmith adds damage, armour and tools."],
-	[Color(0.85, 0.6, 0.2), "Raids vs captures", "Send army: RAID loots stock and can burn fields; CAPTURE breaches the wall and takes the town (needs 10+ survivors). Recall before 75% of the road."],
-	[Color(0.85, 0.15, 0.1), "Warnings and intel", "A red banner warns you of attacks. Watchtower levels reveal ETA, attacker, size, composition and exact counts."],
-	[Color(0.3, 0.65, 0.3), "Meet on road vs hold", "Meet on road: fight without walls at a node on their path; win = outskirts safe. Hold at town: wall bonus, but raiders plunder fields."],
-	[Color(0.88, 0.66, 0.16), "Trade and alliances", "Market: swap 3:1 (2:1 at L5) or post offers to rivals. Exchange: buy/sell for gold. Embassy: allies share intel and can't attack each other."],
-	[Color(0.55, 0.25, 0.7), "Win", "Hold 3 of the 4 towns to win. Lose when your last town falls. No AI attacks you in the first 5 minutes."],
+	[Color(0.55, 0.38, 0.2), "Economy", "Wood, Stone, Iron, Grain + Gold. Half comes from the 8 outer fields (raidable, burnable), half from inner workshops (safe). Keep grain positive or units desert."],
+	[Color(0.7, 0.7, 0.72), "Select, then act", "Left-click anything: the bottom panel shows its portrait and its buttons. Click a building, then Upgrade (U). Click an empty plot, then Build. Every action is a button; right-click only repeats one."],
+	[Color(0.2, 0.4, 0.85), "Training", "Select your town and press Train (E), or select a Barracks / Archery Range / Siege Workshop. Click a unit card for 1, Shift for 5, Ctrl for as many as you can afford."],
+	[Color(0.85, 0.6, 0.2), "Armies and orders", "New Army (N) forms one from the garrison. Select it: Attack (A) or Raid (R), then click a town. Defend Walls (W), Defend Outskirts (O), Halt (H), Return (B), Retreat (X)."],
+	[Color(0.85, 0.15, 0.1), "Enemy towns", "Click a rival: Raid, Capture (pick an army, then Send), Offer Alliance, Trade, Send Gift, View Intel. A red banner warns you of incoming attacks."],
+	[Color(0.88, 0.66, 0.16), "Trade and alliances", "Market: swap 3:1 (2:1 at L5) or post offers. Exchange: buy/sell for gold. Embassy: allies share intel and can't attack each other."],
+	[Color(0.55, 0.25, 0.7), "Win", "Hold 3 of the 4 towns to win. You lose when your last town falls. No AI attacks you in the first 5 minutes."],
 ]
 
 
-func _ready() -> void:
+func _init() -> void:
+	super("How to Play", Vector2(720, 520))
 	name = "HowToPlay"
-	custom_minimum_size = Vector2(620, 0)
-	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 8)
-	add_child(col)
-	var title := Label.new()
-	title.text = "How to play"
-	title.add_theme_font_size_override("font_size", 24)
-	col.add_child(title)
 	for t: Array in TOPICS:
 		var row := HBoxContainer.new()
 		var chip := ColorRect.new()
 		chip.color = t[0]
-		chip.custom_minimum_size = Vector2(22, 22)
+		chip.custom_minimum_size = Vector2(16, 16)
 		chip.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 		row.add_child(chip)
-		var l := Label.new()
-		l.text = "%s: %s" % [t[1], t[2]]
-		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		l.custom_minimum_size = Vector2(570, 0)
-		l.add_theme_font_size_override("font_size", 13)
+		var l := RichTextLabel.new()
+		l.bbcode_enabled = true
+		l.fit_content = true
+		l.scroll_active = false
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		l.text = "[b][color=#E2B54A]%s[/color][/b]  %s" % [t[1], t[2]]
 		row.add_child(l)
-		col.add_child(row)
-	var close := Button.new()
-	close.text = "Close"
-	close.pressed.connect(func() -> void:
-		hide()
-		closed.emit())
-	col.add_child(close)
+		content.add_child(row)
+	add_heading("Keys")
+	content.add_child(Keybinds.build_grid())

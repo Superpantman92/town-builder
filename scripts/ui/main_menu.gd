@@ -1,15 +1,22 @@
 extends Node3D
-## Main menu: title over the map with a slowly orbiting camera; New game
-## (Easy / Normal / Hard), How to play, Stress test (FPS debug), Quit (hidden on web).
+## Main menu (docs/PHASE_C_ADDENDUM.md C3): full-screen title over the map
+## with a slowly orbiting camera, large stacked 280x56 buttons: New Game,
+## How to Play, Settings, Credits, Quit (hidden on web). Continue is left
+## out until match saves exist. `?stress=1` (web) or `-- --stress` starts
+## the stress test straight away; a small debug button starts it too.
 
 const MAIN_SCENE := "res://scenes/main.tscn"
 const MapBuilder := preload("res://scripts/world/map_builder.gd")
-const HowToPlay := preload("res://scripts/ui/how_to_play.gd")
+const StressTest := preload("res://scripts/world/stress_test.gd")
 
+var ui: Control
+var menu: VBoxContainer
+var new_game: ScreenPanel
+var how_to_play: ScreenPanel
+var settings: ScreenPanel
+var credits: ScreenPanel
 var _camera: Camera3D
 var _angle: float = 0.0
-var _how: PanelContainer
-var _difficulty: OptionButton
 
 
 func _ready() -> void:
@@ -35,66 +42,125 @@ func _ready() -> void:
 	_camera.current = true
 	_place_camera()
 	_build_ui()
+	if StressTest.should_auto_start():
+		start_stress_test.call_deferred()
 
 
 func _build_ui() -> void:
-	var ui := CanvasLayer.new()
-	add_child(ui)
-	var box := VBoxContainer.new()
-	box.name = "Menu"
-	box.anchor_left = 0.5
-	box.anchor_right = 0.5
-	box.anchor_top = 0.2
-	box.offset_left = -220
-	box.offset_right = 220
-	box.add_theme_constant_override("separation", 10)
-	ui.add_child(box)
+	var layer := CanvasLayer.new()
+	add_child(layer)
+	ui = Control.new()
+	ui.name = "MenuUI"
+	ui.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	ui.theme = UiTheme.get_theme()
+	ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(ui)
+	# Soft vignette so the title and buttons read over the map.
+	var shade := ColorRect.new()
+	shade.name = "Shade"
+	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	shade.color = Color(0.03, 0.04, 0.06, 0.35)
+	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ui.add_child(shade)
+	var col := VBoxContainer.new()
+	col.name = "Front"
+	col.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	col.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	col.grow_vertical = Control.GROW_DIRECTION_BOTH
+	col.alignment = BoxContainer.ALIGNMENT_CENTER
+	col.add_theme_constant_override("separation", 6)
+	ui.add_child(col)
 	var title := Label.new()
-	title.text = "Lumbria: Crowns & Roads"
+	title.name = "Title"
+	title.text = "Lumbria"
+	title.theme_type_variation = "Title"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 40)
-	title.add_theme_constant_override("outline_size", 8)
-	title.add_theme_color_override("font_outline_color", Color(0.1, 0.08, 0.05))
-	box.add_child(title)
-	_difficulty = OptionButton.new()
-	_difficulty.name = "Difficulty"
-	for d: String in ["Easy", "Normal", "Hard"]:
-		_difficulty.add_item(d)
-	_difficulty.select(1)
-	_difficulty.tooltip_text = "AI production x0.8 / x1.0 / x1.25"
-	box.add_child(_difficulty)
-	_button(box, "NewGame", "New game", "Start a match against the Baron, the Warlord and the Merchant", start_game)
-	_button(box, "HowToPlayButton", "How to play", "The rules in one page", func() -> void: _how.show())
-	_button(box, "StressTest", "Stress test", "Debug: 300 soldiers fight a wall assault on the map, FPS logged to the console (also ?stress=1)", start_stress_test)
-	var quit := _button(box, "Quit", "Quit", "Close the game", func() -> void: get_tree().quit())
+	col.add_child(title)
+	var sub := Label.new()
+	sub.name = "Subtitle"
+	sub.text = "Crowns & Roads"
+	sub.theme_type_variation = "Heading"
+	sub.add_theme_font_size_override("font_size", 22)
+	sub.add_theme_color_override("font_color", UiTheme.TEXT)
+	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	col.add_child(sub)
+	var gap := Control.new()
+	gap.custom_minimum_size.y = 12
+	col.add_child(gap)
+	menu = VBoxContainer.new()
+	menu.name = "Menu"
+	menu.add_theme_constant_override("separation", UiTheme.GAP)
+	menu.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	col.add_child(menu)
+	new_game = preload("res://scripts/ui/new_game_panel.gd").new()
+	how_to_play = preload("res://scripts/ui/how_to_play.gd").new()
+	settings = preload("res://scripts/ui/settings_panel.gd").new()
+	credits = preload("res://scripts/ui/credits_panel.gd").new()
+	_button("NewGame", "New Game", "Pick difficulty, rivals and seed, then start", func() -> void: _open(new_game))
+	_button("HowToPlayButton", "How to Play", "The rules and every key on one page", func() -> void: _open(how_to_play))
+	_button("SettingsButton", "Settings", "Volume, UI scale, edge scroll, hotkeys", func() -> void: _open(settings))
+	_button("CreditsButton", "Credits", "Who made this, fonts and licences", func() -> void: _open(credits))
+	var quit := _button("Quit", "Quit", "Close the game", func() -> void: get_tree().quit())
 	quit.visible = not OS.has_feature("web")
-	_how = HowToPlay.new()
-	_how.anchor_left = 0.5
-	_how.anchor_right = 0.5
-	_how.anchor_top = 0.08
-	_how.offset_left = -320
-	_how.offset_right = 320
-	_how.hide()
-	ui.add_child(_how)
+	for p: ScreenPanel in [new_game, how_to_play, settings, credits]:
+		p.hide()
+		ui.add_child(p)
+		p.closed.connect(_show_menu)
+	new_game.start_requested.connect(start_game)
+	var stress := Button.new()
+	stress.name = "StressTest"
+	stress.text = "Stress test"
+	stress.tooltip_text = "Debug: 300 soldiers fight a wall assault, FPS logged to the console (also ?stress=1)"
+	stress.focus_mode = Control.FOCUS_NONE
+	stress.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	stress.offset_left = -130
+	stress.offset_top = -48
+	stress.offset_right = -12
+	stress.offset_bottom = -12
+	stress.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	stress.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	stress.pressed.connect(start_stress_test)
+	ui.add_child(stress)
 
 
-func _button(parent: Control, n: String, text: String, tip: String, cb: Callable) -> Button:
+func _button(n: String, text: String, tip: String, cb: Callable) -> Button:
 	var b := Button.new()
 	b.name = n
 	b.text = text
 	b.tooltip_text = tip
-	b.custom_minimum_size = Vector2(0, 40)
+	b.theme_type_variation = "BigButton"
+	b.custom_minimum_size = UiTheme.MENU_BUTTON
+	b.focus_mode = Control.FOCUS_NONE
 	b.pressed.connect(cb)
-	parent.add_child(b)
+	menu.add_child(b)
 	return b
 
 
+func _open(p: ScreenPanel) -> void:
+	ui.get_node("Front").hide()
+	p.open()
+
+
+func _show_menu() -> void:
+	ui.get_node("Front").show()
+
+
+## Esc closes the open screen.
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and (event as InputEventKey).keycode == KEY_ESCAPE:
+		for p: ScreenPanel in [new_game, how_to_play, settings, credits]:
+			if p.visible:
+				p.close()
+				get_viewport().set_input_as_handled()
+				return
+
+
 func difficulty() -> String:
-	return ["easy", "normal", "hard"][maxi(_difficulty.selected, 0)]
+	return new_game.call("chosen_difficulty")
 
 
-func start_game() -> void:
-	Game.new_game(-1, difficulty())
+func start_game(seed_value: int = -1, p_difficulty: String = "", ai_count: int = 3) -> void:
+	Game.new_game(seed_value, p_difficulty if p_difficulty != "" else difficulty(), ai_count)
 	Game.stress_test = false
 	Game.paused = false
 	get_tree().change_scene_to_file(MAIN_SCENE)
@@ -102,7 +168,8 @@ func start_game() -> void:
 
 ## Debug: a match that opens with a 300-unit battle and logs FPS (docs 1.7).
 func start_stress_test() -> void:
-	Game.new_game(-1, difficulty())
+	StressTest.consumed = true
+	Game.new_game(-1, difficulty(), 3)
 	Game.stress_test = true
 	Game.paused = false
 	get_tree().change_scene_to_file(MAIN_SCENE)

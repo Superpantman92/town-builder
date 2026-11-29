@@ -58,6 +58,10 @@ var _met: Dictionary = {}
 var warnings: Dictionary = {}
 var diplomacy := Diplomacy.new()
 var difficulty: String = "normal"
+## Active AI rivals (New Game option, 1-3). The rest stay dormant.
+var ai_count: int = 3
+## Seed the current match was started with (Restart replays it).
+var match_seed: int = 0
 ## One AiController per AI town id (phase 4). Off in tests unless enabled.
 var ai: Dictionary = {}
 var ai_enabled: bool = false
@@ -85,13 +89,16 @@ func _ready() -> void:
 	new_game()
 
 
-func new_game(seed_value: int = -1, p_difficulty: String = "") -> void:
+func new_game(seed_value: int = -1, p_difficulty: String = "", p_ai_count: int = -1) -> void:
 	if p_difficulty != "":
 		difficulty = p_difficulty
-	if seed_value >= 0:
-		rng.seed = seed_value
-	else:
+	if p_ai_count >= 0:
+		ai_count = clampi(p_ai_count, 1, 3)
+	if seed_value < 0:
 		rng.randomize()
+		seed_value = rng.randi() % 1000000
+	match_seed = seed_value
+	rng.seed = seed_value
 	clock = 0.0
 	events.clear()
 	_met.clear()
@@ -119,11 +126,16 @@ func new_game(seed_value: int = -1, p_difficulty: String = "") -> void:
 	update_production_bonuses()
 	ai.clear()
 	var mult: float = float(Defs.ai["difficulty"].get(difficulty, 1.0))
+	var active: int = 0
 	for id: String in town_order:
 		var t: Town = towns[id]
 		if t.owner != PLAYER_TOWN:
 			t.production_mult = mult
-			ai[id] = AiController.new(id, t.owner)
+			# New Game "AI count": rivals past the count stay dormant (they
+			# grow and hold their walls but never form armies or march).
+			if active < ai_count:
+				ai[id] = AiController.new(id, t.owner)
+				active += 1
 
 
 func town(id: String) -> Town:

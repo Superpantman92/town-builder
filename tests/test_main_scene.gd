@@ -106,11 +106,14 @@ func test_train_modal_trains_and_cancels() -> void:
 	assert_eq(ui.modal.current(), "train")
 	var tab: MilitaryTab = ui.modal.train_tab
 	var row: Dictionary = tab._unit_rows["footman"]
-	(row["count"] as SpinBox).value = 2
 	tab.refresh()
-	assert_eq((row["button"] as Button).text, "Train 2")
+	assert_eq((row["button"] as Button).text, "Train")
 	(row["button"] as Button).pressed.emit()
 	assert_eq(Military.queue_of(Game.player_town(), "barracks").size(), 1)
+	assert_eq(int(Military.queue_of(Game.player_town(), "barracks")[0]["total"]), 1, "click trains 1")
+	assert_eq(MilitaryTab.batch_size(true, false, 9), 5, "Shift = 5")
+	assert_eq(MilitaryTab.batch_size(false, true, 9), 9, "Ctrl = max")
+	assert_gt(tab.max_affordable("footman"), 0)
 	assert_eq((tab._unit_rows["bowman"]["button"] as Button).text, "Needs Archery Range 1")
 	(tab._queue_rows["barracks"][0]["cancel"] as Button).pressed.emit()
 	assert_eq(Military.queue_of(Game.player_town(), "barracks").size(), 0)

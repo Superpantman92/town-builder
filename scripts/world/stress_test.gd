@@ -23,6 +23,16 @@ var _shots: Dictionary = {}
 var _breach_t: float = -1.0
 
 
+## Set once the requested stress test has started, so Quit to Menu doesn't
+## loop straight back into it.
+static var consumed: bool = false
+
+
+## The URL or command line asks for it and it hasn't run yet this session.
+static func should_auto_start() -> bool:
+	return not consumed and requested()
+
+
 ## True when the URL (?stress=1) or the command line (--stress) asks for it.
 static func requested() -> bool:
 	for arg: String in OS.get_cmdline_user_args():

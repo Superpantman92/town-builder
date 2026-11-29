@@ -37,6 +37,7 @@ func _ready() -> void:
 	left.add_theme_constant_override("separation", 10)
 	row.add_child(left)
 	for r: String in SHOWN:
+		_chip_icon(left, r)
 		var l := Label.new()
 		l.name = r.capitalize()
 		l.mouse_filter = Control.MOUSE_FILTER_PASS
@@ -44,6 +45,7 @@ func _ready() -> void:
 		l.tooltip_text = "%s: stock / storage cap, net per minute" % r.capitalize()
 		left.add_child(l)
 		chips[r] = l
+	_chip_icon(left, "pop")
 	_pop = Label.new()
 	_pop.name = "Population"
 	_pop.mouse_filter = Control.MOUSE_FILTER_PASS
@@ -79,10 +81,22 @@ func _ready() -> void:
 	_text_button(right, "ArmiesButton", "Armies", "Your armies: click one to select it").pressed.connect(func() -> void: armies_pressed.emit())
 	_text_button(right, "DiplomacyButton", "Diplomacy", "Relations, gifts and alliances (D with your town selected)").pressed.connect(func() -> void: diplomacy_pressed.emit())
 	_text_button(right, "LogButton", "Log", "Full event log").pressed.connect(func() -> void: log_pressed.emit())
-	_text_button(right, "MenuButton", "Menu", "Pause menu (Esc with nothing selected)").pressed.connect(func() -> void: menu_pressed.emit())
+	_text_button(right, "BigButton", "Menu", "Pause menu (Esc with nothing selected)").pressed.connect(func() -> void: menu_pressed.emit())
 	Game.speed_changed.connect(func(_s: float) -> void: _refresh_speed())
 	refresh()
 	_refresh_speed()
+
+
+func _chip_icon(parent: Control, r: String) -> void:
+	var ic := TextureRect.new()
+	ic.name = "Icon_" + r
+	ic.texture = UiTheme.icon(r)
+	ic.custom_minimum_size = Vector2(20, 20)
+	ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(ic)
 
 
 func _text_button(parent: Control, p_name: String, text: String, tip: String) -> Button:
@@ -113,10 +127,10 @@ func refresh() -> void:
 		var amount: float = float(t.stock[r])
 		var rate: float = float(net.get(r, 0.0))
 		if r == "gold":
-			l.text = "%s %d %s" % [UiTheme.resource_glyph(r), int(amount), _signed(rate)]
+			l.text = "%d %s" % [int(amount), _signed(rate)]
 		else:
 			var cap: float = Economy.cap(t, r)
-			l.text = "%s %d/%d %s" % [UiTheme.resource_glyph(r), int(amount), int(cap), _signed(rate)]
+			l.text = "%d/%d %s" % [int(amount), int(cap), _signed(rate)]
 			if amount >= cap * 0.9:
 				l.add_theme_color_override("font_color", UiTheme.AMBER)
 				continue
@@ -124,7 +138,7 @@ func refresh() -> void:
 			l.add_theme_color_override("font_color", UiTheme.RED)
 		else:
 			l.remove_theme_color_override("font_color")
-	_pop.text = "%s %d/%d" % [UiTheme.resource_glyph("pop"), Economy.population(t), Economy.pop_cap(t)]
+	_pop.text = "%d/%d" % [Economy.population(t), Economy.pop_cap(t)]
 	_clock.text = "Day %d  %s" % [int(Game.clock / 600.0) + 1, Game.format_clock(Game.clock)]
 
 

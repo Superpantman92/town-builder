@@ -1,0 +1,89 @@
+extends ScreenPanel
+## Settings (C3): volume, UI scale 80-150% (scales the whole UI through the
+## root window's content scale), edge scroll, show hotkeys on buttons, and
+## the keybind list. Changes apply at once and persist (Settings autoload).
+
+var volume_slider: HSlider
+var scale_slider: HSlider
+var edge_check: CheckButton
+var hotkeys_check: CheckButton
+var _scale_label: Label
+var _volume_label: Label
+var _dragging: bool = false
+
+
+func _init() -> void:
+	super("Settings", Vector2(640, 520))
+	name = "SettingsPanel"
+	var grid := GridContainer.new()
+	grid.columns = 3
+	grid.add_theme_constant_override("h_separation", 12)
+	content.add_child(grid)
+	_volume_label = Label.new()
+	volume_slider = _slider(grid, "Volume", 0.0, 1.0, 0.05, Settings.volume, _volume_label)
+	volume_slider.name = "Volume"
+	volume_slider.tooltip_text = "Master volume (UI clicks and the game)"
+	volume_slider.value_changed.connect(func(v: float) -> void:
+		Settings.set_option("volume", v)
+		_refresh_labels())
+	_scale_label = Label.new()
+	scale_slider = _slider(grid, "UI scale", Settings.UI_SCALE_MIN, Settings.UI_SCALE_MAX, 0.05, Settings.ui_scale, _scale_label)
+	scale_slider.name = "UiScale"
+	scale_slider.tooltip_text = "Size of every panel, button and text (80% to 150%)"
+	# Apply on release so the slider doesn't jump under the cursor while dragging.
+	scale_slider.drag_started.connect(func() -> void: _dragging = true)
+	scale_slider.drag_ended.connect(func(_changed: bool) -> void:
+		_dragging = false
+		Settings.set_option("ui_scale", scale_slider.value))
+	scale_slider.value_changed.connect(func(v: float) -> void:
+		_refresh_labels()
+		if not _dragging:
+			Settings.set_option("ui_scale", v))
+	edge_check = CheckButton.new()
+	edge_check.name = "EdgeScroll"
+	edge_check.text = "Edge scroll (pan when the mouse touches the screen edge)"
+	edge_check.button_pressed = Settings.edge_scroll
+	edge_check.focus_mode = Control.FOCUS_NONE
+	edge_check.toggled.connect(func(on: bool) -> void: Settings.set_option("edge_scroll", on))
+	content.add_child(edge_check)
+	hotkeys_check = CheckButton.new()
+	hotkeys_check.name = "ShowHotkeys"
+	hotkeys_check.text = "Show hotkey letters on buttons (tooltips always show them)"
+	hotkeys_check.button_pressed = Settings.show_hotkeys
+	hotkeys_check.focus_mode = Control.FOCUS_NONE
+	hotkeys_check.toggled.connect(func(on: bool) -> void: Settings.set_option("show_hotkeys", on))
+	content.add_child(hotkeys_check)
+	add_heading("Keybinds")
+	content.add_child(Keybinds.build_grid())
+	_refresh_labels()
+
+
+func _slider(grid: GridContainer, text: String, lo: float, hi: float, step: float, value: float, value_label: Label) -> HSlider:
+	var l := Label.new()
+	l.text = text
+	grid.add_child(l)
+	var s := HSlider.new()
+	s.min_value = lo
+	s.max_value = hi
+	s.step = step
+	s.value = value
+	s.custom_minimum_size = Vector2(300, 24)
+	s.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	grid.add_child(s)
+	value_label.custom_minimum_size = Vector2(56, 0)
+	grid.add_child(value_label)
+	return s
+
+
+func _refresh_labels() -> void:
+	_volume_label.text = "%d%%" % roundi(volume_slider.value * 100.0)
+	_scale_label.text = "%d%%" % roundi(scale_slider.value * 100.0)
+
+
+func open() -> void:
+	volume_slider.set_value_no_signal(Settings.volume)
+	scale_slider.set_value_no_signal(Settings.ui_scale)
+	edge_check.set_pressed_no_signal(Settings.edge_scroll)
+	hotkeys_check.set_pressed_no_signal(Settings.show_hotkeys)
+	_refresh_labels()
+	super()

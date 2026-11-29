@@ -1,0 +1,84 @@
+extends ScreenPanel
+## New Game (C3): difficulty Easy / Normal / Hard, AI count 1-3, seed
+## (blank = random), Start.
+
+signal start_requested(seed_value: int, difficulty: String, ai_count: int)
+
+const DIFFICULTIES: Array[String] = ["easy", "normal", "hard"]
+
+var difficulty: OptionButton
+var ai_count: OptionButton
+var seed_edit: LineEdit
+var start_button: Button
+
+
+func _init() -> void:
+	super("New Game", Vector2(520, 380))
+	name = "NewGamePanel"
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 16)
+	grid.add_theme_constant_override("v_separation", 12)
+	content.add_child(grid)
+	difficulty = OptionButton.new()
+	difficulty.name = "Difficulty"
+	for d: String in ["Easy", "Normal", "Hard"]:
+		difficulty.add_item(d)
+	difficulty.select(1)
+	difficulty.tooltip_text = "AI production x0.8 / x1.0 / x1.25"
+	_row(grid, "Difficulty", difficulty)
+	ai_count = OptionButton.new()
+	ai_count.name = "AiCount"
+	for n: int in [1, 2, 3]:
+		ai_count.add_item("%d rival%s" % [n, "" if n == 1 else "s"])
+	ai_count.select(2)
+	ai_count.tooltip_text = "Active AI rivals (Baron, then Warlord, then Merchant). The others stay dormant: they grow and hold their walls but never march."
+	_row(grid, "AI rivals", ai_count)
+	seed_edit = LineEdit.new()
+	seed_edit.name = "Seed"
+	seed_edit.placeholder_text = "Random"
+	seed_edit.tooltip_text = "Same seed = same match (blank for a random one)"
+	seed_edit.custom_minimum_size = Vector2(220, 36)
+	_row(grid, "Seed", seed_edit)
+	start_button = Button.new()
+	start_button.name = "Start"
+	start_button.text = "Start"
+	start_button.theme_type_variation = "BigButton"
+	start_button.custom_minimum_size = UiTheme.MENU_BUTTON
+	start_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	start_button.tooltip_text = "Start the match (Enter)"
+	start_button.focus_mode = Control.FOCUS_NONE
+	start_button.pressed.connect(start)
+	seed_edit.text_submitted.connect(func(_t: String) -> void: start())
+	content.add_child(start_button)
+
+
+func _row(grid: GridContainer, text: String, field: Control) -> void:
+	var l := Label.new()
+	l.text = text
+	grid.add_child(l)
+	field.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	field.focus_mode = Control.FOCUS_CLICK
+	grid.add_child(field)
+
+
+func chosen_difficulty() -> String:
+	return DIFFICULTIES[maxi(difficulty.selected, 0)]
+
+
+func chosen_ai_count() -> int:
+	return maxi(ai_count.selected, 0) + 1
+
+
+## Seed from the field: digits as a number, other text hashed, blank = -1 (random).
+func chosen_seed() -> int:
+	var t: String = seed_edit.text.strip_edges()
+	if t == "":
+		return -1
+	if t.is_valid_int():
+		return absi(t.to_int()) % 1000000000
+	return absi(t.hash()) % 1000000000
+
+
+func start() -> void:
+	start_requested.emit(chosen_seed(), chosen_difficulty(), chosen_ai_count())

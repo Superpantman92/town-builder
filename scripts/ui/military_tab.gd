@@ -98,29 +98,68 @@ func _ready() -> void:
 
 func _make_unit_row(u: String) -> Control:
 	var row := HBoxContainer.new()
+	row.name = "Unit_" + u
 	var l := Label.new()
 	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	l.add_theme_font_size_override("font_size", 12)
 	l.mouse_filter = Control.MOUSE_FILTER_STOP
 	row.add_child(l)
-	var count := SpinBox.new()
-	count.min_value = 1
-	count.max_value = float(Defs.mil("max_batch_size"))
-	count.value = 5
-	count.custom_minimum_size = Vector2(80, 0)
-	row.add_child(count)
 	var button := Button.new()
-	button.custom_minimum_size = Vector2(130, 0)
+	button.name = "Train"
+	button.custom_minimum_size = Vector2(150, 32)
 	button.focus_mode = Control.FOCUS_NONE
-	button.pressed.connect(_on_train.bind(u))
+	button.pressed.connect(func() -> void:
+		var n: int = batch_size(Input.is_key_pressed(KEY_SHIFT), Input.is_key_pressed(KEY_CTRL), max_affordable(u))
+		train(u, n))
 	row.add_child(button)
-	_unit_rows[u] = {"label": l, "count": count, "button": button}
+	var five := Button.new()
+	five.name = "Train5"
+	five.text = "+5"
+	five.tooltip_text = "Train 5 (Shift-click Train)"
+	five.custom_minimum_size = Vector2(44, 32)
+	five.focus_mode = Control.FOCUS_NONE
+	five.pressed.connect(func() -> void: train(u, 5))
+	row.add_child(five)
+	var most := Button.new()
+	most.name = "TrainMax"
+	most.text = "Max"
+	most.custom_minimum_size = Vector2(56, 32)
+	most.focus_mode = Control.FOCUS_NONE
+	most.pressed.connect(func() -> void: train(u, max_affordable(u)))
+	row.add_child(most)
+	_unit_rows[u] = {"label": l, "button": button, "five": five, "max": most}
 	return row
 
 
-func _on_train(u: String) -> void:
-	Game.request_training(town_id, u, int((_unit_rows[u]["count"] as SpinBox).value))
+## Train card batch: click = 1, Shift = 5, Ctrl = as many as you can afford.
+static func batch_size(shift: bool, ctrl: bool, max_n: int) -> int:
+	if ctrl:
+		return maxi(max_n, 1)
+	return 5 if shift else 1
+
+
+## Largest batch the town can queue right now (0 when even 1 is blocked).
+func max_affordable(u: String) -> int:
+	var t: Town = Game.town(town_id)
+	if t == null:
+		return 0
+	var lo: int = 0
+	var hi: int = int(Defs.mil("max_batch_size"))
+	while lo < hi:
+		var mid: int = (lo + hi + 1) / 2
+		if Military.train_block_reason(t, u, mid) == "":
+			lo = mid
+		else:
+			hi = mid - 1
+	return lo
+
+
+func train(u: String, n: int) -> bool:
+	if n <= 0:
+		return false
+	var ok: bool = Game.request_training(town_id, u, n)
 	refresh()
+	return ok
 
 
 func _on_cancel(b: String, index: int) -> void:
@@ -143,15 +182,18 @@ func refresh() -> void:
 		var row: Dictionary = _unit_rows[u]
 		var d: Dictionary = Defs.unit(u)
 		var req: String = Military.requirement_reason(t, u)
-		var n: int = int((row["count"] as SpinBox).value)
+		var most: int = max_affordable(u)
 		(row["label"] as Label).text = "%s  (%d)  %s each" % [d["name"], int(t.units.get(u, 0)), cost_short(Military.batch_cost(u, 1))]
 		(row["label"] as Label).tooltip_text = unit_tooltip(t, u)
 		(row["label"] as Label).modulate = Color(1, 1, 1, 0.5) if req != "" else Color.WHITE
-		var reason: String = Military.train_block_reason(t, u, n)
+		var reason: String = Military.train_block_reason(t, u, 1)
 		var b: Button = row["button"]
 		b.disabled = reason != ""
-		b.text = "Train %d" % n if reason == "" else reason
-		b.tooltip_text = unit_tooltip(t, u)
+		b.text = "Train" if reason == "" else reason
+		b.tooltip_text = "Click: train 1 · Shift: 5 · Ctrl: max (%d)\n%s" % [most, unit_tooltip(t, u)]
+		(row["five"] as Button).disabled = Military.train_block_reason(t, u, 5) != ""
+		(row["max"] as Button).disabled = most <= 0
+		(row["max"] as Button).tooltip_text = "Train as many as you can afford: %d (Ctrl-click Train)" % most
 	for b: String in _queue_rows:
 		var q: Array = Military.queue_of(t, b)
 		var rows: Array = _queue_rows[b]

@@ -25,7 +25,45 @@ const RESOURCE_GLYPHS := {"wood": "♣", "stone": "◆", "iron": "⚒", "grain":
 ## Owner banner shapes, distinct per team (colourblind-friendly).
 const BANNER_SHAPES := {"player": "▲", "baron": "■", "warlord": "◆", "merchant": "●", "neutral": "✚"}
 
+const BODY_FONT := "res://assets/fonts/Inter.ttf"
+const HEADING_FONT := "res://assets/fonts/Cinzel.ttf"
+const ICON_DIR := "res://assets/icons/"
+## Main menu / pause menu buttons (C4).
+const MENU_BUTTON := Vector2(280, 56)
+
 static var _theme: Theme
+static var _fonts: Dictionary = {}
+
+
+## Inter (body) or Cinzel (headings), OFL, bundled in assets/fonts/. Falls
+## back to Godot's default font for glyphs they lack (arrows, symbols).
+static func font(heading: bool = false) -> Font:
+	var key: String = "h" if heading else "b"
+	if _fonts.has(key):
+		return _fonts[key]
+	var f: Font = load(HEADING_FONT if heading else BODY_FONT) as Font
+	var out: Font = ThemeDB.fallback_font
+	if f != null:
+		var v := FontVariation.new()
+		v.base_font = f
+		if heading:
+			v.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): 700}
+		v.fallbacks = [ThemeDB.fallback_font]
+		out = v
+	_fonts[key] = out
+	return out
+
+
+## Flat SVG icon for an action or resource id (assets/icons/<id>.svg), or null.
+static func icon(id: String) -> Texture2D:
+	var p: String = ICON_DIR + id + ".svg"
+	return load(p) as Texture2D if ResourceLoader.exists(p) else null
+
+
+## BBCode inline icon for tooltips and labels.
+static func icon_bb(id: String, size: int = 14) -> String:
+	var p: String = ICON_DIR + id + ".svg"
+	return "[img=%d]%s[/img]" % [size, p] if ResourceLoader.exists(p) else resource_glyph(id)
 
 
 static func resource_glyph(r: String) -> String:
@@ -60,7 +98,44 @@ static func get_theme() -> Theme:
 	if _theme != null:
 		return _theme
 	var t := Theme.new()
+	t.default_font = font(false)
 	t.default_font_size = 14
+	# Cinzel headings: Label.theme_type_variation = "Heading".
+	t.set_type_variation("Heading", "Label")
+	t.set_font("font", "Heading", font(true))
+	t.set_font_size("font_size", "Heading", 20)
+	t.set_color("font_color", "Heading", GOLD)
+	t.set_type_variation("Title", "Label")
+	t.set_font("font", "Title", font(true))
+	t.set_font_size("font_size", "Title", 54)
+	t.set_color("font_color", "Title", GOLD)
+	t.set_color("font_outline_color", "Title", Color(0.05, 0.05, 0.07))
+	t.set_constant("outline_size", "Title", 10)
+	# Large stacked menu buttons (280x56, Cinzel).
+	t.set_type_variation("BigButton", "Button")
+	t.set_font("font", "BigButton", font(true))
+	t.set_font_size("font_size", "BigButton", 20)
+	t.set_stylebox("panel", "TabContainer", box(Color(0, 0, 0, 0.15), BORDER, 1))
+	t.set_stylebox("tab_selected", "TabContainer", box(Color(GOLD, 0.2), GOLD, 1, 6))
+	t.set_stylebox("tab_unselected", "TabContainer", box(FILL, BORDER, 1, 6))
+	t.set_stylebox("tab_hovered", "TabContainer", box(HOVER, GOLD, 1, 6))
+	t.set_color("font_selected_color", "TabContainer", GOLD)
+	t.set_color("font_unselected_color", "TabContainer", TEXT)
+	t.set_color("font_hovered_color", "TabContainer", TEXT)
+	t.set_font("font", "TabContainer", font(true))
+	t.set_font_size("font_size", "TabContainer", 15)
+	t.set_stylebox("normal", "LineEdit", box(PRESSED, BORDER, 1))
+	t.set_stylebox("focus", "LineEdit", box(PRESSED, GOLD, 1))
+	t.set_color("font_color", "LineEdit", TEXT)
+	t.set_stylebox("normal", "OptionButton", box(FILL, BORDER, 1))
+	t.set_stylebox("hover", "OptionButton", box(HOVER, GOLD, 1))
+	t.set_stylebox("pressed", "OptionButton", box(PRESSED, BORDER, 1))
+	t.set_stylebox("focus", "OptionButton", StyleBoxEmpty.new())
+	t.set_stylebox("panel", "PopupMenu", box(Color("#10141B"), BORDER, 1))
+	t.set_color("font_color", "CheckButton", TEXT)
+	t.set_color("font_hover_color", "CheckButton", TEXT)
+	t.set_color("font_pressed_color", "CheckButton", TEXT)
+	t.set_stylebox("focus", "CheckButton", StyleBoxEmpty.new())
 	t.set_color("font_color", "Label", TEXT)
 	t.set_color("font_color", "Button", TEXT)
 	t.set_color("font_hover_color", "Button", TEXT)
