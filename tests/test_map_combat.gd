@@ -136,7 +136,9 @@ func test_undefended_raid_loots_burns_and_carries_home() -> void:
 	Game.step(float(Defs.econ("raid_burn_time_s")) * 0.5)
 	_step_until(func() -> bool: return Game.raid_progress(a) > 0.0, 60.0)
 	assert_gt(Game.raid_progress(a), 0.0, "progress ring fills on a field")
-	_step_until(func() -> bool: return a.state != Army.State.RAIDING, 200.0)
+	_step_until(func() -> bool: return bool(a.raid.get("leaving", false)), 300.0)
+	assert_true(bool(a.raid.get("leaving", false)), "raid looted all its fields")
+	assert_eq(int(a.raid.get("i", 0)), int(Defs.mil("raid_max_fields")), "loot can visit 3 fields")
 	var burned: int = 0
 	for f: Dictionary in t.plots:
 		if bool(f["burned"]):
@@ -144,6 +146,7 @@ func test_undefended_raid_loots_burns_and_carries_home() -> void:
 	assert_eq(burned, int(Defs.mil("raid_max_fields")), "3 richest outside buildings raided and burned")
 	assert_eq(float(Economy.production(t)["wood"]) + float(Economy.production(t)["stone"]) + float(Economy.production(t)["iron"]) + float(Economy.production(t)["grain"]),
 		[7.5, 7.5, 5.0, 10.0].reduce(func(a: float, b: float) -> float: return a + b) - _burned_output(t), "burned buildings stop producing")
+	_step_until(func() -> bool: return a.state != Army.State.RAIDING, 200.0)
 	assert_false(a.loot.is_empty(), "carrying loot")
 	assert_lt(float(t.stock["wood"]) + float(t.stock["grain"]), 120.0)
 	assert_eq(a.order, Army.Order.RETURN, "raiders return on their own")
@@ -332,6 +335,26 @@ func test_wall_archers_shoot_raiders_in_the_inner_outskirts() -> void:
 	var p: Vector3 = Game.roads.position_of("baron")
 	assert_true(Outskirts.in_archer_reach(p, Outskirts.field_position(p, t, t.outside_plots()[0])), "fields lie in the archers' reach")
 	assert_false(Outskirts.in_archer_reach(p, p + Vector3(44, 0, 0)))
+
+
+func test_wall_army_bowmen_shoot_raiders_even_with_an_empty_garrison() -> void:
+	var t: Town = Game.player_town()
+	t.levels["wall"] = 2
+	t.units = {}
+	var wall_army: Army = _army("player", {"bowman": 6})
+	assert_true(Game.issue_order(wall_army.id, Army.Order.DEFEND_WALLS, "player"))
+	assert_gt(Outskirts.wall_archer_dps(t, "footman", wall_army.units), 0.0, "wall-army bows count")
+	assert_almost_eq(Outskirts.wall_archer_dps(t, "footman"), 0.0, 0.001, "empty garrison alone deals none")
+	var raider: Army = _army("baron", {"footman": 10})
+	Game._wall_archers_fire(raider, t, 1.0)
+	assert_gt(raider.wounds, 0.0, "raider takes wall-archer wounds from the wall army")
+	# Same town, no wall army and no garrison bowmen: no arrows.
+	Game._remove_army(wall_army)
+	t.units = {}
+	var raider2: Army = _army("baron", {"footman": 10})
+	Game._wall_archers_fire(raider2, t, 1.0)
+	assert_almost_eq(raider2.wounds, 0.0, 0.001, "no wall bowmen, no DPS")
+	assert_eq(raider2.size(), 10)
 
 
 func test_speeds_are_1_2_4() -> void:

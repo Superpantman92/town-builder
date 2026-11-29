@@ -64,7 +64,8 @@ func on_raid(raider: String, victim: String, all_owners: Array[String]) -> void:
 		break_alliance(raider, victim)
 		for o: String in all_owners:
 			change(raider, o, -int(Defs.diplo("betrayal_penalty")))
-	change(raider, victim, -int(Defs.diplo("raid_penalty")))
+	else:
+		change(raider, victim, -int(Defs.diplo("raid_penalty")))
 
 
 ## Gift of `amount` resources: +1 per 5.

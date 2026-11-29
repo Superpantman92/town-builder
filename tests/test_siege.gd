@@ -170,15 +170,18 @@ func test_capture_timer_pauses_while_a_defender_is_in_the_ring() -> void:
 	var sim := BattleSim.new(BattleSim.Context.TOWN_HOLD, 1, 5)
 	sim.enable_capture(Vector2(0, 20))
 	sim.gate_hp = 0.0
-	var att: BattleSim.Soldier = sim.add_soldier("footman", BattleSim.ATTACKER, Vector2(0, 20))
-	att.dmin = 0.0
-	att.dmax = 0.0
+	for i: int in int(Defs.mil("capture_min_units")):
+		var s: BattleSim.Soldier = sim.add_soldier("footman", BattleSim.ATTACKER,
+			Vector2(-4.5 + float(i % 5) * 1.8, 17.5 + float(i / 5) * 1.8))
+		s.dmin = 0.0
+		s.dmax = 0.0
+		s.structures_only = true  # stay on the square instead of chasing the defender
 	var def: BattleSim.Soldier = sim.add_soldier("footman", BattleSim.DEFENDER, Vector2(1, 20))
 	def.hp = 1e9
 	def.dmin = 0.0
 	def.dmax = 0.0
 	Runner.play(sim, 0.1, 30.0)
-	assert_true(sim.capture_started, "attackers hold the square")
+	assert_true(sim.capture_started, "10 attackers hold the square")
 	assert_true(sim.capture_paused)
 	assert_almost_eq(sim.capture_progress, 0.0, 0.001, "paused while a defender is in the ring")
 	sim.withdraw(def)
@@ -188,6 +191,42 @@ func test_capture_timer_pauses_while_a_defender_is_in_the_ring() -> void:
 	assert_true(sim.captured)
 	assert_eq(sim.winner, BattleSim.ATTACKER)
 	assert_almost_eq(sim.time - t0, float(Defs.mil("capture_time")), 0.25, "60 s once the ring is clear")
+
+
+func test_capture_needs_ten_attackers_in_the_ring() -> void:
+	var sim := BattleSim.new(BattleSim.Context.TOWN_HOLD, 1, 6)
+	sim.enable_capture(Vector2(0, 20))
+	sim.gate_hp = 0.0
+	for i: int in int(Defs.mil("capture_min_units")) - 1:
+		var s: BattleSim.Soldier = sim.add_soldier("footman", BattleSim.ATTACKER, Vector2(0, 20))
+		s.dmin = 0.0
+		s.dmax = 0.0
+	Runner.play(sim, 0.1, 30.0)
+	assert_false(sim.capture_started, "9 units cannot start the 60 s timer")
+	assert_almost_eq(sim.capture_progress, 0.0, 0.001, "no progress without 10 in the ring")
+	assert_false(sim.captured)
+
+
+func test_started_capture_stalled_ends_at_the_siege_time_limit() -> void:
+	var sim := BattleSim.new(BattleSim.Context.TOWN_HOLD, 1, 7)
+	sim.enable_capture(Vector2(0, 20))
+	sim.gate_hp = 0.0
+	for i: int in int(Defs.mil("capture_min_units")):
+		var s: BattleSim.Soldier = sim.add_soldier("footman", BattleSim.ATTACKER, Vector2(0, 20))
+		s.dmin = 0.0
+		s.dmax = 0.0
+	Runner.play(sim, 0.1, 1.0)
+	assert_true(sim.capture_started)
+	# A defender in the ring pauses it until the 600 s siege limit.
+	var def: BattleSim.Soldier = sim.add_soldier("footman", BattleSim.DEFENDER, Vector2(1, 20))
+	def.hp = 1e9
+	def.dmin = 0.0
+	def.dmax = 0.0
+	sim.time_limit = sim.time + 5.0
+	Runner.play(sim, 0.1, sim.time_limit + 5.0)
+	assert_true(sim.finished, "the siege cannot stall forever")
+	assert_eq(sim.winner, BattleSim.DEFENDER, "time limit is a defender hold")
+	assert_false(sim.captured)
 
 
 func test_catapults_damage_segments_and_splash_wall_archers() -> void:

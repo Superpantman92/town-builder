@@ -70,6 +70,9 @@ class Soldier:
 	var since_death: float = 0.0
 	## Map combat (Engagement): army the soldier belongs to, -1 otherwise.
 	var army_id: int = -1
+	## Real units this soldier stands for when an army is scaled down to the
+	## soldier cap (1.0 for a 1:1 deployment).
+	var unit_value: float = 1.0
 	## Running away (morale retreat): no attacks, enemies get free hits.
 	var retreating: bool = false
 	var retreat_dir: Vector2 = Vector2.DOWN
@@ -253,11 +256,14 @@ func deploy(p_units: Dictionary, town: Town, team: int, gap: float = 30.0) -> vo
 			row += 1
 			col = 0
 		last_rank = rk
+		var per_soldier: float = float(p_units[u]) / float(maxi(n, 1))
 		for i: int in n:
 			if walled:
-				place_defender(u, town)
+				var d: Soldier = place_defender(u, town)
+				d.unit_value = per_soldier
 				continue
 			var s: Soldier = add_soldier(u, team, Vector2.ZERO, town)
+			s.unit_value = per_soldier
 			var depth: float = gap * 0.5 + row * ROW_SPACING
 			if walled:
 				depth = 5.0 + row * ROW_SPACING
@@ -843,21 +849,27 @@ func defender_in_ring() -> bool:
 	return false
 
 
+## Real units represented by living, non-retreating attackers in the ring.
+func capture_ring_units() -> float:
+	var n: float = 0.0
+	for s: Soldier in _team[ATTACKER]:
+		if s.alive and not s.retreating and in_capture_ring(s.pos):
+			n += maxf(s.unit_value, 0.0)
+	return n
+
+
 func _step_capture(dt: float) -> void:
 	if not capture_mode or captured or not gate_open():
 		return
-	var att_in: bool = false
-	for s: Soldier in _team[ATTACKER]:
-		if s.alive and not s.retreating and not s.siege and in_capture_ring(s.pos):
-			att_in = true
-			break
+	var att_units: float = capture_ring_units()
+	var min_units: float = float(Defs.mil("capture_min_units"))
 	var def_in: bool = defender_in_ring()
-	if not capture_started and (att_in or (defenders_inside() == 0 and _alive[ATTACKER] > 0)):
+	if not capture_started and att_units >= min_units:
 		capture_started = true
 		impacts.append({"pos": capture_point, "kind": "capture_start"})
 	if not capture_started:
 		return
-	capture_paused = def_in or not att_in
+	capture_paused = def_in or att_units < min_units
 	if capture_paused:
 		return
 	capture_progress = minf(capture_progress + dt, capture_time)
@@ -886,8 +898,8 @@ func _check_end() -> void:
 			_finish(ATTACKER)
 			return
 		if gate_open():
-			# Inside: only the capture ring (or the attackers dying) ends it.
-			if time >= time_limit and not capture_started:
+			# Inside: the capture ring ends it, or the siege limit holds the town.
+			if time >= time_limit:
 				_finish(DEFENDER)
 			return
 	if def == 0:

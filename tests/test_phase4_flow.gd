@@ -114,15 +114,24 @@ func test_relation_changes_and_alliance_threshold() -> void:
 	assert_true(Game.propose_alliance("player", "merchant"))
 	assert_true(d.allied("player", "merchant"))
 	assert_eq(Game.alliance_block_reason("player", "baron"), "Needs an Embassy slot")
-	# Raiding an ally breaks the alliance and costs 60 with everyone + 50 with them.
+	# Raiding an ally breaks the alliance and costs 60 with everyone, not 110
+	# with the victim (GDD 7b / 15).
 	d.change("player", "baron", 10)
 	Game.player_town().units = {"footman": 6}
 	d.break_alliance("player", "merchant")
 	d.make_alliance("player", "merchant")
+	var victim_before: int = d.relation("player", "merchant")
+	var third_before: int = d.relation("player", "baron")
 	d.on_raid("player", "merchant", Game.all_owners())
 	assert_false(d.allied("player", "merchant"))
-	assert_eq(d.relation("player", "baron"), -50)
-	assert_eq(d.relation("player", "merchant"), 30 - 60 - 50)
+	assert_eq(d.relation("player", "baron"), third_before - 60, "a third party still loses 60")
+	assert_eq(d.relation("player", "merchant"), victim_before - 60, "the ally victim loses 60, not 110")
+	# A normal, non-ally raid costs 50 with the victim only.
+	var non_ally_before: int = d.relation("player", "merchant")
+	var other_before: int = d.relation("player", "baron")
+	d.on_raid("player", "merchant", Game.all_owners())
+	assert_eq(d.relation("player", "merchant"), non_ally_before - 50, "non-ally raid is -50")
+	assert_eq(d.relation("player", "baron"), other_before, "non-ally raid leaves third parties alone")
 
 
 func test_ai_accepts_trade_by_deficit_and_relation() -> void:

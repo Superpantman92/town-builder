@@ -103,6 +103,13 @@ func _ready() -> void:
 	new_game()
 
 
+## Production multiplier for a town owner (player 1.0; AI by difficulty).
+func production_mult_for(owner: String) -> float:
+	if owner == PLAYER_TOWN:
+		return 1.0
+	return float(Defs.ai["difficulty"].get(difficulty, 1.0))
+
+
 func new_game(seed_value: int = -1, p_difficulty: String = "", p_ai_count: int = -1) -> void:
 	if p_difficulty != "":
 		difficulty = p_difficulty
@@ -141,12 +148,11 @@ func new_game(seed_value: int = -1, p_difficulty: String = "", p_ai_count: int =
 		forts[f["id"]] = Town.create_fort(f["id"], node["name"], f["garrison"], int(f["wall"]))
 	update_production_bonuses()
 	ai.clear()
-	var mult: float = float(Defs.ai["difficulty"].get(difficulty, 1.0))
 	var active: int = 0
 	for id: String in town_order:
 		var t: Town = towns[id]
+		t.production_mult = production_mult_for(t.owner)
 		if t.owner != PLAYER_TOWN:
-			t.production_mult = mult
 			# New Game "AI count": rivals past the count stay dormant (they
 			# grow and hold their walls but never form armies or march).
 			if active < ai_count:
@@ -606,8 +612,17 @@ func check_match_end() -> void:
 
 
 func _remove_army(a: Army) -> void:
+	# Beaten or disbanded armies no longer need a warning banner.
+	warnings.erase(a.id)
 	armies.erase(a)
 	army_removed.emit(a.id)
+
+
+## Drops `units` from a town's away books only while it is still `owner`'s.
+## A captured town has already cleared its old owner's away units.
+func _remove_away(home: Town, owner: String, units: Dictionary) -> void:
+	if home != null and home.owner == owner:
+		Town.add_units(home.away, units, -1)
 
 
 func _on_arrival(a: Army) -> void:
@@ -628,7 +643,7 @@ func _on_arrival(a: Army) -> void:
 		return
 	if a.mode == Army.Mode.RETURN:
 		if home != null:
-			Town.add_units(home.away, a.units, -1)
+			_remove_away(home, a.owner, a.units)
 			if home.owner == a.owner:
 				Town.add_units(home.units, a.units)
 				for r: String in a.loot:
@@ -643,7 +658,7 @@ func _on_arrival(a: Army) -> void:
 		return
 	if a.mode == Army.Mode.REINFORCE and dest.owner != a.owner and diplomacy.allied(dest.owner, a.owner):
 		# Allied reinforcements join the ally's garrison and defend it.
-		Town.add_units(home.away, a.units, -1)
+		_remove_away(home, a.owner, a.units)
 		Town.add_units(dest.units, a.units)
 		if a.owner == PLAYER_TOWN or dest.owner == PLAYER_TOWN:
 			log_event("Allied reinforcements reached %s: %d units" % [dest.display_name, a.size()])
@@ -651,7 +666,7 @@ func _on_arrival(a: Army) -> void:
 		return
 	if dest.owner == a.owner:
 		# Reinforce (or the target became ours on the way).
-		Town.add_units(home.away, a.units, -1)
+		_remove_away(home, a.owner, a.units)
 		Town.add_units(dest.units, a.units)
 		if a.owner == "player":
 			log_event("Reinforcements arrived at %s: %d units" % [dest.display_name, a.size()])
@@ -1358,12 +1373,11 @@ func _on_order_reached(a: Army) -> void:
 func _arrive_home(a: Army) -> void:
 	var home: Town = town(a.origin)
 	if home == null or home.owner != a.owner:
-		if home != null:
-			Town.add_units(home.away, a.units, -1)
+		# The town changed hands: its old away books were already cleared.
 		_remove_army(a)
 		return
 	if a.disband_on_return:
-		Town.add_units(home.away, a.units, -1)
+		_remove_away(home, a.owner, a.units)
 		Town.add_units(home.units, a.units)
 		_deposit_loot(a, home)
 		_remove_army(a)
@@ -1434,6 +1448,8 @@ func siege_at(site_id: String) -> Engagement:
 ## slots, melee 6 m inside the gate), DEFEND_WALLS and idle armies in the
 ## square join it, and the attacker deploys outside the gate.
 func _start_siege(a: Army, home: Town, dest: Town) -> Engagement:
+	# The army has arrived: its incoming-attack warning is done (GDD 15).
+	warnings.erase(a.id)
 	var walls: Array[Army] = stationed_defenders(dest.id, a.owner, false)
 	var garrison: Dictionary = _clean_units(dest.units)
 	# The garrison steps out onto the walls (still counted in upkeep / pop).
@@ -1635,8 +1651,7 @@ func _leave_engagement(e: Engagement, a: Army, fled: bool) -> void:
 	e.left[a.id] = true
 	var lost: Dictionary = e.losses(a)
 	var home: Town = town(a.origin)
-	if home != null:
-		Town.add_units(home.away, lost, -1)
+	_remove_away(home, a.owner, lost)
 	a.units = e.survivors(a)
 	a.speed = Army.march_speed(a.units)
 	a.engagement_id = -1
@@ -1781,8 +1796,7 @@ func _end_siege(e: Engagement) -> void:
 				# The town's own wall armies fall with it.
 				_leave_engagement(e, a, false)
 				var home: Town = town(a.origin)
-				if home != null:
-					Town.add_units(home.away, a.units, -1)
+				_remove_away(home, a.owner, a.units)
 				a.units = {}
 				_remove_army(a)
 			else:
@@ -1791,11 +1805,11 @@ func _end_siege(e: Engagement) -> void:
 	var captured: bool = false
 	if win == BattleSim.ATTACKER and e.sim.captured and lead != null and armies.has(lead) and War.can_capture(lead.units):
 		var home: Town = town(lead.origin)
-		if home != null:
-			Town.add_units(home.away, lead.units, -1)
-		War.apply_capture(dest, lead.owner, home.color if home != null else dest.color, lead.units)
-		if dest.is_fort:
-			update_production_bonuses()
+		_remove_away(home, lead.owner, lead.units)
+		War.apply_capture(dest, lead.owner, home.color if home != null else dest.color, lead.units,
+			production_mult_for(lead.owner))
+		# Every capture can change who earns the fort production bonus.
+		update_production_bonuses()
 		captured = true
 		_remove_army(lead)
 		for a: Army in e.sides[0]:
@@ -1873,6 +1887,8 @@ func _begin_raid(a: Army) -> void:
 	a.world_pos = here
 	a.off_road = true
 	a.state = Army.State.RAIDING
+	# The army has arrived: its incoming-attack warning is done (GDD 15).
+	warnings.erase(a.id)
 	a.raid = {"town": t.id, "fields": Outskirts.richest_fields(t, int(Defs.mil("raid_max_fields"))),
 		"i": 0, "t": 0.0, "entry": here, "leaving": false}
 	if a.owner == PLAYER_TOWN:
@@ -1931,6 +1947,7 @@ func _step_raid(a: Army, dt: float) -> void:
 		return
 	var got: Dictionary = Outskirts.loot_field(t, f, a.carry_left())
 	a.add_loot(got)
+	# E1: raids burn the outside plots they loot (not the old field-burn cap).
 	if a.burn_fields and not bool(t.plots[f]["burned"]):
 		t.plots[f]["burned"] = true
 	fields_changed.emit(t.id)
@@ -1959,7 +1976,16 @@ func _wall_archers_fire(a: Army, t: Town, dt: float) -> void:
 		if int(a.units.get(u, 0)) > 0:
 			victim = u
 			break
-	a.wounds += Outskirts.wall_archer_dps(t, victim) * dt
+	# Bowmen formed into DEFEND_WALLS / idle armies still man the wall. Their
+	# units already left town.units when the army formed, so nothing doubles.
+	var wall_units: Dictionary = {}
+	for d: Army in stationed_defenders(t.id, a.owner, false):
+		if d.owner != t.owner or d.size() <= 0:
+			continue
+		for u: String in d.units:
+			if int(d.units[u]) > 0 and String(Defs.unit(u).get("class", "")) == "ranged":
+				wall_units[u] = int(wall_units.get(u, 0)) + int(d.units[u])
+	a.wounds += Outskirts.wall_archer_dps(t, victim, wall_units) * dt
 	var home: Town = town(a.origin)
 	while victim != "" and a.wounds > 0.0:
 		var hp: float = float(Military.combatant_stats(victim, home)["hp"])
@@ -1967,8 +1993,7 @@ func _wall_archers_fire(a: Army, t: Town, dt: float) -> void:
 			break
 		a.wounds -= hp
 		a.units[victim] = int(a.units[victim]) - 1
-		if home != null:
-			Town.add_units(home.away, {victim: 1}, -1)
+		_remove_away(home, a.owner, {victim: 1})
 		if int(a.units[victim]) <= 0:
 			a.units.erase(victim)
 			victim = ""

@@ -60,11 +60,15 @@ static func can_capture(survivors: Dictionary) -> bool:
 
 ## Hands the town to its new owner: every building -1 level (down to L1;
 ## a Wall at 0 stays 0), unfinished buildings are lost, stock halved, queues
-## cleared, survivors become the garrison.
-static func apply_capture(town: Town, new_owner: String, new_color: Color, garrison: Dictionary) -> void:
+## cleared, survivors become the garrison. Old-owner away units stop
+## counting at once; `production_mult` follows the new owner's difficulty.
+static func apply_capture(town: Town, new_owner: String, new_color: Color, garrison: Dictionary,
+		production_mult: float = 1.0) -> void:
 	town.owner = new_owner
 	town.color = new_color
 	town.units = garrison.duplicate()
+	town.away = {}
+	town.production_mult = production_mult
 	town.queue.clear()
 	town.training.clear()
 	town.research_queue.clear()
