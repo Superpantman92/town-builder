@@ -1,0 +1,21 @@
+# Regenerate the Blender models
+
+With Blender 5.0 available, run this from the repository root.
+
+```sh
+blender --background --factory-startup --python-exit-code 1 --python tools/blender/export.py
+```
+
+On Ubuntu, the distro Blender package uses the system NumPy package (`python3-numpy`) for glTF export. Blender's standalone distributions include NumPy.
+
+Pass IDs after `--` to export individual models. Use `--output` to write to a different directory.
+
+```sh
+blender --background --factory-startup --python-exit-code 1 --python tools/blender/export.py -- bld_quarry bld_sawmill wall_gate
+```
+
+Each generated GLB uses one mesh surface, flat normals, packed UVs and a vertex-coloured material. The palette starts with the colours in `scripts/world/palette.gd`. Model dimensions are in metres. Buildings face Blender −Y, which becomes Godot +Z on export. The origin is at ground level in the centre of the footprint. The watchtower and other flagged buildings export a `FlagTop` marker for the owner's flag.
+
+The generator prints triangle counts and checks the mesh budgets. The existing Town Hall is a separate asset. After regenerating, run `./tools/run_tests.sh` to import the GLBs and check scene wiring. Commit the GLBs with the corresponding Godot `.import` metadata.
+
+For a new model, open its Godot Advanced Import Settings and set the `Lumbria Palette` material to use the external `res://assets/models/lumbria_palette.tres`. Godot uses that shared material to display the embedded vertex colours. Existing models already have this setting in their `.import` files.

@@ -10,6 +10,21 @@ const SIZE := 7.0
 
 
 func _ready() -> void:
+	if burned:
+		MeshKit.box(self, Vector3(SIZE, 0.12, SIZE), Vector3(0, 0.06, 0), Color(0.15, 0.13, 0.12))
+		_build_fire()
+		return
+	var model_id: String = "bld_" + field_type
+	if ModelLibrary.has_model(model_id):
+		add_child(ModelLibrary.instance(model_id))
+	else:
+		_build_primitives()
+	# The plots have fixed footprints. Posts mark the level on either art path.
+	for i: int in mini(level, 10):
+		MeshKit.box(self, Vector3(0.18, 0.6, 0.18), Vector3(-SIZE / 2.0 + 0.3 + i * 0.7, 0.3, SIZE / 2.0 + 0.3), Palette.WOOD_DARK)
+
+
+func _build_primitives() -> void:
 	var ground: Color = Palette.SOIL
 	match field_type:
 		"woodcutter":
@@ -20,12 +35,7 @@ func _ready() -> void:
 			ground = Color(0.4, 0.33, 0.3)
 		"farm":
 			ground = Palette.WHEAT
-	if burned:
-		ground = Color(0.15, 0.13, 0.12)
 	MeshKit.box(self, Vector3(SIZE, 0.12, SIZE), Vector3(0, 0.06, 0), ground)
-	if burned:
-		_build_fire()
-		return
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(field_type) + level
 	var count: int = 2 + level
@@ -52,9 +62,6 @@ func _ready() -> void:
 				MeshKit.box(self, Vector3(SIZE - 0.6, 0.25 + 0.04 * level, 0.5), Vector3(0, 0.2, -2.6 + i * 1.3), Color(0.84, 0.68, 0.25))
 			if level >= 3:
 				MeshKit.box(self, Vector3(1.2, 1.0, 1.0), Vector3(2.8, 0.5, 2.8), Palette.TIMBER)
-	# Level marker posts along the front edge.
-	for i: int in mini(level, 10):
-		MeshKit.box(self, Vector3(0.18, 0.6, 0.18), Vector3(-SIZE / 2.0 + 0.3 + i * 0.7, 0.3, SIZE / 2.0 + 0.3), Palette.WOOD_DARK)
 
 
 var _flames: Array[MeshInstance3D] = []
