@@ -7,6 +7,8 @@ extends PanelContainer
 ## intercept node).
 
 var army_id: int = -1
+## Headline: army -> target (mockup row 1); _text holds intel and ETA.
+var title: Label
 var _text: Label
 var _buttons: Dictionary = {}
 var _style: StyleBoxFlat
@@ -23,27 +25,65 @@ const CHOICES: Array[Array] = [
 func _ready() -> void:
 	name = "WarningBanner"
 	_style = StyleBoxFlat.new()
-	_style.bg_color = Color(0.6, 0.08, 0.06, 0.92)
-	_style.set_corner_radius_all(10)
-	_style.set_content_margin_all(8)
+	_style.bg_color = UiTheme.ALERT
+	_style.border_color = Color(1.0, 0.45, 0.35, 0.55)
+	_style.set_border_width_all(1)
+	_style.set_corner_radius_all(6)
+	_style.content_margin_left = 20
+	_style.content_margin_right = 20
+	_style.content_margin_top = 8
+	_style.content_margin_bottom = 10
+	_style.shadow_color = Color(0, 0, 0, 0.45)
+	_style.shadow_size = 8
 	add_theme_stylebox_override("panel", _style)
 	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 2)
 	add_child(col)
+	var head := HBoxContainer.new()
+	head.alignment = BoxContainer.ALIGNMENT_CENTER
+	head.add_theme_constant_override("separation", 6)
+	col.add_child(head)
+	var ic := TextureRect.new()
+	ic.name = "Icon"
+	ic.texture = UiTheme.icon("alert")
+	ic.modulate = UiTheme.GOLD
+	ic.custom_minimum_size = Vector2(18, 18)
+	ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	head.add_child(ic)
+	title = Label.new()
+	title.name = "Title"
+	title.add_theme_font_size_override("font_size", 16)
+	title.add_theme_color_override("font_color", Color("#FFF1DC"))
+	head.add_child(title)
 	_text = Label.new()
-	_text.add_theme_font_size_override("font_size", 15)
+	_text.name = "Detail"
+	_text.add_theme_font_size_override("font_size", 14)
+	_text.add_theme_color_override("font_color", Color("#FFE3D2"))
 	_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_text.custom_minimum_size = Vector2(560, 0)
+	_text.custom_minimum_size = Vector2(480, 0)
 	_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(_text)
 	var row := HBoxContainer.new()
+	row.name = "Responses"
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 10)
 	col.add_child(row)
+	var btn := UiTheme.box(Color(0.1, 0.09, 0.09, 0.92), Color(1, 1, 1, 0.18), 1, 6)
+	btn.content_margin_top = 6
+	btn.content_margin_bottom = 6
+	var btn_hover := btn.duplicate() as StyleBoxFlat
+	btn_hover.border_color = UiTheme.GOLD
 	for c: Array in CHOICES:
 		var b := Button.new()
 		b.name = "Respond_%s" % c[0]
 		b.text = c[1]
 		b.tooltip_text = c[2]
 		b.focus_mode = Control.FOCUS_NONE
+		b.add_theme_stylebox_override("normal", btn)
+		b.add_theme_stylebox_override("hover", btn_hover)
+		b.add_theme_stylebox_override("pressed", btn_hover)
 		b.pressed.connect(respond.bind(String(c[0])))
 		row.add_child(b)
 		_buttons[c[0]] = b
@@ -76,7 +116,7 @@ func refresh() -> void:
 	show()
 	army_id = a.id
 	var pulse: float = 0.5 + 0.5 * sin(Time.get_ticks_msec() / 180.0)
-	_style.bg_color = Color(0.45 + 0.3 * pulse, 0.06, 0.05, 0.92)
+	_style.bg_color = Color(0.46 + 0.12 * pulse, 0.08, 0.06, 0.9)
 	var r: Dictionary = Game.intel_report(a.id, Game.PLAYER_TOWN)
 	var t: Town = Game.site(r.get("town", ""))
 	var where: String = t.display_name if t != null else "?"
@@ -86,7 +126,8 @@ func refresh() -> void:
 		status = " · IN BATTLE"
 	elif a.state == Army.State.RAIDING:
 		status = " · RAIDING THE OUTSKIRTS"
-	_text.text = "%s's %s → %s%s\n%s" % [Game.owner_name(a.owner), army_name, where, status, Intel.describe(r, Game.owner_name(a.owner))]
+	title.text = "%s's %s → %s%s" % [Game.owner_name(a.owner), army_name, where, status]
+	_text.text = Intel.describe(r, Game.owner_name(a.owner))
 	var is_answered: bool = answered.has(a.id)
 	for k: String in _buttons:
 		(_buttons[k] as Button).visible = not is_answered

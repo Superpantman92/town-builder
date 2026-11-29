@@ -40,7 +40,11 @@ var _portrait_sub: Label
 var _portrait_lines: Label
 var _portrait_bar: ProgressBar
 var _portrait_bar_text: Label
-var _banner: Label
+var _banner: TextureRect
+var queue_bar: PanelContainer
+var _queue_icon: TextureRect
+var _queue_text: Label
+var _queue_progress: ProgressBar
 var _hint_label: Label
 var _log_label: Label
 var _armies_list: VBoxContainer
@@ -112,37 +116,54 @@ func overlay_open() -> bool:
 # --- Layout -----------------------------------------------------------------
 
 func _build_panel() -> void:
+	# Phase D: no full-width slab. A transparent strip holds three floating
+	# pieces like the mockup: town card + queue bar (left), the 2-row action
+	# grid (centre) and the framed minimap (right).
 	panel = PanelContainer.new()
 	panel.name = "CommandPanel"
 	panel.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	panel.offset_top = -UiTheme.PANEL_H
 	panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	var sb := UiTheme.panel_box()
-	sb.set_corner_radius_all(0)
-	sb.set_content_margin_all(6)
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sb := StyleBoxEmpty.new()
+	sb.set_content_margin_all(10)
 	panel.add_theme_stylebox_override("panel", sb)
 	add_child(panel)
 	var row := HBoxContainer.new()
 	row.name = "Zones"
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_theme_constant_override("separation", 12)
 	panel.add_child(row)
-	# LEFT ~30%: portrait.
-	var left := PanelContainer.new()
+	# LEFT: town card (crest, name, lines) with the queue bar under it.
+	var left := VBoxContainer.new()
 	left.name = "Portrait"
-	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	left.size_flags_stretch_ratio = 30
-	left.clip_contents = true
+	left.custom_minimum_size.x = UiTheme.CARD_W
+	left.size_flags_horizontal = Control.SIZE_FILL
+	left.size_flags_vertical = Control.SIZE_SHRINK_END
+	left.add_theme_constant_override("separation", 6)
+	left.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(left)
+	var card := PanelContainer.new()
+	card.name = "TownCard"
+	card.clip_contents = true
+	var csb := UiTheme.panel_box()
+	csb.set_content_margin_all(12)
+	card.add_theme_stylebox_override("panel", csb)
+	left.add_child(card)
 	var lrow := HBoxContainer.new()
-	left.add_child(lrow)
-	_banner = Label.new()
-	_banner.name = "Banner"
-	_banner.custom_minimum_size = Vector2(56, 0)
-	_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_banner.vertical_alignment = VERTICAL_ALIGNMENT_TOP
-	_banner.add_theme_font_size_override("font_size", 44)
+	lrow.add_theme_constant_override("separation", 12)
+	card.add_child(lrow)
+	_banner = TextureRect.new()
+	_banner.name = "Crest"
+	_banner.texture = UiTheme.icon("crest")
+	_banner.custom_minimum_size = Vector2(36, 40)
+	_banner.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_banner.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_banner.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	lrow.add_child(_banner)
 	var lcol := VBoxContainer.new()
 	lcol.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	lcol.add_theme_constant_override("separation", 2)
 	lrow.add_child(lcol)
 	_portrait_title = Label.new()
 	_portrait_title.name = "Title"
@@ -153,29 +174,32 @@ func _build_panel() -> void:
 	_portrait_sub = Label.new()
 	_portrait_sub.name = "Subtitle"
 	_portrait_sub.add_theme_font_size_override("font_size", 12)
+	_portrait_sub.add_theme_color_override("font_color", Color(UiTheme.TEXT, 0.8))
 	_portrait_sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	lcol.add_child(_portrait_sub)
 	_portrait_lines = Label.new()
 	_portrait_lines.name = "Lines"
 	_portrait_lines.add_theme_font_size_override("font_size", 12)
+	_portrait_lines.add_theme_constant_override("line_spacing", 3)
 	_portrait_lines.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_portrait_lines.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_portrait_lines.clip_text = true
+	_portrait_lines.max_lines_visible = 5
 	lcol.add_child(_portrait_lines)
 	_portrait_bar = ProgressBar.new()
 	_portrait_bar.name = "Bar"
 	_portrait_bar.max_value = 1.0
 	_portrait_bar.show_percentage = false
-	_portrait_bar.custom_minimum_size.y = 8
+	_portrait_bar.custom_minimum_size.y = 6
 	lcol.add_child(_portrait_bar)
 	_portrait_bar_text = Label.new()
 	_portrait_bar_text.add_theme_font_size_override("font_size", 11)
 	lcol.add_child(_portrait_bar_text)
-	# MIDDLE ~45%: 5x3 action grid.
+	_build_queue_bar(left)
+	# CENTRE: action grid (5 columns, 2 rows for a town), no backing slab.
 	var mid := CenterContainer.new()
 	mid.name = "Actions"
 	mid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	mid.size_flags_stretch_ratio = 45
+	mid.size_flags_vertical = Control.SIZE_SHRINK_END
+	mid.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(mid)
 	grid = GridContainer.new()
 	grid.name = "Grid"
@@ -183,14 +207,90 @@ func _build_panel() -> void:
 	grid.add_theme_constant_override("h_separation", 6)
 	grid.add_theme_constant_override("v_separation", 6)
 	mid.add_child(grid)
-	# RIGHT ~25%: square minimap.
+	# RIGHT: square minimap in a gold-framed panel.
 	var right := AspectRatioContainer.new()
 	right.name = "MinimapZone"
-	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	right.size_flags_stretch_ratio = 25
+	right.custom_minimum_size = Vector2(UiTheme.MINIMAP, UiTheme.MINIMAP)
+	right.size_flags_vertical = Control.SIZE_SHRINK_END
+	right.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(right)
+	var frame := Panel.new()
+	frame.name = "Frame"
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	right.add_child(frame)
 	minimap = preload("res://scripts/ui/minimap.gd").new()
 	right.add_child(minimap)
+
+
+## Training / build queue bar under the town card (mockup: "3 Footman 00:09").
+func _build_queue_bar(parent: Control) -> void:
+	queue_bar = PanelContainer.new()
+	queue_bar.name = "QueueBar"
+	var sb := UiTheme.panel_box()
+	sb.content_margin_left = 10
+	sb.content_margin_right = 6
+	sb.content_margin_top = 6
+	sb.content_margin_bottom = 6
+	queue_bar.add_theme_stylebox_override("panel", sb)
+	parent.add_child(queue_bar)
+	var qrow := HBoxContainer.new()
+	queue_bar.add_child(qrow)
+	var col := VBoxContainer.new()
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	col.add_theme_constant_override("separation", 3)
+	qrow.add_child(col)
+	var line := HBoxContainer.new()
+	line.add_theme_constant_override("separation", 6)
+	col.add_child(line)
+	_queue_icon = TextureRect.new()
+	_queue_icon.custom_minimum_size = Vector2(14, 14)
+	_queue_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_queue_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_queue_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_queue_icon.modulate = UiTheme.GOLD
+	line.add_child(_queue_icon)
+	_queue_text = Label.new()
+	_queue_text.name = "Text"
+	_queue_text.add_theme_font_size_override("font_size", 12)
+	_queue_text.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_queue_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	line.add_child(_queue_text)
+	_queue_progress = ProgressBar.new()
+	_queue_progress.name = "Progress"
+	_queue_progress.max_value = 1.0
+	_queue_progress.show_percentage = false
+	_queue_progress.custom_minimum_size.y = 8
+	col.add_child(_queue_progress)
+	var open_b := Button.new()
+	open_b.name = "OpenTrain"
+	UiTheme.set_button_icon(open_b, "train", 16)
+	open_b.tooltip_text = "Train units (E)"
+	open_b.focus_mode = Control.FOCUS_NONE
+	open_b.custom_minimum_size = Vector2(32, 30)
+	open_b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	open_b.pressed.connect(func() -> void: open_modal("train"))
+	qrow.add_child(open_b)
+
+
+func _refresh_queue_bar() -> void:
+	var list: Array[Dictionary] = preload("res://scripts/ui/queue_chips.gd").entries()
+	var e: Dictionary = {}
+	for x: Dictionary in list:
+		if String(x.get("icon", "")) == "train":
+			e = x
+			break
+	if e.is_empty() and not list.is_empty():
+		e = list[0]
+	if e.is_empty():
+		_queue_icon.texture = UiTheme.icon("train")
+		_queue_text.text = "Queue empty"
+		_queue_text.modulate = Color(1, 1, 1, 0.6)
+		_queue_progress.value = 0.0
+		return
+	_queue_icon.texture = UiTheme.icon(String(e.get("icon", "train")))
+	_queue_text.text = String(e["text"])
+	_queue_text.modulate = Color.WHITE
+	_queue_progress.value = float(e["progress"])
 
 
 func _build_hint() -> void:
@@ -354,13 +454,13 @@ func refresh() -> void:
 	_portrait_title.text = String(p["title"])
 	_portrait_sub.text = String(p["subtitle"])
 	_portrait_lines.text = "\n".join(p["lines"])
-	_banner.text = UiTheme.banner_shape(String(p["owner"]))
-	_banner.add_theme_color_override("font_color", p["color"])
+	_banner.modulate = p["color"]
 	var bar: float = float(p["bar"])
 	_portrait_bar.visible = bar >= 0.0
 	_portrait_bar_text.visible = bar >= 0.0
 	_portrait_bar.value = bar
 	_portrait_bar_text.text = String(p["bar_text"])
+	_refresh_queue_bar()
 	for id: String in buttons:
 		(buttons[id] as ActionButton).update_for(selection)
 

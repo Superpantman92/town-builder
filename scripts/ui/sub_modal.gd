@@ -33,6 +33,7 @@ func _ready() -> void:
 	_title = Label.new()
 	_title.name = "Title"
 	_title.theme_type_variation = "Heading"
+	_title.add_theme_font_size_override("font_size", 22)
 	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(_title)
 	var close := Button.new()
@@ -40,7 +41,7 @@ func _ready() -> void:
 	UiTheme.set_button_icon(close, "close")
 	close.tooltip_text = "Close (Esc)"
 	close.focus_mode = Control.FOCUS_NONE
-	close.custom_minimum_size = Vector2(40, 36)
+	close.custom_minimum_size = Vector2(36, 32)
 	close.pressed.connect(hide)
 	head.add_child(close)
 	tabs = TabContainer.new()
@@ -110,6 +111,10 @@ func _scroll_wrap(tab_name: String, panel: PanelContainer, section: String) -> P
 func open(tab: String, sel: Dictionary = {}) -> void:
 	_sel = sel
 	var i: int = maxi(TABS.find(tab), 0)
+	# Mockup: the window shows its own section plus an Info tab
+	# ("Build | Info"); hotkeys and the action grid open the others.
+	for k: int in TABS.size():
+		tabs.set_tab_hidden(k, k != i and TABS[k] != "info")
 	tabs.current_tab = i
 	var site: Town = Game.site(sel.get("site", ""))
 	if tab == "trade" and site != null and site.owner != Game.PLAYER_TOWN:
@@ -135,7 +140,7 @@ func _process(delta: float) -> void:
 func refresh() -> void:
 	var t: String = current()
 	_title.text = {"build": "Build", "train": "Train", "research": "Research", "trade": "Trade",
-		"diplomacy": "Diplomacy", "info": "Info"}[t]
+		"diplomacy": "Diplomacy", "info": "Info"}[t].to_upper()
 	match t:
 		"build":
 			build_tab.refresh()

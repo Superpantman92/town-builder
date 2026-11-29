@@ -37,8 +37,8 @@ func _ready() -> void:
 	var banner := WarningBanner.new()
 	banner.anchor_left = 0.5
 	banner.anchor_right = 0.5
-	banner.offset_left = -290.0
-	banner.offset_right = 290.0
+	banner.offset_left = -260.0
+	banner.offset_right = 260.0
 	banner.offset_top = UiTheme.TOP_BAR_H + 6.0
 	banner.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	banner.theme = UiTheme.get_theme()
