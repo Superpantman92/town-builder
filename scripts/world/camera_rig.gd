@@ -97,6 +97,18 @@ func zoom(step: float) -> void:
 	_apply()
 
 
+## Smoothly pans to `target` and zooms to `dist` (build mode framing).
+func glide(target: Vector3, dist: float, seconds: float = 0.45) -> void:
+	var tw: Tween = create_tween().set_parallel().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	tw.tween_property(self, "position", Vector3(target.x, 0, target.z), seconds)
+	tw.tween_method(_set_distance, distance, clampf(dist, min_distance, max_distance), seconds)
+
+
+func _set_distance(d: float) -> void:
+	distance = d
+	_apply()
+
+
 ## Home / camera reset: back to the default zoom (focus is set by main).
 func reset_distance() -> void:
 	distance = DEFAULT_DISTANCE

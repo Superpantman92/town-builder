@@ -53,6 +53,17 @@ var _log_label: Label
 var _log_reports: VBoxContainer
 var _armies_list: VBoxContainer
 var _timer: float = 0.0
+## Build mode (issue #139): map-first building. The camera frames the managed
+## town, free plots glow (main.gd's BuildHighlights) and a click on one opens
+## its filtered build grid.
+signal build_mode_changed(on: bool)
+var build_mode: bool = false
+var build_bar: PanelContainer
+var build_button: Button
+var plot_tip: PanelContainer
+var _plot_tip_label: RichTextLabel
+var _build_bar_label: Label
+var _camera_before: Dictionary = {}
 
 
 func _ready() -> void:
@@ -82,6 +93,7 @@ func _ready() -> void:
 	toasts.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	add_child(toasts)
 	_build_hint()
+	_build_build_mode_ui()
 	trade_strip = preload("res://scripts/ui/trade_strip.gd").new()
 	trade_strip.set("top_bar", top_bar)
 	trade_strip.connect("place_trade_pressed", open_place_trade)
@@ -91,6 +103,7 @@ func _ready() -> void:
 	add_child(modal)
 	modal.visibility_changed.connect(_refresh_action_buttons)
 	modal.tabs.tab_changed.connect(func(_index: int) -> void: _refresh_action_buttons())
+	modal.build_tab.placed.connect(_on_build_placed)
 	picker = preload("res://scripts/ui/army_picker.gd").new()
 	add_child(picker)
 	picker.sent.connect(func(a: Army) -> void:
@@ -608,6 +621,8 @@ func press(id: String) -> String:
 		return result
 	if result.begins_with("modal:"):
 		open_modal(result.substr(6))
+	elif result == "build_mode":
+		toggle_build_mode()
 	elif result == "advisor":
 		_open_advisor(Game.advisor_reports.back() if not Game.advisor_reports.is_empty() else {})
 	elif result.begins_with("target:"):
@@ -671,6 +686,10 @@ func handle_key(keycode: int) -> bool:
 	if advisor_panel.visible:
 		return false
 	var id: String = ActionCatalog.action_for_key(selection, keycode)
+	if id == "" and keycode == int(ActionCatalog.ACTIONS["build"][2]):
+		# Q enters / leaves build mode from any selection.
+		toggle_build_mode()
+		return true
 	if id == "":
 		return false
 	press(id)
@@ -698,6 +717,9 @@ func back_out() -> bool:
 			return true
 	if pending != "":
 		cancel_target()
+		return true
+	if build_mode:
+		exit_build_mode()
 		return true
 	if selection.get("kind", "none") != "none":
 		deselect()
@@ -781,3 +803,235 @@ func right_click(site_id: String, road_node: String) -> bool:
 		_show_current_route()
 		return ok
 	return false
+
+
+# --- Build mode (issue #139) -----------------------------------------------
+
+func _build_build_mode_ui() -> void:
+	# HUD Build button: always one click from build mode, above the minimap.
+	build_button = Button.new()
+	build_button.name = "BuildModeButton"
+	build_button.theme_type_variation = "GoldButton"
+	build_button.text = "Build"
+	UiTheme.set_button_icon(build_button, "build")
+	build_button.tooltip_text = "Build mode (Q): pick a glowing plot on the map"
+	build_button.focus_mode = Control.FOCUS_NONE
+	build_button.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	build_button.offset_left = -UiTheme.MINIMAP - 18
+	build_button.offset_right = -18
+	build_button.offset_top = -UiTheme.PANEL_H - 50
+	build_button.offset_bottom = -UiTheme.PANEL_H - 8
+	build_button.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	build_button.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	build_button.pressed.connect(toggle_build_mode)
+	UiMotion.bind_button(build_button)
+	add_child(build_button)
+	# Build-mode bar: what to do, the zone legend and a Done button.
+	build_bar = PanelContainer.new()
+	build_bar.name = "BuildBar"
+	build_bar.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	build_bar.offset_left = -300
+	build_bar.offset_right = 300
+	build_bar.offset_top = -UiTheme.PANEL_H - 58
+	build_bar.offset_bottom = -UiTheme.PANEL_H - 8
+	build_bar.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	var sb := UiTheme.panel_box()
+	sb.border_color = UiTheme.GOLD
+	build_bar.add_theme_stylebox_override("panel", sb)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	build_bar.add_child(row)
+	var title := Label.new()
+	title.text = "BUILD MODE"
+	title.theme_type_variation = "Heading"
+	title.add_theme_font_size_override("font_size", 16)
+	title.add_theme_color_override("font_color", UiTheme.GOLD_LIGHT)
+	row.add_child(title)
+	var legend := VBoxContainer.new()
+	legend.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	legend.add_theme_constant_override("separation", 0)
+	row.add_child(legend)
+	var zones := HBoxContainer.new()
+	zones.add_theme_constant_override("separation", 10)
+	legend.add_child(zones)
+	for z: Array in [[UiTheme.ZONE_INSIDE, "Inside the walls"], [UiTheme.ZONE_OUTSIDE, "Outside +25%"], [UiTheme.ZONE_LOCKED, "Locked"]]:
+		var sw := ColorRect.new()
+		sw.color = z[0]
+		sw.custom_minimum_size = Vector2(12, 12)
+		sw.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		zones.add_child(sw)
+		var zl := Label.new()
+		zl.text = z[1]
+		zl.add_theme_font_size_override("font_size", 12)
+		zones.add_child(zl)
+	_build_bar_label = Label.new()
+	_build_bar_label.name = "Hint"
+	_build_bar_label.add_theme_font_size_override("font_size", 11)
+	_build_bar_label.add_theme_color_override("font_color", UiTheme.MUTED)
+	legend.add_child(_build_bar_label)
+	var done := Button.new()
+	done.name = "Done"
+	done.text = "Done"
+	done.theme_type_variation = "GoldButton"
+	done.tooltip_text = "Leave build mode (Esc / right-click)"
+	done.focus_mode = Control.FOCUS_NONE
+	done.custom_minimum_size = Vector2(84, 34)
+	done.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	done.pressed.connect(exit_build_mode)
+	UiMotion.bind_button(done)
+	row.add_child(done)
+	build_bar.hide()
+	add_child(build_bar)
+	# Plot tooltip that follows the mouse in build mode.
+	plot_tip = PanelContainer.new()
+	plot_tip.name = "PlotTip"
+	plot_tip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	plot_tip.add_theme_stylebox_override("panel", UiTheme.panel_box())
+	_plot_tip_label = RichTextLabel.new()
+	_plot_tip_label.bbcode_enabled = true
+	_plot_tip_label.fit_content = true
+	_plot_tip_label.scroll_active = false
+	_plot_tip_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_plot_tip_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_plot_tip_label.add_theme_font_size_override("normal_font_size", 12)
+	_plot_tip_label.add_theme_font_size_override("bold_font_size", 14)
+	plot_tip.add_child(_plot_tip_label)
+	plot_tip.hide()
+	add_child(plot_tip)
+
+
+func toggle_build_mode() -> void:
+	if build_mode:
+		exit_build_mode()
+	else:
+		enter_build_mode()
+
+
+## Build mode: frame the managed town, light up its free plots.
+func enter_build_mode() -> void:
+	var t: Town = Game.player_town()
+	if t == null:
+		Sfx.error()
+		return
+	cancel_target()
+	if modal.visible:
+		modal.call("close")
+	build_mode = true
+	_refresh_build_bar()
+	UiMotion.reveal(build_bar)
+	UiMotion.select_button(build_button)
+	if camera_rig != null:
+		_camera_before = {"position": camera_rig.position, "distance": float(camera_rig.get("distance"))}
+		camera_rig.call("glide", Game.roads.position_of(t.id), BUILD_MODE_DISTANCE)
+	Sfx.build_mode(true)
+	build_mode_changed.emit(true)
+
+
+## Leaves build mode: highlights off, the camera goes back where it was.
+func exit_build_mode() -> void:
+	if not build_mode:
+		return
+	build_mode = false
+	plot_tip.hide()
+	UiMotion.dismiss(build_bar)
+	UiMotion.select_button(build_button)
+	if camera_rig != null and not _camera_before.is_empty():
+		camera_rig.call("glide", _camera_before["position"], float(_camera_before["distance"]))
+	_camera_before = {}
+	Sfx.build_mode(false)
+	build_mode_changed.emit(false)
+
+
+## Close enough to read the 16 plots, far enough to see the whole field ring.
+const BUILD_MODE_DISTANCE := 78.0
+
+
+func _refresh_build_bar() -> void:
+	var t: Town = Game.player_town()
+	if t == null or _build_bar_label == null:
+		return
+	var free: int = 0
+	for p: Dictionary in t.plots:
+		if p["building"] == "":
+			free += 1
+	var left: int = t.plot_cap() - t.plots_used()
+	_build_bar_label.text = ("Click a glowing plot  ·  Plots %d/%d" % [t.plots_used(), t.plot_cap()]) if left > 0 \
+		else "Plots %d/%d: upgrade the Town Hall for more" % [t.plots_used(), t.plot_cap()]
+
+
+## Mouse over plot `index` of the managed town (-1 = none) at `screen`.
+func hover_plot(index: int, screen: Vector2) -> void:
+	var t: Town = Game.player_town()
+	if not build_mode or t == null or index < 0 or index >= t.plots.size():
+		plot_tip.hide()
+		return
+	var was: bool = plot_tip.visible and int(plot_tip.get_meta("plot", -1)) == index
+	_plot_tip_label.text = plot_tip_text(t, index)
+	plot_tip.set_meta("plot", index)
+	plot_tip.reset_size()
+	var vp: Vector2 = get_viewport_rect().size
+	var at: Vector2 = screen + Vector2(18, 18)
+	at.x = minf(at.x, vp.x - plot_tip.size.x - 8)
+	at.y = minf(at.y, vp.y - plot_tip.size.y - 8)
+	plot_tip.position = at
+	if not was:
+		plot_tip.show()
+		UiMotion.fade_in(plot_tip, 0.2)
+		Sfx.hover()
+
+
+## Tooltip for plot `i`: zone, what it is good for, what stands there.
+static func plot_tip_text(t: Town, i: int) -> String:
+	var p: Dictionary = t.plots[i]
+	var inside: bool = bool(p["inside"])
+	var col: String = (UiTheme.ZONE_INSIDE if inside else UiTheme.ZONE_OUTSIDE).to_html(false)
+	var lines: PackedStringArray = []
+	lines.append("[b][color=#%s]%s[/color][/b]  ·  Plot %d" % [col, "Inside the walls" if inside else "Outside the walls", i + 1])
+	lines.append("Safe until the town is captured" if inside else "+25% output  ·  Raiders can burn it")
+	var b: String = String(p["building"])
+	if b != "":
+		var d: Dictionary = Defs.building(b)
+		var lv: int = int(p["level"])
+		lines.append("[b]%s[/b] %s" % [d["name"], "under construction" if lv <= 0 else "L%d" % lv])
+		if bool(p["burned"]):
+			lines.append("[color=#%s]Burned: repair it to produce again[/color]" % UiTheme.RED.to_html(false))
+		lines.append("[color=#%s]Click to manage[/color]" % UiTheme.MUTED.to_html(false))
+	elif t.plots_used() >= t.plot_cap():
+		lines.append("[color=#%s]Locked: Plots %d/%d, upgrade the Town Hall[/color]" % [UiTheme.ZONE_LOCKED.to_html(false), t.plots_used(), t.plot_cap()])
+	else:
+		lines.append("For: %s" % ("economic and civic buildings" if inside else "Woodcutter, Quarry, Iron Mine, Farm"))
+		lines.append("[color=#%s]Click to build[/color]" % UiTheme.GOLD_LIGHT.to_html(false))
+	return "\n".join(lines)
+
+
+## Left-click on plot `index` of the managed town in build mode. An empty
+## plot opens its filtered build grid; a built one is selected. Returns what
+## happened: "grid", "selected", "locked" or "".
+func pick_plot(index: int) -> String:
+	var t: Town = Game.player_town()
+	if t == null or index < 0 or index >= t.plots.size():
+		return ""
+	plot_tip.hide()
+	var sel: Dictionary = ActionCatalog.sel_building(t.id, Town.plot_target(index))
+	if t.plots[index]["building"] != "":
+		select(sel)
+		Sfx.plot_pick()
+		return "selected"
+	if t.plots_used() >= t.plot_cap():
+		Sfx.error()
+		Game.log_event("Plots %d/%d: upgrade the Town Hall to build more" % [t.plots_used(), t.plot_cap()])
+		return "locked"
+	select(sel)
+	Sfx.plot_pick()
+	open_modal("build")
+	return "grid"
+
+
+func _on_build_placed(index: int, building_id: String) -> void:
+	modal.call("close")
+	var t: Town = Game.player_town()
+	if t != null and index >= 0 and index < t.plots.size():
+		Game.log_event("%s started %s the walls" % [Defs.building(building_id)["name"], "inside" if bool(t.plots[index]["inside"]) else "outside"])
+	select(ActionCatalog.sel_none())
+	if build_mode:
+		_refresh_build_bar()

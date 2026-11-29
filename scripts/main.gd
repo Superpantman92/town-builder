@@ -14,10 +14,13 @@ const TownVisual := preload("res://scripts/world/town_visual.gd")
 const RoutePreview := preload("res://scripts/world/route_preview.gd")
 const EngagementLayer := preload("res://scripts/world/engagement_layer.gd")
 const StressTest := preload("res://scripts/world/stress_test.gd")
+const BuildHighlights := preload("res://scripts/world/build_highlights.gd")
 
 ## Phase C top bar, command panel, pop-ups.
 var ui: Control
 var route_preview: Node3D
+## Build-mode plot markers (issue #139).
+var highlights: Node3D
 
 
 func _ready() -> void:
@@ -34,6 +37,13 @@ func _ready() -> void:
 	$UI.add_child(ui)
 	ui.minimap.set("camera_rig", camera_rig)
 	ui.army_selected.connect(func(id: int) -> void: armies.selected_id = id)
+	highlights = BuildHighlights.new()
+	add_child(highlights)
+	ui.build_mode_changed.connect(_on_build_mode_changed)
+	Game.player_town_changed.connect(func(_id: String) -> void:
+		if ui.build_mode:
+			_on_build_mode_changed(true))
+	Game.build_started.connect(_on_build_started)
 	var banner := WarningBanner.new()
 	banner.anchor_left = 0.5
 	banner.anchor_right = 0.5
@@ -92,6 +102,34 @@ static func _side_color(owner: String, c: Color) -> Color:
 	if owner == "neutral":
 		return Color(0.62, 0.32, 0.18)
 	return c
+
+
+func _on_build_mode_changed(on: bool) -> void:
+	var id: String = Game.player_town_id()
+	if on and world.sites.has(id):
+		highlights.call("show_for", id, world.sites[id])
+	else:
+		highlights.call("clear")
+
+
+## A juicy puff of dust where the player's new building goes up.
+func _on_build_started(id: String, target: String) -> void:
+	var t: Town = Game.town(id)
+	if t == null or t.owner != Game.PLAYER_TOWN or not Town.is_plot_target(target) or not world.sites.has(id):
+		return
+	var site: Node3D = world.sites[id]
+	var at: Vector3 = site.to_global(TownVisual.plot_pos(t, Town.plot_index(target)))
+	EngagementLayer.spawn_dust(self, at + Vector3(0, 0.4, 0), 14, 1.2)
+
+
+## Plot index of the managed town under a ground point, or -1.
+func managed_plot_at(ground: Vector3) -> int:
+	var id: String = Game.player_town_id()
+	var t: Town = Game.town(id)
+	if t == null or not world.sites.has(id):
+		return -1
+	var target: String = TownVisual.target_at(t, (world.sites[id] as Node3D).to_local(ground))
+	return Town.plot_index(target) if Town.is_plot_target(target) else -1
 
 
 func _on_match_ended(_won: bool) -> void:
@@ -219,6 +257,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		# A centred modal / picker / pause menu owns the screen: do not let a
 		# stray map click change the selection (and the form's target) behind it.
 		return
+	elif event is InputEventMouseMotion and ui.build_mode:
+		var mm := event as InputEventMouseMotion
+		var i: int = managed_plot_at(camera_rig.ground_at(mm.position))
+		highlights.call("set_hover", i)
+		ui.hover_plot(i, mm.position)
 	elif event is InputEventMouseMotion and ui.pending != "":
 		ui.hover_target(world.site_at(camera_rig.ground_at((event as InputEventMouseMotion).position)))
 	elif event is InputEventMouseButton:
@@ -226,6 +269,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		if not mb.pressed:
 			return
 		var ground: Vector3 = camera_rig.ground_at(mb.position)
+		if ui.build_mode and mb.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
+			_build_mode_click(mb.button_index, ground)
+			get_viewport().set_input_as_handled()
+			return
 		if mb.button_index == MOUSE_BUTTON_RIGHT:
 			if ui.pending != "":
 				ui.cancel_target()
@@ -236,3 +283,17 @@ func _unhandled_input(event: InputEvent) -> void:
 				ui.click_target(world.site_at(ground))
 				return
 			ui.select(selection_at(ground))
+
+
+## Build mode: left-click a plot picks it, right-click (or a click away from
+## the plots) leaves the mode.
+func _build_mode_click(button: int, ground: Vector3) -> void:
+	if button == MOUSE_BUTTON_RIGHT:
+		ui.exit_build_mode()
+		return
+	var i: int = managed_plot_at(ground)
+	if i >= 0:
+		ui.pick_plot(i)
+		return
+	ui.exit_build_mode()
+	ui.select(selection_at(ground))

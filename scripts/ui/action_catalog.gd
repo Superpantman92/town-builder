@@ -26,7 +26,7 @@ const ACTIONS := {
 	"info": ["Info", "i", KEY_I, "What it does and what the next level gives"],
 	"repair": ["Repair", "Re", KEY_Z, "Repair the burned building: 50% of its last cost, half its build time (output 0 until then)"],
 	"demolish": ["Demolish", "Dm", KEY_BACKSPACE, "Free: refunds 50% of its wood and stone and frees the plot"],
-	"build": ["Build", "Bu", KEY_Q, "Open the build grid"],
+	"build": ["Build", "Bu", KEY_Q, "Build mode: the camera frames your town and the free plots glow (gold inside the walls, green outside). Click one to build"],
 	"train": ["Train", "Tr", KEY_E, "Open the training screen"],
 	"research": ["Research", "Re", KEY_Y, "Blacksmith tiers and Watchtower intel (Spy Network, Royal Cartographers)"],
 	"trade": ["Trade", "Tr", KEY_T, "Trade board, Market swaps, offers and the Exchange"],
@@ -55,7 +55,7 @@ const ACTIONS := {
 ## Button set per selection kind, in grid order (5 x 3 = 15 max).
 const SETS := {
 	"none": ["build", "train", "research", "trade", "place_trade", "diplomacy", "new_army"],
-	"own_town": ["train", "build", "research", "trade", "place_trade", "diplomacy", "new_army", "defend_walls", "upgrade", "info"],
+	"own_town": ["train", "research", "trade", "place_trade", "diplomacy", "new_army", "defend_walls", "upgrade", "info"],
 	"plot": ["build", "info"],
 	"enemy_town": ["raid", "capture", "alliance", "trade", "gift", "intel"],
 	"fort": ["capture", "intel"],
@@ -495,7 +495,11 @@ static func run(sel: Dictionary, id: String) -> String:
 		"demolish":
 			Game.request_demolish(sel["site"], Town.plot_index(sel["target"]))
 			return "deselect"
-		"build", "train", "research", "diplomacy", "info":
+		"build":
+			# Map-first building (issue #139): an empty plot opens its filtered
+			# build grid; anywhere else Build enters build mode on the map.
+			return "modal:build" if sel.get("kind", "") == "plot" else "build_mode"
+		"train", "research", "diplomacy", "info":
 			return "modal:" + id
 		"trade":
 			return "modal:trade"

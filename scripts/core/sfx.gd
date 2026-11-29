@@ -9,6 +9,9 @@ var confirm_stream: AudioStreamWAV
 var error_stream: AudioStreamWAV
 var build_placed_stream: AudioStreamWAV
 var unit_trained_stream: AudioStreamWAV
+var build_mode_on_stream: AudioStreamWAV
+var build_mode_off_stream: AudioStreamWAV
+var plot_pick_stream: AudioStreamWAV
 var _players: Dictionary[AudioStreamWAV, AudioStreamPlayer] = {}
 ## Counts, for tests.
 var clicks: int = 0
@@ -19,6 +22,8 @@ var confirms: int = 0
 var errors: int = 0
 var builds_placed: int = 0
 var units_trained: int = 0
+var build_modes: int = 0
+var plot_picks: int = 0
 
 
 func _ready() -> void:
@@ -30,9 +35,15 @@ func _ready() -> void:
 	error_stream = chord([196.0, 233.08], 0.15, 0.40, 19.0)
 	build_placed_stream = chord([110.0, 330.0, 660.0], 0.10, 0.42, 36.0)
 	unit_trained_stream = chord([392.0, 587.33, 784.0], 0.20, 0.38, 14.0)
+	# Build mode: a rising open fifth in, a falling one out; a wooden tock
+	# when a plot is picked.
+	build_mode_on_stream = chord([293.66, 440.0, 587.33], 0.18, 0.30, 18.0)
+	build_mode_off_stream = chord([440.0, 293.66], 0.14, 0.26, 24.0)
+	plot_pick_stream = chord([220.0, 660.0], 0.08, 0.38, 40.0)
 	# Independent voices let a mechanical click and an outcome cue overlap.
 	for stream: AudioStreamWAV in [click_stream, thunk_stream, trade_stream, hover_stream,
-			confirm_stream, error_stream, build_placed_stream, unit_trained_stream]:
+			confirm_stream, error_stream, build_placed_stream, unit_trained_stream,
+			build_mode_on_stream, build_mode_off_stream, plot_pick_stream]:
 		var player := AudioStreamPlayer.new()
 		player.bus = &"Master"
 		player.stream = stream
@@ -116,6 +127,16 @@ func build_placed() -> void:
 func unit_trained() -> void:
 	units_trained += 1
 	_play(unit_trained_stream)
+
+
+func build_mode(on: bool) -> void:
+	build_modes += 1
+	_play(build_mode_on_stream if on else build_mode_off_stream)
+
+
+func plot_pick() -> void:
+	plot_picks += 1
+	_play(plot_pick_stream)
 
 
 func _play(stream: AudioStreamWAV) -> void:

@@ -33,7 +33,7 @@ func test_layout_hooks() -> void:
 	ui.top_bar.call("refresh")
 	assert_eq(plots.text, "Plots 0/5")
 	ui.select(ActionCatalog.sel_site("player"))
-	assert_eq(ui.grid.get_child_count(), 10, "town grid: Train..Info")
+	assert_eq(ui.grid.get_child_count(), 9, "town grid: Train..Info (Build lives in build mode)")
 	assert_eq(ui.grid.columns, 5, "two rows of five")
 
 
@@ -57,7 +57,9 @@ func test_build_window_tabs_and_cards() -> void:
 	Game.paused = true
 	var ui: Control = main.ui
 	ui.select(ActionCatalog.sel_site("player"))
-	ui.press("build")
+	assert_false(ui.buttons.has("build"), "the town centre no longer has a Build button (issue #139)")
+	# The town overview stays as the Build tab's fallback view.
+	ui.open_modal("build")
 	assert_true(ui.modal.visible)
 	var tabs: TabContainer = ui.modal.tabs
 	for i: int in tabs.get_tab_count():
@@ -102,7 +104,7 @@ func test_tab_fade_updates_the_active_action_and_reopening_interrupts_close() ->
 	var main: Node3D = _main()
 	Game.paused = true
 	var ui: Control = main.ui
-	ui.select(ActionCatalog.sel_site("player"))
+	ui.select(ActionCatalog.sel_building("player", Town.plot_target(Game.player_town().free_plot())))
 	ui.open_modal("build")
 	var build: ActionButton = ui.buttons["build"]
 	var info: ActionButton = ui.buttons["info"]

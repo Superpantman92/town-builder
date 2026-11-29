@@ -41,7 +41,7 @@ func test_selection_kinds() -> void:
 
 func test_button_sets_per_selection() -> void:
 	assert_eq(_ids(ActionCatalog.sel_site("player")),
-		["train", "build", "research", "trade", "place_trade", "diplomacy", "new_army", "defend_walls", "upgrade", "info"] as Array[String])
+		["train", "research", "trade", "place_trade", "diplomacy", "new_army", "defend_walls", "upgrade", "info"] as Array[String])
 	assert_eq(_ids(ActionCatalog.sel_site("baron")),
 		["raid", "capture", "alliance", "trade", "gift", "intel"] as Array[String])
 	assert_eq(_ids(ActionCatalog.sel_site("fort_east")), ["capture", "intel"] as Array[String])
