@@ -10,6 +10,7 @@ signal speed_changed(speed: float)
 signal training_finished(town_id: String, unit_id: String, count: int)
 signal research_finished(town_id: String, line: String, tier: int)
 signal event_logged(text: String)
+signal advisor_report_delivered(report: Dictionary)
 signal army_sent(army: Army)
 signal army_recalled(army: Army)
 signal army_arrived(army: Army)
@@ -62,6 +63,12 @@ var _met: Dictionary = {}
 ## army id -> {"town": target town id, "skew": fixed ETA skew (Intel)}.
 var warnings: Dictionary = {}
 var diplomacy := Diplomacy.new()
+## Filtered reports kept for the Log. Snapshots stay in the simulation.
+var advisor_reports: Array[Dictionary] = []
+var _advisor_previous: Dictionary = {}
+var _advisor_sample: Dictionary = {}
+var _next_advisor_sample: float
+var _next_advisor_report: float
 var difficulty: String = "normal"
 ## Active AI rivals (New Game option, 1-3). The rest stay dormant.
 var ai_count: int = 3
@@ -158,6 +165,11 @@ func new_game(seed_value: int = -1, p_difficulty: String = "", p_ai_count: int =
 			if active < ai_count:
 				ai[id] = AiController.new(id, t.owner)
 				active += 1
+	advisor_reports.clear()
+	_advisor_previous = _take_advisor_snapshot()
+	_advisor_sample = {}
+	_next_advisor_report = float(Intel.config()["report_interval_s"])
+	_next_advisor_sample = _next_advisor_report - float(Intel.config()["report_delay_s"])
 	match_started.emit()
 	trade_board_changed.emit()
 
@@ -371,15 +383,10 @@ func watches(viewer: String, town_id: String) -> bool:
 	return t != null and (t.owner == viewer or diplomacy.allied(t.owner, viewer))
 
 
-## Watchtower level `viewer` sees an attack on `town_id` with: the best of
-## the town's owner and their allies (allies share intel at their level).
-func intel_level(viewer: String, town_id: String) -> int:
-	var t: Town = site(town_id)
-	var owners: Array[String] = [viewer]
-	if t != null and t.owner != viewer:
-		owners.append(t.owner)
-	for o: String in diplomacy.allies_of(viewer):
-		owners.append(o)
+## Best working Watchtower across the viewer's towns and direct allies.
+func intel_level(viewer: String) -> int:
+	var owners: Array[String] = diplomacy.allies_of(viewer)
+	owners.append(viewer)
 	var best: int = 0
 	for id: String in town_order:
 		var tt: Town = towns[id]
@@ -391,11 +398,11 @@ func intel_level(viewer: String, town_id: String) -> int:
 ## Intel dictionary (see Intel.report) on a warned army, or {}.
 func intel_report(army_id: int, viewer: String) -> Dictionary:
 	var a: Army = army(army_id)
-	if a == null or not warnings.has(army_id):
+	if a == null or not warnings.has(army_id) or not watches(viewer, warnings[army_id]["town"]):
 		return {}
 	var w: Dictionary = warnings[army_id]
 	var t: Town = site(w["town"])
-	var r: Dictionary = Intel.report(a, intel_level(viewer, w["town"]), t.unit_count(), float(w["skew"]))
+	var r: Dictionary = Intel.report(a, intel_level(viewer), t.unit_count(), float(w["skew"]))
 	r["town"] = w["town"]
 	return r
 
@@ -410,24 +417,67 @@ func warnings_for(viewer: String) -> Array[Army]:
 	return out
 
 
-## Watchtower 4: armies (not yours) on a road edge touching a node within
-## one step of a town `viewer` owns with Watchtower 4.
-func spotted_armies(viewer: String) -> Array[Army]:
-	var near: Dictionary = {}
+## Enemy sightings extend from town outskirts and the viewer's territory.
+## Alliance intel raises the range, which is measured from the viewer's sites.
+func _visible_road_nodes(viewer: String, level: int) -> Dictionary:
+	var config: Dictionary = Intel.config()
+	var territory: Array[String] = []
 	for id: String in town_order:
-		var t: Town = towns[id]
-		if t.owner == viewer and t.level("watchtower") >= 4:
-			near[id] = true
-			for n: String in roads.adjacency.get(id, []):
-				near[n] = true
+		if town(id).owner == viewer:
+			territory.append(id)
+	for id: String in forts:
+		if site(id).owner == viewer:
+			territory.append(id)
+	var nodes: Dictionary = roads.nodes_within(town_order, int(config["base_road_hops"]))
+	nodes.merge(roads.nodes_within(territory, int(config["territory_road_hops"][level])))
+	return nodes
+
+
+func _army_in_sight(a: Army, viewer: String, nodes: Dictionary) -> bool:
+	if a.owner == viewer:
+		return true
+	if a.off_road:
+		var battle: Engagement = engagement(a.engagement_id)
+		if battle != null and battle.site_id != "":
+			return towns.has(battle.site_id) or nodes.has(battle.site_id)
+	var position: Vector3 = a.position(roads)
+	for id: String in town_order:
+		if Outskirts.in_ring(roads.position_of(id), position):
+			return true
+	return Intel.road_army_visible(a, roads, nodes)
+
+
+func army_visible(a: Army, viewer: String) -> bool:
+	if a == null:
+		return false
+	var level: int = intel_level(viewer)
+	return level >= int(Intel.config()["map_wide_level"]) or _army_in_sight(a, viewer, _visible_road_nodes(viewer, level))
+
+
+func visible_armies(viewer: String) -> Array[Army]:
+	var level: int = intel_level(viewer)
+	if level >= int(Intel.config()["map_wide_level"]):
+		return armies.duplicate()
+	var nodes: Dictionary = _visible_road_nodes(viewer, level)
 	var out: Array[Army] = []
 	for a: Army in armies:
-		if a.owner == viewer:
-			continue
-		var e: Array[String] = a.current_edge()
-		if near.has(e[0]) or near.has(e[1]):
+		if _army_in_sight(a, viewer, nodes):
 			out.append(a)
 	return out
+
+
+func engagement_visible(e: Engagement, viewer: String) -> bool:
+	var level: int = intel_level(viewer)
+	if level >= int(Intel.config()["map_wide_level"]):
+		return true
+	var nodes: Dictionary = _visible_road_nodes(viewer, level)
+	if e.site_id != "" and nodes.has(e.site_id):
+		return true
+	for side: Array in e.sides:
+		for a: Army in side:
+			if not e.left.has(a.id) and _army_in_sight(a, viewer, nodes):
+				return true
+	return false
 
 
 ## Defender choice "Meet on road": intercept warned army `army_id` at `node_id`
@@ -468,6 +518,45 @@ func _process(delta: float) -> void:
 
 ## Advances the world by dt seconds of game time.
 func step(dt: float) -> void:
+	var remaining: float = dt
+	while remaining > 0.0 and not match_over:
+		var boundary: float = _next_advisor_sample if _advisor_sample.is_empty() else _next_advisor_report
+		var until_boundary: float = boundary - clock
+		# Snap very small floating-point errors at the boundary (e.g. 60 FPS).
+		if remaining < until_boundary - 0.00000001:
+			_step_world(remaining)
+			return
+		_step_world(until_boundary)
+		remaining -= until_boundary
+		if match_over:
+			return
+		if _advisor_sample.is_empty():
+			_advisor_sample = _take_advisor_snapshot()
+		else:
+			_deliver_advisor_report()
+
+
+func _take_advisor_snapshot() -> Dictionary:
+	var sites: Array[Town] = []
+	for id: String in town_order:
+		sites.append(town(id))
+	for id: String in forts:
+		sites.append(site(id))
+	return AdvisorReport.snapshot(clock, all_owners(), sites, armies, engagements, diplomacy)
+
+
+func _deliver_advisor_report() -> void:
+	var report: Dictionary = AdvisorReport.reveal(_advisor_sample, _advisor_previous, PLAYER_TOWN, intel_level(PLAYER_TOWN), clock)
+	_advisor_previous = _advisor_sample
+	_advisor_sample = {}
+	_next_advisor_report += float(Intel.config()["report_interval_s"])
+	_next_advisor_sample = _next_advisor_report - float(Intel.config()["report_delay_s"])
+	advisor_reports.append(report)
+	log_event("Advisor report available")
+	advisor_report_delivered.emit(report)
+
+
+func _step_world(dt: float) -> void:
 	if match_over:
 		return
 	clock += dt
@@ -1116,7 +1205,8 @@ func break_alliance(a: String, b: String) -> void:
 	if diplomacy.allied(a, b):
 		diplomacy.break_alliance(a, b)
 		diplomacy.change(a, b, -20)
-		log_event("Alliance between %s and %s broken" % [owner_name(a), owner_name(b)])
+		if a == PLAYER_TOWN or b == PLAYER_TOWN:
+			log_event("Alliance between %s and %s broken" % [owner_name(a), owner_name(b)])
 		diplomacy_changed.emit()
 
 
@@ -1529,8 +1619,7 @@ func _start_siege(a: Army, home: Town, dest: Town) -> Engagement:
 		e.add_army(w, BattleSim.DEFENDER, e.center + e.fwd * 6.0, town(w.origin))
 		w.engagement_id = e.id
 	engagements.append(e)
-	latest_battle_pos = e.center
-	has_latest_battle = true
+	_remember_visible_battle(e)
 	engagement_started.emit(e)
 	resources_changed.emit(dest.id)
 	if a.owner == PLAYER_TOWN or dest.owner == PLAYER_TOWN:
@@ -1626,13 +1715,18 @@ func _start_engagement(a: Army, pa: Vector3, b: Army, pb: Vector3, site_id: Stri
 	a.engagement_id = e.id
 	b.engagement_id = e.id
 	engagements.append(e)
-	latest_battle_pos = e.center
-	has_latest_battle = true
+	_remember_visible_battle(e)
 	engagement_started.emit(e)
 	if a.owner == PLAYER_TOWN or b.owner == PLAYER_TOWN:
 		var where: String = "outskirts of %s" % site(site_id).display_name if site(site_id) != null else "road"
 		log_event("Battle on the %s: %s vs %s (Space to watch)" % [where, owner_name(a.owner), owner_name(b.owner)])
 	return e
+
+
+func _remember_visible_battle(e: Engagement) -> void:
+	if engagement_visible(e, PLAYER_TOWN):
+		latest_battle_pos = e.center
+		has_latest_battle = true
 
 
 ## Friends of `a` on one side and a foe on the other: that side, else -1.

@@ -38,7 +38,7 @@ const ACTIONS := {
 	"capture": ["Capture", "Ca", KEY_C, "Siege the town and take it"],
 	"alliance": ["Offer Alliance", "Of", KEY_L, "Propose an alliance (needs an Embassy slot and +30 relation)"],
 	"gift": ["Send Gift", "Se", KEY_G, "Gift 10 of your most plentiful resource (+2 relation)"],
-	"intel": ["View Intel", "Vi", KEY_V, "What your Watchtower knows"],
+	"intel": ["View Intel", "Vi", KEY_V, "View the advisor report or intel on a spotted army"],
 	"attack": ["Attack", "At", KEY_A, "March on a town to capture it"],
 	"defend_outskirts": ["Defend Outskirts", "De", KEY_O, "Hold the field ring (no wall bonus)"],
 	"halt": ["Halt", "Ha", KEY_H, "Stop and block the road here"],
@@ -247,6 +247,8 @@ static func disabled_reason(sel: Dictionary, id: String) -> String:
 	var t: Town = _town(sel)
 	var me: Town = Game.player_town()
 	var a: Army = _army(sel)
+	if sel.get("kind", "") == "enemy_army" and not Game.army_visible(a, Game.PLAYER_TOWN):
+		return "Army out of sight"
 	match id:
 		"upgrade":
 			var target: String = upgrade_target(sel)
@@ -322,7 +324,7 @@ static func disabled_reason(sel: Dictionary, id: String) -> String:
 		"intel":
 			if sel.get("kind", "") == "building":
 				return ""
-			if Game.intel_level(Game.PLAYER_TOWN, Game.PLAYER_TOWN) < 1:
+			if Game.intel_level(Game.PLAYER_TOWN) < 1:
 				return "Needs Watchtower 1"
 		"defend_walls":
 			if a != null:
@@ -492,7 +494,7 @@ static func run(sel: Dictionary, id: String) -> String:
 		"place_trade":
 			return "panel:place_trade"
 		"intel":
-			return "modal:info"
+			return "modal:info" if a != null else "advisor"
 		"new_army":
 			return "form:new"
 		"split":
@@ -584,16 +586,18 @@ static func outcome_band(p_units: Dictionary, target: String) -> String:
 ## Rows for the picker: {"army": id (-1 = garrison), "label", "eta", "band", "reason"}.
 static func picker_options(kind: String, target: String, enemy_id: int = -1) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
+	var enemy: Army = Game.army(enemy_id) if kind == "intercept" else null
+	if kind == "intercept" and not Game.army_visible(enemy, Game.PLAYER_TOWN):
+		return out
 	var order: int = Army.Order.RAID if kind == "raid" else Army.Order.ATTACK
 	for a: Army in free_armies():
 		var row: Dictionary = {"army": a.id, "label": "%s · %d units" % [a.name if a.name != "" else "Army", a.size()]}
 		if kind == "intercept":
-			var enemy: Army = Game.army(enemy_id)
-			var node: String = Game.best_intercept_node(enemy, a) if enemy != null else ""
+			var node: String = Game.best_intercept_node(enemy, a)
 			row["node"] = node
 			var pv: Dictionary = Game.preview_order(a.id, Army.Order.HALT, node)
 			row["eta"] = float(pv.get("eta", 0.0))
-			row["band"] = "Even" if enemy == null else _band_vs(a.units, enemy.units)
+			row["band"] = _band_vs(a.units, enemy.units)
 			row["reason"] = Game.order_block_reason(a.id, Army.Order.HALT, node) if node != "" else "No road ahead"
 		else:
 			var pv: Dictionary = Game.preview_order(a.id, order, target)

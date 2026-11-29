@@ -7,7 +7,7 @@ extends PanelContainer
 ## intercept node).
 
 var army_id: int = -1
-## Headline: army -> target (mockup row 1); _text holds intel and ETA.
+## Headline identifies the threatened town; _text holds intel and ETA.
 var title: Label
 var _text: Label
 var _buttons: Dictionary = {}
@@ -121,14 +121,9 @@ func refresh() -> void:
 	var r: Dictionary = Game.intel_report(a.id, Game.PLAYER_TOWN)
 	var t: Town = Game.site(r.get("town", ""))
 	var where: String = t.display_name if t != null else "?"
-	var army_name: String = a.name if a.name != "" else "army"
-	var status: String = ""
-	if a.engagement_id >= 0:
-		status = " · IN BATTLE"
-	elif a.state == Army.State.RAIDING:
-		status = " · RAIDING THE OUTSKIRTS"
-	title.text = "%s's %s → %s%s" % [Game.owner_name(a.owner), army_name, where, status]
-	_text.text = Intel.describe(r, Game.owner_name(a.owner))
+	var attacker: String = Game.owner_name(r["attacker"]) if r.has("attacker") else ""
+	title.text = "%s attacks %s" % [attacker, where] if attacker != "" else "Attack incoming at %s" % where
+	_text.text = Intel.describe(r, "", false)
 	var is_answered: bool = answered.has(a.id)
 	for k: String in _buttons:
 		(_buttons[k] as Button).visible = not is_answered

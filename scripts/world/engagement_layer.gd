@@ -36,13 +36,17 @@ func _process(_delta: float) -> void:
 func sync() -> void:
 	var live: Dictionary = {}
 	for e: Engagement in Game.engagements:
+		if not Game.engagement_visible(e, Game.PLAYER_TOWN):
+			continue
 		live[e.id] = true
 		if not _views.has(e.id):
 			_views[e.id] = _make_view(e)
 		_update_view(e, _views[e.id])
 	for id: int in _views.keys():
 		if not live.has(id):
-			((_views[id] as Dictionary)["root"] as Node).queue_free()
+			var root: Node3D = _views[id]["root"]
+			root.hide()
+			root.queue_free()
 			_views.erase(id)
 	_sync_raids()
 
@@ -404,7 +408,7 @@ static func spawn_dust(parent: Node, at: Vector3, amount: int, size: float) -> C
 ## "Looting 63%" ring label over each field being raided.
 func _sync_raids() -> void:
 	var live: Dictionary = {}
-	for a: Army in Game.armies:
+	for a: Army in Game.visible_armies(Game.PLAYER_TOWN):
 		if a.state != Army.State.RAIDING or a.raid.is_empty():
 			continue
 		live[a.id] = true
