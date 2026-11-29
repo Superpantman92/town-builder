@@ -1,7 +1,16 @@
 extends Node3D
-## Neutral fort: a small square walled keep at a crossroads.
+## Neutral fort: a small square walled keep at a crossroads. The gate faces
+## local +Z and swaps to ModelLibrary `wall_gate_broken` when a siege breaks
+## it (Town.breach != ""), like a town's gatehouse.
+
+const TownVisual := preload("res://scripts/world/town_visual.gd")
 
 @export var display_name: String = "Fort"
+## Fort site id (Game.forts key); set by MapBuilder.
+@export var fort_id: String = ""
+
+var label: SiteLabel
+var _gate: Node3D
 
 
 func _ready() -> void:
@@ -17,12 +26,32 @@ func _ready() -> void:
 	MeshKit.box(self, Vector3(4.5, 6.0, 4.5), Vector3(0, 3.0, 0), Palette.STONE_DARK)
 	MeshKit.box(self, Vector3(5.0, 0.6, 5.0), Vector3(0, 6.3, 0), Palette.STONE)
 	MeshKit.banner(self, Vector3(0, 6.6, 0), Palette.NEUTRAL, 3.0)
-	var label := Label3D.new()
-	label.text = display_name
-	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	label.pixel_size = 0.09
-	label.font_size = 32
-	label.outline_size = 7
-	label.no_depth_test = true
+	label = SiteLabel.new(display_name, 32)
 	label.position = Vector3(0, 11, 0)
 	add_child(label)
+	Game.walls_changed.connect(_on_walls_changed)
+	rebuild_gate()
+
+
+func _on_walls_changed(id: String) -> void:
+	if id == fort_id:
+		rebuild_gate()
+
+
+func is_gate_broken() -> bool:
+	var f: Town = Game.site(fort_id)
+	return f != null and f.breach != ""
+
+
+## Intact or broken gate in the +Z wall (ModelLibrary id with a primitive fallback).
+func rebuild_gate() -> void:
+	if _gate != null:
+		remove_child(_gate)
+		_gate.queue_free()
+	var broken: bool = is_gate_broken()
+	var door_h: float = 2.8
+	_gate = ModelLibrary.instance("wall_gate_broken" if broken else "wall_gate",
+		func() -> Node3D: return TownVisual._broken_gate_fallback(door_h) if broken else TownVisual._gate_fallback(door_h))
+	_gate.name = "GateBroken" if broken else "Gate"
+	_gate.position = Vector3(0, 0, 7.6)
+	add_child(_gate)

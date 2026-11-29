@@ -758,13 +758,19 @@ func _land(p: Projectile) -> void:
 		if p.team == ATTACKER and has_wall() and absf(p.to.y - WALL_Y) <= p.splash + 1.0 and p.structure_damage > 0.0:
 			# Catapult stones on the wall top chip the segment too.
 			_damage_wall(p.structure_damage * float(Defs.mil("catapult_segment_share")), p.to)
+		var hits: Array = []
 		for o: Soldier in soldiers:
 			if o.alive and o.pos.distance_to(p.to) <= p.splash:
 				# Crews aim away from their own men: friends in the splash are
 				# only hit some of the time.
 				if o.team == p.team and rng.randf() >= float(Defs.mil("splash_friendly_hit_chance")):
 					continue
-				_hit_by(p, o)
+				hits.append([o.pos.distance_to(p.to), o])
+		# Balance (Phase C-b): nearest few only, damage falls off to the edge,
+		# so one stone can't wipe a packed gate defence.
+		hits.sort_custom(func(x: Array, y: Array) -> bool: return float(x[0]) < float(y[0]))
+		for i: int in mini(hits.size(), int(Defs.mil("splash_max_victims"))):
+			_hit_by(p, hits[i][1], splash_falloff(float(hits[i][0]), p.splash))
 		return
 	var victim: Soldier = null
 	if p.hit and p.target != null and p.target.alive:
@@ -782,8 +788,17 @@ func _land(p: Projectile) -> void:
 		_hit_by(p, victim)
 
 
-func _hit_by(p: Projectile, o: Soldier) -> void:
-	var mult: float = 1.0
+## Splash damage multiplier at `d` m from the impact: 1.0 at the centre,
+## `splash_falloff_edge` at the rim (linear).
+static func splash_falloff(d: float, radius: float) -> float:
+	if radius <= 0.0:
+		return 1.0
+	var edge: float = float(Defs.mil("splash_falloff_edge"))
+	return lerpf(1.0, edge, clampf(d / radius, 0.0, 1.0))
+
+
+func _hit_by(p: Projectile, o: Soldier, dmg_scale: float = 1.0) -> void:
+	var mult: float = dmg_scale
 	if o.on_wall:
 		mult = float(Defs.mil("wall_ranged_damage_taken"))
 	var dmg: float = maxf(damage_roll(rng, p.dmin, p.dmax, o.armour, p.armour_pierce) * mult, 1.0)
