@@ -1,5 +1,5 @@
 extends GutTest
-## Armies, marching, recall, the placeholder resolver, raids and captures (GDD 5).
+## Armies, marching, recall, the battle resolver, raids and captures (GDD 5).
 
 
 func before_each() -> void:
@@ -207,13 +207,14 @@ func test_forts_have_garrison_and_give_production_bonus() -> void:
 
 func test_resolver_interface_and_wall_bonus() -> void:
 	var def_town: Town = Town.create_start("d", "D", "baron", Color.RED)
-	var r: BattleResult = BattleResolver.resolve({"footman": 10}, null, {"footman": 5}, def_town, {"rng": _rng()})
+	var r: BattleResult = BattleResolver.resolve({"footman": 10}, null, {"footman": 8}, def_town, {"rng": _rng()})
 	assert_true(r.attacker_won)
-	assert_eq(int(r.defender_losses["footman"]), 5)
+	assert_eq(int(r.defender_losses["footman"]), 8)
 	assert_gt(int(r.attacker_losses.get("footman", 0)), 0)
 	assert_lt(int(r.attacker_losses.get("footman", 0)), 10)
 	def_town.levels["wall"] = 5
-	var r2: BattleResult = BattleResolver.resolve({"footman": 6}, null, {"footman": 5}, def_town, {"rng": _rng()})
+	# Phase 3: footmen can't hack a Wall L5 gate, so the assault stalls.
+	var r2: BattleResult = BattleResolver.resolve({"footman": 6}, null, {"footman": 5}, def_town, {"rng": _rng(), "mode": Army.Mode.CAPTURE})
 	assert_false(r2.attacker_won, "Wall L5 gives +50%")
 
 
