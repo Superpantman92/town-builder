@@ -1,26 +1,38 @@
 extends Node3D
-## Placeholder army on the map: a banner and a few chunky soldiers in the
-## owner's colour, plus a floating label (owner, size, ETA).
+## An army on the map (docs/REDESIGN_ARMIES_UI.md 1.3, 1.8). Close up: a
+## column two abreast, 1.5 m apart, banner bearer leading, one figure per
+## soldier (capped). Zoomed out (STRATEGIC): a banner token with the unit
+## count, a strength bar and the order icon. Figures come from ModelLibrary
+## ("unit_<type>"), with the primitive soldier as fallback.
 
-const FIGURES := 5
+## Most figures drawn per army; the token shows the real count.
+const MAX_FIGURES := 24
+## Camera distance beyond which the army is drawn as a token.
+const STRATEGIC_DISTANCE := 150.0
 
 var army_id: int = -1
 var color: Color = Color.WHITE
 var _label: Label3D
 ## Red marker under armies the player is warned about (phase 4).
 var _alert: Node3D
+var _column: Node3D
+var _token: Node3D
+var _bar_fill: MeshInstance3D
+var _selected_ring: MeshInstance3D
+var _units_key: String = ""
+var selected: bool = false
 
 
 func _ready() -> void:
-	for i: int in FIGURES:
-		var fig := Node3D.new()
-		fig.position = Vector3((i % 3 - 1) * 1.1, 0, (i / 3) * 1.2 - 0.4)
-		add_child(fig)
-		MeshKit.box(fig, Vector3(0.7, 0.9, 0.45), Vector3(0, 0.75, 0), color)
-		MeshKit.sphere(fig, 0.3, Vector3(0, 1.45, 0), Palette.PLASTER)
-		MeshKit.box(fig, Vector3(0.12, 0.6, 0.5), Vector3(0.42, 0.8, 0), Palette.WOOD_DARK)
-		MeshKit.box(fig, Vector3(0.25, 0.5, 0.25), Vector3(0, 0.25, 0), Palette.WOOD_DARK)
-	MeshKit.banner(self, Vector3(-0.3, 0, -1.2), color, 3.2)
+	_column = Node3D.new()
+	_column.name = "Column"
+	add_child(_column)
+	_token = Node3D.new()
+	_token.name = "Token"
+	add_child(_token)
+	MeshKit.banner(_token, Vector3(0, 0, 0), color, 7.0)
+	MeshKit.box(_token, Vector3(4.2, 0.5, 0.2), Vector3(0, 8.2, 0), Color(0.08, 0.08, 0.1))
+	_bar_fill = MeshKit.box(_token, Vector3(4.0, 0.4, 0.25), Vector3(0, 8.2, 0), Color(0.3, 0.85, 0.35))
 	_label = Label3D.new()
 	_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_label.pixel_size = 0.06
@@ -33,18 +45,91 @@ func _ready() -> void:
 	add_child(_alert)
 	MeshKit.box(_alert, Vector3(5.0, 0.15, 5.0), Vector3(0, 0.08, 0), Color(0.9, 0.1, 0.1))
 	_alert.visible = false
+	_selected_ring = MeshKit.box(self, Vector3(4.0, 0.12, 4.0), Vector3(0, 0.06, 0), Color(0.89, 0.71, 0.29))
+	_selected_ring.visible = false
+
+
+## Slot offsets (x, z) of the column: banner at the head (z = 0), then pairs
+## of soldiers 1.5 m apart behind it. The army faces +Z of its node.
+static func column_slots(count: int) -> Array[Vector2]:
+	var spacing: float = float(Defs.mil("column_spacing"))
+	var width: int = int(Defs.mil("column_width"))
+	var out: Array[Vector2] = []
+	for i: int in count:
+		var row: int = i / width
+		var col: int = i % width
+		var x: float = (float(col) - float(width - 1) / 2.0) * spacing
+		out.append(Vector2(x, -float(row + 1) * spacing))
+	return out
+
+
+func _rebuild(a: Army) -> void:
+	for c: Node in _column.get_children():
+		c.queue_free()
+	var kinds: Array[String] = []
+	for u: String in a.units:
+		for i: int in int(a.units[u]):
+			if kinds.size() < MAX_FIGURES:
+				kinds.append(u)
+	var slots: Array[Vector2] = column_slots(kinds.size())
+	var bearer: Node3D = ModelLibrary.instance("army_banner", func() -> Node3D:
+		var b := Node3D.new()
+		MeshKit.banner(b, Vector3.ZERO, color, 3.2)
+		return b)
+	_column.add_child(bearer)
+	for i: int in kinds.size():
+		var u: String = kinds[i]
+		var fig: Node3D = ModelLibrary.instance("unit_" + u, _primitive_soldier)
+		fig.position = Vector3(slots[i].x, 0, slots[i].y)
+		# Models face -Z by convention; the column marches towards +Z.
+		fig.rotation.y = PI
+		_column.add_child(fig)
+
+
+func _primitive_soldier() -> Node3D:
+	var fig := Node3D.new()
+	MeshKit.box(fig, Vector3(0.6, 0.8, 0.4), Vector3(0, 0.65, 0), color)
+	MeshKit.sphere(fig, 0.26, Vector3(0, 1.3, 0), Palette.PLASTER)
+	MeshKit.box(fig, Vector3(0.22, 0.45, 0.22), Vector3(0, 0.22, 0), Palette.WOOD_DARK)
+	return fig
+
+
+func is_strategic() -> bool:
+	var cam: Camera3D = get_viewport().get_camera_3d() if is_inside_tree() else null
+	if cam == null:
+		return false
+	return cam.global_position.distance_to(global_position) > STRATEGIC_DISTANCE
 
 
 func sync(a: Army) -> void:
+	var key: String = str(a.units)
+	if key != _units_key:
+		_units_key = key
+		_rebuild(a)
 	var prev: Vector3 = position
 	position = a.position(Game.roads)
 	var d: Vector3 = position - prev
 	if d.length() > 0.001:
 		rotation.y = atan2(d.x, d.z)
+	var strategic: bool = is_strategic()
+	_column.visible = not strategic
+	_token.visible = strategic
+	var s: float = a.strength()
+	_bar_fill.scale = Vector3(maxf(s, 0.02), 1, 1)
+	_bar_fill.position.x = -2.0 * (1.0 - s)
+	_selected_ring.visible = selected
 	var warned: bool = Game.warnings.has(a.id) and Game.watches(Game.PLAYER_TOWN, Game.warnings[a.id]["town"])
 	_alert.visible = warned
 	if warned:
 		var pulse: float = 1.0 + 0.25 * sin(Time.get_ticks_msec() / 150.0)
 		_alert.scale = Vector3(pulse, 1.0, pulse)
 	_label.modulate = Color(1, 0.35, 0.3) if warned else Color.WHITE
-	_label.text = "%s%s · %d · %s" % ["! " if warned else "", Game.owner_name(a.owner), a.size(), Game.format_clock(ceilf(a.eta()))]
+	_label.position.y = 10.0 if strategic else 4.6
+	_label.text = label_text(a, warned)
+
+
+static func label_text(a: Army, warned: bool = false) -> String:
+	var who: String = a.name if a.name != "" and a.owner == Game.PLAYER_TOWN else Game.owner_name(a.owner)
+	var icon: String = a.order_icon()
+	var tail: String = Game.format_clock(ceilf(a.eta())) if a.state == Army.State.MARCHING else Army.STATE_NAMES[a.state]
+	return "%s%s%s · %d · %s" % ["! " if warned else "", (icon + " ") if icon != "" else "", who, a.size(), tail]
