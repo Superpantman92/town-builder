@@ -11,6 +11,9 @@ signal menu_pressed
 const SHOWN: Array[String] = ["wood", "stone", "iron", "grain", "gold"]
 
 var chips: Dictionary = {}
+var row: HBoxContainer
+## True when narrow: chips drop the storage cap.
+var compact: bool = false
 var _pop: Label
 var _clock: Label
 var _pause: Button
@@ -28,9 +31,18 @@ func _ready() -> void:
 	sb.content_margin_top = 2
 	sb.content_margin_bottom = 2
 	add_theme_stylebox_override("panel", sb)
-	var row := HBoxContainer.new()
+	# The row lives in a plain holder (not a container) so it can shrink to
+	# fit when the scaled view is narrow (UI scale 150% at 16:9 = 853 px).
+	var holder := Control.new()
+	holder.name = "Holder"
+	holder.clip_contents = true
+	holder.custom_minimum_size.y = UiTheme.TOP_BAR_H - 4.0
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(holder)
+	holder.resized.connect(fit_row)
+	row = HBoxContainer.new()
 	row.name = "Row"
-	add_child(row)
+	holder.add_child(row)
 	var left := HBoxContainer.new()
 	left.name = "Resources"
 	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -81,10 +93,28 @@ func _ready() -> void:
 	_text_button(right, "ArmiesButton", "Armies", "Your armies: click one to select it").pressed.connect(func() -> void: armies_pressed.emit())
 	_text_button(right, "DiplomacyButton", "Diplomacy", "Relations, gifts and alliances (D with your town selected)").pressed.connect(func() -> void: diplomacy_pressed.emit())
 	_text_button(right, "LogButton", "Log", "Full event log").pressed.connect(func() -> void: log_pressed.emit())
-	_text_button(right, "BigButton", "Menu", "Pause menu (Esc with nothing selected)").pressed.connect(func() -> void: menu_pressed.emit())
+	_text_button(right, "MenuButton", "Menu", "Pause menu (Esc with nothing selected)").pressed.connect(func() -> void: menu_pressed.emit())
 	Game.speed_changed.connect(func(_s: float) -> void: _refresh_speed())
 	refresh()
 	_refresh_speed()
+	fit_row.call_deferred()
+
+
+## Lay the row out at full width, or scale it down to fit a narrow bar.
+func fit_row() -> void:
+	var holder: Control = row.get_parent()
+	var avail: Vector2 = holder.size
+	if avail.x <= 0.0:
+		return
+	var want_compact: bool = avail.x < 1180.0
+	if want_compact != compact:
+		compact = want_compact
+		refresh()
+	var need: float = row.get_combined_minimum_size().x
+	var s: float = minf(1.0, avail.x / maxf(need, 1.0))
+	row.scale = Vector2(s, s)
+	row.size = Vector2(avail.x / s, avail.y / s)
+	row.position = Vector2(0, 0)
 
 
 func _chip_icon(parent: Control, r: String) -> void:
@@ -126,14 +156,14 @@ func refresh() -> void:
 		var l: Label = chips[r]
 		var amount: float = float(t.stock[r])
 		var rate: float = float(net.get(r, 0.0))
-		if r == "gold":
+		var cap: float = Economy.cap(t, r) if r != "gold" else INF
+		if r == "gold" or compact:
 			l.text = "%d %s" % [int(amount), _signed(rate)]
 		else:
-			var cap: float = Economy.cap(t, r)
 			l.text = "%d/%d %s" % [int(amount), int(cap), _signed(rate)]
-			if amount >= cap * 0.9:
-				l.add_theme_color_override("font_color", UiTheme.AMBER)
-				continue
+		if amount >= cap * 0.9:
+			l.add_theme_color_override("font_color", UiTheme.AMBER)
+			continue
 		if rate < 0.0:
 			l.add_theme_color_override("font_color", UiTheme.RED)
 		else:
