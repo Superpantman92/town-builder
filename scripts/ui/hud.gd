@@ -10,6 +10,7 @@ var _gold: Label
 var _pop: Label
 var _clock: Label
 var _speed_buttons: Dictionary = {}
+var _pause: Button
 
 
 func _ready() -> void:
@@ -43,11 +44,21 @@ func _ready() -> void:
 	row.add_child(_clock)
 	_clock.mouse_filter = Control.MOUSE_FILTER_PASS
 	_clock.tooltip_text = "Match time. Rates are per minute."
+	_pause = Button.new()
+	_pause.name = "PauseButton"
+	_pause.text = "⏸"
+	_pause.toggle_mode = true
+	_pause.tooltip_text = "Pause (P). Orders still work while paused."
+	_pause.focus_mode = Control.FOCUS_NONE
+	_pause.pressed.connect(func() -> void:
+		Game.paused = _pause.button_pressed
+		_refresh_speed())
+	row.add_child(_pause)
 	for s: float in Game.SPEEDS:
 		var b := Button.new()
 		b.text = "%dx" % int(s)
 		b.toggle_mode = true
-		b.tooltip_text = "Game speed %dx" % int(s)
+		b.tooltip_text = "Game speed %dx (%d)" % [int(s), Game.SPEEDS.find(s) + 1]
 		b.focus_mode = Control.FOCUS_NONE
 		b.pressed.connect(Game.set_speed.bind(s))
 		row.add_child(b)
@@ -85,6 +96,8 @@ func refresh() -> void:
 
 
 func _refresh_speed() -> void:
+	if _pause != null:
+		_pause.set_pressed_no_signal(Game.paused)
 	for s: float in _speed_buttons:
 		(_speed_buttons[s] as Button).button_pressed = is_equal_approx(s, Game.speed)
 

@@ -63,6 +63,15 @@ class Soldier:
 	var since_attack: float = 99.0
 	var since_hit: float = 99.0
 	var since_death: float = 0.0
+	## Map combat (Engagement): army the soldier belongs to, -1 otherwise.
+	var army_id: int = -1
+	## Running away (morale retreat): no attacks, enemies get free hits.
+	var retreating: bool = false
+	var retreat_dir: Vector2 = Vector2.DOWN
+	## Seconds spent turning before running (no attacks: free hits).
+	var retreat_wait: float = 0.0
+	## Left the battle alive (retreated off the field).
+	var left_field: bool = false
 
 
 class Projectile:
@@ -410,6 +419,14 @@ func step() -> void:
 
 func _act(s: Soldier, dt: float) -> void:
 	s.moving = false
+	if s.retreating:
+		if s.retreat_wait > 0.0:
+			s.retreat_wait -= dt
+			return
+		s.moving = true
+		s.facing = s.retreat_dir
+		s.pos = _clamp_wall(s.pos, s.pos + s.retreat_dir * s.speed * dt)
+		return
 	if s.target_gate:
 		var gp: Vector2 = _gate_point(s)
 		if s.pos.distance_to(gp) <= s.reach + RADIUS + 0.3 or (s.ranged and s.pos.distance_to(Vector2(gp.x, 0.0)) <= s.reach):
@@ -684,6 +701,21 @@ func _hit_by(p: Projectile, o: Soldier) -> void:
 		mult = float(Defs.mil("wall_ranged_damage_taken"))
 	var dmg: float = maxf(damage_roll(rng, p.dmin, p.dmax, o.armour, p.armour_pierce) * mult, 1.0)
 	_hurt(o, dmg, p.shooter_unit, p.team)
+
+
+## Takes a living soldier off the field without killing it (retreat).
+func withdraw(s: Soldier) -> void:
+	if not s.alive:
+		return
+	s.alive = false
+	s.left_field = true
+	_alive[s.team] -= 1
+
+
+## Re-checks the end condition now (after withdrawals).
+func check_end() -> void:
+	if not finished:
+		_check_end()
 
 
 # --- End and result -------------------------------------------------------

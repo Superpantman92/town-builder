@@ -28,13 +28,18 @@ func focus(target: Vector3) -> void:
 	_apply()
 
 
+## True while an army is selected: A and W are order hotkeys (Attack, Defend
+## Walls), so only the arrow keys pan on those axes.
+var order_keys: bool = false
+
+
 func _process(delta: float) -> void:
 	var move := Vector2.ZERO
-	if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP):
+	if (Input.is_key_pressed(KEY_W) and not order_keys) or Input.is_key_pressed(KEY_UP):
 		move.y -= 1
 	if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN):
 		move.y += 1
-	if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT):
+	if (Input.is_key_pressed(KEY_A) and not order_keys) or Input.is_key_pressed(KEY_LEFT):
 		move.x -= 1
 	if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT):
 		move.x += 1

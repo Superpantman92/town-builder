@@ -18,6 +18,7 @@ const DiplomacyPanel := preload("res://scripts/ui/diplomacy_panel.gd")
 const OfferPopup := preload("res://scripts/ui/offer_popup.gd")
 const ArmyCommand := preload("res://scripts/ui/army_command.gd")
 const RoutePreview := preload("res://scripts/world/route_preview.gd")
+const EngagementLayer := preload("res://scripts/world/engagement_layer.gd")
 
 ## The open Battle view, or null.
 var battle: Node3D
@@ -38,6 +39,9 @@ func _ready() -> void:
 	Game.interactive_battles = true
 	Game.ai_enabled = true
 	Game.battle_started.connect(_on_battle_started)
+	var battles := EngagementLayer.new()
+	battles.name = "EngagementLayer"
+	add_child(battles)
 	route_preview = RoutePreview.new()
 	route_preview.name = "RoutePreview"
 	add_child(route_preview)
@@ -84,7 +88,7 @@ func _ready() -> void:
 	$UI.add_child(diplomacy)
 	var dip_btn := Button.new()
 	dip_btn.name = "DiplomacyButton"
-	dip_btn.text = "Diplomacy (P)"
+	dip_btn.text = "Diplomacy (G)"
 	dip_btn.tooltip_text = "Relations, alliances, trade offers, Market swaps and the Lumbria Exchange"
 	dip_btn.focus_mode = Control.FOCUS_NONE
 	dip_btn.anchor_top = 1.0
@@ -226,6 +230,27 @@ func open_site(site_id: String) -> void:
 		site_info.show_site(site_id)
 
 
+func _process(_delta: float) -> void:
+	camera_rig.set("order_keys", command.selected_id >= 0 and Game.army(command.selected_id) != null)
+
+
+## Space: jump the camera to the most recent battle (else home).
+func focus_latest_battle() -> void:
+	if not Game.engagements.is_empty():
+		camera_rig.focus(Game.engagements[Game.engagements.size() - 1].center)
+	elif Game.has_latest_battle:
+		camera_rig.focus(Game.latest_battle_pos)
+	else:
+		focus_player()
+
+
+func toggle_pause() -> void:
+	if Game.match_over or not Game.pending_battle.is_empty():
+		return
+	Game.paused = not Game.paused
+	Game.speed_changed.emit(Game.speed)
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo and (event as InputEventKey).keycode == KEY_F8:
 		open_skirmish()
@@ -237,12 +262,19 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			return
 		match (event as InputEventKey).keycode:
-			KEY_H, KEY_SPACE:
+			KEY_H:
 				focus_player()
+			KEY_SPACE:
+				focus_latest_battle()
 			KEY_T:
 				toggle_town_panel()
-			KEY_P:
+			KEY_G:
 				toggle_diplomacy()
+			KEY_P:
+				toggle_pause()
+			KEY_1, KEY_2, KEY_3:
+				# Plain 1/2/3 set the speed (orders stay allowed while paused).
+				Game.set_speed(Game.SPEEDS[(event as InputEventKey).keycode - KEY_1])
 			KEY_ESCAPE:
 				town_panel.hide()
 				site_info.hide()
@@ -253,7 +285,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		var mb := event as InputEventMouseButton
 		if mb.button_index == MOUSE_BUTTON_RIGHT and mb.pressed and command.selected_id >= 0:
 			var g: Vector3 = camera_rig.ground_at(mb.position)
-			command.open_radial(world.site_at(g), mb.position)
+			if not command.open_radial(world.site_at(g), mb.position):
+				# Not an enemy town: intercept, hold at that road point.
+				command.hold_here(g)
 			return
 		if mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed:
 			var ground: Vector3 = camera_rig.ground_at(mb.position)

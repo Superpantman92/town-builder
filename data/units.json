@@ -350,7 +350,22 @@
 			"bolt": 42.0,
 			"stone": 20.0
 		},
-		"road_meet_distance": 4.0
+		"road_meet_distance": 25.0,
+		"engagement_radius": 40.0,
+		"deploy_time": 2.0,
+		"reform_time": 3.0,
+		"ranged_line_offset": 8.0,
+		"morale_retreat_strength": 0.25,
+		"retreat_free_hit_time": 3.0,
+		"retreat_turn_time": 0.6,
+		"outskirts_inner": 19.0,
+		"outskirts_outer": 45.0,
+		"field_ring": 30.0,
+		"raid_field_time": 8.0,
+		"raid_max_fields": 3,
+		"wall_archer_reach": 20.0,
+		"wall_archer_efficiency": 0.35,
+		"map_sim_step": 0.5
 	},
 	"research": {
 		"lines": [

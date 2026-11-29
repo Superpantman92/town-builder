@@ -24,6 +24,9 @@ var _content: Node3D
 
 func _ready() -> void:
 	Game.build_finished.connect(_on_build_finished)
+	Game.fields_changed.connect(func(id: String) -> void:
+		if id == town_id:
+			rebuild())
 	rebuild()
 
 

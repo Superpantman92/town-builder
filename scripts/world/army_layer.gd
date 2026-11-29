@@ -28,10 +28,12 @@ func sync() -> void:
 			visuals[a.id] = v
 		visuals[a.id].sync(a)
 		visuals[a.id].set("selected", a.id == selected_id)
+		# In battle, the engagement layer draws every soldier instead.
+		(visuals[a.id] as Node3D).visible = a.engagement_id < 0
 	# Armies standing at the same node form up side by side in the square.
 	var at_node: Dictionary = {}
 	for a: Army in Game.armies:
-		if a.state == Army.State.MARCHING:
+		if a.state == Army.State.MARCHING or a.off_road:
 			continue
 		var k: String = a.location()
 		var n: int = int(at_node.get(k, 0))

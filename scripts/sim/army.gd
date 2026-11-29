@@ -16,8 +16,9 @@ const ORDER_ICONS: Array[String] = ["", "⚔", "🔥", "🛡", "♜", "↩", "�
 
 ## IDLE: standing at a node (`location`). MARCHING: walking `path`.
 ## DEPLOYED: holding a town (defend orders). HALTED: holding on the road.
-enum State { IDLE, MARCHING, DEPLOYED, HALTED }
-const STATE_NAMES: Array[String] = ["Idle", "Marching", "Deployed", "Halted"]
+## RAIDING: off the road in a town's outskirts, looting fields (Phase B1).
+enum State { IDLE, MARCHING, DEPLOYED, HALTED, RAIDING }
+const STATE_NAMES: Array[String] = ["Idle", "Marching", "Deployed", "Halted", "Raiding"]
 
 var id: int = 0
 var owner: String = ""
@@ -51,6 +52,20 @@ var order_target: String = ""
 var disband_on_return: bool = true
 ## Speed multiplier (RETREAT runs faster).
 var speed_mult: float = 1.0
+## Phase B1 map combat: id of the Engagement this army fights in, or -1.
+## Engaged armies stand still; the battle line is drawn by the engagement.
+var engagement_id: int = -1
+## Seconds of the 3 s re-form left after winning a fight (no marching).
+var reform_left: float = 0.0
+## "Fight to the last": never auto-retreat at low strength (docs 1.4).
+var fight_to_last: bool = false
+## Off the road (raiding fields, deployed in the outskirts) at `world_pos`.
+var off_road: bool = false
+var world_pos: Vector3 = Vector3.ZERO
+## Outskirts raid progress: {"town", "fields", "i", "t", "entry", "leaving"}.
+var raid: Dictionary = {}
+## Arrow damage taken from wall archers not yet enough to kill a unit.
+var wounds: float = 0.0
 var _roads_ref: RoadGraph
 
 
@@ -99,9 +114,9 @@ func progress() -> float:
 
 
 func eta() -> float:
-	if state != State.MARCHING:
+	if state != State.MARCHING or engagement_id >= 0:
 		return 0.0
-	return maxf(path_length - travelled, 0.0) / maxf(speed * speed_mult, 0.001)
+	return reform_left + maxf(path_length - travelled, 0.0) / maxf(speed * speed_mult, 0.001)
 
 
 ## Seconds to walk `distance` metres with these units (ETA maths).
@@ -115,7 +130,13 @@ func arrived() -> bool:
 
 ## Walks for dt seconds. Returns true when the army reaches its target.
 func advance(dt: float) -> bool:
-	if state != State.MARCHING:
+	if engagement_id >= 0:
+		return false
+	if reform_left > 0.0:
+		var use: float = minf(dt, reform_left)
+		reform_left -= use
+		dt -= use
+	if state != State.MARCHING or dt <= 0.0:
 		return false
 	travelled = minf(travelled + speed * speed_mult * dt, path_length)
 	return arrived()
@@ -227,6 +248,8 @@ func recall() -> bool:
 
 ## Mode RETURN, path reversed from the current position back to `origin`.
 func turn_home() -> void:
+	off_road = false
+	raid = {}
 	if order != Order.NONE and _roads_ref != null:
 		if order != Order.RETREAT:
 			order = Order.RETURN
@@ -248,7 +271,32 @@ func turn_home() -> void:
 
 
 func position(roads: RoadGraph) -> Vector3:
+	if off_road:
+		return world_pos
 	return roads.position_along(path, travelled)
+
+
+## Road distance still to walk until node `node` on the path (INF if not ahead).
+func distance_to_node(node: String) -> float:
+	var dist: float = 0.0
+	for i: int in range(1, path.size()):
+		dist += _seg_len(i)
+		if path[i] == node and dist > travelled + 0.01:
+			return dist - travelled
+	return INF
+
+
+## Free carry left for more loot.
+func carry_left() -> float:
+	var used: float = 0.0
+	for r: String in loot:
+		used += float(loot[r])
+	return maxf(total_carry(units) - used, 0.0)
+
+
+func add_loot(more: Dictionary) -> void:
+	for r: String in more:
+		loot[r] = float(loot.get(r, 0.0)) + float(more[r])
 
 
 ## Road edge [from, to] the army is on now (both the last node when waiting).
