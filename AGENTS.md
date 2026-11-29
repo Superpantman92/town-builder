@@ -29,11 +29,11 @@ Architecture rules:
 | --- | --- |
 | `data/` | JSON definitions: `resources.json`, `buildings.json`, `units.json`, `map.json`. |
 | `scenes/main.tscn` | Main scene: 3D world map, camera, HUD, Town panel. |
-| `scenes/art/` | Placeholder low-poly visuals, one small scene each (town, fort, exchange, buildings, fields, trees). |
+| `scenes/art/` | Placeholder low-poly visuals, one small scene each (town, fort, exchange, buildings, fields, trees, armies). |
 | `scripts/core/` | Autoloads that are not game rules, such as `defs.gd` (`Defs`). |
-| `scripts/sim/` | Pure game logic: `town.gd`, `economy.gd`, `road_graph.gd`, and the `Game` autoload `game_state.gd`. |
+| `scripts/sim/` | Pure game logic: `town.gd`, `economy.gd`, `road_graph.gd`, `military.gd` (training, Blacksmith, combatant stats), `army.gd`, `war.gd` (loot, burn, capture), `battle_resolver.gd` + `battle_result.gd` (placeholder until phase 3), and the `Game` autoload `game_state.gd`. |
 | `scripts/world/` | Scripts for the 3D map: camera, map builder, town/fort visuals. |
-| `scripts/ui/` | HUD and Town panel. |
+| `scripts/ui/` | HUD, Town panel (incl. Military tab), Send army dialog, army panel, event log. |
 | `docs/GDD.md` | Game design document, source of truth for names and numbers. |
 | `tests/` | GUT tests. Files must be named `test_*.gd`. |
 | `addons/gut/` | Vendored GUT 9.7.1 (MIT, see `addons/gut/LICENSE.md`). Do not hand-edit it. Upgrade on purpose and record the version here. |

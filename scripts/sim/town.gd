@@ -26,6 +26,20 @@ var units: Dictionary = {}
 ## Blacksmith tool tiers 0..3.
 var tools: Dictionary = {"axes": 0, "picks": 0, "ploughs": 0}
 var desertion_timer: float = 0.0
+## Training queues: building id -> Array of batches
+## {"unit": String, "count": int (left), "total": int, "unit_time": float, "time_left": float, "cost": Dictionary}.
+var training: Dictionary = {}
+## Blacksmith tiers for "weapons" and "armour" (tools live in `tools`).
+var research: Dictionary = {"weapons": 0, "armour": 0}
+## At most one research at a time: {"line", "to_tier", "time_total", "time_left", "cost"}.
+var research_queue: Array[Dictionary] = []
+## Units out marching in armies from this town: unit id -> count.
+## They still cost pop and grain upkeep.
+var away: Dictionary = {}
+## Extra production share (forts held by this town's owner).
+var production_bonus: float = 0.0
+## Neutral forts are Town objects with no economy.
+var is_fort: bool = false
 
 
 static func create_start(p_id: String, p_name: String, p_owner: String, p_color: Color, p_capital: bool = true) -> Town:
@@ -52,10 +66,42 @@ func level(building_id: String) -> int:
 
 
 func unit_count() -> int:
+	return count_units(units)
+
+
+static func count_units(d: Dictionary) -> int:
 	var n: int = 0
-	for u: String in units:
-		n += int(units[u])
+	for u: String in d:
+		n += int(d[u])
 	return n
+
+
+static func add_units(d: Dictionary, add: Dictionary, sign_mult: int = 1) -> void:
+	for u: String in add:
+		var v: int = int(d.get(u, 0)) + int(add[u]) * sign_mult
+		if v > 0:
+			d[u] = v
+		else:
+			d.erase(u)
+
+
+## Creates a neutral fort with a fixed garrison and wall and no economy.
+static func create_fort(p_id: String, p_name: String, garrison: Dictionary, wall_level: int) -> Town:
+	var t := Town.new()
+	t.id = p_id
+	t.display_name = p_name
+	t.owner = "neutral"
+	t.color = Color(0.85, 0.85, 0.8)
+	t.is_capital = false
+	t.is_fort = true
+	for r: String in Defs.RESOURCE_IDS:
+		t.stock[r] = 0.0
+	for b: String in Defs.inner_building_ids():
+		t.levels[b] = 0
+	t.levels["wall"] = wall_level
+	for u: String in garrison:
+		t.units[u] = int(garrison[u])
+	return t
 
 
 ## Indices of plots of one field type.
@@ -192,3 +238,27 @@ func _apply_level(target: String, new_level: int) -> void:
 		fields[field_index(target)]["level"] = new_level
 	else:
 		levels[target] = new_level
+
+
+# --- Field repair (GDD section 5) -----------------------------------------
+
+## 50% of the cost of the plot's last upgrade (level - 1 -> level).
+func repair_cost(index: int) -> Dictionary:
+	var plot: Dictionary = fields[index]
+	var full: Dictionary = Economy.level_cost(Defs.building(plot["type"]), maxi(int(plot["level"]) - 1, 0))
+	var out: Dictionary = {}
+	for r: String in full:
+		out[r] = roundf(float(full[r]) * float(Defs.mil("repair_cost_share")))
+	return out
+
+
+func repair_field(index: int) -> bool:
+	if index < 0 or index >= fields.size() or not bool(fields[index]["burned"]):
+		return false
+	var cost: Dictionary = repair_cost(index)
+	if not can_afford(cost):
+		return false
+	for r: String in cost:
+		stock[r] = float(stock[r]) - float(cost[r])
+	fields[index]["burned"] = false
+	return true

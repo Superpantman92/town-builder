@@ -6,12 +6,19 @@ extends Node3D
 @onready var hud: PanelContainer = $UI/HUD
 @onready var town_panel: PanelContainer = $UI/TownPanel
 @onready var site_info: PanelContainer = $UI/SiteInfo
+@onready var send_dialog: PanelContainer = $UI/SendArmyDialog
+@onready var army_panel: PanelContainer = $UI/ArmyPanel
+@onready var armies: Node3D = $Armies
 
 
 func _ready() -> void:
 	town_panel.hide()
 	site_info.hide()
+	send_dialog.hide()
+	army_panel.hide()
 	hud.town_button_pressed.connect(toggle_town_panel)
+	town_panel.send_army_requested.connect(open_send_dialog)
+	site_info.send_army_requested.connect(open_send_dialog)
 	focus_player()
 
 
@@ -24,6 +31,14 @@ func toggle_town_panel() -> void:
 		town_panel.hide()
 	else:
 		open_site(Game.PLAYER_TOWN)
+
+
+func open_send_dialog(target: String = "") -> void:
+	send_dialog.open(Game.PLAYER_TOWN, target)
+
+
+func open_army(army_id: int) -> void:
+	army_panel.show_army(army_id)
 
 
 func open_site(site_id: String) -> void:
@@ -45,8 +60,14 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_ESCAPE:
 				town_panel.hide()
 				site_info.hide()
+				send_dialog.hide()
+				army_panel.hide()
 	elif event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
 		if mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed:
 			var ground: Vector3 = camera_rig.ground_at(mb.position)
-			open_site(world.site_at(ground))
+			var army_id: int = armies.army_at(ground)
+			if army_id >= 0:
+				open_army(army_id)
+			else:
+				open_site(world.site_at(ground))

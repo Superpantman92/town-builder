@@ -96,3 +96,14 @@ Data lives in `data/*.json`; these are the values picked where the sections abov
 - Inner workshop output per level is the average of its two fields, capped at their sum (so L2 already matches the fields while both are equal; higher levels help when one field lags or is burned).
 - Attack interval where the GDD gives none: melee 1.0 s, bows 2.0 s, catapult 6.0 s, siege engine 4.0 s. Melee range 1.2 m, spears 2.0 m.
 - Owner colours: player blue, Baron purple, Warlord red, Merchant gold. Town names: Ashford (player), Greywatch (Baron), Redmoor (Warlord), Goldhaven (Merchant). Forts: Westmarch, Eastmarch.
+
+## 13. Prototype numbers added in phase 2
+Data lives in `data/units.json` (`trained_at`, `military`, `research`).
+- Training: one queue per Barracks / Archery Range / Siege Workshop, up to 5 batches, batch size 1–50. Batches run in order; units join the garrison one at a time. Cost is paid on queue; cancel refunds the untrained share. Train time = units.json time x (1 - 5% per building level above the requirement). Queued units reserve 1 pop each; units out marching still cost pop and grain upkeep.
+- Blacksmith research: Weapons (+10% damage/tier), Armour (+2/tier), Tools (sets Axes, Picks and Ploughs to that tier). Tier N needs Blacksmith N. Cost 150 wood / 100 stone / 200 iron / 20 gold x 1.8^(N-1); time 60 s x 1.5^(N-1). One research at a time.
+- Marching: army speed = slowest unit (m/s) x 0.32 map scale, so Ashford to Westmarch Fort (73 m of road) takes about 46 s and to Greywatch (144 m) about 90 s with footmen.
+- Placeholder battle resolver (phase 3 replaces it): power = sum of count x hp x average damage (Blacksmith tiers included), defenders holding at a town x (1 + 10% per wall level), each side x random 0.9–1.1. Higher power wins; the loser is wiped out and the winner keeps sqrt(1 - loser/winner) of each unit type. A capture against Wall L3+ without a Siege Engine always fails.
+- Raid loot: up to 25% of the treasury gold is taken first, then wood/stone/iron/grain in proportion to what is lootable (stock minus the 15% Hideout share when a Hideout is built), all within total carry. Burn toggle burns the 2 highest-level unburned fields.
+- Capture: attacker wins with >= 10 survivors; survivors become the garrison, every building and field drops 1 level (not below its minimum), stock is halved, build/training/research queues are cleared. Fewer than 10 survivors walk home.
+- Forts: 8 footmen, 6 spearmen, 6 bowmen, Wall L2. Each fort held gives every town of that owner +10% production.
+- Repair of a burned field: 50% of its last upgrade cost, instant.

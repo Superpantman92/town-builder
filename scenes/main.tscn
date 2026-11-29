@@ -1,4 +1,4 @@
-[gd_scene load_steps=10 format=3]
+[gd_scene load_steps=14 format=3]
 
 [ext_resource type="Script" path="res://scripts/main.gd" id="1"]
 [ext_resource type="Script" path="res://scripts/world/map_builder.gd" id="2"]
@@ -6,6 +6,10 @@
 [ext_resource type="Script" path="res://scripts/ui/hud.gd" id="4"]
 [ext_resource type="Script" path="res://scripts/ui/town_panel.gd" id="5"]
 [ext_resource type="Script" path="res://scripts/ui/site_info.gd" id="6"]
+[ext_resource type="Script" path="res://scripts/world/army_layer.gd" id="7"]
+[ext_resource type="Script" path="res://scripts/ui/send_army_dialog.gd" id="8"]
+[ext_resource type="Script" path="res://scripts/ui/army_panel.gd" id="9"]
+[ext_resource type="Script" path="res://scripts/ui/event_log.gd" id="10"]
 
 [sub_resource type="ProceduralSkyMaterial" id="sky_mat"]
 sky_top_color = Color(0.45, 0.62, 0.85, 1)
@@ -39,6 +43,9 @@ directional_shadow_max_distance = 300.0
 
 [node name="World" type="Node3D" parent="."]
 script = ExtResource("2")
+
+[node name="Armies" type="Node3D" parent="."]
+script = ExtResource("7")
 
 [node name="CameraRig" type="Node3D" parent="."]
 script = ExtResource("3")
@@ -80,3 +87,36 @@ offset_right = 420.0
 offset_bottom = -10.0
 grow_vertical = 0
 script = ExtResource("6")
+
+[node name="EventLog" type="PanelContainer" parent="UI"]
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 10.0
+offset_top = -250.0
+offset_right = 420.0
+offset_bottom = -80.0
+grow_vertical = 0
+mouse_filter = 2
+script = ExtResource("10")
+
+[node name="SendArmyDialog" type="PanelContainer" parent="UI"]
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -200.0
+offset_top = -220.0
+offset_right = 200.0
+offset_bottom = 220.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("8")
+
+[node name="ArmyPanel" type="PanelContainer" parent="UI"]
+offset_left = 10.0
+offset_top = 44.0
+offset_right = 330.0
+offset_bottom = 180.0
+script = ExtResource("9")
