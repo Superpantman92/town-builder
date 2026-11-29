@@ -388,8 +388,14 @@ func advance(real_dt: float) -> void:
 		step()
 
 
+## Calls to run_to_end since start-up. Tests use it to prove road and
+## outskirts fights are stepped live, never resolved instantly.
+static var run_to_end_calls: int = 0
+
+
 ## Runs to the end (Skip, off-screen battles).
 func run_to_end() -> BattleResult:
+	run_to_end_calls += 1
 	while not finished:
 		step()
 	return result()

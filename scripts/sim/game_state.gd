@@ -54,10 +54,8 @@ var paused: bool = false
 var rng := RandomNumberGenerator.new()
 ## Most recent event log lines, oldest first.
 var events: Array[String] = []
-## Set by the main scene: player battles open the Battle view instead of
-## resolving instantly. Tests and AI-only battles stay instant.
-var interactive_battles: bool = false
-## The battle being watched, or {}.
+## The battle being watched in the Battle view, or {}. Road and outskirts
+## fights never open it (they are live Engagements on the map, Phase B1).
 var pending_battle: Dictionary = {}
 ## "id|id" of army pairs that already fought on the road (no rematches).
 var _met: Dictionary = {}
@@ -232,7 +230,9 @@ func send_block_reason(from_town: String, target: String, p_units: Dictionary, m
 	return ""
 
 
-## Takes units out of the garrison and marches them to `target`.
+## Takes units out of the garrison and marches them to `target`. RAID and
+## CAPTURE go through the order API (RAID / ATTACK orders), so every road and
+## outskirts fight they meet is a live Engagement on the map, never instant.
 func send_army(from_town: String, target: String, p_units: Dictionary, mode: Army.Mode, burn_fields: bool = false) -> Army:
 	if send_block_reason(from_town, target, p_units, mode) != "":
 		return null
@@ -247,9 +247,19 @@ func send_army(from_town: String, target: String, p_units: Dictionary, mode: Arm
 	_next_army_id += 1
 	a.burn_fields = burn_fields and mode == Army.Mode.RAID
 	armies.append(a)
+	if mode == Army.Mode.RAID or mode == Army.Mode.CAPTURE:
+		# Stand in the square, then take the matching order (it routes, warns
+		# the target and logs). disband_on_return stays true.
+		a.station(from_town)
+		if not issue_order(a.id, Army.Order.RAID if mode == Army.Mode.RAID else Army.Order.ATTACK, target):
+			armies.erase(a)
+			Town.add_units(t.away, picked, -1)
+			Town.add_units(t.units, picked)
+			return null
+		army_sent.emit(a)
+		resources_changed.emit(from_town)
+		return a
 	army_sent.emit(a)
-	if (mode == Army.Mode.RAID or mode == Army.Mode.CAPTURE) and towns.has(target):
-		_warn(a, target)
 	resources_changed.emit(from_town)
 	if t.owner == "player":
 		log_event("%s sent: %d units to %s, ETA %s" % [a.mode_name(), a.size(), site(target).display_name, format_clock(a.eta())])
@@ -611,26 +621,15 @@ func _on_arrival(a: Army) -> void:
 
 
 func _battle(a: Army, home: Town, dest: Town) -> void:
+	if a.order == Army.Order.NONE:
+		# Legacy armies without an order: give them the matching order so no
+		# fight bypasses the live map combat (no instant resolve, no battle view).
+		a.order = Army.Order.RAID if a.mode == Army.Mode.RAID else Army.Order.ATTACK
+		a.order_target = dest.id
 	if a.order == Army.Order.RAID and towns.has(dest.id):
 		_begin_raid(a)
 		return
-	if a.order != Army.Order.NONE:
-		_order_battle(a, home, dest)
-		return
-	var involves_player: bool = a.owner == "player" or dest.owner == "player"
-	var sim: BattleSim = BattleResolver.build(a.units, home, dest.units.duplicate(), dest, {
-		"mode": a.mode, "hold_at_town": true, "rng": rng,
-	})
-	if interactive_battles and involves_player and pending_battle.is_empty():
-		armies.erase(a)
-		pending_battle = {
-			"sim": sim, "army": a, "site_id": dest.id, "kind": "site",
-			"title": "%s %s: %s vs %s" % [a.mode_name(), dest.display_name, owner_name(a.owner), owner_name(dest.owner)],
-		}
-		paused = true
-		battle_started.emit(pending_battle)
-		return
-	_apply_site_battle(a, home, dest, sim.run_to_end())
+	_order_battle(a, home, dest)
 
 
 ## Applies the watched battle (the view calls this when the sim ends, or on
@@ -1219,18 +1218,19 @@ func stationed_defenders(site_id: String, attacker: String, outskirts: bool) -> 
 	return out
 
 
-## Order-driven attack on a site, resolved instantly: outskirts defenders
-## first (no walls), then the garrison plus wall defenders behind the walls.
+## Order-driven attack on a site. Outskirts defenders are fought first as a
+## live Engagement in the outskirts ring (no walls); the army re-arrives when
+## it wins and only then assaults the garrison plus wall defenders.
+## The wall / garrison assault still uses the instant BattleResolver until
+## Phase B2 (walls, siege and capture on the map).
 func _order_battle(a: Army, home: Town, dest: Town) -> void:
-	for o: Army in stationed_defenders(dest.id, a.owner, true):
-		if not armies.has(a) or a.mode == Army.Mode.RETURN:
-			return
-		var sim: BattleSim = BattleResolver.build(a.units, home, o.units, town(o.origin), {
-			"battle_context": BattleSim.Context.ROAD, "rng": rng,
-		})
-		_apply_road_battle(a, o, sim.run_to_end())
 	if not armies.has(a) or a.mode == Army.Mode.RETURN or a.size() <= 0:
 		return
+	if _engage_outskirts(a, dest):
+		return
+	a.off_road = false
+	if a.owner == PLAYER_TOWN or dest.owner == PLAYER_TOWN:
+		log_event("Wall assault on %s: quick-resolved (live wall battles come in Phase B2)" % dest.display_name)
 	var walls: Array[Army] = stationed_defenders(dest.id, a.owner, false)
 	var before: Dictionary = {}
 	for w: Army in walls:
@@ -1260,6 +1260,50 @@ func _order_battle(a: Army, home: Town, dest: Town) -> void:
 		if w.size() <= 0:
 			_remove_army(w)
 	dest.units = _clean_units(dest.units)
+
+
+## Starts (or joins) a live outskirts fight between attacker `a`, standing at
+## `dest`, and the hostile DEFEND_OUTSKIRTS armies there. True when `a` is now
+## fighting (or must wait for its turn) instead of assaulting the walls.
+func _engage_outskirts(a: Army, dest: Town) -> bool:
+	var outs: Array[Army] = stationed_defenders(dest.id, a.owner, true)
+	if outs.is_empty():
+		return false
+	for o: Army in outs:
+		if o.engagement_id < 0:
+			continue
+		var busy: Engagement = engagement(o.engagement_id)
+		if busy == null:
+			continue
+		var side: int = join_side(busy, a)
+		if side >= 0:
+			var at: Vector3 = a.position(roads)
+			a.off_road = true
+			a.world_pos = at
+			busy.add_army(a, side, at, town(a.origin))
+			a.engagement_id = busy.id
+			return true
+	var d: Army = null
+	for o: Army in outs:
+		if o.engagement_id < 0:
+			d = o
+			break
+	if d == null:
+		return false
+	# Face the road the attacker came in on: attacker at the ring's inner
+	# edge, defender a few metres towards the walls.
+	var tp: Vector3 = roads.position_of(dest.id)
+	var from: Vector3 = roads.position_of(a.path[a.path.size() - 2]) if a.path.size() >= 2 else tp + Vector3(0, 0, 1)
+	var dir: Vector3 = Vector3(from.x - tp.x, 0, from.z - tp.z)
+	dir = dir.normalized() if dir.length() > 0.01 else Vector3(0, 0, 1)
+	var pa: Vector3 = tp + dir * (Outskirts.inner_radius() + 10.0)
+	var pd: Vector3 = tp + dir * (Outskirts.inner_radius() + 3.0)
+	a.off_road = true
+	a.world_pos = pa
+	d.off_road = true
+	d.world_pos = pd
+	_start_engagement(a, pa, d, pd, dest.id)
+	return true
 
 
 # --- Real-time map combat (redesign Phase B1, docs/REDESIGN_ARMIES_UI.md 1.3-1.5, 1.9)

@@ -36,7 +36,6 @@ func _ready() -> void:
 	hud.town_button_pressed.connect(toggle_town_panel)
 	town_panel.send_army_requested.connect(open_send_dialog)
 	site_info.send_army_requested.connect(open_send_dialog)
-	Game.interactive_battles = true
 	Game.ai_enabled = true
 	Game.battle_started.connect(_on_battle_started)
 	var battles := EngagementLayer.new()
@@ -125,7 +124,6 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
-	Game.interactive_battles = false
 	Game.ai_enabled = false
 	if Game.match_ended.is_connected(_on_match_ended):
 		Game.match_ended.disconnect(_on_match_ended)
