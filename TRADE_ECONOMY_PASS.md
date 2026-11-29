@@ -2,6 +2,10 @@
 
 Branch: `deepseek/trade-economy-pass` (from `main` `c01dde1`). No commits, no push.
 
+> **Later pass:** the numbers below are the #119 trade/economy baseline. A follow-up on
+> `deepseek/scale-numbers-10x` divided every resource amount by ~10 (start 50 each / 20 gold,
+> 1/5/50 trade steps, lot size 1 at L1). Current values: section 4 below and GDD 18.5.
+
 ## 1) Early economy pacing
 Kept the GDD formulas (field output = base x growth^level, cost = base x cost_growth^level,
 build time = base x time_growth^level / (1 + 0.1 x Town Hall), 8 outer fields + workshops,
@@ -74,3 +78,32 @@ buy/gift send only what fits, swap/execute reject the deal when the received sid
 `./tools/run_tests.sh` (with a writable `XDG_DATA_HOME` because this sandbox's `$HOME` is
 read-only): **239 tests, 2079 asserts, all passed**. No new failures; the 2 baseline failures
 seen without a writable user dir are environmental and were already present on `main`.
+
+
+## 4) 10x numeric rescale (branch `deepseek/scale-numbers-10x`)
+The playtest after #119 said the whole numeric system felt about 10x too high. Every positive
+resource amount was divided by ~10 and rounded (min 1; upkeep/rates stay floats). Times,
+growth multipliers, combat stats, population/army caps, swap ratios, spreads, fees, difficulty
+multipliers, raid shares and the 50/50 rule did not scale. The full per-number table is in
+**GDD 18.5**; the headline values are:
+
+| Value | #119 | After 10x rescale |
+| --- | --- | --- |
+| Start wood / stone / iron / grain | 500 each | **50 each** |
+| Start gold | 200 | **20** |
+| `field_base_per_min` | 16.0 | **1.6** |
+| `storage_base` (L1 cap) | 800.0 (1120) | **80.0 (112)** |
+| `gold_per_10_pop_per_min` | 1.0 | **0.1** |
+| Town Hall base cost | 84/84/56/42 | **8/8/6/4** |
+| Footman cost / upkeep / carry | 40/20/30/10, 1, 40 | **4/2/3/1, 0.1, 4** |
+| Market / `trade.merchant_carry` | 500 | **50** |
+| Board steps (L1 / L2 / L3+) | 5 / 5,50 / 5,50,500 | **1 / 1,5 / 1,5,50** |
+| Board max offer (L1–L5) | 50/200/500/1000/2000 | **5/20/50/100/200** |
+| Board lot size | trader level + 1 (L1 = 2) | **trader level (L1 = 1)** |
+| `exchange_reference_stock` | 20000 | **2000** |
+| Alliance cost / gift per point | 100 gold / 50 | **10 gold / 5** |
+| AI grain upgrade / train threshold | 1.0 / 3.0 | **0.1 / 0.3** |
+| AI batch size divisor | 2.0 | **0.2** |
+
+Place Trade now reads its step buttons from the trade config (1/5/50) instead of hardcoding
+5/50/500. GDD 18.1–18.4 stay as the history of the #119 pass.

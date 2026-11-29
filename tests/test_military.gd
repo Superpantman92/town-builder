@@ -41,8 +41,8 @@ func test_requirements_gate_units() -> void:
 
 func test_cost_deducted_on_queue_and_refunded_on_cancel() -> void:
 	assert_true(Military.queue_training(town, "footman", 3))
-	assert_almost_eq(float(town.stock["wood"]), 10000.0 - 120.0, 0.01)
-	assert_almost_eq(float(town.stock["iron"]), 10000.0 - 90.0, 0.01)
+	assert_almost_eq(float(town.stock["wood"]), 10000.0 - 12.0, 0.01)
+	assert_almost_eq(float(town.stock["iron"]), 10000.0 - 9.0, 0.01)
 	assert_true(Military.cancel_training(town, "barracks", 0))
 	assert_almost_eq(float(town.stock["wood"]), 10000.0, 0.01)
 	assert_eq(Military.queue_of(town, "barracks").size(), 0)
@@ -53,7 +53,7 @@ func test_cancel_refunds_only_untrained_part() -> void:
 	Military.advance_training(town, 20.0)
 	assert_eq(int(town.units["footman"]), 7)
 	Military.cancel_training(town, "barracks", 0)
-	assert_almost_eq(float(town.stock["wood"]), 10000.0 - 40.0, 0.01)
+	assert_almost_eq(float(town.stock["wood"]), 10000.0 - 4.0, 0.01)
 
 
 func test_queue_completes_in_train_time() -> void:
@@ -97,21 +97,21 @@ func test_grain_upkeep_rises_with_army() -> void:
 	var before: float = Economy.upkeep(town)
 	Military.queue_training(town, "footman", 2)
 	Military.advance_training(town, 40.0)
-	assert_almost_eq(Economy.upkeep(town), before + 2.0, 0.001)
+	assert_almost_eq(Economy.upkeep(town), before + 0.2, 0.001)
 	town.away = {"catapult": 1}
-	assert_almost_eq(Economy.upkeep(town), before + 5.0, 0.001)
+	assert_almost_eq(Economy.upkeep(town), before + 0.5, 0.001)
 
 
 func test_research_needs_blacksmith_level_and_costs_scale() -> void:
 	assert_eq(Military.research_block_reason(town, "weapons"), "Needs Blacksmith 1")
 	town.levels["blacksmith"] = 1
 	assert_true(Military.start_research(town, "weapons"))
-	assert_almost_eq(float(town.stock["iron"]), 10000.0 - 200.0, 0.01)
+	assert_almost_eq(float(town.stock["iron"]), 10000.0 - 20.0, 0.01)
 	assert_eq(Military.research_block_reason(town, "armour"), "Research busy")
 	Military.advance_research(town, 60.0)
 	assert_eq(Military.tier(town, "weapons"), 1)
 	assert_eq(Military.research_block_reason(town, "weapons"), "Needs Blacksmith 2")
-	assert_eq(Military.research_cost(2)["iron"], 360.0)
+	assert_eq(Military.research_cost(2)["iron"], 36.0)
 
 
 func test_tools_research_sets_tool_tiers() -> void:

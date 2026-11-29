@@ -8,10 +8,10 @@
 			"min_level": 1,
 			"max_level": 5,
 			"base_cost": {
-				"wood": 84,
-				"stone": 84,
-				"iron": 56,
-				"grain": 42,
+				"wood": 8,
+				"stone": 8,
+				"iron": 6,
+				"grain": 4,
 				"gold": 0
 			},
 			"requires": {},
@@ -29,10 +29,10 @@
 			"min_level": 1,
 			"max_level": 10,
 			"base_cost": {
-				"wood": 56,
-				"stone": 35,
-				"iron": 14,
-				"grain": 28,
+				"wood": 6,
+				"stone": 4,
+				"iron": 1,
+				"grain": 3,
 				"gold": 0
 			},
 			"requires": {},
@@ -49,10 +49,10 @@
 			"min_level": 1,
 			"max_level": 10,
 			"base_cost": {
-				"wood": 63,
-				"stone": 63,
-				"iron": 28,
-				"grain": 14,
+				"wood": 6,
+				"stone": 6,
+				"iron": 3,
+				"grain": 1,
 				"gold": 0
 			},
 			"requires": {},
@@ -73,10 +73,10 @@
 			"min_level": 1,
 			"max_level": 10,
 			"base_cost": {
-				"wood": 63,
-				"stone": 42,
-				"iron": 21,
-				"grain": 14,
+				"wood": 6,
+				"stone": 4,
+				"iron": 2,
+				"grain": 1,
 				"gold": 0
 			},
 			"requires": {},
@@ -95,10 +95,10 @@
 			"min_level": 0,
 			"max_level": 1,
 			"base_cost": {
-				"wood": 60,
-				"stone": 100,
-				"iron": 40,
-				"grain": 20,
+				"wood": 6,
+				"stone": 10,
+				"iron": 4,
+				"grain": 2,
 				"gold": 0
 			},
 			"requires": {
@@ -117,10 +117,10 @@
 			"min_level": 0,
 			"max_level": 5,
 			"base_cost": {
-				"wood": 100,
-				"stone": 150,
-				"iron": 60,
-				"grain": 30,
+				"wood": 10,
+				"stone": 15,
+				"iron": 6,
+				"grain": 3,
 				"gold": 0
 			},
 			"requires": {},
@@ -145,10 +145,10 @@
 			"min_level": 1,
 			"max_level": 5,
 			"base_cost": {
-				"wood": 100,
-				"stone": 80,
-				"iron": 90,
-				"grain": 40,
+				"wood": 10,
+				"stone": 8,
+				"iron": 9,
+				"grain": 4,
 				"gold": 0
 			},
 			"requires": {},
@@ -163,10 +163,10 @@
 			"min_level": 0,
 			"max_level": 5,
 			"base_cost": {
-				"wood": 120,
-				"stone": 60,
-				"iron": 70,
-				"grain": 40,
+				"wood": 12,
+				"stone": 6,
+				"iron": 7,
+				"grain": 4,
 				"gold": 0
 			},
 			"requires": {
@@ -183,10 +183,10 @@
 			"min_level": 0,
 			"max_level": 3,
 			"base_cost": {
-				"wood": 150,
-				"stone": 150,
-				"iron": 120,
-				"grain": 60,
+				"wood": 15,
+				"stone": 15,
+				"iron": 12,
+				"grain": 6,
 				"gold": 0
 			},
 			"requires": {
@@ -204,10 +204,10 @@
 			"min_level": 0,
 			"max_level": 3,
 			"base_cost": {
-				"wood": 80,
-				"stone": 100,
-				"iron": 150,
-				"grain": 40,
+				"wood": 8,
+				"stone": 10,
+				"iron": 15,
+				"grain": 4,
 				"gold": 0
 			},
 			"requires": {
@@ -228,10 +228,10 @@
 			"min_level": 0,
 			"max_level": 4,
 			"base_cost": {
-				"wood": 100,
-				"stone": 120,
-				"iron": 40,
-				"grain": 30,
+				"wood": 10,
+				"stone": 12,
+				"iron": 4,
+				"grain": 3,
 				"gold": 0
 			},
 			"requires": {},
@@ -246,16 +246,16 @@
 			"min_level": 0,
 			"max_level": 5,
 			"base_cost": {
-				"wood": 60,
-				"stone": 45,
-				"iron": 30,
-				"grain": 40,
+				"wood": 6,
+				"stone": 4,
+				"iron": 3,
+				"grain": 4,
 				"gold": 0
 			},
 			"requires": {},
 			"effects": {
 				"merchants_per_level": 2,
-				"merchant_carry": 500
+				"merchant_carry": 50
 			},
 			"description": "Trade board, Market swaps and trader level. Buildable at Town Hall 1."
 		},
@@ -267,10 +267,10 @@
 			"min_level": 0,
 			"max_level": 3,
 			"base_cost": {
-				"wood": 120,
-				"stone": 120,
-				"iron": 60,
-				"grain": 80,
+				"wood": 12,
+				"stone": 12,
+				"iron": 6,
+				"grain": 8,
 				"gold": 0
 			},
 			"requires": {
@@ -295,10 +295,10 @@
 			"min_level": 0,
 			"max_level": 5,
 			"base_cost": {
-				"wood": 60,
-				"stone": 100,
-				"iron": 60,
-				"grain": 40,
+				"wood": 6,
+				"stone": 10,
+				"iron": 6,
+				"grain": 4,
 				"gold": 0
 			},
 			"requires": {},
@@ -318,10 +318,10 @@
 			"min_level": 0,
 			"max_level": 5,
 			"base_cost": {
-				"wood": 120,
-				"stone": 40,
-				"iron": 60,
-				"grain": 40,
+				"wood": 12,
+				"stone": 4,
+				"iron": 6,
+				"grain": 4,
 				"gold": 0
 			},
 			"requires": {},
@@ -341,10 +341,10 @@
 			"min_level": 0,
 			"max_level": 5,
 			"base_cost": {
-				"wood": 110,
-				"stone": 90,
-				"iron": 30,
-				"grain": 50,
+				"wood": 11,
+				"stone": 9,
+				"iron": 3,
+				"grain": 5,
 				"gold": 0
 			},
 			"requires": {},
@@ -364,10 +364,10 @@
 			"min_level": 0,
 			"max_level": 5,
 			"base_cost": {
-				"wood": 100,
-				"stone": 80,
-				"iron": 60,
-				"grain": 20,
+				"wood": 10,
+				"stone": 8,
+				"iron": 6,
+				"grain": 2,
 				"gold": 0
 			},
 			"requires": {},
@@ -387,10 +387,10 @@
 			"min_level": 1,
 			"max_level": 10,
 			"base_cost": {
-				"wood": 28,
-				"stone": 42,
-				"iron": 35,
-				"grain": 21,
+				"wood": 3,
+				"stone": 4,
+				"iron": 4,
+				"grain": 2,
 				"gold": 0
 			},
 			"requires": {},
@@ -408,10 +408,10 @@
 			"min_level": 1,
 			"max_level": 10,
 			"base_cost": {
-				"wood": 42,
-				"stone": 21,
-				"iron": 35,
-				"grain": 21,
+				"wood": 4,
+				"stone": 2,
+				"iron": 4,
+				"grain": 2,
 				"gold": 0
 			},
 			"requires": {},
@@ -429,10 +429,10 @@
 			"min_level": 1,
 			"max_level": 10,
 			"base_cost": {
-				"wood": 49,
-				"stone": 42,
-				"iron": 21,
-				"grain": 21,
+				"wood": 5,
+				"stone": 4,
+				"iron": 2,
+				"grain": 2,
 				"gold": 0
 			},
 			"requires": {},
@@ -450,10 +450,10 @@
 			"min_level": 1,
 			"max_level": 10,
 			"base_cost": {
-				"wood": 42,
-				"stone": 42,
-				"iron": 35,
-				"grain": 11,
+				"wood": 4,
+				"stone": 4,
+				"iron": 4,
+				"grain": 1,
 				"gold": 0
 			},
 			"requires": {},

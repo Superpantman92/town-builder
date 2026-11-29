@@ -116,7 +116,7 @@ func test_halted_army_is_a_roadblock() -> void:
 
 func test_undefended_raid_loots_burns_and_carries_home() -> void:
 	var t: Town = Game.town("baron")
-	t.stock = {"wood": 600.0, "stone": 600.0, "iron": 600.0, "grain": 600.0, "gold": 300.0}
+	t.stock = {"wood": 60.0, "stone": 60.0, "iron": 60.0, "grain": 60.0, "gold": 30.0}
 	var a: Army = _army("player", {"footman": 20})
 	Game.set_burn_fields(a.id, true)
 	var wood_before: float = float(Game.player_town().stock["wood"])
@@ -135,7 +135,7 @@ func test_undefended_raid_loots_burns_and_carries_home() -> void:
 			burned += 1
 	assert_eq(burned, int(Defs.mil("raid_max_fields")), "3 richest fields raided and burned")
 	assert_false(a.loot.is_empty(), "carrying loot")
-	assert_lt(float(t.stock["wood"]) + float(t.stock["grain"]), 1200.0)
+	assert_lt(float(t.stock["wood"]) + float(t.stock["grain"]), 120.0)
 	assert_eq(a.order, Army.Order.RETURN, "raiders return on their own")
 	_step_until(func() -> bool: return a.order == Army.Order.NONE, 400.0)
 	assert_gt(float(Game.player_town().stock["gold"]), gold_before, "loot banked at home")
@@ -153,7 +153,7 @@ func test_burn_off_leaves_fields_intact() -> void:
 
 func test_raid_takes_field_share_and_respects_hideout() -> void:
 	var t: Town = Game.town("baron")
-	t.stock = {"wood": 1000.0, "stone": 0.0, "iron": 0.0, "grain": 0.0, "gold": 0.0}
+	t.stock = {"wood": 100.0, "stone": 0.0, "iron": 0.0, "grain": 0.0, "gold": 0.0}
 	var wood_field: int = -1
 	for i: int in t.fields.size():
 		if Outskirts.field_resource(t, i) == "wood":
@@ -161,10 +161,10 @@ func test_raid_takes_field_share_and_respects_hideout() -> void:
 			break
 	var n: int = t.plots_of(t.fields[wood_field]["type"]).size()
 	var share: Dictionary = Outskirts.field_share(t, wood_field)
-	assert_almost_eq(float(share["wood"]), floorf(1000.0 / n), 1.0)
+	assert_almost_eq(float(share["wood"]), floorf(100.0 / n), 1.0)
 	t.levels["hideout"] = 1
 	share = Outskirts.field_share(t, wood_field)
-	assert_almost_eq(float(share["wood"]), floorf(1000.0 * (1.0 - float(Defs.mil("hideout_share"))) / n), 1.0)
+	assert_almost_eq(float(share["wood"]), floorf(100.0 * (1.0 - float(Defs.mil("hideout_share"))) / n), 1.0)
 	var got: Dictionary = Outskirts.loot_field(t, wood_field, 10.0)
 	assert_eq(float(got["wood"]), 10.0, "within carry")
 	assert_eq(Outskirts.richest_fields(t, 1), [wood_field] as Array[int])
@@ -172,7 +172,7 @@ func test_raid_takes_field_share_and_respects_hideout() -> void:
 
 func test_defended_outskirts_stop_looting() -> void:
 	var t: Town = Game.town("baron")
-	t.stock = {"wood": 600.0, "stone": 600.0, "iron": 600.0, "grain": 600.0, "gold": 300.0}
+	t.stock = {"wood": 60.0, "stone": 60.0, "iron": 60.0, "grain": 60.0, "gold": 30.0}
 	var before: Dictionary = t.stock.duplicate()
 	var d: Army = _army("baron", {"trained_footman": 40})
 	assert_true(Game.issue_order(d.id, Army.Order.DEFEND_OUTSKIRTS, "baron"))

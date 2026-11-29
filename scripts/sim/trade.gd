@@ -56,7 +56,7 @@ static func deficit(t: Town) -> String:
 static func ai_accepts(t: Town, give: String, give_amt: float, want: String, want_amt: float, relation: int) -> bool:
 	if relation < 0 or give == want:
 		return false
-	if float(t.stock.get(want, 0.0)) < want_amt + 50.0:
+	if float(t.stock.get(want, 0.0)) < want_amt + float(Defs.trade("ai_accept_spare_stock")):
 		return false
 	var base: Dictionary = Exchange.base_prices()
 	var fair: bool = give_amt * float(base[give]) >= 0.8 * want_amt * float(base[want])

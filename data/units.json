@@ -4,13 +4,13 @@
 			"id": "footman",
 			"name": "Footman",
 			"cost": {
-				"wood": 40,
-				"stone": 20,
-				"iron": 30,
-				"grain": 10,
+				"wood": 4,
+				"stone": 2,
+				"iron": 3,
+				"grain": 1,
 				"gold": 0
 			},
-			"upkeep": 1,
+			"upkeep": 0.1,
 			"hp": 100,
 			"armour": 2,
 			"damage_min": 10,
@@ -19,7 +19,7 @@
 			"accuracy": 1.0,
 			"attack_interval": 1.0,
 			"speed": 5,
-			"carry": 40,
+			"carry": 4,
 			"train_time": 20,
 			"requires": {
 				"barracks": 1
@@ -34,13 +34,13 @@
 			"id": "trained_footman",
 			"name": "Trained Footman",
 			"cost": {
-				"wood": 60,
-				"stone": 30,
-				"iron": 60,
-				"grain": 20,
-				"gold": 5
+				"wood": 6,
+				"stone": 3,
+				"iron": 6,
+				"grain": 2,
+				"gold": 1
 			},
-			"upkeep": 1,
+			"upkeep": 0.1,
 			"hp": 140,
 			"armour": 4,
 			"damage_min": 14,
@@ -49,7 +49,7 @@
 			"accuracy": 1.0,
 			"attack_interval": 1.0,
 			"speed": 5,
-			"carry": 50,
+			"carry": 5,
 			"train_time": 30,
 			"requires": {
 				"barracks": 3
@@ -64,13 +64,13 @@
 			"id": "spearman",
 			"name": "Spearman",
 			"cost": {
-				"wood": 50,
-				"stone": 10,
-				"iron": 40,
-				"grain": 10,
+				"wood": 5,
+				"stone": 1,
+				"iron": 4,
+				"grain": 1,
 				"gold": 0
 			},
-			"upkeep": 1,
+			"upkeep": 0.1,
 			"hp": 110,
 			"armour": 3,
 			"damage_min": 9,
@@ -79,7 +79,7 @@
 			"accuracy": 1.0,
 			"attack_interval": 1.0,
 			"speed": 5,
-			"carry": 30,
+			"carry": 3,
 			"train_time": 22,
 			"requires": {
 				"barracks": 1
@@ -96,13 +96,13 @@
 			"id": "trained_spearman",
 			"name": "Trained Spearman",
 			"cost": {
-				"wood": 70,
-				"stone": 20,
-				"iron": 70,
-				"grain": 20,
-				"gold": 5
+				"wood": 7,
+				"stone": 2,
+				"iron": 7,
+				"grain": 2,
+				"gold": 1
 			},
-			"upkeep": 1,
+			"upkeep": 0.1,
 			"hp": 150,
 			"armour": 5,
 			"damage_min": 13,
@@ -111,7 +111,7 @@
 			"accuracy": 1.0,
 			"attack_interval": 1.0,
 			"speed": 5,
-			"carry": 40,
+			"carry": 4,
 			"train_time": 32,
 			"requires": {
 				"barracks": 3
@@ -127,13 +127,13 @@
 			"id": "bowman",
 			"name": "Bowman",
 			"cost": {
-				"wood": 60,
+				"wood": 6,
 				"stone": 0,
-				"iron": 20,
-				"grain": 10,
+				"iron": 2,
+				"grain": 1,
 				"gold": 0
 			},
-			"upkeep": 1,
+			"upkeep": 0.1,
 			"hp": 70,
 			"armour": 0,
 			"damage_min": 8,
@@ -142,7 +142,7 @@
 			"accuracy": 0.55,
 			"attack_interval": 1.5,
 			"speed": 6,
-			"carry": 20,
+			"carry": 2,
 			"train_time": 20,
 			"requires": {
 				"archery_range": 1
@@ -155,13 +155,13 @@
 			"id": "skilled_bowman",
 			"name": "Skilled Bowman",
 			"cost": {
-				"wood": 80,
+				"wood": 8,
 				"stone": 0,
-				"iron": 40,
-				"grain": 20,
-				"gold": 5
+				"iron": 4,
+				"grain": 2,
+				"gold": 1
 			},
-			"upkeep": 1,
+			"upkeep": 0.1,
 			"hp": 80,
 			"armour": 1,
 			"damage_min": 10,
@@ -170,7 +170,7 @@
 			"accuracy": 0.7,
 			"attack_interval": 1.5,
 			"speed": 6,
-			"carry": 25,
+			"carry": 3,
 			"train_time": 30,
 			"requires": {
 				"archery_range": 3
@@ -183,13 +183,13 @@
 			"id": "crossbowman",
 			"name": "Crossbowman",
 			"cost": {
-				"wood": 50,
-				"stone": 10,
-				"iron": 70,
-				"grain": 15,
-				"gold": 10
+				"wood": 5,
+				"stone": 1,
+				"iron": 7,
+				"grain": 2,
+				"gold": 1
 			},
-			"upkeep": 1,
+			"upkeep": 0.1,
 			"hp": 90,
 			"armour": 3,
 			"damage_min": 18,
@@ -198,7 +198,7 @@
 			"accuracy": 0.7,
 			"attack_interval": 2.5,
 			"speed": 4.5,
-			"carry": 25,
+			"carry": 3,
 			"train_time": 30,
 			"requires": {
 				"archery_range": 2,
@@ -212,13 +212,13 @@
 			"id": "skilled_arbalest",
 			"name": "Skilled Arbalest",
 			"cost": {
-				"wood": 70,
-				"stone": 20,
-				"iron": 110,
-				"grain": 20,
-				"gold": 20
+				"wood": 7,
+				"stone": 2,
+				"iron": 11,
+				"grain": 2,
+				"gold": 2
 			},
-			"upkeep": 2,
+			"upkeep": 0.2,
 			"hp": 110,
 			"armour": 4,
 			"damage_min": 26,
@@ -227,7 +227,7 @@
 			"accuracy": 0.8,
 			"attack_interval": 3.0,
 			"speed": 4,
-			"carry": 25,
+			"carry": 3,
 			"train_time": 40,
 			"requires": {
 				"archery_range": 4
@@ -242,13 +242,13 @@
 			"id": "catapult",
 			"name": "Short-range Catapult",
 			"cost": {
-				"wood": 150,
-				"stone": 120,
-				"iron": 60,
-				"grain": 30,
-				"gold": 20
+				"wood": 15,
+				"stone": 12,
+				"iron": 6,
+				"grain": 3,
+				"gold": 2
 			},
-			"upkeep": 3,
+			"upkeep": 0.3,
 			"hp": 200,
 			"armour": 2,
 			"damage_min": 60,
@@ -274,13 +274,13 @@
 			"id": "siege_engine",
 			"name": "Siege Engine",
 			"cost": {
-				"wood": 250,
-				"stone": 150,
-				"iron": 150,
-				"grain": 40,
-				"gold": 40
+				"wood": 25,
+				"stone": 15,
+				"iron": 15,
+				"grain": 4,
+				"gold": 4
 			},
-			"upkeep": 4,
+			"upkeep": 0.4,
 			"hp": 450,
 			"armour": 8,
 			"damage_min": 300,
@@ -393,11 +393,11 @@
 		},
 		"max_tier": 3,
 		"base_cost": {
-			"wood": 150,
-			"stone": 100,
-			"iron": 200,
+			"wood": 15,
+			"stone": 10,
+			"iron": 20,
 			"grain": 0,
-			"gold": 20
+			"gold": 2
 		},
 		"cost_growth": 1.8,
 		"base_time_s": 60.0,

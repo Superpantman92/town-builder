@@ -67,7 +67,7 @@ func on_raid(raider: String, victim: String, all_owners: Array[String]) -> void:
 	change(raider, victim, -int(Defs.diplo("raid_penalty")))
 
 
-## Gift of `amount` resources: +1 per 50.
+## Gift of `amount` resources: +1 per 5.
 func on_gift(from: String, to: String, amount: float) -> void:
 	change(from, to, int(amount / float(Defs.diplo("gift_per_point"))))
 

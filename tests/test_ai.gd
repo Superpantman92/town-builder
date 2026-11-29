@@ -23,7 +23,7 @@ func test_one_controller_per_ai_town_with_difficulty() -> void:
 func test_fix_deficit_upgrades_grain_when_negative() -> void:
 	var t: Town = Game.town("warlord")
 	t.units = {"footman": 80}
-	assert_lte(float(Economy.net_rates(t)["grain"]), 1.0)
+	assert_lte(float(Economy.net_rates(t)["grain"]), 0.1)
 	var ai: AiController = Game.ai["warlord"]
 	var target: String = ai.fix_deficit(t)
 	assert_true(Town.is_field_target(target))
@@ -32,7 +32,7 @@ func test_fix_deficit_upgrades_grain_when_negative() -> void:
 
 func test_fix_deficit_picks_lowest_stock() -> void:
 	var t: Town = Game.town("baron")
-	t.stock["stone"] = 60.0
+	t.stock["stone"] = 5.0
 	var ai: AiController = Game.ai["baron"]
 	var target: String = ai.fix_deficit(t)
 	assert_eq(t.fields[Town.field_index(target)]["type"], "quarry")

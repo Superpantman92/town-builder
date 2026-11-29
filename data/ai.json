@@ -5,6 +5,11 @@
 	"raid_ratio": 1.2,
 	"capture_ratio": 1.8,
 	"min_army": 6,
+	"economy": {
+		"grain_upgrade_threshold": 0.1,
+		"grain_train_threshold": 0.3,
+		"batch_grain_divisor": 0.2
+	},
 	"personalities": {
 		"baron": {
 			"name": "The Baron",
@@ -42,10 +47,10 @@
 		}
 	},
 	"diplomacy": {
-		"alliance_cost_gold": 100,
+		"alliance_cost_gold": 10,
 		"alliance_accept_relation": 30,
 		"fair_trade_bonus": 5,
-		"gift_per_point": 50,
+		"gift_per_point": 5,
 		"raid_penalty": 50,
 		"betrayal_penalty": 60
 	},
@@ -53,9 +58,10 @@
 		"swap_ratio": 2.0,
 		"swap_ratio_l5": 1.5,
 		"merchants_per_level": 2,
-		"merchant_carry": 500,
+		"merchant_carry": 50,
+		"ai_accept_spare_stock": 5,
 		"exchange_base": {"wood": 1.0, "stone": 1.0, "iron": 2.0, "grain": 1.0},
-		"exchange_reference_stock": 20000,
+		"exchange_reference_stock": 2000,
 		"exchange_price_scale": 20,
 		"exchange_clamp_min": 0.4,
 		"exchange_clamp_max": 2.5,
@@ -63,17 +69,17 @@
 		"exchange_instant_fee": 0.0,
 		"exchange_drift_per_min": 0.05,
 		"board": {
-			"lot_size_base": 1,
+			"lot_size_base": 0,
 			"lot_size_per_level": 1,
-			"max_offer_by_level": [50, 200, 500, 1000, 2000],
-			"steps_by_level": [[5], [5, 50], [5, 50, 500], [5, 50, 500], [5, 50, 500]],
+			"max_offer_by_level": [5, 20, 50, 100, 200],
+			"steps_by_level": [[1], [1, 5], [1, 5, 50], [1, 5, 50], [1, 5, 50]],
 			"ratios": [[1, 1], [2, 1], [1, 2], [3, 1], [1, 3], [3, 2], [2, 3]],
 			"max_active_offers": 8,
 			"max_offers_per_owner": 2,
 			"ai_offer_chance": 0.5,
 			"ai_buy_chance": 0.6,
 			"ai_stock_share": 0.25,
-			"ai_min_stock": 100,
+			"ai_min_stock": 10,
 			"ai_want_ratio": 0.75
 		}
 	}

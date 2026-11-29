@@ -19,23 +19,23 @@ static func trader_level(t: Town) -> int:
 	return maxi(1, t.level("market"))
 
 
-## Lot size = base + per-level x trader level (L1 => 2, L2 => 3, L5 => 6).
+## Lot size = base + per-level x trader level (L1 => 1, L5 => 5).
 static func lot_size(level: int) -> int:
 	var cfg: Dictionary = config()
 	var lv: int = clampi(level, 1, 5)
-	return maxi(1, int(cfg.get("lot_size_base", 1)) + int(cfg.get("lot_size_per_level", 1)) * lv)
+	return maxi(1, int(cfg.get("lot_size_base", 0)) + int(cfg.get("lot_size_per_level", 1)) * lv)
 
 
 static func max_offer(level: int) -> int:
-	var arr: Array = config().get("max_offer_by_level", [50])
+	var arr: Array = config().get("max_offer_by_level", [5])
 	var i: int = clampi(level, 1, arr.size()) - 1
 	return int(arr[i])
 
 
-## Amount steps unlocked at this trader level, e.g. L1 [5], L2 [5, 50].
+## Amount steps unlocked at this trader level, e.g. L1 [1], L2 [1, 5].
 static func steps(level: int) -> Array[int]:
 	var out: Array[int] = []
-	var all_steps: Array = config().get("steps_by_level", [[5]])
+	var all_steps: Array = config().get("steps_by_level", [[1]])
 	var row: Array = all_steps[clampi(level, 1, all_steps.size()) - 1]
 	for v: Variant in row:
 		out.append(int(v))
@@ -63,8 +63,8 @@ static func find_ratio(g: int, w: int) -> Vector2i:
 # --- Lot terms --------------------------------------------------------------
 
 ## The lot for a ratio: both sides are multiplied by the trader's lot size so
-## the ratio stays exact and every lot is a whole number. A 12-for-12 offer by
-## a L1 trader (lot size 2) is 2 wood for 2 gold, i.e. six clicks.
+## the ratio stays exact and every lot is a whole number. A 5-for-5 offer by
+## a L1 trader (lot size 1) is 1 wood for 1 gold, i.e. five clicks.
 static func terms_for_ratio(level: int, ratio: Vector2i, give_amount: float) -> Dictionary:
 	var ls: int = lot_size(level)
 	var rg: int = maxi(1, ratio.x)
@@ -202,7 +202,7 @@ static func ai_offer(t: Town) -> Dictionary:
 	var level: int = trader_level(t)
 	var ls: int = lot_size(level)
 	var give_per_lot: int = ratio.x * ls
-	var reserve: int = int(config().get("ai_min_stock", 100))
+	var reserve: int = int(config().get("ai_min_stock", 10))
 	var spendable: float = float(t.stock.get(give, 0.0)) - float(reserve)
 	if spendable < float(give_per_lot):
 		return {}

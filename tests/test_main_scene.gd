@@ -194,7 +194,7 @@ func test_offer_strip_click_buys_one_lot() -> void:
 	await wait_process_frames(1)
 	Game.paused = true
 	var ui: Control = main.ui
-	var offer: Dictionary = Game.place_trade_offer("merchant", "wood", "gold", Vector2i(1, 1), 12.0)
+	var offer: Dictionary = Game.place_trade_offer("merchant", "wood", "gold", Vector2i(1, 1), 5.0)
 	assert_false(offer.is_empty())
 	ui.trade_strip.call("refresh")
 	await wait_process_frames(1)
@@ -207,6 +207,6 @@ func test_offer_strip_click_buys_one_lot() -> void:
 	tile.pressed.emit()
 	assert_almost_eq(float(p.stock["wood"]), wood_before + float(offer["give_per_lot"]), 0.001)
 	assert_almost_eq(float(p.stock["gold"]), gold_before - float(offer["want_per_lot"]), 0.001)
-	assert_eq(int(offer["lots_left"]), 5, "one lot ticked off")
+	assert_eq(int(offer["lots_left"]), 4, "one lot ticked off")
 	assert_eq(Sfx.trades, chimes + 1, "trade chime")
 	Game.paused = false

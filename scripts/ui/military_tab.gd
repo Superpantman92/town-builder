@@ -249,7 +249,7 @@ static func unit_tooltip(t: Town, u: String) -> String:
 		"HP %d  Armour %d" % [int(s["hp"]), int(s["armour"])],
 		"Damage %d-%d every %.1f s" % [roundi(float(s["damage_min"])), roundi(float(s["damage_max"])), float(s["attack_interval"])],
 		"Range %s  Accuracy %d%%" % ["melee" if float(s["range"]) <= 2.0 else "%d m" % int(s["range"]), roundi(float(s["accuracy"]) * 100.0)],
-		"Speed %.1f m/s  Carry %d  Upkeep %d grain/min" % [float(s["speed"]), int(s["carry"]), int(s["upkeep"])],
+		"Speed %.1f m/s  Carry %d  Upkeep %.1f grain/min" % [float(s["speed"]), int(s["carry"]), float(s["upkeep"])],
 		"Cost %s  Time %s" % [cost_short(Military.batch_cost(u, 1)), Game.format_clock(Military.unit_train_time(t, u))],
 	]
 	var req: String = Military.requirement_reason(t, u)
