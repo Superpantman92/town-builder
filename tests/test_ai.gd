@@ -148,6 +148,17 @@ func test_fast_forward_match_runs_and_ais_send_armies() -> void:
 	gut.p("AI armies sent in 20 min: %d, events: %d" % [sent.size(), Game.events.size()])
 
 
+func test_ai_alliance_needs_an_embassy_slot_like_the_player() -> void:
+	var baron: Town = Game.town("baron")
+	Game.diplomacy.change("baron", "merchant", 80)
+	var ai: AiController = Game.ai["baron"]
+	ai.diplomacy(baron)
+	assert_false(Game.diplomacy.allied("baron", "merchant"), "no Embassy: no alliance")
+	baron.set_level("embassy", 1)
+	ai.diplomacy(baron)
+	assert_true(Game.diplomacy.allied("baron", "merchant"), "one Embassy slot allows it")
+
+
 var _ordered: Array = []
 
 
@@ -160,3 +171,9 @@ func _total_levels() -> int:
 		for p: Dictionary in t.plots:
 			n += int(p["level"])
 	return n
+
+
+func test_every_personality_will_build_a_market() -> void:
+	for owner: String in Defs.ai["personalities"]:
+		var weights: Dictionary = Defs.ai["personalities"][owner].get("build", {})
+		assert_gt(float(weights.get("market", 0.0)), 0.0, "%s includes a Market in its build weights" % owner)

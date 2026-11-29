@@ -137,10 +137,11 @@ static func loot_field(town: Town, index: int, carry: float) -> Dictionary:
 ## minus the target's armour x accuracy / interval x efficiency.
 ## `extra_units`: ranged units in wall-stationed armies (already removed from
 ## `town.units` when the army formed), counted under the same slot cap.
-static func wall_archer_dps(town: Town, target_unit: String, extra_units: Dictionary = {}) -> float:
+static func wall_archer_dps(town: Town, target_unit: String, extra_units: Dictionary = {},
+		target_town: Town = null) -> float:
 	if town.level("wall") <= 0 or target_unit == "":
 		return 0.0
-	var armour: float = float(Military.combatant_stats(target_unit, null)["armour"])
+	var armour: float = float(Military.combatant_stats(target_unit, target_town)["armour"])
 	var slots: int = int(Defs.mil("wall_slots_per_segment")) * int(Defs.mil("wall_front_segments"))
 	var pool: Dictionary = town.units.duplicate()
 	for u: String in extra_units:

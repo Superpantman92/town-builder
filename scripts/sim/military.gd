@@ -95,7 +95,10 @@ static func queue_training(town: Town, unit_id: String, count: int, spawn_to: St
 		return false
 	var cost: Dictionary = batch_cost(unit_id, count)
 	for r: String in cost:
-		town.stock[r] = float(town.stock[r]) - float(cost[r])
+		if r == "gold":
+			town.stock[r] = int(town.stock[r]) - Currency.round_half_up(float(cost[r]))
+		else:
+			town.stock[r] = float(town.stock[r]) - float(cost[r])
 	var t: float = unit_train_time(town, unit_id)
 	var timers: Array[float] = []
 	timers.resize(count)
@@ -115,7 +118,7 @@ static func cancel_training(town: Town, building_id: String, index: int) -> bool
 	var batch: Dictionary = q[index]
 	var share: float = float(batch["count"]) / float(batch["total"])
 	for r: String in (batch["cost"] as Dictionary):
-		town.stock[r] = float(town.stock.get(r, 0.0)) + float(batch["cost"][r]) * share
+		town.credit(r, float(batch["cost"][r]) * share)
 	q.remove_at(index)
 	return true
 

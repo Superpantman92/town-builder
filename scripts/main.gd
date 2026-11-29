@@ -135,7 +135,14 @@ func toggle_pause() -> void:
 const HOTKEYS := {
 	KEY_F: "focus_selection", KEY_SPACE: "focus_latest_battle", KEY_P: "toggle_pause",
 	KEY_1: "speed_1", KEY_2: "speed_2", KEY_3: "speed_3", KEY_ESCAPE: "back_out",
+	KEY_HOME: "focus_home",
 }
+
+
+## Home: reset the zoom and centre on the home town.
+func focus_home() -> void:
+	camera_rig.call("reset_distance")
+	focus_player()
 
 
 ## F: centre on the selection (army, site), else on the home town.
@@ -162,7 +169,8 @@ func run_hotkey(keycode: int) -> bool:
 		return false
 	var action: String = HOTKEYS[keycode]
 	if action.begins_with("speed_"):
-		# Plain 1/2/3 set the speed (orders stay allowed while paused).
+		# Plain 1/2/3 behave like the top-bar speed buttons: they resume play.
+		Game.paused = false
 		Game.set_speed(Game.SPEEDS[int(action.substr(6)) - 1])
 	else:
 		call(action)
@@ -207,6 +215,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 		if run_hotkey(key):
 			get_viewport().set_input_as_handled()
+	elif ui.overlay_open():
+		# A centred modal / picker / pause menu owns the screen: do not let a
+		# stray map click change the selection (and the form's target) behind it.
+		return
 	elif event is InputEventMouseMotion and ui.pending != "":
 		ui.hover_target(world.site_at(camera_rig.ground_at((event as InputEventMouseMotion).position)))
 	elif event is InputEventMouseButton:

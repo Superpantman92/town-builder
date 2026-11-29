@@ -1,7 +1,7 @@
 extends GutTest
 ## docs/REDESIGN_ECONOMY_SLOTS.md section 9: the first five minutes at 1x
 ## (Normal), then a sensible build order to Town Hall 2 and Town Hall 3 with
-## the E2 gold-heavy unit costs.
+## the E2 unit costs now in silver (10 silver = 1 gold).
 
 var town: Town
 var rng := RandomNumberGenerator.new()
@@ -59,11 +59,11 @@ func _wait_affordable(building: String) -> float:
 
 
 func test_first_five_minutes() -> void:
-	# 0:00: 50 of each, 30 gold, 4 footmen, TH1 with 0/5 plots.
+	# 0:00: 50 of each, 300 silver (30g), 4 footmen, TH1 with 0/5 plots.
 	assert_eq(town.plots_used(), 0)
 	assert_eq(town.plot_cap(), 5)
 	assert_eq(town.units, {"footman": 4})
-	assert_eq(float(town.stock["gold"]), 30.0)
+	assert_eq(int(town.stock["gold"]), 300)
 	_build("woodcutter")
 	_build("quarry")
 	assert_eq(float(town.stock["wood"]), 15.0, "leaves 15 wood")
@@ -95,7 +95,7 @@ func test_first_five_minutes() -> void:
 	_run_to(300.0)
 	assert_eq(town.level("barracks"), 1)
 	assert_eq(Military.requirement_reason(town, "footman"), "")
-	assert_eq(Military.train_block_reason(town, "footman", 4), "", "four 6-gold footmen fit the opening")
+	assert_eq(Military.train_block_reason(town, "footman", 4), "", "four 60s (6g) footmen cost 240s and fit the opening")
 	assert_true(Military.queue_training(town, "footman", 4))
 	# Four 4 s Footmen train in parallel, so they are all in by ~5:05.
 	_run_to(305.0)

@@ -162,6 +162,8 @@ func test_trade_board_place_and_dismiss() -> void:
 	Game.paused = true
 	var ui: Control = main.ui
 	var strip: Control = ui.trade_strip
+	Game.player_town().set_level("market", 1)
+	Game.town("merchant").set_level("market", 1)
 	(strip.find_child("Place", true, false) as Button).pressed.emit()
 	assert_true(ui.place_trade_panel.visible, "Place opens the Place Trade panel")
 	ui.close_place_trade()
@@ -183,6 +185,30 @@ func test_trade_board_place_and_dismiss() -> void:
 	(own.find_child("Dismiss", true, false) as Button).pressed.emit()
 	assert_true(Game.trade_offer(int(mine["id"])).is_empty(), "red x withdraws your own offer")
 	Game.paused = false
+
+
+func test_tutorial_covers_new_army_and_the_real_banner_buttons() -> void:
+	var hints: Array = preload("res://scripts/ui/tutorial.gd").HINTS
+	var parts: PackedStringArray = []
+	for h: Variant in hints:
+		parts.append(String(h))
+	var text: String = "\n".join(parts)
+	assert_string_contains(text, "New Army (N)", "the only way to form an army is taught")
+	assert_string_contains(text, "Defend Walls", "matches the warning banner button")
+	assert_false(text.contains("Hold at town"), "no non-existent button name")
+
+
+func test_toasts_wait_while_hidden_by_a_modal() -> void:
+	var toasts: Control = preload("res://scripts/ui/toasts.gd").new()
+	add_child_autofree(toasts)
+	await wait_process_frames(1)
+	toasts.call("push", "Training complete")
+	toasts.visible = false
+	toasts.call("_process", 10.0)
+	assert_eq(toasts.get_child_count(), 1, "hidden toasts do not age away")
+	toasts.visible = true
+	toasts.call("_process", 6.0)
+	assert_eq(toasts.get_child_count(), 0, "they resume their normal lifetime")
 
 
 func test_plot_opens_the_build_grid_with_reasons() -> void:

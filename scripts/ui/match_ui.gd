@@ -547,6 +547,9 @@ func _refresh_action_buttons() -> void:
 	var active_tab: String = modal.current() if modal.visible else ""
 	for id: String in buttons:
 		(buttons[id] as ActionButton).update_for(selection, active_tab == id)
+	# Keep the dotted route and its ETA in step with the march (the 0.25 s
+	# refresh loop drives this; orders only set the first frame).
+	_show_current_route()
 
 
 # --- Actions ----------------------------------------------------------------

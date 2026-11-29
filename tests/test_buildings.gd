@@ -39,7 +39,7 @@ func test_start_state() -> void:
 	assert_eq(town.plot_cap(), 5)
 	for r: String in ["wood", "stone", "iron", "grain"]:
 		assert_eq(float(town.stock[r]), 50.0, r)
-	assert_eq(float(town.stock["gold"]), 30.0)
+	assert_eq(int(town.stock["gold"]), 300)
 	assert_eq(town.units, {"footman": 4})
 
 
@@ -125,6 +125,24 @@ func test_no_building_above_the_town_hall() -> void:
 	assert_eq(town.upgrade_block_reason("town_hall"), "Max level")
 
 
+func test_one_upgrade_per_target_at_a_time() -> void:
+	_rich()
+	town.set_level("town_hall", 3)
+	var target: String = Town.plot_target(_out(0))
+	town.start_build(_out(0), "woodcutter")
+	_finish_queue()
+	assert_eq(town.upgrade_block_reason(target), "")
+	assert_true(town.start_upgrade(target))
+	# The build queue runs entries in parallel, so a second entry for the same
+	# plot would finish both levels at once. Block it (GDD: cancel first).
+	assert_eq(town.upgrade_block_reason(target), "Already queued")
+	assert_false(town.start_upgrade(target))
+	assert_eq(town.queue.size(), 1)
+	_finish_queue()
+	assert_eq(town.level("woodcutter"), 2)
+	assert_eq(town.upgrade_block_reason(target), "")
+
+
 func test_town_hall_requirements_for_siege_and_embassy() -> void:
 	_rich()
 	assert_eq(town.build_block_reason(0, "siege_workshop"), "Needs Town Hall 2")
@@ -192,6 +210,23 @@ func test_demolish_refunds_half_wood_and_stone_and_frees_the_plot() -> void:
 	assert_eq(town.plots[p]["building"], "")
 	assert_eq(town.plots_used(), 0)
 	assert_false(town.demolish(p), "nothing left to demolish")
+
+
+func test_cancel_refund_parks_overflow_instead_of_destroying_it() -> void:
+	var p: int = _out(0)
+	assert_true(town.start_build(p, "woodcutter"))
+	var cap: float = Economy.cap(town, "wood")
+	town.stock["wood"] = cap - 1.0
+	assert_true(town.cancel_upgrade(0))
+	assert_almost_eq(float(town.stock["wood"]), cap, 0.001, "only the room is credited now")
+	assert_almost_eq(float(town.pending_refunds.get("wood", 0.0)), 14.0, 0.001, "the rest is parked")
+	var rng := RandomNumberGenerator.new()
+	Economy.tick(town, 0.01, rng)
+	assert_almost_eq(float(town.stock["wood"]), cap, 0.001)
+	town.stock["wood"] = cap - 5.0
+	Economy.tick(town, 0.01, rng)
+	assert_almost_eq(float(town.stock["wood"]), cap, 0.001)
+	assert_almost_eq(float(town.pending_refunds.get("wood", 0.0)), 9.0, 0.001)
 
 
 func test_demolish_blocked_while_building() -> void:
