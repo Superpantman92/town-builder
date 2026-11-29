@@ -24,7 +24,7 @@ func test_step_ticks_clock_and_economy() -> void:
 	watch_signals(Game)
 	Game.step(30.0)
 	assert_almost_eq(Game.clock, 30.0, 0.001)
-	assert_almost_eq(float(Game.player_town().stock["wood"]), 516.0, 0.001)
+	assert_almost_eq(float(Game.player_town().stock["wood"]), 51.6, 0.001)
 	assert_signal_emitted(Game, "resources_changed")
 
 

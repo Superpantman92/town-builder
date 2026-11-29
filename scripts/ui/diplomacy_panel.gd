@@ -58,8 +58,8 @@ func _ready() -> void:
 		var st := Label.new()
 		st.custom_minimum_size = Vector2(90, 0)
 		row.add_child(st)
-		var gift := _btn(row, "Gift", "Gift 100 of your most plentiful resource (+2 relation)", func() -> void: _gift(o))
-		var prop := _btn(row, "Propose", "Propose an alliance (100 gold; accepted at relation >= +30)", func() -> void: _say(Game.propose_alliance(Game.PLAYER_TOWN, o), "Alliance accepted", "Alliance declined"))
+		var gift := _btn(row, "Gift", "Gift 10 of your most plentiful resource (+2 relation)", func() -> void: _gift(o))
+		var prop := _btn(row, "Propose", "Propose an alliance (10 gold; accepted at relation >= +30)", func() -> void: _say(Game.propose_alliance(Game.PLAYER_TOWN, o), "Alliance accepted", "Alliance declined"))
 		var brk := _btn(row, "Break", "Break the alliance", func() -> void: Game.break_alliance(Game.PLAYER_TOWN, o))
 		_rows[o] = {"bar": bar, "status": st, "gift": gift, "propose": prop, "break": brk}
 	col = trade_box
@@ -80,17 +80,17 @@ func _ready() -> void:
 	col.add_child(offer)
 	offer.add_child(_lbl("Offer to"))
 	_offer_to = _options(offer, RIVALS)
-	_give_amt = _spin(offer, 200)
+	_give_amt = _spin(offer, 20)
 	_give = _options(offer, RES)
 	offer.add_child(_lbl("for"))
-	_want_amt = _spin(offer, 120)
+	_want_amt = _spin(offer, 10)
 	_want = _options(offer, RES)
 	_want.select(2)
 	_btn(offer, "Post", "Send a direct offer with your merchants (Market needed)", _post_offer)
 	var swap := HBoxContainer.new()
 	col.add_child(swap)
 	swap.add_child(_lbl("Market swap"))
-	_swap_amt = _spin(swap, 300)
+	_swap_amt = _spin(swap, 30)
 	_swap_give = _options(swap, RES)
 	swap.add_child(_lbl("->"))
 	_swap_want = _options(swap, RES)
@@ -100,7 +100,7 @@ func _ready() -> void:
 	var ex := HBoxContainer.new()
 	col.add_child(ex)
 	ex.add_child(_lbl("Exchange"))
-	_ex_amt = _spin(ex, 100)
+	_ex_amt = _spin(ex, 10)
 	_ex_res = _options(ex, RES)
 	_btn(ex, "Buy", "Buy for gold (5% spread, no instant fee)", func() -> void: _say(Game.exchange_trade(Game.PLAYER_TOWN, RES[_ex_res.selected], _ex_amt.value, true), "Bought", "Can't buy"))
 	_btn(ex, "Sell", "Sell for gold (5% spread, no instant fee)", func() -> void: _say(Game.exchange_trade(Game.PLAYER_TOWN, RES[_ex_res.selected], _ex_amt.value, false), "Sold", "Can't sell"))
@@ -141,7 +141,7 @@ func refresh() -> void:
 		var allied: bool = Game.diplomacy.allied(Game.PLAYER_TOWN, o)
 		(row["status"] as Label).text = "%+d %s" % [rel, "Allied" if allied else ""]
 		(row["propose"] as Button).disabled = Game.alliance_block_reason(Game.PLAYER_TOWN, o) != ""
-		(row["propose"] as Button).tooltip_text = Game.alliance_block_reason(Game.PLAYER_TOWN, o) if (row["propose"] as Button).disabled else "Propose an alliance (100 gold)"
+		(row["propose"] as Button).tooltip_text = Game.alliance_block_reason(Game.PLAYER_TOWN, o) if (row["propose"] as Button).disabled else "Propose an alliance (10 gold)"
 		(row["break"] as Button).disabled = not allied
 
 
@@ -151,7 +151,7 @@ func _gift(o: String) -> void:
 	for r: String in RES:
 		if float(t.stock[r]) > float(t.stock[best]):
 			best = r
-	_say(Game.gift(Game.PLAYER_TOWN, o, best, 100.0), "Gifted 100 %s" % best, "Not enough to gift")
+	_say(Game.gift(Game.PLAYER_TOWN, o, best, 10.0), "Gifted 10 %s" % best, "Not enough to gift")
 
 
 func _post_offer() -> void:
@@ -200,8 +200,8 @@ func _options(parent: Control, items: Array[String]) -> OptionButton:
 func _spin(parent: Control, v: float) -> SpinBox:
 	var s := SpinBox.new()
 	s.min_value = 0
-	s.max_value = 5000
-	s.step = 10
+	s.max_value = 500
+	s.step = 1
 	s.value = v
 	parent.add_child(s)
 	return s

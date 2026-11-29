@@ -45,7 +45,7 @@ func test_send_army_removes_units_and_ticks() -> void:
 	assert_eq(int(Game.player_town().units["footman"]), 2)
 	assert_eq(int(Game.player_town().away["footman"]), 4)
 	# Away units still cost pop and upkeep.
-	assert_almost_eq(Economy.upkeep(Game.player_town()), 6.0, 0.001)
+	assert_almost_eq(Economy.upkeep(Game.player_town()), 0.6, 0.001)
 	Game.step(10.0)
 	assert_gt(a.progress(), 0.0)
 	assert_null(Game.send_army("player", "baron", {"footman": 3}, Army.Mode.RAID))
@@ -83,28 +83,28 @@ func test_return_merges_units_and_loot() -> void:
 	t.away = {"footman": 3}
 	var a := Army.create(99, "player", "baron", "player", Army.Mode.RETURN, {"footman": 3}, Game.roads)
 	a.origin = "player"
-	a.loot = {"wood": 50.0, "gold": 20.0}
+	a.loot = {"wood": 5.0, "gold": 2.0}
 	Game.armies.append(a)
 	var wood: float = float(t.stock["wood"])
 	Game.step(a.eta() + 0.1)
 	assert_eq(int(t.units["footman"]), 3)
 	assert_true(t.away.is_empty())
-	assert_gt(float(t.stock["wood"]), wood + 49.0)
+	assert_gt(float(t.stock["wood"]), wood + 4.0)
 	assert_eq(Game.armies.size(), 0)
 
 
 func test_raid_loot_respects_carry_and_gold_share() -> void:
 	var t: Town = Town.create_start("x", "X", "baron", Color.RED)
-	t.stock = {"wood": 1000.0, "stone": 1000.0, "iron": 1000.0, "grain": 1000.0, "gold": 400.0}
-	var loot: Dictionary = War.take_loot(t, 240.0)
-	assert_eq(float(loot["gold"]), 100.0)
+	t.stock = {"wood": 100.0, "stone": 100.0, "iron": 100.0, "grain": 100.0, "gold": 40.0}
+	var loot: Dictionary = War.take_loot(t, 24.0)
+	assert_eq(float(loot["gold"]), 10.0)
 	var total: float = 0.0
 	for r: String in loot:
 		total += float(loot[r])
-	assert_true(total <= 240.0)
-	assert_eq(float(loot["wood"]), 35.0)
-	assert_eq(float(t.stock["wood"]), 965.0)
-	assert_eq(float(t.stock["gold"]), 300.0)
+	assert_true(total <= 24.0)
+	assert_eq(float(loot["wood"]), 3.0)
+	assert_eq(float(t.stock["wood"]), 97.0)
+	assert_eq(float(t.stock["gold"]), 30.0)
 
 
 func test_raid_gold_capped_at_25_percent_with_huge_carry() -> void:
@@ -117,11 +117,11 @@ func test_raid_gold_capped_at_25_percent_with_huge_carry() -> void:
 
 func test_hideout_protects_15_percent() -> void:
 	var t: Town = Town.create_start("x", "X", "baron", Color.RED)
-	t.stock = {"wood": 1000.0, "stone": 0.0, "iron": 0.0, "grain": 0.0, "gold": 0.0}
+	t.stock = {"wood": 100.0, "stone": 0.0, "iron": 0.0, "grain": 0.0, "gold": 0.0}
 	t.levels["hideout"] = 1
 	var loot: Dictionary = War.take_loot(t, 100000.0)
-	assert_eq(float(loot["wood"]), 850.0)
-	assert_eq(float(t.stock["wood"]), 150.0)
+	assert_eq(float(loot["wood"]), 85.0)
+	assert_eq(float(t.stock["wood"]), 15.0)
 
 
 func test_burn_toggle_burns_two_fields_and_repair_costs_half() -> void:
@@ -131,8 +131,8 @@ func test_burn_toggle_burns_two_fields_and_repair_costs_half() -> void:
 	assert_eq(burned.size(), 2)
 	assert_eq(burned[0], 5)
 	assert_almost_eq(Economy.field_rate(3, true), 0.0, 0.001)
-	# Last upgrade of an Iron Mine L3 is L2 -> L3: 49 wood x 1.6^2 = 125.4; half = 63.
-	assert_eq(float(t.repair_cost(5)["wood"]), roundf(roundf(49.0 * 2.56) * 0.5))
+	# Last upgrade of an Iron Mine L3 is L2 -> L3: 5 wood x 1.6^2 = 12.8; half = 6.5 -> 7.
+	assert_eq(float(t.repair_cost(5)["wood"]), roundf(roundf(5.0 * 2.56) * 0.5))
 	var wood: float = float(t.stock["wood"])
 	assert_true(t.repair_field(5))
 	assert_false(bool(t.fields[5]["burned"]))
@@ -175,7 +175,7 @@ func test_capture_transfers_ownership_with_penalty() -> void:
 	t.units = {"trained_footman": 40}
 	var baron: Town = Game.town("baron")
 	baron.levels["barracks"] = 3
-	baron.stock["wood"] = 500.0
+	baron.stock["wood"] = 50.0
 	var a: Army = Game.send_army("player", "baron", {"trained_footman": 40}, Army.Mode.CAPTURE)
 	Game.step(a.eta() - 0.01)
 	# The wall assault is a live siege, then the 60 s capture ring.

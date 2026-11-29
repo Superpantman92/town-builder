@@ -10,9 +10,9 @@ func before_each() -> void:
 
 
 func test_field_rate_formula() -> void:
-	assert_almost_eq(Economy.field_rate(1), 16.0, 0.001)
-	assert_almost_eq(Economy.field_rate(2), 21.6, 0.001)
-	assert_almost_eq(Economy.field_rate(10), 16.0 * pow(1.35, 9), 0.001)
+	assert_almost_eq(Economy.field_rate(1), 1.6, 0.001)
+	assert_almost_eq(Economy.field_rate(2), 2.16, 0.001)
+	assert_almost_eq(Economy.field_rate(10), 1.6 * pow(1.35, 9), 0.001)
 	assert_eq(Economy.field_rate(5, true), 0.0)
 	assert_eq(Economy.field_rate(0), 0.0)
 
@@ -28,34 +28,34 @@ func test_workshop_rate_matches_fields_when_maxed() -> void:
 func test_start_production_is_fields_only() -> void:
 	var p: Dictionary = Economy.production(town)
 	for r: String in Economy.PRODUCED:
-		assert_almost_eq(float(p[r]), 32.0, 0.001, r)
+		assert_almost_eq(float(p[r]), 3.2, 0.001, r)
 
 
 func test_workshop_adds_to_production() -> void:
 	town.levels["sawmill"] = 1
-	assert_almost_eq(float(Economy.production(town)["wood"]), 48.0, 0.001)
+	assert_almost_eq(float(Economy.production(town)["wood"]), 4.8, 0.001)
 	town.levels["sawmill"] = 2
-	assert_almost_eq(float(Economy.production(town)["wood"]), 64.0, 0.001)
+	assert_almost_eq(float(Economy.production(town)["wood"]), 6.4, 0.001)
 
 
 func test_burned_field_produces_nothing() -> void:
 	town.fields[town.plots_of("quarry")[0]]["burned"] = true
-	assert_almost_eq(float(Economy.production(town)["stone"]), 16.0, 0.001)
+	assert_almost_eq(float(Economy.production(town)["stone"]), 1.6, 0.001)
 
 
 func test_tools_bonus() -> void:
 	town.tools["axes"] = 1
 	town.tools["picks"] = 3
 	var p: Dictionary = Economy.production(town)
-	assert_almost_eq(float(p["wood"]), 36.8, 0.001)
-	assert_almost_eq(float(p["stone"]), 46.4, 0.001)
-	assert_almost_eq(float(p["iron"]), 46.4, 0.001)
-	assert_almost_eq(float(p["grain"]), 32.0, 0.001)
+	assert_almost_eq(float(p["wood"]), 3.68, 0.001)
+	assert_almost_eq(float(p["stone"]), 4.64, 0.001)
+	assert_almost_eq(float(p["iron"]), 4.64, 0.001)
+	assert_almost_eq(float(p["grain"]), 3.2, 0.001)
 
 
 func test_upkeep_and_grain_net() -> void:
-	assert_eq(Economy.upkeep(town), 6.0)
-	assert_almost_eq(float(Economy.net_rates(town)["grain"]), 26.0, 0.001)
+	assert_almost_eq(Economy.upkeep(town), 0.6, 0.001)
+	assert_almost_eq(float(Economy.net_rates(town)["grain"]), 2.6, 0.001)
 
 
 func test_population_and_cap() -> void:
@@ -65,24 +65,24 @@ func test_population_and_cap() -> void:
 
 
 func test_taxes_and_grain_bonus() -> void:
-	assert_almost_eq(Economy.taxes(town, -1.0), 1.8, 0.001)
-	assert_almost_eq(Economy.taxes(town, 1.0), 1.8 * 1.2, 0.001)
-	assert_almost_eq(float(Economy.net_rates(town)["gold"]), 1.8 * 1.2, 0.001)
+	assert_almost_eq(Economy.taxes(town, -1.0), 0.18, 0.001)
+	assert_almost_eq(Economy.taxes(town, 1.0), 0.18 * 1.2, 0.001)
+	assert_almost_eq(float(Economy.net_rates(town)["gold"]), 0.18 * 1.2, 0.001)
 
 
 func test_caps() -> void:
-	assert_almost_eq(Economy.storage_cap(1), 1120.0, 0.001)
-	assert_almost_eq(Economy.cap(town, "wood"), 1120.0, 0.001)
+	assert_almost_eq(Economy.storage_cap(1), 112.0, 0.001)
+	assert_almost_eq(Economy.cap(town, "wood"), 112.0, 0.001)
 	assert_eq(Economy.cap(town, "gold"), INF)
 
 
 func test_tick_adds_and_caps_stock() -> void:
 	Economy.tick(town, 60.0, rng)
-	assert_almost_eq(float(town.stock["wood"]), 532.0, 0.001)
-	assert_almost_eq(float(town.stock["grain"]), 526.0, 0.001)
-	town.stock["wood"] = 1115.0
+	assert_almost_eq(float(town.stock["wood"]), 53.2, 0.001)
+	assert_almost_eq(float(town.stock["grain"]), 52.6, 0.001)
+	town.stock["wood"] = 111.5
 	Economy.tick(town, 60.0, rng)
-	assert_almost_eq(float(town.stock["wood"]), 1120.0, 0.001)
+	assert_almost_eq(float(town.stock["wood"]), 112.0, 0.001)
 	town.stock["gold"] = 100000.0
 	Economy.tick(town, 60.0, rng)
 	assert_gt(float(town.stock["gold"]), 100000.0)

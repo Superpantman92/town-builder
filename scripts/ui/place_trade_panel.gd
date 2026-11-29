@@ -22,7 +22,7 @@ var _want_stock: Label
 var _step_buttons: Dictionary = {}
 var _ratio_buttons: Dictionary = {}
 var _place: Button
-var _step: int = 5
+var _step: int = 1
 var _ratio: Vector2i = Vector2i(1, 1)
 var _level: int = 1
 var _give_amount: int = 0
@@ -192,7 +192,7 @@ func _offer_box(title: String, is_give: bool) -> Dictionary:
 	step_label.add_theme_font_size_override("font_size", 10)
 	step_label.add_theme_color_override("font_color", Color(UiTheme.TEXT, 0.6))
 	step_row.add_child(step_label)
-	for s: int in [5, 50, 500]:
+	for s: int in TradeBoard.steps(5):
 		var b := Button.new()
 		b.name = "Step%d" % s
 		b.text = str(s)
@@ -282,7 +282,7 @@ func _sync_level(reset_amount: bool) -> void:
 	_level = level
 	var cap: int = TradeBoard.max_offer(level)
 	_give_spin.max_value = cap
-	_want_spin.max_value = maxi(cap * 3, 1000)
+	_want_spin.max_value = maxi(cap * 3, 100)
 	var clamped: bool = false
 	if _give_amount > cap or reset_amount:
 		if _give_amount > cap:
@@ -321,7 +321,7 @@ func _unlock_level_for(step: int) -> int:
 func _ensure_default() -> void:
 	if _give_amount <= 0:
 		var lot: int = TradeBoard.lot_size(_level)
-		_give_amount = mini(TradeBoard.max_offer(_level), maxi(5, lot * _ratio.x * 5))
+		_give_amount = mini(TradeBoard.max_offer(_level), maxi(1, lot * _ratio.x * 5))
 	_recompute("give")
 
 
