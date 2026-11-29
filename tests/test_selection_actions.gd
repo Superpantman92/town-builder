@@ -21,7 +21,7 @@ func test_selection_kinds() -> void:
 	assert_eq(ActionCatalog.sel_building("player", "barracks")["kind"], "building")
 	assert_eq(ActionCatalog.sel_building("player", "field:0")["kind"], "building")
 	assert_eq(ActionCatalog.sel_building("player", "town_hall")["kind"], "own_town")
-	Game.player_town().levels["embassy"] = 0
+	Game.player_town().set_level("embassy", 0)
 	assert_eq(ActionCatalog.sel_building("player", "embassy")["kind"], "plot")
 	assert_eq(ActionCatalog.sel_building("baron", "barracks")["kind"], "enemy_town", "rival buildings select the town")
 	Game.player_town().units = {"footman": 10}
@@ -44,7 +44,7 @@ func test_button_sets_per_selection() -> void:
 		Game.player_town().levels[pair[0]] = 1
 		assert_true(_ids(ActionCatalog.sel_building("player", pair[0])).has(pair[1]), "%s: %s" % pair)
 	assert_true(_ids(ActionCatalog.sel_building("player", "market")).has("place_trade"), "Market: Place Trade")
-	Game.player_town().levels["embassy"] = 0
+	Game.player_town().set_level("embassy", 0)
 	assert_eq(_ids(ActionCatalog.sel_building("player", "embassy")), ["build", "upgrade", "info"] as Array[String])
 	Game.player_town().units = {"footman": 10}
 	var a: Army = Game.create_army("player", {"footman": 5})
@@ -92,9 +92,9 @@ func test_disabled_reasons() -> void:
 	var baron: Dictionary = ActionCatalog.sel_site("baron")
 	assert_eq(ActionCatalog.disabled_reason(baron, "raid"), "No army available")
 	assert_eq(ActionCatalog.disabled_reason(ActionCatalog.sel_site("player"), "new_army"), "No units in the garrison")
-	t.levels["blacksmith"] = 0
+	t.set_level("blacksmith", 0)
 	assert_eq(ActionCatalog.disabled_reason(ActionCatalog.sel_site("player"), "research"), "Needs Blacksmith 1")
-	t.levels["watchtower"] = 0
+	t.set_level("watchtower", 0)
 	assert_eq(ActionCatalog.disabled_reason(baron, "intel"), "Needs Watchtower 1")
 	assert_ne(ActionCatalog.disabled_reason(baron, "alliance"), "", "alliance needs an Embassy slot and gold")
 	assert_string_starts_with(ActionCatalog.disabled_reason(baron, "gift"), "Short")

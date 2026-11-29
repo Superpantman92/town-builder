@@ -32,9 +32,9 @@ func test_start_production_is_fields_only() -> void:
 
 
 func test_workshop_adds_to_production() -> void:
-	town.levels["sawmill"] = 1
+	town.set_level("sawmill", 1)
 	assert_almost_eq(float(Economy.production(town)["wood"]), 4.8, 0.001)
-	town.levels["sawmill"] = 2
+	town.set_level("sawmill", 2)
 	assert_almost_eq(float(Economy.production(town)["wood"]), 6.4, 0.001)
 
 

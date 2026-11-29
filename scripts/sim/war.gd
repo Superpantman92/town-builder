@@ -6,9 +6,9 @@ extends RefCounted
 const LOOTABLE: Array[String] = ["wood", "stone", "iron", "grain"]
 
 
-## Share of stock a raid can reach (the Hideout protects 15%).
+## Share of stock a raid can reach (a Storehouse L2+ is the Hideout: 15% safe).
 static func lootable_share(town: Town) -> float:
-	return 1.0 - (float(Defs.mil("hideout_share")) if town.level("hideout") > 0 else 0.0)
+	return 1.0 - (float(Defs.econ("hideout_share")) if Economy.has_hideout(town) else 0.0)
 
 
 ## Takes loot out of `town` and returns it: gold first (max 25% of the
@@ -38,17 +38,18 @@ static func take_loot(town: Town, carry: float) -> Dictionary:
 	return loot
 
 
-## Burns up to `count` of the highest-level unburned plots. Returns indices.
+## Burns up to `count` of the highest-level unburned OUTSIDE buildings
+## (inside buildings are safe until a capture). Returns plot indices.
 static func burn_fields(town: Town, count: int) -> Array[int]:
 	var order: Array[int] = []
-	for i: int in town.fields.size():
-		if not bool(town.fields[i]["burned"]):
+	for i: int in town.outside_plots():
+		if town.plots[i]["building"] != "" and int(town.plots[i]["level"]) > 0 and not bool(town.plots[i]["burned"]):
 			order.append(i)
 	order.sort_custom(func(a: int, b: int) -> bool:
-		return int(town.fields[a]["level"]) > int(town.fields[b]["level"]))
+		return int(town.plots[a]["level"]) > int(town.plots[b]["level"]))
 	var burned: Array[int] = []
 	for i: int in order.slice(0, count):
-		town.fields[i]["burned"] = true
+		town.plots[i]["burned"] = true
 		burned.append(i)
 	return burned
 
@@ -57,8 +58,9 @@ static func can_capture(survivors: Dictionary) -> bool:
 	return Town.count_units(survivors) >= int(Defs.mil("capture_min_units"))
 
 
-## Hands the town to its new owner: every building -1 level, stock halved,
-## queues cleared, survivors become the garrison.
+## Hands the town to its new owner: every building -1 level (down to L1;
+## a Wall at 0 stays 0), unfinished buildings are lost, stock halved, queues
+## cleared, survivors become the garrison.
 static func apply_capture(town: Town, new_owner: String, new_color: Color, garrison: Dictionary) -> void:
 	town.owner = new_owner
 	town.color = new_color
@@ -68,11 +70,19 @@ static func apply_capture(town: Town, new_owner: String, new_color: Color, garri
 	town.research_queue.clear()
 	if town.is_fort:
 		return
+	var loss: int = int(Defs.econ("capture_level_loss"))
+	var floor_lv: int = int(Defs.econ("capture_min_level"))
 	for b: String in town.levels:
-		var min_lv: int = int(Defs.building(b).get("min_level", 0))
-		town.levels[b] = maxi(int(town.levels[b]) - 1, min_lv)
-	for plot: Dictionary in town.fields:
-		var min_lv: int = int(Defs.building(plot["type"]).get("min_level", 1))
-		plot["level"] = maxi(int(plot["level"]) - 1, min_lv)
+		var lv: int = int(town.levels[b])
+		if lv > 0:
+			town.levels[b] = maxi(lv - loss, mini(floor_lv, lv))
+	for i: int in town.plots.size():
+		var plot: Dictionary = town.plots[i]
+		if plot["building"] == "":
+			continue
+		if int(plot["level"]) <= 0:
+			town.clear_plot(i)
+			continue
+		plot["level"] = maxi(int(plot["level"]) - loss, floor_lv)
 	for r: String in town.stock:
 		town.stock[r] = floorf(float(town.stock[r]) / 2.0)

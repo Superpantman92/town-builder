@@ -69,7 +69,7 @@ func _ready() -> void:
 static func spawn() -> Engagement:
 	Game.ai_enabled = false
 	var dest: Town = Game.town(TARGET)
-	dest.levels["wall"] = 3
+	dest.set_level("wall", 3)
 	dest.units = DEFENDERS.duplicate()
 	Game.walls_changed.emit(TARGET)
 	var home: Town = Game.player_town()

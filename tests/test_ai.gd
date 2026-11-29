@@ -73,7 +73,7 @@ func test_grace_period_protects_player() -> void:
 func test_ai_meets_weaker_attacker_on_road() -> void:
 	Game.town("baron").units = {"spearman": 30}
 	Game.town("warlord").units = {"footman": 5}
-	Game.town("baron").levels["watchtower"] = 4
+	Game.town("baron").set_level("watchtower", 4)
 	var a: Army = Game.send_army("warlord", "baron", {"footman": 5}, Army.Mode.RAID)
 	var ai: AiController = Game.ai["baron"]
 	assert_eq(ai.defend(Game.town("baron")), "meet")

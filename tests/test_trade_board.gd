@@ -93,7 +93,7 @@ func test_trader_level_unlocks_steps_and_max_offer() -> void:
 	assert_eq(Game.trader_level(Game.PLAYER_TOWN), 1, "Town Hall trader is L1 before a Market")
 	assert_string_contains(Game.trade_board_block_reason("player", "wood", "gold", Vector2i(1, 1), 500.0), "allows 5")
 	assert_true(Game.place_trade_offer("player", "wood", "gold", Vector2i(1, 1), 500.0).is_empty())
-	p.levels["market"] = 2
+	p.set_level("market", 2)
 	assert_eq(Game.trader_level(Game.PLAYER_TOWN), 2)
 	var offer: Dictionary = Game.place_trade_offer("player", "wood", "gold", Vector2i(1, 1), 20.0)
 	assert_false(offer.is_empty(), "L2 allows 20")
@@ -173,7 +173,7 @@ func test_ai_buys_a_player_offer() -> void:
 
 func test_swap_exchange_and_gift_never_eat_overflow() -> void:
 	var p: Town = _player()
-	p.levels["market"] = 1
+	p.set_level("market", 1)
 	p.stock["wood"] = 100.0
 	p.stock["iron"] = Economy.cap(p, "iron") - 1.0
 	var wood_before: float = float(p.stock["wood"])

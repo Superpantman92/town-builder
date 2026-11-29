@@ -2,14 +2,14 @@ extends PanelContainer
 ## Skippable first-time hint sequence (Next / Skip).
 
 const HINTS: Array[String] = [
-	"Welcome to Ashford! Click a field outside your walls and press Upgrade (U).",
-	"Inner workshops (Sawmill, Masonry, Foundry, Mill) double your output once their two fields reach L2.",
+	"Welcome to Ashford! Nothing produces yet: click an empty plot outside your walls and Build (Q) a Woodcutter and a Quarry.",
+	"Town Hall 1 gives 5 plots (top bar: Plots 0/5). Outside plots give +25% but raiders can burn them. Upgrade the Town Hall for more plots and levels.",
 	"Click your town centre, then Train (E). Watch your grain upkeep.",
 	"Arrows, screen edge or middle-drag pan; wheel zooms. Click a rival town for Raid, Capture, Alliance and Trade.",
 	"Send army: RAID to loot and burn fields, CAPTURE to take the town. You can recall until 75% of the way.",
 	"A red banner means an attack is coming. Build a Watchtower for better intel, then Meet on road or Hold at town.",
 	"Market (buildable at Town Hall 1) and Embassy (Trade T, Place Trade K, Diplomacy D) let you trade with and ally the rivals. P pauses.",
-	"Goal: hold 3 of the 4 towns. AIs leave you alone for the first 5 minutes. Good luck!",
+	"Goal: hold 3 of the 4 towns. AIs leave you alone for the first 6 minutes. Good luck!",
 ]
 
 var index: int = 0

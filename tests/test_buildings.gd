@@ -78,8 +78,8 @@ func test_queue_limit_and_town_hall_3_slot() -> void:
 	assert_true(town.start_upgrade("field:0"))
 	assert_eq(town.upgrade_block_reason("field:1"), "Build queue full")
 	town.queue.clear()
-	town.levels["town_hall"] = 3
-	town.levels["houses"] = 10
+	town.set_level("town_hall", 3)
+	town.set_level("houses", 10)
 	assert_eq(town.queue_slots(), 2)
 	assert_true(town.start_upgrade("field:0"))
 	assert_true(town.start_upgrade("field:1"))
@@ -95,20 +95,20 @@ func test_not_enough_resources() -> void:
 
 func test_town_hall_caps_levels() -> void:
 	_rich()
-	town.levels["barracks"] = 2
+	town.set_level("barracks", 2)
 	assert_eq(town.upgrade_block_reason("barracks"), "Needs Town Hall 2")
-	town.levels["town_hall"] = 2
+	town.set_level("town_hall", 2)
 	assert_true(town.can_upgrade("barracks"))
 
 
 func test_building_requirements() -> void:
 	_rich()
-	town.levels["town_hall"] = 2
+	town.set_level("town_hall", 2)
 	assert_eq(town.upgrade_block_reason("siege_workshop"), "Needs Town Hall 3")
 	assert_eq(town.upgrade_block_reason("hideout"), "Needs Warehouse 3")
-	town.levels["town_hall"] = 3
+	town.set_level("town_hall", 3)
 	assert_eq(town.upgrade_block_reason("siege_workshop"), "Needs Barracks 2")
-	town.levels["barracks"] = 2
+	town.set_level("barracks", 2)
 	assert_true(town.can_upgrade("siege_workshop"))
 
 
@@ -124,7 +124,7 @@ func test_workshop_needs_both_fields_at_level_2() -> void:
 
 func test_pop_cap_blocks_inner_but_not_houses() -> void:
 	_rich()
-	town.levels["town_hall"] = 2
+	town.set_level("town_hall", 2)
 	town.units["footman"] = 26
 	assert_eq(town.upgrade_block_reason("barracks"), "Needs more Houses")
 	assert_true(town.can_upgrade("houses"))
@@ -133,7 +133,7 @@ func test_pop_cap_blocks_inner_but_not_houses() -> void:
 
 func test_max_level() -> void:
 	_rich()
-	town.levels["town_hall"] = 5
+	town.set_level("town_hall", 5)
 	assert_eq(town.upgrade_block_reason("town_hall"), "Max level")
 	town.fields[0]["level"] = 10
 	assert_eq(town.upgrade_block_reason("field:0"), "Max level")

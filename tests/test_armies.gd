@@ -118,7 +118,7 @@ func test_raid_gold_capped_at_25_percent_with_huge_carry() -> void:
 func test_hideout_protects_15_percent() -> void:
 	var t: Town = Town.create_start("x", "X", "baron", Color.RED)
 	t.stock = {"wood": 100.0, "stone": 0.0, "iron": 0.0, "grain": 0.0, "gold": 0.0}
-	t.levels["hideout"] = 1
+	t.set_level("hideout", 1)
 	var loot: Dictionary = War.take_loot(t, 100000.0)
 	assert_eq(float(loot["wood"]), 85.0)
 	assert_eq(float(t.stock["wood"]), 15.0)
@@ -174,7 +174,7 @@ func test_capture_transfers_ownership_with_penalty() -> void:
 	var t: Town = Game.player_town()
 	t.units = {"trained_footman": 40}
 	var baron: Town = Game.town("baron")
-	baron.levels["barracks"] = 3
+	baron.set_level("barracks", 3)
 	baron.stock["wood"] = 50.0
 	var a: Army = Game.send_army("player", "baron", {"trained_footman": 40}, Army.Mode.CAPTURE)
 	Game.step(a.eta() - 0.01)
@@ -232,7 +232,7 @@ func test_resolver_interface_and_wall_bonus() -> void:
 	assert_eq(int(r.defender_losses["footman"]), 8)
 	assert_gt(int(r.attacker_losses.get("footman", 0)), 0)
 	assert_lt(int(r.attacker_losses.get("footman", 0)), 10)
-	def_town.levels["wall"] = 5
+	def_town.set_level("wall", 5)
 	# Phase 3: footmen can't hack a Wall L5 gate, so the assault stalls.
 	var r2: BattleResult = Runner.resolve({"footman": 6}, null, {"footman": 5}, def_town, {"rng": _rng(), "mode": Army.Mode.CAPTURE})
 	assert_false(r2.attacker_won, "Wall L5 gives +50%")
@@ -240,7 +240,7 @@ func test_resolver_interface_and_wall_bonus() -> void:
 
 func test_capture_against_wall_3_needs_siege_engine() -> void:
 	var def_town: Town = Town.create_start("d", "D", "baron", Color.RED)
-	def_town.levels["wall"] = 3
+	def_town.set_level("wall", 3)
 	var ctx: Dictionary = {"rng": _rng(), "mode": Army.Mode.CAPTURE}
 	var r: BattleResult = Runner.resolve({"trained_footman": 50}, null, {"footman": 2}, def_town, ctx)
 	assert_false(r.attacker_won)

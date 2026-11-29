@@ -125,7 +125,7 @@ func test_undefended_raid_loots_burns_and_carries_home() -> void:
 	_step_until(func() -> bool: return a.state == Army.State.RAIDING, 400.0)
 	assert_eq(a.state, Army.State.RAIDING, "raiders leave the road at the outskirts")
 	assert_true(Outskirts.in_ring(Game.roads.position_of("baron"), a.position(Game.roads)))
-	Game.step(float(Defs.mil("raid_field_time")) * 0.5)
+	Game.step(float(Defs.econ("raid_burn_time_s")) * 0.5)
 	_step_until(func() -> bool: return Game.raid_progress(a) > 0.0, 60.0)
 	assert_gt(Game.raid_progress(a), 0.0, "progress ring fills on a field")
 	_step_until(func() -> bool: return a.state != Army.State.RAIDING, 200.0)
@@ -162,9 +162,9 @@ func test_raid_takes_field_share_and_respects_hideout() -> void:
 	var n: int = t.plots_of(t.fields[wood_field]["type"]).size()
 	var share: Dictionary = Outskirts.field_share(t, wood_field)
 	assert_almost_eq(float(share["wood"]), floorf(100.0 / n), 1.0)
-	t.levels["hideout"] = 1
+	t.set_level("hideout", 1)
 	share = Outskirts.field_share(t, wood_field)
-	assert_almost_eq(float(share["wood"]), floorf(100.0 * (1.0 - float(Defs.mil("hideout_share"))) / n), 1.0)
+	assert_almost_eq(float(share["wood"]), floorf(100.0 * (1.0 - float(Defs.econ("hideout_share"))) / n), 1.0)
 	var got: Dictionary = Outskirts.loot_field(t, wood_field, 10.0)
 	assert_eq(float(got["wood"]), 10.0, "within carry")
 	assert_eq(Outskirts.richest_fields(t, 1), [wood_field] as Array[int])
@@ -306,7 +306,7 @@ func test_banner_buttons_issue_the_right_orders() -> void:
 
 func test_wall_archers_shoot_raiders_in_the_inner_outskirts() -> void:
 	var t: Town = Game.town("baron")
-	t.levels["wall"] = 2
+	t.set_level("wall", 2)
 	t.units = {"bowman": 20}
 	assert_gt(Outskirts.wall_archer_dps(t, "footman"), 0.0)
 	var a: Army = _army("player", {"footman": 10})

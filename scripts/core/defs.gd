@@ -4,7 +4,7 @@ extends Node
 ## the autoload, so tests can rely on it being ready.
 
 const RESOURCES_PATH := "res://data/resources.json"
-const BUILDINGS_PATH := "res://data/buildings.json"
+const ECONOMY_PATH := "res://data/economy.json"
 const UNITS_PATH := "res://data/units.json"
 const MAP_PATH := "res://data/map.json"
 const AI_PATH := "res://data/ai.json"
@@ -15,6 +15,7 @@ const UNIT_STAT_KEYS: Array[String] = [
 ]
 
 var resources: Dictionary = {}
+## data/economy.json (Phase E1): plots, Town Hall caps, building levels, raid / repair rules.
 var economy: Dictionary = {}
 var start: Dictionary = {}
 var buildings: Dictionary = {}
@@ -39,11 +40,11 @@ func reload() -> void:
 	resources.clear()
 	for entry: Dictionary in res_data.get("resources", []):
 		resources[entry["id"]] = entry
-	economy = res_data.get("economy", {})
-	start = res_data.get("start", {})
+	economy = load_json(ECONOMY_PATH)
+	start = economy.get("start", {})
 	buildings.clear()
 	building_order.clear()
-	for entry: Dictionary in load_json(BUILDINGS_PATH).get("buildings", []):
+	for entry: Dictionary in economy.get("buildings", []):
 		buildings[entry["id"]] = entry
 		building_order.append(entry["id"])
 	units.clear()
@@ -102,12 +103,29 @@ func ids_of_kind(kind: String) -> Array[String]:
 	return out
 
 
-func inner_building_ids() -> Array[String]:
+## Buildings that go on a plot (everything but the Town Hall and the Wall).
+func plot_building_ids() -> Array[String]:
 	var out: Array[String] = []
 	for id: String in building_order:
-		if buildings[id]["location"] == "inside":
+		if bool(buildings[id].get("uses_plot", true)):
 			out.append(id)
 	return out
+
+
+## Level entry {"cost", "time"} for reaching `lv` (1-based), or {}.
+func level_def(id: String, lv: int) -> Dictionary:
+	var levels: Array = building(id).get("levels", [])
+	if lv < 1 or lv > levels.size():
+		return {}
+	return levels[lv - 1]
+
+
+## Effect array value at level `lv` (1-based, clamped), or `fallback`.
+func effect_at(id: String, key: String, lv: int, fallback: Variant = 0) -> Variant:
+	var arr: Variant = (building(id).get("effects", {}) as Dictionary).get(key)
+	if not (arr is Array) or (arr as Array).is_empty() or lv < 1:
+		return fallback
+	return arr[mini(lv, (arr as Array).size()) - 1]
 
 
 ## Returns a list of problems with units.json; empty when valid.

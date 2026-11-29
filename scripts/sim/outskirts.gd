@@ -1,6 +1,6 @@
 class_name Outskirts
 extends RefCounted
-## The outskirts ring outside a town's walls with its 8 field plots
+## The outskirts ring outside a town's walls with its 10 outside plots
 ## (docs/REDESIGN_ARMIES_UI.md 1.5): field positions on the map, which
 ## fields raiders go for, and what one looted field yields. Pure logic.
 
@@ -29,9 +29,14 @@ static func ring_angle(i: int, count: int, gap: float = GATE_GAP) -> float:
 	return gap / 2.0 + span * (float(i) + 0.5) / float(count)
 
 
-## World position of field plot `index` of the town at `town_pos`.
-static func field_position(town_pos: Vector3, index: int, count: int = 8) -> Vector3:
-	var a: float = ring_angle(index, count) + site_yaw(town_pos)
+## World position of plot `index` of the town at `town_pos` (outside plots
+## sit on the field ring; inside plots return the town centre).
+static func field_position(town_pos: Vector3, town: Town, index: int) -> Vector3:
+	var outside: Array[int] = town.outside_plots()
+	var k: int = outside.find(index)
+	if k < 0:
+		return town_pos
+	var a: float = ring_angle(k, outside.size()) + site_yaw(town_pos)
 	var r: float = float(Defs.mil("field_ring"))
 	return town_pos + Vector3(sin(a) * r, 0.0, cos(a) * r)
 
@@ -51,25 +56,39 @@ static func _flat(p: Vector3) -> Vector2:
 	return Vector2(p.x, p.z)
 
 
-## Resource a field plot produces.
+## Main resource the building on plot `index` makes ("" for none).
 static func field_resource(town: Town, index: int) -> String:
-	return String(Defs.building(town.fields[index]["type"])["resource"])
+	var b: String = town.plots[index]["building"]
+	for r: String in (Defs.building(b).get("output", {}) as Dictionary):
+		if r != "gold":
+			return r
+	return ""
 
 
-## What raiding field `index` would take now (no carry limit): its share of
-## the stock of its resource (by field level among same-resource fields,
-## Hideout share protected), plus a third of the raidable gold.
+## Built outside plots: what raiders can reach.
+static func raidable_plots(town: Town) -> Array[int]:
+	var out: Array[int] = []
+	for i: int in town.outside_plots():
+		if town.plots[i]["building"] != "" and int(town.plots[i]["level"]) > 0:
+			out.append(i)
+	return out
+
+
+## What raiding plot `index` would take now (no carry limit): its share of
+## the stock of its resource (by level among raidable plots of that
+## resource, Hideout share protected), plus a third of the raidable gold.
 static func field_share(town: Town, index: int) -> Dictionary:
 	var res: String = field_resource(town, index)
-	var total_lv: int = 0
-	for i: int in town.fields.size():
-		if field_resource(town, i) == res:
-			total_lv += maxi(int(town.fields[i]["level"]), 1)
-	var mine: float = float(maxi(int(town.fields[index]["level"]), 1)) / float(maxi(total_lv, 1))
 	var out: Dictionary = {}
-	var amt: float = floorf(float(town.stock.get(res, 0.0)) * War.lootable_share(town) * mine)
-	if amt > 0.0:
-		out[res] = amt
+	if res != "":
+		var total_lv: int = 0
+		for i: int in raidable_plots(town):
+			if field_resource(town, i) == res:
+				total_lv += maxi(int(town.plots[i]["level"]), 1)
+		var mine: float = float(maxi(int(town.plots[index]["level"]), 1)) / float(maxi(total_lv, 1))
+		var amt: float = floorf(float(town.stock.get(res, 0.0)) * War.lootable_share(town) * mine)
+		if amt > 0.0:
+			out[res] = amt
 	var gold: float = floorf(float(town.stock.get("gold", 0.0)) * float(Defs.mil("raid_gold_share")) / float(Defs.mil("raid_max_fields")))
 	if gold > 0.0:
 		out["gold"] = gold
@@ -83,11 +102,11 @@ static func _sum(d: Dictionary) -> float:
 	return t
 
 
-## The `count` richest field plots, richest first (ties: lower index).
+## The `count` richest built outside plots, richest first (ties: lower index).
 static func richest_fields(town: Town, count: int) -> Array[int]:
 	var idx: Array[int] = []
 	var value: Dictionary = {}
-	for i: int in town.fields.size():
+	for i: int in raidable_plots(town):
 		idx.append(i)
 		value[i] = _sum(field_share(town, i))
 	idx.sort_custom(func(a: int, b: int) -> bool:

@@ -63,7 +63,7 @@ func test_warning_raised_and_uses_watchtower_level() -> void:
 	var w: float = float(Game.warnings[a.id]["skew"])
 	assert_between(w, 0.5, 1.5)
 	assert_false(Game.intel_report(a.id, "player").has("attacker"))
-	Game.player_town().levels["watchtower"] = 3
+	Game.player_town().set_level("watchtower", 3)
 	assert_eq(Game.intel_report(a.id, "player")["mode"], "Raid")
 
 
@@ -71,7 +71,7 @@ func test_allies_share_intel_and_warnings() -> void:
 	var a: Army = Game.send_army("warlord", "merchant", {"footman": 3}, Army.Mode.RAID)
 	assert_eq(Game.warnings_for("player").size(), 0)
 	Game.diplomacy.make_alliance("player", "merchant")
-	Game.town("merchant").levels["watchtower"] = 4
+	Game.town("merchant").set_level("watchtower", 4)
 	assert_eq(Game.warnings_for("player").size(), 1)
 	assert_true(Game.intel_report(a.id, "player").has("units"))
 
@@ -102,7 +102,7 @@ func test_meet_on_road_intercepts() -> void:
 func test_spotting_at_watchtower_4() -> void:
 	var a: Army = Game.send_army("merchant", "player", {"footman": 3}, Army.Mode.RAID)
 	assert_false(Game.spotted_armies("player").has(a))
-	Game.player_town().levels["watchtower"] = 4
+	Game.player_town().set_level("watchtower", 4)
 	# Goldhaven -> wp_s -> Ashford: spotted once it is on the wp_s road.
 	var seen: bool = false
 	for i: int in 400:
