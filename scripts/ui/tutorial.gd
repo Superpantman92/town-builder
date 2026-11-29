@@ -2,7 +2,7 @@ extends PanelContainer
 ## Skippable first-time hint sequence (Next / Skip).
 
 const HINTS: Array[String] = [
-	"Welcome to Ashford! Nothing produces yet: click an empty plot outside your walls and Build (Q) a Woodcutter and a Quarry.",
+	"Welcome to Ashford! Nothing produces yet: press Build (Q): your free plots glow. Click a green field plot outside the walls for a Woodcutter and a Quarry.",
 	"Town Hall 1 gives 5 plots (top bar: Plots 0/5). Outside plots give +25% but raiders can burn them. Upgrade the Town Hall for more plots and levels.",
 	"Click your town centre, then Train (E). Watch your grain upkeep.",
 	"Arrows, screen edge or middle-drag pan; wheel zooms. Click a rival town for Raid, Capture, Alliance and Trade.",
