@@ -127,7 +127,7 @@ func test_disabled_reasons() -> void:
 	assert_eq(ActionCatalog.disabled_reason(baron, "raid"), "No army available")
 	assert_eq(ActionCatalog.disabled_reason(ActionCatalog.sel_site("player"), "new_army"), "No units in the garrison")
 	t.set_level("blacksmith", 0)
-	assert_eq(ActionCatalog.disabled_reason(ActionCatalog.sel_site("player"), "research"), "Needs Blacksmith 1 or Watchtower 3")
+	assert_eq(ActionCatalog.disabled_reason(ActionCatalog.sel_site("player"), "research"), "Needs Blacksmith 1 or Watchtower 2")
 	t.set_level("watchtower", 0)
 	assert_eq(ActionCatalog.disabled_reason(baron, "intel"), "Needs Watchtower 1")
 	assert_ne(ActionCatalog.disabled_reason(baron, "alliance"), "", "alliance needs an Embassy slot and gold")

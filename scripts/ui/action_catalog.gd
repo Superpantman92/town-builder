@@ -29,7 +29,7 @@ const ACTIONS := {
 	"build": ["Build", "Bu", KEY_Q, "Build mode: the camera frames your town and the free plots glow (gold inside the walls, green outside). Click one to build"],
 	"train": ["Train", "Tr", KEY_E, "Train this building's units: they join your army wherever it is"],
 	"build_population": ["Build Population", "Po", KEY_6, "Spend grain on a new citizen (pays taxes)"],
-	"research": ["Research", "Re", KEY_Y, "Blacksmith tiers and Watchtower intel (Spy Network, Royal Cartographers)"],
+	"research": ["Research", "Re", KEY_Y, "Blacksmith tiers and Watchtower intel (Military Intelligence, Spy Network, Royal Cartographers)"],
 	"trade": ["Trade", "Tr", KEY_T, "Trade board, Market swaps, offers and the Exchange"],
 	"place_trade": ["Place Trade", "Pl", KEY_K, "Post an offer on the trade board (needs a Market)"],
 	"diplomacy": ["Diplomacy", "Di", KEY_D, "Relations, gifts and alliances"],
@@ -314,8 +314,8 @@ static func disabled_reason(sel: Dictionary, id: String) -> String:
 			if sel.get("kind", "") == "plot" and t != null and t.plots_used() >= t.plot_cap():
 				return "Plots %d/%d" % [t.plots_used(), t.plot_cap()]
 		"research":
-			if me == null or (me.level("blacksmith") < 1 and me.level("watchtower") < 3):
-				return "Needs Blacksmith 1 or Watchtower 3"
+			if me == null or (me.level("blacksmith") < 1 and me.level("watchtower") < 2):
+				return "Needs Blacksmith 1 or Watchtower 2"
 		"train":
 			if me == null:
 				return "No town"
