@@ -2739,11 +2739,15 @@ func raid_preview(from_town: String, target_town: String, p_units: Dictionary, t
 	var cap_tiles: int = int(cfg.get("max_tiles_per_visit", 3))
 	var treasury: float = float(dest.stock.get("gold", 0))
 	var gold: int = 0
+	var current_gold: float = treasury
 	var gold_cap: int = int(floorf(treasury * per_tile * mult * float(cap_tiles)))
 	for plot: int in plots:
 		if plot < 0 or plot >= dest.plots.size():
 			continue
-		gold = mini(gold_cap, gold + int(floorf(treasury * per_tile * mult)))
+		var want: int = int(floorf(current_gold * per_tile * mult))
+		var take: int = maxi(0, mini(want, gold_cap - gold))
+		gold += take
+		current_gold -= float(take)
 	if gold > 0:
 		expected["gold"] = gold
 	return {

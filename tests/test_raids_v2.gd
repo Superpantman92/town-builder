@@ -91,6 +91,10 @@ func test_gold_theft_is_eight_percent_scaled_by_reward_and_capped_at_three_tiles
 	var raidable: Array[int] = Outskirts.raidable_plots(baron)
 	for i: int in 3:
 		targets.append({"town_id": "baron", "plot": raidable[i]})
+	var preview: Dictionary = Game.raid_preview("player", "baron", {"footman": 10}, [int(targets[0]["plot"]), int(targets[1]["plot"]), int(targets[2]["plot"])])
+	assert_eq(int(preview["reward_pct"]), 100, "preview uses the current reward")
+	assert_eq(int((preview["expected_loot"] as Dictionary).get("gold", 0)), 220, "preview matches the actual theft")
+	assert_eq(int(preview["send_cost_silver"]), 40, "preview shows the launch cost")
 	var a: Army = _send_at_door("player", targets, {"footman": 10})
 	_step_until(func() -> bool: return a.order == Army.Order.RETURN or not Game.armies.has(a), 300.0)
 	# The first raid earns the current 100% reward; its arrival then records
