@@ -1,0 +1,296 @@
+{
+	"units": [
+		{
+			"id": "footman",
+			"name": "Footman",
+			"cost": {
+				"wood": 40,
+				"stone": 20,
+				"iron": 30,
+				"grain": 10,
+				"gold": 0
+			},
+			"upkeep": 1,
+			"hp": 100,
+			"armour": 2,
+			"damage_min": 10,
+			"damage_max": 14,
+			"range": 1.2,
+			"accuracy": 1.0,
+			"attack_interval": 1.0,
+			"speed": 5,
+			"carry": 40,
+			"train_time": 20,
+			"requires": {
+				"barracks": 1
+			},
+			"class": "infantry",
+			"flags": {
+				"melee": true
+			}
+		},
+		{
+			"id": "trained_footman",
+			"name": "Trained Footman",
+			"cost": {
+				"wood": 60,
+				"stone": 30,
+				"iron": 60,
+				"grain": 20,
+				"gold": 5
+			},
+			"upkeep": 1,
+			"hp": 140,
+			"armour": 4,
+			"damage_min": 14,
+			"damage_max": 18,
+			"range": 1.2,
+			"accuracy": 1.0,
+			"attack_interval": 1.0,
+			"speed": 5,
+			"carry": 50,
+			"train_time": 30,
+			"requires": {
+				"barracks": 3
+			},
+			"class": "infantry",
+			"flags": {
+				"melee": true
+			}
+		},
+		{
+			"id": "spearman",
+			"name": "Spearman",
+			"cost": {
+				"wood": 50,
+				"stone": 10,
+				"iron": 40,
+				"grain": 10,
+				"gold": 0
+			},
+			"upkeep": 1,
+			"hp": 110,
+			"armour": 3,
+			"damage_min": 9,
+			"damage_max": 13,
+			"range": 2.0,
+			"accuracy": 1.0,
+			"attack_interval": 1.0,
+			"speed": 5,
+			"carry": 30,
+			"train_time": 22,
+			"requires": {
+				"barracks": 1
+			},
+			"class": "infantry",
+			"flags": {
+				"melee": true,
+				"strikes_first": true,
+				"vs_siege_mult": 2.0
+			}
+		},
+		{
+			"id": "trained_spearman",
+			"name": "Trained Spearman",
+			"cost": {
+				"wood": 70,
+				"stone": 20,
+				"iron": 70,
+				"grain": 20,
+				"gold": 5
+			},
+			"upkeep": 1,
+			"hp": 150,
+			"armour": 5,
+			"damage_min": 13,
+			"damage_max": 17,
+			"range": 2.0,
+			"accuracy": 1.0,
+			"attack_interval": 1.0,
+			"speed": 5,
+			"carry": 40,
+			"train_time": 32,
+			"requires": {
+				"barracks": 3
+			},
+			"class": "infantry",
+			"flags": {
+				"melee": true,
+				"vs_siege_mult": 2.0
+			}
+		},
+		{
+			"id": "bowman",
+			"name": "Bowman",
+			"cost": {
+				"wood": 60,
+				"stone": 0,
+				"iron": 20,
+				"grain": 10,
+				"gold": 0
+			},
+			"upkeep": 1,
+			"hp": 70,
+			"armour": 0,
+			"damage_min": 8,
+			"damage_max": 12,
+			"range": 20.0,
+			"accuracy": 0.55,
+			"attack_interval": 2.0,
+			"speed": 6,
+			"carry": 20,
+			"train_time": 20,
+			"requires": {
+				"archery_range": 1
+			},
+			"class": "ranged",
+			"flags": {}
+		},
+		{
+			"id": "skilled_bowman",
+			"name": "Skilled Bowman",
+			"cost": {
+				"wood": 80,
+				"stone": 0,
+				"iron": 40,
+				"grain": 20,
+				"gold": 5
+			},
+			"upkeep": 1,
+			"hp": 80,
+			"armour": 1,
+			"damage_min": 10,
+			"damage_max": 14,
+			"range": 24.0,
+			"accuracy": 0.7,
+			"attack_interval": 2.0,
+			"speed": 6,
+			"carry": 25,
+			"train_time": 30,
+			"requires": {
+				"archery_range": 3
+			},
+			"class": "ranged",
+			"flags": {}
+		},
+		{
+			"id": "crossbowman",
+			"name": "Crossbowman",
+			"cost": {
+				"wood": 50,
+				"stone": 10,
+				"iron": 70,
+				"grain": 15,
+				"gold": 10
+			},
+			"upkeep": 1,
+			"hp": 90,
+			"armour": 3,
+			"damage_min": 18,
+			"damage_max": 24,
+			"range": 18.0,
+			"accuracy": 0.7,
+			"attack_interval": 2.5,
+			"speed": 4.5,
+			"carry": 25,
+			"train_time": 30,
+			"requires": {
+				"archery_range": 2,
+				"blacksmith": 2
+			},
+			"class": "ranged",
+			"flags": {}
+		},
+		{
+			"id": "skilled_arbalest",
+			"name": "Skilled Arbalest",
+			"cost": {
+				"wood": 70,
+				"stone": 20,
+				"iron": 110,
+				"grain": 20,
+				"gold": 20
+			},
+			"upkeep": 2,
+			"hp": 110,
+			"armour": 4,
+			"damage_min": 26,
+			"damage_max": 34,
+			"range": 22.0,
+			"accuracy": 0.8,
+			"attack_interval": 3.0,
+			"speed": 4,
+			"carry": 25,
+			"train_time": 40,
+			"requires": {
+				"archery_range": 4
+			},
+			"class": "ranged",
+			"flags": {
+				"armour_pierce": 0.5
+			}
+		},
+		{
+			"id": "catapult",
+			"name": "Short-range Catapult",
+			"cost": {
+				"wood": 150,
+				"stone": 120,
+				"iron": 60,
+				"grain": 30,
+				"gold": 20
+			},
+			"upkeep": 3,
+			"hp": 200,
+			"armour": 2,
+			"damage_min": 60,
+			"damage_max": 60,
+			"range": 30.0,
+			"accuracy": 0.4,
+			"attack_interval": 6.0,
+			"speed": 3,
+			"carry": 0,
+			"train_time": 60,
+			"requires": {
+				"siege_workshop": 1
+			},
+			"class": "siege",
+			"flags": {
+				"splash_radius": 3.0,
+				"structure_damage": 150,
+				"cannot_breach_wall_level": 3
+			}
+		},
+		{
+			"id": "siege_engine",
+			"name": "Siege Engine",
+			"cost": {
+				"wood": 250,
+				"stone": 150,
+				"iron": 150,
+				"grain": 40,
+				"gold": 40
+			},
+			"upkeep": 4,
+			"hp": 450,
+			"armour": 8,
+			"damage_min": 300,
+			"damage_max": 300,
+			"range": 1.2,
+			"accuracy": 1.0,
+			"attack_interval": 4.0,
+			"speed": 2.5,
+			"carry": 0,
+			"train_time": 90,
+			"requires": {
+				"siege_workshop": 3
+			},
+			"class": "siege",
+			"flags": {
+				"melee": true,
+				"structures_only": true,
+				"structure_damage": 300
+			}
+		}
+	]
+}
