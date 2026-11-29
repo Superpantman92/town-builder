@@ -18,7 +18,7 @@ func _process(delta: float) -> void:
 		refresh()
 
 
-## [{"text", "progress", "cancel": Callable}] for the player's town.
+## Includes the original job dictionary so views can detect a new job in a slot.
 static func entries() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var t: Town = Game.player_town()
@@ -26,19 +26,19 @@ static func entries() -> Array[Dictionary]:
 		return out
 	for i: int in t.queue.size():
 		var q: Dictionary = t.queue[i]
-		out.append({"icon": "upgrade", "text": "%s L%d %s" % [t.queue_label(q), int(q["to_level"]), Game.format_clock(ceilf(float(q["time_left"])))],
+		out.append({"job": q, "icon": "upgrade", "text": "%s L%d %s" % [t.queue_label(q), int(q["to_level"]), Game.format_clock(ceilf(float(q["time_left"])))],
 			"progress": 1.0 - float(q["time_left"]) / maxf(float(q["time_total"]), 0.001),
 			"cancel": Game.cancel_upgrade.bind(t.id, i), "tip": "Cancel and refund the build"})
 	for b: String in (Defs.mil("training_buildings") as Array):
 		var q: Array = Military.queue_of(t, b)
 		for i: int in q.size():
 			var batch: Dictionary = q[i]
-			out.append({"icon": "train", "text": "%d %s %s" % [int(batch["count"]), Defs.unit(batch["unit"])["name"], Game.format_clock(ceilf(float(batch["time_left"])))],
-				"progress": (1.0 - float(batch["time_left"]) / maxf(float(batch["unit_time"]), 0.001)) if i == 0 else 0.0,
+			out.append({"job": batch, "icon": "train", "text": "%d %s %s" % [int(batch["count"]), Defs.unit(batch["unit"])["name"], Game.format_clock(ceilf(float(batch["time_left"])))],
+				"progress": 1.0 - float(batch["time_left"]) / maxf(float(batch["unit_time"]), 0.001),
 				"cancel": Game.cancel_training.bind(t.id, b, i), "tip": "Cancel the batch (refunds what is not trained yet)"})
 	for i: int in t.research_queue.size():
 		var r: Dictionary = t.research_queue[i]
-		out.append({"icon": "research", "text": "%s %d %s" % [Military.research_name(r["line"]), int(r["to_tier"]), Game.format_clock(ceilf(float(r["time_left"])))],
+		out.append({"job": r, "icon": "research", "text": "%s %d %s" % [Military.research_name(r["line"]), int(r["to_tier"]), Game.format_clock(ceilf(float(r["time_left"])))],
 			"progress": 1.0 - float(r["time_left"]) / maxf(float(r["time_total"]), 0.001),
 			"cancel": Game.cancel_research.bind(t.id, i), "tip": "Cancel and refund the research"})
 	return out
@@ -46,26 +46,34 @@ static func entries() -> Array[Dictionary]:
 
 func refresh() -> void:
 	var list: Array[Dictionary] = entries()
-	while get_child_count() > list.size():
-		var c: Node = get_child(get_child_count() - 1)
-		remove_child(c)
-		c.queue_free()
 	while get_child_count() < list.size():
 		add_child(_make_chip())
 	for i: int in list.size():
 		var chip: PanelContainer = get_child(i)
 		var e: Dictionary = list[i]
+		var changed: bool = not is_same(chip.get_meta("job", false), e["job"])
+		chip.set_meta("job", e["job"])
 		(chip.get_node("Row/Icon") as TextureRect).texture = UiTheme.icon(String(e.get("icon", "")))
 		(chip.get_node("Row/Text") as Label).text = String(e["text"])
-		(chip.get_node("Row/Text/Bar") as ProgressBar).value = float(e["progress"])
+		UiMotion.set_progress(chip.get_node("Row/Text/Bar"), float(e["progress"]), changed)
 		var x: Button = chip.get_node("Row/Cancel")
+		x.disabled = false
 		x.tooltip_text = String(e["tip"])
 		chip.set_meta("cancel", e["cancel"])
+		if changed and chip.visible and not UiMotion.is_closing(chip):
+			UiMotion.fade_in(chip, 0.55)
+		UiMotion.reveal(chip)
+	for i: int in range(list.size(), get_child_count()):
+		var chip: PanelContainer = get_child(i)
+		(chip.get_node("Row/Cancel") as Button).disabled = true
+		chip.remove_meta("job")
+		UiMotion.dismiss(chip)
 
 
 func _make_chip() -> PanelContainer:
 	var chip := PanelContainer.new()
 	chip.name = "Chip"
+	chip.hide()
 	var row := HBoxContainer.new()
 	row.name = "Row"
 	chip.add_child(row)

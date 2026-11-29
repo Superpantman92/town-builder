@@ -30,7 +30,7 @@ const ACTIONS := {
 	"train": ["Train", "Tr", KEY_E, "Open the training screen"],
 	"research": ["Research", "Re", KEY_Y, "Blacksmith tiers and Watchtower intel (Spy Network, Royal Cartographers)"],
 	"trade": ["Trade", "Tr", KEY_T, "Trade board, Market swaps, offers and the Exchange"],
-	"place_trade": ["Place Trade", "Pl", KEY_K, "Post an offer on the trade board (from Town Hall 1)"],
+	"place_trade": ["Place Trade", "Pl", KEY_K, "Post an offer on the trade board (needs a Market)"],
 	"diplomacy": ["Diplomacy", "Di", KEY_D, "Relations, gifts and alliances"],
 	"new_army": ["New Army", "Ne", KEY_N, "Form an army from the garrison"],
 	"defend_walls": ["Defend Walls", "De", KEY_W, "Man the walls (wall bonus)"],
@@ -197,7 +197,10 @@ static func short_text(t: Town, cost: Dictionary) -> String:
 	for r: String in Defs.RESOURCE_IDS:
 		var gap: float = float(cost.get(r, 0.0)) - float(t.stock.get(r, 0.0))
 		if gap > 0.0:
-			parts.append("%d %s" % [ceili(gap), r])
+			if r == "gold":
+				parts.append(Currency.format(ceili(gap)))
+			else:
+				parts.append("%d %s" % [ceili(gap), r])
 	if parts.is_empty():
 		return ""
 	return "Short " + ", ".join(parts.slice(0, 2))
@@ -291,10 +294,11 @@ static func disabled_reason(sel: Dictionary, id: String) -> String:
 		"place_trade":
 			if me == null:
 				return "No town"
-			var cfg: Dictionary = TradeBoard.config()
+			if me.level("market") < 1:
+				return "Build a Market"
 			if Game.trade_offers.size() >= TradeBoard.board_cap():
 				return "Trade board full"
-			if Game.trade_offers_of(Game.PLAYER_TOWN).size() >= int(cfg.get("max_offers_per_owner", 2)):
+			if Game.trade_offers_of(Game.PLAYER_TOWN).size() >= TradeBoard.max_offers_per_owner(Game.trader_level(Game.PLAYER_TOWN)):
 				return "You already have offers up"
 		"new_army":
 			if me == null or me.unit_count() == 0:
@@ -342,6 +346,8 @@ static func disabled_reason(sel: Dictionary, id: String) -> String:
 				return "In battle"
 			if a.state == Army.State.MARCHING:
 				return "Halt first (on the march)"
+			if a.state == Army.State.RAIDING:
+				return "Can't split while raiding"
 			if a.size() < 2:
 				return "Needs 2+ units"
 			if Game.armies_of_town(a.origin).size() >= Game.army_cap(a.origin):
@@ -481,9 +487,11 @@ static func run(sel: Dictionary, id: String) -> String:
 	var t: Town = _town(sel)
 	match id:
 		"upgrade":
-			Game.request_upgrade(sel["site"], upgrade_target(sel))
+			if not Game.request_upgrade(sel["site"], upgrade_target(sel)):
+				return "blocked"
 		"repair":
-			Game.request_repair(sel["site"], Town.plot_index(sel["target"]))
+			if not Game.request_repair(sel["site"], Town.plot_index(sel["target"])):
+				return "blocked"
 		"demolish":
 			Game.request_demolish(sel["site"], Town.plot_index(sel["target"]))
 			return "deselect"
@@ -575,7 +583,7 @@ static func outcome_band(p_units: Dictionary, target: String) -> String:
 	if dest == null:
 		return "Even"
 	var mine: float = power(p_units, Game.player_town())
-	var theirs: float = power(dest.units, dest) * (1.0 + 0.25 * dest.level("wall"))
+	var theirs: float = power(dest.units, dest) * (1.0 + float(Defs.mil("wall_defence_bonus_per_level")) * dest.level("wall"))
 	for d: Army in Game.stationed_defenders(target, Game.PLAYER_TOWN, false):
 		theirs += power(d.units, Game.town(d.origin))
 	if theirs <= 0.0:

@@ -1,6 +1,6 @@
 # Lumbria: Crowns & Roads — GDD (Game Designer, prototype values, tune later)
 
-> Armies, orders, map combat and UI are redesigned in [docs/REDESIGN_ARMIES_UI.md](REDESIGN_ARMIES_UI.md); where they differ, that doc wins.
+> Armies, orders, map combat and UI are redesigned in [docs/REDESIGN_ARMIES_UI.md](REDESIGN_ARMIES_UI.md); economy, build slots, currency, market prices and unit costs are redesigned in [docs/REDESIGN_ECONOMY_SLOTS.md](REDESIGN_ECONOMY_SLOTS.md). Where they differ, those docs win.
 
 ## 1. Pillars
 - Cosy but cutthroat town economy; every upgrade matters.
@@ -29,7 +29,7 @@ Cost = base x 1.6^level; build time = 12 s x 1.5^level. One build queue (+1 at T
 - Siege Workshop L1–3: catapult L1, siege engine L3; needs TH3.
 - Blacksmith L1–3: Weapons (+10% dmg/tier), Armour (+2/tier), Tools.
 - Watchtower L0–4: intel (sec 6).
-- Market L1–5: trade board, Market swaps and trader level (sec 7); buildable at Town Hall 1.
+- Market L1–3: L1 unlocks the trade board, Market swaps and the Exchange; L2/L3 only raise the trade amounts. Buildable at Town Hall 1 (L1 20 wood + 15 stone, 15s).
 - Embassy L1–3: alliances, 1/2/2 ally slots.
 
 ## 4. Units (cost W/S/I/G + gold, upkeep grain/min, HP, armour, damage, range, accuracy, speed m/s, carry, train time, req)
@@ -64,10 +64,10 @@ Forts: neutral, 20 units, L2 wall, no economy. Owner gets +10% production, forwa
 Allies share intel at their own level (including L4 / L5 research). See section 20.
 
 ## 7. Trade and alliances
-- Trade board (primary; Place Trade K, also on the right-edge strip): Place Trade opens a panel with "I'll give" and "Give me" resource pickers. It is available from Town Hall 1 with no Market; the trader level is max(1, Market level). Lot size = trader level (L1 = 1, L5 = 5) and is applied to BOTH sides of the ratio, so a L1 trader offering 5 wood for 5 gold posts five 1-wood-for-1-gold lots. Steps 1 / 5 / 50 unlock at L1 / L2 / L3; the maximum give side per offer is 5 / 20 / 50 / 100 / 200 for trader L1–L5. Ratios are 1:1, 2:1, 1:2, 3:1, 1:3, 3:2 and 2:3 (give:want). Offers are rounded down to whole lots; there is no remainder lot. The give side is escrowed when posted, so it cannot be spent twice, and cancelling refunds the unsold lots. One click on a rival offer buys exactly one lot; a click on your own offer withdraws it. If the buyer's store (or the seller's store for the payment) cannot hold a whole lot, the lot is rejected and nothing is charged. AI rivals post fair-ish surplus-for-deficit offers on their loop and buy lots from player offers.
-- Direct Market offers: post to AI towns (e.g. 20 wood for 10 iron); AI accepts if it matches its deficit and isn't hostile. 2 merchants per Market level, 50 carry each; merchants walk roads. Buildable at Town Hall 1.
-- Fixed swap at any Market: 2:1 any resource, 3:2 (1.5:1) at Market L5.
-- Lumbria Exchange: buy/sell for gold. mid = base x 20 / stock, clamped 0.4–2.5x base, 5% spread (no instant fee), stock drifts back to reference. Base: wood 1, stone 1, iron 2, grain 1 gold. Buying fills only the room left in the store and charges only that amount.
+- Trade board (primary; Place Trade K, also on the right-edge strip): Place Trade opens a panel with "I'll give" and "Give me" resource pickers. It needs a Market; the trader level is the Market level (0 with no Market, where posting and taking are blocked with "Build a Market"). L1 lot size 1, steps 1/5, max offer 20 and 2 open offers; L2 lot size 2, steps 1/5/10, max offer 50 and 3 offers; L3 lot size 3, steps 1/5/50, max offer 150 and 4 offers. The lot size is applied to BOTH sides of the ratio, so an L1 trader offering 20 wood for 20 gold posts twenty 1-wood-for-1-gold lots. Ratios are 1:1, 2:1, 1:2, 3:1, 1:3, 3:2 and 2:3 (give:want). Offers are rounded down to whole lots; there is no remainder lot. The give side is escrowed when posted, so it cannot be spent twice, and cancelling refunds the unsold lots. One click on a rival offer buys exactly one lot; a click on your own offer withdraws it. If the buyer's store (or the seller's store for the payment) cannot hold a whole lot, the lot is rejected and nothing is charged. When a lot sells, the seller earns a 10% market-value silver bonus; taking a lot costs the buyer a 5% market-value fee (rejected if unaffordable). AI rivals post fair-ish surplus-for-deficit offers on their loop and buy lots from player offers once they have built a Market.
+- Direct Market offers: post to AI towns (e.g. 20 wood for 10 iron); AI accepts if it matches its deficit and isn't hostile. Needs a Market. 2 merchants per Market level, 50 carry each; merchants walk roads.
+- Fixed swap at any Market: 3:1 any resource, 2:1 at Market L3. No Market means no swap.
+- Lumbria Exchange: needs a Market. Buy/sell produced resources at the shared market mid in silver (10 silver = 1 gold), with a 5% spread: buy rounds up, sell rounds down. Each town may buy+sell only its Market's volume per game minute (L1 30, L2 80, L3 200; a rolling 60s window, 0 without a Market) and is blocked with "Exchange volume used" when spent. Base prices in `data/economy.json` `market`: wood 10s, stone 10s, iron 20s, grain 10s, clamped 0.7–1.5x base and mean-reverting toward base. Buying fills only the room left in the store and charges only that amount.
 
 ## 7b. Alliances
 Propose at Embassy for 10 gold; slots 1/2/2 by Embassy level. AI relations -100..+100, accepts at >= +30. Fair trade +5, gift +1 per 5 resources, raiding that AI -50. Allies can't attack each other, share intel at their Watchtower level, can send reinforcements along roads that defend as your own. Raiding an ally breaks the alliance and drops all AI relations with you by 60.
@@ -85,7 +85,11 @@ Win: control 3 of 4 towns (capital counts; forts don't). Lose: capital falls whi
 Start: Town Hall 1, Wall 0, Barracks 1, Warehouse 1, Granary 1, 2 Houses, all 8 fields L1, workshops L0, 50 of each resource, 20 gold, 6 footmen.
 
 ## 10. Art direction
-Warm stylised low-poly medieval, 3/4 isometric camera. Grey crenellated stone walls, square towers, gatehouse, blue banners; timber houses with red-tile roofs; palisades, pines, bushes; dirt battlefields, stone bridges. Chunky readable units: player blue, enemies rust/brown. Arrows visibly in flight, catapult smoke, small fires on hits. Placeholder low-poly tonight.
+Warm stylised low-poly medieval, 3/4 isometric camera. Grey crenellated stone walls, square towers, gatehouse, blue banners; timber houses with red-tile roofs; palisades, pines, bushes; dirt battlefields, stone bridges. Chunky readable units: player blue, enemies rust/brown. Arrows visibly in flight, catapult smoke, small fires on hits.
+
+Modelled production sites fit their 7 m pads and feature pines and log piles, a terraced stone pit, a timbered mine entrance with rails, and rows of wheat. Economic and civic buildings use warm stone, timber, and tile with visible tools and work areas. The Town Hall sets the 5,000-triangle building budget. Modular stone panels, square piers and gate states stay below 1,200 triangles each. Wall spans fit nominal 5 m panels to the existing rings, corner and gatehouse piers scale from a 2.4 m shaft width and 4.7 m overall height, and gates scale from a 2.8 m door height.
+
+Footmen, spearmen and bowmen use a single owner-tinted surface, with a 750-triangle budget per figure. Combat formations use a 0.25 LOD bias to switch to their imported lower-detail meshes closer to the camera. Modelled battle figures cast shadows within 60 m of the camera. The 3.2 m army banner scales to the strategic token.
 
 ## 11. Suggested phases
 P1 map/roads/economy skeleton; P2 buildings/upgrades/build queue/HUD; P3 training, road marching, TABS-lite combat; P4 raids/captures/walls/warnings/intel/recall; P5 AI/Market/Exchange/alliances; P6 win/lose flow, balance, polish.
@@ -144,7 +148,7 @@ Data lives in `data/ai.json` (AI, diplomacy, trade) and `data/units.json` (`mili
 - AI loop every 15 s game time: defend (meet on road if own garrison power >= attacker estimate; estimate by its own intel level, see section 20), fix the lowest-stock resource field (grain first when grain net <= +0.1/min), one weighted build pick, one weighted train batch (only while grain net >= +0.3/min, batch 1–5, sized grain_net / 0.2), then attack. Power = sum count x hp x average damage; defence = garrison power x (1 + 10% per wall level), as far as its intel shows it (section 20). Strike force = army_share of the garrison (Baron 0.5, Warlord 0.8, Merchant 0.6), at least 6 units, one army out at a time. Raid if ratio > max(1.2, personality attack ratio) or its intel (L4+) shows the target has no garrison; capture if ratio > 1.8 (and > the personality ratio) and it has siege (forts are only captured). Personality attack ratios: Baron 2.5, Warlord 1.2, Merchant 1.5. Warlord targets the lowest defence and burns fields; the Merchant goes after forts. No AI target is the player before 300 s.
 - Difficulty multiplies AI production: Easy 0.8, Normal 1.0, Hard 1.25 (`Town.production_mult`).
 - AI diplomacy: relations between AIs drift by sign(sum of their ally biases) each loop (Baron +10, Warlord -20, Merchant +25); two positive-bias AIs ally at >= +30. AI rivals post fair-ish board offers from surplus for their deficit (chance `ai_offer_chance` per loop) and buy one lot from a player offer when they want it (`ai_buy_chance`). The old pop-up 150-for-120 AI offer is retired; the trade board replaces it.
-- Market: 2 merchants per level x 50 carry caps a direct offer. Prototype: trades are delivered instantly (no walking carts yet). AI accepts a direct offer when relations >= 0, it keeps 5 spare of what it gives, the offer is fair (give value >= 0.8 x want value at Exchange base prices), and it needs what it gets (its deficit or it has less of it). A fair trade gives +5 relation. Fixed swap 2:1, 3:2 at Market L5. The trade board (section 7) is the primary path; its offers need no Market and use escrow.
+- Market: 2 merchants per level x 50 carry caps a direct offer. Prototype: trades are delivered instantly (no walking carts yet). A Market is needed for direct offers. AI accepts a direct offer when relations >= 0, it keeps 5 spare of what it gives, the offer is fair (give value >= 0.8 x want value at Exchange base prices), and it needs what it gets (its deficit or it has less of it). A fair trade gives +5 relation. Fixed swap 3:1 (2:1 at Market L3). The trade board (section 7) is the primary path; its offers use escrow.
 - Exchange: mid = base x 20 / (stock / 100), reference stock 2000 (so mid = base at reference), clamped 0.4–2.5x base; buy = mid x 1.025, sell = mid x 0.975 (5% spread, no instant fee; no merchant walk). Stock drifts 5% per minute toward the reference. Buying never clamps goods away: it fills the room left and charges only for that amount.
 - Alliances: 10 gold per proposal (paid even if declined), accepted at relation >= +30, slots 0/1/2/2 by Embassy level. Gifts +1 per 5 resources. Sending a raid or capture at an AI costs -50 with it; at an ally, the alliance breaks and every relation drops by 60. Breaking an alliance by hand costs -20 with that AI. Allied REINFORCE armies join the ally's garrison.
 - Win: hold 3 towns. Lose: hold none. The map pauses on the end screen.
@@ -196,13 +200,13 @@ The first field upgrade at Town Hall 1 now costs 1.6x the new bases and takes 12
 | Iron Mine | 70/60/30/30 | **49/42/21/21** | -30% |
 | Farm | 60/60/50/15 | **42/42/35/11** | -30% |
 
-All other building bases (Hideout, Wall, Barracks, Archery Range, Siege Workshop, Blacksmith, Watchtower, Embassy, the four workshops) are unchanged. The Market requirement changed from **Town Hall 2 -> none**, so it can be built at Town Hall 1 for 60/45/30/40.
+All other building bases (Hideout, Wall, Barracks, Archery Range, Siege Workshop, Blacksmith, Watchtower, Embassy, the four workshops) are unchanged. The Market requirement changed from **Town Hall 2 -> none**, so it can be built at Town Hall 1 for 20 wood + 15 stone (15s); L1 unlocks trading and L2/L3 only raise the amounts.
 
 ### 18.3 Market swaps and the Exchange
 | Value | Before | After |
 | --- | --- | --- |
-| Market swap | 3:1 | **2:1** |
-| Market L5 swap | 2:1 | **3:2 (1.5:1)** |
+| Market swap (L1-L2) | 3:1 | **3:1** |
+| Market L3 swap | 2:1 | **2:1** |
 | Exchange spread | 0.10 | **0.05** |
 | Exchange instant fee | 0.10 | **0.00** |
 | Exchange buy | mid x 1.05 x 1.10 | **mid x 1.025** |
@@ -211,20 +215,19 @@ All other building bases (Hideout, Wall, Barracks, Archery Range, Siege Workshop
 `Exchange.buy`, `Trade.swap`, `Trade.execute` and `Game.gift` now check the receiver's storage room before charging. They never clamp goods away: buy/gift send only what fits, swap/execute reject the whole deal when the received side would overflow.
 
 ### 18.4 Trade board policy
-| Trader level | Lot size (both sides) | Steps unlocked | Max give side per offer |
-| --- | --- | --- | --- |
-| L1 (Town Hall, no Market) | 2 | 5 | 50 |
-| L2 (Market 2) | 3 | 5, 50 | 200 |
-| L3 (Market 3) | 4 | 5, 50, 500 | 500 |
-| L4 (Market 4) | 5 | 5, 50, 500 | 1000 |
-| L5 (Market 5) | 6 | 5, 50, 500 | 2000 |
+| Market level | Lot size (both sides) | Steps unlocked | Max give side per offer | Open offers per owner |
+| --- | --- | --- | --- | --- |
+| L1 | 1 | 1, 5 | 20 | 2 |
+| L2 | 2 | 1, 5, 10 | 50 | 3 |
+| L3 | 3 | 1, 5, 50 | 150 | 4 |
 
-- Trader level = `max(1, Market level)`. Place Trade is available from Town Hall 1; no Market is needed for the board. A Market raises the trader level and the direct-offer merchant capacity.
-- Ratios (give:want): 1:1, 2:1, 1:2, 3:1, 1:3, 3:2, 2:3. The lot size multiplies both sides, so the ratio stays exact and every lot is a whole number. Example: L1 trader, 12 wood for 12 gold, lot size 2 -> **six clicks of 2 wood for 2 gold**.
+- Trader level = **Market level** (0 with no Market). Place Trade and taking lots are blocked with "Build a Market" until L1; there is no Town Hall trader level.
+- Ratios (give:want): 1:1, 2:1, 1:2, 3:1, 1:3, 3:2, 2:3. The lot size multiplies both sides, so the ratio stays exact and every lot is a whole number. Example: L2 trader, 12 wood for 12 gold, lot size 2 -> **six clicks of 2 wood for 2 gold**.
 - Amounts are rounded down to whole lots when placed (no remainder lot). Changing the ratio keeps the "I'll give" amount and recomputes "Give me"; editing either amount recomputes the other.
 - The give side is **escrowed** when the offer is posted. Cancelling refunds the unsold lots. A click on a rival's tile buys exactly one lot; a click on your own tile withdraws the offer.
 - Storage cap: if one whole lot would overflow the buyer's Warehouse/Granary (or the seller's store for the payment), the lot is rejected and nothing is charged.
-- AI rivals post fair-ish surplus-for-deficit offers on their 15 s loop (Exchange-value ratio closest to 1:1, sized by trader level and spare stock) and buy lots from player offers. Both sides share the right-edge strip and the same `Game.trade_offers` list.
+- AI rivals post fair-ish surplus-for-deficit offers on their 15 s loop (Exchange-value ratio closest to 1:1, sized by trader level and spare stock) and buy lots from player offers once they have a Market. Both sides share the right-edge strip and the same `Game.trade_offers` list.
+- The tier tables live in `data/economy.json` -> `market.trader` with exactly three rows; the old five-row `max_offer_by_level` / `steps_by_level` tables were removed from `data/ai.json`.
 
 
 ### 18.5 10x numeric rescale (post-#119 playtest, branch deepseek/scale-numbers-10x)
@@ -299,9 +302,10 @@ Merchant, trade, diplomacy and AI economy:
 | --- | --- | --- |
 | Market `merchant_carry` / `trade.merchant_carry` | 500 | **50** |
 | `exchange_reference_stock` | 20000 | **2000** |
-| `board.lot_size_base` / `lot_size_per_level` | 1 / 1 (L1 lot 2) | **0 / 1 (L1 lot 1, L5 lot 5)** |
-| `board.max_offer_by_level` | [50, 200, 500, 1000, 2000] | **[5, 20, 50, 100, 200]** |
-| `board.steps_by_level` | [5] / [5, 50] / [5, 50, 500] / … | **[1] / [1, 5] / [1, 5, 50] / …** |
+| `market.trader.lot_size_base` / `lot_size_per_level` | 1 / 1 (L1 lot 2) | **0 / 1 (L1 lot 1, L3 lot 3)** |
+| `market.trader.max_offer_by_level` | [50, 200, 500, 1000, 2000] | **[20, 50, 150] (3 rows)** |
+| `market.trader.steps_by_level` | [5] / [5, 50] / [5, 50, 500] / … | **[1, 5] / [1, 5, 10] / [1, 5, 50] (3 rows)** |
+| `market.trader.exchange_volume_per_min_by_level` | — | **[30, 80, 200] (rolling 60s window)** |
 | `board.ai_min_stock` | 100 | **10** |
 | `diplomacy.alliance_cost_gold` | 100 | **10** |
 | `diplomacy.gift_per_point` | 50 | **5** |
@@ -315,8 +319,7 @@ ratios, board ratios/chances/shares, raid shares and relation penalties are unch
 grain-net thresholds and batch divisor now live in `data/ai.json` under `economy`; the AI reads
 them at runtime. The direct-offer spare stock now lives in `trade.ai_accept_spare_stock`.
 
-Place Trade reads its step buttons from `TradeBoard.steps(5)` (1/5/50) instead of the old
-hardcoded 5/50/500, and its default amount uses a minimum of 1 rather than 5. The diplomacy
+Place Trade reads its step buttons from `TradeBoard.steps(3)` (the L3 row 1/5/50, clamped for lower tiers) instead of the old hardcoded 5/50/500, and its default amount uses a minimum of 1 rather than 5. The diplomacy
 panel's quick amounts scale by the same factor: gift 10, direct offer 20 for 10, Market swap
 30, Exchange 10, spin boxes max 500 with a step of 1.
 
@@ -419,3 +422,17 @@ report with the intel level available when it arrived.
 - Military Power sums the purchase cost value of all living units of the faction, including garrisons and field armies.
 - Stock and unit costs use the base exchange values (wood 1, stone 1, iron 2, grain 1, gold 1).
 - Weak / Moderate / Strong / Dominant cutoffs are 50 / 125 / 250 for Economic Power and 64 / 256 / 768 for Military Power. A score at a cutoff enters the higher band.
+
+## 21. UI motion and feedback
+
+- Menu, action, and list buttons hover at 103% scale over 100 ms and press at 97% over 60 ms.
+  The selected action keeps a gold rim and plays a 180 ms scale pulse. Tabs keep a gold
+  underline on the selected tab and fade in the new content.
+- Pause, screen panels, sub-modals and queue entries fade over 180 ms. Build cards and Train
+  rows stagger by 10 ms, capped at 60 ms. Queue fills ease to updated progress over 200 ms.
+- Hover, click and disabled feedback come from the button. Placement sounds when construction starts.
+  Construction completion and accepted Train and Research requests play confirmation. Training
+  completion has its own cue. Failed build and train requests play an error, and a completed
+  trade-board lot involving the player plays the trade chime.
+- The short procedural cues use 22.05 kHz mono audio. Volume defaults to 80%.
+  Mute defaults to off and preserves the selected volume. Both settings persist.

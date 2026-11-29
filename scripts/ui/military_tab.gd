@@ -17,7 +17,7 @@ var town_id: String:
 		return Game.player_town_id()
 	set(value):
 		Game.select_player_town(value)
-## unit id -> {"label": Label, "count": SpinBox, "button": Button}
+## unit id -> {"row": HBoxContainer, "label": Label, "button": Button, "five": Button, "max": Button}
 var _unit_rows: Dictionary = {}
 ## building id -> Array of {"box": HBoxContainer, "label": Label, "bars": HBoxContainer, "cancel": Button}
 var _queue_rows: Dictionary = {}
@@ -60,6 +60,7 @@ func _ready() -> void:
 	_spawn_option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_spawn_option.tooltip_text = "Which army finished recruits join. Garrison keeps them in town."
 	_spawn_option.item_selected.connect(_on_spawn_selected)
+	UiMotion.bind_button(_spawn_option)
 	_spawn_row.add_child(_spawn_option)
 	_spawn_row.visible = false
 	list.add_child(_spawn_row)
@@ -94,7 +95,9 @@ func _ready() -> void:
 			cancel.text = "Cancel"
 			cancel.focus_mode = Control.FOCUS_NONE
 			cancel.pressed.connect(_on_cancel.bind(b, i))
+			UiMotion.bind_button(cancel)
 			box.add_child(cancel)
+			box.hide()
 			list.add_child(box)
 			rows.append({"box": box, "label": l, "bars": bars, "cancel": cancel})
 		_queue_rows[b] = rows
@@ -115,6 +118,7 @@ func _ready() -> void:
 		button.custom_minimum_size = Vector2(130, 0)
 		button.focus_mode = Control.FOCUS_NONE
 		button.pressed.connect(_on_research.bind(line))
+		UiMotion.bind_button(button)
 		row.add_child(button)
 		list.add_child(row)
 		_research_rows[line] = {"label": l, "button": button}
@@ -158,6 +162,7 @@ func _make_unit_row(u: String) -> Control:
 	button.pressed.connect(func() -> void:
 		var n: int = batch_size(Input.is_key_pressed(KEY_SHIFT), Input.is_key_pressed(KEY_CTRL), max_affordable(u))
 		train(u, n))
+	UiMotion.bind_button(button)
 	row.add_child(button)
 	var five := Button.new()
 	five.name = "Train5"
@@ -166,6 +171,7 @@ func _make_unit_row(u: String) -> Control:
 	five.custom_minimum_size = Vector2(44, 32)
 	five.focus_mode = Control.FOCUS_NONE
 	five.pressed.connect(func() -> void: train(u, 5))
+	UiMotion.bind_button(five)
 	row.add_child(five)
 	var most := Button.new()
 	most.name = "TrainMax"
@@ -173,9 +179,17 @@ func _make_unit_row(u: String) -> Control:
 	most.custom_minimum_size = Vector2(56, 32)
 	most.focus_mode = Control.FOCUS_NONE
 	most.pressed.connect(func() -> void: train(u, max_affordable(u)))
+	UiMotion.bind_button(most)
 	row.add_child(most)
-	_unit_rows[u] = {"label": l, "button": button, "five": five, "max": most}
+	_unit_rows[u] = {"row": row, "label": l, "button": button, "five": five, "max": most}
 	return row
+
+
+func animate_units() -> void:
+	var index: int = 0
+	for entry: Dictionary in _unit_rows.values():
+		UiMotion.fade_in_item(entry["row"], index)
+		index += 1
 
 
 ## Train card batch: click = 1, Shift = 5, Ctrl = as many as you can afford.
@@ -202,16 +216,18 @@ func max_affordable(u: String) -> int:
 
 
 func train(u: String, n: int) -> bool:
-	if n <= 0:
-		return false
 	var ok: bool = Game.request_training(town_id, u, n, spawn_choice())
+	if ok:
+		Sfx.confirm()
+	else:
+		Sfx.error()
 	refresh()
 	return ok
 
 
 ## Selected "Spawn to" army id / "garrison"; auto when the selector is hidden.
 func spawn_choice() -> String:
-	if _spawn_option != null and _spawn_option.visible and _spawn_option.selected >= 0:
+	if _spawn_sig != "" and _spawn_option.selected >= 0:
 		return String(_spawn_option.get_item_metadata(_spawn_option.selected))
 	return Game.default_spawn_to(town_id)
 
@@ -220,16 +236,18 @@ func _on_spawn_selected(index: int) -> void:
 	var t: Town = Game.town(town_id)
 	if t != null and _spawn_option != null and index >= 0:
 		t.train_spawn_to = String(_spawn_option.get_item_metadata(index))
+		UiMotion.select_button(_spawn_option)
 
 
 ## Shows the army picker only when the town has split into 2+ formed armies.
 func _refresh_spawn(t: Town) -> void:
 	var formed: Array[Army] = Game.armies_of_town(town_id)
-	var show: bool = formed.size() >= 2
-	_spawn_row.visible = show
-	if not show:
+	_spawn_option.disabled = formed.size() < 2
+	if _spawn_option.disabled:
 		_spawn_sig = ""
+		UiMotion.dismiss(_spawn_row)
 		return
+	UiMotion.reveal(_spawn_row)
 	var sig: String = ""
 	for a: Army in formed:
 		sig += "%d:%s|" % [a.id, a.name]
@@ -255,12 +273,16 @@ func _refresh_spawn(t: Town) -> void:
 
 
 func _on_cancel(b: String, index: int) -> void:
-	Game.cancel_training(town_id, b, index)
+	if not Game.cancel_training(town_id, b, index):
+		Sfx.error()
 	refresh()
 
 
 func _on_research(line: String) -> void:
-	Game.request_research(town_id, line)
+	if Game.request_research(town_id, line):
+		Sfx.confirm()
+	else:
+		Sfx.error()
 	refresh()
 
 
@@ -292,10 +314,19 @@ func refresh() -> void:
 		var rows: Array = _queue_rows[b]
 		for i: int in rows.size():
 			var r: Dictionary = rows[i]
-			(r["box"] as Control).visible = i < q.size()
+			var box: Control = r["box"]
+			var cancel: Button = r["cancel"]
+			cancel.disabled = i >= q.size()
 			if i >= q.size():
+				r.erase("batch")
+				UiMotion.dismiss(box)
 				continue
 			var batch: Dictionary = q[i]
+			var changed: bool = not is_same(r.get("batch"), batch)
+			r["batch"] = batch
+			if changed and box.visible and not UiMotion.is_closing(box):
+				UiMotion.fade_in(box, 0.55)
+			UiMotion.reveal(box)
 			var timers: Array = batch.get("timers", [])
 			var active: int = 0
 			var waiting: int = 0
@@ -312,20 +343,7 @@ func refresh() -> void:
 				parts.append("%d waiting" % waiting)
 			parts.append(left_text)
 			(r["label"] as Label).text = " · ".join(parts)
-			var bars: HBoxContainer = r["bars"]
-			for c: Node in bars.get_children():
-				bars.remove_child(c)
-				c.queue_free()
-			for timer: float in timers:
-				if float(timer) <= 0.0:
-					continue
-				var bar := ProgressBar.new()
-				bar.max_value = 1.0
-				bar.show_percentage = false
-				bar.custom_minimum_size = Vector2(18, 10)
-				bar.value = 1.0 - float(timer) / maxf(float(batch["unit_time"]), 0.001)
-				bar.tooltip_text = "%s: %s left" % [Defs.unit(batch["unit"])["name"], Game.format_clock(ceilf(float(timer)))]
-				bars.add_child(bar)
+			_refresh_training_bars(r["bars"], batch, changed)
 	for line: String in _research_rows:
 		var row: Dictionary = _research_rows[line]
 		if Intel.is_research(line):
@@ -353,6 +371,34 @@ func refresh() -> void:
 		_research_progress.text = "Researching %s %d: %s left" % [Military.research_name(r["line"]), int(r["to_tier"]), Game.format_clock(ceilf(float(r["time_left"])))]
 
 
+func _refresh_training_bars(bars: HBoxContainer, batch: Dictionary, batch_changed: bool) -> void:
+	var unit_name: String = Defs.unit(batch["unit"])["name"]
+	var unit_time: float = maxf(float(batch["unit_time"]), 0.001)
+	var index: int = 0
+	for timer: float in batch.get("timers", []):
+		if timer <= 0.0:
+			continue
+		if index == bars.get_child_count():
+			var slot := Control.new()
+			slot.custom_minimum_size = Vector2(18, 10)
+			slot.hide()
+			bars.add_child(slot)
+			var progress := ProgressBar.new()
+			progress.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+			progress.max_value = 1.0
+			progress.show_percentage = false
+			slot.add_child(progress)
+		var slot: Control = bars.get_child(index)
+		var bar: ProgressBar = slot.get_child(0)
+		var progress: float = 1.0 - timer / unit_time
+		UiMotion.set_progress(bar, progress, batch_changed)
+		bar.tooltip_text = "%s: %s left" % [unit_name, Game.format_clock(ceilf(timer))]
+		UiMotion.reveal(slot)
+		index += 1
+	for i: int in range(index, bars.get_child_count()):
+		UiMotion.dismiss(bars.get_child(i))
+
+
 static func units_text(d: Dictionary) -> String:
 	if d.is_empty():
 		return "none"
@@ -367,7 +413,10 @@ static func cost_short(cost: Dictionary) -> String:
 	var parts: PackedStringArray = []
 	for r: String in Defs.RESOURCE_IDS:
 		if float(cost.get(r, 0.0)) > 0.0:
-			parts.append("%d%s" % [int(cost[r]), r.substr(0, 1).to_upper()])
+			if r == "gold":
+				parts.append(Currency.format(Currency.round_half_up(float(cost[r]))))
+			else:
+				parts.append("%d%s" % [int(cost[r]), r.substr(0, 1).to_upper()])
 	return "/".join(parts)
 
 
@@ -380,7 +429,7 @@ static func unit_tooltip(t: Town, u: String) -> String:
 		"Damage %d-%d every %.1f s" % [roundi(float(s["damage_min"])), roundi(float(s["damage_max"])), float(s["attack_interval"])],
 		"Range %s  Accuracy %d%%" % ["melee" if float(s["range"]) <= 2.0 else "%d m" % int(s["range"]), roundi(float(s["accuracy"]) * 100.0)],
 		"Speed %.1f m/s  Carry %d  Upkeep %.1f grain/min%s" % [float(s["speed"]), int(s["carry"]), float(s["upkeep"]),
-			(" + %.2f gold/min" % float(s["gold_upkeep"])) if float(s["gold_upkeep"]) > 0.0 else ""],
+			(" + %s/min" % Currency.format_amount(float(s["gold_upkeep"]))) if float(s["gold_upkeep"]) > 0.0 else ""],
 		"Cost %s  Time %s" % [cost_short(Military.batch_cost(u, 1)), Game.format_clock(Military.unit_train_time(t, u))],
 	]
 	var req: String = Military.requirement_reason(t, u)

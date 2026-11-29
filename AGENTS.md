@@ -15,7 +15,7 @@ Architecture rules:
 - Game rules live in pure-logic, scene-independent classes under `scripts/sim/` (`Town`, `Economy`, `RoadGraph`). They must stay unit-testable without a scene tree, so the AI can drive them later.
 - Balance data lives in JSON under `data/` and is loaded by the `Defs` autoload (`scripts/core/defs.gd`). Do not hardcode costs or stats in scripts.
 - The `Game` autoload (`scripts/sim/game_state.gd`) owns the towns and the world clock and emits signals. Scenes read from it and call into it; they do not hold game state.
-- Art is placeholder low-poly from Godot primitives. Each visual is its own small scene under `scenes/art/` so it can later be swapped for a Blender `.glb`.
+- Art uses stylised low-poly Blender models with Godot primitive fallbacks. Visuals live in small scenes under `scenes/art/`.
 
 ## Engine
 
@@ -30,7 +30,7 @@ Architecture rules:
 | `data/` | JSON definitions: `resources.json`, `economy.json` (Phase E1: buildings, plots, Town Hall caps, outputs, raid/repair, speeds, start), `units.json`, `map.json`, `ai.json` (AI personalities, diplomacy, trade), `models.json` (model id -> `res://assets/models/*.glb` for `ModelLibrary`). |
 | `assets/fonts/` | Cinzel (headings) and Inter (body), both SIL OFL 1.1, licences next to them (`*-OFL.txt`). |
 | `assets/icons/` | Flat placeholder SVG icons, one per action id and resource plus UI icons (`crest`, `trader`, `alert`, `log`) (`UiTheme.icon(id)`), imported at 2x. Swappable. No Unicode glyph icons. |
-| `assets/models/` | Drop-in `.glb` models (see `docs/REDESIGN_ARMIES_UI.md` 2.7). Empty until the art pass; every id falls back to its primitive. |
+| `assets/models/` | Drop-in `.glb` models (see `docs/REDESIGN_ARMIES_UI.md` 2.7) with primitive fallbacks. Regenerate the procedural models with `tools/blender/export.py`. |
 | `scenes/menu.tscn` | Main menu (run scene, `scripts/ui/main_menu.gd`): title over the orbiting map camera, 280x56 buttons New Game (difficulty, AI count 1-3, seed) / How to Play / Settings / Credits / Quit (hidden on web), a small Stress test debug button; `?stress=1` (web) or `-- --stress` auto-starts the stress test. |
 | `scenes/main.tscn` | Match scene: 3D world map, camera, the Phase C match UI (`MatchUI`), warnings, offers, end screen. |
 | `scenes/art/` | Placeholder low-poly visuals, one small scene each (town, fort, exchange, buildings, fields, trees, armies). |

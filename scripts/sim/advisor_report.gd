@@ -22,9 +22,13 @@ static func snapshot(at: float, owners: Array[String], towns: Array[Town], armie
 		if not economy.has(t.owner):
 			continue
 		if not t.is_fort:
-			var output: float = Economy.taxes(t)
-			for rate: float in Economy.production(t).values():
-				output += rate
+			# Scores stay in gold-equivalent: the silver treasury and silver
+			# gold rates are divided by 10 so a Sawmill still adds 1, not 10.
+			var per_gold: float = float(Currency.silver_per_gold())
+			var output: float = Economy.taxes(t) / per_gold
+			var prod: Dictionary = Economy.production(t)
+			for r: String in prod:
+				output += float(prod[r]) / per_gold if r == "gold" else float(prod[r])
 			economy[t.owner] += output + _value(t.stock) / divisor
 		military[t.owner] += _unit_value(t.units)
 		Town.add_units(units[t.owner], t.units)
@@ -50,8 +54,13 @@ static func snapshot(at: float, owners: Array[String], towns: Array[Town], armie
 
 static func _value(amounts: Dictionary) -> float:
 	var total: float = 0.0
+	var per_gold: float = float(Currency.silver_per_gold())
 	for resource: String in Defs.RESOURCE_IDS:
-		total += float(amounts.get(resource, 0.0)) * float(Defs.resources[resource]["exchange_base"])
+		var amount: float = float(amounts.get(resource, 0.0))
+		if resource == "gold":
+			total += amount / per_gold
+		else:
+			total += amount * float(Defs.resources[resource]["exchange_base"])
 	return total
 
 

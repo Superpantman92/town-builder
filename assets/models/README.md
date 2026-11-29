@@ -5,7 +5,11 @@ Missing files fall back to the built-in primitive art, so the game runs with thi
 
 Buildings use the id `bld_<building_id>` (for example `bld_town_hall`). They are scaled with the building's level. An empty node named `FlagTop` inside a building model marks where the town's coloured flag hangs.
 
-## Pipeline used so far
+The outside production plots also use `bld_<building_id>`. Their models fit the existing seven-metre pads, with level posts along the edge and a scorched pad and flames when burned. `field_wheat` points to the same model as `bld_farm`.
+
+The plot buildings, wall panels, gates, infantry and army banner use the procedural Blender pipeline documented in [tools/blender/README.md](../../tools/blender/README.md).
+
+## Town Hall pipeline
 
 1. Concept image in Artlist (plain white background, three-quarter view, the game's palette).
 2. Artlist image-to-3D (Tripo).

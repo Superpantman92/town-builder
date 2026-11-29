@@ -81,6 +81,26 @@ func test_merge_needs_co_location() -> void:
 	assert_false(Game.merge_armies(b.id, a.id))
 
 
+func test_split_is_refused_while_raiding() -> void:
+	var a: Army = Game.create_army("player", {"footman": 6})
+	a.state = Army.State.RAIDING
+	assert_null(Game.split_army(a.id, {"footman": 2}))
+	assert_eq(ActionCatalog.disabled_reason(ActionCatalog.sel_army(a.id), "split"), "Can't split while raiding")
+
+
+func test_captured_town_cap_ignores_the_old_owners_armies() -> void:
+	var baron: Town = Game.town("baron")
+	baron.units = {"footman": 10}
+	var old_army: Army = Game.create_army("baron", {"footman": 5})
+	assert_eq(old_army.name, "1st Army")
+	baron.owner = "player"
+	baron.color = Color(0.2, 0.4, 0.85)
+	assert_eq(Game.armies_of_town("baron").size(), 0, "the dead owner's army no longer counts")
+	var mine: Army = Game.create_army("baron", {"footman": 5})
+	assert_eq(mine.name, "1st Army", "names restart for the new owner")
+	assert_eq(Game.armies_of_town("baron").size(), 1)
+
+
 func test_split_at_cap_is_refused() -> void:
 	var a: Army = Game.create_army("player", {"footman": 6})
 	Game.create_army("player", {"footman": 6})

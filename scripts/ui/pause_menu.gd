@@ -45,9 +45,11 @@ func _ready() -> void:
 	for p: ScreenPanel in [settings, how_to_play]:
 		p.hide()
 		add_child(p)
-		p.closed.connect(func() -> void: column.show())
-	visibility_changed.connect(_on_visibility_changed)
+		p.closed.connect(func() -> void:
+			if not UiMotion.is_closing(self):
+				UiMotion.reveal(column))
 	hide()
+	visibility_changed.connect(_on_visibility_changed)
 
 
 func _button(n: String, text: String, tip: String, cb: Callable) -> Button:
@@ -59,6 +61,7 @@ func _button(n: String, text: String, tip: String, cb: Callable) -> Button:
 	b.custom_minimum_size = UiTheme.MENU_BUTTON
 	b.focus_mode = Control.FOCUS_NONE
 	b.pressed.connect(cb)
+	UiMotion.bind_button(b)
 	column.add_child(b)
 	return b
 
@@ -81,11 +84,11 @@ func _on_visibility_changed() -> void:
 
 
 func open() -> void:
-	show()
+	UiMotion.reveal(self)
 
 
 func close() -> void:
-	hide()
+	UiMotion.dismiss(self)
 
 
 ## Esc inside the menu: close a sub-screen, else resume.

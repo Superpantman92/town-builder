@@ -36,14 +36,15 @@ func _ready() -> void:
 	_title.add_theme_font_size_override("font_size", 22)
 	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(_title)
-	var close := Button.new()
-	close.name = "Close"
-	UiTheme.set_button_icon(close, "close")
-	close.tooltip_text = "Close (Esc)"
-	close.focus_mode = Control.FOCUS_NONE
-	close.custom_minimum_size = Vector2(36, 32)
-	close.pressed.connect(hide)
-	head.add_child(close)
+	var close_button := Button.new()
+	close_button.name = "Close"
+	UiTheme.set_button_icon(close_button, "close")
+	close_button.tooltip_text = "Close (Esc)"
+	close_button.focus_mode = Control.FOCUS_NONE
+	close_button.custom_minimum_size = Vector2(36, 32)
+	close_button.pressed.connect(close)
+	UiMotion.bind_button(close_button)
+	head.add_child(close_button)
 	var rule := HSeparator.new()
 	rule.name = "Rule"
 	col.add_child(rule)
@@ -76,7 +77,8 @@ func _ready() -> void:
 	tabs.add_theme_constant_override("icon_max_width", 18)
 	for i: int in TABS.size():
 		tabs.set_tab_icon(i, UiTheme.icon(TABS[i]))
-	tabs.tab_changed.connect(func(_i: int) -> void: refresh())
+	tabs.tab_changed.connect(_on_tab_changed)
+	tabs.get_tab_bar().tab_clicked.connect(func(_i: int) -> void: Sfx.click())
 	get_viewport().size_changed.connect(fit)
 	hide()
 
@@ -133,6 +135,7 @@ func _scroll_wrap(tab_name: String, panel: PanelContainer, section: String) -> P
 
 
 func open(tab: String, sel: Dictionary = {}) -> void:
+	var opening: bool = not visible
 	_sel = sel
 	var i: int = maxi(TABS.find(tab), 0)
 	# Mockup: the window shows its own section plus an Info tab
@@ -145,9 +148,30 @@ func open(tab: String, sel: Dictionary = {}) -> void:
 	var site: Town = Game.site(sel.get("site", ""))
 	if tab == "trade" and site != null and site.owner != Game.PLAYER_TOWN:
 		trade_tab.call("set_partner", site.owner)
-	show()
 	fit()
+	UiMotion.reveal(self)
 	refresh()
+	if opening:
+		_animate_items()
+
+
+func close() -> void:
+	UiMotion.dismiss(self)
+
+
+func _on_tab_changed(index: int) -> void:
+	refresh()
+	if is_visible_in_tree():
+		UiMotion.fade_in(tabs.get_tab_control(index))
+		_animate_items()
+
+
+func _animate_items() -> void:
+	match current():
+		"build":
+			build_tab.animate_cards()
+		"train":
+			train_tab.animate_units()
 
 
 func current() -> String:

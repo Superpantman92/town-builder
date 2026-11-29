@@ -4,6 +4,7 @@ extends ScreenPanel
 ## the keybind list. Changes apply at once and persist (Settings autoload).
 
 var volume_slider: HSlider
+var mute_check: CheckButton
 var scale_slider: HSlider
 var edge_check: CheckButton
 var hotkeys_check: CheckButton
@@ -22,7 +23,7 @@ func _init() -> void:
 	_volume_label = Label.new()
 	volume_slider = _slider(grid, "Volume", 0.0, 1.0, 0.05, Settings.volume, _volume_label)
 	volume_slider.name = "Volume"
-	volume_slider.tooltip_text = "Master volume (UI clicks and the game)"
+	volume_slider.tooltip_text = "Master volume for the game and UI sounds"
 	volume_slider.value_changed.connect(func(v: float) -> void:
 		Settings.set_option("volume", v)
 		_refresh_labels())
@@ -39,6 +40,13 @@ func _init() -> void:
 		_refresh_labels()
 		if not _dragging:
 			Settings.set_option("ui_scale", v))
+	mute_check = CheckButton.new()
+	mute_check.name = "Mute"
+	mute_check.text = "Mute sound"
+	mute_check.tooltip_text = "Mute all sound and keep the volume setting"
+	mute_check.button_pressed = Settings.muted
+	mute_check.toggled.connect(func(on: bool) -> void: Settings.set_option("muted", on))
+	content.add_child(mute_check)
 	edge_check = CheckButton.new()
 	edge_check.name = "EdgeScroll"
 	edge_check.text = "Edge scroll (pan when the mouse touches the screen edge)"
@@ -82,6 +90,7 @@ func _refresh_labels() -> void:
 
 func open() -> void:
 	volume_slider.set_value_no_signal(Settings.volume)
+	mute_check.set_pressed_no_signal(Settings.muted)
 	scale_slider.set_value_no_signal(Settings.ui_scale)
 	edge_check.set_pressed_no_signal(Settings.edge_scroll)
 	hotkeys_check.set_pressed_no_signal(Settings.show_hotkeys)

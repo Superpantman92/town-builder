@@ -47,6 +47,7 @@ var queue_bar: PanelContainer
 var _queue_icon: TextureRect
 var _queue_text: Label
 var _queue_progress: ProgressBar
+var _queue_job: Variant
 var _hint_label: Label
 var _log_label: Label
 var _log_reports: VBoxContainer
@@ -88,6 +89,8 @@ func _ready() -> void:
 	modal = preload("res://scripts/ui/sub_modal.gd").new()
 	modal.connect("place_trade_requested", open_place_trade)
 	add_child(modal)
+	modal.visibility_changed.connect(_refresh_action_buttons)
+	modal.tabs.tab_changed.connect(func(_index: int) -> void: _refresh_action_buttons())
 	picker = preload("res://scripts/ui/army_picker.gd").new()
 	add_child(picker)
 	picker.sent.connect(func(a: Army) -> void:
@@ -283,6 +286,7 @@ func _build_queue_bar(parent: Control) -> void:
 	open_b.custom_minimum_size = Vector2(32, 30)
 	open_b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	open_b.pressed.connect(func() -> void: open_modal("train"))
+	UiMotion.bind_button(open_b)
 	qrow.add_child(open_b)
 
 
@@ -295,16 +299,21 @@ func _refresh_queue_bar() -> void:
 			break
 	if e.is_empty() and not list.is_empty():
 		e = list[0]
+	var job: Variant = e.get("job")
+	var changed: bool = not is_same(_queue_job, job)
+	_queue_job = job
+	if changed:
+		UiMotion.fade_in(queue_bar, 0.55)
 	if e.is_empty():
 		_queue_icon.texture = UiTheme.icon("train")
 		_queue_text.text = "Queue empty"
 		_queue_text.modulate = Color(1, 1, 1, 0.6)
-		_queue_progress.value = 0.0
+		UiMotion.set_progress(_queue_progress, 0.0, changed)
 		return
 	_queue_icon.texture = UiTheme.icon(String(e.get("icon", "train")))
 	_queue_text.text = String(e["text"])
 	_queue_text.modulate = Color.WHITE
-	_queue_progress.value = float(e["progress"])
+	UiMotion.set_progress(_queue_progress, float(e["progress"]), changed)
 
 
 func _build_hint() -> void:
@@ -426,9 +435,19 @@ func _build_menu() -> void:
 
 func _toggle(p: Control) -> void:
 	close_place_trade()
+	if p == menu_popup:
+		log_panel.hide()
+		armies_popup.hide()
+		if p.visible and not UiMotion.is_closing(p):
+			p.call("close")
+		else:
+			p.call("open")
+		return
 	var show_it: bool = not p.visible
-	for other: Control in [log_panel, armies_popup, menu_popup]:
-		other.hide()
+	menu_popup.call("close")
+	for other: Control in [log_panel, armies_popup]:
+		if other != p:
+			other.hide()
 	p.visible = show_it
 	if p == log_panel:
 		_refresh_log()
@@ -564,8 +583,16 @@ func refresh() -> void:
 	_portrait_bar.value = bar
 	_portrait_bar_text.text = String(p["bar_text"])
 	_refresh_queue_bar()
+	_refresh_action_buttons()
+
+
+func _refresh_action_buttons() -> void:
+	var active_tab: String = modal.current() if modal.visible else ""
 	for id: String in buttons:
-		(buttons[id] as ActionButton).update_for(selection)
+		(buttons[id] as ActionButton).update_for(selection, active_tab == id)
+	# Keep the dotted route and its ETA in step with the march (the 0.25 s
+	# refresh loop drives this; orders only set the first frame).
+	_show_current_route()
 
 
 # --- Actions ----------------------------------------------------------------
@@ -574,6 +601,7 @@ func refresh() -> void:
 func press(id: String) -> String:
 	var result: String = ActionCatalog.run(selection, id)
 	if result == "blocked":
+		Sfx.error()
 		var reason: String = ActionCatalog.disabled_reason(selection, id)
 		if reason != "":
 			Game.log_event("%s: %s" % [ActionCatalog.label(id), reason])
@@ -613,7 +641,7 @@ func open_modal(tab: String) -> void:
 ## Opens the right-side Place Trade panel; the offer strip steps aside.
 func open_place_trade() -> void:
 	if modal.visible:
-		modal.hide()
+		modal.call("close")
 	for p: Control in [advisor_panel, picker, form, log_panel, armies_popup]:
 		p.hide()
 	trade_strip.hide()
@@ -663,7 +691,10 @@ func back_out() -> bool:
 		return true
 	for p: Control in [picker, form, modal, log_panel, armies_popup]:
 		if p.visible:
-			p.hide()
+			if p == modal:
+				p.call("close")
+			else:
+				p.hide()
 			return true
 	if pending != "":
 		cancel_target()

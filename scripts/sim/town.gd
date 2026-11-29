@@ -29,11 +29,18 @@ var units: Dictionary = {}
 ## expired. Economy.tick moves them into stock as room appears; they are never
 ## clamped away.
 var pending_refunds: Dictionary = {}
+## Exchange trades in the rolling volume window: [{"at": game seconds,
+## "units": resource units}]. Both buy and sell units count toward
+## Market.exchange_volume_per_min(level).
+var exchange_volume_events: Array[Dictionary] = []
 ## Blacksmith tool tiers 0..3.
 var tools: Dictionary = {"axes": 0, "picks": 0, "ploughs": 0}
 var desertion_timer: float = 0.0
 ## Seconds of unpaid gold wages since the treasury last had gold.
 var gold_unpaid_timer: float = 0.0
+## Fractional silver per minute not yet credited to / charged from the
+## integer treasury (Economy.tick). Keeps tax and wage rates smooth.
+var gold_remainder: float = 0.0
 ## Lifetime counters, used by balance tests.
 var grain_desertions: int = 0
 var gold_desertions: int = 0
@@ -72,7 +79,7 @@ static func create_start(p_id: String, p_name: String, p_owner: String, p_color:
 	t.is_capital = p_capital
 	var start: Dictionary = Defs.start
 	for r: String in Defs.RESOURCE_IDS:
-		t.stock[r] = float(start["stock"].get(r, 0))
+		t.stock[r] = int(start["stock"].get(r, 0)) if r == "gold" else float(start["stock"].get(r, 0))
 	t._init_plots()
 	for b: String in ["town_hall", "wall"]:
 		t.levels[b] = int(Defs.building(b).get("start_level", 0))
@@ -215,7 +222,7 @@ static func create_fort(p_id: String, p_name: String, garrison: Dictionary, wall
 	t.is_capital = false
 	t.is_fort = true
 	for r: String in Defs.RESOURCE_IDS:
-		t.stock[r] = 0.0
+		t.stock[r] = 0 if r == "gold" else 0.0
 	t._init_plots()
 	t.levels["town_hall"] = 0
 	t.levels["wall"] = wall_level
@@ -305,9 +312,68 @@ func can_afford(cost: Dictionary) -> bool:
 	return true
 
 
+## Adds a refund / credit without ever destroying the overflow: what does not
+## fit in the store is parked in pending_refunds and Economy.tick moves it in
+## as room appears (the same rule the trade board uses).
+func credit(resource: String, amount: float) -> void:
+	if amount <= 0.0:
+		return
+	if resource == "gold":
+		stock["gold"] = int(stock.get("gold", 0)) + int(amount)
+		return
+	var cap: float = Economy.cap(self, resource)
+	var room: float = INF if is_inf(cap) else maxf(0.0, cap - float(stock.get(resource, 0.0)))
+	var now: float = minf(amount, room)
+	if now > 0.0:
+		stock[resource] = float(stock.get(resource, 0.0)) + now
+	var leftover: float = amount - now
+	if leftover > 0.000001:
+		pending_refunds[resource] = float(pending_refunds.get(resource, 0.0)) + leftover
+
+
+# --- Exchange volume (data/economy.json -> market.trader) ------------------
+
+## Resource units this town may still trade at the Exchange in the current
+## rolling window. 0 without a working Market.
+func exchange_volume_cap() -> float:
+	return float(Market.exchange_volume_per_min(level("market")))
+
+
+func exchange_volume_used(now: float) -> float:
+	_prune_exchange_volume(now)
+	var used: float = 0.0
+	for e: Dictionary in exchange_volume_events:
+		used += float(e.get("units", 0.0))
+	return used
+
+
+func exchange_volume_left(now: float) -> float:
+	return maxf(0.0, exchange_volume_cap() - exchange_volume_used(now))
+
+
+## Records `units` bought/sold now. False when it would exceed the allowance.
+func spend_exchange_volume(units: float, now: float) -> bool:
+	if units <= 0.0:
+		return true
+	if exchange_volume_cap() <= 0.0 or units > exchange_volume_left(now) + 0.000001:
+		return false
+	exchange_volume_events.append({"at": now, "units": units})
+	return true
+
+
+func _prune_exchange_volume(now: float) -> void:
+	var window: float = Market.exchange_volume_window()
+	for i: int in range(exchange_volume_events.size() - 1, -1, -1):
+		if now - float(exchange_volume_events[i].get("at", now)) >= window:
+			exchange_volume_events.remove_at(i)
+
+
 func _pay(cost: Dictionary) -> void:
 	for r: String in cost:
-		stock[r] = float(stock.get(r, 0.0)) - float(cost[r])
+		if r == "gold":
+			stock[r] = int(stock.get(r, 0)) - Currency.round_half_up(float(cost[r]))
+		else:
+			stock[r] = float(stock.get(r, 0.0)) - float(cost[r])
 
 
 ## Town Hall level a building needs to reach level `lv`: the level itself
@@ -374,6 +440,10 @@ func upgrade_block_reason(target: String) -> String:
 		return "Empty plot" if is_plot_target(target) else "Unknown building"
 	if _repairing(target):
 		return "Repairing"
+	# One upgrade per plot at a time: the build queue runs entries in parallel,
+	# so a second entry on the same target would finish both timers at once.
+	if _queued(target):
+		return "Already queued"
 	var next: int = planned_level(target) + 1
 	if next > int(d["max_level"]):
 		return "Max level"
@@ -413,7 +483,7 @@ func cancel_upgrade(index: int) -> bool:
 	var entry: Dictionary = queue[index]
 	var cost: Dictionary = entry.get("cost", {})
 	for r: String in cost:
-		stock[r] = float(stock.get(r, 0.0)) + float(cost[r])
+		credit(r, float(cost[r]))
 	queue.remove_at(index)
 	if bool(entry.get("repair", false)):
 		return true
@@ -509,7 +579,7 @@ func demolish(index: int) -> bool:
 		return false
 	var refund: Dictionary = demolish_refund(index)
 	for r: String in refund:
-		stock[r] = minf(float(stock.get(r, 0.0)) + float(refund[r]), Economy.cap(self, r))
+		credit(r, float(refund[r]))
 	clear_plot(index)
 	return true
 

@@ -16,7 +16,7 @@ var town_id: String:
 		Game.select_player_town(value)
 ## Plot the build grid is for, or -1 for the town overview.
 var plot_index: int = -1
-## key -> {"title": Label, "info": Label, "cost": Label, "button": Button}.
+## key -> {"card": PanelContainer, "title": Label, "info": Label, "cost": Label, "button": Button}.
 ## Keys: "town_hall" / "wall" / "plot:N" in the overview, building ids in the grid.
 var _rows: Dictionary = {}
 var _grid: GridContainer
@@ -44,6 +44,9 @@ func _ready() -> void:
 	_grid.add_theme_constant_override("v_separation", 8)
 	box.add_child(_grid)
 	Game.resources_changed.connect(_on_changed)
+	Game.build_started.connect(_on_build_changed)
+	Game.build_finished.connect(func(id: String, target: String, _level: int) -> void:
+		_on_build_changed(id, target))
 	refresh()
 
 
@@ -86,6 +89,13 @@ func _rebuild(mode: String) -> void:
 			keys.append(Town.plot_target(i))
 	for k: String in keys:
 		_grid.add_child(_make_card(k))
+	if is_visible_in_tree():
+		animate_cards()
+
+
+func animate_cards() -> void:
+	for i: int in _grid.get_child_count():
+		UiMotion.fade_in_item(_grid.get_child(i), i)
 
 
 func _make_card(key: String) -> Control:
@@ -124,32 +134,40 @@ func _make_card(key: String) -> Control:
 	button.focus_mode = Control.FOCUS_NONE
 	button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	button.pressed.connect(_on_pressed.bind(key))
+	UiMotion.bind_button(button)
 	text.add_child(button)
-	_rows[key] = {"title": title, "info": info, "cost": cost, "button": button}
+	_rows[key] = {"card": card, "title": title, "info": info, "cost": cost, "button": button}
 	return card
 
 
 func _on_pressed(key: String) -> void:
 	var t: Town = Game.town(town_id)
 	if t == null:
+		Sfx.error()
 		return
 	if _mode == "grid":
 		if Game.request_build(town_id, plot_index, key):
 			show_plot(-1)
+		else:
+			Sfx.error()
 		return
 	if Town.is_plot_target(key) and t.building_of(key) == "":
 		show_plot(Town.plot_index(key))
 		return
-	if t.is_burned(key):
-		Game.request_repair(town_id, Town.plot_index(key))
-	else:
-		Game.request_upgrade(town_id, key)
+	var ok: bool = Game.request_repair(town_id, Town.plot_index(key)) if t.is_burned(key) else Game.request_upgrade(town_id, key)
+	if not ok:
+		Sfx.error()
 	refresh()
 
 
 func _on_changed(id: String) -> void:
 	if id == town_id and is_visible_in_tree():
 		refresh()
+
+
+func _on_build_changed(id: String, target: String) -> void:
+	if id == town_id and is_visible_in_tree() and _mode == "overview" and _rows.has(target):
+		UiMotion.fade_in(_rows[target]["card"], 0.60)
 
 
 func refresh() -> void:
@@ -238,7 +256,10 @@ static func output_text(building_id: String, lv: int, outside: bool) -> String:
 	var mult: float = 1.0 + (float(Defs.econ("outside_bonus")) if outside else 0.0)
 	var parts: PackedStringArray = []
 	for r: String in o:
-		parts.append("+%s %s" % [String.num(float(o[r]) * mult, 1), r])
+		if r == "gold":
+			parts.append("+%s/min" % Currency.format(Currency.round_half_up(float(o[r]) * mult)))
+		else:
+			parts.append("+%s %s" % [String.num(float(o[r]) * mult, 1), r])
 	return "%s/min. " % ", ".join(parts)
 
 
@@ -257,14 +278,18 @@ static func effect_text(t: Town, target: String) -> String:
 			var o: Dictionary = Economy.plot_output(t, i)
 			var parts: PackedStringArray = []
 			for r: String in o:
-				parts.append("+%s %s" % [String.num(float(o[r]) * Economy.tool_multiplier(t, r), 1), r])
+				var rate: float = float(o[r]) * Economy.tool_multiplier(t, r)
+				if r == "gold":
+					parts.append("+%s/min" % Currency.format(Currency.round_half_up(rate)))
+				else:
+					parts.append("+%s %s" % [String.num(rate, 1), r])
 			return "%s%s/min%s" % [burned, ", ".join(parts) if not parts.is_empty() else "0", "" if bool(t.plots[i]["inside"]) else " (outside +25%)"]
 		if b == "storehouse":
 			return "%sStorage %d. %s" % [burned, int(Economy.storage_cap(t)), d["description"]]
 		return burned + String(d["description"])
 	match target:
 		"town_hall":
-			return "Plots %d/%d · Storage %d · Taxes %d gold/min" % [t.plots_used(), t.plot_cap(), int(Economy.storage_cap(t)), int(Economy.taxes(t))]
+			return "Plots %d/%d · Storage %d · Taxes %s/min" % [t.plots_used(), t.plot_cap(), int(Economy.storage_cap(t)), Currency.format(Currency.round_half_up(Economy.taxes(t)))]
 		"wall":
 			var hp: Array = d["effects"]["hp"]
 			return "HP %d. %s" % [int(hp[clampi(lv, 0, hp.size() - 1)]), d["description"]]

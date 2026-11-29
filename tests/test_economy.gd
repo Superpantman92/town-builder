@@ -42,7 +42,7 @@ func test_economic_outputs_by_level() -> void:
 		for lv: int in [1, 2, 3]:
 			var o: Dictionary = Economy.base_output(row[0], lv)
 			assert_eq(float(o[row[1]]), float(row[2][lv - 1]), "%s L%d" % [row[0], lv])
-			assert_eq(float(o["gold"]), float([1, 2, 4][lv - 1]), "%s gold L%d" % [row[0], lv])
+			assert_eq(float(o["gold"]), float([10, 20, 40][lv - 1]), "%s silver L%d" % [row[0], lv])
 
 
 func test_spec_example_two_woodcutters_and_a_sawmill() -> void:
@@ -51,7 +51,7 @@ func test_spec_example_two_woodcutters_and_a_sawmill() -> void:
 	_put("sawmill", 1, true)
 	var p: Dictionary = Economy.production(town)
 	assert_almost_eq(float(p["wood"]), 22.0, 0.001)
-	assert_almost_eq(float(p["gold"]), 1.0, 0.001)
+	assert_almost_eq(float(p["gold"]), 10.0, 0.001)
 
 
 func test_outside_plots_give_25_percent_more() -> void:
@@ -84,7 +84,7 @@ func test_tools_bonus() -> void:
 
 
 func test_taxes_by_town_hall() -> void:
-	for pair: Array in [[1, 0.0], [2, 1.0], [3, 2.0]]:
+	for pair: Array in [[1, 0.0], [2, 10.0], [3, 20.0]]:
 		town.set_level("town_hall", pair[0])
 		assert_almost_eq(Economy.taxes(town), float(pair[1]), 0.001)
 		assert_almost_eq(float(Economy.net_rates(town)["gold"]), float(pair[1]), 0.001)
@@ -148,16 +148,16 @@ func test_grain_desertion_takes_the_cheapest_unit_first() -> void:
 	town.units = {"footman": 1, "trained_footman": 1}
 	town.stock["grain"] = 0.0
 	var gone: Array[String] = Economy.tick(town, 10.0, rng)
-	assert_eq(gone, ["footman"] as Array[String], "the 6 gold / 2 iron footman goes before the trained one")
+	assert_eq(gone, ["footman"] as Array[String], "the 60s / 2 iron footman goes before the trained one")
 	assert_eq(int(town.units["trained_footman"]), 1)
 
 
 func test_gold_wages_show_in_net_rates() -> void:
 	town.units = {"trained_footman": 2}
-	assert_almost_eq(Economy.gold_upkeep(town), 0.2, 0.001)
-	assert_almost_eq(float(Economy.net_rates(town)["gold"]), -0.2, 0.001)
+	assert_almost_eq(Economy.gold_upkeep(town), 2.0, 0.001)
+	assert_almost_eq(float(Economy.net_rates(town)["gold"]), -2.0, 0.001)
 	town.set_level("town_hall", 2)
-	assert_almost_eq(float(Economy.net_rates(town)["gold"]), 0.8, 0.001, "1 tax - 0.2 wages")
+	assert_almost_eq(float(Economy.net_rates(town)["gold"]), 8.0, 0.001, "1g tax - 2s wages")
 
 
 func test_gold_at_zero_deserts_wage_units_after_60s_then_every_15s() -> void:
@@ -181,7 +181,7 @@ func test_gold_restored_resets_the_unpaid_clock() -> void:
 	town.stock["gold"] = 0.0
 	town.stock["grain"] = 300.0
 	Economy.tick(town, 50.0, rng)
-	town.stock["gold"] = 10.0
+	town.stock["gold"] = 100.0
 	Economy.tick(town, 0.5, rng)
 	assert_almost_eq(town.gold_unpaid_timer, 0.0, 0.001)
 	town.stock["gold"] = 0.0

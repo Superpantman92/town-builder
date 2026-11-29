@@ -45,6 +45,29 @@ static func _on_wall(e: Engagement) -> Array[BattleSim.Soldier]:
 	return out
 
 
+func test_alliance_formed_during_the_march_aborts_the_siege() -> void:
+	var dest: Town = Game.site("baron")
+	dest.set_level("wall", 2)
+	dest.units = {"footman": 8, "bowman": 10}
+	var a: Army = _army("player", {"trained_footman": 20})
+	assert_true(Game.issue_order(a.id, Army.Order.ATTACK, "baron"))
+	Game.diplomacy.make_alliance("player", "baron")
+	a.travelled = a.path_length - 0.01
+	Game.step(0.1)
+	assert_null(Game.siege_at("baron"), "no siege on a new ally")
+	assert_eq(a.mode, Army.Mode.RETURN, "the army turns home instead")
+
+
+func test_retreat_is_allowed_after_the_siege_starts() -> void:
+	var a: Army = _assault("baron", {"trained_footman": 40}, 2, {"footman": 8, "bowman": 10})
+	var e: Engagement = Game.siege_at("baron")
+	assert_not_null(e, "at the walls")
+	assert_true(a.order_locked(), "the 75% lock would block a march order")
+	assert_eq(Game.order_block_reason(a.id, Army.Order.RETREAT), "", "but Retreat is the way out")
+	assert_true(Game.issue_order(a.id, Army.Order.RETREAT))
+	assert_true(e.retreating.has(a.id), "the battle starts the retreat")
+
+
 func test_attack_on_walled_town_is_a_live_siege_with_wall_slots() -> void:
 	var a: Army = _assault("baron", {"trained_footman": 40}, 2, {"footman": 8, "bowman": 10})
 	var e: Engagement = Game.siege_at("baron")

@@ -1,5 +1,5 @@
 {
-	"_comment": "Phase E1 economy (docs/REDESIGN_ECONOMY_SLOTS.md sections 1-9) with Phase E2 unit costs, wages, gold shortage rules and pacing. Unit purchase / upkeep / wages / train times live under the units block. Rates are per minute at 1x. Costs/times per level: levels[0] is L1.",
+	"_comment": "Phase E1 economy (docs/REDESIGN_ECONOMY_SLOTS.md sections 1-9) with Phase E2 unit costs and the gold/silver market. The treasury is integer silver in stock['gold'] (10 silver = 1 gold); market prices are silver per unit. Rates are per minute at 1x. Costs/times per level: levels[0] is L1.",
 	"plots": {
 		"inside": 6,
 		"outside": 10
@@ -39,8 +39,16 @@
 		"report_interval_s": 600.0,
 		"report_delay_s": 300.0,
 		"stock_divisor": 10.0,
-		"economy_bands": [50.0, 125.0, 250.0],
-		"military_bands": [64.0, 256.0, 768.0]
+		"economy_bands": [
+			50.0,
+			125.0,
+			250.0
+		],
+		"military_bands": [
+			64.0,
+			256.0,
+			768.0
+		]
 	},
 	"tool_bonus_per_tier": [
 		0.0,
@@ -55,10 +63,63 @@
 			"stone": 50,
 			"iron": 50,
 			"grain": 50,
-			"gold": 30
+			"gold": 300
 		},
 		"units": {
 			"footman": 4
+		}
+	},
+	"market": {
+		"silver_per_gold": 10,
+		"base_prices": {
+			"wood": 10,
+			"stone": 10,
+			"iron": 20,
+			"grain": 10
+		},
+		"clamp_min": 0.7,
+		"clamp_max": 1.5,
+		"nudge_per_unit": 0.002,
+		"max_nudge_per_trade": 0.04,
+		"mean_reversion_per_min": 0.1,
+		"trade_bonus_share": 0.1,
+		"trade_fee_share": 0.05,
+		"exchange_spread": 0.05,
+		"trader": {
+			"max_offer_by_level": [
+				20,
+				50,
+				150
+			],
+			"max_offers_per_owner_by_level": [
+				2,
+				3,
+				4
+			],
+			"steps_by_level": [
+				[
+					1,
+					5
+				],
+				[
+					1,
+					5,
+					10
+				],
+				[
+					1,
+					5,
+					50
+				]
+			],
+			"lot_size_base": 0,
+			"lot_size_per_level": 1,
+			"exchange_volume_per_min_by_level": [
+				30,
+				80,
+				200
+			],
+			"exchange_volume_window_s": 60.0
 		}
 	},
 	"buildings": [
@@ -102,15 +163,15 @@
 					800,
 					2000
 				],
-				"taxes_gold_per_min": [
-					0,
-					1,
-					2
-				],
 				"build_queue_slots": [
 					2,
 					2,
 					3
+				],
+				"taxes_silver_per_min": [
+					0,
+					10,
+					20
 				]
 			},
 			"description": "Sets the plot cap, storage cap, taxes and the highest level any building can reach."
@@ -361,12 +422,12 @@
 					6
 				],
 				"gold": [
-					1,
-					2,
-					4
+					10,
+					20,
+					40
 				]
 			},
-			"description": "Economic: wood 2/4/6 plus gold 1/2/4 per min."
+			"description": "Economic: wood 2/4/6 plus 1g/2g/4g (10/20/40 silver) per min."
 		},
 		{
 			"id": "stonemason",
@@ -408,12 +469,12 @@
 					6
 				],
 				"gold": [
-					1,
-					2,
-					4
+					10,
+					20,
+					40
 				]
 			},
-			"description": "Economic: stone 2/4/6 plus gold 1/2/4 per min."
+			"description": "Economic: stone 2/4/6 plus 1g/2g/4g (10/20/40 silver) per min."
 		},
 		{
 			"id": "foundry",
@@ -455,12 +516,12 @@
 					4
 				],
 				"gold": [
-					1,
-					2,
-					4
+					10,
+					20,
+					40
 				]
 			},
-			"description": "Economic: iron 1/2/4 plus gold 1/2/4 per min."
+			"description": "Economic: iron 1/2/4 plus 1g/2g/4g (10/20/40 silver) per min."
 		},
 		{
 			"id": "mill",
@@ -502,12 +563,12 @@
 					6
 				],
 				"gold": [
-					1,
-					2,
-					4
+					10,
+					20,
+					40
 				]
 			},
-			"description": "Economic: grain 2/4/6 plus gold 1/2/4 per min."
+			"description": "Economic: grain 2/4/6 plus 1g/2g/4g (10/20/40 silver) per min."
 		},
 		{
 			"id": "barracks",
@@ -678,29 +739,29 @@
 			"levels": [
 				{
 					"cost": {
-						"wood": 50,
-						"stone": 30
+						"wood": 20,
+						"stone": 15
 					},
-					"time": 30
+					"time": 15
 				},
 				{
 					"cost": {
-						"wood": 120,
-						"stone": 80,
+						"wood": 80,
+						"stone": 50,
 						"iron": 10
 					},
-					"time": 60
+					"time": 45
 				},
 				{
 					"cost": {
-						"wood": 250,
-						"stone": 180,
-						"iron": 20
+						"wood": 160,
+						"stone": 120,
+						"iron": 15
 					},
-					"time": 120
+					"time": 90
 				}
 			],
-			"description": "Quick Swap at 3:1 (2:1 at L3) and Exchange access.",
+			"description": "L1 unlocks the trade board, Quick Swap and the Exchange. L2/L3 only raise the amounts you can trade.",
 			"effects": {
 				"merchants_per_level": 2,
 				"merchant_carry": 50
@@ -828,7 +889,7 @@
 				"stone": 0,
 				"iron": 2,
 				"grain": 0,
-				"gold": 6
+				"gold": 60
 			},
 			"upkeep": 0.2,
 			"gold_upkeep": 0.0,
@@ -840,7 +901,7 @@
 				"stone": 0,
 				"iron": 2,
 				"grain": 0,
-				"gold": 6
+				"gold": 60
 			},
 			"upkeep": 0.2,
 			"gold_upkeep": 0.0,
@@ -852,7 +913,7 @@
 				"stone": 0,
 				"iron": 0,
 				"grain": 0,
-				"gold": 6
+				"gold": 60
 			},
 			"upkeep": 0.2,
 			"gold_upkeep": 0.0,
@@ -864,10 +925,10 @@
 				"stone": 0,
 				"iron": 8,
 				"grain": 0,
-				"gold": 20
+				"gold": 200
 			},
 			"upkeep": 0.5,
-			"gold_upkeep": 0.1,
+			"gold_upkeep": 1.0,
 			"train_time": 8
 		},
 		"trained_spearman": {
@@ -876,10 +937,10 @@
 				"stone": 0,
 				"iron": 9,
 				"grain": 0,
-				"gold": 20
+				"gold": 200
 			},
 			"upkeep": 0.5,
-			"gold_upkeep": 0.1,
+			"gold_upkeep": 1.0,
 			"train_time": 8
 		},
 		"crossbowman": {
@@ -888,10 +949,10 @@
 				"stone": 0,
 				"iron": 10,
 				"grain": 0,
-				"gold": 24
+				"gold": 240
 			},
 			"upkeep": 0.5,
-			"gold_upkeep": 0.15,
+			"gold_upkeep": 1.5,
 			"train_time": 9
 		},
 		"skilled_bowman": {
@@ -900,10 +961,10 @@
 				"stone": 0,
 				"iron": 4,
 				"grain": 0,
-				"gold": 22
+				"gold": 220
 			},
 			"upkeep": 0.5,
-			"gold_upkeep": 0.15,
+			"gold_upkeep": 1.5,
 			"train_time": 9
 		},
 		"skilled_arbalest": {
@@ -912,10 +973,10 @@
 				"stone": 0,
 				"iron": 14,
 				"grain": 0,
-				"gold": 45
+				"gold": 450
 			},
 			"upkeep": 0.8,
-			"gold_upkeep": 0.3,
+			"gold_upkeep": 3.0,
 			"train_time": 13
 		},
 		"catapult": {
@@ -924,10 +985,10 @@
 				"stone": 15,
 				"iron": 10,
 				"grain": 0,
-				"gold": 50
+				"gold": 500
 			},
 			"upkeep": 1.0,
-			"gold_upkeep": 0.3,
+			"gold_upkeep": 3.0,
 			"train_time": 20
 		},
 		"siege_engine": {
@@ -936,10 +997,10 @@
 				"stone": 25,
 				"iron": 30,
 				"grain": 0,
-				"gold": 100
+				"gold": 1000
 			},
 			"upkeep": 1.5,
-			"gold_upkeep": 0.6,
+			"gold_upkeep": 6.0,
 			"train_time": 30
 		}
 	}

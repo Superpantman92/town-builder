@@ -73,7 +73,7 @@ func test_leaderboards_reveal_only_the_fields_for_each_level() -> void:
 
 func test_power_includes_output_stock_and_units_away_once() -> void:
 	var player: Town = Game.player_town()
-	player.stock = {"wood": 20.0, "iron": 10.0, "gold": 5.0}
+	player.stock = {"wood": 20.0, "iron": 10.0, "gold": 50.0}
 	player.set_level("town_hall", 2)
 	player.set_level("woodcutter", 1)
 	player.units = {"footman": 3, "bowman": 2}
@@ -134,6 +134,7 @@ func test_match_delivers_toast_and_modal_and_reopens_original_from_log() -> void
 	var toast: PanelContainer = ui.toasts.get_child(ui.toasts.get_child_count() - 1)
 	assert_eq((toast.get_child(0) as Label).text, "[10:00] Advisor report available")
 	assert_true(ui.back_out())
+	await wait_for_signal(report.closed, 0.5)
 	assert_false(report.visible)
 	Game.player_town().set_level("watchtower", 3)
 	# Ordinary log lines can roll off while an advisor report stays readable.

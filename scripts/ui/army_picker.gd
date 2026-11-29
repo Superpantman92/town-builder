@@ -71,6 +71,9 @@ func open(p_kind: String, p_target: String, p_enemy: int = -1) -> void:
 		var e: Army = Game.army(enemy_id)
 		_title.text = "Intercept %s" % (e.name if e != null and e.name != "" else "the enemy army")
 	_burn.visible = kind == "raid"
+	# A fresh choice per open: the checkbox mirrors the army that will be
+	# picked, and unchecking it must be able to turn burn off again.
+	_burn.button_pressed = false
 	options = ActionCatalog.picker_options(kind, target, enemy_id)
 	for c: Node in _list.get_children():
 		_list.remove_child(c)
@@ -109,6 +112,16 @@ func pick(i: int) -> void:
 	_send.disabled = picked < 0
 
 
+## "Send (Enter)" in the tooltip is a real binding while the picker is open.
+func _unhandled_input(event: InputEvent) -> void:
+	if not visible or not (event is InputEventKey):
+		return
+	var k := event as InputEventKey
+	if k.pressed and not k.echo and (k.keycode == KEY_ENTER or k.keycode == KEY_KP_ENTER):
+		confirm()
+		get_viewport().set_input_as_handled()
+
+
 func confirm() -> Army:
 	if picked < 0 or picked >= options.size():
 		return null
@@ -117,8 +130,8 @@ func confirm() -> Army:
 		return null
 	var a: Army = ActionCatalog.send_picked(kind, target, options[picked])
 	if a != null:
-		if kind == "raid" and _burn.button_pressed:
-			Game.set_burn_fields(a.id, true)
+		if kind == "raid":
+			Game.set_burn_fields(a.id, _burn.button_pressed)
 		hide()
 		sent.emit(a)
 	return a

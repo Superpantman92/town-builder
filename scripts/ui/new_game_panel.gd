@@ -82,3 +82,14 @@ func chosen_seed() -> int:
 
 func start() -> void:
 	start_requested.emit(chosen_seed(), chosen_difficulty(), chosen_ai_count())
+
+
+## "Start (Enter)" in the tooltip is a real binding when the seed field is not
+## focused (the LineEdit handles Enter itself through text_submitted).
+func _unhandled_input(event: InputEvent) -> void:
+	if not visible or not (event is InputEventKey):
+		return
+	var k := event as InputEventKey
+	if k.pressed and not k.echo and (k.keycode == KEY_ENTER or k.keycode == KEY_KP_ENTER) and not seed_edit.has_focus():
+		start()
+		get_viewport().set_input_as_handled()

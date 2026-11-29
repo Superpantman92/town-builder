@@ -518,9 +518,9 @@ func diplomacy(t: Town) -> void:
 			continue
 		var other_bias: int = int(Defs.ai["personalities"][other].get("ally_bias", 0))
 		Game.diplomacy.change(owner, other, signi(bias + other_bias))
-		if bias > 0 and other_bias > 0 and not Game.diplomacy.allied(owner, other) and Game.diplomacy.would_accept(owner, other):
-			Game.diplomacy.make_alliance(owner, other)
-			Game.diplomacy_changed.emit()
+		# Same Embassy slots and acceptance rule as the player (Game.propose_alliance).
+		if bias > 0 and other_bias > 0:
+			Game.propose_alliance(owner, other)
 	# Trade board: post a fair offer from surplus and take a player's lot.
 	Game.ai_post_trade(t.id)
 	Game.ai_take_trade(t.id)
