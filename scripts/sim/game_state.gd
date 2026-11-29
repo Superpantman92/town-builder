@@ -174,6 +174,7 @@ func request_repair(town_id: String, index: int) -> bool:
 	var t: Town = town(town_id)
 	if t == null or not t.repair_field(index):
 		return false
+	fields_changed.emit(town_id)
 	resources_changed.emit(town_id)
 	return true
 

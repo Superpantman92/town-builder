@@ -179,6 +179,10 @@ func refresh() -> void:
 		b.focus_mode = Control.FOCUS_NONE
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		var tail: String = "ETA " + Game.format_clock(ceilf(a.eta())) if a.state == Army.State.MARCHING else Army.STATE_NAMES[a.state]
+		if a.engagement_id >= 0:
+			tail = "⚔ In battle"
+		elif a.state == Army.State.RAIDING:
+			tail = "Raiding %d%%" % roundi(Game.raid_progress(a) * 100.0)
 		b.text = "%s %s · %d · %d%% · %s" % [a.order_icon() if a.order_icon() != "" else "⚐", a.name, a.size(), roundi(a.strength() * 100.0), tail]
 		b.tooltip_text = "%s: %s" % [a.name, a.order_name()]
 		b.pressed.connect(select.bind(a.id))
@@ -193,7 +197,26 @@ func refresh() -> void:
 	add.pressed.connect(open_form.bind("new"))
 	rail.add_child(add)
 	var a2: Army = selected_army()
-	if a2 != null and a2.state != Army.State.MARCHING:
+	if a2 != null:
+		var toggles := HBoxContainer.new()
+		rail.add_child(toggles)
+		var burn := CheckBox.new()
+		burn.name = "BurnFields"
+		burn.text = "Burn fields"
+		burn.tooltip_text = "Raids set looted fields on fire (output 0 until repaired)"
+		burn.focus_mode = Control.FOCUS_NONE
+		burn.button_pressed = a2.burn_fields
+		burn.toggled.connect(func(on: bool) -> void: Game.set_burn_fields(a2.id, on))
+		toggles.add_child(burn)
+		var last := CheckBox.new()
+		last.name = "FightToTheLast"
+		last.text = "Fight to the last"
+		last.tooltip_text = "Never retreat on its own (normally the army runs home at 25% strength)"
+		last.focus_mode = Control.FOCUS_NONE
+		last.button_pressed = a2.fight_to_last
+		last.toggled.connect(func(on: bool) -> void: Game.set_fight_to_last(a2.id, on))
+		toggles.add_child(last)
+	if a2 != null and a2.state != Army.State.MARCHING and a2.engagement_id < 0:
 		var row := HBoxContainer.new()
 		rail.add_child(row)
 		var split := Button.new()
@@ -365,6 +388,24 @@ func open_radial(site_id: String, screen_pos: Vector2) -> bool:
 	radial.visible = true
 	preview(Army.Order.RAID, site_id)
 	return true
+
+
+## Right-click on a road point with an army selected: "Hold here" (HALT at
+## the nearest road node within `radius`). Returns true when ordered.
+func hold_here(ground: Vector3, radius: float = 14.0) -> bool:
+	var a: Army = selected_army()
+	if a == null:
+		return false
+	var best: String = ""
+	var best_d: float = radius
+	for id: String in Game.roads.nodes:
+		var d: float = Vector2(ground.x, ground.z).distance_to(Vector2(Game.roads.position_of(id).x, Game.roads.position_of(id).z))
+		if d < best_d:
+			best_d = d
+			best = id
+	if best == "":
+		return false
+	return send_to(Army.Order.HALT, best)
 
 
 ## Left-click on a site while ATTACK / RAID waits for a target.
