@@ -12,6 +12,7 @@ func _ready() -> void:
 	_dots = Node3D.new()
 	add_child(_dots)
 	_chip = Label3D.new()
+	_chip.font = UiTheme.font(false)
 	_chip.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_chip.pixel_size = 0.07
 	_chip.font_size = 36

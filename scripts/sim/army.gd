@@ -12,7 +12,8 @@ const ORDER_NAMES: Array[String] = ["Idle", "Attack", "Raid", "Defend Outskirts"
 ## Command bar hotkeys, one per order (NONE has none).
 const ORDER_KEYS: Array[String] = ["", "A", "R", "O", "W", "B", "H", "X"]
 ## Banner order icons: sword, torch, shield, tower (+ return / halt / retreat).
-const ORDER_ICONS: Array[String] = ["", "⚔", "🔥", "🛡", "♜", "↩", "✋", "⚑"]
+## Short text tags (the bundled fonts carry no symbol glyphs for these).
+const ORDER_ICONS: Array[String] = ["", "ATK", "RAID", "DEF", "WALL", "RET", "HALT", "CAP"]
 
 ## IDLE: standing at a node (`location`). MARCHING: walking `path`.
 ## DEPLOYED: holding a town (defend orders). HALTED: holding on the road.

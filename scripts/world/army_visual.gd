@@ -34,6 +34,7 @@ func _ready() -> void:
 	MeshKit.box(_token, Vector3(4.2, 0.5, 0.2), Vector3(0, 8.2, 0), Color(0.08, 0.08, 0.1))
 	_bar_fill = MeshKit.box(_token, Vector3(4.0, 0.4, 0.25), Vector3(0, 8.2, 0), Color(0.3, 0.85, 0.35))
 	_label = Label3D.new()
+	_label.font = UiTheme.font(false)
 	_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_label.pixel_size = 0.06
 	_label.font_size = 32

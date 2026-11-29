@@ -101,6 +101,12 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	Input.set_default_cursor_shape(Input.CURSOR_ARROW)
+	SiteLabel.hidden_by_ui = false
+
+
+## True while the pause menu or any centred modal / pop-up is open.
+func overlay_open() -> bool:
+	return modal.visible or picker.visible or form.visible or menu_popup.visible or place_trade_panel.visible
 
 
 # --- Layout -----------------------------------------------------------------
@@ -327,6 +333,7 @@ func _on_army_removed(id: int) -> void:
 
 
 func _process(delta: float) -> void:
+	SiteLabel.hidden_by_ui = overlay_open()
 	# Toasts share the top-right corner with the centred pop-ups: hide them meanwhile.
 	toasts.visible = not (modal.visible or picker.visible or form.visible or log_panel.visible or armies_popup.visible or menu_popup.visible or place_trade_panel.visible)
 	# At narrow scaled sizes the centred modal can reach the right edge; give it

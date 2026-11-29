@@ -19,35 +19,36 @@ extends RefCounted
 ## next: "" (done), "target:<order>", "picker:<kind>", "modal:<tab>" or
 ## "form:<mode>".
 
-## id -> [label, glyph, keycode, one-line description]
+## id -> [label, text fallback (ASCII, shown only if the SVG icon is missing),
+## keycode, one-line description]
 const ACTIONS := {
-	"upgrade": ["Upgrade", "▲", KEY_U, "Queue the next level"],
+	"upgrade": ["Upgrade", "Up", KEY_U, "Queue the next level"],
 	"info": ["Info", "i", KEY_I, "What it does and what the next level gives"],
-	"repair": ["Repair", "✚", KEY_Z, "Repair the burned field (output 0 until then)"],
-	"build": ["Build", "▦", KEY_Q, "Open the build grid"],
-	"train": ["Train", "♟", KEY_E, "Open the training screen"],
-	"research": ["Research", "⚒", KEY_Y, "Blacksmith weapon and armour tiers"],
-	"trade": ["Trade", "⇄", KEY_T, "Trade board, Market swaps, offers and the Exchange"],
-	"place_trade": ["Place Trade", "⇄", KEY_K, "Post an offer on the trade board (from Town Hall 1)"],
-	"diplomacy": ["Diplomacy", "☖", KEY_D, "Relations, gifts and alliances"],
-	"new_army": ["New Army", "✦", KEY_N, "Form an army from the garrison"],
-	"defend_walls": ["Defend Walls", "♜", KEY_W, "Man the walls (wall bonus)"],
-	"raid": ["Raid", "♨", KEY_R, "Loot the outskirts, optionally burn fields"],
-	"capture": ["Capture", "⚑", KEY_C, "Siege the town and take it"],
-	"alliance": ["Offer Alliance", "♡", KEY_L, "Propose an alliance (100 gold, needs +30 relation)"],
-	"gift": ["Send Gift", "✉", KEY_G, "Gift 100 of your most plentiful resource (+2 relation)"],
-	"intel": ["View Intel", "◉", KEY_V, "What your Watchtower knows"],
-	"attack": ["Attack", "⚔", KEY_A, "March on a town to capture it"],
-	"defend_outskirts": ["Defend Outskirts", "⛨", KEY_O, "Hold the field ring (no wall bonus)"],
-	"halt": ["Halt", "✋", KEY_H, "Stop and block the road here"],
-	"return": ["Return", "↩", KEY_B, "March back home"],
-	"retreat": ["Retreat", "⇦", KEY_X, "Fast run home (pulls out of a battle)"],
-	"split": ["Split", "⑂", KEY_S, "Split some units into a new army"],
-	"merge": ["Merge", "⊕", KEY_M, "Merge into an army standing here"],
-	"burn_fields": ["Burn Fields", "♨", KEY_4, "Toggle: raids set looted fields on fire"],
-	"fight_to_last": ["Fight to the Last", "☠", KEY_5, "Toggle: never retreat on its own (normally at 25%)"],
-	"disband": ["Disband", "✕", KEY_DELETE, "Send the units back into the garrison"],
-	"intercept": ["Intercept", "⤫", KEY_J, "Pick one of your armies to halt on the road ahead of it"],
+	"repair": ["Repair", "Re", KEY_Z, "Repair the burned field (output 0 until then)"],
+	"build": ["Build", "Bu", KEY_Q, "Open the build grid"],
+	"train": ["Train", "Tr", KEY_E, "Open the training screen"],
+	"research": ["Research", "Re", KEY_Y, "Blacksmith weapon and armour tiers"],
+	"trade": ["Trade", "Tr", KEY_T, "Trade board, Market swaps, offers and the Exchange"],
+	"place_trade": ["Place Trade", "Pl", KEY_K, "Post an offer on the trade board (from Town Hall 1)"],
+	"diplomacy": ["Diplomacy", "Di", KEY_D, "Relations, gifts and alliances"],
+	"new_army": ["New Army", "Ne", KEY_N, "Form an army from the garrison"],
+	"defend_walls": ["Defend Walls", "De", KEY_W, "Man the walls (wall bonus)"],
+	"raid": ["Raid", "Ra", KEY_R, "Loot the outskirts, optionally burn fields"],
+	"capture": ["Capture", "Ca", KEY_C, "Siege the town and take it"],
+	"alliance": ["Offer Alliance", "Of", KEY_L, "Propose an alliance (100 gold, needs +30 relation)"],
+	"gift": ["Send Gift", "Se", KEY_G, "Gift 100 of your most plentiful resource (+2 relation)"],
+	"intel": ["View Intel", "Vi", KEY_V, "What your Watchtower knows"],
+	"attack": ["Attack", "At", KEY_A, "March on a town to capture it"],
+	"defend_outskirts": ["Defend Outskirts", "De", KEY_O, "Hold the field ring (no wall bonus)"],
+	"halt": ["Halt", "Ha", KEY_H, "Stop and block the road here"],
+	"return": ["Return", "Re", KEY_B, "March back home"],
+	"retreat": ["Retreat", "Re", KEY_X, "Fast run home (pulls out of a battle)"],
+	"split": ["Split", "Sp", KEY_S, "Split some units into a new army"],
+	"merge": ["Merge", "Me", KEY_M, "Merge into an army standing here"],
+	"burn_fields": ["Burn Fields", "Bu", KEY_4, "Toggle: raids set looted fields on fire"],
+	"fight_to_last": ["Fight to the Last", "Fi", KEY_5, "Toggle: never retreat on its own (normally at 25%)"],
+	"disband": ["Disband", "Di", KEY_DELETE, "Send the units back into the garrison"],
+	"intercept": ["Intercept", "In", KEY_J, "Pick one of your armies to halt on the road ahead of it"],
 }
 
 ## Button set per selection kind, in grid order (5 x 3 = 15 max).
@@ -442,7 +443,7 @@ static func tooltip_bbcode(sel: Dictionary, id: String) -> String:
 			parts.append("[color=%s]%s %d[/color]" % ["#7bd88f" if ok else "#ff6b5e", UiTheme.icon_bb(r), int(n)])
 		lines.append("  ".join(parts))
 		if float(c["time"]) > 0.0:
-			lines.append("⏱ " + Game.format_clock(float(c["time"])))
+			lines.append(UiTheme.icon_bb("time") + " " + Game.format_clock(float(c["time"])))
 	return "\n".join(lines)
 
 

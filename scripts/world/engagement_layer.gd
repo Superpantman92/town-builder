@@ -80,7 +80,8 @@ func _make_view(e: Engagement) -> Dictionary:
 	ring.material_override = rm
 	root.add_child(ring)
 	var marker := Label3D.new()
-	marker.text = "⚔"
+	marker.font = UiTheme.font(false)
+	marker.text = "BATTLE"
 	marker.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	marker.no_depth_test = true
 	marker.font_size = 96
@@ -132,6 +133,7 @@ func _make_view(e: Engagement) -> Dictionary:
 		cring.visible = false
 		root.add_child(cring)
 		var cl := Label3D.new()
+		cl.font = UiTheme.font(false)
 		cl.name = "CaptureLabel"
 		cl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		cl.no_depth_test = true
@@ -224,15 +226,15 @@ func _update_view(e: Engagement, v: Dictionary) -> void:
 	var marker: Label3D = v["marker"]
 	marker.scale = Vector3(pulse, pulse, pulse)
 	if e.deploying():
-		marker.text = "⚔ DEPLOYING"
+		marker.text = "DEPLOYING"
 	elif e.siege and e.sim.has_wall() and e.sim.gate_open():
-		marker.text = "⚔ SIEGE - BREACH!"
+		marker.text = "SIEGE - BREACH!"
 	elif e.siege and e.sim.has_wall():
-		marker.text = "⚔ SIEGE - gate %d%%" % roundi(100.0 * e.sim.gate_hp / maxf(e.sim.gate_max_hp, 1.0))
+		marker.text = "SIEGE - gate %d%%" % roundi(100.0 * e.sim.gate_hp / maxf(e.sim.gate_max_hp, 1.0))
 	elif e.siege:
-		marker.text = "⚔ SIEGE"
+		marker.text = "SIEGE"
 	else:
-		marker.text = "⚔"
+		marker.text = "BATTLE"
 	var cam: Camera3D = get_viewport().get_camera_3d() if is_inside_tree() else null
 	if cam != null:
 		(v["bar"] as Node3D).look_at(cam.global_position, Vector3.UP, true)
@@ -358,7 +360,7 @@ func _update_siege(e: Engagement, v: Dictionary) -> void:
 		return
 	var pct: int = roundi(e.sim.capture_share() * 100.0)
 	var segs: int = roundi(e.sim.capture_share() * 10.0)
-	cl.text = "🏳 Capture %s%s %d%%%s" % ["●".repeat(segs), "○".repeat(10 - segs), pct, "  (paused)" if e.sim.capture_paused else ""]
+	cl.text = "Capture %s%s %d%%%s" % ["●".repeat(segs), "○".repeat(10 - segs), pct, "  (paused)" if e.sim.capture_paused else ""]
 	var m: StandardMaterial3D = cring.material_override
 	m.albedo_color = Color(0.6, 0.6, 0.6) if e.sim.capture_paused else Color(0.89, 0.71, 0.29)
 
@@ -408,6 +410,7 @@ func _sync_raids() -> void:
 		live[a.id] = true
 		if not _raid_labels.has(a.id):
 			var l := Label3D.new()
+			l.font = UiTheme.font(false)
 			l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 			l.no_depth_test = true
 			l.font_size = 40
@@ -419,7 +422,7 @@ func _sync_raids() -> void:
 		var lbl: Label3D = _raid_labels[a.id]
 		var pct: float = Game.raid_progress(a)
 		var segs: int = roundi(pct * 8.0)
-		lbl.text = "🔥 %s%s %d%%" % ["●".repeat(segs), "○".repeat(8 - segs), roundi(pct * 100.0)] if pct > 0.0 else ""
+		lbl.text = "Burning %s%s %d%%" % ["●".repeat(segs), "○".repeat(8 - segs), roundi(pct * 100.0)] if pct > 0.0 else ""
 		lbl.position = a.world_pos + Vector3(0, 6, 0)
 	for id: int in _raid_labels.keys():
 		if not live.has(id):

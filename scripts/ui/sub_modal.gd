@@ -37,7 +37,7 @@ func _ready() -> void:
 	head.add_child(_title)
 	var close := Button.new()
 	close.name = "Close"
-	close.text = "✕"
+	UiTheme.set_button_icon(close, "close")
 	close.tooltip_text = "Close (Esc)"
 	close.focus_mode = Control.FOCUS_NONE
 	close.custom_minimum_size = Vector2(40, 36)
