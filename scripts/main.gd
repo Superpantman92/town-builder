@@ -11,6 +11,7 @@ extends Node3D
 @onready var armies: Node3D = $Armies
 
 const BATTLE_SCENE := preload("res://scenes/battle/battle.tscn")
+const WarningBanner := preload("res://scripts/ui/warning_banner.gd")
 
 ## The open Battle view, or null.
 var battle: Node3D
@@ -38,6 +39,14 @@ func _ready() -> void:
 	skirmish.offset_right = 130.0
 	skirmish.pressed.connect(open_skirmish)
 	$UI.add_child(skirmish)
+	var banner := WarningBanner.new()
+	banner.anchor_left = 0.5
+	banner.anchor_right = 0.5
+	banner.offset_left = -290.0
+	banner.offset_right = 290.0
+	banner.offset_top = 40.0
+	banner.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	$UI.add_child(banner)
 	focus_player()
 
 

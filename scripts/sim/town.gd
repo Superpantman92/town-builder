@@ -38,6 +38,8 @@ var research_queue: Array[Dictionary] = []
 var away: Dictionary = {}
 ## Extra production share (forts held by this town's owner).
 var production_bonus: float = 0.0
+## AI difficulty multiplier on production (Easy 0.8 / Normal 1.0 / Hard 1.25).
+var production_mult: float = 1.0
 ## Neutral forts are Town objects with no economy.
 var is_fort: bool = false
 

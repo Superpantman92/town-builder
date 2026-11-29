@@ -53,7 +53,7 @@ static func production(town: Town) -> Dictionary:
 		for v: float in rates:
 			outer += v
 		var inner: float = workshop_rate(town.level(workshop_for(r)), rates)
-		out[r] = (outer + inner) * tool_multiplier(town, r) * (1.0 + town.production_bonus)
+		out[r] = (outer + inner) * tool_multiplier(town, r) * (1.0 + town.production_bonus) * town.production_mult
 	return out
 
 

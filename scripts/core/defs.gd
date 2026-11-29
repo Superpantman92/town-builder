@@ -7,6 +7,7 @@ const RESOURCES_PATH := "res://data/resources.json"
 const BUILDINGS_PATH := "res://data/buildings.json"
 const UNITS_PATH := "res://data/units.json"
 const MAP_PATH := "res://data/map.json"
+const AI_PATH := "res://data/ai.json"
 const RESOURCE_IDS: Array[String] = ["wood", "stone", "iron", "grain", "gold"]
 const UNIT_STAT_KEYS: Array[String] = [
 	"cost", "upkeep", "hp", "armour", "damage_min", "damage_max", "range",
@@ -23,6 +24,8 @@ var map: Dictionary = {}
 var military: Dictionary = {}
 ## Blacksmith research tuning from units.json ("research").
 var research: Dictionary = {}
+## AI personalities, diplomacy and trade tuning (data/ai.json).
+var ai: Dictionary = {}
 var building_order: Array[String] = []
 var unit_order: Array[String] = []
 
@@ -52,6 +55,7 @@ func reload() -> void:
 	military = unit_data.get("military", {})
 	research = unit_data.get("research", {})
 	map = load_json(MAP_PATH)
+	ai = load_json(AI_PATH)
 
 
 static func load_json(path: String) -> Dictionary:
@@ -72,6 +76,14 @@ func econ(key: String) -> Variant:
 
 func mil(key: String) -> Variant:
 	return military[key]
+
+
+func diplo(key: String) -> Variant:
+	return ai["diplomacy"][key]
+
+
+func trade(key: String) -> Variant:
+	return ai["trade"][key]
 
 
 func building(id: String) -> Dictionary:

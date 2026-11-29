@@ -157,3 +157,14 @@ static func share_edge(a: Army, b: Army) -> bool:
 
 func mode_name() -> String:
 	return MODE_NAMES[mode]
+
+
+## Path nodes still ahead of the army, excluding its target (intercept spots).
+func nodes_ahead() -> Array[String]:
+	var out: Array[String] = []
+	var dist: float = 0.0
+	for i: int in range(1, path.size() - 1):
+		dist += _seg_len(i)
+		if dist > travelled + 0.01:
+			out.append(path[i])
+	return out

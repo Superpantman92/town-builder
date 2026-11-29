@@ -22,6 +22,14 @@ signal site_captured(site_id: String, new_owner: String)
 signal battle_started(battle: Dictionary)
 ## Two hostile armies met on a road and fought where they met.
 signal road_battle_resolved(attacker: Army, defender: Army, result: BattleResult)
+## A hostile army was sent at a town (phase 4 warnings). Everyone hears it;
+## the UI shows it when the town is the player's or an ally's.
+signal attack_warned(army: Army, town_id: String)
+## Win (true) or lose (false) for the player.
+signal match_ended(won: bool)
+## An AI town proposes a trade to the player: {"from", "give", "want"}.
+signal trade_offered(offer: Dictionary)
+signal diplomacy_changed
 
 const SPEEDS: Array[float] = [1.0, 2.0, 4.0]
 const PLAYER_TOWN := "player"
@@ -47,13 +55,26 @@ var interactive_battles: bool = false
 var pending_battle: Dictionary = {}
 ## "id|id" of army pairs that already fought on the road (no rematches).
 var _met: Dictionary = {}
+## army id -> {"town": target town id, "skew": fixed ETA skew (Intel)}.
+var warnings: Dictionary = {}
+var diplomacy := Diplomacy.new()
+var difficulty: String = "normal"
+## One AiController per AI town id (phase 4). Off in tests unless enabled.
+var ai: Dictionary = {}
+var ai_enabled: bool = false
+var match_over: bool = false
+## Player match stats for the end screen.
+var stats: Dictionary = {}
+var exchange := Exchange.new()
 
 
 func _ready() -> void:
 	new_game()
 
 
-func new_game(seed_value: int = -1) -> void:
+func new_game(seed_value: int = -1, p_difficulty: String = "") -> void:
+	if p_difficulty != "":
+		difficulty = p_difficulty
 	if seed_value >= 0:
 		rng.seed = seed_value
 	else:
@@ -62,6 +83,11 @@ func new_game(seed_value: int = -1) -> void:
 	events.clear()
 	pending_battle = {}
 	_met.clear()
+	warnings.clear()
+	diplomacy = Diplomacy.new()
+	exchange = Exchange.new()
+	match_over = false
+	stats = {"battles_won": 0, "battles_lost": 0, "units_trained": 0, "units_lost": 0, "gathered": 0.0}
 	towns.clear()
 	town_order.clear()
 	roads = RoadGraph.from_dict(Defs.map)
@@ -76,6 +102,13 @@ func new_game(seed_value: int = -1) -> void:
 		var node: Dictionary = roads.nodes[f["id"]]
 		forts[f["id"]] = Town.create_fort(f["id"], node["name"], f["garrison"], int(f["wall"]))
 	update_production_bonuses()
+	ai.clear()
+	var mult: float = float(Defs.ai["difficulty"].get(difficulty, 1.0))
+	for id: String in town_order:
+		var t: Town = towns[id]
+		if t.owner != PLAYER_TOWN:
+			t.production_mult = mult
+			ai[id] = AiController.new(id, t.owner)
 
 
 func town(id: String) -> Town:
@@ -166,10 +199,12 @@ func send_block_reason(from_town: String, target: String, p_units: Dictionary, m
 		n += c
 	if n <= 0:
 		return "Pick some units"
-	if mode == Army.Mode.REINFORCE and dest.owner != t.owner:
-		return "Can only reinforce your own sites"
+	if mode == Army.Mode.REINFORCE and dest.owner != t.owner and not diplomacy.allied(dest.owner, t.owner):
+		return "Can only reinforce your own or allied sites"
 	if (mode == Army.Mode.RAID or mode == Army.Mode.CAPTURE) and dest.owner == t.owner:
 		return "That site is yours"
+	if (mode == Army.Mode.RAID or mode == Army.Mode.CAPTURE) and diplomacy.allied(dest.owner, t.owner):
+		return "Allies can't attack each other"
 	if mode == Army.Mode.RETURN:
 		return "Bad mode"
 	if roads.shortest_path(from_town, target).is_empty():
@@ -193,10 +228,108 @@ func send_army(from_town: String, target: String, p_units: Dictionary, mode: Arm
 	a.burn_fields = burn_fields and mode == Army.Mode.RAID
 	armies.append(a)
 	army_sent.emit(a)
+	if (mode == Army.Mode.RAID or mode == Army.Mode.CAPTURE) and towns.has(target):
+		_warn(a, target)
 	resources_changed.emit(from_town)
 	if t.owner == "player":
 		log_event("%s sent: %d units to %s, ETA %s" % [a.mode_name(), a.size(), site(target).display_name, format_clock(a.eta())])
 	return a
+
+
+func _warn(a: Army, target: String) -> void:
+	var victim: String = (towns[target] as Town).owner
+	warnings[a.id] = {"town": target, "skew": Intel.roll_skew(rng)}
+	diplomacy.on_raid(a.owner, victim, all_owners())
+	diplomacy_changed.emit()
+	if watches(PLAYER_TOWN, target):
+		log_event("WARNING: %s" % Intel.describe(intel_report(a.id, PLAYER_TOWN), owner_name(a.owner)))
+	attack_warned.emit(a, target)
+
+
+func all_owners() -> Array[String]:
+	var out: Array[String] = []
+	for id: String in town_order:
+		if not out.has((towns[id] as Town).owner):
+			out.append((towns[id] as Town).owner)
+	for o: String in ["player", "baron", "warlord", "merchant"]:
+		if not out.has(o):
+			out.append(o)
+	return out
+
+
+## True when `viewer` gets warnings about attacks on `town_id` (owns it or is allied).
+func watches(viewer: String, town_id: String) -> bool:
+	var t: Town = site(town_id)
+	return t != null and (t.owner == viewer or diplomacy.allied(t.owner, viewer))
+
+
+## Watchtower level `viewer` sees an attack on `town_id` with: the best of
+## the town's owner and their allies (allies share intel at their level).
+func intel_level(viewer: String, town_id: String) -> int:
+	var t: Town = site(town_id)
+	var owners: Array[String] = [viewer]
+	if t != null and t.owner != viewer:
+		owners.append(t.owner)
+	for o: String in diplomacy.allies_of(viewer):
+		owners.append(o)
+	var best: int = 0
+	for id: String in town_order:
+		var tt: Town = towns[id]
+		if owners.has(tt.owner):
+			best = maxi(best, tt.level("watchtower"))
+	return best
+
+
+## Intel dictionary (see Intel.report) on a warned army, or {}.
+func intel_report(army_id: int, viewer: String) -> Dictionary:
+	var a: Army = army(army_id)
+	if a == null or not warnings.has(army_id):
+		return {}
+	var w: Dictionary = warnings[army_id]
+	var t: Town = site(w["town"])
+	var r: Dictionary = Intel.report(a, intel_level(viewer, w["town"]), t.unit_count(), float(w["skew"]))
+	r["town"] = w["town"]
+	return r
+
+
+## Active hostile armies heading for towns `viewer` watches.
+func warnings_for(viewer: String) -> Array[Army]:
+	var out: Array[Army] = []
+	for id: int in warnings:
+		var a: Army = army(id)
+		if a != null and a.mode != Army.Mode.RETURN and watches(viewer, warnings[id]["town"]):
+			out.append(a)
+	return out
+
+
+## Watchtower 4: armies (not yours) on a road edge touching a node within
+## one step of a town `viewer` owns with Watchtower 4.
+func spotted_armies(viewer: String) -> Array[Army]:
+	var near: Dictionary = {}
+	for id: String in town_order:
+		var t: Town = towns[id]
+		if t.owner == viewer and t.level("watchtower") >= 4:
+			near[id] = true
+			for n: String in roads.adjacency.get(id, []):
+				near[n] = true
+	var out: Array[Army] = []
+	for a: Army in armies:
+		if a.owner == viewer:
+			continue
+		var e: Array[String] = a.current_edge()
+		if near.has(e[0]) or near.has(e[1]):
+			out.append(a)
+	return out
+
+
+## Defender choice "Meet on road": intercept warned army `army_id` at `node_id`
+## with units from the threatened town (or another town the owner holds).
+func meet_on_road(army_id: int, node_id: String, p_units: Dictionary, from_town: String = "") -> Army:
+	if not warnings.has(army_id):
+		return null
+	if from_town == "":
+		from_town = warnings[army_id]["town"]
+	return intercept(army_id, from_town, node_id, p_units)
 
 
 func recall_army(army_id: int) -> bool:
@@ -227,7 +360,14 @@ func _process(delta: float) -> void:
 
 ## Advances the world by dt seconds of game time.
 func step(dt: float) -> void:
+	if match_over:
+		return
 	clock += dt
+	var pt: Town = player_town()
+	if pt != null and pt.owner == PLAYER_TOWN:
+		var prod: Dictionary = Economy.production(pt)
+		for r: String in prod:
+			stats["gathered"] = float(stats["gathered"]) + float(prod[r]) * dt / 60.0
 	for id: String in town_order:
 		var t: Town = towns[id]
 		for u: String in Economy.tick(t, dt, rng):
@@ -236,6 +376,8 @@ func step(dt: float) -> void:
 			build_finished.emit(id, entry["target"], int(entry["to_level"]))
 		for done: Dictionary in Military.advance_training(t, dt):
 			training_finished.emit(id, done["unit"], int(done["count"]))
+			if t.owner == PLAYER_TOWN:
+				stats["units_trained"] = int(stats["units_trained"]) + int(done["count"])
 			if t.owner == "player":
 				log_event("Training complete: %d %s" % [int(done["count"]), Defs.unit(done["unit"])["name"]])
 		for r: Dictionary in Military.advance_research(t, dt):
@@ -247,6 +389,14 @@ func step(dt: float) -> void:
 		if a.advance(dt):
 			_on_arrival(a)
 	_check_meetings()
+	for id: int in warnings.keys():
+		var w: Army = army(id)
+		if w == null or w.mode == Army.Mode.RETURN:
+			warnings.erase(id)
+	exchange.drift(dt)
+	if ai_enabled:
+		for id: String in ai:
+			(ai[id] as AiController).update(dt)
 
 
 ## Sends a defending army from `from_town` to wait at road node `node_id` so
@@ -338,6 +488,7 @@ func _apply_road_battle(att: Army, def: Army, result: BattleResult) -> Dictionar
 	var winner: Army = att if result.attacker_won else def
 	var loser: Army = def if result.attacker_won else att
 	road_battle_resolved.emit(att, def, result)
+	_count_battle(winner.owner, loser.owner, result.attacker_losses if att.owner == PLAYER_TOWN else result.defender_losses)
 	if involves_player:
 		log_event("Road battle: %s beat %s (lost %d vs %d)" % [owner_name(winner.owner), owner_name(loser.owner),
 			Town.count_units(result.attacker_losses if winner == att else result.defender_losses),
@@ -349,6 +500,39 @@ func _apply_road_battle(att: Army, def: Army, result: BattleResult) -> Dictionar
 			if army_obj.mode != Army.Mode.RETURN:
 				army_obj.turn_home()
 	return {"loot": {}, "burned": 0, "captured": false}
+
+
+func _count_battle(winner: String, loser: String, player_losses: Dictionary) -> void:
+	if winner == PLAYER_TOWN:
+		stats["battles_won"] = int(stats["battles_won"]) + 1
+	elif loser == PLAYER_TOWN:
+		stats["battles_lost"] = int(stats["battles_lost"]) + 1
+	else:
+		return
+	stats["units_lost"] = int(stats["units_lost"]) + Town.count_units(player_losses)
+
+
+func towns_held(owner: String) -> int:
+	var n: int = 0
+	for id: String in town_order:
+		if (towns[id] as Town).owner == owner:
+			n += 1
+	return n
+
+
+## Win: hold 3 of the 4 towns. Lose: hold none (capital fell, no other town).
+func check_match_end() -> void:
+	if match_over:
+		return
+	var held: int = towns_held(PLAYER_TOWN)
+	if held >= int(Defs.ai.get("win_towns", 3)):
+		match_over = true
+		log_event("Victory! You hold %d towns." % held)
+		match_ended.emit(true)
+	elif held == 0:
+		match_over = true
+		log_event("Defeat. Your last town has fallen.")
+		match_ended.emit(false)
 
 
 func _remove_army(a: Army) -> void:
@@ -380,6 +564,14 @@ func _on_arrival(a: Army) -> void:
 		return
 	if dest == null:
 		a.turn_home()
+		return
+	if a.mode == Army.Mode.REINFORCE and dest.owner != a.owner and diplomacy.allied(dest.owner, a.owner):
+		# Allied reinforcements join the ally's garrison and defend it.
+		Town.add_units(home.away, a.units, -1)
+		Town.add_units(dest.units, a.units)
+		if a.owner == PLAYER_TOWN or dest.owner == PLAYER_TOWN:
+			log_event("Allied reinforcements reached %s: %d units" % [dest.display_name, a.size()])
+		_remove_army(a)
 		return
 	if dest.owner == a.owner:
 		# Reinforce (or the target became ours on the way).
@@ -441,6 +633,9 @@ func _apply_site_battle(a: Army, home: Town, dest: Town, result: BattleResult) -
 	Town.add_units(home.away, result.attacker_losses, -1)
 	a.units = result.attacker_survivors.duplicate()
 	battle_resolved.emit(a, dest.id, result)
+	var att_owner_won: bool = result.attacker_won
+	_count_battle(a.owner if att_owner_won else defender_owner, defender_owner if att_owner_won else a.owner,
+		result.attacker_losses if a.owner == PLAYER_TOWN else result.defender_losses)
 	var verb: String = "Raid" if a.mode == Army.Mode.RAID else "Attack"
 	if result.attacker_won and a.mode == Army.Mode.CAPTURE and War.can_capture(a.units):
 		Town.add_units(home.away, a.units, -1)
@@ -448,6 +643,7 @@ func _apply_site_battle(a: Army, home: Town, dest: Town, result: BattleResult) -
 		if dest.is_fort:
 			update_production_bonuses()
 		site_captured.emit(dest.id, a.owner)
+		check_match_end()
 		summary["captured"] = true
 		if involves_player:
 			log_event("%s captured by %s" % [dest.display_name, owner_name(a.owner)])
@@ -501,3 +697,139 @@ func log_event(text: String) -> void:
 static func format_clock(seconds: float) -> String:
 	var s: int = int(seconds)
 	return "%02d:%02d" % [s / 60, s % 60]
+
+
+# --- Trade and diplomacy (phase 4) -----------------------------------------
+
+## "" when the player can post `give_amt` of `give` with their merchants.
+func trade_block_reason(from_town: String, give_amt: float) -> String:
+	var t: Town = town(from_town)
+	if t == null or t.level("market") < 1:
+		return "Needs a Market"
+	if give_amt > Trade.capacity(t):
+		return "Merchants carry %d at most" % int(Trade.capacity(t))
+	return ""
+
+
+## Player offer to an AI town: give `give_amt` of `give`, want `want_amt` of `want`.
+## Delivered instantly in the prototype. Returns true if the AI accepted.
+func propose_trade(from_town: String, to_town: String, give: String, give_amt: float, want: String, want_amt: float) -> bool:
+	var a: Town = town(from_town)
+	var b: Town = town(to_town)
+	if a == null or b == null or a.owner == b.owner or trade_block_reason(from_town, give_amt) != "":
+		return false
+	if float(a.stock.get(give, 0.0)) < give_amt:
+		return false
+	if not Trade.ai_accepts(b, give, give_amt, want, want_amt, diplomacy.relation(a.owner, b.owner)):
+		if a.owner == PLAYER_TOWN:
+			log_event("%s declined your offer" % owner_name(b.owner))
+		return false
+	Trade.execute(a, give, give_amt, b, want, want_amt)
+	diplomacy.on_fair_trade(a.owner, b.owner)
+	diplomacy_changed.emit()
+	if a.owner == PLAYER_TOWN:
+		log_event("Trade with %s: %d %s for %d %s" % [owner_name(b.owner), int(give_amt), give, int(want_amt), want])
+	resources_changed.emit(from_town)
+	return true
+
+
+## Accepts an AI offer {"from", "give", "give_amount", "want", "want_amount"}.
+func accept_offer(offer: Dictionary) -> bool:
+	var ai_town: Town = town(offer["from"])
+	var p: Town = player_town()
+	if ai_town == null or p == null:
+		return false
+	if not Trade.execute(ai_town, offer["give"], float(offer["give_amount"]), p, offer["want"], float(offer["want_amount"])):
+		return false
+	diplomacy.on_fair_trade(ai_town.owner, PLAYER_TOWN)
+	diplomacy_changed.emit()
+	log_event("Accepted %s's offer: got %d %s" % [owner_name(ai_town.owner), int(offer["give_amount"]), offer["give"]])
+	resources_changed.emit(PLAYER_TOWN)
+	return true
+
+
+func market_swap(town_id: String, give: String, want: String, amount: float) -> bool:
+	var t: Town = town(town_id)
+	if t == null or not Trade.swap(t, give, want, amount):
+		return false
+	resources_changed.emit(town_id)
+	return true
+
+
+func exchange_trade(town_id: String, resource: String, amount: float, buying: bool) -> bool:
+	var t: Town = town(town_id)
+	if t == null:
+		return false
+	var ok: bool = exchange.buy(t, resource, amount) if buying else exchange.sell(t, resource, amount)
+	if ok:
+		resources_changed.emit(town_id)
+	return ok
+
+
+## Gift resources to another owner's capital (+1 relation per 50).
+func gift(from_town: String, to_owner: String, resource: String, amount: float) -> bool:
+	var a: Town = town(from_town)
+	var b: Town = _first_town_of(to_owner)
+	if a == null or b == null or amount <= 0.0 or float(a.stock.get(resource, 0.0)) < amount:
+		return false
+	a.stock[resource] = float(a.stock[resource]) - amount
+	b.stock[resource] = minf(float(b.stock[resource]) + amount, Economy.cap(b, resource) if resource != "gold" else INF)
+	diplomacy.on_gift(a.owner, to_owner, amount)
+	diplomacy_changed.emit()
+	resources_changed.emit(from_town)
+	return true
+
+
+func _first_town_of(owner: String) -> Town:
+	for id: String in town_order:
+		if (towns[id] as Town).owner == owner:
+			return towns[id]
+	return null
+
+
+func ally_slots(owner: String) -> int:
+	var best: int = 0
+	var slots: Array = Defs.building("embassy")["effects"]["ally_slots"]
+	for id: String in town_order:
+		var t: Town = towns[id]
+		if t.owner == owner:
+			best = maxi(best, int(slots[clampi(t.level("embassy"), 0, slots.size() - 1)]))
+	return best
+
+
+## "" when `from_owner` may propose an alliance to `to_owner` now.
+func alliance_block_reason(from_owner: String, to_owner: String) -> String:
+	if from_owner == to_owner or _first_town_of(to_owner) == null:
+		return "No such rival"
+	if diplomacy.allied(from_owner, to_owner):
+		return "Already allied"
+	if diplomacy.allies_of(from_owner).size() >= ally_slots(from_owner):
+		return "Needs an Embassy slot"
+	var t: Town = _first_town_of(from_owner)
+	if t == null or float(t.stock["gold"]) < float(Defs.diplo("alliance_cost_gold")):
+		return "Needs %d gold" % int(Defs.diplo("alliance_cost_gold"))
+	return ""
+
+
+## Pays 100 gold and asks; the AI accepts at relation >= +30.
+func propose_alliance(from_owner: String, to_owner: String) -> bool:
+	if alliance_block_reason(from_owner, to_owner) != "":
+		return false
+	var t: Town = _first_town_of(from_owner)
+	t.stock["gold"] = float(t.stock["gold"]) - float(Defs.diplo("alliance_cost_gold"))
+	var ok: bool = diplomacy.would_accept(from_owner, to_owner)
+	if ok:
+		diplomacy.make_alliance(from_owner, to_owner)
+	if from_owner == PLAYER_TOWN:
+		log_event("%s %s your alliance" % [owner_name(to_owner), "accepted" if ok else "declined"])
+	diplomacy_changed.emit()
+	resources_changed.emit(t.id)
+	return ok
+
+
+func break_alliance(a: String, b: String) -> void:
+	if diplomacy.allied(a, b):
+		diplomacy.break_alliance(a, b)
+		diplomacy.change(a, b, -20)
+		log_event("Alliance between %s and %s broken" % [owner_name(a), owner_name(b)])
+		diplomacy_changed.emit()
