@@ -1,5 +1,7 @@
 # Lumbria: Crowns & Roads — GDD (Game Designer, prototype values, tune later)
 
+> Armies, orders, map combat and UI are redesigned in [docs/REDESIGN_ARMIES_UI.md](REDESIGN_ARMIES_UI.md); where they differ, that doc wins.
+
 ## 1. Pillars
 - Cosy but cutthroat town economy; every upgrade matters.
 - Armies march along real roads; you can see them coming; timing is the game.
