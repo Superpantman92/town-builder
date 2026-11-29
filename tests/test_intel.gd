@@ -95,7 +95,11 @@ func test_warning_cleared_when_a_raid_starts() -> void:
 	assert_true(Game.warnings.has(a.id))
 	a.travelled = a.path_length - 0.01
 	Game.step(0.1)
-	assert_eq(a.state, Army.State.RAIDING)
+	# E1: a starting town may have no lootable outside plots, so the raid
+	# can finish and turn for home in the same tick. The warning still ends
+	# the moment the army arrives.
+	assert_true(a.state == Army.State.RAIDING or a.order == Army.Order.RETURN,
+		"raid starts on arrival (or ends at once if there is nothing to loot)")
 	assert_false(Game.warnings.has(a.id), "warning ends when the army arrives to raid")
 
 
