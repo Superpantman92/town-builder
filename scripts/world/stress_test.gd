@@ -54,6 +54,8 @@ func _ready() -> void:
 			Game.set_speed(float(arg.get_slice("=", 1)))
 	engagement = spawn()
 	_look_at_gate()
+	# Again after the first frame, in case the match view re-centred on home.
+	_look_at_gate.call_deferred()
 	var ui: Node = get_parent().get_node_or_null("UI")
 	if ui != null:
 		for c: Node in ui.get_children():

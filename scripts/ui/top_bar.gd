@@ -73,7 +73,8 @@ func _ready() -> void:
 	_clock.mouse_filter = Control.MOUSE_FILTER_PASS
 	_clock.tooltip_text = "Day and match time. Rates are per minute."
 	mid.add_child(_clock)
-	_pause = _text_button(mid, "PauseButton", "❚❚", "Pause (P). Orders still work while paused.")
+	_pause = _text_button(mid, "PauseButton", "", "Pause (P). Orders still work while paused.")
+	UiTheme.set_button_icon(_pause, "pause", 16)
 	_pause.toggle_mode = true
 	_pause.pressed.connect(func() -> void:
 		Game.paused = _pause.button_pressed
@@ -174,6 +175,8 @@ func refresh() -> void:
 
 func _refresh_speed() -> void:
 	_pause.set_pressed_no_signal(Game.paused)
+	_pause.icon = UiTheme.icon("play" if Game.paused else "pause")
+	_pause.tooltip_text = "Resume (P)" if Game.paused else "Pause (P). Orders still work while paused."
 	for s: float in _speed_buttons:
 		(_speed_buttons[s] as Button).set_pressed_no_signal(not Game.paused and is_equal_approx(s, Game.speed))
 

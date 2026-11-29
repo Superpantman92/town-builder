@@ -254,3 +254,43 @@ func test_fort_gate_breaks_on_breach() -> void:
 	Game.walls_changed.emit("fort_west")
 	await wait_process_frames(1)
 	assert_not_null(fort.get_node_or_null("Gate"), "repaired gate after the siege")
+
+
+func test_site_labels_hide_while_a_modal_or_the_pause_menu_is_open() -> void:
+	var main: Node3D = _main()
+	await wait_process_frames(1)
+	main.camera_rig.distance = main.camera_rig.max_distance
+	main.camera_rig.call("_apply")
+	var label: SiteLabel = main.get_node("World").sites["player"].find_child("NameLabel", true, false)
+	await wait_process_frames(2)
+	assert_true(label.visible, "visible on the strategic map")
+	var ui: Node = main.ui
+	ui.open_modal("build")
+	await wait_process_frames(2)
+	assert_false(label.visible, "hidden behind a modal")
+	ui.modal.hide()
+	await wait_process_frames(2)
+	assert_true(label.visible, "back once the modal closes")
+	ui.menu_popup.show()
+	await wait_process_frames(2)
+	assert_false(label.visible, "hidden behind the pause menu")
+	ui.menu_popup.hide()
+	await wait_process_frames(2)
+	assert_true(label.visible)
+
+
+func test_stress_camera_starts_on_the_battle() -> void:
+	Game.stress_test = true
+	var was: bool = StressTest.consumed
+	var main: Node3D = _main()
+	await wait_process_frames(2)
+	StressTest.consumed = was
+	var st: Node = main.get_node_or_null("StressTest")
+	assert_not_null(st, "stress test started")
+	var e: Engagement = st.engagement
+	assert_not_null(e, "the siege exists at once")
+	var cam: Vector3 = main.camera_rig.position
+	var d: float = Vector2(cam.x, cam.z).distance_to(Vector2(e.center.x, e.center.z))
+	assert_lt(d, 15.0, "camera centred on the battle, not the home town")
+	assert_false(main.camera_rig.mouse_seen, "no edge-scroll drift before the pointer moves")
+	st.queue_free()

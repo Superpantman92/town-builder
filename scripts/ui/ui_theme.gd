@@ -20,10 +20,11 @@ const TOP_BAR_H := 40.0
 const PANEL_H := 216.0
 const BUTTON := 64.0
 
-## Small flat glyphs per resource (placeholder, swappable for SVG icons).
-const RESOURCE_GLYPHS := {"wood": "♣", "stone": "◆", "iron": "⚒", "grain": "❀", "gold": "●", "pop": "☺"}
+## Text fallback per resource when its SVG icon is missing. Every glyph used in
+## the UI must exist in the bundled Inter / Cinzel fonts (see test_glyphs.gd).
+const RESOURCE_GLYPHS := {"wood": "W", "stone": "S", "iron": "I", "grain": "G", "gold": "$", "pop": "P"}
 ## Owner banner shapes, distinct per team (colourblind-friendly).
-const BANNER_SHAPES := {"player": "▲", "baron": "■", "warlord": "◆", "merchant": "●", "neutral": "✚"}
+const BANNER_SHAPES := {"player": "▲", "baron": "■", "warlord": "◆", "merchant": "●", "neutral": "▼"}
 
 const BODY_FONT := "res://assets/fonts/Inter.ttf"
 const HEADING_FONT := "res://assets/fonts/Cinzel.ttf"
@@ -64,6 +65,15 @@ static func icon(id: String) -> Texture2D:
 	var key: String = String(ICON_ALIASES.get(id, id))
 	var p: String = ICON_DIR + key + ".svg"
 	return load(p) as Texture2D if ResourceLoader.exists(p) else null
+
+
+## Turn a button into an icon-only button showing assets/icons/<id>.svg (no
+## text glyphs: symbol characters outside Inter / Cinzel render as boxes on web).
+static func set_button_icon(b: Button, id: String, px: int = 18) -> void:
+	b.text = ""
+	b.icon = icon(id)
+	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	b.add_theme_constant_override("icon_max_width", px)
 
 
 ## BBCode inline icon for tooltips and labels.

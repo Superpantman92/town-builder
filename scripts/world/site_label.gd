@@ -11,9 +11,14 @@ const FADE_NEAR := 55.0
 ## Screen size: fraction-of-view units per font pixel at distance 1.
 const SCREEN_PIXEL := 0.00042
 
+## Set by the match UI while the pause menu or a modal is open: every site
+## label hides so the names never sit on top of the menu.
+static var hidden_by_ui: bool = false
+
 
 func _init(p_text: String = "", p_font_size: int = 40, p_color: Color = Color.WHITE) -> void:
 	name = "NameLabel"
+	font = UiTheme.font(false)
 	text = p_text
 	billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	fixed_size = true
@@ -32,6 +37,9 @@ static func alpha_for(distance: float) -> float:
 
 func _process(_delta: float) -> void:
 	var cam: Camera3D = get_viewport().get_camera_3d() if is_inside_tree() else null
+	if hidden_by_ui:
+		visible = false
+		return
 	if cam == null:
 		return
 	var a: float = alpha_for(cam.global_position.distance_to(global_position))

@@ -37,7 +37,7 @@ func _init(p_title: String = "", p_size: Vector2 = Vector2(720, 480)) -> void:
 	head.add_child(title_label)
 	close_button = Button.new()
 	close_button.name = "Close"
-	close_button.text = "✕"
+	UiTheme.set_button_icon(close_button, "close")
 	close_button.tooltip_text = "Close (Esc)"
 	close_button.focus_mode = Control.FOCUS_NONE
 	close_button.custom_minimum_size = Vector2(40, 36)

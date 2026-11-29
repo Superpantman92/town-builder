@@ -36,7 +36,7 @@ func _ready() -> void:
 	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(_title)
 	var close := Button.new()
-	close.text = "✕"
+	UiTheme.set_button_icon(close, "close")
 	close.tooltip_text = "Cancel (Esc)"
 	close.focus_mode = Control.FOCUS_NONE
 	close.pressed.connect(hide)

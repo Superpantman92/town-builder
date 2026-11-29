@@ -86,7 +86,7 @@ func refresh() -> void:
 		status = " · IN BATTLE"
 	elif a.state == Army.State.RAIDING:
 		status = " · RAIDING THE OUTSKIRTS"
-	_text.text = "⚔ %s's %s → %s%s\n%s" % [Game.owner_name(a.owner), army_name, where, status, Intel.describe(r, Game.owner_name(a.owner))]
+	_text.text = "%s's %s → %s%s\n%s" % [Game.owner_name(a.owner), army_name, where, status, Intel.describe(r, Game.owner_name(a.owner))]
 	var is_answered: bool = answered.has(a.id)
 	for k: String in _buttons:
 		(_buttons[k] as Button).visible = not is_answered
