@@ -94,7 +94,7 @@ func _rebuild(mode: String) -> void:
 	if t == null:
 		return
 	var keys: Array[String] = []
-	if mode == "grid":
+	if mode != "overview":
 		keys = zone_building_ids(bool(t.plots[plot_index]["inside"]))
 	else:
 		keys = ["town_hall", "wall"]
@@ -158,7 +158,7 @@ func _on_pressed(key: String) -> void:
 	if t == null:
 		Sfx.error()
 		return
-	if _mode == "grid":
+	if _mode != "overview":
 		var at: int = plot_index
 		if Game.request_build(town_id, at, key):
 			show_plot(-1)
@@ -189,10 +189,14 @@ func refresh() -> void:
 	var t: Town = Game.town(town_id)
 	if t == null or _grid == null:
 		return
-	var mode: String = "grid" if _grid_mode() else "overview"
+	# The grid is per zone: switching between an inside and an outside plot
+	# rebuilds it with that side's buildings.
+	var mode: String = "overview"
+	if _grid_mode():
+		mode = "grid_in" if bool(t.plots[plot_index]["inside"]) else "grid_out"
 	if mode != _mode:
 		_rebuild(mode)
-	if mode == "grid":
+	if mode != "overview":
 		var inside: bool = bool(t.plots[plot_index]["inside"])
 		_header.text = "%s  ·  Plot %d  ·  Plots %d/%d" % [
 			"Inside the walls (safe until captured)" if inside else "Outside the walls (+25% output, raidable)",
