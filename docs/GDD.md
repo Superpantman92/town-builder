@@ -328,7 +328,7 @@ panel's quick amounts scale by the same factor: gift 10, direct offer 20 for 10,
 All values live in `data/economy.json` (buildings, levels, outputs, plots, raid/repair, speeds, start).
 `data/buildings.json` and the `economy` / `start` blocks of `resources.json` are gone.
 
-- **Plots:** 6 inside + 10 outside per town; any building on any plot; Town Hall and Wall use none.
+- **Plots:** 6 inside + 10 outside per town; zoned: raw production (Woodcutter, Quarry, Iron Mine, Farm) outside only, economic and civic buildings inside the walls only; Town Hall and Wall use none.
   Buildable plots TH1/2/3: 5/9/13 (top bar "Plots 4/5"). A plot under construction counts as used.
 - **Level cap:** no building above the Town Hall's level. Siege Workshop L1 needs TH2 (L2 needs TH3);
   Embassy needs TH2. All buildings except producers are unique (one per town).

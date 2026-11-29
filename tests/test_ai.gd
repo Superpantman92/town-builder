@@ -177,3 +177,18 @@ func test_every_personality_will_build_a_market() -> void:
 	for owner: String in Defs.ai["personalities"]:
 		var weights: Dictionary = Defs.ai["personalities"][owner].get("build", {})
 		assert_gt(float(weights.get("market", 0.0)), 0.0, "%s includes a Market in its build weights" % owner)
+
+
+func test_build_target_obeys_zoning() -> void:
+	var t: Town = Game.town("baron")
+	for r: String in Defs.RESOURCE_IDS:
+		t.stock[r] = 100000.0
+	t.set_level("town_hall", 3)
+	for b: String in ["woodcutter", "quarry", "iron_mine", "farm"]:
+		var target: String = AiController.build_target(t, b)
+		assert_true(target.begins_with("new:"), b)
+		assert_false(bool(t.plots[int(target.substr(4))]["inside"]), "%s goes outside" % b)
+	for b: String in ["sawmill", "stonemason", "foundry", "mill", "market", "barracks"]:
+		var target: String = AiController.build_target(t, b)
+		assert_true(target.begins_with("new:"), b)
+		assert_true(bool(t.plots[int(target.substr(4))]["inside"]), "%s goes inside" % b)

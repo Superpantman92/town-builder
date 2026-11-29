@@ -162,7 +162,7 @@ func test_unique_buildings_only_once() -> void:
 	_rich()
 	town.start_build(0, "barracks")
 	assert_eq(town.build_block_reason(1, "barracks"), "Already built")
-	assert_eq(town.build_block_reason(1, "woodcutter"), "", "production buildings can repeat")
+	assert_eq(town.build_block_reason(_out(0), "woodcutter"), "", "production buildings can repeat")
 
 
 func test_queue_slots_by_town_hall() -> void:
@@ -242,3 +242,66 @@ func test_set_level_places_producers_outside_and_others_inside() -> void:
 	assert_eq(town.level("farm"), 2)
 	town.set_level("farm", 0)
 	assert_eq(town.count_of("farm"), 0)
+
+
+# --- Zoning (issue #139): raw production outside, economic / civic inside ---
+
+func test_zone_follows_building_kind() -> void:
+	for b: String in Defs.plot_building_ids():
+		var production: bool = str(Defs.building(b).get("kind", "")) == "production"
+		assert_eq(Town.zone_inside(b), not production, b)
+		assert_eq(Town.zone_allows(b, true), not production, "%s inside" % b)
+		assert_eq(Town.zone_allows(b, false), production, "%s outside" % b)
+	for b: String in ["woodcutter", "quarry", "iron_mine", "farm"]:
+		assert_false(Town.zone_inside(b), b)
+	for b: String in ["sawmill", "stonemason", "foundry", "mill", "market", "barracks", "archery_range",
+			"siege_workshop", "blacksmith", "embassy", "watchtower", "storehouse"]:
+		assert_true(Town.zone_inside(b), b)
+
+
+func test_production_is_rejected_on_inside_plots() -> void:
+	_rich()
+	assert_true(bool(town.plots[1]["inside"]))
+	for b: String in ["woodcutter", "quarry", "iron_mine", "farm"]:
+		assert_eq(town.build_block_reason(1, b), "Outside only", b)
+		assert_false(town.can_build(1, b), b)
+	assert_false(town.start_build(1, "woodcutter"))
+	assert_false(Game.request_build(Game.player_town_id(), 1, "woodcutter") and Game.player_town().plots[1]["building"] == "woodcutter")
+	assert_eq(town.plots[1]["building"], "", "nothing was placed")
+
+
+func test_civic_and_economic_are_rejected_outside() -> void:
+	_rich()
+	town.set_level("town_hall", 3)
+	for b: String in ["sawmill", "stonemason", "foundry", "mill", "market", "barracks", "embassy", "storehouse", "watchtower"]:
+		assert_eq(town.build_block_reason(_out(0), b), "Inside the walls only", b)
+	assert_false(town.start_build(_out(0), "sawmill"))
+	assert_eq(town.plots[_out(0)]["building"], "")
+
+
+func test_legal_placements_still_succeed() -> void:
+	_rich()
+	assert_true(town.start_build(_out(0), "farm"))
+	assert_true(town.start_build(0, "barracks"))
+	assert_eq(town.plots[_out(0)]["building"], "farm")
+	assert_eq(town.plots[0]["building"], "barracks")
+
+
+func test_free_plot_for_picks_the_legal_side() -> void:
+	assert_false(bool(town.plots[town.free_plot_for("woodcutter")]["inside"]))
+	assert_true(bool(town.plots[town.free_plot_for("sawmill")]["inside"]))
+	# Fill every inside plot: no legal plot left for civic buildings.
+	for i: int in town.plots.size():
+		if bool(town.plots[i]["inside"]):
+			town.plots[i]["building"] = "storehouse"
+			town.plots[i]["level"] = 1
+	assert_eq(town.free_plot_for("market"), -1, "never spills outside")
+	assert_ne(town.free_plot_for("farm"), -1)
+
+
+func test_set_level_obeys_zoning() -> void:
+	for b: String in ["sawmill", "market", "barracks"]:
+		town.set_level(b, 1)
+		assert_true(bool(town.plots[town.plots_of(b)[0]]["inside"]), b)
+	town.set_level("farm", 1)
+	assert_false(bool(town.plots[town.plots_of("farm")[0]]["inside"]))

@@ -84,7 +84,7 @@ func fix_deficit(t: Town) -> String:
 		return ""
 	var reserve: int = int(_econ("military_plot_reserve", 1)) if t.count_of("barracks") == 0 else 0
 	if opening_done(t) and t.plots_used() + reserve < t.plot_cap() and producers(t) < max_producers(t):
-		var plot: int = t.free_plot(false)
+		var plot: int = t.free_plot_for(FIELD_FOR[res])
 		if plot >= 0 and t.can_build(plot, FIELD_FOR[res]) and Game.request_build(t.id, plot, FIELD_FOR[res]):
 			return Town.plot_target(plot)
 	var plots: Array[int] = t.plots_of(FIELD_FOR[res])
@@ -209,7 +209,7 @@ static func build_target(t: Town, b: String) -> String:
 		return b if t.can_upgrade(b) else ""
 	var at: Array[int] = t.plots_of(b)
 	if at.is_empty():
-		var plot: int = t.free_plot(not Economy.is_producer(b))
+		var plot: int = t.free_plot_for(b)
 		return "new:%d" % plot if plot >= 0 and t.can_build(plot, b) else ""
 	for i: int in at:
 		if t.can_upgrade(Town.plot_target(i)):

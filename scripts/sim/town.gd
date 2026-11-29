@@ -4,8 +4,10 @@ extends RefCounted
 ## sections 1-4). Scene-independent so it can be unit-tested and driven by
 ## the AI. Economy math lives in Economy; numbers in data/economy.json.
 ##
-## A town has 6 inside and 10 outside plots (inside first). Any building can
-## go on any plot; the Town Hall and the Wall do not use one.
+## A town has 6 inside and 10 outside plots (inside first). Zoning: raw
+## production (`kind == "production"`) goes on outside plots only, every other
+## plot building (economic and civic) inside the walls only. The Town Hall and
+## the Wall do not use a plot.
 
 var id: String = ""
 var display_name: String = ""
@@ -144,7 +146,7 @@ func set_level(building_id: String, lv: int) -> void:
 		for i: int in at:
 			clear_plot(i)
 		return
-	var i: int = at[0] if not at.is_empty() else free_plot(not Economy.is_producer(building_id))
+	var i: int = at[0] if not at.is_empty() else free_plot_for(building_id)
 	if i < 0:
 		return
 	plots[i]["building"] = building_id
@@ -162,6 +164,36 @@ func free_plot(prefer_inside: bool = true) -> int:
 		for i: int in order:
 			if plots[i]["building"] == "" and bool(plots[i]["inside"]) == want_inside:
 				return i
+	return -1
+
+
+## True when `building_id` belongs inside the walls (economic and civic),
+## false for raw production, which goes on outside plots.
+static func zone_inside(building_id: String) -> bool:
+	return str(Defs.building(building_id).get("kind", "")) != "production"
+
+
+## True when `building_id` may be placed on a plot on that side.
+static func zone_allows(building_id: String, inside: bool) -> bool:
+	return zone_inside(building_id) == inside
+
+
+## "" when `building_id` may go on plot `index`, else "Inside the walls only"
+## or "Outside only".
+func zone_block_reason(index: int, building_id: String) -> String:
+	if not _plot_ok(index):
+		return "No such plot"
+	if zone_allows(building_id, bool(plots[index]["inside"])):
+		return ""
+	return "Inside the walls only" if zone_inside(building_id) else "Outside only"
+
+
+## First empty plot on the side `building_id` is allowed on; -1 if none.
+func free_plot_for(building_id: String) -> int:
+	var want_inside: bool = zone_inside(building_id)
+	for i: int in plots.size():
+		if plots[i]["building"] == "" and bool(plots[i]["inside"]) == want_inside:
+			return i
 	return -1
 
 
@@ -398,6 +430,9 @@ func build_block_reason(index: int, building_id: String) -> String:
 		return "No such plot"
 	if plots[index]["building"] != "":
 		return "Plot taken"
+	var zone: String = zone_block_reason(index, building_id)
+	if zone != "":
+		return zone
 	if bool(d.get("unique", false)) and count_of(building_id) > 0:
 		return "Already built"
 	if plots_used() >= plot_cap():

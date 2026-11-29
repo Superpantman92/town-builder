@@ -228,13 +228,19 @@ func test_plot_opens_the_build_grid_with_reasons() -> void:
 	assert_false(tab._rows.has("town_hall"), "no plot for the Town Hall")
 	assert_string_contains(tab._header.text, "Plots 0/5")
 	assert_eq((tab._rows["woodcutter"]["button"] as Button).text, "Build")
-	assert_eq((tab._rows["siege_workshop"]["button"] as Button).text, "Needs Town Hall 2")
-	assert_true((tab._rows["embassy"]["button"] as Button).disabled)
+	for b: String in ["sawmill", "market", "barracks", "embassy", "storehouse", "siege_workshop"]:
+		assert_false(tab._rows.has(b), "%s goes inside the walls: not offered outside" % b)
+	for b: String in ["quarry", "iron_mine", "farm"]:
+		assert_true(tab._rows.has(b), b)
+	assert_string_contains(tab._header.text, "Outside the walls")
+	assert_string_contains(tab._zone_note.text, "Inside the walls only")
 	(tab._rows["woodcutter"]["button"] as Button).pressed.emit()
 	assert_eq(t.plots[plot]["building"], "woodcutter", "one click builds on that plot")
 	assert_eq(tab.plot_index, -1, "back to the town overview")
 	for b: String in ["quarry", "farm", "iron_mine", "barracks"]:
 		t.set_level(b, 1)
-	tab.show_plot(t.free_plot(false))
+	tab.show_plot(t.free_plot(true))
 	assert_eq((tab._rows["storehouse"]["button"] as Button).text, "Plots 5/5")
+	assert_false(tab._rows.has("woodcutter"), "production goes outside: not offered inside")
+	assert_eq((tab._rows["siege_workshop"]["button"] as Button).text, "Plots 5/5")
 	Game.paused = false

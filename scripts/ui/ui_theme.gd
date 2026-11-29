@@ -23,6 +23,12 @@ const TEXT := Color("#E8E6E1")
 const RED := Color("#FF6B5E")
 const AMBER := Color("#F0A830")
 const GREEN := Color("#7BD88F")
+const MUTED := Color("#A49C8C")
+## Build-mode zone colours (map highlights, tooltips, the build grid header):
+## warm gold inside the walls, field green outside.
+const ZONE_INSIDE := Color("#F0C860")
+const ZONE_OUTSIDE := Color("#8FD06A")
+const ZONE_LOCKED := Color("#B0645A")
 const RADIUS := 8
 const GAP := 8
 const TOP_BAR_H := 40.0

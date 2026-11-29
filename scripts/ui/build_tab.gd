@@ -2,10 +2,16 @@ class_name BuildTab
 extends ScrollContainer
 ## Build tab of the sub-screen modal. Two views (docs/REDESIGN_ECONOMY_SLOTS.md):
 ## - Plot build grid (`plot_index` >= 0 on an empty plot): one card per
-##   building that can go on a plot, with output, L1 cost and time and a
-##   Build button that shows its block reason ("Plots 5/5", "Needs Town Hall 2").
+##   building allowed on that plot's side (raw production outside, economic
+##   and civic inside the walls; Town.zone_allows), with output, L1 cost and
+##   time and a Build button that shows its block reason ("Plots 5/5",
+##   "Needs Town Hall 2"). Build mode on the map (MatchUI) opens this view.
 ## - Town overview (otherwise): Town Hall, Wall and every plot with level,
 ##   effect, next cost and Upgrade / Repair, or "Build here" on empty plots.
+
+## A building was queued on `index` from the grid (MatchUI closes the modal
+## and stays in build mode).
+signal placed(index: int, building_id: String)
 
 ## The town this tab manages: always the player's selected, owned town
 ## (Game.player_town_id()). Setting it selects that town if the player owns it.
@@ -21,6 +27,7 @@ var plot_index: int = -1
 var _rows: Dictionary = {}
 var _grid: GridContainer
 var _header: Label
+var _zone_note: Label
 var _mode: String = ""
 
 
@@ -43,6 +50,12 @@ func _ready() -> void:
 	_grid.add_theme_constant_override("h_separation", 8)
 	_grid.add_theme_constant_override("v_separation", 8)
 	box.add_child(_grid)
+	_zone_note = Label.new()
+	_zone_note.name = "ZoneNote"
+	_zone_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_zone_note.add_theme_font_size_override("font_size", 11)
+	_zone_note.add_theme_color_override("font_color", UiTheme.MUTED)
+	box.add_child(_zone_note)
 	Game.resources_changed.connect(_on_changed)
 	Game.build_started.connect(_on_build_changed)
 	Game.build_finished.connect(func(id: String, target: String, _level: int) -> void:
@@ -82,7 +95,7 @@ func _rebuild(mode: String) -> void:
 		return
 	var keys: Array[String] = []
 	if mode == "grid":
-		keys = Defs.plot_building_ids()
+		keys = zone_building_ids(bool(t.plots[plot_index]["inside"]))
 	else:
 		keys = ["town_hall", "wall"]
 		for i: int in t.plots.size():
@@ -146,8 +159,10 @@ func _on_pressed(key: String) -> void:
 		Sfx.error()
 		return
 	if _mode == "grid":
-		if Game.request_build(town_id, plot_index, key):
+		var at: int = plot_index
+		if Game.request_build(town_id, at, key):
 			show_plot(-1)
+			placed.emit(at, key)
 		else:
 			Sfx.error()
 		return
@@ -178,12 +193,17 @@ func refresh() -> void:
 	if mode != _mode:
 		_rebuild(mode)
 	if mode == "grid":
-		_header.text = "Build on %s plot %d%s  ·  Plots %d/%d" % [
-			"inside" if bool(t.plots[plot_index]["inside"]) else "outside", plot_index + 1,
-			"" if bool(t.plots[plot_index]["inside"]) else " (+25% output, raidable)",
-			t.plots_used(), t.plot_cap()]
+		var inside: bool = bool(t.plots[plot_index]["inside"])
+		_header.text = "%s  ·  Plot %d  ·  Plots %d/%d" % [
+			"Inside the walls (safe until captured)" if inside else "Outside the walls (+25% output, raidable)",
+			plot_index + 1, t.plots_used(), t.plot_cap()]
+		_header.add_theme_color_override("font_color", UiTheme.ZONE_INSIDE if inside else UiTheme.ZONE_OUTSIDE)
+		_zone_note.text = zone_note(inside)
+		_zone_note.show()
 		_refresh_grid(t)
 	else:
+		_header.add_theme_color_override("font_color", Color("#D9B97A"))
+		_zone_note.hide()
 		_header.text = "Town Hall L%d  ·  Plots %d/%d  ·  Storage %d" % [t.level("town_hall"), t.plots_used(), t.plot_cap(), int(Economy.storage_cap(t))]
 		_refresh_overview(t)
 
@@ -238,6 +258,23 @@ func _refresh_overview(t: Town) -> void:
 			btn.text = "Repair" if r == "" else r
 			btn.tooltip_text = "Repair: %s  |  %s" % [cost_text(repair), Game.format_clock(t.repair_time(i))]
 			(row["cost"] as Label).text = "Repair: %s  |  %s" % [cost_text(repair), Game.format_clock(t.repair_time(i))]
+
+
+## Plot buildings allowed on a plot on that side, in data order.
+static func zone_building_ids(inside: bool) -> Array[String]:
+	var out: Array[String] = []
+	for b: String in Defs.plot_building_ids():
+		if Town.zone_allows(b, inside):
+			out.append(b)
+	return out
+
+
+## One line naming what goes on the other side.
+static func zone_note(inside: bool) -> String:
+	var names: PackedStringArray = []
+	for b: String in zone_building_ids(not inside):
+		names.append(String(Defs.building(b)["name"]))
+	return ("Outside only: %s." if inside else "Inside the walls only: %s.") % ", ".join(names)
 
 
 static func cost_text(cost: Dictionary) -> String:

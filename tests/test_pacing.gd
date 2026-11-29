@@ -24,7 +24,7 @@ func _run_to(t: float) -> void:
 
 
 func _build(building: String) -> int:
-	var p: int = town.free_plot(false)
+	var p: int = town.free_plot_for(building)
 	assert_eq(town.build_block_reason(p, building), "", "%s at %s" % [building, Game.format_clock(clock)])
 	assert_true(town.start_build(p, building))
 	return p
@@ -36,10 +36,10 @@ func _finish_queue() -> void:
 
 
 func _build_when_ready(building: String) -> int:
-	var plot: int = town.free_plot(false)
+	var plot: int = town.free_plot_for(building)
 	while clock < 60.0 * 60.0 and not town.can_build(plot, building):
 		_run_to(clock + 0.5)
-		plot = town.free_plot(false)
+		plot = town.free_plot_for(building)
 	return _build(building)
 
 

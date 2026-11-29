@@ -2,7 +2,7 @@
 Author: Game Designer agent, from Super PantMan's design (29 Nov 2026). Builds on the PR #121 scale (start 50 of each resource; the starting treasury is 30 gold = 300 silver). The currency is **10 silver = 1 gold**, stored as integer silver in `stock["gold"]`. All values are per minute at 1x and are tunable starting values. **Implement after Phase D (#122) lands.** Put all values in `data/economy.json`.
 
 ## 1. Town Hall & slots
-- Fixed plots per town: 6 INSIDE the walls and 10 OUTSIDE in the outskirts, 16 in total. Any building can go on any plot. The Town Hall and the Wall don't use a plot.
+- Fixed plots per town: 6 INSIDE the walls and 10 OUTSIDE in the outskirts, 16 in total. Plots are zoned (issue #139): raw-material production (`kind` "production": Woodcutter, Quarry, Iron Mine, Farm) goes OUTSIDE only; economic buildings (Sawmill, Stonemason, Foundry, Mill) and every other civic plot building (Market, Barracks, Archery Range, Siege Workshop, Blacksmith, Embassy, Watchtower, Storehouse) go INSIDE the walls only. `Town.build_block_reason` enforces it ("Outside only" / "Inside the walls only"); buildings already on the wrong side stay until demolished. The Town Hall and the Wall don't use a plot.
 - Buildable plots by Town Hall level: TH1 (early) 5, TH2 (mid) 9, TH3 (late) 13. With only 6 inside plots, a late-game town always has at least 7 buildings exposed outside.
 - Outside plots give +25% output (fertile land) but can be raided. Inside plots are safe until the town is captured.
 - No building can be a higher level than the Town Hall, so TH1 allows L1 buildings only.

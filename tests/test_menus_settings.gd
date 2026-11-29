@@ -283,7 +283,7 @@ func test_build_training_and_trade_sounds_follow_results() -> void:
 	ui.open_modal("build")
 	var build: BuildTab = ui.modal.build_tab
 	build._on_pressed("embassy")
-	assert_eq(Sfx.errors, errors + 1, "a rejected build plays the error cue")
+	assert_eq(Sfx.errors, errors + 1, "a rejected build (inside-only, Town Hall 2) plays the error cue")
 	assert_eq(Sfx.builds_placed, builds)
 	build._on_pressed("woodcutter")
 	assert_eq(Sfx.builds_placed, builds + 1, "starting construction plays the placement cue")
@@ -299,7 +299,7 @@ func test_build_training_and_trade_sounds_follow_results() -> void:
 	Game.step(maxf(Town.level_time("woodcutter", 1), Military.unit_train_time(town, "footman")) + 1.0)
 	assert_eq(Sfx.confirms, confirms + 2, "finishing construction plays the confirm cue")
 	assert_eq(Sfx.units_trained, recruits + 1, "the trained cue waits for the recruit to finish")
-	assert_true(Game.request_build("merchant", 0, "woodcutter"))
+	assert_true(Game.request_build("merchant", Game.town("merchant").free_plot_for("woodcutter"), "woodcutter"))
 	assert_eq(Sfx.builds_placed, builds + 1, "rival construction is quiet")
 
 	var trades: int = Sfx.trades
