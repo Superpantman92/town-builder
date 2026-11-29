@@ -2,13 +2,13 @@ extends PanelContainer
 ## Skippable first-time hint sequence (Next / Skip).
 
 const HINTS: Array[String] = [
-	"Welcome to Ashford! Press T to open your Town and upgrade an outer field (e.g. a Farm).",
+	"Welcome to Ashford! Click a field outside your walls and press Upgrade (U).",
 	"Inner workshops (Sawmill, Masonry, Foundry, Mill) double your output once their two fields reach L2.",
-	"Train units in the Military tab of the Town panel. Watch your grain upkeep.",
-	"Drag / scroll the map to look around. Click a rival town to see it and send an army.",
+	"Click your town centre, then Train (E). Watch your grain upkeep.",
+	"Arrows, screen edge or middle-drag pan; wheel zooms. Click a rival town for Raid, Capture, Alliance and Trade.",
 	"Send army: RAID to loot and burn fields, CAPTURE to take the town. You can recall until 75% of the way.",
 	"A red banner means an attack is coming. Build a Watchtower for better intel, then Meet on road or Hold at town.",
-	"Market and Embassy (Diplomacy (P)) let you trade with and ally the rivals.",
+	"Market and Embassy (Trade T, Diplomacy D) let you trade with and ally the rivals. P pauses.",
 	"Goal: hold 3 of the 4 towns. AIs leave you alone for the first 5 minutes. Good luck!",
 ]
 
