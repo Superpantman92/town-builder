@@ -323,6 +323,9 @@ func step(dt: float) -> void:
 		if dt <= 0.0:
 			return
 	sim.advance(dt)
+	if sim.impacts.size() > 96:
+		# View hooks the EngagementLayer clears each frame; cap them headless.
+		sim.impacts = sim.impacts.slice(sim.impacts.size() - 48)
 	if breach_age >= 0.0:
 		breach_age += dt
 	elif siege and sim.has_wall() and sim.gate_open():

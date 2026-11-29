@@ -1,7 +1,9 @@
 extends Node3D
 ## Placeholder town: wall ring (palisade at Wall 0), gatehouse, Town Hall,
 ## houses and inner buildings by level, and the 8 field plots outside.
-## The gate faces local +Z. Rebuilds when one of its builds finishes.
+## The gate faces local +Z. Rebuilds when one of its builds finishes, and
+## when a siege breaks the gate (ModelLibrary `wall_gate_broken`) or the wall
+## (`wall_breach` gap), each with a primitive fallback (docs 1.6, 2.7).
 
 const HOUSE_SCENE: PackedScene = preload("res://scenes/art/house.tscn")
 const BUILDING_SCENE: PackedScene = preload("res://scenes/art/building.tscn")
@@ -25,6 +27,9 @@ var _content: Node3D
 func _ready() -> void:
 	Game.build_finished.connect(_on_build_finished)
 	Game.fields_changed.connect(func(id: String) -> void:
+		if id == town_id:
+			rebuild())
+	Game.walls_changed.connect(func(id: String) -> void:
 		if id == town_id:
 			rebuild())
 	rebuild()
@@ -89,7 +94,7 @@ func _build_walls(town: Town) -> void:
 		var h: float = 2.4 + 0.5 * wall_level
 		var tower_h: float = h + 1.8
 		if i == 0:
-			_build_gatehouse(mid, a, side_len, h, town.color)
+			_build_gatehouse(mid, a, side_len, h, town.color, town.breach)
 		else:
 			MeshKit.box(_content, Vector3(side_len, h, 1.2), mid + Vector3(0, h / 2.0, 0), Palette.STONE, a)
 			var merlons: int = 5
@@ -102,17 +107,58 @@ func _build_walls(town: Town) -> void:
 			MeshKit.banner(_content, corner + Vector3(0, tower_h + 0.5, 0), town.color, 2.5)
 
 
-func _build_gatehouse(mid: Vector3, a: float, side_len: float, h: float, color: Color) -> void:
+func _build_gatehouse(mid: Vector3, a: float, side_len: float, h: float, color: Color, breach: String = "") -> void:
 	var gh: float = h + 2.0
 	for s: int in [-1, 1]:
 		var seg_len: float = side_len * 0.3
 		var off := Vector3(s * (side_len / 2.0 - seg_len / 2.0), 0, 0).rotated(Vector3.UP, a)
+		if breach == "wall" and s == -1:
+			# Breach: the segment beside the gate is a gap of rubble.
+			var gap: Node3D = ModelLibrary.instance("wall_breach", func() -> Node3D: return _breach_fallback(seg_len, h))
+			gap.name = "WallBreach"
+			gap.position = mid + off
+			gap.rotation.y = a
+			_content.add_child(gap)
+			continue
 		MeshKit.box(_content, Vector3(seg_len, h, 1.2), mid + off + Vector3(0, h / 2.0, 0), Palette.STONE, a)
 		var t_off := Vector3(s * 2.4, 0, 0).rotated(Vector3.UP, a)
 		MeshKit.box(_content, Vector3(2.2, gh, 2.6), mid + t_off + Vector3(0, gh / 2.0, 0), Palette.STONE, a)
 		MeshKit.banner(_content, mid + t_off + Vector3(0, gh, 0), color, 2.5)
 	MeshKit.box(_content, Vector3(2.8, 1.4, 2.4), mid + Vector3(0, gh - 0.7, 0), Palette.STONE_DARK, a)
-	MeshKit.box(_content, Vector3(2.6, gh - 1.4, 0.3), mid + Vector3(0, (gh - 1.4) / 2.0, 0) - Vector3(sin(a), 0, cos(a)) * 0.9, Palette.WOOD_DARK, a)
+	var broken: bool = breach != ""
+	var door_h: float = gh - 1.4
+	var gate: Node3D = ModelLibrary.instance("wall_gate_broken" if broken else "wall_gate",
+		func() -> Node3D: return _broken_gate_fallback(door_h) if broken else _gate_fallback(door_h))
+	gate.name = "GateBroken" if broken else "Gate"
+	gate.position = mid - Vector3(sin(a), 0, cos(a)) * 0.9
+	gate.rotation.y = a
+	_content.add_child(gate)
+
+
+static func _gate_fallback(door_h: float) -> Node3D:
+	var n := Node3D.new()
+	MeshKit.box(n, Vector3(2.6, door_h, 0.3), Vector3(0, door_h / 2.0, 0), Palette.WOOD_DARK)
+	return n
+
+
+## Splintered planks hanging and lying in the gateway.
+static func _broken_gate_fallback(door_h: float) -> Node3D:
+	var n := Node3D.new()
+	MeshKit.box(n, Vector3(0.7, door_h * 0.7, 0.25), Vector3(-1.0, door_h * 0.35, 0), Palette.WOOD_DARK, 0.15)
+	MeshKit.box(n, Vector3(0.6, door_h * 0.45, 0.25), Vector3(1.05, door_h * 0.22, 0.1), Palette.WOOD_DARK, -0.25)
+	for i: int in 4:
+		MeshKit.box(n, Vector3(0.45, 0.12, 2.2), Vector3(-0.7 + i * 0.45, 0.08, 1.3 + (i % 2) * 0.4), Palette.WOOD_DARK, 0.4 * (i - 1.5))
+	return n
+
+
+## Rubble heap where a wall segment came down.
+static func _breach_fallback(seg_len: float, h: float) -> Node3D:
+	var n := Node3D.new()
+	MeshKit.box(n, Vector3(seg_len, h * 0.25, 1.2), Vector3(0, h * 0.125, 0), Palette.STONE)
+	for i: int in 6:
+		var x: float = -seg_len * 0.4 + seg_len * 0.16 * i
+		MeshKit.box(n, Vector3(0.9, 0.6, 0.9), Vector3(x, 0.3, 1.0 + (i % 3) * 0.5), Palette.STONE_DARK, 0.5 * i)
+	return n
 
 
 func _build_inner(town: Town) -> void:

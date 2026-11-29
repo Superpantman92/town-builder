@@ -111,6 +111,7 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	Game.ai_enabled = false
+	Game.has_view = false
 	if Game.match_ended.is_connected(_on_match_ended):
 		Game.match_ended.disconnect(_on_match_ended)
 
@@ -163,6 +164,9 @@ func open_site(site_id: String) -> void:
 
 func _process(_delta: float) -> void:
 	camera_rig.set("order_keys", command.selected_id >= 0 and Game.army(command.selected_id) != null)
+	# Fights far from here run the FAR sim (5 Hz, no projectile visuals).
+	Game.view_point = camera_rig.position
+	Game.has_view = true
 
 
 ## Space: jump the camera to the most recent battle (else home).
