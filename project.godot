@@ -12,7 +12,7 @@ config_version=5
 
 config/name="Lumbria: Crowns & Roads"
 config/description="A real-time medieval town-management and army game. Grow your town, march armies along roads, outwit three rival towns."
-run/main_scene="res://scenes/main.tscn"
+run/main_scene="res://scenes/menu.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 config/icon="res://icon.svg"
 boot_splash/bg_color=Color(0.12, 0.18, 0.16, 1)

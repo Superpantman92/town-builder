@@ -66,6 +66,10 @@ var match_over: bool = false
 ## Player match stats for the end screen.
 var stats: Dictionary = {}
 var exchange := Exchange.new()
+## Set by the main menu: the main scene opens the Skirmish test on start.
+var start_skirmish: bool = false
+## Tutorial hints already shown this session.
+var tutorial_done: bool = false
 
 
 func _ready() -> void:

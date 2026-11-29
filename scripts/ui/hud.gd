@@ -21,13 +21,19 @@ func _ready() -> void:
 	for r: String in SHOWN:
 		var l := Label.new()
 		l.name = r.capitalize()
+		l.mouse_filter = Control.MOUSE_FILTER_PASS
+		l.tooltip_text = "%s: stock / storage cap, net per minute. Half from outer fields, half from inner workshops." % r.capitalize()
 		row.add_child(l)
 		_labels[r] = l
 	_gold = Label.new()
 	_gold.name = "Gold"
+	_gold.mouse_filter = Control.MOUSE_FILTER_PASS
+	_gold.tooltip_text = "Gold: taxes (1 per 10 pop / min, x1.2 with a grain surplus), trade and raid loot"
 	row.add_child(_gold)
 	_pop = Label.new()
 	_pop.name = "Population"
+	_pop.mouse_filter = Control.MOUSE_FILTER_PASS
+	_pop.tooltip_text = "Population / cap. Each inner building level costs 2, each unit 1. Houses raise the cap."
 	row.add_child(_pop)
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -35,17 +41,20 @@ func _ready() -> void:
 	_clock = Label.new()
 	_clock.name = "Clock"
 	row.add_child(_clock)
-	_clock.tooltip_text = "Rates are per minute"
+	_clock.mouse_filter = Control.MOUSE_FILTER_PASS
+	_clock.tooltip_text = "Match time. Rates are per minute."
 	for s: float in Game.SPEEDS:
 		var b := Button.new()
 		b.text = "%dx" % int(s)
 		b.toggle_mode = true
+		b.tooltip_text = "Game speed %dx" % int(s)
 		b.focus_mode = Control.FOCUS_NONE
 		b.pressed.connect(Game.set_speed.bind(s))
 		row.add_child(b)
 		_speed_buttons[s] = b
 	var town_btn := Button.new()
 	town_btn.text = "Town (T)"
+	town_btn.tooltip_text = "Open your town: buildings, fields, military"
 	town_btn.focus_mode = Control.FOCUS_NONE
 	town_btn.pressed.connect(func() -> void: town_button_pressed.emit())
 	row.add_child(town_btn)
