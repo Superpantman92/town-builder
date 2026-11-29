@@ -9,6 +9,7 @@ signal log_pressed
 signal menu_pressed
 
 const SHOWN: Array[String] = ["wood", "stone", "iron", "grain", "gold"]
+const CoinStacks := preload("res://scripts/ui/coin_stacks.gd")
 
 var chips: Dictionary = {}
 ## Produced resource -> the small market-price label under its chip.
@@ -16,6 +17,7 @@ var prices: Dictionary = {}
 var row: HBoxContainer
 ## True when narrow: chips drop the storage cap.
 var compact: bool = false
+var _coin_stacks: CoinStacks
 var _plots: Label
 var _clock: Label
 var _pause: Button
@@ -64,13 +66,19 @@ func _ready() -> void:
 		var top := HBoxContainer.new()
 		top.add_theme_constant_override("separation", 3)
 		cell.add_child(top)
-		top.add_child(_chip_icon(r))
+		if r == "gold":
+			_coin_stacks = CoinStacks.new()
+			top.add_child(_coin_stacks)
+		else:
+			top.add_child(_chip_icon(r))
 		var l := Label.new()
 		l.name = r.capitalize()
 		l.mouse_filter = Control.MOUSE_FILTER_PASS
 		l.add_theme_font_size_override("font_size", 13)
 		l.custom_minimum_size.x = 0
 		l.tooltip_text = "%s: stock / storage cap, net per minute" % r.capitalize()
+		if r == "gold":
+			l.tooltip_text = "Treasury in gold and silver, net per minute"
 		top.add_child(l)
 		chips[r] = l
 		if r != "gold":
@@ -131,6 +139,7 @@ func _ready() -> void:
 	Game.speed_changed.connect(func(_s: float) -> void: _refresh_speed())
 	refresh()
 	_refresh_speed()
+	row.minimum_size_changed.connect(fit_row)
 	fit_row.call_deferred()
 
 
@@ -207,8 +216,12 @@ func refresh() -> void:
 		var rate: float = float(net.get(r, 0.0))
 		var cap: float = Economy.cap(t, r) if r != "gold" else INF
 		if r == "gold":
+			var silver: int = int(amount)
+			var coins: int = maxi(silver, 0)
+			var per_gold: int = Currency.silver_per_gold()
+			_coin_stacks.set_amounts(coins / per_gold, coins % per_gold)
 			var rate_text: String = Currency.format_rate(rate)
-			l.text = Currency.format(int(amount)) + ((" " + rate_text) if rate_text != "" else "")
+			l.text = Currency.format(silver) + ((" " + rate_text) if rate_text != "" else "")
 		elif compact:
 			l.text = "%d %s" % [int(amount), _signed(rate)]
 		else:

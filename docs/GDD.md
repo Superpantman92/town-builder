@@ -436,3 +436,12 @@ report with the intel level available when it arrived.
   trade-board lot involving the player plays the trade chime.
 - The short procedural cues use 22.05 kHz mono audio. Volume defaults to 80%.
   Mute defaults to off and preserves the selected volume. Both settings persist.
+- Combat alerts flash in the centre and replace the previous flash. Incoming raids show red
+  **RAID** with a 0.9 s horn. Incoming captures show orange **CAPTURE PARTY**. Outgoing raids
+  show green **RAID**, and outgoing captures show blue **CAPTURE**. The other three alerts have
+  quieter cues. The flash fades and scales in over 240 ms (92% to 100%), holds for 2 s, then
+  fades and scales out over 240 ms (100% to 104%). The defence response buttons remain usable.
+- The top-bar treasury shows a numeric balance and two coin piles. Gold gains a layer at
+  1, 5, 15, 40, 100, 250 and 500 gold. Silver gains a layer at 1, 3, 10, 25, 50, 75 and 100
+  silver. The display splits the balance at 10 silver per gold and keeps the exact amount
+  in the label.

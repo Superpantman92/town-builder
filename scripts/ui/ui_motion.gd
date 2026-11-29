@@ -5,6 +5,7 @@ extends RefCounted
 
 const FADE_TIME := 0.18
 const PROGRESS_TIME := 0.20
+const SCALE_FADE_TIME := 0.24
 const HOVER_SCALE := Vector2(1.03, 1.03)
 const PRESS_SCALE := Vector2(0.97, 0.97)
 const TWEEN_KEY := &"ui_motion_tween"
@@ -47,9 +48,17 @@ static func _scale_button(button: BaseButton, target: Vector2, duration: float) 
 	_start(button).tween_property(button, "scale", target, duration)
 
 
-static func fade_in(control: Control, from_alpha: float = 0.0, delay: float = 0.0) -> void:
+static func fade_in(control: Control, from_alpha: float = 0.0, delay: float = 0.0,
+		from_scale: Vector2 = Vector2.ONE) -> void:
+	control.remove_meta(CLOSING_KEY)
 	control.modulate.a = from_alpha
-	_start(control).tween_property(control, "modulate:a", 1.0, FADE_TIME).set_delay(delay)
+	var tween: Tween = _start(control)
+	var animate_scale: bool = from_scale != Vector2.ONE
+	var duration: float = SCALE_FADE_TIME if animate_scale else FADE_TIME
+	tween.tween_property(control, "modulate:a", 1.0, duration).set_delay(delay)
+	if animate_scale:
+		control.scale = from_scale
+		tween.parallel().tween_property(control, "scale", Vector2.ONE, duration).set_delay(delay)
 
 
 static func fade_in_item(item: Control, index: int) -> void:
@@ -64,21 +73,27 @@ static func reveal(control: Control) -> void:
 	if control.visible and not is_closing(control):
 		return
 	var from_alpha: float = control.modulate.a if control.visible else 0.0
-	control.remove_meta(CLOSING_KEY)
 	fade_in(control, from_alpha)
 	control.show()
 
 
-static func dismiss(control: Control, on_closed: Callable = Callable()) -> void:
+static func dismiss(control: Control, on_closed: Callable = Callable(),
+		to_scale: Vector2 = Vector2.ONE) -> void:
 	if not control.visible or is_closing(control):
 		return
 	control.set_meta(CLOSING_KEY, true)
 	var tween: Tween = _start(control)
-	tween.tween_property(control, "modulate:a", 0.0, FADE_TIME)
+	var animate_scale: bool = to_scale != Vector2.ONE
+	var duration: float = SCALE_FADE_TIME if animate_scale else FADE_TIME
+	tween.tween_property(control, "modulate:a", 0.0, duration)
+	if animate_scale:
+		tween.parallel().tween_property(control, "scale", to_scale, duration)
 	tween.tween_callback(func() -> void:
 		control.remove_meta(CLOSING_KEY)
 		control.modulate.a = 1.0
 		control.hide()
+		if animate_scale:
+			control.scale = Vector2.ONE
 		if on_closed.is_valid():
 			on_closed.call())
 

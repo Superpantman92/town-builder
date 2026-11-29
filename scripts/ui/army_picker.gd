@@ -132,6 +132,8 @@ func confirm() -> Army:
 	if a != null:
 		if kind == "raid":
 			Game.set_burn_fields(a.id, _burn.button_pressed)
+		if int(options[picked]["army"]) >= 0 and kind != "intercept":
+			AlertBus.notify_launch(a)
 		hide()
 		sent.emit(a)
 	return a

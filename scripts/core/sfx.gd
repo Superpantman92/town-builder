@@ -20,6 +20,15 @@ var errors: int = 0
 var builds_placed: int = 0
 var units_trained: int = 0
 
+var horn_stream: AudioStreamWAV
+var capture_warning_stream: AudioStreamWAV
+var raid_launch_stream: AudioStreamWAV
+var capture_launch_stream: AudioStreamWAV
+var horns: int = 0
+var capture_warnings: int = 0
+var raids_launched: int = 0
+var captures_launched: int = 0
+
 
 func _ready() -> void:
 	click_stream = tone(1800.0, 0.035, 0.35, 60.0)
@@ -30,9 +39,14 @@ func _ready() -> void:
 	error_stream = chord([196.0, 233.08], 0.15, 0.40, 19.0)
 	build_placed_stream = chord([110.0, 330.0, 660.0], 0.10, 0.42, 36.0)
 	unit_trained_stream = chord([392.0, 587.33, 784.0], 0.20, 0.38, 14.0)
+	horn_stream = _make_horn()
+	capture_warning_stream = chord([146.83, 220.0], 0.30, 0.24, 10.0)
+	raid_launch_stream = chord([329.63, 493.88], 0.18, 0.18, 22.0)
+	capture_launch_stream = chord([392.0, 493.88, 587.33], 0.21, 0.20, 18.0)
 	# Independent voices let a mechanical click and an outcome cue overlap.
 	for stream: AudioStreamWAV in [click_stream, thunk_stream, trade_stream, hover_stream,
-			confirm_stream, error_stream, build_placed_stream, unit_trained_stream]:
+			confirm_stream, error_stream, build_placed_stream, unit_trained_stream,
+			horn_stream, capture_warning_stream, raid_launch_stream, capture_launch_stream]:
 		var player := AudioStreamPlayer.new()
 		player.bus = &"Master"
 		player.stream = stream
@@ -152,3 +166,36 @@ func _on_node_added(n: Node) -> void:
 			if b.disabled and e is InputEventMouseButton and (e as InputEventMouseButton).pressed \
 					and (e as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
 				thunk())
+
+
+func horn() -> void:
+	horns += 1
+	_play(horn_stream)
+
+
+func capture_warning() -> void:
+	capture_warnings += 1
+	_play(capture_warning_stream)
+
+
+func raid_launch() -> void:
+	raids_launched += 1
+	_play(raid_launch_stream)
+
+
+func capture_launch() -> void:
+	captures_launched += 1
+	_play(capture_launch_stream)
+
+
+static func _make_horn() -> AudioStreamWAV:
+	# Harmonics of D3 with a breath-like attack and release.
+	var seconds: float = 0.9
+	var stream: AudioStreamWAV = chord([146.83, 293.66, 440.49, 587.32], seconds, 0.70, 1.0)
+	var samples: PackedByteArray = stream.data
+	for i: int in samples.size() / 2:
+		var t: float = float(i) / stream.mix_rate
+		var envelope: float = minf(t / 0.09, clampf((seconds - t) / 0.3, 0.0, 1.0))
+		samples.encode_s16(i * 2, roundi(samples.decode_s16(i * 2) * envelope))
+	stream.data = samples
+	return stream
