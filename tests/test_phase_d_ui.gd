@@ -98,6 +98,64 @@ func test_banner_headline_and_buttons() -> void:
 		assert_not_null(banner.find_child("Respond_" + k, true, false), k)
 
 
+func test_tab_fade_updates_the_active_action_and_reopening_interrupts_close() -> void:
+	var main: Node3D = _main()
+	Game.paused = true
+	var ui: Control = main.ui
+	ui.select(ActionCatalog.sel_site("player"))
+	ui.open_modal("build")
+	var build: ActionButton = ui.buttons["build"]
+	var info: ActionButton = ui.buttons["info"]
+	assert_true(build.has_theme_stylebox_override("normal"))
+	var tabs: TabContainer = ui.modal.tabs
+	tabs.current_tab = ui.modal.TABS.find("info")
+	var page: Control = tabs.get_current_tab_control()
+	assert_eq(page.modulate.a, 0.0, "the incoming tab begins its fade")
+	assert_false(build.has_theme_stylebox_override("normal"))
+	assert_true(info.has_theme_stylebox_override("normal"))
+
+	ui.modal.close()
+	assert_true(UiMotion.is_closing(ui.modal))
+	ui.open_modal("build")
+	await wait_seconds(UiMotion.FADE_TIME + 0.1)
+	assert_true(ui.modal.visible, "the interrupted close leaves the reopened modal visible")
+	assert_eq(ui.modal.modulate.a, 1.0)
+	assert_true(build.has_theme_stylebox_override("normal"))
+	Game.paused = false
+
+
+func test_parallel_training_progress_reuses_visible_bars() -> void:
+	var main: Node3D = _main()
+	Game.paused = true
+	Game.ai_enabled = false
+	Game.player_town().set_level("barracks", 1)
+	var ui: Control = main.ui
+	ui.open_modal("train")
+	var tab: MilitaryTab = ui.modal.train_tab
+	assert_true(tab.train("footman", 2))
+	Game.step(1.0)
+	tab.refresh()
+	var queue: HBoxContainer = tab._queue_rows["barracks"][0]["bars"]
+	assert_eq(queue.get_child_count(), 2, "each training unit has a parallel progress bar")
+	var slot: Control = queue.get_child(0)
+	var bar: ProgressBar = slot.get_child(0)
+	var first_progress: float = bar.value
+	Game.step(1.0)
+	tab.refresh()
+	assert_same(queue.get_child(0), slot)
+	assert_same(slot.get_child(0), bar)
+	assert_eq(bar.value, first_progress, "the visible bar eases from its previous value")
+	await wait_seconds(UiMotion.PROGRESS_TIME + 0.1)
+	assert_gt(bar.value, first_progress)
+	assert_true(Game.cancel_training(Game.PLAYER_TOWN, "barracks", 0))
+	tab.refresh()
+	var row: Control = tab._queue_rows["barracks"][0]["box"]
+	assert_true(UiMotion.is_closing(row))
+	await wait_for_signal(row.visibility_changed, 0.5)
+	assert_false(row.visible)
+	Game.paused = false
+
+
 func test_trade_board_place_and_dismiss() -> void:
 	var main: Node3D = _main()
 	await wait_process_frames(1)

@@ -10,7 +10,7 @@ extends ScrollContainer
 var town_id: String = Game.PLAYER_TOWN
 ## Plot the build grid is for, or -1 for the town overview.
 var plot_index: int = -1
-## key -> {"title": Label, "info": Label, "cost": Label, "button": Button}.
+## key -> {"card": PanelContainer, "title": Label, "info": Label, "cost": Label, "button": Button}.
 ## Keys: "town_hall" / "wall" / "plot:N" in the overview, building ids in the grid.
 var _rows: Dictionary = {}
 var _grid: GridContainer
@@ -38,6 +38,9 @@ func _ready() -> void:
 	_grid.add_theme_constant_override("v_separation", 8)
 	box.add_child(_grid)
 	Game.resources_changed.connect(_on_changed)
+	Game.build_started.connect(_on_build_changed)
+	Game.build_finished.connect(func(id: String, target: String, _level: int) -> void:
+		_on_build_changed(id, target))
 	refresh()
 
 
@@ -80,6 +83,13 @@ func _rebuild(mode: String) -> void:
 			keys.append(Town.plot_target(i))
 	for k: String in keys:
 		_grid.add_child(_make_card(k))
+	if is_visible_in_tree():
+		animate_cards()
+
+
+func animate_cards() -> void:
+	for i: int in _grid.get_child_count():
+		UiMotion.fade_in_item(_grid.get_child(i), i)
 
 
 func _make_card(key: String) -> Control:
@@ -118,32 +128,40 @@ func _make_card(key: String) -> Control:
 	button.focus_mode = Control.FOCUS_NONE
 	button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	button.pressed.connect(_on_pressed.bind(key))
+	UiMotion.bind_button(button)
 	text.add_child(button)
-	_rows[key] = {"title": title, "info": info, "cost": cost, "button": button}
+	_rows[key] = {"card": card, "title": title, "info": info, "cost": cost, "button": button}
 	return card
 
 
 func _on_pressed(key: String) -> void:
 	var t: Town = Game.town(town_id)
 	if t == null:
+		Sfx.error()
 		return
 	if _mode == "grid":
 		if Game.request_build(town_id, plot_index, key):
 			show_plot(-1)
+		else:
+			Sfx.error()
 		return
 	if Town.is_plot_target(key) and t.building_of(key) == "":
 		show_plot(Town.plot_index(key))
 		return
-	if t.is_burned(key):
-		Game.request_repair(town_id, Town.plot_index(key))
-	else:
-		Game.request_upgrade(town_id, key)
+	var ok: bool = Game.request_repair(town_id, Town.plot_index(key)) if t.is_burned(key) else Game.request_upgrade(town_id, key)
+	if not ok:
+		Sfx.error()
 	refresh()
 
 
 func _on_changed(id: String) -> void:
 	if id == town_id and is_visible_in_tree():
 		refresh()
+
+
+func _on_build_changed(id: String, target: String) -> void:
+	if id == town_id and is_visible_in_tree() and _mode == "overview" and _rows.has(target):
+		UiMotion.fade_in(_rows[target]["card"], 0.60)
 
 
 func refresh() -> void:

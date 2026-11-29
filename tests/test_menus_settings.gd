@@ -11,7 +11,7 @@ var _saved: Array = []
 
 
 func before_each() -> void:
-	_saved = [Settings.path, Settings.volume, Settings.ui_scale, Settings.edge_scroll, Settings.show_hotkeys]
+	_saved = [Settings.path, Settings.volume, Settings.ui_scale, Settings.edge_scroll, Settings.show_hotkeys, Settings.muted]
 	Settings.path = TEST_CFG
 	Game.new_game(3, "normal", 3)
 	Game.paused = true
@@ -22,6 +22,7 @@ func after_each() -> void:
 	Settings.ui_scale = _saved[2]
 	Settings.edge_scroll = _saved[3]
 	Settings.show_hotkeys = _saved[4]
+	Settings.muted = _saved[5]
 	Settings.apply()
 	Settings.path = _saved[0]
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_CFG))
@@ -76,6 +77,43 @@ func test_settings_reach_the_match() -> void:
 	assert_true(b._key.visible)
 
 
+func test_volume_zero_and_mute_route_through_master_and_persist() -> void:
+	var bus: int = AudioServer.get_bus_index("Master")
+	Settings.set_option("muted", false)
+	Settings.set_option("volume", 0.0)
+	assert_true(AudioServer.is_bus_mute(bus), "the zero volume setting silences the Master bus")
+	Settings.volume = 0.8
+	Settings.load_settings()
+	assert_eq(Settings.volume, 0.0, "zero volume persists")
+	Settings.set_option("volume", 0.25)
+	assert_false(AudioServer.is_bus_mute(bus))
+	var panel: ScreenPanel = preload("res://scripts/ui/settings_panel.gd").new()
+	add_child_autofree(panel)
+	panel.mute_check.button_pressed = true
+	assert_true(AudioServer.is_bus_mute(bus), "the visible Mute control silences Master")
+	assert_almost_eq(panel.volume_slider.value, 0.25, 0.001)
+	Settings.muted = false
+	Settings.load_settings()
+	Settings.apply()
+	assert_true(Settings.muted, "explicit mute persists")
+	assert_true(AudioServer.is_bus_mute(bus))
+	for player: AudioStreamPlayer in Sfx.get_children():
+		assert_eq(player.bus, &"Master", "every cue routes through the muted bus")
+	Settings.set_option("muted", false)
+	assert_false(AudioServer.is_bus_mute(bus))
+	assert_almost_eq(AudioServer.get_bus_volume_db(bus), linear_to_db(0.25), 0.01)
+
+
+func test_legacy_audio_settings_load_unmuted() -> void:
+	var cfg := ConfigFile.new()
+	cfg.set_value("audio", "volume", 0.5)
+	assert_eq(cfg.save(TEST_CFG), OK)
+	Settings.muted = true
+	Settings.load_settings()
+	assert_false(Settings.muted)
+	assert_eq(Settings.volume, 0.5)
+
+
 ## Nothing spills off-screen or overlaps at 80%, 100% and 150% UI scale.
 func test_ui_scale_layouts_fit() -> void:
 	var main: Node3D = _main()
@@ -125,11 +163,14 @@ func test_pause_menu_and_esc_chain() -> void:
 		assert_not_null(ui.menu_popup.find_child(n, true, false), n)
 	assert_true(ui.handle_key(KEY_A), "game keys are swallowed while paused in the menu")
 	(ui.menu_popup.find_child("SettingsButton", true, false) as Button).pressed.emit()
-	assert_true(ui.menu_popup.get("settings").visible)
+	var settings: ScreenPanel = ui.menu_popup.get("settings")
+	assert_true(settings.visible)
 	assert_true(ui.handle_key(KEY_ESCAPE), "Esc closes Settings")
+	await wait_for_signal(settings.closed, 0.5)
 	assert_true(ui.menu_popup.visible)
-	assert_false(ui.menu_popup.get("settings").visible)
+	assert_false(settings.visible)
 	assert_true(ui.handle_key(KEY_ESCAPE), "Esc resumes")
+	await wait_for_signal(ui.menu_popup.visibility_changed, 0.5)
 	assert_false(ui.menu_popup.visible)
 	assert_false(Game.paused, "resume restores the earlier pause state")
 
@@ -154,6 +195,7 @@ func test_main_menu_new_game_options() -> void:
 	ng.difficulty.select(2)
 	assert_eq(menu.difficulty(), "hard")
 	ng.close()
+	await wait_for_signal(ng.closed, 0.5)
 	assert_true(menu.ui.get_node("Front").visible)
 	for p: String in ["how_to_play", "settings", "credits"]:
 		var panel: ScreenPanel = menu.get(p)
@@ -204,7 +246,12 @@ func test_button_sounds() -> void:
 	var before: int = Sfx.clicks
 	b.pressed.emit()
 	assert_eq(Sfx.clicks, before + 1, "soft click on press")
+	var before_hover: int = Sfx.hovers
+	b.mouse_entered.emit()
+	assert_eq(Sfx.hovers, before_hover + 1, "soft hover cue on an enabled button")
 	b.disabled = true
+	b.mouse_entered.emit()
+	assert_eq(Sfx.hovers, before_hover + 1, "disabled buttons are quiet on hover")
 	var e := InputEventMouseButton.new()
 	e.button_index = MOUSE_BUTTON_LEFT
 	e.pressed = true
@@ -216,6 +263,52 @@ func test_button_sounds() -> void:
 	Sfx.trade()
 	assert_eq(Sfx.trades, before_trade + 1, "trade chime hook")
 	assert_gt(Sfx.trade_stream.data.size(), 0)
+	for stream: AudioStreamWAV in [Sfx.hover_stream, Sfx.confirm_stream, Sfx.error_stream,
+			Sfx.build_placed_stream, Sfx.unit_trained_stream]:
+		assert_gt(stream.data.size(), 0, "the new cue has a generated WAV")
+
+
+func test_build_training_and_trade_sounds_follow_results() -> void:
+	var main: Node3D = _main()
+	Game.ai_enabled = false
+	Game.paused = true
+	var ui: Control = main.ui
+	var town: Town = Game.player_town()
+	var plot: int = town.outside_plots()[0]
+	var errors: int = Sfx.errors
+	var builds: int = Sfx.builds_placed
+	var recruits: int = Sfx.units_trained
+	var confirms: int = Sfx.confirms
+	ui.select(ActionCatalog.sel_building(town.id, Town.plot_target(plot)))
+	ui.open_modal("build")
+	var build: BuildTab = ui.modal.build_tab
+	build._on_pressed("embassy")
+	assert_eq(Sfx.errors, errors + 1, "a rejected build plays the error cue")
+	assert_eq(Sfx.builds_placed, builds)
+	build._on_pressed("woodcutter")
+	assert_eq(Sfx.builds_placed, builds + 1, "starting construction plays the placement cue")
+	assert_eq(Sfx.confirms, confirms)
+	ui.open_modal("train")
+	var train_tab: MilitaryTab = ui.modal.train_tab
+	assert_false(train_tab.train("footman", 1))
+	assert_eq(Sfx.errors, errors + 2, "a rejected train request plays the error cue")
+	town.set_level("barracks", 1)
+	assert_true(train_tab.train("footman", 1))
+	assert_eq(Sfx.confirms, confirms + 1, "the accepted recruit order is confirmed")
+	assert_eq(Sfx.units_trained, recruits)
+	Game.step(maxf(Town.level_time("woodcutter", 1), Military.unit_train_time(town, "footman")) + 1.0)
+	assert_eq(Sfx.confirms, confirms + 2, "finishing construction plays the confirm cue")
+	assert_eq(Sfx.units_trained, recruits + 1, "the trained cue waits for the recruit to finish")
+	assert_true(Game.request_build("merchant", 0, "woodcutter"))
+	assert_eq(Sfx.builds_placed, builds + 1, "rival construction is quiet")
+
+	var trades: int = Sfx.trades
+	var offer: Dictionary = Game.place_trade_offer("merchant", "wood", "gold", Vector2i(1, 1), 5.0)
+	assert_false(offer.is_empty())
+	assert_true(Game.take_trade_lot(int(offer["id"])))
+	assert_eq(Sfx.trades, trades + 1, "a completed trade with the player plays one chime")
+	assert_true(Game.take_trade_lot(int(offer["id"]), "baron"))
+	assert_eq(Sfx.trades, trades + 1, "rival-only trades are quiet")
 
 
 func test_keybind_list_covers_every_key() -> void:
