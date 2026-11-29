@@ -105,7 +105,7 @@ func test_relation_changes_and_alliance_threshold() -> void:
 	Game.player_town().set_level("embassy", 1)
 	Game.player_town().stock["gold"] = 50.0
 	assert_false(Game.propose_alliance("player", "merchant"), "relation 0 < 30")
-	assert_eq(int(Game.player_town().stock["gold"]), 40)
+	assert_eq(int(Game.player_town().stock["gold"]), 50, "proposing is free since Phase E2")
 	assert_true(Game.gift("player", "merchant", "wood", 25.0))
 	assert_eq(d.relation("player", "merchant"), 5)
 	d.on_fair_trade("player", "merchant")

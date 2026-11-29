@@ -145,7 +145,7 @@ func test_undefended_raid_loots_burns_and_carries_home() -> void:
 			burned += 1
 	assert_eq(burned, int(Defs.mil("raid_max_fields")), "3 richest outside buildings raided and burned")
 	assert_eq(float(Economy.production(t)["wood"]) + float(Economy.production(t)["stone"]) + float(Economy.production(t)["iron"]) + float(Economy.production(t)["grain"]),
-		[7.5, 7.5, 5.0, 10.0].reduce(func(a: float, b: float) -> float: return a + b) - _burned_output(t), "burned buildings stop producing")
+		[12.5, 12.5, 8.75, 13.75].reduce(func(a: float, b: float) -> float: return a + b) - _burned_output(t), "burned buildings stop producing")
 	_step_until(func() -> bool: return a.state != Army.State.RAIDING, 200.0)
 	assert_false(a.loot.is_empty(), "carrying loot")
 	assert_lt(float(t.stock["wood"]) + float(t.stock["grain"]), 120.0)

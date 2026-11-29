@@ -10,8 +10,9 @@ const MAP_PATH := "res://data/map.json"
 const AI_PATH := "res://data/ai.json"
 const RESOURCE_IDS: Array[String] = ["wood", "stone", "iron", "grain", "gold"]
 const UNIT_STAT_KEYS: Array[String] = [
-	"cost", "upkeep", "hp", "armour", "damage_min", "damage_max", "range",
-	"accuracy", "attack_interval", "speed", "carry", "train_time", "requires",
+	"cost", "upkeep", "gold_upkeep", "hp", "armour", "damage_min", "damage_max",
+	"range", "accuracy", "attack_interval", "speed", "carry", "train_time",
+	"requires",
 ]
 
 var resources: Dictionary = {}
@@ -50,8 +51,15 @@ func reload() -> void:
 	units.clear()
 	unit_order.clear()
 	var unit_data: Dictionary = load_json(UNITS_PATH)
+	# Phase E2: combat stats stay in units.json; purchase cost, grain upkeep,
+	# gold wages and train time come from economy.json "units" and are merged
+	# here so every caller still reads one unit dictionary.
+	var unit_econ: Dictionary = economy.get("units", {})
 	for entry: Dictionary in unit_data.get("units", []):
-		units[entry["id"]] = entry
+		var merged: Dictionary = entry.duplicate(true)
+		if unit_econ.has(entry["id"]):
+			merged.merge((unit_econ[entry["id"]] as Dictionary).duplicate(true), true)
+		units[entry["id"]] = merged
 		unit_order.append(entry["id"])
 	military = unit_data.get("military", {})
 	research = unit_data.get("research", {})

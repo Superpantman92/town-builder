@@ -39,7 +39,7 @@ func test_start_state() -> void:
 	assert_eq(town.plot_cap(), 5)
 	for r: String in ["wood", "stone", "iron", "grain"]:
 		assert_eq(float(town.stock[r]), 50.0, r)
-	assert_eq(float(town.stock["gold"]), 20.0)
+	assert_eq(float(town.stock["gold"]), 30.0)
 	assert_eq(town.units, {"footman": 4})
 
 
@@ -72,20 +72,20 @@ func test_level_costs_and_times_match_spec() -> void:
 	assert_eq(Town.level_cost("iron_mine", 1), {"wood": 20.0, "stone": 15.0})
 	for b: String in ["woodcutter", "quarry", "iron_mine", "farm"]:
 		assert_eq(Town.level_cost(b, 2), {"wood": 60.0, "stone": 40.0, "iron": 10.0}, b)
-		assert_eq(Town.level_cost(b, 3), {"wood": 150.0, "stone": 120.0, "iron": 40.0, "gold": 30.0}, b)
+		assert_eq(Town.level_cost(b, 3), {"wood": 150.0, "stone": 120.0, "iron": 50.0}, b)
 		assert_eq([Town.level_time(b, 1), Town.level_time(b, 2), Town.level_time(b, 3)], [20.0, 45.0, 90.0], b)
 	for b: String in ["sawmill", "stonemason", "foundry", "mill"]:
 		assert_eq(Town.level_cost(b, 1), {"wood": 30.0, "stone": 25.0, "iron": 5.0}, b)
 		assert_eq(Town.level_cost(b, 2), {"wood": 80.0, "stone": 60.0, "iron": 20.0}, b)
-		assert_eq(Town.level_cost(b, 3), {"wood": 180.0, "stone": 150.0, "iron": 50.0, "gold": 40.0}, b)
+		assert_eq(Town.level_cost(b, 3), {"wood": 180.0, "stone": 150.0, "iron": 60.0}, b)
 		assert_eq([Town.level_time(b, 1), Town.level_time(b, 2), Town.level_time(b, 3)], [30.0, 60.0, 120.0], b)
-	assert_eq(Town.level_cost("town_hall", 2), {"wood": 200.0, "stone": 150.0, "iron": 40.0})
+	assert_eq(Town.level_cost("town_hall", 2), {"wood": 120.0, "stone": 90.0, "iron": 40.0})
 	assert_eq(Town.level_time("town_hall", 2), 90.0)
-	assert_eq(Town.level_cost("town_hall", 3), {"wood": 500.0, "stone": 400.0, "iron": 120.0, "gold": 100.0})
+	assert_eq(Town.level_cost("town_hall", 3), {"wood": 320.0, "stone": 260.0, "iron": 90.0})
 	assert_eq(Town.level_time("town_hall", 3), 180.0)
 	assert_eq(Town.level_cost("barracks", 1), {"wood": 10.0, "stone": 30.0}, "tuned from 30/30 so section 9 plays out")
-	assert_eq(Town.level_cost("siege_workshop", 1), {"wood": 120.0, "stone": 100.0, "iron": 40.0, "gold": 20.0})
-	assert_eq(Town.level_cost("wall", 3), {"stone": 500.0, "iron": 120.0, "gold": 60.0})
+	assert_eq(Town.level_cost("siege_workshop", 1), {"wood": 120.0, "stone": 100.0, "iron": 50.0})
+	assert_eq(Town.level_cost("wall", 3), {"stone": 500.0, "iron": 150.0})
 	assert_eq(Town.level_cost("storehouse", 2), {"wood": 70.0, "stone": 50.0, "iron": 10.0})
 
 

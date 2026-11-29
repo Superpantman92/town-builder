@@ -59,7 +59,7 @@ func _ready() -> void:
 		st.custom_minimum_size = Vector2(90, 0)
 		row.add_child(st)
 		var gift := _btn(row, "Gift", "Gift 10 of your most plentiful resource (+2 relation)", func() -> void: _gift(o))
-		var prop := _btn(row, "Propose", "Propose an alliance (10 gold; accepted at relation >= +30)", func() -> void: _say(Game.propose_alliance(Game.PLAYER_TOWN, o), "Alliance accepted", "Alliance declined"))
+		var prop := _btn(row, "Propose", "Propose an alliance (accepted at relation >= +30)", func() -> void: _say(Game.propose_alliance(Game.PLAYER_TOWN, o), "Alliance accepted", "Alliance declined"))
 		var brk := _btn(row, "Break", "Break the alliance", func() -> void: Game.break_alliance(Game.PLAYER_TOWN, o))
 		_rows[o] = {"bar": bar, "status": st, "gift": gift, "propose": prop, "break": brk}
 	col = trade_box
@@ -141,7 +141,7 @@ func refresh() -> void:
 		var allied: bool = Game.diplomacy.allied(Game.PLAYER_TOWN, o)
 		(row["status"] as Label).text = "%+d %s" % [rel, "Allied" if allied else ""]
 		(row["propose"] as Button).disabled = Game.alliance_block_reason(Game.PLAYER_TOWN, o) != ""
-		(row["propose"] as Button).tooltip_text = Game.alliance_block_reason(Game.PLAYER_TOWN, o) if (row["propose"] as Button).disabled else "Propose an alliance (10 gold)"
+		(row["propose"] as Button).tooltip_text = Game.alliance_block_reason(Game.PLAYER_TOWN, o) if (row["propose"] as Button).disabled else "Propose an alliance"
 		(row["break"] as Button).disabled = not allied
 
 
