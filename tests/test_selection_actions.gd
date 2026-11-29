@@ -56,7 +56,7 @@ func test_button_sets_per_selection() -> void:
 	var a: Army = Game.create_army("player", {"footman": 5})
 	var army_ids: Array[String] = _ids(ActionCatalog.sel_army(a.id))
 	for id: String in ["attack", "raid", "defend_outskirts", "defend_walls", "halt", "return", "retreat",
-			"split", "merge", "burn_fields", "fight_to_last"]:
+			"split", "merge", "fight_to_last"]:
 		assert_true(army_ids.has(id), "army has %s" % id)
 	assert_lte(army_ids.size(), 15, "fits the 5x3 grid")
 	Game.town("baron").units = {"footman": 10}
@@ -170,9 +170,6 @@ func test_run_actions() -> void:
 	var a: Army = Game.create_army("player", {"footman": 4})
 	var sel: Dictionary = ActionCatalog.sel_army(a.id)
 	assert_eq(ActionCatalog.run(sel, "attack"), "target:attack")
-	assert_eq(ActionCatalog.run(sel, "burn_fields"), "")
-	assert_true(a.burn_fields)
-	assert_true(ActionCatalog.is_active(sel, "burn_fields"))
 	assert_eq(ActionCatalog.run(sel, "halt"), "")
 	assert_eq(a.order, Army.Order.HALT)
 	assert_eq(ActionCatalog.run(sel, "unknown"), "blocked")

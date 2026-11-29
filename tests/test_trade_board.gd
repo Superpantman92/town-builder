@@ -51,7 +51,7 @@ func test_lot_maths_5_for_5_at_l1_is_five_clicks() -> void:
 	for i: int in 5:
 		assert_true(Game.take_trade_lot(int(offer["id"])), "click %d buys one lot" % (i + 1))
 	assert_almost_eq(float(p.stock["wood"]), wood_before + 5.0, 0.001)
-	assert_almost_eq(float(p.stock["gold"]), gold_before - 10.0, 0.001, "5 gold plus the 1s fee per lot")
+	assert_almost_eq(float(p.stock["gold"]), gold_before - 5.0 + 5.0, 0.001, "5 gold paid, 5 x 1s taker bonus back")
 	assert_true(Game.trade_offer(int(offer["id"])).is_empty(), "sold out and removed")
 
 
@@ -64,9 +64,9 @@ func test_lot_size_rises_with_trader_level() -> void:
 	assert_eq(int(t3["lots"]), 4)
 	assert_eq(int(t3["give_amount"]), 12)
 	var capped: Dictionary = TradeBoard.terms_for_ratio(1, Vector2i(1, 1), 500.0)
-	assert_eq(int(capped["give_amount"]), 20, "L1 max offer is 20")
+	assert_eq(int(capped["give_amount"]), 30, "L1 max offer is 30")
 	var top: Dictionary = TradeBoard.terms_for_ratio(5, Vector2i(1, 1), 500.0)
-	assert_eq(int(top["give_amount"]), 150, "there is no L4/L5 row: L5 clamps to L3")
+	assert_eq(int(top["give_amount"]), 198, "L5 clamps to L3, rounded down to whole 3-unit lots")
 
 
 func test_ratios_keep_whole_lots() -> void:
@@ -103,21 +103,21 @@ func test_market_level_unlocks_steps_and_max_offer() -> void:
 	p.set_level("market", 1)
 	assert_eq(Game.trader_level(Game.PLAYER_TOWN), 1)
 	assert_eq(TradeBoard.steps(1), [1, 5] as Array[int])
-	assert_eq(TradeBoard.max_offer(1), 20)
-	assert_eq(TradeBoard.max_offers_per_owner(1), 2)
-	assert_false(Game.place_trade_offer("player", "wood", "gold", Vector2i(1, 1), 20.0).is_empty(), "L1 allows 20")
-	assert_string_contains(Game.trade_board_block_reason("player", "wood", "gold", Vector2i(1, 1), 21.0), "allows 20")
+	assert_eq(TradeBoard.max_offer(1), 30)
+	assert_eq(TradeBoard.max_offers_per_owner(1), 3)
+	assert_false(Game.place_trade_offer("player", "wood", "gold", Vector2i(1, 1), 30.0).is_empty(), "L1 allows 30")
+	assert_string_contains(Game.trade_board_block_reason("player", "wood", "gold", Vector2i(1, 1), 31.0), "allows 30")
 	p.set_level("market", 2)
 	assert_eq(Game.trader_level(Game.PLAYER_TOWN), 2)
 	assert_eq(TradeBoard.steps(2), [1, 5, 10] as Array[int])
-	assert_eq(TradeBoard.max_offer(2), 50)
-	assert_eq(TradeBoard.max_offers_per_owner(2), 3)
+	assert_eq(TradeBoard.max_offer(2), 80)
+	assert_eq(TradeBoard.max_offers_per_owner(2), 5)
 	p.set_level("market", 3)
 	assert_eq(TradeBoard.steps(3), [1, 5, 50] as Array[int])
-	assert_eq(TradeBoard.max_offer(3), 150)
-	assert_eq(TradeBoard.max_offers_per_owner(3), 4)
+	assert_eq(TradeBoard.max_offer(3), 200)
+	assert_eq(TradeBoard.max_offers_per_owner(3), 7)
 	assert_eq(TradeBoard.steps(5), [1, 5, 50] as Array[int], "no fifth trader row")
-	assert_eq(TradeBoard.max_offer(5), 150, "L5 clamps to the top real tier")
+	assert_eq(TradeBoard.max_offer(5), 200, "L5 clamps to the top real tier")
 	assert_eq(TradeBoard.all_steps(), [1, 5, 10, 50] as Array[int], "UI shows every tier's step, disabling locked ones")
 
 
@@ -150,15 +150,15 @@ func test_escrow_prevents_overselling_and_cancelling_refunds() -> void:
 	assert_almost_eq(float(p.stock["wood"]), 3.0, 0.001, "5 wood is escrowed")
 	assert_true(Game.place_trade_offer("player", "wood", "gold", Vector2i(1, 1), 5.0).is_empty(),
 		"the escrowed stock cannot be offered twice")
-	# The merchant buys one lot: the player receives 1 gold + the 10% bonus.
+	# The merchant buys one lot: the player receives 1 gold + the 20% seller bonus.
 	_merchant()
 	assert_true(Game.take_trade_lot(int(offer["id"]), "merchant"))
 	assert_almost_eq(float(p.stock["wood"]), 3.0, 0.001, "the sold lot came out of escrow")
-	assert_almost_eq(int(p.stock["gold"]), 302, 0.001, "300 + 1g ask + 1s bonus")
+	assert_almost_eq(int(p.stock["gold"]), 303, 0.001, "300 + 1g ask + 2s seller bonus")
 	assert_eq(int(offer["lots_left"]), 4)
 	assert_true(Game.cancel_trade_offer(int(offer["id"])))
 	assert_almost_eq(float(p.stock["wood"]), 7.0, 0.001, "4 unsold lots x 1 refunded")
-	assert_true(Game.trade_offers.is_empty())
+	assert_true(Game.trade_offers_of("player").is_empty())
 
 
 func test_ai_posts_an_offer_and_the_player_can_take_it() -> void:
@@ -188,7 +188,7 @@ func test_ai_buys_a_player_offer() -> void:
 	var m: Town = _merchant()
 	var merchant_wood: float = float(m.stock["wood"])
 	assert_true(Game.ai_take_trade("merchant", true), "the merchant is short of wood")
-	assert_almost_eq(int(p.stock["gold"]), int(gold_before) + int(offer["want_per_lot"]) + TradeBoard.bonus_silver(offer), 0.001, "ask plus seller bonus")
+	assert_almost_eq(int(p.stock["gold"]), int(gold_before) + int(offer["want_per_lot"]) + TradeBoard.bonus_silver(offer, 1), 0.001, "ask plus seller bonus")
 	assert_almost_eq(float(m.stock["wood"]), merchant_wood + float(offer["give_per_lot"]), 0.001)
 	assert_eq(int(offer["lots_left"]), 4)
 
@@ -239,11 +239,13 @@ func test_exchange_refuses_to_trade_gold_for_gold() -> void:
 
 func test_board_per_owner_limit_and_new_game_clears_it() -> void:
 	_player()
-	for i: int in 2:
+	Game.player_town().stock["wood"] = 100.0
+	for i: int in 3:
 		assert_false(Game.place_trade_offer("player", "wood", "gold", Vector2i(1, 1), 5.0).is_empty())
 	assert_string_contains(Game.trade_board_block_reason("player", "wood", "gold", Vector2i(1, 1), 5.0), "already")
 	Game.new_game(12)
-	assert_true(Game.trade_offers.is_empty())
+	assert_eq(Game.trade_offers_of("player").size(), 0, "new game clears player offers")
+	assert_eq(Game.trade_offers.size(), 4, "and reseeds the guild")
 
 
 func test_offer_expires_and_refunds_the_unsold_escrow() -> void:
@@ -292,7 +294,8 @@ func test_a_better_offer_outbids_and_refunds_the_worse_one() -> void:
 	assert_false(better.is_empty(), "2 wood per 1 gold is better for the taker")
 	assert_true(Game.trade_offer(int(old["id"])).is_empty(), "the worse offer is replaced")
 	assert_almost_eq(float(m.stock["wood"]), 50.0, 0.001, "its escrow comes back")
-	assert_eq(Game.trade_offers.size(), 1)
+	assert_eq(Game.trade_offers_of("baron").size(), 0)
+	assert_false(Game.trade_offers_of("player").is_empty())
 	assert_string_contains(str(Game.events), "Your trade was outbid")
 
 
@@ -310,31 +313,41 @@ func test_ai_outbids_a_player_offer_too() -> void:
 
 
 func test_board_cap_is_data_driven_and_blocks_the_next_offer() -> void:
-	var owners: Array[String] = ["player", "baron", "warlord", "merchant"]
-	for owner: String in owners:
+	Game.trade_offers.clear()
+	assert_eq(TradeBoard.board_cap(), 14)
+	# L1 owners keep 3 offers each; the merchant at L2 keeps 5. 3+3+3+5 = 14.
+	var l1: Array[String] = ["player", "baron", "warlord"]
+	for owner: String in l1:
 		var t: Town = Game.town(owner)
 		_open_market(t)
 		t.stock["wood"] = 100.0
-		for i: int in 2:
+		for i: int in 3:
 			assert_false(Game.place_trade_offer(owner, "wood", "gold", Vector2i(1, 1), 5.0).is_empty(),
 				"%s offer %d" % [owner, i + 1])
+	var m: Town = Game.town("merchant")
+	_open_market(m)
+	m.set_level("market", 2)
+	m.stock["wood"] = 100.0
+	for i: int in 5:
+		assert_false(Game.place_trade_offer("merchant", "wood", "gold", Vector2i(1, 1), 5.0).is_empty(),
+			"merchant L2 offer %d" % (i + 1))
 	assert_eq(Game.trade_offers.size(), TradeBoard.board_cap())
 	assert_string_contains(Game.trade_board_block_reason("player", "wood", "gold", Vector2i(1, 1), 5.0), "full")
 	assert_true(Game.place_trade_offer("player", "wood", "gold", Vector2i(1, 1), 5.0).is_empty())
 
 
-func test_market_l1_is_cheap_and_builds_in_15s_at_town_hall_1() -> void:
+func test_market_l1_is_cheap_and_builds_in_10s_at_town_hall_1() -> void:
 	var t: Town = Town.create_start("t", "Test", "player", Color.BLUE)
 	assert_eq(t.level("town_hall"), 1, "no Town Hall 2 requirement for the Market")
 	var plot: int = t.free_plot()
-	assert_eq(Town.level_cost("market", 1), {"wood": 20.0, "stone": 15.0})
-	assert_eq(Town.level_time("market", 1), 15.0)
+	assert_eq(Town.level_cost("market", 1), {"wood": 15.0, "stone": 10.0})
+	assert_eq(Town.level_time("market", 1), 10.0)
 	assert_eq(t.build_block_reason(plot, "market"), "", "affordable from the opening 50/50")
 	assert_true(t.start_build(plot, "market"))
-	assert_almost_eq(float(t.stock["wood"]), 30.0, 0.001)
-	assert_almost_eq(float(t.stock["stone"]), 35.0, 0.001)
+	assert_almost_eq(float(t.stock["wood"]), 35.0, 0.001)
+	assert_almost_eq(float(t.stock["stone"]), 40.0, 0.001)
 	assert_almost_eq(float(t.stock["iron"]), 50.0, 0.001, "no iron at L1")
-	assert_eq(t.advance_queue(14.5).size(), 0)
+	assert_eq(t.advance_queue(9.5).size(), 0)
 	assert_eq(t.advance_queue(0.6).size(), 1)
 	assert_eq(t.level("market"), 1)
 	assert_eq(Town.town_hall_needed("market", 2), 2, "L2 still needs TH2")
@@ -366,13 +379,13 @@ func test_no_market_blocks_place_take_swap_and_exchange() -> void:
 func test_market_l1_offer_and_open_offer_caps() -> void:
 	var p: Town = _player()
 	p.stock["wood"] = 100.0
-	assert_eq(TradeBoard.max_offer(1), 20)
-	assert_eq(TradeBoard.max_offers_per_owner(1), 2)
-	for i: int in 2:
+	assert_eq(TradeBoard.max_offer(1), 30)
+	assert_eq(TradeBoard.max_offers_per_owner(1), 3)
+	for i: int in 3:
 		assert_false(Game.place_trade_offer("player", "wood", "gold", Vector2i(1, 1), 20.0).is_empty(),
 			"offer %d at the L1 cap" % (i + 1))
 	var reason: String = Game.trade_board_block_reason("player", "wood", "gold", Vector2i(1, 1), 20.0)
-	assert_string_contains(reason, "already have 2 offers")
+	assert_string_contains(reason, "already have 3 offers")
 
 
 func test_ai_needs_a_market_then_uses_the_same_caps() -> void:
@@ -393,8 +406,8 @@ func test_ai_needs_a_market_then_uses_the_same_caps() -> void:
 	m.stock = {"wood": 100.0, "stone": 100.0, "iron": 100.0, "grain": 100.0, "gold": 2000.0}
 	var ai_offer: Dictionary = Game.ai_post_trade("merchant", true)
 	assert_false(ai_offer.is_empty(), "Market L1 unlocks AI posting")
-	assert_lte(int(ai_offer["give_amount"]), 20, "AI uses the L1 max offer")
+	assert_lte(int(ai_offer["give_amount"]), 30, "AI uses the L1 max offer")
 	m.stock["wood"] = 100.0
-	assert_true(Game.exchange_trade("merchant", "wood", 30.0, false), "AI uses the L1 Exchange volume")
+	assert_true(Game.exchange_trade("merchant", "wood", 40.0, false), "AI uses the L1 Exchange volume")
 	assert_false(Game.exchange_trade("merchant", "wood", 1.0, false))
 	assert_string_contains(Game.exchange_block_reason("merchant", "wood", 1.0, false), "volume")

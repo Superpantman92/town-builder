@@ -151,16 +151,16 @@ func test_burn_hits_outside_buildings_only_and_repair_costs_half() -> void:
 	assert_eq(t.level("iron_mine"), 0, "a burned building does not count")
 	# Last upgrade of an Iron Mine L3: 150/120/50 -> half, resources only.
 	assert_eq(t.repair_cost(mine), {"wood": 75.0, "stone": 60.0, "iron": 25.0})
-	assert_almost_eq(t.repair_time(mine), 45.0, 0.001, "half of 90 s")
+	assert_almost_eq(t.repair_time(mine), 67.5, 0.001, "1.5x the old half (75% of 90 s)")
 	for r: String in Defs.RESOURCE_IDS:
 		t.stock[r] = 5000 if r == "gold" else 500.0
 	assert_true(t.repair_plot(mine))
 	assert_eq(int(t.stock["gold"]), 5000, "repairs never cost gold")
 	assert_false(t.repair_plot(mine), "already repairing")
 	assert_eq(t.upgrade_block_reason(Town.plot_target(mine)), "Repairing")
-	t.advance_queue(44.0)
+	t.advance_queue(67.0)
 	assert_true(bool(t.plots[mine]["burned"]))
-	t.advance_queue(1.5)
+	t.advance_queue(1.0)
 	assert_false(bool(t.plots[mine]["burned"]))
 	assert_almost_eq(float(Economy.production(t)["iron"]), 20.0 * 1.25, 0.001, "produces again")
 	assert_eq(int(t.plots[mine]["level"]), 3, "repair keeps the level")
@@ -219,6 +219,7 @@ func test_raid_end_to_end_with_burn() -> void:
 func test_capture_transfers_ownership_with_penalty() -> void:
 	var t: Town = Game.player_town()
 	t.units = {"trained_footman": 40}
+	t.stock["gold"] = 2000
 	var baron: Town = Game.town("baron")
 	baron.set_level("barracks", 3)
 	baron.stock["wood"] = 50.0
@@ -243,6 +244,7 @@ func test_capture_transfers_ownership_with_penalty() -> void:
 func test_capture_clears_old_owner_away_and_resets_production() -> void:
 	var t: Town = Game.player_town()
 	t.units = {"trained_footman": 40}
+	t.stock["gold"] = 2000
 	var baron: Town = Game.town("baron")
 	# A Hard-AI town with stale away units and a stale fort bonus.
 	baron.away = {"footman": 7}
@@ -290,6 +292,7 @@ func test_forts_have_garrison_and_give_production_bonus() -> void:
 	t.set_level("woodcutter", 1)
 	var base: float = float(Economy.production(t)["wood"])
 	t.units = {"trained_footman": 50}
+	t.stock["gold"] = 2000
 	var a: Army = Game.send_army("player", "fort_west", {"trained_footman": 50}, Army.Mode.CAPTURE)
 	Game.step(a.eta() + 0.1)
 	var t0: float = Game.clock

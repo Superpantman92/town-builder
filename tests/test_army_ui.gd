@@ -79,23 +79,27 @@ func test_right_click_repeats_attack_on_enemies_only() -> void:
 	assert_eq(a.order_target, "warlord")
 
 
-func test_picker_burn_checkbox_resets_and_can_be_turned_off() -> void:
+func test_picker_adds_raid_tiles_up_to_the_cap() -> void:
 	var main: Node3D = _main()
 	await wait_process_frames(1)
 	Game.paused = true
 	Game.ai_enabled = false
+	var t: Town = Game.town("baron")
+	t.set_level("woodcutter", 1)
+	t.set_level("farm", 1)
 	Game.player_town().units = {"footman": 10}
 	var a: Army = Game.create_army("player", {"footman": 5})
 	var ui: Control = main.ui
 	ui.picker.call("open", "raid", "baron")
-	assert_false(ui.picker._burn.button_pressed, "a fresh raid starts unchecked")
-	ui.picker._burn.button_pressed = true
+	assert_eq(ui.picker.targets.size(), 1, "the richest tile is picked first")
+	ui.picker.call("add_tile")
+	assert_eq(ui.picker.targets.size(), 2, "Add tile appends the next outer plot")
+	assert_string_contains(ui.picker._deal.text, "cost", "the picker shows cost vs expected loot")
 	assert_not_null(ui.picker.call("confirm"))
-	assert_true(a.burn_fields, "checked burn is applied")
+	assert_eq(a.order, Army.Order.RAID)
+	assert_eq(a.raid_targets.size(), 2, "the multi-target list reached the army")
 	ui.picker.call("open", "raid", "baron")
-	assert_false(ui.picker._burn.button_pressed, "the checkbox does not stick")
-	assert_not_null(ui.picker.call("confirm"))
-	assert_false(a.burn_fields, "unchecked burn turns the toggle off again")
+	assert_eq(ui.picker.targets.size(), 1, "a fresh raid starts with one tile")
 
 
 func test_column_two_abreast_banner_leading() -> void:

@@ -162,7 +162,8 @@ func test_unique_buildings_only_once() -> void:
 	_rich()
 	town.start_build(0, "barracks")
 	assert_eq(town.build_block_reason(1, "barracks"), "Already built")
-	assert_eq(town.build_block_reason(1, "woodcutter"), "", "production buildings can repeat")
+	assert_eq(town.build_block_reason(1, "woodcutter"), "Production goes outside the walls")
+	assert_eq(town.build_block_reason(_out(0), "woodcutter"), "", "production buildings can repeat outside")
 
 
 func test_queue_slots_by_town_hall() -> void:

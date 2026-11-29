@@ -10,7 +10,7 @@
 - Army cap: 2, +1 per Barracks level from 3 upward (max 4). Idle garrison auto-defends the walls if attacked.
 ### 1.2 Orders (state machine, the AI uses the same orders)
 - ATTACK X (capture): march, siege the walls, breach, hold the Town Hall 60s.
-- RAID X: march to the outskirts, loot or burn fields, return home with the loot automatically.
+- RAID X: march to the outskirts, loot and burn every raided field, return home with the loot automatically.
 - DEFEND OUTSKIRTS: deploy at the field ring of a home, allied or owned town; engage enemies in the outskirts zone.
 - DEFEND WALLS: ranged units on wall-top slots, melee stacked behind the gate.
 - Utility: RETURN, HALT (hold on the road, blocks it), RETREAT.
@@ -27,8 +27,8 @@
 ### 1.5 Outskirts defence
 - Outskirts ring about 45m wide just outside the walls, holding the 8 field plots. Faint dashed border in the owner's tint.
 - Defend Outskirts: deploy on the threatened road where it enters the ring; engage raiders anywhere in the ring. No looting while living defenders are in the ring. No wall bonus.
-- Raiding a field: stand on it 8s (progress ring above it), then take that field's share of stock up to carry; the Hideout share is protected. Burn toggle: fire VFX and output 0 until repaired.
-- Raiders RETURN after the 3 richest fields or when carry is full.
+- Raiding a field: stand on it 8s (progress ring above it), then take that field's share of stock up to carry; the Hideout share is protected. Every raided field burns (v2: no toggle): output 0 until repaired.
+- Raiders RETURN after their target list (default 3 richest fields); a full carry no longer ends a raid before its tiles burn.
 - Wall archers can shoot the inner 0–20m of the outskirts.
 ### 1.6 Wall defence and siege
 - Walls are real geometry with a gate. Each segment has N archer slots: +25% range, 50% less ranged damage taken; melee can't climb. Melee defenders form up 6m inside the gate.
@@ -61,7 +61,7 @@
 ### 2.2 Layout
 - TOP BAR (slim, full width): wood, stone, iron and grain, each as icon, amount/cap and +rate/min (number turns red when the rate is negative, amber above 90% of cap). Then gold, population, day and clock, the time controls and a menu button.
 - LEFT RAIL (army roster): Garrison card at the top, then one card per army (banner, name, unit count, order icon, strength bar, ETA or "In battle" pill). Click selects, double-click focuses the camera. [+ New Army] at the bottom. Ctrl+Shift+1-4 assigns an army to a slot, Shift+1-4 selects it; plain 1-3 stay as time speeds.
-- RIGHT PANEL (contextual, collapsible). Own town: tabs Overview | Build | Train | Research | Trade | Diplomacy. Enemy or neutral town: intel, relations, [Raid] [Attack] [Propose alliance] [Trade]. Selected army: composition, order and toggles (burn fields, fight to the last).
+- RIGHT PANEL (contextual, collapsible). Own town: tabs Overview | Build | Train | Research | Trade | Diplomacy. Enemy or neutral town: intel, relations, [Raid] [Attack] [Propose alliance] [Trade]. Selected army: composition, order and toggles (fight to the last).
 - BOTTOM CENTRE command bar (only while an army is selected): Attack A, Raid R, Defend Outskirts O, Defend Walls W, Halt H, Return B, Retreat X.
 - BOTTOM LEFT minimap: roads, towns and forts tinted by owner, army dots, pulsing battle markers and the camera frustum. Click to jump the camera there.
 - TOP RIGHT event feed: auto-fading toasts (build done, trade accepted, raid result with loot). Bell icon opens the full log.
@@ -97,7 +97,7 @@ Scope: army entity, garrison, create/split/merge; army cap (2, +1 per Barracks l
 Acceptance: (1) the player forms 2 armies from the garrison, one raids and one defends the outskirts, and both march the roads with correct ETAs; (2) recall is refused past 75%; (3) the AI sends armies through the same orders; (4) GUT covers order transitions, the cap, split/merge and the ETA maths; (5) pointing a model id at a dummy .glb works with no code changes.
 
 ### PHASE B1: Real-time map combat on roads and outskirts
-Scope: road encounters (hostiles within 25 m stop, 2 s deploy into a battle line, 40 m engagement ring, armies entering the ring join); HALT as a roadblock; outskirts zone (8 s field loot, optional burn, return after 3 fields or full carry, wall archers cover the inner 0–20 m); morale (auto-retreat at 25% or less with a toggle, retreating units +20% speed, free hits for the first 3 s); intercepting raiders recovers loot; battle markers, tug-of-war bar, hit flash, death tip-over; Space jumps to the latest battle; time controls; incoming-attack banner with 3 one-click responses.
+Scope: road encounters (hostiles within 25 m stop, 2 s deploy into a battle line, 40 m engagement ring, armies entering the ring join); HALT as a roadblock; outskirts zone (8 s field loot, every tile burns, return after the target list, archers cover the whole ring); morale (auto-retreat at 25% or less with a toggle, retreating units +20% speed, free hits for the first 3 s); intercepting raiders recovers loot; battle markers, tug-of-war bar, hit flash, death tip-over; Space jumps to the latest battle; time controls; incoming-attack banner with 3 one-click responses.
 
 ### PHASE B2: Walls, siege, capture, performance
 Scope: wall-top archer slots (+25% range, -50% ranged damage taken); melee defenders behind the gate; gate HP 40% of the wall, L3+ walls need a siege engine; catapults splash archers on walls; breach (broken mesh swap, units fight through the gap); 60 s Town Hall capture ring that pauses while defenders are inside; far sim at 5 Hz, MultiMesh renderer, projectile pool; DELETE the old battle scene and its code.

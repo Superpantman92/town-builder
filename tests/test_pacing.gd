@@ -24,7 +24,8 @@ func _run_to(t: float) -> void:
 
 
 func _build(building: String) -> int:
-	var p: int = town.free_plot(false)
+	# Raw production goes outside; everything else inside (section 12 H).
+	var p: int = town.free_plot(not Town.is_raw_production(building))
 	assert_eq(town.build_block_reason(p, building), "", "%s at %s" % [building, Game.format_clock(clock)])
 	assert_true(town.start_build(p, building))
 	return p
@@ -36,10 +37,11 @@ func _finish_queue() -> void:
 
 
 func _build_when_ready(building: String) -> int:
-	var plot: int = town.free_plot(false)
+	var inside: bool = not Town.is_raw_production(building)
+	var plot: int = town.free_plot(inside)
 	while clock < 60.0 * 60.0 and not town.can_build(plot, building):
 		_run_to(clock + 0.5)
-		plot = town.free_plot(false)
+		plot = town.free_plot(inside)
 	return _build(building)
 
 

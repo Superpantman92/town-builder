@@ -34,6 +34,7 @@ func test_capture_of_last_town_ends_match() -> void:
 	watch_signals(Game)
 	Game.player_town().units = {}
 	Game.town("warlord").units = {"trained_footman": 40}
+	Game.town("warlord").stock["gold"] = 2000
 	var a: Army = Game.send_army("warlord", "player", {"trained_footman": 40}, Army.Mode.CAPTURE)
 	for i: int in 2400:
 		Game.step(0.5)
