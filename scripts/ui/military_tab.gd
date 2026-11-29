@@ -1,11 +1,14 @@
 class_name MilitaryTab
 extends ScrollContainer
-## "Military" tab of the Town panel: train buttons per building, training
-## queues with progress and cancel, Blacksmith research and the garrison.
-
-signal send_army_requested
+## Train and Research tabs of the sub-screen modal: train buttons per
+## building, training queues with progress and cancel, Blacksmith research
+## and the garrison. `section` picks "train", "research" or "all".
 
 const QUEUE_ROWS := 5
+
+var section: String = "all"
+var train_box: VBoxContainer
+var research_box: VBoxContainer
 
 var town_id: String = Game.PLAYER_TOWN
 ## unit id -> {"label": Label, "count": SpinBox, "button": Button}
@@ -22,21 +25,22 @@ var _away: Label
 func _ready() -> void:
 	name = "Military"
 	horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	var list := VBoxContainer.new()
-	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	add_child(list)
-	var garrison_head := HBoxContainer.new()
-	list.add_child(garrison_head)
+	var outer := VBoxContainer.new()
+	outer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	add_child(outer)
+	train_box = VBoxContainer.new()
+	train_box.name = "TrainBox"
+	outer.add_child(train_box)
+	research_box = VBoxContainer.new()
+	research_box.name = "ResearchBox"
+	outer.add_child(research_box)
+	train_box.visible = section != "research"
+	research_box.visible = section != "train"
+	var list: VBoxContainer = train_box
 	_garrison = Label.new()
 	_garrison.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_garrison.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	garrison_head.add_child(_garrison)
-	var send := Button.new()
-	send.name = "SendArmy"
-	send.text = "Send army"
-	send.focus_mode = Control.FOCUS_NONE
-	send.pressed.connect(func() -> void: send_army_requested.emit())
-	garrison_head.add_child(send)
+	list.add_child(_garrison)
 	_away = Label.new()
 	_away.add_theme_font_size_override("font_size", 12)
 	list.add_child(_away)
@@ -68,7 +72,7 @@ func _ready() -> void:
 			list.add_child(box)
 			rows.append({"box": box, "label": l, "bar": bar, "cancel": cancel})
 		_queue_rows[b] = rows
-	list.add_child(HSeparator.new())
+	list = research_box
 	var bs := Label.new()
 	bs.text = "Blacksmith research"
 	bs.add_theme_font_size_override("font_size", 16)

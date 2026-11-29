@@ -1,6 +1,7 @@
 extends GutTest
-## Phase A army UI wiring: roster rail, New Army sliders, command bar,
-## radial, route preview with ETA chip, column layout and LOD tokens.
+## Army UI wiring (Phase C): New Army form, the army grid, Attack / Raid
+## target mode with the hint bar, route preview with ETA chip, right-click
+## shortcut, column layout and LOD tokens.
 
 
 func before_each() -> void:
@@ -13,49 +14,67 @@ func _main() -> Node3D:
 	return main
 
 
-func test_new_army_from_sliders_and_orders_from_the_bar() -> void:
+func test_new_army_form_then_raid_in_two_clicks() -> void:
 	var main: Node3D = _main()
 	await wait_process_frames(2)
 	Game.paused = true
 	Game.ai_enabled = false
 	Game.town("player").units = {"footman": 10, "bowman": 4}
-	var cmd: Control = main.get_node("UI/ArmyCommand")
-	cmd.refresh()
-	assert_not_null(cmd.rail.get_node("Garrison"))
-	cmd.open_form("new")
-	cmd.set_form_value("footman", 6)
-	cmd.set_form_value("bowman", 0)
-	var a: Army = cmd.confirm_form()
+	var ui: Control = main.ui
+	ui.select(ActionCatalog.sel_site("player"))
+	(ui.buttons["new_army"] as ActionButton).pressed.emit()
+	assert_true(ui.form.visible)
+	ui.form.set_value("footman", 6)
+	ui.form.set_value("bowman", 0)
+	var a: Army = ui.form.confirm()
 	assert_not_null(a)
 	assert_eq(a.units, {"footman": 6})
-	assert_eq(cmd.selected_id, a.id)
-	assert_not_null(cmd.rail.get_node("Army%d" % a.id))
-	assert_true(cmd.get_node("CommandBar").visible)
-	# A then left-click a target.
-	assert_true(cmd.handle_key(KEY_R))
-	assert_eq(cmd.pending_order, Army.Order.RAID)
-	assert_true(cmd.click_target("baron"))
-	assert_eq(a.order, Army.Order.RAID)
+	assert_eq(ui.selection["kind"], "own_army")
+	assert_eq(int(ui.selection["army"]), a.id)
+	assert_string_contains(ui._portrait_title.text, a.name)
+	# R (or the Raid button) then left-click a target.
+	assert_true(ui.handle_key(KEY_R))
+	assert_eq(ui.pending, "raid")
+	assert_true(ui.hint.visible)
+	assert_string_contains(ui._hint_label.text, "Click a town to raid. Esc to cancel")
+	ui.hover_target("baron")
 	var rp: Node3D = main.get_node("RoutePreview")
 	assert_gt(rp.dot_count(), 5, "dotted route")
 	assert_string_contains(rp.chip_text(), "ETA")
+	assert_true(ui.click_target("baron"))
+	assert_eq(a.order, Army.Order.RAID)
+	assert_false(ui.hint.visible)
 	# B returns it.
-	assert_true(cmd.handle_key(KEY_B))
+	assert_true(ui.handle_key(KEY_B))
 	assert_eq(a.order, Army.Order.RETURN)
 
 
-func test_radial_offers_attack_and_raid_on_enemies_only() -> void:
+func test_esc_cancels_target_mode_then_deselects() -> void:
+	var main: Node3D = _main()
+	await wait_process_frames(1)
+	Game.paused = true
+	Game.town("player").units = {"footman": 10}
+	var a: Army = Game.create_army("player", {"footman": 5})
+	var ui: Control = main.ui
+	ui.select(ActionCatalog.sel_army(a.id))
+	(ui.buttons["attack"] as ActionButton).pressed.emit()
+	assert_eq(ui.pending, "attack")
+	assert_true(ui.handle_key(KEY_ESCAPE))
+	assert_eq(ui.pending, "")
+	assert_eq(ui.selection["kind"], "own_army")
+	assert_true(ui.handle_key(KEY_ESCAPE))
+	assert_eq(ui.selection["kind"], "none")
+
+
+func test_right_click_repeats_attack_on_enemies_only() -> void:
 	var main: Node3D = _main()
 	await wait_process_frames(2)
 	Game.paused = true
 	Game.town("player").units = {"footman": 10}
-	var cmd: Control = main.get_node("UI/ArmyCommand")
 	var a: Army = Game.create_army("player", {"footman": 5})
-	cmd.select(a.id)
-	assert_false(cmd.open_radial("player", Vector2(300, 300)))
-	assert_true(cmd.open_radial("warlord", Vector2(300, 300)))
-	assert_true(cmd.radial.visible)
-	(cmd.radial.get_node("Buttons/Attack") as Button).pressed.emit()
+	var ui: Control = main.ui
+	ui.select(ActionCatalog.sel_army(a.id))
+	assert_true(ui.right_click("warlord", ""))
 	assert_eq(a.order, Army.Order.ATTACK)
 	assert_eq(a.order_target, "warlord")
 

@@ -1,0 +1,179 @@
+extends GutTest
+## Phase C (PHASE_C_ADDENDUM C2, C4, C5.7): selection -> button set mapping,
+## disabled reasons and what each action does.
+
+
+func before_each() -> void:
+	Game.new_game(3)
+	Game.ai_enabled = false
+
+
+func _ids(sel: Dictionary) -> Array[String]:
+	return ActionCatalog.actions_for(sel)
+
+
+func test_selection_kinds() -> void:
+	assert_eq(ActionCatalog.sel_site("player")["kind"], "own_town")
+	assert_eq(ActionCatalog.sel_site("baron")["kind"], "enemy_town")
+	assert_eq(ActionCatalog.sel_site("fort_west")["kind"], "fort")
+	assert_eq(ActionCatalog.sel_site("exchange")["kind"], "exchange")
+	assert_eq(ActionCatalog.sel_site("")["kind"], "none")
+	assert_eq(ActionCatalog.sel_building("player", "barracks")["kind"], "building")
+	assert_eq(ActionCatalog.sel_building("player", "field:0")["kind"], "building")
+	assert_eq(ActionCatalog.sel_building("player", "town_hall")["kind"], "own_town")
+	Game.player_town().levels["embassy"] = 0
+	assert_eq(ActionCatalog.sel_building("player", "embassy")["kind"], "plot")
+	assert_eq(ActionCatalog.sel_building("baron", "barracks")["kind"], "enemy_town", "rival buildings select the town")
+	Game.player_town().units = {"footman": 10}
+	var mine: Army = Game.create_army("player", {"footman": 5})
+	assert_eq(ActionCatalog.sel_army(mine.id)["kind"], "own_army")
+	Game.town("baron").units = {"footman": 10}
+	var theirs: Army = Game.create_army("baron", {"footman": 5})
+	assert_eq(ActionCatalog.sel_army(theirs.id)["kind"], "enemy_army")
+
+
+func test_button_sets_per_selection() -> void:
+	assert_eq(_ids(ActionCatalog.sel_site("player")),
+		["train", "build", "research", "trade", "diplomacy", "new_army", "defend_walls", "upgrade", "info"] as Array[String])
+	assert_eq(_ids(ActionCatalog.sel_site("baron")),
+		["raid", "capture", "alliance", "trade", "gift", "intel"] as Array[String])
+	assert_eq(_ids(ActionCatalog.sel_site("fort_east")), ["capture", "intel"] as Array[String])
+	var b: Array[String] = _ids(ActionCatalog.sel_building("player", "barracks"))
+	assert_eq(b, ["upgrade", "info", "train"] as Array[String], "Barracks: Train buttons")
+	for pair: Array in [["market", "trade"], ["embassy", "diplomacy"], ["watchtower", "intel"], ["blacksmith", "research"]]:
+		Game.player_town().levels[pair[0]] = 1
+		assert_true(_ids(ActionCatalog.sel_building("player", pair[0])).has(pair[1]), "%s: %s" % pair)
+	Game.player_town().levels["embassy"] = 0
+	assert_eq(_ids(ActionCatalog.sel_building("player", "embassy")), ["build", "upgrade", "info"] as Array[String])
+	Game.player_town().units = {"footman": 10}
+	var a: Army = Game.create_army("player", {"footman": 5})
+	var army_ids: Array[String] = _ids(ActionCatalog.sel_army(a.id))
+	for id: String in ["attack", "raid", "defend_outskirts", "defend_walls", "halt", "return", "retreat",
+			"split", "merge", "burn_fields", "fight_to_last"]:
+		assert_true(army_ids.has(id), "army has %s" % id)
+	assert_lte(army_ids.size(), 15, "fits the 5x3 grid")
+	Game.town("baron").units = {"footman": 10}
+	var e: Army = Game.create_army("baron", {"footman": 5})
+	assert_eq(_ids(ActionCatalog.sel_army(e.id)), ["intel", "intercept"] as Array[String])
+
+
+func test_every_set_fits_the_grid_and_has_tooltips_with_hotkeys() -> void:
+	for kind: String in ActionCatalog.SETS:
+		assert_lte((ActionCatalog.SETS[kind] as Array).size(), 15, kind)
+	var sel: Dictionary = ActionCatalog.sel_site("baron")
+	for id: String in _ids(sel):
+		assert_string_contains(ActionCatalog.tooltip_text(sel, id), "(%s)" % ActionCatalog.key_label(id))
+
+
+func test_repair_shows_only_when_burned() -> void:
+	var sel: Dictionary = ActionCatalog.sel_building("player", "field:0")
+	assert_false(_ids(sel).has("repair"))
+	Game.player_town().fields[0]["burned"] = true
+	assert_true(_ids(sel).has("repair"))
+	assert_string_contains(ActionCatalog.disabled_reason(sel, "upgrade"), "Burned")
+
+
+func test_disabled_reasons() -> void:
+	var t: Town = Game.player_town()
+	var field: Dictionary = ActionCatalog.sel_building("player", "field:0")
+	assert_eq(ActionCatalog.disabled_reason(field, "upgrade"), "")
+	for r: String in Defs.RESOURCE_IDS:
+		t.stock[r] = 0.0
+	var reason: String = ActionCatalog.disabled_reason(field, "upgrade")
+	assert_string_starts_with(reason, "Short ")
+	var tip: String = ActionCatalog.tooltip_text(field, "upgrade")
+	assert_string_starts_with(tip, reason, "tooltip leads with the reason")
+	assert_string_contains(ActionCatalog.tooltip_bbcode(field, "upgrade"), "[color=#ff6b5e]Short")
+	# No army, no garrison: Raid has nothing to send.
+	t.units = {}
+	var baron: Dictionary = ActionCatalog.sel_site("baron")
+	assert_eq(ActionCatalog.disabled_reason(baron, "raid"), "No army available")
+	assert_eq(ActionCatalog.disabled_reason(ActionCatalog.sel_site("player"), "new_army"), "No units in the garrison")
+	t.levels["blacksmith"] = 0
+	assert_eq(ActionCatalog.disabled_reason(ActionCatalog.sel_site("player"), "research"), "Needs Blacksmith 1")
+	t.levels["watchtower"] = 0
+	assert_eq(ActionCatalog.disabled_reason(baron, "intel"), "Needs Watchtower 1")
+	assert_ne(ActionCatalog.disabled_reason(baron, "alliance"), "", "alliance needs an Embassy slot and gold")
+	assert_string_starts_with(ActionCatalog.disabled_reason(baron, "gift"), "Short")
+
+
+func test_army_reasons() -> void:
+	Game.player_town().units = {"footman": 10}
+	var a: Army = Game.create_army("player", {"footman": 1})
+	var sel: Dictionary = ActionCatalog.sel_army(a.id)
+	assert_eq(ActionCatalog.disabled_reason(sel, "split"), "Needs 2+ units")
+	assert_eq(ActionCatalog.disabled_reason(sel, "merge"), "No army here to merge with")
+	assert_eq(ActionCatalog.disabled_reason(sel, "attack"), "")
+	assert_true(Game.issue_order(a.id, Army.Order.RAID, "baron"))
+	a.travelled = a.path_length * 0.9
+	assert_string_contains(ActionCatalog.disabled_reason(sel, "return"), "recall")
+	assert_string_contains(ActionCatalog.tooltip_text(sel, "return"), "Return (B)")
+
+
+func test_run_actions() -> void:
+	var t: Town = Game.player_town()
+	var field: Dictionary = ActionCatalog.sel_building("player", "field:0")
+	assert_eq(ActionCatalog.run(field, "upgrade"), "")
+	assert_eq(t.queue.size(), 1, "Upgrade queues the build (1 click)")
+	assert_eq(ActionCatalog.run(ActionCatalog.sel_site("player"), "train"), "modal:train")
+	t.units = {"footman": 10}
+	assert_eq(ActionCatalog.run(ActionCatalog.sel_site("baron"), "raid"), "picker:raid")
+	var a: Army = Game.create_army("player", {"footman": 4})
+	var sel: Dictionary = ActionCatalog.sel_army(a.id)
+	assert_eq(ActionCatalog.run(sel, "attack"), "target:attack")
+	assert_eq(ActionCatalog.run(sel, "burn_fields"), "")
+	assert_true(a.burn_fields)
+	assert_true(ActionCatalog.is_active(sel, "burn_fields"))
+	assert_eq(ActionCatalog.run(sel, "halt"), "")
+	assert_eq(a.order, Army.Order.HALT)
+	assert_eq(ActionCatalog.run(sel, "unknown"), "blocked")
+
+
+func test_picker_sends_army_or_garrison_with_eta_and_band() -> void:
+	var t: Town = Game.player_town()
+	t.units = {"footman": 10}
+	var a: Army = Game.create_army("player", {"footman": 4})
+	var rows: Array[Dictionary] = ActionCatalog.picker_options("raid", "baron")
+	assert_eq(rows.size(), 2, "one army and the garrison")
+	assert_gt(float(rows[0]["eta"]), 0.0)
+	assert_true(rows[0]["band"] in ["Favourable", "Even", "Risky"])
+	assert_eq(int(rows[1]["army"]), -1)
+	var sent: Army = ActionCatalog.send_picked("raid", "baron", rows[0])
+	assert_eq(sent, a)
+	assert_eq(a.order, Army.Order.RAID)
+	var g: Army = ActionCatalog.send_picked("capture", "baron", ActionCatalog.picker_options("capture", "baron")[-1])
+	assert_not_null(g, "the garrison marches too")
+	assert_eq(t.unit_count(), 0)
+
+
+func test_intercept_halts_ahead_of_the_enemy() -> void:
+	Game.player_town().units = {"footman": 10}
+	var mine: Army = Game.create_army("player", {"footman": 8})
+	Game.town("warlord").units = {"footman": 10}
+	var e: Army = Game.create_army("warlord", {"footman": 5})
+	Game.issue_order(e.id, Army.Order.RAID, "player")
+	var rows: Array[Dictionary] = ActionCatalog.picker_options("intercept", "", e.id)
+	assert_eq(rows.size(), 1)
+	var sent: Army = ActionCatalog.send_picked("intercept", "", rows[0])
+	assert_eq(sent, mine)
+	assert_eq(mine.order, Army.Order.HALT)
+
+
+func test_defend_walls_all_garrison() -> void:
+	Game.player_town().units = {"footman": 6}
+	assert_gt(ActionCatalog.defend_walls_all("player"), 0)
+	var found: bool = false
+	for a: Army in Game.armies_of(Game.PLAYER_TOWN):
+		if a.order == Army.Order.DEFEND_WALLS:
+			found = true
+	assert_true(found)
+
+
+func test_cancel_upgrade_refunds() -> void:
+	var t: Town = Game.player_town()
+	var before: float = float(t.stock["wood"])
+	assert_true(Game.request_upgrade("player", "field:0"))
+	assert_lt(float(t.stock["wood"]), before)
+	assert_true(Game.cancel_upgrade("player", 0))
+	assert_almost_eq(float(t.stock["wood"]), before, 0.01)
+	assert_true(t.queue.is_empty())

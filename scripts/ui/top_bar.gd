@@ -1,0 +1,138 @@
+extends PanelContainer
+## Civ-style top bar (C1), 40 px: resource chips (icon, amount/cap, +rate;
+## red when negative, amber above 90% of cap), day and clock with pause and
+## speed in the centre, and Armies / Diplomacy / Log / Menu on the right.
+
+signal armies_pressed
+signal diplomacy_pressed
+signal log_pressed
+signal menu_pressed
+
+const SHOWN: Array[String] = ["wood", "stone", "iron", "grain", "gold"]
+
+var chips: Dictionary = {}
+var _pop: Label
+var _clock: Label
+var _pause: Button
+var _speed_buttons: Dictionary = {}
+var _timer: float = 0.0
+
+
+func _ready() -> void:
+	name = "TopBar"
+	set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	offset_bottom = UiTheme.TOP_BAR_H
+	custom_minimum_size.y = UiTheme.TOP_BAR_H
+	var sb := UiTheme.panel_box()
+	sb.set_corner_radius_all(0)
+	sb.content_margin_top = 2
+	sb.content_margin_bottom = 2
+	add_theme_stylebox_override("panel", sb)
+	var row := HBoxContainer.new()
+	row.name = "Row"
+	add_child(row)
+	var left := HBoxContainer.new()
+	left.name = "Resources"
+	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	left.add_theme_constant_override("separation", 10)
+	row.add_child(left)
+	for r: String in SHOWN:
+		var l := Label.new()
+		l.name = r.capitalize()
+		l.mouse_filter = Control.MOUSE_FILTER_PASS
+		l.add_theme_font_size_override("font_size", 13)
+		l.tooltip_text = "%s: stock / storage cap, net per minute" % r.capitalize()
+		left.add_child(l)
+		chips[r] = l
+	_pop = Label.new()
+	_pop.name = "Population"
+	_pop.mouse_filter = Control.MOUSE_FILTER_PASS
+	_pop.tooltip_text = "Population / cap. Each inner building level costs 2, each unit 1. Houses raise the cap."
+	left.add_child(_pop)
+	var mid := HBoxContainer.new()
+	mid.name = "Clock"
+	row.add_child(mid)
+	_clock = Label.new()
+	_clock.name = "Time"
+	_clock.custom_minimum_size.x = 100
+	_clock.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_clock.mouse_filter = Control.MOUSE_FILTER_PASS
+	_clock.tooltip_text = "Day and match time. Rates are per minute."
+	mid.add_child(_clock)
+	_pause = _text_button(mid, "PauseButton", "❚❚", "Pause (P). Orders still work while paused.")
+	_pause.toggle_mode = true
+	_pause.pressed.connect(func() -> void:
+		Game.paused = _pause.button_pressed
+		Game.speed_changed.emit(Game.speed))
+	for s: float in Game.SPEEDS:
+		var b := _text_button(mid, "Speed%d" % int(s), "%dx" % int(s), "Game speed %dx (%d)" % [int(s), Game.SPEEDS.find(s) + 1])
+		b.toggle_mode = true
+		b.pressed.connect(func() -> void:
+			Game.paused = false
+			Game.set_speed(s))
+		_speed_buttons[s] = b
+	var right := HBoxContainer.new()
+	right.name = "Menus"
+	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right.alignment = BoxContainer.ALIGNMENT_END
+	row.add_child(right)
+	_text_button(right, "ArmiesButton", "Armies", "Your armies: click one to select it").pressed.connect(func() -> void: armies_pressed.emit())
+	_text_button(right, "DiplomacyButton", "Diplomacy", "Relations, gifts and alliances (D with your town selected)").pressed.connect(func() -> void: diplomacy_pressed.emit())
+	_text_button(right, "LogButton", "Log", "Full event log").pressed.connect(func() -> void: log_pressed.emit())
+	_text_button(right, "MenuButton", "Menu", "Pause menu (Esc with nothing selected)").pressed.connect(func() -> void: menu_pressed.emit())
+	Game.speed_changed.connect(func(_s: float) -> void: _refresh_speed())
+	refresh()
+	_refresh_speed()
+
+
+func _text_button(parent: Control, p_name: String, text: String, tip: String) -> Button:
+	var b := Button.new()
+	b.name = p_name
+	b.text = text
+	b.tooltip_text = tip
+	b.focus_mode = Control.FOCUS_NONE
+	b.theme_type_variation = "BarButton"
+	parent.add_child(b)
+	return b
+
+
+func _process(delta: float) -> void:
+	_timer += delta
+	if _timer >= 0.25:
+		_timer = 0.0
+		refresh()
+
+
+func refresh() -> void:
+	var t: Town = Game.player_town()
+	if t == null:
+		return
+	var net: Dictionary = Economy.net_rates(t)
+	for r: String in SHOWN:
+		var l: Label = chips[r]
+		var amount: float = float(t.stock[r])
+		var rate: float = float(net.get(r, 0.0))
+		if r == "gold":
+			l.text = "%s %d %s" % [UiTheme.resource_glyph(r), int(amount), _signed(rate)]
+		else:
+			var cap: float = Economy.cap(t, r)
+			l.text = "%s %d/%d %s" % [UiTheme.resource_glyph(r), int(amount), int(cap), _signed(rate)]
+			if amount >= cap * 0.9:
+				l.add_theme_color_override("font_color", UiTheme.AMBER)
+				continue
+		if rate < 0.0:
+			l.add_theme_color_override("font_color", UiTheme.RED)
+		else:
+			l.remove_theme_color_override("font_color")
+	_pop.text = "%s %d/%d" % [UiTheme.resource_glyph("pop"), Economy.population(t), Economy.pop_cap(t)]
+	_clock.text = "Day %d  %s" % [int(Game.clock / 600.0) + 1, Game.format_clock(Game.clock)]
+
+
+func _refresh_speed() -> void:
+	_pause.set_pressed_no_signal(Game.paused)
+	for s: float in _speed_buttons:
+		(_speed_buttons[s] as Button).set_pressed_no_signal(not Game.paused and is_equal_approx(s, Game.speed))
+
+
+static func _signed(v: float) -> String:
+	return ("+%.0f" % v) if v >= 0.0 else ("%.0f" % v)

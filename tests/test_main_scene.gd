@@ -1,39 +1,10 @@
 extends GutTest
+## Phase C match UI wiring: top bar, command panel (portrait / grid /
+## minimap), selection from map clicks, modal tabs, no legacy nodes.
 
 
 func before_each() -> void:
 	Game.new_game(3)
-
-
-func test_main_scene_builds_world_and_ui() -> void:
-	var main: Node3D = (load("res://scenes/main.tscn") as PackedScene).instantiate()
-	add_child_autofree(main)
-	await wait_process_frames(2)
-	var world: Node3D = main.get_node("World")
-	for id: String in ["player", "baron", "warlord", "merchant", "fort_west", "fort_east", "exchange"]:
-		assert_true(world.sites.has(id), id)
-	assert_eq(world.site_at(Game.roads.position_of("baron") + Vector3(3, 0, 3)), "baron")
-	assert_eq(world.site_at(Vector3(0, 0, 60)), "")
-	assert_false(main.get_node("UI/TownPanel").visible)
-	main.open_site("player")
-	assert_true(main.get_node("UI/TownPanel").visible)
-	main.open_site("warlord")
-	assert_true(main.get_node("UI/SiteInfo").visible)
-
-
-func test_town_panel_upgrade_button_queues_build() -> void:
-	var main: Node3D = (load("res://scenes/main.tscn") as PackedScene).instantiate()
-	add_child_autofree(main)
-	await wait_process_frames(1)
-	Game.paused = true
-	var panel: PanelContainer = main.get_node("UI/TownPanel")
-	main.open_site("player")
-	var row: Dictionary = panel._rows["field:0"]
-	assert_false((row["button"] as Button).disabled)
-	(row["button"] as Button).pressed.emit()
-	assert_eq(Game.player_town().queue.size(), 1)
-	assert_eq((panel._rows["field:1"]["button"] as Button).text, "Build queue full")
-	Game.paused = false
 
 
 func _main() -> Node3D:
@@ -42,14 +13,98 @@ func _main() -> Node3D:
 	return main
 
 
-func test_military_tab_trains_and_cancels() -> void:
+func test_main_scene_builds_world_and_ui() -> void:
+	var main: Node3D = _main()
+	await wait_process_frames(2)
+	var world: Node3D = main.get_node("World")
+	for id: String in ["player", "baron", "warlord", "merchant", "fort_west", "fort_east", "exchange"]:
+		assert_true(world.sites.has(id), id)
+	assert_eq(world.site_at(Game.roads.position_of("baron") + Vector3(3, 0, 3)), "baron")
+	assert_eq(world.site_at(Vector3(0, 0, 60)), "")
+	var ui: Control = main.get_node("UI/MatchUI")
+	assert_not_null(ui.get_node("TopBar"))
+	assert_not_null(ui.get_node("CommandPanel/Zones/Portrait"))
+	assert_not_null(ui.get_node("CommandPanel/Zones/Actions/Grid"))
+	assert_not_null(ui.get_node("CommandPanel/Zones/MinimapZone/Minimap"))
+	assert_not_null(ui.get_node("QueueChips"))
+	assert_not_null(ui.get_node("Toasts"))
+
+
+func test_no_legacy_ui_nodes() -> void:
+	var main: Node3D = _main()
+	await wait_process_frames(1)
+	for n: String in ["HUD", "TownPanel", "SiteInfo", "EventLog", "SendArmyDialog", "ArmyPanel", "ArmyCommand",
+			"RosterRail", "CommandBar", "Radial", "DiplomacyButton"]:
+		assert_null(main.get_node("UI").find_child(n, false, false), "%s removed" % n)
+	for f: String in ["hud", "town_panel", "site_info", "send_army_dialog", "army_panel", "event_log", "army_command"]:
+		assert_false(FileAccess.file_exists("res://scripts/ui/%s.gd" % f), "%s.gd removed" % f)
+
+
+func test_clicks_select_and_fill_the_panel() -> void:
 	var main: Node3D = _main()
 	await wait_process_frames(1)
 	Game.paused = true
-	var panel: PanelContainer = main.get_node("UI/TownPanel")
-	main.open_site("player")
-	var tab: MilitaryTab = panel.military
-	tab.refresh()
+	Game.ai_enabled = false
+	var ui: Control = main.ui
+	var site: Node3D = main.world.sites["player"]
+	# Barracks slot (index 0 in the ring) -> building.
+	var TownVisual: GDScript = preload("res://scripts/world/town_visual.gd")
+	var local: Vector3 = TownVisual.ring_pos(TownVisual.ring_angle(0, TownVisual.SLOT_ORDER.size(), 1.0), TownVisual.BUILDING_RING)
+	var sel: Dictionary = main.selection_at(site.to_global(local))
+	assert_eq(sel["kind"], "building")
+	assert_eq(sel["target"], "barracks")
+	ui.select(sel)
+	assert_true(ui.buttons.has("upgrade"))
+	assert_true(ui.buttons.has("train"))
+	assert_string_contains(ui._portrait_title.text, "Barracks")
+	# Centre -> own town.
+	assert_eq(main.selection_at(Game.roads.position_of("player") + Vector3(0, 0, 0.5))["kind"], "own_town")
+	# Rival town.
+	ui.select(main.selection_at(Game.roads.position_of("baron")))
+	assert_eq(ui.selection["kind"], "enemy_town")
+	for id: String in ["raid", "capture", "alliance", "trade", "gift", "intel"]:
+		assert_true(ui.buttons.has(id), id)
+	# Esc deselects back to the capital summary.
+	assert_true(ui.handle_key(KEY_ESCAPE))
+	assert_eq(ui.selection["kind"], "none")
+	assert_string_contains(ui._portrait_sub.text, "capital")
+	Game.paused = false
+
+
+func test_upgrade_button_queues_build_in_one_click() -> void:
+	var main: Node3D = _main()
+	await wait_process_frames(1)
+	Game.paused = true
+	var ui: Control = main.ui
+	ui.select(ActionCatalog.sel_building("player", "field:0"))
+	var b: ActionButton = ui.buttons["upgrade"]
+	assert_false(b.disabled)
+	assert_string_contains(b.tooltip_text, "(U)")
+	b.pressed.emit()
+	assert_eq(Game.player_town().queue.size(), 1)
+	ui.refresh()
+	ui.select(ActionCatalog.sel_building("player", "field:1"))
+	assert_true((ui.buttons["upgrade"] as ActionButton).disabled)
+	assert_string_starts_with((ui.buttons["upgrade"] as ActionButton).tooltip_text, "Build queue full")
+	# Queue chip with a cancel x.
+	var chips: HBoxContainer = ui.queue_chips
+	chips.refresh()
+	assert_eq(chips.get_child_count(), 1)
+	(chips.get_child(0).get_node("Row/Cancel") as Button).pressed.emit()
+	assert_eq(Game.player_town().queue.size(), 0, "x cancels the build")
+	Game.paused = false
+
+
+func test_train_modal_trains_and_cancels() -> void:
+	var main: Node3D = _main()
+	await wait_process_frames(1)
+	Game.paused = true
+	var ui: Control = main.ui
+	ui.select(ActionCatalog.sel_site("player"))
+	(ui.buttons["train"] as ActionButton).pressed.emit()
+	assert_true(ui.modal.visible)
+	assert_eq(ui.modal.current(), "train")
+	var tab: MilitaryTab = ui.modal.train_tab
 	var row: Dictionary = tab._unit_rows["footman"]
 	(row["count"] as SpinBox).value = 2
 	tab.refresh()
@@ -57,48 +112,28 @@ func test_military_tab_trains_and_cancels() -> void:
 	(row["button"] as Button).pressed.emit()
 	assert_eq(Military.queue_of(Game.player_town(), "barracks").size(), 1)
 	assert_eq((tab._unit_rows["bowman"]["button"] as Button).text, "Needs Archery Range 1")
-	assert_string_contains((tab._unit_rows["bowman"]["button"] as Button).tooltip_text, "HP 70")
 	(tab._queue_rows["barracks"][0]["cancel"] as Button).pressed.emit()
 	assert_eq(Military.queue_of(Game.player_town(), "barracks").size(), 0)
+	assert_true(ui.handle_key(KEY_ESCAPE), "Esc closes the modal")
+	assert_false(ui.modal.visible)
 	Game.paused = false
 
 
-func test_send_dialog_sends_army_and_map_shows_it() -> void:
+func test_enemy_town_raid_via_picker_three_clicks() -> void:
 	var main: Node3D = _main()
 	await wait_process_frames(1)
 	Game.paused = true
-	main.open_site("baron")
-	var info: PanelContainer = main.get_node("UI/SiteInfo")
-	assert_true(info._send.visible)
-	info._send.pressed.emit()
-	var dialog: PanelContainer = main.get_node("UI/SendArmyDialog")
-	assert_true(dialog.visible)
-	assert_eq(dialog.target_id(), "baron")
-	dialog.set_count("footman", 4)
-	var a: Army = dialog.confirm()
+	Game.ai_enabled = false
+	var ui: Control = main.ui
+	ui.select(ActionCatalog.sel_site("baron"))
+	(ui.buttons["raid"] as ActionButton).pressed.emit()
+	assert_true(ui.picker.visible, "Raid opens the army picker")
+	assert_eq(ui.picker.options.size(), 1, "the garrison")
+	var a: Army = ui.picker.confirm()
 	assert_not_null(a)
-	assert_false(dialog.visible)
-	assert_eq(int(Game.player_town().units["footman"]), 2)
+	assert_false(ui.picker.visible)
+	assert_eq(a.order, Army.Order.RAID)
 	var layer: Node3D = main.get_node("Armies")
 	layer.sync()
 	assert_true(layer.visuals.has(a.id))
-	assert_eq(layer.army_at(Game.roads.position_of("player")), a.id)
-	main.open_army(a.id)
-	var ap: PanelContainer = main.get_node("UI/ArmyPanel")
-	assert_true(ap.visible)
-	ap._recall.pressed.emit()
-	assert_eq(a.mode, Army.Mode.RETURN)
-	assert_string_contains(main.get_node("UI/EventLog")._label.text, "recalled")
-	Game.paused = false
-
-
-func test_capture_warning_for_strong_walls() -> void:
-	var main: Node3D = _main()
-	await wait_process_frames(1)
-	Game.paused = true
-	Game.town("warlord").levels["wall"] = 3
-	var dialog: PanelContainer = main.get_node("UI/SendArmyDialog")
-	dialog.open("player", "warlord")
-	dialog.set_mode(Army.Mode.CAPTURE)
-	assert_string_contains(dialog._info.text, "Siege Engine")
 	Game.paused = false

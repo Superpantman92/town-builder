@@ -166,6 +166,28 @@ func request_upgrade(town_id: String, target: String) -> bool:
 	return true
 
 
+## Queue chip [x]: cancels a queued build and refunds it.
+func cancel_upgrade(town_id: String, index: int) -> bool:
+	var t: Town = town(town_id)
+	if t == null or not t.cancel_upgrade(index):
+		return false
+	resources_changed.emit(town_id)
+	return true
+
+
+## Queue chip [x]: cancels research `index` and refunds it.
+func cancel_research(town_id: String, index: int) -> bool:
+	var t: Town = town(town_id)
+	if t == null or index < 0 or index >= t.research_queue.size():
+		return false
+	var cost: Dictionary = t.research_queue[index].get("cost", {})
+	for r: String in cost:
+		t.stock[r] = float(t.stock.get(r, 0.0)) + float(cost[r])
+	t.research_queue.remove_at(index)
+	resources_changed.emit(town_id)
+	return true
+
+
 func request_repair(town_id: String, index: int) -> bool:
 	var t: Town = town(town_id)
 	if t == null or not t.repair_field(index):

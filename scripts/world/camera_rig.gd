@@ -1,6 +1,7 @@
 extends Node3D
 ## 3/4 isometric-style camera: 45 deg yaw (player town at the south of the view), ~40 deg pitch, narrow perspective.
-## WASD / arrows, screen-edge and right-drag pan; mouse wheel zoom.
+## Arrow keys, screen-edge and middle-drag pan; mouse wheel zoom. Letter
+## keys never pan: they are action hotkeys (each key does one thing).
 
 @export var pan_speed: float = 60.0
 @export var min_distance: float = 40.0
@@ -28,20 +29,19 @@ func focus(target: Vector3) -> void:
 	_apply()
 
 
-## True while an army is selected: A and W are order hotkeys (Attack, Defend
-## Walls), so only the arrow keys pan on those axes.
-var order_keys: bool = false
+## Keys that pan the camera (tested against every action hotkey).
+const PAN_KEYS: Array[int] = [KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT]
 
 
 func _process(delta: float) -> void:
 	var move := Vector2.ZERO
-	if (Input.is_key_pressed(KEY_W) and not order_keys) or Input.is_key_pressed(KEY_UP):
+	if Input.is_key_pressed(KEY_UP):
 		move.y -= 1
-	if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN):
+	if Input.is_key_pressed(KEY_DOWN):
 		move.y += 1
-	if (Input.is_key_pressed(KEY_A) and not order_keys) or Input.is_key_pressed(KEY_LEFT):
+	if Input.is_key_pressed(KEY_LEFT):
 		move.x -= 1
-	if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT):
+	if Input.is_key_pressed(KEY_RIGHT):
 		move.x += 1
 	if edge_pan and not _dragging and DisplayServer.window_is_focused():
 		var vp: Viewport = get_viewport()
@@ -63,7 +63,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			zoom(-0.1)
 		elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN and mb.pressed:
 			zoom(0.1)
-		elif mb.button_index == MOUSE_BUTTON_RIGHT:
+		elif mb.button_index == MOUSE_BUTTON_MIDDLE:
 			_dragging = mb.pressed
 	elif event is InputEventMouseMotion and _dragging:
 		var mm := event as InputEventMouseMotion

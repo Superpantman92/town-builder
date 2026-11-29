@@ -1,0 +1,128 @@
+class_name InfoText
+extends RefCounted
+## Text for the portrait zone (C1 left) and the Info / View Intel tab, per
+## selection (see ActionCatalog). Pure functions over Game.
+
+
+static func units_text(d: Dictionary) -> String:
+	return MilitaryTab.units_text(d)
+
+
+## {"title", "subtitle", "lines": Array[String], "owner", "color", "bar", "bar_text"}
+## "bar" < 0 hides the progress / strength bar.
+static func portrait(sel: Dictionary) -> Dictionary:
+	var kind: String = sel.get("kind", "none")
+	var out: Dictionary = {"title": "", "subtitle": "", "lines": [] as Array[String], "owner": "neutral",
+		"color": Palette.NEUTRAL, "bar": -1.0, "bar_text": ""}
+	var lines: Array[String] = []
+	match kind:
+		"none", "own_town":
+			var t: Town = Game.site(sel.get("site", Game.PLAYER_TOWN))
+			if t == null:
+				t = Game.player_town()
+			if t == null:
+				return out
+			out["title"] = t.display_name
+			out["subtitle"] = "Your capital" if kind == "none" else "Your town · Town Hall L%d" % t.level("town_hall")
+			out["owner"] = t.owner
+			out["color"] = t.color
+			lines.append("Wall L%d · Garrison %d · Pop %d/%d" % [t.level("wall"), t.unit_count(), Economy.population(t), Economy.pop_cap(t)])
+			lines.append("Armies %d/%d · Build queue %d/%d" % [Game.armies_of_town(t.id).size(), Game.army_cap(t.id), t.queue.size(), t.queue_slots()])
+			if not t.queue.is_empty():
+				var q: Dictionary = t.queue[0]
+				out["bar"] = 1.0 - float(q["time_left"]) / maxf(float(q["time_total"]), 0.001)
+				out["bar_text"] = "%s → L%d" % [t.def_of(q["target"])["name"], int(q["to_level"])]
+		"building", "plot":
+			var t: Town = Game.town(sel["site"])
+			var target: String = sel["target"]
+			var d: Dictionary = t.def_of(target)
+			out["title"] = String(d.get("name", target))
+			out["owner"] = t.owner
+			out["color"] = t.color
+			var lv: int = t.target_level(target)
+			out["subtitle"] = "Empty plot · not built yet" if kind == "plot" else "Level %d/%d" % [lv, int(d["max_level"])]
+			lines.append(BuildTab.effect_text(t, target))
+			for q: Dictionary in t.queue:
+				if q["target"] == target:
+					out["bar"] = 1.0 - float(q["time_left"]) / maxf(float(q["time_total"]), 0.001)
+					out["bar_text"] = "Building L%d · %s left" % [int(q["to_level"]), Game.format_clock(ceilf(float(q["time_left"])))]
+					break
+		"enemy_town", "fort", "exchange":
+			var t: Town = Game.site(sel["site"])
+			if t == null:
+				out["title"] = String(Game.roads.nodes[sel["site"]]["name"])
+				out["subtitle"] = "Neutral market · trade for gold"
+				out["color"] = Color(0.9, 0.8, 0.4)
+				lines.append("Buy and sell resources for gold, +/-10% fee")
+			else:
+				out["title"] = t.display_name
+				out["owner"] = t.owner
+				out["color"] = t.color if not t.is_fort or t.owner == Game.PLAYER_TOWN else Palette.NEUTRAL
+				out["subtitle"] = "%s of %s" % ["Fort" if t.is_fort else "Town", Game.owner_name(t.owner)]
+				lines.append("Wall L%d%s" % [t.level("wall"), " · BREACHED" if t.breach != "" else ""])
+				lines.append(intel_line(t))
+				if t.owner != "neutral" and t.owner != Game.PLAYER_TOWN:
+					var rel: int = Game.diplomacy.relation(Game.PLAYER_TOWN, t.owner)
+					lines.append("Relation %+d%s" % [rel, " · Allied" if Game.diplomacy.allied(Game.PLAYER_TOWN, t.owner) else ""])
+		"own_army", "enemy_army":
+			var a: Army = Game.army(int(sel["army"]))
+			if a == null:
+				return out
+			out["title"] = a.name if a.name != "" else "%s army" % Game.owner_name(a.owner)
+			out["owner"] = a.owner
+			var home: Town = Game.town(a.origin)
+			out["color"] = home.color if home != null else Palette.NEUTRAL
+			var tail: String = Army.STATE_NAMES[a.state]
+			if a.engagement_id >= 0:
+				tail = "In battle"
+			elif a.state == Army.State.MARCHING:
+				tail = "Marching · ETA %s" % Game.format_clock(ceilf(a.eta()))
+			elif a.state == Army.State.RAIDING:
+				tail = "Raiding %d%%" % roundi(Game.raid_progress(a) * 100.0)
+			var dest: Town = Game.site(a.order_target)
+			var where: String = dest.display_name if dest != null else String(Game.roads.nodes.get(a.order_target, {}).get("name", ""))
+			out["subtitle"] = "%s%s · %s" % [a.order_name(), " → " + where if where != "" else "", tail]
+			if kind == "own_army":
+				lines.append(units_text(a.units))
+				var flags: PackedStringArray = []
+				if a.burn_fields:
+					flags.append("Burn fields")
+				if a.fight_to_last:
+					flags.append("Fight to the last")
+				if not a.loot.is_empty():
+					flags.append("Carrying " + MilitaryTab.cost_short(a.loot))
+				if not flags.is_empty():
+					lines.append(" · ".join(flags))
+			else:
+				var r: Dictionary = Game.intel_report(a.id, Game.PLAYER_TOWN)
+				lines.append(Intel.describe(r, Game.owner_name(a.owner)) if not r.is_empty() else "%d units (estimate)" % a.size())
+			out["bar"] = a.strength()
+			out["bar_text"] = "Strength %d%%" % roundi(a.strength() * 100.0)
+	out["lines"] = lines
+	return out
+
+
+## What the player's Watchtower shows about a site's garrison.
+static func intel_line(t: Town) -> String:
+	var lv: int = Game.intel_level(Game.PLAYER_TOWN, t.id)
+	if t.owner == Game.PLAYER_TOWN:
+		return "Garrison: " + units_text(t.units)
+	if lv <= 0:
+		return "Garrison: unknown (build a Watchtower)"
+	if lv <= 2:
+		return "Garrison: about %d units" % (roundi(t.unit_count() / 5.0) * 5)
+	return "Garrison: " + units_text(t.units)
+
+
+## Info / View Intel tab body (BBCode).
+static func describe(sel: Dictionary) -> String:
+	var p: Dictionary = portrait(sel)
+	var lines: PackedStringArray = ["[b]%s[/b]" % p["title"], String(p["subtitle"])]
+	for l: String in p["lines"]:
+		lines.append(l)
+	if sel.get("kind", "") == "building" or sel.get("kind", "") == "plot":
+		var t: Town = Game.town(sel["site"])
+		lines.append("")
+		lines.append(String(t.def_of(sel["target"]).get("description", "")))
+		lines.append(ActionCatalog.tooltip_text(sel, "upgrade"))
+	return "\n".join(lines)

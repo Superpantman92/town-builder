@@ -40,3 +40,7 @@ anti_aliasing/quality/msaa_3d=2
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
 environment/defaults/default_clear_color=Color(0.12, 0.18, 0.16, 1)
+
+[gui]
+
+timers/tooltip_delay_sec=0.3
