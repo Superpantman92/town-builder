@@ -280,3 +280,23 @@ func test_capital_loss_switches_managed_town() -> void:
 	assert_almost_eq(float(capital.stock["wood"]), lost_wood, 0.01)
 	assert_lt(float(baron.stock["wood"]), 333.0)
 	assert_false(Game.match_over)
+
+
+func test_town_list_and_advisor_panel_show_e3b_data() -> void:
+	Game.town("baron").owner = "player"
+	assert_eq(preload("res://scripts/ui/match_ui.gd").held_towns(), ["player", "baron"] as Array[String])
+	_cartographers(Game.player_town())
+	Game.town("baron").owner = "baron"
+	Game.step(600.0)
+	var panel: ScreenPanel = preload("res://scripts/ui/advisor_panel.gd").new()
+	add_child_autofree(panel)
+	panel.call("show_report", Game.advisor_reports.back())
+	var intel: VBoxContainer = panel.get("_intel")
+	assert_true(intel.visible)
+	var texts: PackedStringArray = []
+	for c: Node in intel.get_children():
+		texts.append((c as Label).text)
+	var all: String = "\n".join(texts)
+	assert_true(all.contains("Spy Network"), all)
+	assert_true(all.contains("Stock (estimate)"), all)
+	assert_true(all.contains("Intent"), all)

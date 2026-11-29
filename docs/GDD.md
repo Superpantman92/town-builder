@@ -59,8 +59,9 @@ Forts: neutral, 20 units, L2 wall, no economy. Owner gets +10% production, forwa
 - L1: exact ETA + attacker identity.
 - L2: relative size band (Smaller/Similar/Larger/Overwhelming vs your garrison).
 - L3: composition (infantry/ranged/siege %) + mode (Raid/Capture).
-- L4: exact counts; also spots armies on any road within 1 node of your territory.
-Allies share intel at their own level.
+- L4 (Spy Network research at a Watchtower L3): exact unit counts; each rival's Town Hall level, plot buildings and an estimate of their stock; click an enemy town to inspect it. Army sight stays map-wide (from L3).
+- L5 (Royal Cartographers research, needs Spy Network): advisor reports every 5 minutes with live data and AI intent lines.
+Allies share intel at their own level (including L4 / L5 research). See section 20.
 
 ## 7. Trade and alliances
 - Trade board (primary; Place Trade K, also on the right-edge strip): Place Trade opens a panel with "I'll give" and "Give me" resource pickers. It is available from Town Hall 1 with no Market; the trader level is max(1, Market level). Lot size = trader level (L1 = 1, L5 = 5) and is applied to BOTH sides of the ratio, so a L1 trader offering 5 wood for 5 gold posts five 1-wood-for-1-gold lots. Steps 1 / 5 / 50 unlock at L1 / L2 / L3; the maximum give side per offer is 5 / 20 / 50 / 100 / 200 for trader L1–L5. Ratios are 1:1, 2:1, 1:2, 3:1, 1:3, 3:2 and 2:3 (give:want). Offers are rounded down to whole lots; there is no remainder lot. The give side is escrowed when posted, so it cannot be spent twice, and cancelling refunds the unsold lots. One click on a rival offer buys exactly one lot; a click on your own offer withdraws it. If the buyer's store (or the seller's store for the payment) cannot hold a whole lot, the lot is rejected and nothing is charged. AI rivals post fair-ish surplus-for-deficit offers on their loop and buy lots from player offers.
@@ -140,7 +141,7 @@ Data lives in `data/ai.json` (AI, diplomacy, trade) and `data/units.json` (`mili
 - Warnings: every RAID / CAPTURE sent at a town raises a warning (red banner, event log line, red pulsing marker under the army). Forts are not warned. A warning ends when the army arrives, is beaten or turns home.
 - Intel and army visibility now follow the Phase E3a rules in section 20.
 - Meet on road: the banner offers all or half of the threatened town's garrison and an intercept node from the attacker's remaining path (nearest to the town first). Uses `Game.intercept`. Hold at town is the default.
-- AI loop every 15 s game time: defend (meet on road if own garrison power >= attacker estimate; estimate = exact units at intel L4, else attacker count x a footman), fix the lowest-stock resource field (grain first when grain net <= +0.1/min), one weighted build pick, one weighted train batch (only while grain net >= +0.3/min, batch 1–5, sized grain_net / 0.2), then attack. Power = sum count x hp x average damage; defence = garrison power x (1 + 10% per wall level). Strike force = army_share of the garrison (Baron 0.5, Warlord 0.8, Merchant 0.6), at least 6 units, one army out at a time. Raid if ratio > max(1.2, personality attack ratio) or the target has no garrison; capture if ratio > 1.8 (and > the personality ratio) and it has siege (forts are only captured). Personality attack ratios: Baron 2.5, Warlord 1.2, Merchant 1.5. Warlord targets the lowest defence and burns fields; the Merchant goes after forts. No AI target is the player before 300 s.
+- AI loop every 15 s game time: defend (meet on road if own garrison power >= attacker estimate; estimate by its own intel level, see section 20), fix the lowest-stock resource field (grain first when grain net <= +0.1/min), one weighted build pick, one weighted train batch (only while grain net >= +0.3/min, batch 1–5, sized grain_net / 0.2), then attack. Power = sum count x hp x average damage; defence = garrison power x (1 + 10% per wall level), as far as its intel shows it (section 20). Strike force = army_share of the garrison (Baron 0.5, Warlord 0.8, Merchant 0.6), at least 6 units, one army out at a time. Raid if ratio > max(1.2, personality attack ratio) or its intel (L4+) shows the target has no garrison; capture if ratio > 1.8 (and > the personality ratio) and it has siege (forts are only captured). Personality attack ratios: Baron 2.5, Warlord 1.2, Merchant 1.5. Warlord targets the lowest defence and burns fields; the Merchant goes after forts. No AI target is the player before 300 s.
 - Difficulty multiplies AI production: Easy 0.8, Normal 1.0, Hard 1.25 (`Town.production_mult`).
 - AI diplomacy: relations between AIs drift by sign(sum of their ally biases) each loop (Baron +10, Warlord -20, Merchant +25); two positive-bias AIs ally at >= +30. AI rivals post fair-ish board offers from surplus for their deficit (chance `ai_offer_chance` per loop) and buy one lot from a player offer when they want it (`ai_buy_chance`). The old pop-up 150-for-120 AI offer is retired; the trade board replaces it.
 - Market: 2 merchants per level x 50 carry caps a direct offer. Prototype: trades are delivered instantly (no walking carts yet). AI accepts a direct offer when relations >= 0, it keeps 5 spare of what it gives, the offer is fair (give value >= 0.8 x want value at Exchange base prices), and it needs what it gets (its deficit or it has less of it). A fair trade gives +5 relation. Fixed swap 2:1, 3:2 at Market L5. The trade board (section 7) is the primary path; its offers need no Market and use escrow.
@@ -360,7 +361,7 @@ All values live in `data/economy.json` (buildings, levels, outputs, plots, raid/
   Woodcutter (7.5 wood/min) TH2 (200 wood) lands around 30 minutes, not the 12-15 target; the next
   tuning pass should lower TH2's cost or raise TH1 output.
 
-## 20. Phase E3a: fog, Watchtower intel and advisor reports
+## 20. Phase E3: fog, Watchtower intel and advisor reports (E3a + E3b)
 
 Intel tuning lives in `data/economy.json` under `intel`. The working Watchtower level
 is the highest across your towns and your direct allies' towns. The resource-only
@@ -372,6 +373,35 @@ Watchtower costs are 40W/60S, 120W/160S/60I and 250W/300S/140I.
 | 1 | Ranked faction names | Exact ETA and attacker name | Base plus 2 road nodes from each holding |
 | 2 | Ranked names, score bands and the diplomacy web | Adds the army size band | Base plus 3 road nodes from each holding |
 | 3 | Ranked names, exact scores, trends and diplomacy web | Adds composition and raid or capture | Map-wide, live |
+| 4 | Adds exact unit counts per faction and, for each rival town, its Town Hall and wall levels, plot buildings, an estimate of its stock and its exact garrison | Adds exact unit counts | Map-wide, live; click an enemy town or fort and View Intel (V) to inspect it |
+| 5 | Every 300 s with live data (no delay), plus AI intent lines ("The Warlord plans to raid Greywatch", "... is marching to capture ...", "... is massing troops at ...") | As L4 | As L4 |
+
+**E3b research (`intel.research`).** L4 and L5 are research at a Watchtower L3, in the
+town's one research slot (shared with the Blacksmith). Resource-only costs:
+Spy Network 60W/60S/30I (150), 90 s, needs Watchtower 3; Royal Cartographers
+100W/100S/50I (250), 150 s, needs Spy Network. A town provides the research level only
+while its Watchtower is still at L3 (a capture that knocks it to L2 drops it to L2).
+`territory_road_hops` is `[0, 2, 3, 3, 3]` and is clamped to its last entry, so any level
+at or above `map_wide_level` (3) stays map-wide. Inspect stock estimates are rounded to the
+nearest `stock_estimate_step` (25). When the player reaches L5 the next report comes at most
+300 s later and every report after it is live, 300 s apart. The first report is still 10:00.
+
+**AI intel.** Each AI gets its own filtered advisor report at every delivery
+(`Game.ai_reports`) and uses `Game.intel_level(owner)`. Its target defence is exact only at
+L4+. Below that it estimates a rival site's garrison from its own report (L3: exact
+military score, L2: band midpoint with the top band at 1.5x the last cutoff, L0-L1 or before
+the first report: 4 footmen, the starting garrison) split across the sites that faction holds,
+with an assumed wall of L0; neutral forts use their published starting garrison and wall from
+`data/map.json`. Below L4 it never treats a garrison as known-empty. When warned it estimates
+the attacker as exact units (L4+), the size band midpoint (0.5 / 1.0 / 1.8 / 3.0) x its
+garrison count x a footman (L2-L3), or the sighted column size x a footman (L0-L1). It only
+meets an attacker on the road when that army is in its sight; otherwise it holds the walls.
+
+**Managed town.** The player's Build, Train and Research tabs, the top bar, the capital card
+and New Army use the managed town (`Game.player_town_id()`): the capital by default, switched
+by clicking one of your towns or the "Towns n/m: next" link on the town card. If it falls, the
+managed town switches to the capital or the first town you still hold. The owner id `player`
+stays the faction id.
 
 Towns, forts and roads are always on the map. Your armies and holdings are always visible.
 Beyond a town's outskirts, a road segment is in sight when both endpoints are in sight.
