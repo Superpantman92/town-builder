@@ -82,30 +82,31 @@ func test_swap_ratios() -> void:
 
 
 func test_exchange_pricing_and_clamp() -> void:
-	var ref: float = Exchange.reference_stock()
-	assert_almost_eq(Exchange.mid_price("wood", ref), 1.0, 0.001)
-	assert_almost_eq(Exchange.mid_price("iron", ref), 2.0, 0.001)
-	assert_almost_eq(Exchange.mid_price("wood", ref * 2.0), 0.5, 0.001)
-	assert_almost_eq(Exchange.mid_price("wood", ref * 100.0), 0.4, 0.001, "clamped low")
-	assert_almost_eq(Exchange.mid_price("wood", 1.0), 2.5, 0.001, "clamped high")
 	var ex := Exchange.new()
+	assert_almost_eq(ex.mid_price("wood"), 10.0, 0.001, "market base in silver")
+	assert_almost_eq(ex.mid_price("iron"), 20.0, 0.001)
 	assert_gt(ex.buy_price("wood"), ex.sell_price("wood"))
-	assert_almost_eq(ex.buy_price("wood"), 1.025, 0.001, "5% spread, no instant fee")
+	assert_eq(ex.buy_cost("wood", 1.0), 11, "5% spread rounds the buy up")
+	assert_eq(ex.sell_gain("wood", 1.0), 9, "5% spread rounds the sell down")
 	var t: Town = Game.player_town()
-	var gold: float = float(t.stock["gold"])
+	t.set_level("market", 1)
+	var gold: int = int(t.stock["gold"])
 	assert_true(ex.sell(t, "wood", 20.0))
-	assert_gt(float(t.stock["gold"]), gold)
-	ex.stock["wood"] = ref * 2.0
+	assert_eq(int(t.stock["gold"]), gold + 180, "20 wood x 9s")
+	var mid: float = ex.mid_price("wood")
+	assert_true(ex.buy(t, "wood", 1))
+	assert_gt(ex.mid_price("wood"), mid, "a buy nudges the shared market up")
+	ex.market.prices["wood"] = 15.0
 	ex.drift(600.0)
-	assert_lt(float(ex.stock["wood"]), ref * 2.0)
+	assert_lt(ex.mid_price("wood"), 15.0, "mean reversion pulls a shifted price back toward base")
 
 
 func test_relation_changes_and_alliance_threshold() -> void:
 	var d: Diplomacy = Game.diplomacy
 	Game.player_town().set_level("embassy", 1)
-	Game.player_town().stock["gold"] = 50.0
+	Game.player_town().stock["gold"] = 500
 	assert_false(Game.propose_alliance("player", "merchant"), "relation 0 < 30")
-	assert_eq(int(Game.player_town().stock["gold"]), 50, "proposing is free since Phase E2")
+	assert_eq(int(Game.player_town().stock["gold"]), 500, "proposing is free since Phase E2")
 	assert_true(Game.gift("player", "merchant", "wood", 25.0))
 	assert_eq(d.relation("player", "merchant"), 5)
 	d.on_fair_trade("player", "merchant")

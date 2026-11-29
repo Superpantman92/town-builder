@@ -124,7 +124,7 @@ func test_halted_army_is_a_roadblock() -> void:
 
 func test_undefended_raid_loots_burns_and_carries_home() -> void:
 	var t: Town = Game.town("baron")
-	t.stock = {"wood": 60.0, "stone": 60.0, "iron": 60.0, "grain": 60.0, "gold": 30.0}
+	t.stock = {"wood": 60.0, "stone": 60.0, "iron": 60.0, "grain": 60.0, "gold": 300.0}
 	var a: Army = _army("player", {"footman": 20})
 	Game.set_burn_fields(a.id, true)
 	var wood_before: float = float(Game.player_town().stock["wood"])
@@ -191,7 +191,7 @@ func test_raid_takes_field_share_and_respects_hideout() -> void:
 
 func test_defended_outskirts_stop_looting() -> void:
 	var t: Town = Game.town("baron")
-	t.stock = {"wood": 60.0, "stone": 60.0, "iron": 60.0, "grain": 60.0, "gold": 30.0}
+	t.stock = {"wood": 60.0, "stone": 60.0, "iron": 60.0, "grain": 60.0, "gold": 300.0}
 	var before: Dictionary = t.stock.duplicate()
 	var d: Army = _army("baron", {"trained_footman": 40})
 	assert_true(Game.issue_order(d.id, Army.Order.DEFEND_OUTSKIRTS, "baron"))
@@ -227,7 +227,7 @@ func test_raid_outskirts_combat_is_deterministic() -> void:
 func test_intercepting_a_raider_recovers_its_loot() -> void:
 	var raider: Army = _army("warlord", {"footman": 8})
 	Game.issue_order(raider.id, Army.Order.RAID, "player")
-	raider.loot = {"wood": 120.0, "gold": 30.0}
+	raider.loot = {"wood": 120.0, "gold": 300.0}
 	Game.player_town().units = {"trained_footman": 30}
 	var guard: Army = Game.respond_to_warning(raider.id, "road")
 	assert_not_null(guard)

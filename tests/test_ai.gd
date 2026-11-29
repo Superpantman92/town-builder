@@ -171,3 +171,9 @@ func _total_levels() -> int:
 		for p: Dictionary in t.plots:
 			n += int(p["level"])
 	return n
+
+
+func test_every_personality_will_build_a_market() -> void:
+	for owner: String in Defs.ai["personalities"]:
+		var weights: Dictionary = Defs.ai["personalities"][owner].get("build", {})
+		assert_gt(float(weights.get("market", 0.0)), 0.0, "%s includes a Market in its build weights" % owner)

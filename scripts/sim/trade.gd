@@ -20,17 +20,39 @@ static func capacity(t: Town) -> float:
 	return merchants(t) * float(Defs.trade("merchant_carry"))
 
 
-## Fixed swap at your own Market: pay `amount` of `give`, get amount / ratio of `want`.
-## Rejects the whole swap when the received goods would overflow the store.
-static func swap(t: Town, give: String, want: String, amount: float) -> bool:
-	if t.level("market") < 1 or give == want or amount <= 0.0 or float(t.stock.get(give, 0.0)) < amount:
-		return false
+## "" when the fixed Market swap can happen, else a short UI reason.
+static func swap_block_reason(t: Town, give: String, want: String, amount: float) -> String:
+	if t == null:
+		return "No town"
+	if t.level("market") < 1:
+		return "Build a Market"
+	if give == want or not Defs.resources.has(give) or not Defs.resources.has(want):
+		return "Pick two different resources"
+	if amount <= 0.0:
+		return "Choose an amount"
+	if float(t.stock.get(give, 0.0)) < amount:
+		return "Not enough %s" % give.capitalize()
 	var gain: float = amount / swap_ratio(t)
 	var cap: float = Economy.cap(t, want)
 	if not is_inf(cap) and float(t.stock[want]) + gain > cap:
+		return "Storage full for %s" % want.capitalize()
+	return ""
+
+
+## Fixed swap at your own Market: pay `amount` of `give`, get amount / ratio of `want`.
+## Rejects the whole swap when the received goods would overflow the store.
+static func swap(t: Town, give: String, want: String, amount: float) -> bool:
+	if swap_block_reason(t, give, want, amount) != "":
 		return false
-	t.stock[give] = float(t.stock[give]) - amount
-	t.stock[want] = float(t.stock[want]) + gain
+	var gain: float = amount / swap_ratio(t)
+	if give == "gold":
+		t.stock[give] = int(t.stock[give]) - Currency.round_half_up(amount)
+	else:
+		t.stock[give] = float(t.stock[give]) - amount
+	if want == "gold":
+		t.stock[want] = int(t.stock[want]) + Currency.round_half_up(gain)
+	else:
+		t.stock[want] = float(t.stock[want]) + gain
 	return true
 
 
@@ -78,8 +100,16 @@ static func execute(a: Town, give: String, give_amt: float, b: Town, want: Strin
 	if (not is_inf(b_cap) and float(b.stock[give]) + give_amt > b_cap) \
 			or (not is_inf(a_cap) and float(a.stock[want]) + want_amt > a_cap):
 		return false
-	a.stock[give] = float(a.stock[give]) - give_amt
-	b.stock[give] = float(b.stock[give]) + give_amt
-	b.stock[want] = float(b.stock[want]) - want_amt
-	a.stock[want] = float(a.stock[want]) + want_amt
+	if give == "gold":
+		a.stock[give] = int(a.stock[give]) - Currency.round_half_up(give_amt)
+		b.stock[give] = int(b.stock[give]) + Currency.round_half_up(give_amt)
+	else:
+		a.stock[give] = float(a.stock[give]) - give_amt
+		b.stock[give] = float(b.stock[give]) + give_amt
+	if want == "gold":
+		b.stock[want] = int(b.stock[want]) - Currency.round_half_up(want_amt)
+		a.stock[want] = int(a.stock[want]) + Currency.round_half_up(want_amt)
+	else:
+		b.stock[want] = float(b.stock[want]) - want_amt
+		a.stock[want] = float(a.stock[want]) + want_amt
 	return true

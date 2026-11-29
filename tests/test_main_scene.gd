@@ -171,7 +171,11 @@ func test_place_trade_is_visible_from_the_start_and_esc_closes_it() -> void:
 	var ui: Control = main.ui
 	ui.select(ActionCatalog.sel_none())
 	assert_true(ui.buttons.has("place_trade"), "Place Trade is in the start command grid")
-	assert_false((ui.buttons["place_trade"] as ActionButton).disabled, "available at Town Hall 1 with no Market")
+	assert_true((ui.buttons["place_trade"] as ActionButton).disabled, "no Market: Place Trade is blocked")
+	assert_string_contains(ActionCatalog.disabled_reason(ui.selection, "place_trade"), "Build a Market")
+	Game.player_town().set_level("market", 1)
+	ui.refresh()
+	assert_false((ui.buttons["place_trade"] as ActionButton).disabled, "Market L1 unlocks Place Trade")
 	(ui.buttons["place_trade"] as ActionButton).pressed.emit()
 	assert_true(ui.place_trade_panel.visible, "the right-side panel opens")
 	assert_false(ui.trade_strip.visible, "the strip steps aside while placing")
@@ -214,6 +218,8 @@ func test_offer_strip_click_buys_one_lot() -> void:
 	await wait_process_frames(1)
 	Game.paused = true
 	var ui: Control = main.ui
+	Game.town("merchant").set_level("market", 1)
+	Game.player_town().set_level("market", 1)
 	var offer: Dictionary = Game.place_trade_offer("merchant", "wood", "gold", Vector2i(1, 1), 5.0)
 	assert_false(offer.is_empty())
 	ui.trade_strip.call("refresh")
@@ -226,7 +232,7 @@ func test_offer_strip_click_buys_one_lot() -> void:
 	var chimes: int = Sfx.trades
 	tile.pressed.emit()
 	assert_almost_eq(float(p.stock["wood"]), wood_before + float(offer["give_per_lot"]), 0.001)
-	assert_almost_eq(float(p.stock["gold"]), gold_before - float(offer["want_per_lot"]), 0.001)
+	assert_almost_eq(int(p.stock["gold"]), int(gold_before) - int(offer["want_per_lot"]) - TradeBoard.fee_silver(offer), 0.001, "ask plus the 5% fee")
 	assert_eq(int(offer["lots_left"]), 4, "one lot ticked off")
 	assert_eq(Sfx.trades, chimes + 1, "trade chime")
 	Game.paused = false

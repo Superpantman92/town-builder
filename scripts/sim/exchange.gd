@@ -1,77 +1,132 @@
 class_name Exchange
 extends RefCounted
-## The Lumbria Exchange (GDD section 7): buy / sell resources for gold.
-## mid = base x 20 / stock, with stock counted in lots of reference / 20
-## (so mid = base at the reference stock), clamped 0.4-2.5x base. Buy = mid x (1 + spread/2), sell =
-## mid x (1 - spread/2). Stock drifts back to the reference over time.
-## Prototype: trades are instant; the 5% spread is the whole cost (no instant fee).
+## The Lumbria Exchange (GDD section 7): buy / sell produced resources for the
+## shared Market price in silver (docs/REDESIGN_ECONOMY_SLOTS.md section 11).
+## Buy = mid x (1 + spread/2) rounded up; sell = mid x (1 - spread/2) rounded
+## down, so the player always pays a little above and receives a little below
+## the mid. Buying lifts the market price and selling lowers it.
 
-## resource -> stock held by the Exchange.
-var stock: Dictionary = {}
+var market: Market
 
 
-func _init() -> void:
-	for r: String in base_prices():
-		stock[r] = reference_stock()
+func _init(p_market: Market = null) -> void:
+	market = p_market if p_market != null else Market.new()
 
 
 static func base_prices() -> Dictionary:
-	return Defs.trade("exchange_base")
+	# Produced resources at their market base, plus gold at its silver value
+	# so trade-ratio fairness can compare a resource lot with a gold ask.
+	var out: Dictionary = Market.base_prices().duplicate()
+	out["gold"] = float(Market.silver_per_gold())
+	return out
 
 
-static func reference_stock() -> float:
-	return float(Defs.trade("exchange_reference_stock"))
-
-
-## Mid price in gold per unit. `stock_units` is in units of reference / 20.
-static func mid_price(resource: String, p_stock: float) -> float:
-	var base: float = float(base_prices()[resource])
-	var scale: float = float(Defs.trade("exchange_price_scale"))
-	var units: float = maxf(p_stock / (reference_stock() / scale), 0.001)
-	var mid: float = base * scale / units
-	return clampf(mid, base * float(Defs.trade("exchange_clamp_min")), base * float(Defs.trade("exchange_clamp_max")))
+## Current market mid in silver per unit.
+func mid_price(resource: String) -> float:
+	return market.price(resource)
 
 
 func buy_price(resource: String) -> float:
-	var fee: float = float(Defs.trade("exchange_instant_fee"))
-	return mid_price(resource, float(stock[resource])) * (1.0 + float(Defs.trade("exchange_spread")) / 2.0) * (1.0 + fee)
+	return mid_price(resource) * (1.0 + Market.exchange_spread() / 2.0)
 
 
 func sell_price(resource: String) -> float:
-	var fee: float = float(Defs.trade("exchange_instant_fee"))
-	return mid_price(resource, float(stock[resource])) * (1.0 - float(Defs.trade("exchange_spread")) / 2.0) * (1.0 - fee)
+	return mid_price(resource) * (1.0 - Market.exchange_spread() / 2.0)
+
+
+## Whole silver a buy costs: the displayed per-unit buy price rounds up, then
+## scales with the amount.
+func buy_cost(resource: String, amount: float) -> int:
+	var unit: int = maxi(1, ceili(buy_price(resource) - 0.000001))
+	return maxi(1, ceili(float(unit) * maxf(0.0, amount) - 0.000001))
+
+
+## Whole silver a sell pays: the displayed per-unit sell price rounds down.
+func sell_gain(resource: String, amount: float) -> int:
+	var unit: int = maxi(0, int(floorf(sell_price(resource) + 0.000001)))
+	return maxi(0, int(floorf(float(unit) * maxf(0.0, amount) + 0.000001)))
 
 
 ## Town buys `amount` of `resource`. Fills only what fits in the store and
 ## charges for that amount; returns false when nothing fits or it can't pay.
-func buy(t: Town, resource: String, amount: float) -> bool:
-	if resource == "gold" or amount <= 0.0 or float(stock.get(resource, 0.0)) <= 0.0:
+func buy(t: Town, resource: String, amount: float, now: float = -1.0) -> bool:
+	var at: float = _now(now)
+	if buy_block_reason(t, resource, amount, at) != "":
 		return false
 	var cap: float = Economy.cap(t, resource)
 	var room: float = INF if is_inf(cap) else maxf(0.0, cap - float(t.stock.get(resource, 0.0)))
-	var filled: float = minf(amount, minf(room, float(stock[resource])))
-	if filled <= 0.0:
+	var filled: float = minf(amount, room)
+	var cost: int = buy_cost(resource, filled)
+	if not t.spend_exchange_volume(filled, at):
 		return false
-	var cost: float = buy_price(resource) * filled
-	if float(t.stock["gold"]) < cost:
-		return false
-	t.stock["gold"] = float(t.stock["gold"]) - cost
+	t.stock["gold"] = int(t.stock["gold"]) - cost
 	t.stock[resource] = float(t.stock[resource]) + filled
-	stock[resource] = float(stock[resource]) - filled
+	market.nudge(resource, filled, 1)
 	return true
 
 
-func sell(t: Town, resource: String, amount: float) -> bool:
-	if resource == "gold" or amount <= 0.0 or float(t.stock[resource]) < amount:
+## "" when the town may buy `amount` now, else a short UI reason. With no
+## Market the Exchange is closed; volume is a rolling per-minute allowance.
+func buy_block_reason(t: Town, resource: String, amount: float, now: float = -1.0) -> String:
+	if t == null:
+		return "No town"
+	if t.level("market") < 1:
+		return "Build a Market"
+	if resource == "gold" or not Market.base_prices().has(resource):
+		return "Can't trade that"
+	if amount <= 0.0:
+		return "Choose an amount"
+	var cap: float = Economy.cap(t, resource)
+	var room: float = INF if is_inf(cap) else maxf(0.0, cap - float(t.stock.get(resource, 0.0)))
+	var filled: float = minf(amount, room)
+	if filled <= 0.0:
+		return "Storage full for %s" % resource.capitalize()
+	var cost: int = buy_cost(resource, filled)
+	if int(t.stock.get("gold", 0.0)) < cost:
+		return "Not enough gold (need %s)" % Currency.format(cost)
+	if filled > t.exchange_volume_left(_now(now)) + 0.000001:
+		return _volume_reason(t)
+	return ""
+
+
+func sell(t: Town, resource: String, amount: float, now: float = -1.0) -> bool:
+	var at: float = _now(now)
+	if sell_block_reason(t, resource, amount, at) != "":
 		return false
-	var gain: float = sell_price(resource) * amount
+	var gain: int = sell_gain(resource, amount)
+	if not t.spend_exchange_volume(amount, at):
+		return false
 	t.stock[resource] = float(t.stock[resource]) - amount
-	t.stock["gold"] = float(t.stock["gold"]) + gain
-	stock[resource] = float(stock[resource]) + amount
+	t.stock["gold"] = int(t.stock.get("gold", 0)) + gain
+	market.nudge(resource, amount, -1)
 	return true
 
 
+## "" when the town may sell `amount` now, else a short UI reason.
+func sell_block_reason(t: Town, resource: String, amount: float, now: float = -1.0) -> String:
+	if t == null:
+		return "No town"
+	if t.level("market") < 1:
+		return "Build a Market"
+	if resource == "gold" or not Market.base_prices().has(resource):
+		return "Can't trade that"
+	if amount <= 0.0:
+		return "Choose an amount"
+	if float(t.stock.get(resource, 0.0)) < amount:
+		return "Not enough %s (need %d)" % [resource.capitalize(), ceili(amount)]
+	if amount > t.exchange_volume_left(_now(now)) + 0.000001:
+		return _volume_reason(t)
+	return ""
+
+
+func _volume_reason(t: Town) -> String:
+	return "Exchange volume used (%d/min)" % Market.exchange_volume_per_min(t.level("market"))
+
+
+func _now(now: float) -> float:
+	return Game.clock if now < 0.0 else now
+
+
+## Mean-reverts the shared market toward its base prices.
 func drift(dt: float) -> void:
-	var rate: float = float(Defs.trade("exchange_drift_per_min")) * dt / 60.0
-	for r: String in stock:
-		stock[r] = lerpf(float(stock[r]), reference_stock(), clampf(rate, 0.0, 1.0))
+	market.tick(dt)

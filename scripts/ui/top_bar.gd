@@ -11,6 +11,8 @@ signal menu_pressed
 const SHOWN: Array[String] = ["wood", "stone", "iron", "grain", "gold"]
 
 var chips: Dictionary = {}
+## Produced resource -> the small market-price label under its chip.
+var prices: Dictionary = {}
 var row: HBoxContainer
 ## True when narrow: chips drop the storage cap.
 var compact: bool = false
@@ -55,16 +57,33 @@ func _ready() -> void:
 	left.add_theme_constant_override("separation", 6)
 	row.add_child(left)
 	for r: String in SHOWN:
-		_chip_icon(left, r)
+		var cell := VBoxContainer.new()
+		cell.name = "Cell_" + r
+		cell.add_theme_constant_override("separation", -3)
+		cell.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		var top := HBoxContainer.new()
+		top.add_theme_constant_override("separation", 3)
+		cell.add_child(top)
+		top.add_child(_chip_icon(r))
 		var l := Label.new()
 		l.name = r.capitalize()
 		l.mouse_filter = Control.MOUSE_FILTER_PASS
 		l.add_theme_font_size_override("font_size", 13)
 		l.custom_minimum_size.x = 0
 		l.tooltip_text = "%s: stock / storage cap, net per minute" % r.capitalize()
-		left.add_child(l)
+		top.add_child(l)
 		chips[r] = l
-	_chip_icon(left, "build")
+		if r != "gold":
+			var price := Label.new()
+			price.name = "Price_" + r
+			price.mouse_filter = Control.MOUSE_FILTER_PASS
+			price.add_theme_font_size_override("font_size", 9)
+			price.add_theme_color_override("font_color", Color(UiTheme.TEXT, 0.65))
+			price.tooltip_text = "Market price per %s in silver (10 silver = 1 gold)" % r
+			cell.add_child(price)
+			prices[r] = price
+		left.add_child(cell)
+	left.add_child(_chip_icon("build"))
 	_plots = Label.new()
 	_plots.name = "Plots"
 	_plots.mouse_filter = Control.MOUSE_FILTER_PASS
@@ -132,7 +151,7 @@ func fit_row() -> void:
 	row.position = Vector2(0, 0)
 
 
-func _chip_icon(parent: Control, r: String) -> void:
+func _chip_icon(r: String) -> TextureRect:
 	var ic := TextureRect.new()
 	ic.name = "Icon_" + r
 	ic.texture = UiTheme.icon(r)
@@ -141,7 +160,7 @@ func _chip_icon(parent: Control, r: String) -> void:
 	ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	parent.add_child(ic)
+	return ic
 
 
 func _text_button(parent: Control, p_name: String, text: String, tip: String) -> Button:
@@ -187,10 +206,15 @@ func refresh() -> void:
 		var amount: float = float(t.stock[r])
 		var rate: float = float(net.get(r, 0.0))
 		var cap: float = Economy.cap(t, r) if r != "gold" else INF
-		if r == "gold" or compact:
+		if r == "gold":
+			var rate_text: String = Currency.format_rate(rate)
+			l.text = Currency.format(int(amount)) + ((" " + rate_text) if rate_text != "" else "")
+		elif compact:
 			l.text = "%d %s" % [int(amount), _signed(rate)]
 		else:
 			l.text = "%d/%d %s" % [int(amount), int(cap), _signed(rate)]
+		if prices.has(r):
+			(prices[r] as Label).text = Game.market.price_text(r)
 		if amount >= cap * 0.9:
 			l.add_theme_color_override("font_color", UiTheme.AMBER)
 			continue
