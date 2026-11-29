@@ -246,7 +246,7 @@ func test_board_per_owner_limit_and_new_game_clears_it() -> void:
 	assert_string_contains(Game.trade_board_block_reason("player", "wood", "gold", Vector2i(1, 1), 5.0), "already")
 	Game.new_game(12)
 	assert_eq(Game.trade_offers_of("player").size(), 0, "new game clears player offers")
-	assert_eq(Game.trade_offers.size(), 4, "and reseeds the guild")
+	assert_eq(Game.trade_offers.size(), 0, "no guild offers; the Bank's first is at 2:00")
 
 
 func test_offer_expires_and_refunds_the_unsold_escrow() -> void:

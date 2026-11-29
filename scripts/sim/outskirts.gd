@@ -101,11 +101,15 @@ static func _sum(d: Dictionary) -> float:
 	return t
 
 
-## The `count` richest built outside plots, richest first (ties: lower index).
+## The `count` richest built outside plots that are not burned, richest
+## first (ties: lower index). A raided town keeps offering its remaining
+## unburned tiles, in this order.
 static func richest_fields(town: Town, count: int) -> Array[int]:
 	var idx: Array[int] = []
 	var value: Dictionary = {}
 	for i: int in raidable_plots(town):
+		if bool(town.plots[i].get("burned", false)):
+			continue
 		idx.append(i)
 		value[i] = _sum(field_share(town, i))
 	idx.sort_custom(func(a: int, b: int) -> bool:

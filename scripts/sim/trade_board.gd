@@ -208,8 +208,14 @@ static func market_value(offer: Dictionary, p_market: Market = null) -> float:
 
 
 ## The neutral Lumbria Merchants' Guild: not a town, no Market, infinite stock.
+## Kept for old saves; the guild no longer posts regular offers (section 12 J).
 static func is_guild(offer: Dictionary) -> bool:
 	return String(offer.get("owner", "")) == "guild" or bool(offer.get("guild", false))
+
+
+## The Bank's occasional discounted offer: neutral, capped per town.
+static func is_bank(offer: Dictionary) -> bool:
+	return String(offer.get("owner", "")) == "bank" or bool(offer.get("bank", false))
 
 
 ## 20/25/30% of the market value of the goods the seller sold, whole silver.
@@ -243,6 +249,10 @@ static func buy_block_reason(offer: Dictionary, buyer: Town, seller: Town) -> St
 		return "Build a Market"
 	if seller != null and buyer.owner == seller.owner:
 		return "That is your own offer"
+	if is_bank(offer):
+		var allow: int = int(offer.get("per_player_cap", 10))
+		if Bank.taken_by(offer, buyer) + int(offer["give_per_lot"]) > allow:
+			return "Bank offer limit (%d units)" % allow
 	var give: String = String(offer["give"])
 	var want: String = String(offer["want"])
 	var give_per_lot: int = int(offer["give_per_lot"])
@@ -286,7 +296,8 @@ static func apply_lot(offer: Dictionary, buyer: Town, seller: Town, now: float =
 	# Both parties earn a Market-level bonus from the same market value. Each
 	# town's rolling 60s cap is enforced on its own books.
 	var raw_seller: int = bonus_silver(offer, seller.level("market") if seller != null else 0) if seller != null else 0
-	var raw_taker: int = taker_bonus_silver(offer, buyer.level("market"))
+	# The Bank's discount is the deal; neutral stock pays no trade bonus.
+	var raw_taker: int = 0 if is_bank(offer) else taker_bonus_silver(offer, buyer.level("market"))
 	var seller_paid: Dictionary = seller.credit_trade_bonus(raw_seller, at) if seller != null else {"silver": 0, "capped": false}
 	var taker_paid: Dictionary = buyer.credit_trade_bonus(raw_taker, at)
 	# Demand from the player's side: taking a lot buys its commodity (up);
@@ -307,6 +318,10 @@ static func apply_lot(offer: Dictionary, buyer: Town, seller: Town, now: float =
 			market().nudge(want, want_per_lot, 1)
 	if not bool(offer.get("infinite", false)):
 		offer["lots_left"] = int(offer["lots_left"]) - 1
+	if is_bank(offer):
+		var taken: Dictionary = offer.get("taken_by", {})
+		taken[buyer.id] = int(taken.get(buyer.id, 0)) + give_per_lot
+		offer["taken_by"] = taken
 	return {
 		"give": give,
 		"give_amount": give_per_lot,

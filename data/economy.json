@@ -201,13 +201,19 @@
 			"cooldown_s": 60.0,
 			"count_volume": true
 		},
-		"guild": {
-			"interval_s": 20.0,
-			"max_live": 4,
+		"bank": {
+			"buy_share": 0.45,
+			"surplus_reserve": 50.0,
+			"surplus_cap_share": 0.25
+		},
+		"bank_offer": {
+			"first_at_s": 120.0,
+			"cooldown_s": 240.0,
 			"lifetime_s": 90.0,
-			"lot_min": 5,
-			"lot_max": 10,
-			"price_jitter": 0.15
+			"discount": 0.7,
+			"units": 20,
+			"lot_size": 5,
+			"per_player_cap": 10
 		}
 	},
 	"buildings": [
@@ -259,8 +265,8 @@
 				],
 				"taxes_silver_per_min": [
 					0,
-					10,
-					20
+					12,
+					25
 				]
 			},
 			"description": "Sets the plot cap, storage cap, taxes and the highest level any building can reach."
@@ -517,12 +523,12 @@
 					6
 				],
 				"gold": [
-					10,
-					20,
-					40
+					12,
+					25,
+					50
 				]
 			},
-			"description": "Economic: wood 2/4/6 plus 1g/2g/4g (10/20/40 silver) per min."
+			"description": "Economic: wood 2/4/6 plus 12/25/50 silver (about 1g/2g/5g) per min."
 		},
 		{
 			"id": "stonemason",
@@ -565,12 +571,12 @@
 					6
 				],
 				"gold": [
-					10,
-					20,
-					40
+					12,
+					25,
+					50
 				]
 			},
-			"description": "Economic: stone 2/4/6 plus 1g/2g/4g (10/20/40 silver) per min."
+			"description": "Economic: stone 2/4/6 plus 12/25/50 silver (about 1g/2g/5g) per min."
 		},
 		{
 			"id": "foundry",
@@ -613,12 +619,12 @@
 					4
 				],
 				"gold": [
-					10,
-					20,
-					40
+					12,
+					25,
+					50
 				]
 			},
-			"description": "Economic: iron 1/2/4 plus 1g/2g/4g (10/20/40 silver) per min."
+			"description": "Economic: iron 1/2/4 plus 12/25/50 silver (about 1g/2g/5g) per min."
 		},
 		{
 			"id": "mill",
@@ -661,12 +667,12 @@
 					6
 				],
 				"gold": [
-					10,
-					20,
-					40
+					12,
+					25,
+					50
 				]
 			},
-			"description": "Economic: grain 2/4/6 plus 1g/2g/4g (10/20/40 silver) per min."
+			"description": "Economic: grain 2/4/6 plus 12/25/50 silver (about 1g/2g/5g) per min."
 		},
 		{
 			"id": "barracks",
@@ -1111,9 +1117,13 @@
 		}
 	},
 	"raid_max_targets": 5,
-	"raid_gold": {
-		"share_per_tile": 0.08,
-		"max_tiles_per_visit": 3
+	"raid_tile_payout": {
+		"base_silver": 40,
+		"defender_share": 0.08
+	},
+	"raid_downtime": {
+		"smoulder_s": 180.0,
+		"repair_min_s": 90.0
 	},
 	"raid_reward": {
 		"base_pct": 100,

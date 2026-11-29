@@ -133,15 +133,15 @@ func test_iron_is_twice_wood_and_the_band_matches_the_doc() -> void:
 
 
 func test_treasury_holds_whole_silver_and_keeps_a_fraction() -> void:
-	# TH2 taxes are 10s/min and one trained footman draws 1.5s/min: net 8.5s.
+	# TH2 taxes are 12s/min and one crossbowman draws 1.5s/min: net 10.5s.
 	town.set_level("town_hall", 2)
 	town.units = {"crossbowman": 1}
 	town.stock["grain"] = 300.0
 	Economy.tick(town, 60.0, Game.rng)
-	assert_eq(Treasury.total_silver(town), 308, "8 whole silver credited")
+	assert_eq(Treasury.total_silver(town), 310, "10 whole silver credited")
 	assert_almost_eq(town.gold_remainder, 0.5, 0.001, "half a silver carried")
 	Economy.tick(town, 60.0, Game.rng)
-	assert_eq(Treasury.total_silver(town), 317, "the carried half crosses with the next minute")
+	assert_eq(Treasury.total_silver(town), 321, "the carried half crosses with the next minute")
 
 
 func test_unit_costs_and_wages_match_the_silver_table() -> void:

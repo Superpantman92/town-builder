@@ -270,7 +270,7 @@
 		"outskirts_inner": 19.0,
 		"outskirts_outer": 45.0,
 		"field_ring": 30.0,
-		"raid_max_fields": 3,
+		"raid_max_fields": 99,
 		"wall_archer_reach": 20.0,
 		"wall_archer_efficiency": 0.35,
 		"map_sim_step": 0.5,

@@ -2,7 +2,7 @@
 Author: Game Designer agent, from Super PantMan's design (29 Nov 2026). Builds on the PR #121 scale (start 50 of each resource; the starting treasury is **20 gold + 100 silver = 300 silver value**). The currency is **10 silver = 1 gold**, stored as two balances: `stock["gold"]` = whole gold coins and `stock["silver"]` = 0..100 silver coins (section 11). All values are per minute at 1x and are tunable starting values. **Implement after Phase D (#122) lands.** Put all values in `data/economy.json`.
 
 ## 1. Town Hall & slots
-- Fixed plots per town: 6 INSIDE the walls and 10 OUTSIDE in the outskirts, 16 in total. **Outside plots accept ONLY raw production: Woodcutter, Quarry, Iron Mine and Farm.** **Inside plots accept everything EXCEPT those four**: Sawmill, Stonemason, Foundry, Mill, Market, Barracks, Archery Range, Siege Workshop, Blacksmith, Embassy, Watchtower and Storehouse. The Town Hall and the Wall don't use a plot.
+- Fixed plots per town: 6 INSIDE the walls and 10 OUTSIDE in the outskirts, 16 in total. Outside plots accept only raw production (Woodcutter, Quarry, Iron Mine, Farm); every other building is inside-only (data: `zone` per building in data/economy.json). The Town Hall and the Wall don't use a plot.
 - Buildable plots by Town Hall level: TH1 (early) 5, TH2 (mid) 9, TH3 (late) 13. With only 6 inside plots, a late-game town always has at least 7 buildings exposed outside.
 - Outside plots give +25% output (fertile land) but can be raided. Inside plots are safe until the town is captured.
 - No building can be a higher level than the Town Hall, so TH1 allows L1 buildings only.
@@ -10,7 +10,7 @@ Author: Game Designer agent, from Super PantMan's design (29 Nov 2026). Builds o
 - TH2 costs 120W 90S 40I and takes 90s. TH3 costs 320W 260S 90I and takes 180s. Both are resource-only; no gold.
 - Storage cap per resource: TH1 300, TH2 800, TH3 2000. A Storehouse adds +300 at L1, +700 at L2, +1500 at L3.
 - The top bar shows plots used, e.g. "Plots 4/5".
-- Nothing produces anything until its building exists, and the Town Hall itself produces nothing. The only flat income is taxes: 0 at TH1, 10 silver (1g)/min at TH2, 20 silver (2g)/min at TH3.
+- Nothing produces anything until its building exists, and the Town Hall itself produces nothing. The only flat income is taxes: 0 at TH1, 12 silver/min at TH2, 25 silver/min at TH3. These are the old 10/20 values x1.25, rounded.
 
 ## 2. Resource buildings (output at L1 / L2 / L3; outside plots add 25%)
 PRODUCTION buildings, the main income:
@@ -21,9 +21,9 @@ PRODUCTION buildings, the main income:
 
 ECONOMIC buildings give a little of their resource plus gold:
 - Sawmill (wood), Stonemason (stone), Foundry (iron), Mill (grain).
-- Each gives 2/4/6 of its resource (Foundry iron 1/2/4) plus 10/20/40 silver (1g/2g/4g) per minute.
+- Each gives 2/4/6 of its resource (Foundry iron 1/2/4) plus 12/25/50 silver per minute (the old 10/20/40 x1.25).
 
-Example: 2 Woodcutters plus 1 Sawmill at L1 give 22 wood and 10 silver (1g).
+Example: 2 Woodcutters plus 1 Sawmill at L1 give 22 wood and 12 silver.
 
 Costs (wood/stone/iron) and build times:
 - Woodcutter L1: 15/10
@@ -48,7 +48,8 @@ All use a plot. L2 needs TH2 and L3 needs TH3. Costs are W/S/I; Phase E2 removed
 ## 4. Raids under the slot system
 - Raiders loot from the town's stock, with the Hideout share protected.
 - Every outside building they successfully raid is BURNED, with no toggle, at 8s per building. A tile counts as raided once the army spends `raid_burn_time_s` (8s) on it without being driven off; it burns even when the defender's stock is empty, and a burned building produces nothing until repaired.
-- Repair costs 50% of the building's last upgrade cost in resources only (never gold), and takes **1.5x the old repair time**, i.e. 75% (`repair_time_share` 0.75) of the build time of its current level.
+- Repair costs 50% of the building's last upgrade cost in resources only (never gold), and takes `max(90s, 75% of the build time)` (section 12 L).
+- A burned tile smoulders for **180s**, during which repair cannot start; the repair adds at least **90s**, so a raided tile is offline for at least **4m 30s**.
 - Inside buildings are only lost when the town is captured, and a capture lowers every building by 1 level, down to a minimum of L1.
 
 ## 5. Game speed
@@ -81,16 +82,16 @@ Silver buys soldiers; buildings and repairs are paid in resources. The sinks tha
 - Buying trained, skilled and siege units (silver/gold is the majority of their purchase price).
 - Silver wages for trained, skilled and siege units.
 - Buying resources at the Lumbria Exchange (the market buy price in silver).
-- Selling surplus resources to the town-centre **Bank** (the Exchange sell side), which pays the market sell price in silver/gold (section 13).
+- Selling surplus resources to the town-centre **Bank** (the Exchange's cheap sell side), which pays 45% of the market mid in silver/gold (section 13).
 - There is **no buyer/taker fee** any more: taking a trade-board lot earns the taker a Market-level bonus too (section 12 J).
 
 Income arrives from:
-- Economic buildings: Sawmill / Stonemason / Foundry / Mill give 10/20/40 silver (1g/2g/4g) per minute by level.
-- Town Hall taxes: 10 silver (1g)/min at TH2, 20 silver (2g)/min at TH3.
+- Economic buildings: Sawmill / Stonemason / Foundry / Mill give 12/25/50 silver per minute by level (+25%).
+- Town Hall taxes: 12 silver/min at TH2, 25 silver/min at TH3 (+25%).
 - Selling surplus resources on the trade board: the ask plus a **seller bonus** of 20/25/30% of the market value at Market L1/L2/L3 when your offer is taken. Taking a lot also earns the taker a 10/13/16% bonus. Both are capped per rolling 60s (40/80/150s, section 12 J).
 - Selling resources at the Exchange for the market sell price (spread 5/3/1% by Market level), plus L3 Bulk Sell at the mid price.
 - Raid loot (resources and stolen silver).
-- Guild trade: the neutral Lumbria Merchants' Guild keeps small offers on the board; taking one still earns your taker bonus.
+- The Bank's occasional discounted offer: 20 units of the global-surplus resource at 70% of market price, up to 10 units per town (section 12 J / 13). The Merchants' Guild no longer posts regular offers.
 
 Trade board rules (data in `data/ai.json` -> `trade.board` and `data/economy.json` -> `market.trader`): offers expire after 90/120/150s of game time at Market L1/L2/L3 and their unsold escrow is refunded. A better offer for the same give/want pair replaces worse offers; their escrow is refunded and the owner gets "Your trade was outbid". The board is capped at **14** live offers. A refund that does not fit in the store is parked on the town and credited as room appears, so goods are never clamped away.
 
@@ -201,12 +202,12 @@ A Market is cheap and purchased early: **L1 is 15 wood + 10 stone and takes 10s 
 - **Exchange volume** is a rolling 60s window per town: buy units plus sell units count against the Market-level allowance, and a trade over the remaining allowance is rejected with `Exchange volume used (N/min)`. Without a Market the allowance is 0. The AI obeys the same cap.
 - The tier values are data-driven in `data/economy.json` -> `market.trader` and `market.trade_rewards`. There are exactly **three rows**, and anything above L3 clamps to the top real tier.
 - Quick Swap stays 3:1 at every Market level and 2:1 at L3. It is not a new L2/L3 feature.
-- The neutral **Lumbria Merchants' Guild** owner is not a town: it cannot be raided, needs no Market and keeps up to 4 small live offers (5-10 unit lots near market price) refreshed at game start and every 20s, lifetime 90s. Taking a guild lot still needs your Market L1 and earns your taker bonus; the guild earns no bonus and has infinite stock.
+- The neutral **Lumbria Merchants' Guild** owner is not a town: it cannot be raided, needs no Market and **no longer posts regular offers**. The only neutral lot is the Bank's occasional discounted offer (section 12 J / 13), which needs Market L1 to take.
 
 ### AI
-The AI uses the same treasury, prices, bonus rules, Exchange prices and unit costs. It must build a Market before it posts, takes, swaps or uses the Exchange, and the same Market-level caps apply to it. Every personality keeps a Market in its opening / build weights, and the Market is built around 3:00. Its reserve thresholds were scaled x10 (`gold_reserve_min` 120s, `gold_low` 150s, board `ai_gold_low` 150s). It only takes a lot when it can pay the want side, and it counts its own taker bonus against the rolling cap.
+The AI uses the same treasury, prices, bonus rules, Exchange prices and unit costs. It must build a Market before it posts, takes, swaps or uses the Exchange, and the same Market-level caps apply to it. Every personality keeps a Market in its opening / build weights; the Market is built by about **2:30**, and AI surplus offers start from **~1:30** once it exists. Its reserve thresholds were scaled x10 (`gold_reserve_min` 120s, `gold_low` 150s, board `ai_gold_low` 150s). It only takes a lot when it can pay the want side, and it counts its own taker bonus against the rolling cap.
 
-## 12. Raids & Market v2
+## 12. Raids & Market v3
 
 This section supersedes the raid and trade numbers above where they differ. All tunables live in `data/economy.json` (raid, send-cost and market keys) or `data/ai.json` (AI board behaviour).
 
@@ -214,20 +215,22 @@ This section supersedes the raid and trade numbers above where they differ. All 
 - Every outer tile a raider successfully spends **8s** on (`raid_burn_time_s`) is **burned**, with no toggle. A tile is successful once the 8s completes without the raider being driven off; it burns even when the defender's stock is empty, and burns even when the raider's carry is full or the field yields 0 loot.
 - A burned building produces 0 until repaired (`Economy.plot_output` returns {}), and its level does not count for effects until repaired.
 - `Army.burn_fields` is a deprecated save/UI field only. The sim never reads it and the Burn Fields button/checkbox is gone.
-- Carry no longer ends a raid before its first tile. The army visits every target tile in order (burning each), taking only what fits. Silver ignores carry.
+- Carry no longer ends a raid before its first tile. The army visits every target tile in order (burning each), taking only what fits. Silver/gold ignores carry.
+- A raided tile is **not** instantly repairable: it smoulders for 180s, then needs a repair of at least 90s (section 12 L).
 
 ### B. Repair time
-`repair_time_share` is **0.75** (1.5x the old 0.5): a repair takes 75% of the build time of the building's current level. Repair cost stays 50% of the last upgrade cost, resources only, never silver.
+`repair_time_share` is **0.75** (1.5x the old 0.5) and `raid_downtime.repair_min_s` is **90s**: a repair takes `max(90, 75% of the build time of the current level)`. Repair cost stays 50% of the last upgrade cost, resources only, never silver. See section 12 L for the 180s smoulder that precedes it.
 
-### C. Gold theft
-- On each raided tile a raider steals **8% of the defender's current treasury** (`raid_gold.share_per_tile`), rounded down.
-- A town visit can steal at most **3 tiles' worth** (`raid_gold.max_tiles_per_visit` = 3): the per-visit cap is `floor(treasury_at_arrival x 0.08 x 3 x reward)`. Theft never takes the treasury below 0.
-- Gold theft is scaled by the defender's raid reward % (D) and ignores carry capacity.
+### C. Per-tile gold payout
+- Each successfully raided tile pays **40s base + 8% of the defender's current treasury**, all floored and then scaled by the defender's raid reward % (D): `floor((40 + floor(treasury x 0.08)) x reward/100)`. Data: `raid_tile_payout: {base_silver: 40, defender_share: 0.08}`.
+- The 8% part is **taken from the defender** (never below 0; the same reward-scaled share). The 40s base is **created** and is still paid when the defender is broke; at reward 20% a broke tile pays `floor(40 x 0.2) = 8s`.
+- The payout is carried by the raiding army as `Army.loot["gold"]` (silver value; ignores carry), and is banked into the home treasury **only on arrival home**. A destroyed army does not bank it (existing recovery rules apply to the dropped loot).
+- There is **no per-visit or max-3-tiles gold cap**. Every tile has its own payout, so a longer raid always pays more.
 
 ### D. Raid reward %
 - Per owner (player or AI faction), `reward` starts at 100%.
 - Each raid suffered (one per raiding army arriving at one of that owner's towns, i.e. one per town visit) adds an event. In the rolling **300s** window: `reward = max(20, 100 - 20 x raids_suffered_in_last_300s)`. Old events age out automatically and the reward recovers. The arriving raid uses the reward evaluated just before its own event is recorded, so the first raid earns 100% and later visits in the window earn less; this keeps `raid_preview` honest.
-- Resource and gold loot are multiplied by `reward / 100` when each tile is looted. A multi-town raid drops the reward once per town visited, not once per tile.
+- Resource and per-tile gold payouts are multiplied by `reward / 100`. A multi-town raid drops the reward once per town visited, not once per tile.
 - `Game.raid_reward_pct(owner)` and `Game.raid_preview(from_town, target_town, units, tiles)` are public. The preview returns `{reward_pct, expected_loot (resources + gold), send_cost_silver}`. The enemy town info text shows the reward %, and the raid picker shows expected loot vs the silver cost.
 
 ### E. Send cost (silver then gold, non-refundable)
@@ -237,11 +240,13 @@ This section supersedes the raid and trade numbers above where they differ. All 
 - Paid through `Treasury` from the sending town at launch (silver first, then gold), never refunded (recall, defeat or disband included). If short, send/order is blocked with `Needs Xg Ys` (`Currency.format`).
 - Reinforcements walking to an army already on a raid pay nothing. DEFEND, HALT, RETURN and INTERCEPT orders are free.
 
-### F. Multi-target raids
-- A raid order may hold **1 to 5** targets, each `{town_id, plot}`. Plots must be outer plots of rival towns; targets may span several towns. The army visits them in order, walks the roads between towns, then goes home. The send cost is paid once at launch.
-- The raid reward drops once per town visited. The army still burns every listed tile even if carry is full, then returns with what it could carry.
-- `Game.send_raid(from_town, targets, units)` / `Game.issue_raid(army_id, targets)` are the multi-target API. The old single-target `send_army` / `issue_order(RAID, town)` keeps working: it picks that town's richest tiles (up to `raid_max_fields` = 3), exactly as before, and all of them are now burned.
-- Minimal UI: the raid picker has a `+ Add tile` toggle that appends the target town's next outer plot to the list (max 5) and shows the list with total send cost and expected loot. The map's target mode still sends the first click's town; the list is edited in the picker.
+### F. Multi-target and continuous raids
+- A raid order may name **1 to 5** tiles, each `{town_id, plot}`. Plots must be outer plots of rival towns; targets may span several towns and are visited first, in order. The send cost is paid once at launch.
+- After the named list for a town, the army keeps raiding **every remaining unburned outer tile of that town**, one after another, still burning each. When that town has no tiles left it walks to the next named town and does the same; then it goes home. There is no effective `raid_max_fields` cap (the data key is set to 99).
+- The raid reward drops once per town visited. The army still burns every tile even when carry is full, then returns with what it could carry.
+- `Game.send_raid(from_town, targets, units)` / `Game.issue_raid(army_id, targets)` are the explicit multi-target API. The old single-target `send_army` / `issue_order(RAID, town)` also raids every available tile.
+- **Recall:** selecting/clicking one of your raiding armies calls `Game.recall_army(id)`: it stops, leaves the outskirts and heads home with its loot; arrival banks it. The `Recall` command button does the same. A returning army just keeps returning.
+- Minimal UI: the raid picker has a `+ Add tile` toggle that appends the target town's next outer plot to the list (max 5) and shows the list with total send cost and expected loot. The map's target mode still sends the first click's town; the list is edited in the picker. A small label over each army shows captured gold (`+12g 5s`).
 
 ### G. Archers defend the outskirts
 - Bowman, Crossbowman, Skilled Bowman and Skilled Arbalest in the **garrison**, in **DEFEND_WALLS** armies and in **DEFEND_OUTSKIRTS** armies fire continuously at raiders anywhere in the town's outskirts ring. No Wall is required.
@@ -258,7 +263,8 @@ This section supersedes the raid and trade numbers above where they differ. All 
 - The AI pays the same send costs, obeys the same burn/repair/gold/reward rules and can send single-town multi-tile raid lists.
 - When choosing raid targets it values expected loot at market prices plus stolen silver, multiplies by the target's reward %, subtracts the send cost, and skips targets whose score is <= 0. It prefers high-reward, high-value targets.
 - When an AI town has suffered **>= 2** raids in the last 300s it prioritises training bowmen and keeps them in the garrison (they are excluded from the strike force while the pressure lasts).
-- Each personality builds a Market around 3:00, sells surplus to the Bank (same prices and caps as the player) and posts/takes offers when it has a surplus.
+- Each personality builds a Market by about **2:30** (the opening is Woodcutter, Quarry, Market, Farm, Barracks), sells surplus to the Bank (same prices and caps as the player) and posts/takes offers. AI towns put their first surplus offer up from **~1:30** once a Market exists, then use the normal board chance.
+- The AI uses the same Bank offer: at most one active, 70% price, 240s cooldown and **10 units per town** per offer. With no Market it cannot take one.
 
 ### J. Market v2
 - **L1:** 15 wood + 10 stone, 10s, Town Hall 1. L2 80/50/10 (45s, TH2) and L3 160/120/15 (90s, TH3).
@@ -267,28 +273,44 @@ This section supersedes the raid and trade numbers above where they differ. All 
 - **Board scaling:** max offer **30 / 80 / 200**, open offers per owner **3 / 5 / 7**, lot size **1 / 2 / 3**, offer lifetime **90s / 120s / 150s**, Exchange spread **5% / 3% / 1%**, Exchange volume **40 / 100 / 250** per minute. Board cap **14**.
 - **L2 price trends:** `Market.trend(resource)` returns the % change over the last 120s; the top bar shows a small arrow + % beside each price when the player has Market L2.
 - **L3 Bulk Sell:** sell up to **50** of one resource at the market **mid** price (no spread), once per 60s per town.
-- **Lumbria Merchants' Guild:** owner `guild`, not a town, cannot be raided, needs no Market, infinite stock and earns no bonus. At game start and every 20s it tops up to **4** live offers, each a 5-10 unit resource-for-resource or resource-for-silver lot near market price, lifetime 90s. Taking a guild lot needs Market L1 and earns the taker's bonus.
-- **Data:** `market.trader` (limits), `market.trade_rewards` (bonuses/caps/window), `market.exchange_spread_by_level`, `market.trend_window_s`, `market.bulk_sell`, `market.guild`; AI board chance/cap in `data/ai.json` -> `trade.board`.
+- **No normal guild / Bank offers:** the Lumbria Merchants' Guild **never posts regular offers** any more; neither does the Bank. The only neutral lot is the Bank's single discounted offer below.
+- **Bank discounted offer:** the Bank occasionally posts **one** resource-for-silver lot: **20 units** of the global-surplus resource (the produced resource with the most total stock across towns relative to its base price, i.e. the lowest current market price ratio) at **70% of the market mid**, sold in **5-unit** lots. Rules: at most **1 active**; lifetime **90s**; cooldown **240s** game time between posts; first at **2:00**; **10 units per player/town** per offer; needs Market L1 to take; no trade bonus on top (the discount is the deal). Data: `market.bank_offer`.
+- **Data:** `market.trader` (limits), `market.trade_rewards` (bonuses/caps/window), `market.exchange_spread_by_level`, `market.trend_window_s`, `market.bulk_sell`, `market.bank`, `market.bank_offer`; AI board chance/cap in `data/ai.json` -> `trade.board`.
 - **Tune:** an active Market L1 trader earns roughly **20-40s/min** from bonuses (inside the 40s rolling cap), and the section 9 pacing windows (TH2 12-15 min, TH3 28-32 min) still hold.
+
+### K. Sim signals (banners)
+`Game` (the `GameState` autoload) emits these for UI banners, for the player and the AI alike:
+- `raid_incoming(target_town_id, army_id)` and `capture_incoming(target_town_id, army_id)`: emitted **once** when a hostile army is sent marching on that town (any town).
+- `raid_launched(army_id, targets)` and `capture_launched(army_id, target_town_id)`: emitted when the army is actually sent; `targets` is the explicit `{town_id, plot}` list (it may be empty for the legacy single-target API, which then raids every available tile).
+- `tile_raided(town_id, plot, gold_silver)`: emitted after each successfully raided tile; `gold_silver` is that tile's whole payout (created base + stolen defender share).
+
+### L. Raid downtime (smoulder + repair)
+Data: `raid_downtime: {smoulder_s: 180, repair_min_s: 90}` in `data/economy.json`.
+- A burned tile **smoulders for 180s**. `Town.repair_block_reason` returns `Still smouldering (m:ss)` and `Town.repair_plot` refuses; the AI obeys the same rule.
+- After the smoulder, repair takes `max(90s, 0.75 x build time)`.
+- Total offline time is therefore at least **180 + 90 = 270s (4m 30s)**. `Town.tile_downtime_left(plot)` returns smoulder left + repair left for the UI.
+- Burning an already-smouldering tile **resets** its smoulder timer to the full 180s.
 
 ## 13. Bank & coins
 
-The Bank is the owner's 21:40 addition. It is **unlocked by Market L1**, lives in the **town centre** (a selectable action/button on the town overview, no new plot and no new building id), and **is the Exchange sell side**: it stands ready to BUY wood, stone, iron and grain at the market **sell price** (mid x (1 - spread / 2), floored to whole silver). It therefore shares the Market-level spread (`5% / 3% / 1%`) and the per-town rolling Exchange volume cap (`40 / 100 / 250` units per 60s) with the Exchange. Selling to the Bank uses `Exchange.sell`, so the price drift, volume events and town signals are identical.
+The Bank is the owner's 21:40 addition. It is **unlocked by Market L1**, lives in the **town centre** (a selectable action/button on the town overview, no new plot and no new building id), and **is the Exchange's cheap sell side**: it stands ready to BUY wood, stone, iron and grain at **45% of the market mid** (`market.bank.buy_share`), floored to whole silver, paid in silver/gold coins. It still shares the per-town rolling Exchange volume cap (`40 / 100 / 250` units per 60s). It is always available with Market L1; only the volume cap can pause it.
 
-| Resource | Base mid | Bank L1 price | Bank L2 price | Bank L3 price |
+| Resource | Base mid | Bank L1 | Bank L2 | Bank L3 |
 |---|---|---|---|---|
-| Wood | 10s | 9s | 9s | 9s |
-| Stone | 10s | 9s | 9s | 9s |
-| Iron | 20s | 19s | 19s | 19s |
-| Grain | 10s | 9s | 9s | 9s |
+| Wood | 10s | 4s | 4s | 4s |
+| Stone | 10s | 4s | 4s | 4s |
+| Iron | 20s | 9s | 9s | 9s |
+| Grain | 10s | 4s | 4s | 4s |
 
-(Prices are per unit at the current mid, clamped by the section 11 band; the floor makes the 3% / 1% spreads collapse to the same whole silver at these bases. Prices rise and fall with the shared market.)
+(Prices are per unit at the current mid, so they rise and fall with the shared market. The poor 45% rate is deliberate: the Bank is the quick, always-open liquidation backstop; the trade board pays more.)
 
 Bank rules:
 - No Market -> block reason `Build a Market`; the Bank panel and button are disabled.
-- The Bank lists one row per resource with its standing price and **Sell 1 / 5 / 10 / Max** buttons. Max is `min(stock, Exchange volume left)`.
-- Proceeds are credited through `Treasury.add`, so they stack into the 0..100 silver balance and auto-convert to gold above 100.
-- The AI uses `Game.ai_bank_sell` on the same rules and caps: above a 40-unit resource reserve it sells the surplus to the Bank before posting on the trade board.
+- The Bank lists one row per resource with its standing price and **Sell 1 / 5 / 10 / Max / All** buttons. `Max` is `min(stock, Exchange volume left)`; `All` attempts the whole row (blocked by the same volume cap when it cannot fit).
+- **Sell surplus** button (`Game.bank_sell_surplus(town_id)`): sells everything above a reserve of `max(50, 25% of that resource's storage cap)` per resource, stopping when the volume window is used up. `Game.bank_surplus_amount(town_id, res)` exposes the reserve maths.
+- `Game.bank_sell(town_id, res, amount)` is the per-resource API; proceeds are credited through `Treasury.add`, so they stack into the 0..100 silver balance and auto-convert to gold above 100.
+- The AI uses `Game.ai_bank_sell` on the same 45% price and volume cap: above its 40-unit resource reserve it sells the surplus to the Bank before posting on the trade board. It obeys the Bank offer caps below.
+- The Bank does **not** post normal offers. It posts one occasional discounted offer instead (section 12 J): 20 units of the global-surplus resource in 5-unit lots at 70% of market, first at 2:00, 90s lifetime, 240s cooldown, max one active, 10 units per town.
 - The trade board's `gold` side remains **silver value** (a 1-gold ask on the board is 1s), so board prices and old tests keep their meaning; the Bank is the way to turn resources into actual gold coins.
 
 Coin rules (section 11):

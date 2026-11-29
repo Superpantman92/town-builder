@@ -488,6 +488,12 @@ func select(sel: Dictionary) -> void:
 	# Clicking one of your towns (or its buildings) makes it the managed town.
 	if sel.get("kind", "") in ["own_town", "building", "plot"]:
 		Game.select_player_town(String(sel.get("site", "")))
+	# Selecting a raiding army recalls it: it stops, heads home and banks the
+	# captured gold on arrival (section 12 F).
+	if sel.get("kind", "") == "own_army":
+		var raiding: Army = Game.army(int(sel.get("army", -1)))
+		if raiding != null and raiding.state == Army.State.RAIDING:
+			Game.recall_army(raiding.id)
 	selection = sel
 	cancel_target()
 	var ids: Array[String] = ActionCatalog.actions_for(sel)

@@ -44,6 +44,7 @@ const ACTIONS := {
 	"defend_outskirts": ["Defend Outskirts", "De", KEY_O, "Hold the field ring (no wall bonus)"],
 	"halt": ["Halt", "Ha", KEY_H, "Stop and block the road here"],
 	"return": ["Return", "Re", KEY_B, "March back home"],
+	"recall": ["Recall", "Rc", KEY_0, "Stop raiding, head home and bank the captured gold"],
 	"retreat": ["Retreat", "Re", KEY_X, "Fast run home (pulls out of a battle)"],
 	"split": ["Split", "Sp", KEY_S, "Split some units into a new army"],
 	"merge": ["Merge", "Me", KEY_M, "Merge into an army standing here"],
@@ -60,7 +61,7 @@ const SETS := {
 	"enemy_town": ["raid", "capture", "alliance", "trade", "gift", "intel"],
 	"fort": ["capture", "intel"],
 	"exchange": ["trade", "info"],
-	"own_army": ["attack", "raid", "defend_outskirts", "defend_walls", "halt", "return", "retreat",
+	"own_army": ["attack", "raid", "defend_outskirts", "defend_walls", "halt", "recall", "return", "retreat",
 		"split", "merge", "fight_to_last", "disband"],
 	"enemy_army": ["intel", "intercept"],
 }
@@ -338,6 +339,14 @@ static func disabled_reason(sel: Dictionary, id: String) -> String:
 				return _order_reason(a, id)
 			if (me == null or me.unit_count() == 0) and _home_armies(sel.get("site", Game.player_town_id())).is_empty():
 				return "No garrison or army at home"
+		"recall":
+			if a == null:
+				return "No army selected"
+			if a.owner != Game.PLAYER_TOWN:
+				return "Not your army"
+			if a.state != Army.State.RAIDING:
+				return "Only while raiding"
+			return ""
 		"attack", "defend_outskirts", "halt", "return", "retreat":
 			if a == null:
 				return "No army selected"
@@ -542,6 +551,9 @@ static func run(sel: Dictionary, id: String) -> String:
 				Game.issue_order(a.id, Army.Order.DEFEND_WALLS)
 			else:
 				defend_walls_all(sel.get("site", Game.player_town_id()))
+		"recall":
+			if not Game.recall_army(a.id):
+				return "blocked"
 		"defend_outskirts", "halt", "return", "retreat":
 			Game.issue_order(a.id, int(ORDERS[id]))
 		"merge":

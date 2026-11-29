@@ -138,12 +138,12 @@ func test_undefended_raid_loots_burns_and_carries_home() -> void:
 	assert_gt(Game.raid_progress(a), 0.0, "progress ring fills on a field")
 	_step_until(func() -> bool: return bool(a.raid.get("leaving", false)), 300.0)
 	assert_true(bool(a.raid.get("leaving", false)), "raid looted all its fields")
-	assert_eq(int(a.raid.get("i", 0)), int(Defs.mil("raid_max_fields")), "loot can visit 3 fields")
+	assert_eq(int(a.raid.get("i", 0)), Outskirts.raidable_plots(t).size(), "loot visits every unburned field")
 	var burned: int = 0
 	for f: Dictionary in t.plots:
 		if bool(f["burned"]):
 			burned += 1
-	assert_eq(burned, int(Defs.mil("raid_max_fields")), "3 richest outside buildings raided and burned")
+	assert_eq(burned, Outskirts.raidable_plots(t).size(), "every outside building raided and burned")
 	assert_eq(float(Economy.production(t)["wood"]) + float(Economy.production(t)["stone"]) + float(Economy.production(t)["iron"]) + float(Economy.production(t)["grain"]),
 		[12.5, 12.5, 8.75, 13.75].reduce(func(a: float, b: float) -> float: return a + b) - _burned_output(t), "burned buildings stop producing")
 	_step_until(func() -> bool: return a.state != Army.State.RAIDING, 200.0)

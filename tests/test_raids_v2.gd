@@ -58,6 +58,7 @@ func test_raid_bug_repro_player_raids_ai_town_and_the_outer_woodcutter_burns() -
 	# Burned is not permanent: the normal repair restores it.
 	baron.stock["wood"] = 500.0
 	baron.stock["stone"] = 500.0
+	Game.clock += 180.0
 	assert_true(baron.repair_plot(plot))
 	baron.advance_queue(baron.repair_time(plot) + 0.1)
 	assert_false(bool(baron.plots[plot]["burned"]))
@@ -82,7 +83,7 @@ func test_burn_every_raid_even_with_empty_stock_and_full_carry() -> void:
 	assert_eq(int(a.raid.get("i", 0)), 1, "the raid reached its first tile instead of ending on carry")
 
 
-func test_gold_theft_is_eight_percent_scaled_by_reward_and_capped_at_three_tiles() -> void:
+func test_gold_payout_is_base_plus_eight_percent_scaled_by_reward() -> void:
 	var baron: Town = Game.town("baron")
 	for b: String in ["woodcutter", "quarry", "farm"]:
 		baron.set_level(b, 1)
@@ -93,28 +94,27 @@ func test_gold_theft_is_eight_percent_scaled_by_reward_and_capped_at_three_tiles
 		targets.append({"town_id": "baron", "plot": raidable[i]})
 	var preview: Dictionary = Game.raid_preview("player", "baron", {"footman": 10}, [int(targets[0]["plot"]), int(targets[1]["plot"]), int(targets[2]["plot"])])
 	assert_eq(int(preview["reward_pct"]), 100, "preview uses the current reward")
-	assert_eq(int((preview["expected_loot"] as Dictionary).get("gold", 0)), 220, "preview matches the actual theft")
+	assert_eq(int((preview["expected_loot"] as Dictionary).get("gold", 0)), 340, "preview matches the actual payout")
 	assert_eq(int(preview["send_cost_silver"]), 40, "preview shows the launch cost")
 	var a: Army = _send_at_door("player", targets, {"footman": 10})
 	_step_until(func() -> bool: return a.order == Army.Order.RETURN or not Game.armies.has(a), 300.0)
 	# The first raid earns the current 100% reward; its arrival then records
 	# the raid suffered (reward becomes 80 for later visits).
-	# 8% of the current treasury per tile: floor(1000 x 0.08) + floor(920 x 0.08)
-	# + floor(847 x 0.08) = 80 + 73 + 67 = 220.
-	assert_eq(int(a.loot.get("gold", 0)), 220, "8% per tile at the 100% reward")
+	# Per tile: 40s base + 8% of the current treasury, at the 100% reward.
+	# (40+80) + (40+73) + (40+67) = 340.
+	assert_eq(int(a.loot.get("gold", 0)), 340, "base plus 8% per tile at 100% reward")
 	assert_eq(Treasury.total_silver(baron), 780, "never negative, taken from the current treasury")
-	assert_lte(int(a.loot.get("gold", 0)), 240, "never more than three tiles' worth")
 	assert_eq(Game.raid_reward_pct("baron"), 80, "the arrival drops the reward for later raids")
 
 
-func test_gold_theft_is_zero_when_the_defender_is_broke() -> void:
+func test_gold_payout_still_creates_the_base_when_the_defender_is_broke() -> void:
 	var baron: Town = Game.town("baron")
 	baron.set_level("woodcutter", 1)
 	baron.stock = {"wood": 0.0, "stone": 0.0, "iron": 0.0, "grain": 0.0, "gold": 0, "silver": 0}
 	var plot: int = baron.plots_of("woodcutter")[0]
 	var a: Army = _send_at_door("player", [{"town_id": "baron", "plot": plot}], {"footman": 6})
 	_step_until(func() -> bool: return bool(baron.plots[plot]["burned"]), 200.0)
-	assert_false(a.loot.has("gold"))
+	assert_eq(int(a.loot.get("gold", 0)), 40, "the created base is paid even when the defender is broke")
 	assert_eq(Treasury.total_silver(baron), 0)
 	assert_true(bool(baron.plots[plot]["burned"]), "still burns a broke town")
 
@@ -235,12 +235,12 @@ func test_placement_rules_for_player_and_ai() -> void:
 	assert_false(bool(t.plots[int(raw_target.substr(4))]["inside"]), "and raw production outside")
 
 
-func test_repair_time_is_75_percent_of_the_build_time() -> void:
+func test_repair_time_has_a_90_second_minimum() -> void:
 	var t: Town = Town.create_start("x", "X", "baron", Color.RED)
 	t.set_level("iron_mine", 3)
 	var plot: int = t.plots_of("iron_mine")[0]
 	assert_eq(Town.level_time("iron_mine", 3), 90.0)
-	assert_almost_eq(t.repair_time(plot), 67.5, 0.001, "1.5x the old half (0.75 share)")
+	assert_almost_eq(t.repair_time(plot), 90.0, 0.001, "max(90, 0.75 x build time)")
 	assert_eq(float(Defs.econ("repair_time_share")), 0.75)
 
 

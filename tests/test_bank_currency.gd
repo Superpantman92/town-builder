@@ -80,16 +80,14 @@ func test_bank_needs_market_l1_and_has_no_plot() -> void:
 	assert_false(Defs.building_order.has("bank"), "the Bank is a town-centre service, not a plot building")
 
 
-func test_bank_pays_the_exchange_sell_price_and_counts_volume() -> void:
+func test_bank_pays_45_percent_of_market_and_counts_volume() -> void:
 	var t: Town = _balances(0, 0)
 	t.set_level("market", 1)
 	t.stock["wood"] = 100.0
-	assert_eq(Game.bank_price("player", "wood"), 9, "L1 5% spread: floor(10 x 0.975)")
-	assert_eq(Game.bank_price("player", "wood"), Game.exchange.sell_gain("wood", 1.0, 1),
-		"the Bank IS the Exchange sell side")
+	assert_eq(Game.bank_price("player", "wood"), 4, "45% of 10s, floored")
 	assert_true(Game.bank_sell("player", "wood", 10.0))
 	assert_almost_eq(float(t.stock["wood"]), 90.0, 0.001)
-	assert_eq(Treasury.total_silver(t), 90, "10 wood x 9s")
+	assert_eq(Treasury.total_silver(t), 40, "10 wood x 4s")
 	assert_almost_eq(t.exchange_volume_used(Game.clock), 10.0, 0.001, "the sale uses the Exchange window")
 	# Fill the L1 40 unit window and the next sale is blocked by the same cap.
 	assert_true(t.spend_exchange_volume(30.0, Game.clock))
@@ -129,10 +127,10 @@ func test_top_bar_shows_gold_silver_and_net_rate() -> void:
 	assert_eq(Game.silver_of("player"), 100)
 	assert_eq(Game.total_silver_value_of("player"), 300)
 	assert_not_null(ui.top_bar.find_child("NetRate", true, false), "net rate label")
-	# TH2 taxes make the rate visible as +1g/min.
+	# TH2 taxes make the rate visible as +1g 2s/min.
 	Game.player_town().set_level("town_hall", 2)
 	ui.top_bar.call("refresh")
-	assert_eq((ui.top_bar.find_child("NetRate", true, false) as Label).text, "+1g")
+	assert_eq((ui.top_bar.find_child("NetRate", true, false) as Label).text, "+1g 2s")
 
 
 func test_new_game_resets_balances_and_migration_accepts_old_saves() -> void:

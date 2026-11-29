@@ -243,6 +243,9 @@ func can_recall() -> bool:
 func recall_block_reason() -> String:
 	if mode == Mode.RETURN:
 		return "Already returning"
+	# Off the road looting, the army is at the end of its march: always recallable.
+	if state == State.RAIDING:
+		return ""
 	if progress() >= float(Defs.mil("recall_max_progress")):
 		return "Too close to recall (%d%%)" % roundi(float(Defs.mil("recall_max_progress")) * 100.0)
 	return ""
@@ -260,6 +263,7 @@ func recall() -> bool:
 func turn_home() -> void:
 	off_road = false
 	raid = {}
+	raid_targets.clear()
 	if order != Order.NONE and _roads_ref != null:
 		if order != Order.RETREAT:
 			order = Order.RETURN

@@ -50,7 +50,7 @@ static func burn_fields(town: Town, count: int) -> Array[int]:
 		return int(town.plots[a]["level"]) > int(town.plots[b]["level"]))
 	var burned: Array[int] = []
 	for i: int in order.slice(0, count):
-		town.plots[i]["burned"] = true
+		town.burn_plot(i)
 		burned.append(i)
 	return burned
 

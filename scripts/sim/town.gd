@@ -102,7 +102,7 @@ func _init_plots() -> void:
 	var n_in: int = int(Defs.econ("plots")["inside"])
 	var n_out: int = int(Defs.econ("plots")["outside"])
 	for i: int in n_in + n_out:
-		plots.append({"building": "", "level": 0, "burned": false, "inside": i < n_in})
+		plots.append({"building": "", "level": 0, "burned": false, "smoulder_until": 0.0, "inside": i < n_in})
 
 
 ## The four raw-production buildings (fallback if a definition has no zone).
@@ -221,6 +221,7 @@ func clear_plot(i: int) -> void:
 	plots[i]["building"] = ""
 	plots[i]["level"] = 0
 	plots[i]["burned"] = false
+	plots[i]["smoulder_until"] = 0.0
 
 
 func plots_used() -> int:
@@ -550,6 +551,7 @@ func start_build(index: int, building_id: String) -> bool:
 	plots[index]["building"] = building_id
 	plots[index]["level"] = 0
 	plots[index]["burned"] = false
+	plots[index]["smoulder_until"] = 0.0
 	queue.append({"target": plot_target(index), "building": building_id, "to_level": 1,
 		"time_total": time, "time_left": time, "cost": cost, "repair": false})
 	return true
@@ -632,6 +634,7 @@ func advance_queue(dt: float) -> Array[Dictionary]:
 			var i: int = plot_index(entry["target"])
 			if _plot_ok(i):
 				plots[i]["burned"] = false
+				plots[i]["smoulder_until"] = 0.0
 		else:
 			_apply_level(entry["target"], int(entry["to_level"]))
 	return done
@@ -725,16 +728,61 @@ func repair_cost(index: int) -> Dictionary:
 	return out
 
 
-## Half the build time of its current level.
+## Repair time: max(repair_min_s, the configured share of the build time).
+## The share is 0.75 (1.5x the old half); data/economy.json raid_downtime
+## raises every repair to at least 90 s.
 func repair_time(index: int) -> float:
 	if not _plot_ok(index) or plots[index]["building"] == "":
 		return 0.0
-	return level_time(plots[index]["building"], maxi(int(plots[index]["level"]), 1)) * float(Defs.econ("repair_time_share"))
+	var base: float = level_time(plots[index]["building"], maxi(int(plots[index]["level"]), 1)) * float(Defs.econ("repair_time_share"))
+	return maxf(base, float((Defs.econ("raid_downtime") as Dictionary).get("repair_min_s", 0.0)))
 
 
-func repair_block_reason(index: int) -> String:
+## Game time a freshly burned tile smoulders before repair may start.
+static func smoulder_seconds() -> float:
+	return float((Defs.econ("raid_downtime") as Dictionary).get("smoulder_s", 0.0))
+
+
+func _now(now: float = -1.0) -> float:
+	return Game.clock if now < 0.0 else now
+
+
+## Marks plot `index` burned and (re)starts its smoulder timer. Re-burning an
+## already smouldering tile resets the timer.
+func burn_plot(index: int, now: float = -1.0) -> bool:
+	if not _plot_ok(index) or plots[index]["building"] == "":
+		return false
+	plots[index]["burned"] = true
+	plots[index]["smoulder_until"] = _now(now) + smoulder_seconds()
+	return true
+
+
+## Seconds of smoulder left on a burned plot (0 when it may be repaired).
+func smoulder_left(index: int, now: float = -1.0) -> float:
+	if not _plot_ok(index) or not bool(plots[index]["burned"]):
+		return 0.0
+	return maxf(0.0, float(plots[index].get("smoulder_until", 0.0)) - _now(now))
+
+
+## Seconds until the plot is back online: smoulder left plus the repair that
+## still has to run (queued or not). 0 when the tile is working. For the UI.
+func tile_downtime_left(index: int, now: float = -1.0) -> float:
+	if not _plot_ok(index) or not bool(plots[index]["burned"]):
+		return 0.0
+	var left: float = smoulder_left(index, now)
+	var target: String = plot_target(index)
+	for e: Dictionary in queue:
+		if e["target"] == target and bool(e.get("repair", false)):
+			return left + maxf(0.0, float(e["time_left"]))
+	return left + repair_time(index)
+
+
+func repair_block_reason(index: int, now: float = -1.0) -> String:
 	if not _plot_ok(index) or not bool(plots[index]["burned"]):
 		return "Not burned"
+	var smoulder: float = smoulder_left(index, now)
+	if smoulder > 0.0:
+		return "Still smouldering (%s)" % Game.format_clock(ceilf(smoulder))
 	if _repairing(plot_target(index)):
 		return "Repairing"
 	if queue.size() >= queue_slots():

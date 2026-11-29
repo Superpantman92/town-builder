@@ -12,8 +12,8 @@
 	"opening": [
 		"woodcutter",
 		"quarry",
-		"farm",
 		"market",
+		"farm",
 		"barracks"
 	],
 	"economy": {
@@ -156,6 +156,9 @@
 			],
 			"ai_offer_chance": 0.5,
 			"ai_buy_chance": 0.6,
+			"ai_first_offer_s": 90.0,
+			"ai_early_until_s": 300.0,
+			"ai_early_offer_chance": 1.0,
 			"ai_stock_share": 0.25,
 			"ai_min_stock": 10,
 			"ai_want_ratio": 0.75,

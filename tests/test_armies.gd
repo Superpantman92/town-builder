@@ -151,14 +151,15 @@ func test_burn_hits_outside_buildings_only_and_repair_costs_half() -> void:
 	assert_eq(t.level("iron_mine"), 0, "a burned building does not count")
 	# Last upgrade of an Iron Mine L3: 150/120/50 -> half, resources only.
 	assert_eq(t.repair_cost(mine), {"wood": 75.0, "stone": 60.0, "iron": 25.0})
-	assert_almost_eq(t.repair_time(mine), 67.5, 0.001, "1.5x the old half (75% of 90 s)")
+	assert_almost_eq(t.repair_time(mine), 90.0, 0.001, "minimum repair 90 s")
 	for r: String in Defs.RESOURCE_IDS:
 		t.stock[r] = 5000 if r == "gold" else 500.0
+	Game.clock += 180.0
 	assert_true(t.repair_plot(mine))
 	assert_eq(int(t.stock["gold"]), 5000, "repairs never cost gold")
 	assert_false(t.repair_plot(mine), "already repairing")
 	assert_eq(t.upgrade_block_reason(Town.plot_target(mine)), "Repairing")
-	t.advance_queue(67.0)
+	t.advance_queue(89.0)
 	assert_true(bool(t.plots[mine]["burned"]))
 	t.advance_queue(1.0)
 	assert_false(bool(t.plots[mine]["burned"]))

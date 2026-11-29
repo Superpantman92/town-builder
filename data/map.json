@@ -15,7 +15,8 @@
 		"baron": "The Baron",
 		"warlord": "The Warlord",
 		"merchant": "The Merchant",
-		"guild": "Lumbria Merchants' Guild"
+		"guild": "Lumbria Merchants' Guild",
+		"bank": "The Bank"
 	},
 	"nodes": [
 		{"id": "player", "kind": "town", "name": "Ashford", "pos": [-70, 0, 70]},

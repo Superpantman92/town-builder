@@ -162,10 +162,19 @@ func sync(a: Army) -> void:
 	_label.text = label_text(a, warned)
 
 
+## Captured gold in the army's loot, as "+12g 5s" ("" when it carries none).
+static func loot_suffix(a: Army) -> String:
+	var carried: int = int(a.loot.get("gold", 0))
+	return "+%s" % Currency.format(carried) if carried > 0 else ""
+
+
 static func label_text(a: Army, warned: bool = false) -> String:
+	var gold: String = loot_suffix(a)
+	var tail: String = Game.format_clock(ceilf(a.eta())) if a.state == Army.State.MARCHING else Army.STATE_NAMES[a.state]
+	if gold != "":
+		tail += " " + gold
 	if a.owner != Game.PLAYER_TOWN:
-		return "%s%s army" % ["! " if warned else "", Game.owner_name(a.owner)]
+		return "%s%s army · %s" % ["! " if warned else "", Game.owner_name(a.owner), tail]
 	var who: String = a.name if a.name != "" else Game.owner_name(a.owner)
 	var icon: String = a.order_icon()
-	var tail: String = Game.format_clock(ceilf(a.eta())) if a.state == Army.State.MARCHING else Army.STATE_NAMES[a.state]
 	return "%s%s%s · %d · %s" % ["! " if warned else "", (icon + " ") if icon != "" else "", who, a.size(), tail]

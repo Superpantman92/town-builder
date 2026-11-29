@@ -1,6 +1,6 @@
 extends GutTest
 ## Market v2 (docs/REDESIGN_ECONOMY_SLOTS.md section 12 J): seller/taker
-## bonuses, the rolling cap, guild offers, price trends and L3 Bulk Sell.
+## bonuses, the rolling cap, no regular guild offers, price trends, L3 Bulk Sell.
 
 func before_each() -> void:
 	Game.new_game(93)
@@ -98,27 +98,15 @@ func test_an_active_l1_trader_earns_20_to_40_silver_per_minute() -> void:
 	assert_lte(earned, player.trade_bonus_cap())
 
 
-func test_guild_offers_are_seeded_refreshed_and_have_infinite_stock() -> void:
-	assert_eq(Game.trade_offers_of("guild").size(), 4, "four guild offers at game start")
-	var first: Dictionary = Game.trade_offers_of("guild")[0]
-	assert_true(TradeBoard.is_guild(first))
-	assert_true(bool(first["infinite"]))
-	# Taking still needs a Market and earns only the taker's bonus.
-	var player: Town = Game.player_town()
-	var gold: int = Treasury.total_silver(player)
-	assert_true(Game.take_trade_lot(int(first["id"])))
-	assert_true(Game.trade_offer(int(first["id"])).is_empty() == false, "infinite stock: the offer stays")
-	assert_eq(Game.trade_offers_of("guild").size(), 4)
-	assert_true(Treasury.total_silver(player) >= gold - int(first["want_per_lot"] if String(first["want"]) == "gold" else 0),
-		"the guild takes no seller bonus")
-	assert_gt(player.trade_bonus_used(Game.clock), 0, "taking a guild lot earns the taker bonus")
-	# Remove one and the 20s top-up brings the guild back to four.
-	Game.trade_offers.erase(first)
-	Game.step(20.1)
-	assert_eq(Game.trade_offers_of("guild").size(), 4, "refreshed every 20s")
-	Game.player_town().set_level("market", 0)
-	for offer: Dictionary in Game.trade_offers_of("guild"):
-		assert_string_contains(TradeBoard.buy_block_reason(offer, player, null), "Build a Market")
+func test_the_guild_no_longer_posts_regular_offers() -> void:
+	assert_eq(Game.trade_offers_of("guild").size(), 0, "the guild never seeds normal offers")
+	assert_eq(Game.trade_offers.size(), 0, "and nothing else is posted at game start")
+	Game.step(119.0)
+	assert_eq(Game.trade_offers.size(), 0, "the Bank's first offer is not before 2:00")
+	Game.step(1.1)
+	assert_eq(Game.trade_offers.size(), 1, "one Bank offer at 2:00")
+	assert_true(TradeBoard.is_bank(Game.trade_offers[0]))
+	assert_eq(Game.trade_offers_of("guild").size(), 0, "still no guild offers")
 
 
 func test_l2_price_trend_is_the_change_over_120s() -> void:
