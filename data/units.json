@@ -219,7 +219,7 @@
 			"archery_range",
 			"siege_workshop"
 		],
-		"max_batches_per_queue": 5,
+		"max_batches_per_queue": 30,
 		"max_batch_size": 50,
 		"march_speed_scale": 0.32,
 		"recall_max_progress": 0.75,

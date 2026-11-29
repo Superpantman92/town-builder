@@ -72,14 +72,31 @@ func test_queue_completes_in_train_time() -> void:
 	assert_true(Military.queue_of(town, "barracks").is_empty())
 
 
-func test_one_queue_per_building_up_to_five_batches() -> void:
-	for i: int in 5:
+func test_one_unit_batches_can_fill_l2_and_l3_slots() -> void:
+	# The old 5-batch cap blocked L2/L3 (10/15 slots) when training as 1-unit
+	# batches. The waiting-list cap is now 30, so those slots can all run.
+	town.set_level("barracks", 2)
+	for i: int in 10:
+		assert_true(Military.queue_training(town, "footman", 1), "L2 accepts 10 one-unit batches")
+	Military.advance_training(town, 4.1)
+	# Start garrison is 4 footmen; 10 trained in one 4 s window.
+	assert_eq(int(town.units["footman"]), 14, "all 10 L2 slots ran at once")
+	assert_true(Military.queue_of(town, "barracks").is_empty())
+	town.units["footman"] = 4
+	town.set_level("barracks", 3)
+	for i: int in 15:
+		assert_true(Military.queue_training(town, "footman", 1), "L3 accepts 15 one-unit batches")
+	# Barracks L3 train_time_mult is 0.75, so a footman is 3 s.
+	Military.advance_training(town, 3.1)
+	assert_eq(int(town.units["footman"]), 19, "all 15 L3 slots ran at once")
+	assert_true(Military.queue_of(town, "barracks").is_empty())
+	assert_eq(Military.train_block_reason(town, "footman", 1), "", "cap 30 is not yet full")
+
+
+func test_batch_waiting_list_cap_is_thirty() -> void:
+	for i: int in 30:
 		assert_true(Military.queue_training(town, "footman", 1))
 	assert_eq(Military.train_block_reason(town, "spearman", 1), "Queue full")
-	# Five free slots: all five one-unit batches run at the same time.
-	Military.advance_training(town, 4.1)
-	assert_eq(int(town.units["footman"]), 9, "all five 4 s footmen finished together")
-	assert_true(Military.queue_of(town, "barracks").is_empty())
 
 
 func test_halved_train_times_live_in_data() -> void:
