@@ -97,6 +97,9 @@ func test_first_five_minutes() -> void:
 	assert_eq(Military.requirement_reason(town, "footman"), "")
 	assert_eq(Military.train_block_reason(town, "footman", 4), "", "four 6-gold footmen fit the opening")
 	assert_true(Military.queue_training(town, "footman", 4))
+	# Four 4 s Footmen train in parallel, so they are all in by ~5:05.
+	_run_to(305.0)
+	assert_eq(town.units.get("footman", 0), 8, "all four trained together")
 	_run_to(332.0)
 	assert_eq(town.units.get("footman", 0), 8, "nobody deserted: grain stayed positive")
 

@@ -537,6 +537,11 @@
 					1.0,
 					1.0,
 					0.75
+				],
+				"train_slots": [
+					5,
+					10,
+					15
 				]
 			}
 		},
@@ -571,7 +576,14 @@
 					"time": 120
 				}
 			],
-			"description": "L1 Bowman, L2 Crossbowman and Skilled Bowman, L3 Skilled Arbalest."
+			"description": "L1 Bowman, L2 Crossbowman and Skilled Bowman, L3 Skilled Arbalest.",
+			"effects": {
+				"train_slots": [
+					5,
+					10,
+					15
+				]
+			}
 		},
 		{
 			"id": "siege_workshop",
@@ -601,7 +613,13 @@
 			"town_hall_for_level": [
 				2,
 				3
-			]
+			],
+			"effects": {
+				"train_slots": [
+					5,
+					10
+				]
+			}
 		},
 		{
 			"id": "blacksmith",
@@ -805,7 +823,7 @@
 			},
 			"upkeep": 0.2,
 			"gold_upkeep": 0.0,
-			"train_time": 8
+			"train_time": 4
 		},
 		"spearman": {
 			"cost": {
@@ -817,7 +835,7 @@
 			},
 			"upkeep": 0.2,
 			"gold_upkeep": 0.0,
-			"train_time": 8
+			"train_time": 4
 		},
 		"bowman": {
 			"cost": {
@@ -829,7 +847,7 @@
 			},
 			"upkeep": 0.2,
 			"gold_upkeep": 0.0,
-			"train_time": 10
+			"train_time": 5
 		},
 		"trained_footman": {
 			"cost": {
@@ -841,7 +859,7 @@
 			},
 			"upkeep": 0.5,
 			"gold_upkeep": 0.1,
-			"train_time": 15
+			"train_time": 8
 		},
 		"trained_spearman": {
 			"cost": {
@@ -853,7 +871,7 @@
 			},
 			"upkeep": 0.5,
 			"gold_upkeep": 0.1,
-			"train_time": 15
+			"train_time": 8
 		},
 		"crossbowman": {
 			"cost": {
@@ -865,7 +883,7 @@
 			},
 			"upkeep": 0.5,
 			"gold_upkeep": 0.15,
-			"train_time": 18
+			"train_time": 9
 		},
 		"skilled_bowman": {
 			"cost": {
@@ -877,7 +895,7 @@
 			},
 			"upkeep": 0.5,
 			"gold_upkeep": 0.15,
-			"train_time": 18
+			"train_time": 9
 		},
 		"skilled_arbalest": {
 			"cost": {
@@ -889,7 +907,7 @@
 			},
 			"upkeep": 0.8,
 			"gold_upkeep": 0.3,
-			"train_time": 25
+			"train_time": 13
 		},
 		"catapult": {
 			"cost": {
@@ -901,7 +919,7 @@
 			},
 			"upkeep": 1.0,
 			"gold_upkeep": 0.3,
-			"train_time": 40
+			"train_time": 20
 		},
 		"siege_engine": {
 			"cost": {
@@ -913,7 +931,7 @@
 			},
 			"upkeep": 1.5,
 			"gold_upkeep": 0.6,
-			"train_time": 60
+			"train_time": 30
 		}
 	}
 }

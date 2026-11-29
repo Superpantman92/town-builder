@@ -4,7 +4,7 @@
 ## Part 1: Armies, orders and real-time map combat
 ### 1.1 Army model
 - Separate battle scene REMOVED. Every soldier is a real unit on the world map.
-- Trained units muster in the town square as the GARRISON (not an army).
+- Trained units join the army chosen in the Train panel ("Spawn to"), or the town's only / default army; Garrison keeps them in the square. A recruit for a marching / raiding / besieging army walks the roads as an unnamed reinforcement and merges on arrival.
 - ARMY = named group (banner, units, position, order, strength). Default names "1st Army", "2nd Army"...
 - New Army: per-unit-type sliders, then Confirm. Forms up in the square. Split: pick units into a new army. Merge: drop an army onto a co-located army.
 - Army cap: 2, +1 per Barracks level from 3 upward (max 4). Idle garrison auto-defends the walls if attacked.

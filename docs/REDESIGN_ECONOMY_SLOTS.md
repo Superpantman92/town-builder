@@ -59,16 +59,18 @@ Gold is the main currency for buying soldiers. Cheap units cost gold plus a litt
 
 | Unit | Cost | Upkeep | Train |
 |---|---|---|---|
-| Footman | 6 gold + 2 iron | 0.2 grain | 8s |
-| Spearman | 6 gold + 2 iron | 0.2 grain | 8s |
-| Bowman | 6 gold + 2 wood | 0.2 grain | 10s |
-| Trained Footman | 20 gold + 8 iron + 2 wood | 0.5 grain + 0.1 gold | 15s |
-| Trained Spearman | 20 gold + 9 iron + 2 wood | 0.5 grain + 0.1 gold | 15s |
-| Crossbowman | 24 gold + 10 iron + 5 wood | 0.5 grain + 0.15 gold | 18s |
-| Skilled Bowman | 22 gold + 8 wood + 4 iron | 0.5 grain + 0.15 gold | 18s |
-| Skilled Arbalest | 45 gold + 14 iron + 10 wood | 0.8 grain + 0.3 gold | 25s |
-| Catapult | 50 gold + 15 wood + 15 stone + 10 iron | 1 grain + 0.3 gold | 40s |
-| Siege Engine | 100 gold + 30 wood + 25 stone + 30 iron | 1.5 grain + 0.6 gold | 60s |
+| Footman | 6 gold + 2 iron | 0.2 grain | 4s |
+| Spearman | 6 gold + 2 iron | 0.2 grain | 4s |
+| Bowman | 6 gold + 2 wood | 0.2 grain | 5s |
+| Trained Footman | 20 gold + 8 iron + 2 wood | 0.5 grain + 0.1 gold | 8s |
+| Trained Spearman | 20 gold + 9 iron + 2 wood | 0.5 grain + 0.1 gold | 8s |
+| Crossbowman | 24 gold + 10 iron + 5 wood | 0.5 grain + 0.15 gold | 9s |
+| Skilled Bowman | 22 gold + 8 wood + 4 iron | 0.5 grain + 0.15 gold | 9s |
+| Skilled Arbalest | 45 gold + 14 iron + 10 wood | 0.8 grain + 0.3 gold | 13s |
+| Catapult | 50 gold + 15 wood + 15 stone + 10 iron | 1 grain + 0.3 gold | 20s |
+| Siege Engine | 100 gold + 30 wood + 25 stone + 30 iron | 1.5 grain + 0.6 gold | 30s |
+
+Every training building has parallel slots by level: Barracks and Archery Range 5 / 10 / 15, Siege Workshop 5 / 10 (data in each building's `effects.train_slots`). Each unit runs its own timer; queued units beyond the slot cap wait and start as soon as a slot frees. Finished units join the army chosen in the Train panel (or Garrison) as described in `docs/REDESIGN_ARMIES_UI.md`.
 
 Shortfalls (intervals and the damage penalty are in `data/economy.json`):
 - Grain at 0: one unit deserts every 10s, cheapest units first.

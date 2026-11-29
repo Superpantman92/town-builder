@@ -61,6 +61,15 @@ static func unit_train_time(town: Town, unit_id: String) -> float:
 	return float(u["train_time"]) * maxf(float(Defs.effect_at(b, "train_time_mult", town.level(b), 1.0)), 0.1)
 
 
+## Parallel training slots for a building at its current level. Data lives in
+## data/economy.json under the building's "effects.train_slots".
+static func train_slots(town: Town, building_id: String) -> int:
+	var lv: int = town.level(building_id)
+	if lv <= 0:
+		return 0
+	return maxi(0, int(Defs.effect_at(building_id, "train_slots", lv, 1)))
+
+
 ## "" when a batch can be queued, otherwise a short reason for the UI.
 static func train_block_reason(town: Town, unit_id: String, count: int) -> String:
 	var reason: String = requirement_reason(town, unit_id)
@@ -78,16 +87,22 @@ static func train_block_reason(town: Town, unit_id: String, count: int) -> Strin
 	return ""
 
 
-## Deducts the cost and queues a batch. Returns false if blocked.
-static func queue_training(town: Town, unit_id: String, count: int) -> bool:
+## Deducts the cost and queues a batch. Every unit starts on its own timer as
+## soon as a training slot is free. `spawn_to` is recorded now: "garrison" or a
+## formed army id ("" = auto).
+static func queue_training(town: Town, unit_id: String, count: int, spawn_to: String = "") -> bool:
 	if train_block_reason(town, unit_id, count) != "":
 		return false
 	var cost: Dictionary = batch_cost(unit_id, count)
 	for r: String in cost:
 		town.stock[r] = float(town.stock[r]) - float(cost[r])
 	var t: float = unit_train_time(town, unit_id)
+	var timers: Array[float] = []
+	timers.resize(count)
+	timers.fill(-1.0)
 	queue_of(town, training_building(unit_id)).append({
-		"unit": unit_id, "count": count, "total": count, "unit_time": t, "time_left": t, "cost": cost,
+		"unit": unit_id, "count": count, "total": count, "unit_time": t, "time_left": t,
+		"timers": timers, "spawn_to": spawn_to, "cost": cost,
 	})
 	return true
 
@@ -105,30 +120,100 @@ static func cancel_training(town: Town, building_id: String, index: int) -> bool
 	return true
 
 
-## Advances the head batch of every queue. Returns {"unit", "count"} entries
-## for units that joined the garrison this step.
+## Starts waiting units until every free slot is busy.
+static func _start_waiting(q: Array, slots: int) -> void:
+	var active: int = 0
+	for batch: Dictionary in q:
+		for timer: float in (batch["timers"] as Array):
+			if float(timer) > 0.0:
+				active += 1
+	if active >= slots:
+		return
+	for batch: Dictionary in q:
+		var timers: Array = batch["timers"]
+		for i: int in timers.size():
+			if float(timers[i]) <= 0.0:
+				timers[i] = float(batch["unit_time"])
+				active += 1
+				if active >= slots:
+					return
+
+
+static func _advance_timers(q: Array, step: float) -> void:
+	for batch: Dictionary in q:
+		var timers: Array = batch["timers"]
+		for i: int in timers.size():
+			if float(timers[i]) > 0.0:
+				timers[i] = maxf(float(timers[i]) - step, 0.0)
+
+
+## Next completion for display (waiting batches show one full train time).
+static func _refresh_batch_time(batch: Dictionary) -> void:
+	var next_t: float = INF
+	for timer: float in (batch["timers"] as Array):
+		if float(timer) > 0.0:
+			next_t = minf(next_t, float(timer))
+	batch["time_left"] = float(batch["unit_time"]) if next_t == INF else next_t
+
+
+## Advances every active unit on its own timer, starting waiting units as slots
+## free. Returns {"unit", "count", "spawn_to"} entries for finished units.
 static func advance_training(town: Town, dt: float) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for b: String in town.training:
 		var q: Array = town.training[b]
+		if q.is_empty():
+			continue
+		var slots: int = train_slots(town, b)
+		if slots <= 0:
+			continue
 		var left: float = dt
-		var trained: Dictionary = {}
-		while not q.is_empty() and left > 0.0:
-			var batch: Dictionary = q[0]
-			var step: float = minf(left, float(batch["time_left"]))
-			batch["time_left"] = float(batch["time_left"]) - step
-			left -= step
-			if float(batch["time_left"]) > 0.0:
+		var entries: Array[Dictionary] = []
+		var by_key: Dictionary = {}
+		while left > 0.0:
+			_start_waiting(q, slots)
+			var next_t: float = INF
+			for batch: Dictionary in q:
+				for timer: float in (batch["timers"] as Array):
+					if float(timer) > 0.0:
+						next_t = minf(next_t, float(timer))
+			if next_t == INF:
 				break
-			var u: String = batch["unit"]
-			town.units[u] = int(town.units.get(u, 0)) + 1
-			trained[u] = int(trained.get(u, 0)) + 1
-			batch["count"] = int(batch["count"]) - 1
-			batch["time_left"] = float(batch["unit_time"])
-			if int(batch["count"]) <= 0:
-				q.remove_at(0)
-		for u: String in trained:
-			out.append({"unit": u, "count": int(trained[u])})
+			var step: float = minf(left, next_t)
+			_advance_timers(q, step)
+			left -= step
+			if step + 0.000001 < next_t:
+				break
+			for batch: Dictionary in q.duplicate():
+				var u: String = batch["unit"]
+				var spawn: String = String(batch.get("spawn_to", ""))
+				var timers: Array = batch["timers"]
+				var finished: int = 0
+				var i: int = timers.size() - 1
+				while i >= 0:
+					if float(timers[i]) >= 0.0 and float(timers[i]) <= 0.000001:
+						timers.remove_at(i)
+						finished += 1
+					i -= 1
+				if finished <= 0:
+					continue
+				town.units[u] = int(town.units.get(u, 0)) + finished
+				batch["count"] = int(batch["count"]) - finished
+				var key: String = u + "\u0001" + spawn
+				if by_key.has(key):
+					var at: int = int(by_key[key])
+					entries[at]["count"] = int(entries[at]["count"]) + finished
+				else:
+					by_key[key] = entries.size()
+					entries.append({"unit": u, "count": finished, "spawn_to": spawn})
+				if int(batch["count"]) <= 0:
+					q.erase(batch)
+			if q.is_empty():
+				break
+		for batch: Dictionary in q:
+			_refresh_batch_time(batch)
+		for entry: Dictionary in entries:
+			out.append(entry)
 	return out
 
 
