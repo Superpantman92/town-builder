@@ -63,6 +63,11 @@ var fight_to_last: bool = false
 ## Off the road (raiding fields, deployed in the outskirts) at `world_pos`.
 var off_road: bool = false
 var world_pos: Vector3 = Vector3.ZERO
+## Walking reinforcement: id of the formed army it marches to merge into (-1
+## for a normal army). Unnamed, so it never takes a formed-army cap slot.
+var reinforce_target: int = -1
+## Last node routed to, so the walker only repaths when its target moves on.
+var reinforce_goal: String = ""
 ## Outskirts raid progress: {"town", "fields", "i", "t", "entry", "leaving"}.
 var raid: Dictionary = {}
 ## Arrow damage taken from wall archers not yet enough to kill a unit.

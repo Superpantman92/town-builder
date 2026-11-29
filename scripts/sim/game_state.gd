@@ -255,10 +255,16 @@ func request_demolish(town_id: String, index: int) -> bool:
 	return true
 
 
-func request_training(town_id: String, unit_id: String, count: int) -> bool:
+## Queue training. `spawn_to` is "garrison" or a formed army id; "" uses the
+## town's last-used destination (auto-creating the first army when none exists).
+func request_training(town_id: String, unit_id: String, count: int, spawn_to: String = "") -> bool:
 	var t: Town = town(town_id)
-	if t == null or not Military.queue_training(t, unit_id, count):
+	if t == null:
 		return false
+	var dest: String = spawn_to if spawn_to != "" else default_spawn_to(town_id)
+	if not Military.queue_training(t, unit_id, count, dest):
+		return false
+	t.train_spawn_to = dest
 	resources_changed.emit(town_id)
 	return true
 
@@ -483,6 +489,7 @@ func step(dt: float) -> void:
 		for entry: Dictionary in t.advance_queue(dt):
 			build_finished.emit(id, entry["target"], int(entry["to_level"]))
 		for done: Dictionary in Military.advance_training(t, dt):
+			_assign_trained(t, String(done["unit"]), int(done["count"]), String(done.get("spawn_to", "")))
 			training_finished.emit(id, done["unit"], int(done["count"]))
 			if t.owner == PLAYER_TOWN:
 				stats["units_trained"] = int(stats["units_trained"]) + int(done["count"])
@@ -627,6 +634,9 @@ func _remove_away(home: Town, owner: String, units: Dictionary) -> void:
 
 
 func _on_arrival(a: Army) -> void:
+	if a.reinforce_target >= 0:
+		_step_walker(a, 0.0)
+		return
 	if a.order != Army.Order.NONE and a.order != Army.Order.ATTACK and a.order != Army.Order.RAID:
 		_on_order_reached(a)
 		return
@@ -1154,6 +1164,212 @@ func armies_of(owner: String) -> Array[Army]:
 	return out
 
 
+## Default "Spawn to" destination for new training batches: the town's
+## last-used garrison / army, else its oldest formed army, else "" (auto-create).
+func default_spawn_to(town_id: String) -> String:
+	var t: Town = town(town_id)
+	if t == null:
+		return ""
+	if t.train_spawn_to == "garrison":
+		return "garrison"
+	if t.train_spawn_to != "" and _spawn_army(t, t.train_spawn_to) != null:
+		return t.train_spawn_to
+	var formed: Array[Army] = armies_of_town(town_id)
+	if not formed.is_empty():
+		return str(formed[0].id)
+	return ""
+
+
+## The formed army `spawn_to` names for `t`, or null when it is stale.
+func _spawn_army(t: Town, spawn_to: String) -> Army:
+	if t == null or spawn_to == "" or spawn_to == "garrison" or not spawn_to.is_valid_int():
+		return null
+	var a: Army = army(int(spawn_to))
+	if a == null or not armies.has(a) or a.name == "" or a.owner != t.owner or a.origin != t.id:
+		return null
+	return a
+
+
+## Last-used formed army, else the town's oldest formed army.
+func _auto_spawn_army(t: Town) -> Army:
+	if t == null:
+		return null
+	var last: Army = _spawn_army(t, t.train_spawn_to)
+	if last != null:
+		return last
+	var formed: Array[Army] = armies_of_town(t.id)
+	return formed[0] if not formed.is_empty() else null
+
+
+## A finished recruit joins an army instead of sitting loose in the garrison,
+## unless the batch explicitly chose "garrison". Armies standing in town take
+## it at once; moving / raiding / besieging armies get a walking reinforcement.
+func _assign_trained(t: Town, unit: String, count: int, spawn_to: String) -> void:
+	var available: int = mini(count, int(t.units.get(unit, 0)))
+	if available <= 0 or spawn_to == "garrison":
+		return
+	var dest: Army = null
+	if spawn_to == "":
+		dest = _auto_spawn_army(t)
+		if dest == null:
+			create_army(t.id, {unit: available})
+			return
+	else:
+		dest = _spawn_army(t, spawn_to)
+		if dest == null:
+			# Stale / destroyed destination: the remaining default army, else garrison.
+			dest = _auto_spawn_army(t)
+			if dest == null:
+				return
+	Town.add_units(t.units, {unit: available}, -1)
+	if _can_join_army_now(dest, t.id):
+		Town.add_units(t.away, {unit: available})
+		Town.add_units(dest.units, {unit: available})
+		dest.speed = Army.march_speed(dest.units)
+		dest.peak_size = maxi(dest.peak_size, dest.size())
+	else:
+		_spawn_walker(t, dest, {unit: available})
+	resources_changed.emit(t.id)
+
+
+## True when a recruit can join `a` without walking: it stands in its home
+## town (idle, defending walls / outskirts or halted there) and is not fighting.
+func _can_join_army_now(a: Army, town_id: String) -> bool:
+	if a == null or a.state == Army.State.MARCHING or a.off_road or a.engagement_id >= 0:
+		return false
+	return a.location() == town_id
+
+
+## Road node a walking reinforcement should head for now.
+func _reinforce_goal(a: Army) -> String:
+	if a.off_road:
+		if a.order_target != "" and (towns.has(a.order_target) or roads.nodes.has(a.order_target)):
+			return a.order_target
+		var here: String = a.location()
+		if here != "":
+			return here
+	var loc: String = a.location()
+	if loc != "":
+		return loc
+	if a.target != "" and roads.nodes.has(a.target):
+		return a.target
+	return a.origin
+
+
+## Spawns an unnamed small army at the town that walks to `dest` and merges.
+func _spawn_walker(t: Town, dest: Army, units: Dictionary) -> void:
+	var goal: String = _reinforce_goal(dest)
+	if goal == "" or roads.shortest_path(t.id, goal).is_empty():
+		Town.add_units(t.units, units)
+		return
+	Town.add_units(t.away, units)
+	var a := Army.create(_next_army_id, t.owner, t.id, goal, Army.Mode.REINFORCE, units, roads)
+	_next_army_id += 1
+	a.name = ""
+	a.disband_on_return = true
+	a.reinforce_target = dest.id
+	a.reinforce_goal = goal
+	a.order = Army.Order.NONE
+	armies.append(a)
+	army_sent.emit(a)
+	resources_changed.emit(t.id)
+
+
+func _reinforce_close(a: Army, b: Army) -> bool:
+	if a == null or b == null:
+		return false
+	var pa: Vector3 = a.world_pos if a.off_road else a.position(roads)
+	var pb: Vector3 = b.world_pos if b.off_road else b.position(roads)
+	return pa.distance_to(pb) <= float(Defs.mil("reinforce_merge_distance"))
+
+
+func _merge_walker(a: Army, dest: Army) -> void:
+	if dest == null or not armies.has(dest) or dest == a:
+		_reinforcement_fallback(a)
+		return
+	Town.add_units(dest.units, a.units)
+	Town.add_units(dest.loot, a.loot)
+	dest.speed = Army.march_speed(dest.units)
+	dest.peak_size = maxi(dest.peak_size, dest.size())
+	_remove_army(a)
+	resources_changed.emit(dest.origin)
+
+
+## The target died / no longer exists: the recruit is never lost.
+func _reinforcement_fallback(a: Army) -> void:
+	var t: Town = town(a.origin)
+	var dest: Army = _auto_spawn_army(t) if t != null else null
+	if dest != null and dest != a and armies.has(dest):
+		_merge_walker(a, dest)
+		return
+	if t != null and t.owner == a.owner:
+		_remove_away(t, a.owner, a.units)
+		Town.add_units(t.units, a.units)
+		for r: String in a.loot:
+			t.stock[r] = minf(float(t.stock.get(r, 0.0)) + float(a.loot[r]), Economy.cap(t, r))
+		resources_changed.emit(t.id)
+	_remove_army(a)
+
+
+## Walks a reinforcement toward its (possibly moving) target and merges on
+## arrival. Retargets only when the target changes node, not every frame.
+func _step_walker(a: Army, dt: float) -> void:
+	if not armies.has(a):
+		return
+	if a.engagement_id >= 0:
+		return
+	if a.mode == Army.Mode.RETURN:
+		# It fled a road fight: hand it back to the normal homeward march.
+		a.reinforce_target = -1
+		a.reinforce_goal = ""
+		return
+	var dest: Army = army(a.reinforce_target)
+	if dest == null or not armies.has(dest) or dest.owner != a.owner or dest.size() <= 0:
+		_reinforcement_fallback(a)
+		return
+	if dest.engagement_id < 0 and _reinforce_close(a, dest):
+		_merge_walker(a, dest)
+		return
+	if dest.off_road:
+		if not a.off_road:
+			var goal: String = _reinforce_goal(dest)
+			_route_walker(a, goal)
+			if a.advance(dt):
+				var here: Vector3 = a.position(roads)
+				a.off_road = true
+				a.world_pos = here
+				_walk_off_road(a, dest, 0.0)
+			return
+		_walk_off_road(a, dest, dt)
+		return
+	_route_walker(a, _reinforce_goal(dest))
+	a.advance(dt)
+
+
+func _route_walker(a: Army, goal: String) -> void:
+	if goal == "" or (a.reinforce_goal == goal and a.state == Army.State.MARCHING and not a.off_road):
+		return
+	var r: Dictionary = a.route_to(goal, roads)
+	if not (r["path"] as Array).is_empty():
+		a.off_road = false
+		a.follow(r)
+		a.reinforce_goal = goal
+
+
+func _walk_off_road(a: Army, dest: Army, dt: float) -> void:
+	var goal: Vector3 = dest.world_pos if dest.off_road else dest.position(roads)
+	var to: Vector3 = goal - a.world_pos
+	var dist: float = to.length()
+	if dist <= float(Defs.mil("reinforce_merge_distance")):
+		a.world_pos = goal
+		_merge_walker(a, dest)
+		return
+	a.world_pos += to.normalized() * minf(a.speed * dt, dist)
+	if a.world_pos.distance_to(goal) <= float(Defs.mil("reinforce_merge_distance")):
+		a.world_pos = goal
+		_merge_walker(a, dest)
+
+
 func _next_army_name(town_id: String) -> String:
 	var used: Dictionary = {}
 	for a: Army in armies_of_town(town_id):
@@ -1604,6 +1820,9 @@ func _step_armies(dt: float) -> void:
 		left -= h
 		for a: Army in armies.duplicate():
 			if not armies.has(a):
+				continue
+			if a.reinforce_target >= 0:
+				_step_walker(a, h)
 				continue
 			if a.advance(h):
 				_on_arrival(a)

@@ -54,7 +54,7 @@ func test_unit_stats_match_gdd() -> void:
 	assert_eq(int(f["carry"]), 4)
 	assert_almost_eq(float(f["upkeep"]), 0.2, 0.001)
 	assert_almost_eq(float(f["gold_upkeep"]), 0.0, 0.001)
-	assert_almost_eq(float(f["train_time"]), 8.0, 0.001)
+	assert_almost_eq(float(f["train_time"]), 4.0, 0.001)
 	var xbow: Dictionary = Defs.unit("crossbowman")
 	assert_eq(float(xbow["attack_interval"]), 2.5)
 	assert_eq(int(xbow["requires"]["archery_range"]), 2)

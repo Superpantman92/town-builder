@@ -38,8 +38,14 @@ var gold_unpaid_timer: float = 0.0
 var grain_desertions: int = 0
 var gold_desertions: int = 0
 ## Training queues: building id -> Array of batches
-## {"unit": String, "count": int (left), "total": int, "unit_time": float, "time_left": float, "cost": Dictionary}.
+## {"unit": String, "count": int (units left), "total": int, "unit_time": float,
+## "timers": Array[float] (>0 training / -1 waiting), "time_left": float,
+## "spawn_to": String, "cost": Dictionary}. `time_left` is the next completion
+## for display; each unit in `timers` trains on its own slot.
 var training: Dictionary = {}
+## Train panel "Spawn to" choice: "garrison" or a formed army id string.
+## New batches copy it so changing the selector never reroutes old batches.
+var train_spawn_to: String = ""
 ## Blacksmith tiers for "weapons" and "armour" (tools live in `tools`).
 var research: Dictionary = {"weapons": 0, "armour": 0}
 ## At most one research at a time: {"line", "to_tier", "time_total", "time_left", "cost"}.

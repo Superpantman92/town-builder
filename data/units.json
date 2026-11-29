@@ -259,6 +259,7 @@
 			"stone": 20.0
 		},
 		"road_meet_distance": 25.0,
+		"reinforce_merge_distance": 3.0,
 		"engagement_radius": 40.0,
 		"deploy_time": 2.0,
 		"reform_time": 3.0,

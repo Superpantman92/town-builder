@@ -13,13 +13,17 @@ var research_box: VBoxContainer
 var town_id: String = Game.PLAYER_TOWN
 ## unit id -> {"label": Label, "count": SpinBox, "button": Button}
 var _unit_rows: Dictionary = {}
-## building id -> Array of {"box": HBoxContainer, "label": Label, "bar": ProgressBar, "cancel": Button}
+## building id -> Array of {"box": HBoxContainer, "label": Label, "bars": HBoxContainer, "cancel": Button}
 var _queue_rows: Dictionary = {}
 ## research line -> {"label": Label, "button": Button}
 var _research_rows: Dictionary = {}
 var _research_progress: Label
 var _garrison: Label
 var _away: Label
+var _spawn_row: HBoxContainer
+var _spawn_label: Label
+var _spawn_option: OptionButton
+var _spawn_sig: String = ""
 
 
 func _ready() -> void:
@@ -37,6 +41,22 @@ func _ready() -> void:
 	train_box.visible = section != "research"
 	research_box.visible = section != "train"
 	var list: VBoxContainer = train_box
+	_spawn_row = HBoxContainer.new()
+	_spawn_row.name = "SpawnTo"
+	_spawn_label = Label.new()
+	_spawn_label.text = "Spawn to"
+	_spawn_label.add_theme_color_override("font_color", UiTheme.GOLD)
+	_spawn_label.add_theme_font_size_override("font_size", 12)
+	_spawn_row.add_child(_spawn_label)
+	_spawn_option = OptionButton.new()
+	_spawn_option.name = "SpawnOption"
+	_spawn_option.focus_mode = Control.FOCUS_NONE
+	_spawn_option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_spawn_option.tooltip_text = "Which army finished recruits join. Garrison keeps them in town."
+	_spawn_option.item_selected.connect(_on_spawn_selected)
+	_spawn_row.add_child(_spawn_option)
+	_spawn_row.visible = false
+	list.add_child(_spawn_row)
 	_garrison = Label.new()
 	_garrison.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_garrison.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -56,21 +76,21 @@ func _ready() -> void:
 		for i: int in QUEUE_ROWS:
 			var box := HBoxContainer.new()
 			var l := Label.new()
-			l.custom_minimum_size = Vector2(200, 0)
+			l.custom_minimum_size = Vector2(220, 0)
 			l.add_theme_font_size_override("font_size", 12)
 			box.add_child(l)
-			var bar := ProgressBar.new()
-			bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			bar.max_value = 1.0
-			bar.show_percentage = false
-			box.add_child(bar)
+			var bars := HBoxContainer.new()
+			bars.name = "Bars"
+			bars.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			bars.add_theme_constant_override("separation", 2)
+			box.add_child(bars)
 			var cancel := Button.new()
 			cancel.text = "Cancel"
 			cancel.focus_mode = Control.FOCUS_NONE
 			cancel.pressed.connect(_on_cancel.bind(b, i))
 			box.add_child(cancel)
 			list.add_child(box)
-			rows.append({"box": box, "label": l, "bar": bar, "cancel": cancel})
+			rows.append({"box": box, "label": l, "bars": bars, "cancel": cancel})
 		_queue_rows[b] = rows
 	list = research_box
 	var bs := Label.new()
@@ -159,9 +179,54 @@ func max_affordable(u: String) -> int:
 func train(u: String, n: int) -> bool:
 	if n <= 0:
 		return false
-	var ok: bool = Game.request_training(town_id, u, n)
+	var ok: bool = Game.request_training(town_id, u, n, spawn_choice())
 	refresh()
 	return ok
+
+
+## Selected "Spawn to" army id / "garrison"; auto when the selector is hidden.
+func spawn_choice() -> String:
+	if _spawn_option != null and _spawn_option.visible and _spawn_option.selected >= 0:
+		return String(_spawn_option.get_item_metadata(_spawn_option.selected))
+	return Game.default_spawn_to(town_id)
+
+
+func _on_spawn_selected(index: int) -> void:
+	var t: Town = Game.town(town_id)
+	if t != null and _spawn_option != null and index >= 0:
+		t.train_spawn_to = String(_spawn_option.get_item_metadata(index))
+
+
+## Shows the army picker only when the town has split into 2+ formed armies.
+func _refresh_spawn(t: Town) -> void:
+	var formed: Array[Army] = Game.armies_of_town(town_id)
+	var show: bool = formed.size() >= 2
+	_spawn_row.visible = show
+	if not show:
+		_spawn_sig = ""
+		return
+	var sig: String = ""
+	for a: Army in formed:
+		sig += "%d:%s|" % [a.id, a.name]
+	if sig != _spawn_sig:
+		_spawn_sig = sig
+		_spawn_option.clear()
+		_spawn_option.add_item("Garrison")
+		_spawn_option.set_item_metadata(0, "garrison")
+		for a: Army in formed:
+			_spawn_option.add_item(a.name)
+			_spawn_option.set_item_metadata(_spawn_option.item_count - 1, str(a.id))
+	var want: String = t.train_spawn_to
+	if want == "":
+		want = str(formed[0].id)
+	var idx: int = -1
+	for i: int in _spawn_option.item_count:
+		if String(_spawn_option.get_item_metadata(i)) == want:
+			idx = i
+			break
+	if idx < 0:
+		idx = 1
+	_spawn_option.select(idx)
 
 
 func _on_cancel(b: String, index: int) -> void:
@@ -180,6 +245,7 @@ func refresh() -> void:
 		return
 	_garrison.text = "Garrison: %s" % units_text(t.units)
 	_away.text = "Out marching: %s" % units_text(t.away)
+	_refresh_spawn(t)
 	for u: String in _unit_rows:
 		var row: Dictionary = _unit_rows[u]
 		var d: Dictionary = Defs.unit(u)
@@ -205,8 +271,36 @@ func refresh() -> void:
 			if i >= q.size():
 				continue
 			var batch: Dictionary = q[i]
-			(r["label"] as Label).text = "%d/%d %s  %s" % [int(batch["count"]), int(batch["total"]), Defs.unit(batch["unit"])["name"], Game.format_clock(ceilf(float(batch["time_left"])))]
-			(r["bar"] as ProgressBar).value = (1.0 - float(batch["time_left"]) / maxf(float(batch["unit_time"]), 0.001)) if i == 0 else 0.0
+			var timers: Array = batch.get("timers", [])
+			var active: int = 0
+			var waiting: int = 0
+			for timer: float in timers:
+				if float(timer) > 0.0:
+					active += 1
+				else:
+					waiting += 1
+			var left_text: String = "next %s" % Game.format_clock(ceilf(float(batch["time_left"])))
+			if active == 0:
+				left_text = "waiting for a slot"
+			var parts: PackedStringArray = ["%d/%d %s" % [int(batch["count"]), int(batch["total"]), Defs.unit(batch["unit"])["name"]], "%d training" % active]
+			if waiting > 0:
+				parts.append("%d waiting" % waiting)
+			parts.append(left_text)
+			(r["label"] as Label).text = " · ".join(parts)
+			var bars: HBoxContainer = r["bars"]
+			for c: Node in bars.get_children():
+				bars.remove_child(c)
+				c.queue_free()
+			for timer: float in timers:
+				if float(timer) <= 0.0:
+					continue
+				var bar := ProgressBar.new()
+				bar.max_value = 1.0
+				bar.show_percentage = false
+				bar.custom_minimum_size = Vector2(18, 10)
+				bar.value = 1.0 - float(timer) / maxf(float(batch["unit_time"]), 0.001)
+				bar.tooltip_text = "%s: %s left" % [Defs.unit(batch["unit"])["name"], Game.format_clock(ceilf(float(timer)))]
+				bars.add_child(bar)
 	for line: String in _research_rows:
 		var row: Dictionary = _research_rows[line]
 		var tier: int = Military.tier(t, line)
