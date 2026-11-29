@@ -18,7 +18,8 @@
 			"effects": {
 				"build_speed_per_level": 0.1,
 				"caps_other_levels_x": 2
-			}
+			},
+			"description": "Caps other buildings at 2x its level. +10% build speed per level. 2nd build slot at L3."
 		},
 		{
 			"id": "houses",
@@ -37,7 +38,8 @@
 			"requires": {},
 			"effects": {
 				"pop_cap_per_level": 20
-			}
+			},
+			"description": "+20 population cap per level."
 		},
 		{
 			"id": "warehouse",
@@ -60,7 +62,8 @@
 					"stone",
 					"iron"
 				]
-			}
+			},
+			"description": "Stores wood, stone and iron."
 		},
 		{
 			"id": "granary",
@@ -81,7 +84,8 @@
 				"stores": [
 					"grain"
 				]
-			}
+			},
+			"description": "Stores grain."
 		},
 		{
 			"id": "hideout",
@@ -102,7 +106,8 @@
 			},
 			"effects": {
 				"protects_share": 0.15
-			}
+			},
+			"description": "Protects 15% of stock from raids."
 		},
 		{
 			"id": "wall",
@@ -129,7 +134,8 @@
 					10000
 				],
 				"defender_bonus_per_level": 0.1
-			}
+			},
+			"description": "Defends the town. Defenders get +10% armour and accuracy per level."
 		},
 		{
 			"id": "barracks",
@@ -146,7 +152,8 @@
 				"gold": 0
 			},
 			"requires": {},
-			"effects": {}
+			"effects": {},
+			"description": "Trains footmen and spearmen (trained variants at L3)."
 		},
 		{
 			"id": "archery_range",
@@ -165,7 +172,8 @@
 			"requires": {
 				"barracks": 1
 			},
-			"effects": {}
+			"effects": {},
+			"description": "Trains bowmen, crossbowmen, skilled bowmen, arbalests."
 		},
 		{
 			"id": "siege_workshop",
@@ -185,7 +193,8 @@
 				"town_hall": 3,
 				"barracks": 2
 			},
-			"effects": {}
+			"effects": {},
+			"description": "Builds catapults (L1) and siege engines (L3)."
 		},
 		{
 			"id": "blacksmith",
@@ -208,7 +217,8 @@
 				"weapons_damage_per_tier": 0.1,
 				"armour_per_tier": 2,
 				"tools_bonus_per_tier": 0.15
-			}
+			},
+			"description": "Weapons, armour and tools tiers."
 		},
 		{
 			"id": "watchtower",
@@ -225,7 +235,8 @@
 				"gold": 0
 			},
 			"requires": {},
-			"effects": {}
+			"effects": {},
+			"description": "Military intelligence on incoming armies."
 		},
 		{
 			"id": "market",
@@ -247,7 +258,8 @@
 			"effects": {
 				"merchants_per_level": 2,
 				"merchant_carry": 500
-			}
+			},
+			"description": "Trade with other towns."
 		},
 		{
 			"id": "embassy",
@@ -274,7 +286,8 @@
 					2,
 					2
 				]
-			}
+			},
+			"description": "Alliances: 1/2/2 ally slots."
 		},
 		{
 			"id": "sawmill",
@@ -296,7 +309,8 @@
 				"field": "woodcutter"
 			},
 			"resource": "wood",
-			"field": "woodcutter"
+			"field": "woodcutter",
+			"description": "Turns wood from the Woodcutters into more wood."
 		},
 		{
 			"id": "masonry",
@@ -318,7 +332,8 @@
 				"field": "quarry"
 			},
 			"resource": "stone",
-			"field": "quarry"
+			"field": "quarry",
+			"description": "Doubles up stone from the Quarries."
 		},
 		{
 			"id": "foundry",
@@ -340,7 +355,8 @@
 				"field": "iron_mine"
 			},
 			"resource": "iron",
-			"field": "iron_mine"
+			"field": "iron_mine",
+			"description": "Doubles up iron from the Iron Mines."
 		},
 		{
 			"id": "mill",
@@ -362,7 +378,8 @@
 				"field": "farm"
 			},
 			"resource": "grain",
-			"field": "farm"
+			"field": "farm",
+			"description": "Doubles up grain from the Farms."
 		},
 		{
 			"id": "woodcutter",
@@ -382,7 +399,8 @@
 			"effects": {
 				"resource": "wood"
 			},
-			"resource": "wood"
+			"resource": "wood",
+			"description": "Outer field: wood."
 		},
 		{
 			"id": "quarry",
@@ -402,7 +420,8 @@
 			"effects": {
 				"resource": "stone"
 			},
-			"resource": "stone"
+			"resource": "stone",
+			"description": "Outer field: stone."
 		},
 		{
 			"id": "iron_mine",
@@ -422,7 +441,8 @@
 			"effects": {
 				"resource": "iron"
 			},
-			"resource": "iron"
+			"resource": "iron",
+			"description": "Outer field: iron."
 		},
 		{
 			"id": "farm",
@@ -442,7 +462,8 @@
 			"effects": {
 				"resource": "grain"
 			},
-			"resource": "grain"
+			"resource": "grain",
+			"description": "Outer field: grain."
 		}
 	]
 }

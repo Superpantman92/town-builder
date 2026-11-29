@@ -1,0 +1,81 @@
+extends PanelContainer
+## Top bar: stock / cap and net per minute, gold, population, clock, speed.
+
+signal town_button_pressed
+
+const SHOWN: Array[String] = ["wood", "stone", "iron", "grain"]
+
+var _labels: Dictionary = {}
+var _gold: Label
+var _pop: Label
+var _clock: Label
+var _speed_buttons: Dictionary = {}
+
+
+func _ready() -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 18)
+	add_child(row)
+	for r: String in SHOWN:
+		var l := Label.new()
+		l.name = r.capitalize()
+		row.add_child(l)
+		_labels[r] = l
+	_gold = Label.new()
+	_gold.name = "Gold"
+	row.add_child(_gold)
+	_pop = Label.new()
+	_pop.name = "Population"
+	row.add_child(_pop)
+	var spacer := Control.new()
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(spacer)
+	_clock = Label.new()
+	_clock.name = "Clock"
+	row.add_child(_clock)
+	for s: float in Game.SPEEDS:
+		var b := Button.new()
+		b.text = "%dx" % int(s)
+		b.toggle_mode = true
+		b.focus_mode = Control.FOCUS_NONE
+		b.pressed.connect(Game.set_speed.bind(s))
+		row.add_child(b)
+		_speed_buttons[s] = b
+	var town_btn := Button.new()
+	town_btn.text = "Town (T)"
+	town_btn.focus_mode = Control.FOCUS_NONE
+	town_btn.pressed.connect(func() -> void: town_button_pressed.emit())
+	row.add_child(town_btn)
+	Game.resources_changed.connect(_on_resources_changed)
+	Game.speed_changed.connect(func(_s: float) -> void: _refresh_speed())
+	refresh()
+	_refresh_speed()
+
+
+func _on_resources_changed(town_id: String) -> void:
+	if town_id == Game.PLAYER_TOWN:
+		refresh()
+
+
+func refresh() -> void:
+	var t: Town = Game.player_town()
+	if t == null:
+		return
+	var net: Dictionary = Economy.net_rates(t)
+	for r: String in SHOWN:
+		var text: String = "%s %d/%d (%s/m)" % [r.capitalize(), int(t.stock[r]), int(Economy.cap(t, r)), _signed(float(net[r]))]
+		if r == "grain":
+			text = "Grain %d/%d (%s/m, upkeep %d)" % [int(t.stock[r]), int(Economy.cap(t, r)), _signed(float(net[r])), int(Economy.upkeep(t))]
+		(_labels[r] as Label).text = text
+	_gold.text = "Gold %d (%s/m)" % [int(t.stock["gold"]), _signed(float(net["gold"]))]
+	_pop.text = "Pop %d/%d" % [Economy.population(t), Economy.pop_cap(t)]
+	_clock.text = Game.format_clock(Game.clock)
+
+
+func _refresh_speed() -> void:
+	for s: float in _speed_buttons:
+		(_speed_buttons[s] as Button).button_pressed = is_equal_approx(s, Game.speed)
+
+
+static func _signed(v: float) -> String:
+	return ("+%.1f" % v) if v >= 0.0 else ("%.1f" % v)
