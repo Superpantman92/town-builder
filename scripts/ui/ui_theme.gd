@@ -157,7 +157,29 @@ static func get_theme() -> Theme:
 	t.set_type_variation("BigButton", "Button")
 	t.set_font("font", "BigButton", font(true))
 	t.set_font_size("font_size", "BigButton", 20)
-	_gold_variation(t, "BigButton")
+	# Dark glass with a thin gold frame and gold Cinzel text.
+	var big := box(Color(PANEL, 0.9), FRAME, 1, 6)
+	big.shadow_color = Color(0, 0, 0, 0.4)
+	big.shadow_size = 4
+	var big_hover := big.duplicate() as StyleBoxFlat
+	big_hover.border_color = GOLD
+	big_hover.bg_color = Color(0.13, 0.12, 0.1, 0.92)
+	var big_pressed := big.duplicate() as StyleBoxFlat
+	big_pressed.bg_color = PRESSED
+	t.set_stylebox("normal", "BigButton", big)
+	t.set_stylebox("hover", "BigButton", big_hover)
+	t.set_stylebox("pressed", "BigButton", big_pressed)
+	t.set_stylebox("hover_pressed", "BigButton", big_hover)
+	t.set_stylebox("disabled", "BigButton", box(Color(PANEL, 0.6), Color(BORDER, 0.6), 1, 6))
+	t.set_stylebox("focus", "BigButton", StyleBoxEmpty.new())
+	t.set_color("font_color", "BigButton", GOLD)
+	t.set_color("font_hover_color", "BigButton", GOLD_LIGHT)
+	t.set_color("font_pressed_color", "BigButton", GOLD)
+	# The one primary menu action (New Game, Resume, Start): gold fill.
+	t.set_type_variation("BigGold", "BigButton")
+	t.set_font("font", "BigGold", font(true))
+	t.set_font_size("font_size", "BigGold", 20)
+	_gold_variation(t, "BigGold")
 	# Gold call-to-action buttons (Build card Upgrade / Build, Place, OK).
 	t.set_type_variation("GoldButton", "Button")
 	t.set_font("font", "GoldButton", semibold())
