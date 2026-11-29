@@ -10,10 +10,12 @@ static func snapshot(at: float, owners: Array[String], towns: Array[Town], armie
 		engagements: Array[Engagement], diplomacy: Diplomacy) -> Dictionary:
 	var economy: Dictionary = {}
 	var military: Dictionary = {}
+	var units: Dictionary = {}
 	var divisor: float = float(Intel.config()["stock_divisor"])
 	for owner: String in owners:
 		economy[owner] = 0.0
 		military[owner] = 0.0
+		units[owner] = {}
 	var sites: Dictionary = {}
 	for t: Town in towns:
 		sites[t.id] = t
@@ -29,6 +31,7 @@ static func snapshot(at: float, owners: Array[String], towns: Array[Town], armie
 				output += float(prod[r]) / per_gold if r == "gold" else float(prod[r])
 			economy[t.owner] += output + _value(t.stock) / divisor
 		military[t.owner] += _unit_value(t.units)
+		Town.add_units(units[t.owner], t.units)
 	var battles: Dictionary = {}
 	for e: Engagement in engagements:
 		battles[e.id] = e
@@ -36,15 +39,17 @@ static func snapshot(at: float, owners: Array[String], towns: Array[Town], armie
 			var owner: String = (sites[e.site_id] as Town).owner
 			if military.has(owner):
 				military[owner] += _unit_value(e.survivors_of(Engagement.GARRISON_KEY))
+				Town.add_units(units[owner], e.survivors_of(Engagement.GARRISON_KEY))
 	# Add field armies directly. The away ledger also tracks garrisons in
 	# sieges and is cleared on capture even if the old owner's armies survive.
 	for a: Army in armies:
 		if military.has(a.owner):
 			var e: Engagement = battles.get(a.engagement_id)
 			military[a.owner] += _unit_value(e.survivors(a) if e != null else a.units)
+			Town.add_units(units[a.owner], e.survivors(a) if e != null else a.units)
 	var alliances: Array = diplomacy.alliances.keys()
 	alliances.sort()
-	return {"at": at, "economy": economy, "military": military, "alliances": alliances}
+	return {"at": at, "economy": economy, "military": military, "units": units, "alliances": alliances}
 
 
 static func _value(amounts: Dictionary) -> float:
@@ -68,9 +73,13 @@ static func _unit_value(units: Dictionary) -> float:
 
 ## Store this filtered view when the report arrives so the Log preserves what
 ## the advisor actually delivered, including its level and data timestamp.
+## L4 adds "towns" (Intel.inspect of each rival town, passed in by Game) and
+## exact "units" per military row; L5 marks the report "live" and adds
+## "intents" (AI plans).
 static func reveal(current: Dictionary, previous: Dictionary, viewer: String, level: int,
-		delivered_at: float) -> Dictionary:
-	var out: Dictionary = {"at": delivered_at, "sample_at": current["at"], "level": level}
+		delivered_at: float, towns: Array[Dictionary] = [], intents: Array[String] = []) -> Dictionary:
+	var out: Dictionary = {"at": delivered_at, "sample_at": current["at"], "level": level,
+		"live": level >= int(Intel.config()["live_level"])}
 	for board: String in BOARDS:
 		var scores: Dictionary = current[board]
 		var old_scores: Dictionary = previous[board]
@@ -97,10 +106,16 @@ static func reveal(current: Dictionary, previous: Dictionary, viewer: String, le
 				var old: float = old_scores.get(owner, 0.0)
 				row["score"] = score
 				row["trend"] = 0 if is_equal_approx(score, old) else int(signf(score - old))
+			if level >= 4 and board == "military" and current.has("units"):
+				row["units"] = (current["units"] as Dictionary).get(owner, {}).duplicate()
 			rows.append(row)
 		out[board] = {"total": ranked.size(), "rows": rows}
 	if level >= 2:
 		out["alliances"] = current["alliances"].duplicate()
+	if level >= int(Intel.config()["inspect_level"]):
+		out["towns"] = towns.duplicate(true)
+	if level >= int(Intel.config()["live_level"]):
+		out["intents"] = intents.duplicate()
 	return out
 
 

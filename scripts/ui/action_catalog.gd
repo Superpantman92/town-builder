@@ -28,7 +28,7 @@ const ACTIONS := {
 	"demolish": ["Demolish", "Dm", KEY_BACKSPACE, "Free: refunds 50% of its wood and stone and frees the plot"],
 	"build": ["Build", "Bu", KEY_Q, "Open the build grid"],
 	"train": ["Train", "Tr", KEY_E, "Open the training screen"],
-	"research": ["Research", "Re", KEY_Y, "Blacksmith weapon and armour tiers"],
+	"research": ["Research", "Re", KEY_Y, "Blacksmith tiers and Watchtower intel (Spy Network, Royal Cartographers)"],
 	"trade": ["Trade", "Tr", KEY_T, "Trade board, Market swaps, offers and the Exchange"],
 	"place_trade": ["Place Trade", "Pl", KEY_K, "Post an offer on the trade board (needs a Market)"],
 	"diplomacy": ["Diplomacy", "Di", KEY_D, "Relations, gifts and alliances"],
@@ -68,7 +68,7 @@ const SETS := {
 ## Extra buttons a building adds after Upgrade / Info.
 const BUILDING_SPECIALS := {
 	"barracks": ["train"], "archery_range": ["train"], "siege_workshop": ["train"],
-	"market": ["trade", "place_trade"], "embassy": ["diplomacy"], "watchtower": ["intel"], "blacksmith": ["research"],
+	"market": ["trade", "place_trade"], "embassy": ["diplomacy"], "watchtower": ["intel", "research"], "blacksmith": ["research"],
 }
 
 const ORDERS := {
@@ -83,7 +83,7 @@ const GIFT_AMOUNT := 10.0
 # --- Selections ---------------------------------------------------------------
 
 static func sel_none() -> Dictionary:
-	return {"kind": "none", "site": Game.PLAYER_TOWN, "target": "", "army": -1}
+	return {"kind": "none", "site": Game.player_town_id(), "target": "", "army": -1}
 
 
 static func sel_site(site_id: String) -> Dictionary:
@@ -279,8 +279,8 @@ static func disabled_reason(sel: Dictionary, id: String) -> String:
 			if sel.get("kind", "") == "plot" and t != null and t.plots_used() >= t.plot_cap():
 				return "Plots %d/%d" % [t.plots_used(), t.plot_cap()]
 		"research":
-			if me == null or me.level("blacksmith") < 1:
-				return "Needs Blacksmith 1"
+			if me == null or (me.level("blacksmith") < 1 and me.level("watchtower") < 3):
+				return "Needs Blacksmith 1 or Watchtower 3"
 		"train":
 			if me == null:
 				return "No town"
@@ -303,8 +303,8 @@ static func disabled_reason(sel: Dictionary, id: String) -> String:
 		"new_army":
 			if me == null or me.unit_count() == 0:
 				return "No units in the garrison"
-			if Game.armies_of_town(Game.PLAYER_TOWN).size() >= Game.army_cap(Game.PLAYER_TOWN):
-				return "Army cap reached (%d)" % Game.army_cap(Game.PLAYER_TOWN)
+			if Game.armies_of_town(Game.player_town_id()).size() >= Game.army_cap(Game.player_town_id()):
+				return "Army cap reached (%d)" % Game.army_cap(Game.player_town_id())
 		"raid", "capture":
 			if a != null:
 				return _order_reason(a, id)
@@ -333,7 +333,7 @@ static func disabled_reason(sel: Dictionary, id: String) -> String:
 		"defend_walls":
 			if a != null:
 				return _order_reason(a, id)
-			if (me == null or me.unit_count() == 0) and _home_armies(sel.get("site", Game.PLAYER_TOWN)).is_empty():
+			if (me == null or me.unit_count() == 0) and _home_armies(sel.get("site", Game.player_town_id())).is_empty():
 				return "No garrison or army at home"
 		"attack", "defend_outskirts", "halt", "return", "retreat":
 			if a == null:
@@ -502,7 +502,12 @@ static func run(sel: Dictionary, id: String) -> String:
 		"place_trade":
 			return "panel:place_trade"
 		"intel":
-			return "modal:info" if a != null else "advisor"
+			if a != null:
+				return "modal:info"
+			# L4 Spy Network: clicking an enemy town / fort inspects it.
+			if sel.get("kind", "") in ["enemy_town", "fort"] and not Game.inspect_town(String(sel.get("site", ""))).is_empty():
+				return "modal:info"
+			return "advisor"
 		"new_army":
 			return "form:new"
 		"split":
@@ -526,7 +531,7 @@ static func run(sel: Dictionary, id: String) -> String:
 			if a != null:
 				Game.issue_order(a.id, Army.Order.DEFEND_WALLS)
 			else:
-				defend_walls_all(sel.get("site", Game.PLAYER_TOWN))
+				defend_walls_all(sel.get("site", Game.player_town_id()))
 		"defend_outskirts", "halt", "return", "retreat":
 			Game.issue_order(a.id, int(ORDERS[id]))
 		"merge":
@@ -615,13 +620,13 @@ static func picker_options(kind: String, target: String, enemy_id: int = -1) -> 
 		out.append(row)
 	var home: Town = Game.player_town()
 	if kind != "intercept" and home != null and home.unit_count() > 0:
-		var path: Array[String] = Game.roads.shortest_path(Game.PLAYER_TOWN, target)
+		var path: Array[String] = Game.roads.shortest_path(Game.player_town_id(), target)
 		var mode: Army.Mode = Army.Mode.RAID if kind == "raid" else Army.Mode.CAPTURE
 		out.append({
 			"army": -1, "label": "Garrison · %d units" % home.unit_count(),
 			"eta": Army.eta_for(Game.roads.path_length(path), home.units),
 			"band": outcome_band(home.units, target),
-			"reason": Game.send_block_reason(Game.PLAYER_TOWN, target, home.units, mode),
+			"reason": Game.send_block_reason(home.id, target, home.units, mode),
 		})
 	return out
 
@@ -646,4 +651,4 @@ static func send_picked(kind: String, target: String, row: Dictionary) -> Army:
 		return Game.army(id) if Game.issue_order(id, order, target) else null
 	var home: Town = Game.player_town()
 	var mode: Army.Mode = Army.Mode.RAID if kind == "raid" else Army.Mode.CAPTURE
-	return Game.send_army(Game.PLAYER_TOWN, target, home.units.duplicate(), mode)
+	return Game.send_army(home.id, target, home.units.duplicate(), mode)

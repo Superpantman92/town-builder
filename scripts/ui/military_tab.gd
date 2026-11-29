@@ -10,7 +10,13 @@ var section: String = "all"
 var train_box: VBoxContainer
 var research_box: VBoxContainer
 
-var town_id: String = Game.PLAYER_TOWN
+## The town this tab manages: always the player's selected, owned town
+## (Game.player_town_id()). Setting it selects that town if the player owns it.
+var town_id: String:
+	get:
+		return Game.player_town_id()
+	set(value):
+		Game.select_player_town(value)
 ## unit id -> {"row": HBoxContainer, "label": Label, "button": Button, "five": Button, "max": Button}
 var _unit_rows: Dictionary = {}
 ## building id -> Array of {"box": HBoxContainer, "label": Label, "bars": HBoxContainer, "cancel": Button}
@@ -113,6 +119,25 @@ func _ready() -> void:
 		button.focus_mode = Control.FOCUS_NONE
 		button.pressed.connect(_on_research.bind(line))
 		UiMotion.bind_button(button)
+		row.add_child(button)
+		list.add_child(row)
+		_research_rows[line] = {"label": l, "button": button}
+	var wt := Label.new()
+	wt.text = "Watchtower intel"
+	wt.add_theme_font_size_override("font_size", 16)
+	list.add_child(wt)
+	for line: String in (Intel.config()["research"] as Dictionary):
+		var row := HBoxContainer.new()
+		var l := Label.new()
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.add_theme_font_size_override("font_size", 12)
+		row.add_child(l)
+		var button := Button.new()
+		button.theme_type_variation = "GoldButton"
+		button.custom_minimum_size = Vector2(130, 0)
+		button.focus_mode = Control.FOCUS_NONE
+		button.pressed.connect(_on_research.bind(line))
 		row.add_child(button)
 		list.add_child(row)
 		_research_rows[line] = {"label": l, "button": button}
@@ -321,6 +346,15 @@ func refresh() -> void:
 			_refresh_training_bars(r["bars"], batch, changed)
 	for line: String in _research_rows:
 		var row: Dictionary = _research_rows[line]
+		if Intel.is_research(line):
+			var d: Dictionary = Intel.research_def(line)
+			(row["label"] as Label).text = "%s (intel L%d)%s  |  %s, %s" % [d["name"], int(d["level"]),
+				" · done" if Intel.has_research(t, line) else "", cost_short(Intel.research_cost(line)),
+				Game.format_clock(Intel.research_time(line))]
+			var why: String = Intel.research_block_reason(t, line)
+			(row["button"] as Button).disabled = why != ""
+			(row["button"] as Button).text = "Research" if why == "" else why
+			continue
 		var tier: int = Military.tier(t, line)
 		var next: int = tier + 1
 		var desc: String = "%s tier %d/3" % [Defs.research["names"][line], tier]
@@ -334,7 +368,7 @@ func refresh() -> void:
 		_research_progress.text = "Research idle"
 	else:
 		var r: Dictionary = t.research_queue[0]
-		_research_progress.text = "Researching %s %d: %s left" % [Defs.research["names"][r["line"]], int(r["to_tier"]), Game.format_clock(ceilf(float(r["time_left"])))]
+		_research_progress.text = "Researching %s %d: %s left" % [Military.research_name(r["line"]), int(r["to_tier"]), Game.format_clock(ceilf(float(r["time_left"])))]
 
 
 func _refresh_training_bars(bars: HBoxContainer, batch: Dictionary, batch_changed: bool) -> void:

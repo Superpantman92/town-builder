@@ -96,7 +96,7 @@ func set_value(unit_id: String, value: int) -> void:
 func confirm() -> Army:
 	var a: Army = null
 	if mode == "new":
-		a = Game.create_army(Game.PLAYER_TOWN, units())
+		a = Game.create_army(Game.player_town_id(), units())
 	elif Game.army(army_id) != null:
 		a = Game.split_army(army_id, units())
 	if a != null:

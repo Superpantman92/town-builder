@@ -74,7 +74,14 @@ func test_allies_share_intel_and_warnings() -> void:
 	var a: Army = Game.send_army("warlord", "merchant", {"footman": 3}, Army.Mode.RAID)
 	assert_eq(Game.warnings_for("player").size(), 0)
 	Game.diplomacy.make_alliance("player", "merchant")
-	Game.town("merchant").set_level("watchtower", 4)
+	# L4 is Spy Network research at a Watchtower L3 (E3b), shared by allies.
+	var m: Town = Game.town("merchant")
+	m.set_level("watchtower", 3)
+	for r: String in Defs.RESOURCE_IDS:
+		m.stock[r] = 1000.0
+	assert_true(Game.request_research("merchant", "spy_network"))
+	Military.advance_research(m, 10000.0)
+	assert_eq(Game.intel_level("player"), 4)
 	assert_eq(Game.warnings_for("player").size(), 1)
 	assert_true(Game.intel_report(a.id, "player").has("units"))
 

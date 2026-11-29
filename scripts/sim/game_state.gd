@@ -11,6 +11,8 @@ signal training_finished(town_id: String, unit_id: String, count: int)
 signal research_finished(town_id: String, line: String, tier: int)
 signal event_logged(text: String)
 signal advisor_report_delivered(report: Dictionary)
+## The town the player manages (Build, Train, top bar) changed.
+signal player_town_changed(town_id: String)
 signal army_sent(army: Army)
 signal army_recalled(army: Army)
 signal army_arrived(army: Army)
@@ -42,7 +44,11 @@ signal walls_changed(town_id: String)
 ## Time controls 1x / 2x / 3x (P pauses). docs/REDESIGN_ARMIES_UI.md 1.8.
 ## Game speeds on keys 1 / 2 / 3 (data/economy.json "speeds": 1x, 2x, 4x).
 var SPEEDS: Array[float] = []
+## The player's faction (owner) id. It is also the capital's site id, but
+## the town the player manages is `selected_town` (see player_town_id()).
 const PLAYER_TOWN := "player"
+## Site id of the town the player currently manages (defaults to the capital).
+var selected_town: String = PLAYER_TOWN
 
 var towns: Dictionary = {}
 var town_order: Array[String] = []
@@ -69,6 +75,8 @@ var _advisor_previous: Dictionary = {}
 var _advisor_sample: Dictionary = {}
 var _next_advisor_sample: float
 var _next_advisor_report: float
+## Latest filtered advisor report per AI owner (their own intel level).
+var ai_reports: Dictionary = {}
 var difficulty: String = "normal"
 ## Active AI rivals (New Game option, 1-3). The rest stay dormant.
 var ai_count: int = 3
@@ -168,7 +176,9 @@ func new_game(seed_value: int = -1, p_difficulty: String = "", p_ai_count: int =
 			if active < ai_count:
 				ai[id] = AiController.new(id, t.owner)
 				active += 1
+	selected_town = PLAYER_TOWN
 	advisor_reports.clear()
+	ai_reports.clear()
 	_advisor_previous = _take_advisor_snapshot()
 	_advisor_sample = {}
 	_next_advisor_report = float(Intel.config()["report_interval_s"])
@@ -195,8 +205,46 @@ func army(army_id: int) -> Army:
 	return null
 
 
+## The town the player manages now: the selected town while the player holds
+## it, else the capital, else any town the player still holds. Build, Train,
+## the top bar and spending all use it, never a town the player lost.
 func player_town() -> Town:
-	return town(PLAYER_TOWN)
+	return town(player_town_id())
+
+
+func player_town_id() -> String:
+	var t: Town = town(selected_town)
+	if t != null and t.owner == PLAYER_TOWN:
+		return selected_town
+	var fallback: String = ""
+	if town(PLAYER_TOWN) != null and town(PLAYER_TOWN).owner == PLAYER_TOWN:
+		fallback = PLAYER_TOWN
+	else:
+		for id: String in town_order:
+			if (towns[id] as Town).owner == PLAYER_TOWN:
+				fallback = id
+				break
+	if fallback == "":
+		# Every town lost: keep the last one so the UI still has something to show.
+		return selected_town
+	_set_selected_town(fallback)
+	return fallback
+
+
+## Switches the managed town. Only towns the player owns can be selected.
+func select_player_town(town_id: String) -> bool:
+	var t: Town = town(town_id)
+	if t == null or t.is_fort or t.owner != PLAYER_TOWN:
+		return false
+	_set_selected_town(town_id)
+	return true
+
+
+func _set_selected_town(town_id: String) -> void:
+	if selected_town == town_id:
+		return
+	selected_town = town_id
+	player_town_changed.emit(town_id)
 
 
 func owner_name(owner: String) -> String:
@@ -294,7 +342,10 @@ func cancel_training(town_id: String, building_id: String, index: int) -> bool:
 
 func request_research(town_id: String, line: String) -> bool:
 	var t: Town = town(town_id)
-	if t == null or not Military.start_research(t, line):
+	if t == null:
+		return false
+	var ok: bool = Intel.start_research(t, line) if Intel.is_research(line) else Military.start_research(t, line)
+	if not ok:
 		return false
 	resources_changed.emit(town_id)
 	return true
@@ -392,7 +443,8 @@ func watches(viewer: String, town_id: String) -> bool:
 	return t != null and (t.owner == viewer or diplomacy.allied(t.owner, viewer))
 
 
-## Best working Watchtower across the viewer's towns and direct allies.
+## Best intel across the viewer's towns and direct allies: the Watchtower
+## level, raised to 4 / 5 by Spy Network / Royal Cartographers research.
 func intel_level(viewer: String) -> int:
 	var owners: Array[String] = diplomacy.allies_of(viewer)
 	owners.append(viewer)
@@ -400,8 +452,17 @@ func intel_level(viewer: String) -> int:
 	for id: String in town_order:
 		var tt: Town = towns[id]
 		if owners.has(tt.owner):
-			best = maxi(best, tt.level("watchtower"))
+			best = maxi(best, Intel.town_level(tt))
 	return best
+
+
+## L4 inspect of an enemy town or fort (see Intel.inspect), or {} when the
+## viewer's intel is too low or the site is its own.
+func inspect_town(site_id: String, viewer: String = PLAYER_TOWN) -> Dictionary:
+	var t: Town = site(site_id)
+	if t == null or t.owner == viewer or intel_level(viewer) < int(Intel.config()["inspect_level"]):
+		return {}
+	return Intel.inspect(t)
 
 
 ## Intel dictionary (see Intel.report) on a warned army, or {}.
@@ -438,7 +499,8 @@ func _visible_road_nodes(viewer: String, level: int) -> Dictionary:
 		if site(id).owner == viewer:
 			territory.append(id)
 	var nodes: Dictionary = roads.nodes_within(town_order, int(config["base_road_hops"]))
-	nodes.merge(roads.nodes_within(territory, int(config["territory_road_hops"][level])))
+	var hops: Array = config["territory_road_hops"]
+	nodes.merge(roads.nodes_within(territory, int(hops[clampi(level, 0, hops.size() - 1)])))
 	return nodes
 
 
@@ -541,6 +603,9 @@ func step(dt: float) -> void:
 			return
 		if _advisor_sample.is_empty():
 			_advisor_sample = _take_advisor_snapshot()
+			# L5 live reports sample and deliver at the same moment.
+			if _next_advisor_report <= clock + 0.00000001:
+				_deliver_advisor_report()
 		else:
 			_deliver_advisor_report()
 
@@ -555,14 +620,63 @@ func _take_advisor_snapshot() -> Dictionary:
 
 
 func _deliver_advisor_report() -> void:
-	var report: Dictionary = AdvisorReport.reveal(_advisor_sample, _advisor_previous, PLAYER_TOWN, intel_level(PLAYER_TOWN), clock)
+	var level: int = intel_level(PLAYER_TOWN)
+	var live: bool = level >= int(Intel.config()["live_level"])
+	if live or _advisor_sample.is_empty():
+		_advisor_sample = _take_advisor_snapshot()
+	var intents: Array[String] = []
+	if live:
+		intents = ai_intents()
+	var report: Dictionary = AdvisorReport.reveal(_advisor_sample, _advisor_previous, PLAYER_TOWN, level, clock,
+		_report_towns(PLAYER_TOWN, level), intents)
+	for id: String in ai:
+		var owner: String = (ai[id] as AiController).owner
+		var lv: int = intel_level(owner)
+		ai_reports[owner] = AdvisorReport.reveal(_advisor_sample, _advisor_previous, owner, lv, clock)
 	_advisor_previous = _advisor_sample
 	_advisor_sample = {}
-	_next_advisor_report += float(Intel.config()["report_interval_s"])
-	_next_advisor_sample = _next_advisor_report - float(Intel.config()["report_delay_s"])
+	if live:
+		_schedule_live_reports(clock)
+	else:
+		_next_advisor_report += float(Intel.config()["report_interval_s"])
+		_next_advisor_sample = _next_advisor_report - float(Intel.config()["report_delay_s"])
 	advisor_reports.append(report)
 	log_event("Advisor report available")
 	advisor_report_delivered.emit(report)
+
+
+## L5 (Royal Cartographers): live reports every live_report_interval_s. The
+## sample is taken at delivery, so there is no delay.
+func _schedule_live_reports(from: float) -> void:
+	_next_advisor_report = minf(_next_advisor_report, from + float(Intel.config()["live_report_interval_s"])) \
+		if _next_advisor_report > from else from + float(Intel.config()["live_report_interval_s"])
+	_advisor_sample = {}
+	_next_advisor_sample = _next_advisor_report
+
+
+## L4 town intel for every rival town of `viewer`, or [] below L4.
+func _report_towns(viewer: String, level: int) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if level < int(Intel.config()["inspect_level"]):
+		return out
+	for id: String in town_order:
+		var t: Town = towns[id]
+		if t.owner != viewer and t.owner != "neutral":
+			out.append(Intel.inspect(t))
+	return out
+
+
+## L5 AI intent lines, e.g. "The Warlord plans to raid Greywatch".
+func ai_intents() -> Array[String]:
+	var out: Array[String] = []
+	for id: String in ai:
+		var c: AiController = ai[id]
+		if towns_held(c.owner) == 0:
+			continue
+		var line: String = c.intent_text()
+		if line != "":
+			out.append(line)
+	return out
 
 
 func _step_world(dt: float) -> void:
@@ -599,7 +713,13 @@ func _step_world(dt: float) -> void:
 		for r: Dictionary in Military.advance_research(t, dt):
 			research_finished.emit(id, r["line"], int(r["to_tier"]))
 			if t.owner == "player":
-				log_event("Research complete: %s tier %d" % [Defs.research["names"][r["line"]], int(r["to_tier"])])
+				if Intel.is_research(String(r["line"])):
+					log_event("Research complete: %s (intel L%d)" % [Military.research_name(r["line"]), intel_level(PLAYER_TOWN)])
+				else:
+					log_event("Research complete: %s tier %d" % [Military.research_name(r["line"]), int(r["to_tier"])])
+			if Intel.is_research(String(r["line"])) and intel_level(PLAYER_TOWN) >= int(Intel.config()["live_level"]) \
+					and _next_advisor_sample != _next_advisor_report:
+				_schedule_live_reports(clock)
 		resources_changed.emit(id)
 	_step_trade_expiry()
 	_step_armies(dt)
@@ -2269,6 +2389,8 @@ func _end_siege(e: Engagement) -> void:
 			if armies.has(a) and a.engagement_id < 0 and a.mode != Army.Mode.RETURN:
 				a.turn_home()
 		site_captured.emit(dest.id, att_owner)
+		# The player's managed town may have just fallen: switch to one still held.
+		player_town_id()
 		if involves_player:
 			log_event("%s captured by %s after holding the Town Hall for %ds" % [dest.display_name, owner_name(att_owner), roundi(e.sim.capture_time)])
 		check_match_end()

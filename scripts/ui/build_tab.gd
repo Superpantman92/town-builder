@@ -7,7 +7,13 @@ extends ScrollContainer
 ## - Town overview (otherwise): Town Hall, Wall and every plot with level,
 ##   effect, next cost and Upgrade / Repair, or "Build here" on empty plots.
 
-var town_id: String = Game.PLAYER_TOWN
+## The town this tab manages: always the player's selected, owned town
+## (Game.player_town_id()). Setting it selects that town if the player owns it.
+var town_id: String:
+	get:
+		return Game.player_town_id()
+	set(value):
+		Game.select_player_town(value)
 ## Plot the build grid is for, or -1 for the town overview.
 var plot_index: int = -1
 ## key -> {"card": PanelContainer, "title": Label, "info": Label, "cost": Label, "button": Button}.

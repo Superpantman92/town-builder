@@ -37,6 +37,7 @@ var place_trade_panel: Control
 var buttons: Dictionary = {}
 var _grid_ids: Array[String] = []
 var _portrait_title: Label
+var _town_switch: Button
 var _portrait_sub: Label
 var _portrait_lines: Label
 var _portrait_bar: ProgressBar
@@ -179,6 +180,14 @@ func _build_panel() -> void:
 	_portrait_title.add_theme_font_size_override("font_size", 18)
 	_portrait_title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	lcol.add_child(_portrait_title)
+	# Town list: when you hold more than one town, cycle the managed town.
+	_town_switch = Button.new()
+	_town_switch.name = "TownSwitch"
+	_town_switch.theme_type_variation = "TextLink"
+	_town_switch.focus_mode = Control.FOCUS_NONE
+	_town_switch.tooltip_text = "Manage your next town (Build, Train and the top bar follow it)"
+	_town_switch.pressed.connect(cycle_managed_town)
+	lcol.add_child(_town_switch)
 	_portrait_sub = Label.new()
 	_portrait_sub.name = "Subtitle"
 	_portrait_sub.add_theme_font_size_override("font_size", 12)
@@ -476,6 +485,9 @@ func _refresh_armies_list() -> void:
 # --- Selection --------------------------------------------------------------
 
 func select(sel: Dictionary) -> void:
+	# Clicking one of your towns (or its buildings) makes it the managed town.
+	if sel.get("kind", "") in ["own_town", "building", "plot"]:
+		Game.select_player_town(String(sel.get("site", "")))
 	selection = sel
 	cancel_target()
 	var ids: Array[String] = ActionCatalog.actions_for(sel)
@@ -524,11 +536,42 @@ func _process(delta: float) -> void:
 		refresh()
 
 
+## Town list: the player's held towns in map order.
+static func held_towns() -> Array[String]:
+	var out: Array[String] = []
+	for id: String in Game.town_order:
+		if (Game.towns[id] as Town).owner == Game.PLAYER_TOWN:
+			out.append(id)
+	return out
+
+
+## Selects the next town the player holds and shows it.
+func cycle_managed_town() -> void:
+	var held: Array[String] = held_towns()
+	if held.is_empty():
+		return
+	var i: int = held.find(Game.player_town_id())
+	var next: String = held[(i + 1) % held.size()]
+	Game.select_player_town(next)
+	select(ActionCatalog.sel_site(next))
+
+
 func refresh() -> void:
+	var held_list: Array[String] = held_towns()
+	_town_switch.visible = held_list.size() > 1
+	_town_switch.text = "Towns %d/%d: next" % [held_list.find(Game.player_town_id()) + 1, held_list.size()]
 	if selection.get("kind", "") in ["own_army", "enemy_army"] \
 			and not Game.army_visible(Game.army(int(selection["army"])), Game.PLAYER_TOWN):
 		deselect()
 		return
+	# A selected own town that has fallen (or a stale capital summary) resets
+	# to the town the player still manages.
+	if selection.get("kind", "") in ["none", "own_town", "building", "plot"]:
+		var held: Town = Game.town(String(selection.get("site", "")))
+		if held == null or held.owner != Game.PLAYER_TOWN or (selection.get("kind", "") == "none" and held.id != Game.player_town_id()):
+			if Game.player_town() != null and Game.player_town().owner == Game.PLAYER_TOWN:
+				deselect()
+				return
 	var p: Dictionary = InfoText.portrait(selection)
 	_portrait_title.text = String(p["title"])
 	_portrait_sub.text = String(p["subtitle"])
