@@ -87,6 +87,24 @@ func test_recall_marker_and_warning_cleared_on_return() -> void:
 	assert_false(Game.warnings.has(a.id))
 
 
+func test_warning_cleared_when_a_raid_starts() -> void:
+	var a: Army = _attack()
+	assert_true(Game.warnings.has(a.id))
+	a.travelled = a.path_length - 0.01
+	Game.step(0.1)
+	assert_eq(a.state, Army.State.RAIDING)
+	assert_false(Game.warnings.has(a.id), "warning ends when the army arrives to raid")
+
+
+func test_warning_cleared_when_a_siege_starts() -> void:
+	var a: Army = _attack({"footman": 6}, Army.Mode.CAPTURE)
+	assert_true(Game.warnings.has(a.id))
+	a.travelled = a.path_length - 0.01
+	Game.step(0.1)
+	assert_not_null(Game.siege_at("player"))
+	assert_false(Game.warnings.has(a.id), "warning ends when the army arrives to besiege")
+
+
 func test_meet_on_road_intercepts() -> void:
 	var a: Army = _attack({"footman": 4})
 	var ahead: Array[String] = a.nodes_ahead()

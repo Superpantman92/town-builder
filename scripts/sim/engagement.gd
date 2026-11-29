@@ -170,7 +170,8 @@ func _add_units(key: int, p_units: Dictionary, side: int, at: Vector3, town: Tow
 			var n: int = ceili(float(p_units[u]) / float(per_d))
 			made[u] = n
 			for i: int in n:
-				sim.place_defender(u, town, key)
+				var d: BattleSim.Soldier = sim.place_defender(u, town, key)
+				d.unit_value = float(p_units[u]) / float(maxi(n, 1))
 		spawned[key] = made
 		return
 	var a_units: Dictionary = p_units
@@ -191,6 +192,7 @@ func _add_units(key: int, p_units: Dictionary, side: int, at: Vector3, town: Tow
 	for u: String in ids:
 		var n: int = ceili(float(a_units[u]) / float(per))
 		counts[u] = n
+		var per_soldier: float = float(a_units[u]) / float(maxi(n, 1))
 		var rk: int = BattleSim.rank_of(u)
 		var rank_depth: float = [0.0, BattleSim.ROW_SPACING, ranged_off, ranged_off + 4.0][rk]
 		for i: int in n:
@@ -202,6 +204,7 @@ func _add_units(key: int, p_units: Dictionary, side: int, at: Vector3, town: Tow
 			var pos := Vector2(cx + BattleSim._spread(col), sign_y * depth)
 			var s: BattleSim.Soldier = sim.add_soldier(u, side, pos, town)
 			s.army_id = key
+			s.unit_value = per_soldier
 	spawned[key] = counts
 
 
