@@ -1,0 +1,134 @@
+extends Node3D
+## Builds the world map from Game.roads: terrain, dirt roads, towns, forts,
+## the Exchange, and pines and rocks scattered off-road (MultiMesh so the
+## web build stays cheap). The tree and rock models come from scenes/art/.
+
+const TOWN_SCENE: PackedScene = preload("res://scenes/art/town.tscn")
+const FORT_SCENE: PackedScene = preload("res://scenes/art/fort.tscn")
+const EXCHANGE_SCENE: PackedScene = preload("res://scenes/art/exchange.tscn")
+const PINE_SCENE: PackedScene = preload("res://scenes/art/pine_tree.tscn")
+const ROCK_SCENE: PackedScene = preload("res://scenes/art/rock.tscn")
+const MAP_HALF := 120.0
+const ROAD_WIDTH := 3.2
+const TREE_COUNT := 260
+const ROCK_COUNT := 70
+
+## Node id -> spawned Node3D for towns, forts and the Exchange.
+var sites: Dictionary = {}
+
+
+func _ready() -> void:
+	build()
+
+
+func build() -> void:
+	var roads: RoadGraph = Game.roads
+	MeshKit.box(self, Vector3(MAP_HALF * 6.0, 1.0, MAP_HALF * 6.0), Vector3(0, -0.5, 0), Palette.GRASS)
+	_build_roads(roads)
+	for id: String in roads.nodes:
+		var n: Dictionary = roads.nodes[id]
+		var site: Node3D = null
+		match n["kind"]:
+			"town":
+				site = TOWN_SCENE.instantiate()
+				site.set("town_id", id)
+			"fort":
+				site = FORT_SCENE.instantiate()
+				site.set("display_name", n["name"])
+			"exchange":
+				site = EXCHANGE_SCENE.instantiate()
+		if site == null:
+			continue
+		site.name = id
+		var pos: Vector3 = n["pos"]
+		site.position = pos
+		# Face the gate (+Z) toward the map centre.
+		if pos.length() > 0.1:
+			site.rotation.y = atan2(-pos.x, -pos.z)
+		add_child(site)
+		sites[id] = site
+	_scatter(roads)
+
+
+func _build_roads(roads: RoadGraph) -> void:
+	for e: Array in roads.edges:
+		var a: Vector3 = roads.position_of(e[0])
+		var b: Vector3 = roads.position_of(e[1])
+		var d: Vector3 = b - a
+		var mid: Vector3 = (a + b) / 2.0
+		MeshKit.box(self, Vector3(ROAD_WIDTH, 0.06, d.length()), mid + Vector3(0, 0.03, 0), Palette.ROAD, atan2(d.x, d.z))
+	for id: String in roads.nodes:
+		if roads.nodes[id]["kind"] == "waypoint":
+			MeshKit.cylinder(self, ROAD_WIDTH * 0.6, 0.06, roads.position_of(id) + Vector3(0, 0.035, 0), Palette.ROAD, 8)
+
+
+static func distance_to_segment(p: Vector3, a: Vector3, b: Vector3) -> float:
+	var ab: Vector3 = b - a
+	var t: float = clampf((p - a).dot(ab) / maxf(ab.length_squared(), 0.0001), 0.0, 1.0)
+	return p.distance_to(a + ab * t)
+
+
+## True if a point is clear of roads and sites, so scenery can go there.
+static func is_clear(roads: RoadGraph, p: Vector3) -> bool:
+	for e: Array in roads.edges:
+		if distance_to_segment(p, roads.position_of(e[0]), roads.position_of(e[1])) < ROAD_WIDTH + 2.5:
+			return false
+	for id: String in roads.nodes:
+		var kind: String = roads.nodes[id]["kind"]
+		var r: float = 40.0 if kind == "town" else (16.0 if kind != "waypoint" else 0.0)
+		if p.distance_to(roads.position_of(id)) < r:
+			return false
+	return true
+
+
+func _scatter(roads: RoadGraph) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4242
+	var tree_xf: Array[Transform3D] = []
+	var rock_xf: Array[Transform3D] = []
+	var tries: int = 0
+	while (tree_xf.size() < TREE_COUNT or rock_xf.size() < ROCK_COUNT) and tries < 6000:
+		tries += 1
+		var p := Vector3(rng.randf_range(-MAP_HALF, MAP_HALF), 0, rng.randf_range(-MAP_HALF, MAP_HALF))
+		if not is_clear(roads, p):
+			continue
+		var s: float = rng.randf_range(0.7, 1.4)
+		var xf := Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s, s, s)), p)
+		if tree_xf.size() < TREE_COUNT and (rock_xf.size() >= ROCK_COUNT or rng.randf() < 0.8):
+			tree_xf.append(xf)
+		elif rock_xf.size() < ROCK_COUNT:
+			rock_xf.append(xf)
+	_multimesh_from(PINE_SCENE, tree_xf)
+	_multimesh_from(ROCK_SCENE, rock_xf)
+
+
+## One MultiMeshInstance3D per mesh part of the art scene.
+func _multimesh_from(scene: PackedScene, transforms: Array[Transform3D]) -> void:
+	var model: Node3D = scene.instantiate()
+	for child: Node in model.get_children():
+		var part := child as MeshInstance3D
+		if part == null:
+			continue
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = part.mesh
+		mm.instance_count = transforms.size()
+		for i: int in transforms.size():
+			mm.set_instance_transform(i, transforms[i] * part.transform)
+		var mmi := MultiMeshInstance3D.new()
+		mmi.multimesh = mm
+		mmi.material_override = part.material_override
+		add_child(mmi)
+	model.free()
+
+
+## Nearest site (town / fort / exchange id) within `radius` of a ground point.
+func site_at(p: Vector3, radius: float = 24.0) -> String:
+	var best: String = ""
+	var best_d: float = radius
+	for id: String in sites:
+		var d: float = Vector2(p.x, p.z).distance_to(Vector2(sites[id].position.x, sites[id].position.z))
+		if d < best_d:
+			best_d = d
+			best = id
+	return best

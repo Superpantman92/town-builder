@@ -1,12 +1,21 @@
-# Town Builder
+# Lumbria: Crowns & Roads
 
 Instructions for coding agents (Codex, Cursor, Claude Code, and others). Read this before changing the project.
 
 ## Vision
 
-Town Builder is a 3D low-poly town builder and resource-collection game. The player is a town leader: gather resources, raise buildings, and expand a settlement. The feel to aim for is Valheim's sense of place with Age of Empires' town growth. Art is stylised low-poly with roughly Overwatch-level readability and detail.
+Lumbria: Crowns & Roads is a real-time, Travian-like medieval town-management and army game with a Catan feel. It runs single player in the browser: the player's town against three AI rival towns (the Baron, the Warlord, the Merchant) on one road map with two neutral forts and the central Lumbria Exchange. Grow the economy inside and outside the walls, train armies, march them along real roads, raid, capture, trade and ally. Hold 3 of 4 towns to win.
 
-The repo currently contains the foundation only: a settlement island, light, sky, and camera. Gameplay systems come in later tasks. Keep that island runnable while you add them.
+The design source of truth is [docs/GDD.md](docs/GDD.md). Use its names and numbers. When you add or tune a number, write it into the GDD.
+
+Work is split into phases. Phase 1 (this foundation) is the world map, road graph, data-driven definitions, economy simulation, building upgrades, and the HUD and Town panel. Phase 2 adds military and marching, phase 3 TABS-style battles, phase 4 intel, AI, trade, alliances, win flow and menu.
+
+Architecture rules:
+
+- Game rules live in pure-logic, scene-independent classes under `scripts/sim/` (`Town`, `Economy`, `RoadGraph`). They must stay unit-testable without a scene tree, so the AI can drive them later.
+- Balance data lives in JSON under `data/` and is loaded by the `Defs` autoload (`scripts/core/defs.gd`). Do not hardcode costs or stats in scripts.
+- The `Game` autoload (`scripts/sim/game_state.gd`) owns the towns and the world clock and emits signals. Scenes read from it and call into it; they do not hold game state.
+- Art is placeholder low-poly from Godot primitives. Each visual is its own small scene under `scenes/art/` so it can later be swapped for a Blender `.glb`.
 
 ## Engine
 
@@ -18,15 +27,22 @@ The repo currently contains the foundation only: a settlement island, light, sky
 
 | Path | Purpose |
 | --- | --- |
-| `scenes/` | Godot scenes. `scenes/main.tscn` is the main scene. |
-| `scripts/` | GDScript attached to those scenes, plus later gameplay scripts. |
-| `assets/` | Art, audio, and fonts. Empty aside from a placeholder until art lands. |
+| `data/` | JSON definitions: `resources.json`, `buildings.json`, `units.json`, `map.json`. |
+| `scenes/main.tscn` | Main scene: 3D world map, camera, HUD, Town panel. |
+| `scenes/art/` | Placeholder low-poly visuals, one small scene each (town, fort, exchange, buildings, fields, trees). |
+| `scripts/core/` | Autoloads that are not game rules, such as `defs.gd` (`Defs`). |
+| `scripts/sim/` | Pure game logic: `town.gd`, `economy.gd`, `road_graph.gd`, and the `Game` autoload `game_state.gd`. |
+| `scripts/world/` | Scripts for the 3D map: camera, map builder, town/fort visuals. |
+| `scripts/ui/` | HUD and Town panel. |
+| `docs/GDD.md` | Game design document, source of truth for names and numbers. |
 | `tests/` | GUT tests. Files must be named `test_*.gd`. |
 | `addons/gut/` | Vendored GUT 9.7.1 (MIT, see `addons/gut/LICENSE.md`). Do not hand-edit it. Upgrade on purpose and record the version here. |
-| `tools/` | Shell helpers for headless tests and the web export. |
+| `tools/` | Shell helpers for headless tests, the web export, and the agent workflows. |
 | `build/` | Local export output. Gitignored. |
 | `.godot-version` | Godot version CI installs. |
 | `export_presets.cfg` | Web export preset. Commit it. |
+
+The old town builder is preserved on branch `archive/town-builder-v1`. Do not bring its code back.
 
 Godot's import cache lives in `.godot/` and is gitignored. Commit `*.import` and `*.uid` files Godot writes next to resources.
 

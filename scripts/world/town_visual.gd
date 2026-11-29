@@ -1,0 +1,155 @@
+extends Node3D
+## Placeholder town: wall ring (palisade at Wall 0), gatehouse, Town Hall,
+## houses and inner buildings by level, and the 8 field plots outside.
+## The gate faces local +Z. Rebuilds when one of its builds finishes.
+
+const HOUSE_SCENE: PackedScene = preload("res://scenes/art/house.tscn")
+const BUILDING_SCENE: PackedScene = preload("res://scenes/art/building.tscn")
+const FIELD_SCENE: PackedScene = preload("res://scenes/art/field_plot.tscn")
+const WALL_RADIUS := 19.0
+const BUILDING_RING := 13.5
+const HOUSE_RING := 7.0
+const FIELD_RING := 30.0
+## Inner buildings with a fixed slot, in ring order. Houses and Town Hall are placed separately.
+const SLOT_ORDER: Array[String] = [
+	"barracks", "archery_range", "siege_workshop", "blacksmith", "watchtower",
+	"warehouse", "granary", "hideout", "market", "embassy",
+	"sawmill", "masonry", "foundry", "mill",
+]
+
+@export var town_id: String = "player"
+
+var _content: Node3D
+
+
+func _ready() -> void:
+	Game.build_finished.connect(_on_build_finished)
+	rebuild()
+
+
+func _on_build_finished(id: String, _target: String, _level: int) -> void:
+	if id == town_id:
+		rebuild()
+
+
+func rebuild() -> void:
+	if _content != null:
+		_content.queue_free()
+	_content = Node3D.new()
+	_content.name = "Content"
+	add_child(_content)
+	var town: Town = Game.town(town_id)
+	if town == null:
+		return
+	_build_walls(town)
+	_build_inner(town)
+	_build_fields(town)
+	var label := Label3D.new()
+	label.text = town.display_name
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.pixel_size = 0.09
+	label.font_size = 48
+	label.outline_size = 9
+	label.modulate = town.color.lightened(0.35)
+	label.position = Vector3(0, 14, 0)
+	label.no_depth_test = true
+	_content.add_child(label)
+
+
+## Angle around the ring, skipping a gap centred on the gate (+Z).
+static func ring_angle(i: int, count: int, gap: float) -> float:
+	var span: float = TAU - gap
+	return gap / 2.0 + span * (i + 0.5) / count
+
+
+static func ring_pos(angle: float, radius: float) -> Vector3:
+	return Vector3(sin(angle) * radius, 0, cos(angle) * radius)
+
+
+func _build_walls(town: Town) -> void:
+	var wall_level: int = town.level("wall")
+	var sides: int = 8
+	var side_len: float = 2.0 * WALL_RADIUS * tan(PI / sides)
+	for i: int in sides:
+		# Side i faces angle i * 45 deg; side 0 faces +Z (the gate).
+		var a: float = TAU * i / sides
+		var mid: Vector3 = ring_pos(a, WALL_RADIUS)
+		var corner: Vector3 = ring_pos(a + PI / sides, WALL_RADIUS / cos(PI / sides))
+		if wall_level <= 0:
+			if i == 0:
+				for s: int in [-1, 1]:
+					MeshKit.box(_content, Vector3(side_len * 0.35, 1.8, 0.4), mid + Vector3(s * side_len * 0.32, 0.9, 0).rotated(Vector3.UP, a), Palette.TIMBER, a)
+			else:
+				MeshKit.box(_content, Vector3(side_len, 1.8, 0.4), mid + Vector3(0, 0.9, 0), Palette.TIMBER, a)
+			MeshKit.cylinder(_content, 0.35, 2.4, corner + Vector3(0, 1.2, 0), Palette.WOOD_DARK, 6)
+			continue
+		var h: float = 2.4 + 0.5 * wall_level
+		var tower_h: float = h + 1.8
+		if i == 0:
+			_build_gatehouse(mid, a, side_len, h, town.color)
+		else:
+			MeshKit.box(_content, Vector3(side_len, h, 1.2), mid + Vector3(0, h / 2.0, 0), Palette.STONE, a)
+			var merlons: int = 5
+			for m: int in merlons:
+				var off: float = -side_len / 2.0 + side_len * (m + 0.5) / merlons
+				MeshKit.box(_content, Vector3(0.9, 0.6, 1.3), mid + Vector3(off, h + 0.3, 0).rotated(Vector3.UP, a), Palette.STONE_DARK, a)
+		MeshKit.box(_content, Vector3(2.4, tower_h, 2.4), corner + Vector3(0, tower_h / 2.0, 0), Palette.STONE, a)
+		MeshKit.box(_content, Vector3(2.8, 0.5, 2.8), corner + Vector3(0, tower_h + 0.25, 0), Palette.STONE_DARK, a)
+		if i % 2 == 1:
+			MeshKit.banner(_content, corner + Vector3(0, tower_h + 0.5, 0), town.color, 2.5)
+
+
+func _build_gatehouse(mid: Vector3, a: float, side_len: float, h: float, color: Color) -> void:
+	var gh: float = h + 2.0
+	for s: int in [-1, 1]:
+		var seg_len: float = side_len * 0.3
+		var off := Vector3(s * (side_len / 2.0 - seg_len / 2.0), 0, 0).rotated(Vector3.UP, a)
+		MeshKit.box(_content, Vector3(seg_len, h, 1.2), mid + off + Vector3(0, h / 2.0, 0), Palette.STONE, a)
+		var t_off := Vector3(s * 2.4, 0, 0).rotated(Vector3.UP, a)
+		MeshKit.box(_content, Vector3(2.2, gh, 2.6), mid + t_off + Vector3(0, gh / 2.0, 0), Palette.STONE, a)
+		MeshKit.banner(_content, mid + t_off + Vector3(0, gh, 0), color, 2.5)
+	MeshKit.box(_content, Vector3(2.8, 1.4, 2.4), mid + Vector3(0, gh - 0.7, 0), Palette.STONE_DARK, a)
+	MeshKit.box(_content, Vector3(2.6, gh - 1.4, 0.3), mid + Vector3(0, (gh - 1.4) / 2.0, 0) - Vector3(sin(a), 0, cos(a)) * 0.9, Palette.WOOD_DARK, a)
+
+
+func _build_inner(town: Town) -> void:
+	MeshKit.cylinder(_content, WALL_RADIUS - 0.5, 0.06, Vector3(0, 0.03, 0), Color(0.6, 0.52, 0.38), 8)
+	_place_building("town_hall", town.level("town_hall"), Vector3(0, 0, -1.5), 0.0, town.color)
+	var houses: int = clampi(town.level("houses"), 0, 10)
+	for i: int in houses:
+		var a: float = ring_angle(i, 10, 1.0)
+		var h: Node3D = HOUSE_SCENE.instantiate()
+		h.position = ring_pos(a, HOUSE_RING)
+		h.rotation.y = a
+		_content.add_child(h)
+	for i: int in SLOT_ORDER.size():
+		var id: String = SLOT_ORDER[i]
+		var lv: int = town.level(id)
+		var a: float = ring_angle(i, SLOT_ORDER.size(), 1.0)
+		if lv <= 0:
+			MeshKit.box(_content, Vector3(2.5, 0.1, 2.0), ring_pos(a, BUILDING_RING) + Vector3(0, 0.08, 0), Color(0.5, 0.42, 0.3), a)
+			continue
+		_place_building(id, lv, ring_pos(a, BUILDING_RING), a, town.color)
+
+
+func _place_building(id: String, lv: int, pos: Vector3, rot: float, color: Color) -> void:
+	var b: Node3D = BUILDING_SCENE.instantiate()
+	b.set("building_id", id)
+	b.set("level", lv)
+	b.set("banner_color", color)
+	b.position = pos
+	b.rotation.y = rot
+	_content.add_child(b)
+
+
+func _build_fields(town: Town) -> void:
+	for i: int in town.fields.size():
+		var plot: Dictionary = town.fields[i]
+		var a: float = ring_angle(i, town.fields.size(), 1.2)
+		var f: Node3D = FIELD_SCENE.instantiate()
+		f.set("field_type", plot["type"])
+		f.set("level", int(plot["level"]))
+		f.set("burned", bool(plot["burned"]))
+		f.position = ring_pos(a, FIELD_RING)
+		f.rotation.y = a
+		_content.add_child(f)

@@ -1,0 +1,36 @@
+extends GutTest
+
+
+func before_each() -> void:
+	Game.new_game(1)
+	Game.paused = true
+
+
+func after_all() -> void:
+	Game.paused = false
+
+
+func test_four_towns_with_owners() -> void:
+	assert_eq(Game.town_order.size(), 4)
+	var owners: Array[String] = []
+	for id: String in Game.town_order:
+		owners.append(Game.town(id).owner)
+	owners.sort()
+	assert_eq(owners, ["baron", "merchant", "player", "warlord"] as Array[String])
+	assert_eq(Game.player_town().owner, "player")
+
+
+func test_step_ticks_clock_and_economy() -> void:
+	watch_signals(Game)
+	Game.step(30.0)
+	assert_almost_eq(Game.clock, 30.0, 0.001)
+	assert_almost_eq(float(Game.player_town().stock["wood"]), 310.0, 0.001)
+	assert_signal_emitted(Game, "resources_changed")
+
+
+func test_request_upgrade_finishes_with_signal() -> void:
+	watch_signals(Game)
+	assert_true(Game.request_upgrade("player", "field:0"))
+	assert_signal_emitted(Game, "build_started")
+	Game.step(60.0)
+	assert_signal_emitted_with_parameters(Game, "build_finished", ["player", "field:0", 2])

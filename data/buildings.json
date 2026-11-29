@@ -1,0 +1,469 @@
+{
+	"buildings": [
+		{
+			"id": "town_hall",
+			"name": "Town Hall",
+			"location": "inside",
+			"kind": "core",
+			"min_level": 1,
+			"max_level": 5,
+			"base_cost": {
+				"wood": 120,
+				"stone": 120,
+				"iron": 80,
+				"grain": 60,
+				"gold": 0
+			},
+			"requires": {},
+			"effects": {
+				"build_speed_per_level": 0.1,
+				"caps_other_levels_x": 2
+			},
+			"description": "Caps other buildings at 2x its level. +10% build speed per level. 2nd build slot at L3."
+		},
+		{
+			"id": "houses",
+			"name": "Houses",
+			"location": "inside",
+			"kind": "core",
+			"min_level": 1,
+			"max_level": 10,
+			"base_cost": {
+				"wood": 80,
+				"stone": 50,
+				"iron": 20,
+				"grain": 40,
+				"gold": 0
+			},
+			"requires": {},
+			"effects": {
+				"pop_cap_per_level": 20
+			},
+			"description": "+20 population cap per level."
+		},
+		{
+			"id": "warehouse",
+			"name": "Warehouse",
+			"location": "inside",
+			"kind": "storage",
+			"min_level": 1,
+			"max_level": 10,
+			"base_cost": {
+				"wood": 90,
+				"stone": 90,
+				"iron": 40,
+				"grain": 20,
+				"gold": 0
+			},
+			"requires": {},
+			"effects": {
+				"stores": [
+					"wood",
+					"stone",
+					"iron"
+				]
+			},
+			"description": "Stores wood, stone and iron."
+		},
+		{
+			"id": "granary",
+			"name": "Granary",
+			"location": "inside",
+			"kind": "storage",
+			"min_level": 1,
+			"max_level": 10,
+			"base_cost": {
+				"wood": 90,
+				"stone": 60,
+				"iron": 30,
+				"grain": 20,
+				"gold": 0
+			},
+			"requires": {},
+			"effects": {
+				"stores": [
+					"grain"
+				]
+			},
+			"description": "Stores grain."
+		},
+		{
+			"id": "hideout",
+			"name": "Hideout",
+			"location": "inside",
+			"kind": "core",
+			"min_level": 0,
+			"max_level": 1,
+			"base_cost": {
+				"wood": 60,
+				"stone": 100,
+				"iron": 40,
+				"grain": 20,
+				"gold": 0
+			},
+			"requires": {
+				"warehouse": 3
+			},
+			"effects": {
+				"protects_share": 0.15
+			},
+			"description": "Protects 15% of stock from raids."
+		},
+		{
+			"id": "wall",
+			"name": "Wall",
+			"location": "inside",
+			"kind": "defence",
+			"min_level": 0,
+			"max_level": 5,
+			"base_cost": {
+				"wood": 100,
+				"stone": 150,
+				"iron": 60,
+				"grain": 30,
+				"gold": 0
+			},
+			"requires": {},
+			"effects": {
+				"hp": [
+					0,
+					1500,
+					3000,
+					5000,
+					7500,
+					10000
+				],
+				"defender_bonus_per_level": 0.1
+			},
+			"description": "Defends the town. Defenders get +10% armour and accuracy per level."
+		},
+		{
+			"id": "barracks",
+			"name": "Barracks",
+			"location": "inside",
+			"kind": "military",
+			"min_level": 1,
+			"max_level": 5,
+			"base_cost": {
+				"wood": 100,
+				"stone": 80,
+				"iron": 90,
+				"grain": 40,
+				"gold": 0
+			},
+			"requires": {},
+			"effects": {},
+			"description": "Trains footmen and spearmen (trained variants at L3)."
+		},
+		{
+			"id": "archery_range",
+			"name": "Archery Range",
+			"location": "inside",
+			"kind": "military",
+			"min_level": 0,
+			"max_level": 5,
+			"base_cost": {
+				"wood": 120,
+				"stone": 60,
+				"iron": 70,
+				"grain": 40,
+				"gold": 0
+			},
+			"requires": {
+				"barracks": 1
+			},
+			"effects": {},
+			"description": "Trains bowmen, crossbowmen, skilled bowmen, arbalests."
+		},
+		{
+			"id": "siege_workshop",
+			"name": "Siege Workshop",
+			"location": "inside",
+			"kind": "military",
+			"min_level": 0,
+			"max_level": 3,
+			"base_cost": {
+				"wood": 150,
+				"stone": 150,
+				"iron": 120,
+				"grain": 60,
+				"gold": 0
+			},
+			"requires": {
+				"town_hall": 3,
+				"barracks": 2
+			},
+			"effects": {},
+			"description": "Builds catapults (L1) and siege engines (L3)."
+		},
+		{
+			"id": "blacksmith",
+			"name": "Blacksmith",
+			"location": "inside",
+			"kind": "military",
+			"min_level": 0,
+			"max_level": 3,
+			"base_cost": {
+				"wood": 80,
+				"stone": 100,
+				"iron": 150,
+				"grain": 40,
+				"gold": 0
+			},
+			"requires": {
+				"barracks": 1
+			},
+			"effects": {
+				"weapons_damage_per_tier": 0.1,
+				"armour_per_tier": 2,
+				"tools_bonus_per_tier": 0.15
+			},
+			"description": "Weapons, armour and tools tiers."
+		},
+		{
+			"id": "watchtower",
+			"name": "Watchtower",
+			"location": "inside",
+			"kind": "intel",
+			"min_level": 0,
+			"max_level": 4,
+			"base_cost": {
+				"wood": 100,
+				"stone": 120,
+				"iron": 40,
+				"grain": 30,
+				"gold": 0
+			},
+			"requires": {},
+			"effects": {},
+			"description": "Military intelligence on incoming armies."
+		},
+		{
+			"id": "market",
+			"name": "Market",
+			"location": "inside",
+			"kind": "trade",
+			"min_level": 0,
+			"max_level": 5,
+			"base_cost": {
+				"wood": 100,
+				"stone": 80,
+				"iron": 50,
+				"grain": 80,
+				"gold": 0
+			},
+			"requires": {
+				"town_hall": 2
+			},
+			"effects": {
+				"merchants_per_level": 2,
+				"merchant_carry": 500
+			},
+			"description": "Trade with other towns."
+		},
+		{
+			"id": "embassy",
+			"name": "Embassy",
+			"location": "inside",
+			"kind": "diplomacy",
+			"min_level": 0,
+			"max_level": 3,
+			"base_cost": {
+				"wood": 120,
+				"stone": 120,
+				"iron": 60,
+				"grain": 80,
+				"gold": 0
+			},
+			"requires": {
+				"town_hall": 2,
+				"market": 1
+			},
+			"effects": {
+				"ally_slots": [
+					0,
+					1,
+					2,
+					2
+				]
+			},
+			"description": "Alliances: 1/2/2 ally slots."
+		},
+		{
+			"id": "sawmill",
+			"name": "Sawmill",
+			"location": "inside",
+			"kind": "workshop",
+			"min_level": 0,
+			"max_level": 5,
+			"base_cost": {
+				"wood": 60,
+				"stone": 100,
+				"iron": 60,
+				"grain": 40,
+				"gold": 0
+			},
+			"requires": {},
+			"effects": {
+				"resource": "wood",
+				"field": "woodcutter"
+			},
+			"resource": "wood",
+			"field": "woodcutter",
+			"description": "Turns wood from the Woodcutters into more wood."
+		},
+		{
+			"id": "masonry",
+			"name": "Masonry",
+			"location": "inside",
+			"kind": "workshop",
+			"min_level": 0,
+			"max_level": 5,
+			"base_cost": {
+				"wood": 120,
+				"stone": 40,
+				"iron": 60,
+				"grain": 40,
+				"gold": 0
+			},
+			"requires": {},
+			"effects": {
+				"resource": "stone",
+				"field": "quarry"
+			},
+			"resource": "stone",
+			"field": "quarry",
+			"description": "Doubles up stone from the Quarries."
+		},
+		{
+			"id": "foundry",
+			"name": "Foundry",
+			"location": "inside",
+			"kind": "workshop",
+			"min_level": 0,
+			"max_level": 5,
+			"base_cost": {
+				"wood": 110,
+				"stone": 90,
+				"iron": 30,
+				"grain": 50,
+				"gold": 0
+			},
+			"requires": {},
+			"effects": {
+				"resource": "iron",
+				"field": "iron_mine"
+			},
+			"resource": "iron",
+			"field": "iron_mine",
+			"description": "Doubles up iron from the Iron Mines."
+		},
+		{
+			"id": "mill",
+			"name": "Mill",
+			"location": "inside",
+			"kind": "workshop",
+			"min_level": 0,
+			"max_level": 5,
+			"base_cost": {
+				"wood": 100,
+				"stone": 80,
+				"iron": 60,
+				"grain": 20,
+				"gold": 0
+			},
+			"requires": {},
+			"effects": {
+				"resource": "grain",
+				"field": "farm"
+			},
+			"resource": "grain",
+			"field": "farm",
+			"description": "Doubles up grain from the Farms."
+		},
+		{
+			"id": "woodcutter",
+			"name": "Woodcutter",
+			"location": "outside",
+			"kind": "field",
+			"min_level": 1,
+			"max_level": 10,
+			"base_cost": {
+				"wood": 40,
+				"stone": 60,
+				"iron": 50,
+				"grain": 30,
+				"gold": 0
+			},
+			"requires": {},
+			"effects": {
+				"resource": "wood"
+			},
+			"resource": "wood",
+			"description": "Outer field: wood."
+		},
+		{
+			"id": "quarry",
+			"name": "Quarry",
+			"location": "outside",
+			"kind": "field",
+			"min_level": 1,
+			"max_level": 10,
+			"base_cost": {
+				"wood": 60,
+				"stone": 30,
+				"iron": 50,
+				"grain": 30,
+				"gold": 0
+			},
+			"requires": {},
+			"effects": {
+				"resource": "stone"
+			},
+			"resource": "stone",
+			"description": "Outer field: stone."
+		},
+		{
+			"id": "iron_mine",
+			"name": "Iron Mine",
+			"location": "outside",
+			"kind": "field",
+			"min_level": 1,
+			"max_level": 10,
+			"base_cost": {
+				"wood": 70,
+				"stone": 60,
+				"iron": 30,
+				"grain": 30,
+				"gold": 0
+			},
+			"requires": {},
+			"effects": {
+				"resource": "iron"
+			},
+			"resource": "iron",
+			"description": "Outer field: iron."
+		},
+		{
+			"id": "farm",
+			"name": "Farm",
+			"location": "outside",
+			"kind": "field",
+			"min_level": 1,
+			"max_level": 10,
+			"base_cost": {
+				"wood": 60,
+				"stone": 60,
+				"iron": 50,
+				"grain": 15,
+				"gold": 0
+			},
+			"requires": {},
+			"effects": {
+				"resource": "grain"
+			},
+			"resource": "grain",
+			"description": "Outer field: grain."
+		}
+	]
+}

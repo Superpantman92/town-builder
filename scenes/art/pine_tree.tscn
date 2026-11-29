@@ -1,0 +1,51 @@
+[gd_scene load_steps=7 format=3]
+
+[sub_resource type="CylinderMesh" id="trunk"]
+top_radius = 0.18
+bottom_radius = 0.25
+height = 1.4
+radial_segments = 6
+rings = 1
+
+[sub_resource type="StandardMaterial3D" id="bark"]
+albedo_color = Color(0.4, 0.27, 0.16, 1)
+roughness = 0.9
+
+[sub_resource type="CylinderMesh" id="lower"]
+top_radius = 0.0
+bottom_radius = 1.4
+height = 2.4
+radial_segments = 7
+rings = 1
+
+[sub_resource type="CylinderMesh" id="upper"]
+top_radius = 0.0
+bottom_radius = 1.0
+height = 2.0
+radial_segments = 7
+rings = 1
+
+[sub_resource type="StandardMaterial3D" id="needles"]
+albedo_color = Color(0.18, 0.4, 0.24, 1)
+roughness = 0.9
+
+[sub_resource type="StandardMaterial3D" id="needles_light"]
+albedo_color = Color(0.24, 0.48, 0.28, 1)
+roughness = 0.9
+
+[node name="PineTree" type="Node3D"]
+
+[node name="Trunk" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.7, 0)
+mesh = SubResource("trunk")
+material_override = SubResource("bark")
+
+[node name="Lower" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.3, 0)
+mesh = SubResource("lower")
+material_override = SubResource("needles")
+
+[node name="Upper" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.5, 0)
+mesh = SubResource("upper")
+material_override = SubResource("needles_light")
