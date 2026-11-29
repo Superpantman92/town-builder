@@ -44,7 +44,7 @@ func test_lot_maths_5_for_5_at_l1_is_five_clicks() -> void:
 	for i: int in 5:
 		assert_true(Game.take_trade_lot(int(offer["id"])), "click %d buys one lot" % (i + 1))
 	assert_almost_eq(float(p.stock["wood"]), wood_before + 5.0, 0.001)
-	assert_almost_eq(float(p.stock["gold"]), gold_before - 5.0, 0.001)
+	assert_almost_eq(float(p.stock["gold"]), gold_before - 10.0, 0.001, "5 gold plus the 1s fee per lot")
 	assert_true(Game.trade_offer(int(offer["id"])).is_empty(), "sold out and removed")
 
 
@@ -133,10 +133,10 @@ func test_escrow_prevents_overselling_and_cancelling_refunds() -> void:
 	assert_almost_eq(float(p.stock["wood"]), 3.0, 0.001, "5 wood is escrowed")
 	assert_true(Game.place_trade_offer("player", "wood", "gold", Vector2i(1, 1), 5.0).is_empty(),
 		"the escrowed stock cannot be offered twice")
-	# The merchant buys one lot: the player receives 1 gold and gives 1 wood.
+	# The merchant buys one lot: the player receives 1 gold + the 10% bonus.
 	assert_true(Game.take_trade_lot(int(offer["id"]), "merchant"))
 	assert_almost_eq(float(p.stock["wood"]), 3.0, 0.001, "the sold lot came out of escrow")
-	assert_almost_eq(float(p.stock["gold"]), 31.0, 0.001)
+	assert_almost_eq(int(p.stock["gold"]), 302, 0.001, "300 + 1g ask + 1s bonus")
 	assert_eq(int(offer["lots_left"]), 4)
 	assert_true(Game.cancel_trade_offer(int(offer["id"])))
 	assert_almost_eq(float(p.stock["wood"]), 7.0, 0.001, "4 unsold lots x 1 refunded")
@@ -145,7 +145,7 @@ func test_escrow_prevents_overselling_and_cancelling_refunds() -> void:
 
 func test_ai_posts_an_offer_and_the_player_can_take_it() -> void:
 	var m: Town = _merchant()
-	m.stock = {"wood": 10.0, "stone": 80.0, "iron": 80.0, "grain": 80.0, "gold": 20.0}
+	m.stock = {"wood": 10.0, "stone": 80.0, "iron": 80.0, "grain": 80.0, "gold": 2000.0}
 	var offer: Dictionary = Game.ai_post_trade("merchant", true)
 	assert_false(offer.is_empty(), "the AI posts a surplus-for-deficit offer")
 	assert_eq(String(offer["owner"]), "merchant")
@@ -170,7 +170,7 @@ func test_ai_buys_a_player_offer() -> void:
 	var m: Town = _merchant()
 	var merchant_wood: float = float(m.stock["wood"])
 	assert_true(Game.ai_take_trade("merchant", true), "the merchant is short of wood")
-	assert_almost_eq(float(p.stock["gold"]), gold_before + float(offer["want_per_lot"]), 0.001)
+	assert_almost_eq(int(p.stock["gold"]), int(gold_before) + int(offer["want_per_lot"]) + TradeBoard.bonus_silver(offer), 0.001, "ask plus seller bonus")
 	assert_almost_eq(float(m.stock["wood"]), merchant_wood + float(offer["give_per_lot"]), 0.001)
 	assert_eq(int(offer["lots_left"]), 4)
 
@@ -185,13 +185,14 @@ func test_swap_exchange_and_gift_never_eat_overflow() -> void:
 	assert_almost_eq(float(p.stock["wood"]), wood_before, 0.001, "no wood spent")
 	var ex := Exchange.new()
 	p.stock["wood"] = Economy.cap(p, "wood") - 5.0
-	p.stock["gold"] = 20.0
+	p.stock["gold"] = 1000
 	var gold_before: float = float(p.stock["gold"])
-	var unit_price: float = ex.buy_price("wood")
+	var cost: int = ex.buy_cost("wood", 5.0)
+	assert_almost_eq(float(ex.mid_price("wood")), 10.0, 0.001, "shared market base price in silver")
 	assert_true(ex.buy(p, "wood", 100.0), "fills the 5 units of room")
 	assert_almost_eq(float(p.stock["wood"]), Economy.cap(p, "wood"), 0.001)
-	assert_almost_eq(float(p.stock["gold"]), gold_before - 5.0 * unit_price, 0.01,
-		"only the 5 units that fit are charged")
+	assert_almost_eq(float(p.stock["gold"]), gold_before - cost, 0.01,
+		"only the 5 units that fit are charged at the market buy price")
 	var m: Town = _merchant()
 	m.stock["grain"] = Economy.cap(m, "grain") - 2.0
 	p.stock["grain"] = 50.0

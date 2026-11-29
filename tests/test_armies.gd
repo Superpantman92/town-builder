@@ -86,7 +86,7 @@ func test_return_merges_units_and_loot() -> void:
 	t.away = {"footman": 3}
 	var a := Army.create(99, "player", "baron", "player", Army.Mode.RETURN, {"footman": 3}, Game.roads)
 	a.origin = "player"
-	a.loot = {"wood": 5.0, "gold": 2.0}
+	a.loot = {"wood": 5.0, "gold": 20.0}
 	Game.armies.append(a)
 	var wood: float = float(t.stock["wood"])
 	Game.step(a.eta() + 0.1)
@@ -98,23 +98,23 @@ func test_return_merges_units_and_loot() -> void:
 
 func test_raid_loot_respects_carry_and_gold_share() -> void:
 	var t: Town = Town.create_start("x", "X", "baron", Color.RED)
-	t.stock = {"wood": 100.0, "stone": 100.0, "iron": 100.0, "grain": 100.0, "gold": 40.0}
-	var loot: Dictionary = War.take_loot(t, 24.0)
-	assert_eq(float(loot["gold"]), 10.0)
+	t.stock = {"wood": 100.0, "stone": 100.0, "iron": 100.0, "grain": 100.0, "gold": 400.0}
+	var loot: Dictionary = War.take_loot(t, 240.0)
+	assert_eq(float(loot["gold"]), 100.0)
 	var total: float = 0.0
 	for r: String in loot:
 		total += float(loot[r])
-	assert_true(total <= 24.0)
-	assert_eq(float(loot["wood"]), 3.0)
-	assert_eq(float(t.stock["wood"]), 97.0)
-	assert_eq(float(t.stock["gold"]), 30.0)
+	assert_true(total <= 240.0)
+	assert_eq(float(loot["wood"]), 35.0)
+	assert_eq(float(t.stock["wood"]), 65.0)
+	assert_eq(float(t.stock["gold"]), 300.0)
 
 
 func test_raid_gold_capped_at_25_percent_with_huge_carry() -> void:
 	var t: Town = Town.create_start("x", "X", "baron", Color.RED)
-	t.stock = {"wood": 100.0, "stone": 0.0, "iron": 0.0, "grain": 0.0, "gold": 100.0}
+	t.stock = {"wood": 100.0, "stone": 0.0, "iron": 0.0, "grain": 0.0, "gold": 1000.0}
 	var loot: Dictionary = War.take_loot(t, 100000.0)
-	assert_eq(float(loot["gold"]), 25.0)
+	assert_eq(float(loot["gold"]), 250.0)
 	assert_eq(float(loot["wood"]), 100.0)
 
 
@@ -153,9 +153,9 @@ func test_burn_hits_outside_buildings_only_and_repair_costs_half() -> void:
 	assert_eq(t.repair_cost(mine), {"wood": 75.0, "stone": 60.0, "iron": 25.0})
 	assert_almost_eq(t.repair_time(mine), 45.0, 0.001, "half of 90 s")
 	for r: String in Defs.RESOURCE_IDS:
-		t.stock[r] = 500.0
+		t.stock[r] = 5000 if r == "gold" else 500.0
 	assert_true(t.repair_plot(mine))
-	assert_eq(float(t.stock["gold"]), 500.0, "repairs never cost gold")
+	assert_eq(int(t.stock["gold"]), 5000, "repairs never cost gold")
 	assert_false(t.repair_plot(mine), "already repairing")
 	assert_eq(t.upgrade_block_reason(Town.plot_target(mine)), "Repairing")
 	t.advance_queue(44.0)
