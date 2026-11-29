@@ -17,6 +17,8 @@ var row: HBoxContainer
 ## True when narrow: chips drop the storage cap.
 var compact: bool = false
 var _plots: Label
+var _pop: Label
+var _food: Label
 var _clock: Label
 var _pause: Button
 var _speed_buttons: Dictionary = {}
@@ -89,6 +91,27 @@ func _ready() -> void:
 	_plots.mouse_filter = Control.MOUSE_FILTER_PASS
 	_plots.tooltip_text = "Plots used / buildable (Town Hall 1: 5, 2: 9, 3: 13). 6 inside the walls, 10 outside."
 	left.add_child(_plots)
+	# Population: citizens, applied production bonus and food in vs needed.
+	var pop_cell := VBoxContainer.new()
+	pop_cell.name = "Cell_population"
+	pop_cell.add_theme_constant_override("separation", -3)
+	pop_cell.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	pop_cell.mouse_filter = Control.MOUSE_FILTER_PASS
+	var pop_top := HBoxContainer.new()
+	pop_top.add_theme_constant_override("separation", 3)
+	pop_cell.add_child(pop_top)
+	pop_top.add_child(_chip_icon("build_population"))
+	_pop = Label.new()
+	_pop.name = "Population"
+	_pop.mouse_filter = Control.MOUSE_FILTER_PASS
+	_pop.add_theme_font_size_override("font_size", 13)
+	pop_top.add_child(_pop)
+	_food = Label.new()
+	_food.name = "Food"
+	_food.mouse_filter = Control.MOUSE_FILTER_PASS
+	_food.add_theme_font_size_override("font_size", 9)
+	pop_cell.add_child(_food)
+	left.add_child(pop_cell)
 	var mid := HBoxContainer.new()
 	mid.name = "Clock"
 	mid.add_theme_constant_override("separation", 6)
@@ -223,7 +246,35 @@ func refresh() -> void:
 		else:
 			l.remove_theme_color_override("font_color")
 	_plots.text = "Plots %d/%d" % [t.plots_used(), t.plot_cap()]
+	_refresh_population(t)
 	_clock.text = "Day %d  %s" % [int(Game.clock / 600.0) + 1, Game.format_clock(Game.clock)]
+
+
+## Population chip: amber while the bonus is cut by a food shortage, red when
+## the citizens get no food at all (or grain is falling).
+func _refresh_population(t: Town) -> void:
+	var pr: Dictionary = InfoText.population_readout(t)
+	var bonus_pct: int = roundi(float(pr["bonus"]) * 100.0)
+	if compact:
+		_pop.text = "%d +%d%%" % [int(pr["pop"]), bonus_pct]
+	else:
+		_pop.text = "Pop %d/%d +%d%%" % [int(pr["pop"]), int(pr["max"]), bonus_pct]
+	_food.text = "food +%.0f / -%.0f" % [float(pr["grain_in"]), float(pr["units_eat"]) + float(pr["citizens_eat"])]
+	_pop.tooltip_text = String(pr["tip"])
+	_food.tooltip_text = String(pr["tip"])
+	match String(pr["status"]):
+		"starving":
+			_pop.add_theme_color_override("font_color", UiTheme.RED)
+			_food.add_theme_color_override("font_color", UiTheme.RED)
+		"short":
+			_pop.add_theme_color_override("font_color", UiTheme.AMBER)
+			_food.add_theme_color_override("font_color", UiTheme.AMBER)
+		_:
+			_pop.remove_theme_color_override("font_color")
+			if float(pr["net"]) < 0.0:
+				_food.add_theme_color_override("font_color", UiTheme.AMBER)
+			else:
+				_food.add_theme_color_override("font_color", Color(UiTheme.TEXT, 0.65))
 
 
 func _refresh_speed() -> void:

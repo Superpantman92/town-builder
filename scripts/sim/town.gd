@@ -60,8 +60,12 @@ var research: Dictionary = {"weapons": 0, "armour": 0}
 ## At most one research at a time: {"line", "to_tier", "time_total", "time_left", "cost"}.
 var research_queue: Array[Dictionary] = []
 ## Citizens bought at the town centre (Build Population, issue #144). Each
-## pays data/economy.json population.taxes_silver_per_min (Economy.taxes).
+## adds data/economy.json population.bonus_per_pop to production and eats
+## population.grain_upkeep_per_min grain (Economy.population_mult / food_share).
 var population: int = 0
+## Seconds civilians have gone short of food; one starves per
+## population.starve_interval_s (Economy.tick).
+var starve_timer: float = 0.0
 ## Units out marching in armies from this town: unit id -> count.
 ## They still cost pop and grain upkeep.
 var away: Dictionary = {}

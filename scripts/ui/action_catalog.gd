@@ -28,7 +28,7 @@ const ACTIONS := {
 	"demolish": ["Demolish", "Dm", KEY_BACKSPACE, "Free: refunds 50% of its wood and stone and frees the plot"],
 	"build": ["Build", "Bu", KEY_Q, "Build mode: the camera frames your town and the free plots glow (gold inside the walls, green outside). Click one to build"],
 	"train": ["Train", "Tr", KEY_E, "Train this building's units: they join your army wherever it is"],
-	"build_population": ["Build Population", "Po", KEY_6, "Spend grain on a new citizen (pays taxes)"],
+	"build_population": ["Build Population", "Po", KEY_6, "Spend grain on a new citizen: a workforce that raises output and eats grain"],
 	"research": ["Research", "Re", KEY_Y, "Blacksmith tiers and Watchtower intel (Military Intelligence, Spy Network, Royal Cartographers)"],
 	"trade": ["Trade", "Tr", KEY_T, "Trade board, Market swaps, offers and the Exchange"],
 	"place_trade": ["Place Trade", "Pl", KEY_K, "Post an offer on the trade board (needs a Market)"],
@@ -477,6 +477,16 @@ static func title(sel: Dictionary, id: String) -> String:
 	return "%s (%s)" % [name, key_label(id)]
 
 
+## Action description for tooltips. Build Population takes its numbers from
+## data/economy.json "population".
+static func description(id: String) -> String:
+	if id == "build_population":
+		var p: Dictionary = Defs.econ("population")
+		return "Spend grain on a new citizen for the workforce: +%d%% wood, stone, iron and grain output each, eats %.1f grain/min. Short of grain, the bonus drops and citizens slowly starve." % [
+			roundi(float(p.get("bonus_per_pop", 0.0)) * 100.0), float(p.get("grain_upkeep_per_min", 0.0))]
+	return String(ACTIONS[id][3])
+
+
 ## Plain tooltip: reason first (when disabled), title with hotkey, description, cost, time.
 static func tooltip_text(sel: Dictionary, id: String) -> String:
 	var lines: PackedStringArray = []
@@ -484,7 +494,7 @@ static func tooltip_text(sel: Dictionary, id: String) -> String:
 	if reason != "":
 		lines.append(reason)
 	lines.append(title(sel, id))
-	lines.append(String(ACTIONS[id][3]))
+	lines.append(description(id))
 	var c: Dictionary = cost_of(sel, id)
 	if not c.is_empty():
 		lines.append("Cost: " + cost_text(c["cost"]))
@@ -500,7 +510,7 @@ static func tooltip_bbcode(sel: Dictionary, id: String) -> String:
 	if reason != "":
 		lines.append("[color=#ff6b5e]%s[/color]" % reason)
 	lines.append("[b]%s[/b]" % title(sel, id))
-	lines.append(String(ACTIONS[id][3]))
+	lines.append(description(id))
 	var c: Dictionary = cost_of(sel, id)
 	var t: Town = Game.player_town()
 	if not c.is_empty():

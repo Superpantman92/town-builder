@@ -8,6 +8,39 @@ static func units_text(d: Dictionary) -> String:
 	return MilitaryTab.units_text(d)
 
 
+## Population readout for the top bar and the town card (issue #144):
+## {"pop", "max", "bonus" (applied), "full_bonus", "share", "grain_in",
+## "units_eat", "citizens_eat" (full demand), "net", "status" ("ok" / "short" /
+## "starving"), "pop_text", "food_text", "tip"}. "short" means the bonus is
+## cut because the granary is empty; "starving" means citizens get no food.
+static func population_readout(t: Town) -> Dictionary:
+	var max_pop: int = int((Defs.econ("population") as Dictionary).get("max", 0))
+	var share: float = Economy.food_share(t)
+	var bonus: float = Economy.population_bonus(t)
+	var net: Dictionary = Economy.net_rates(t)
+	var grain_in: float = float(Economy.production(t)["grain"])
+	var units_eat: float = Economy.upkeep(t)
+	var citizens_eat: float = Economy.civilian_upkeep(t)
+	var status: String = "ok"
+	if t.population > 0 and share < 1.0:
+		status = "starving" if share <= 0.0 else "short"
+	var out: Dictionary = {"pop": t.population, "max": max_pop, "bonus": bonus,
+		"full_bonus": Economy.population_bonus_full(t), "share": share, "grain_in": grain_in,
+		"units_eat": units_eat, "citizens_eat": citizens_eat, "net": float(net["grain"]), "status": status}
+	out["pop_text"] = "Pop %d/%d +%d%% output" % [t.population, max_pop, roundi(bonus * 100.0)]
+	out["food_text"] = "Food +%.1f in, -%.1f needed" % [grain_in, units_eat + citizens_eat]
+	var tip: String = "Population %d/%d. Each citizen adds +%d%% to wood, stone, iron and grain output and eats %.1f grain/min.\n" % [
+		t.population, max_pop, roundi(float((Defs.econ("population") as Dictionary).get("bonus_per_pop", 0.0)) * 100.0),
+		float((Defs.econ("population") as Dictionary).get("grain_upkeep_per_min", 0.0))]
+	tip += "Production bonus +%d%% (full +%d%%).\n" % [roundi(bonus * 100.0), roundi(float(out["full_bonus"]) * 100.0)]
+	tip += "Grain per minute: +%.1f produced, -%.1f units, -%.1f citizens, net %+.1f." % [grain_in, units_eat, citizens_eat, float(net["grain"])]
+	if status != "ok":
+		tip += "\nGranary empty: citizens get %d%% of their food, so the bonus is cut and one citizen starves every %ds." % [
+			roundi(share * 100.0), int((Defs.econ("population") as Dictionary).get("starve_interval_s", 0.0))]
+	out["tip"] = tip
+	return out
+
+
 ## {"title", "subtitle", "lines": Array[String], "owner", "color", "bar", "bar_text"}
 ## "bar" < 0 hides the progress / strength bar.
 static func portrait(sel: Dictionary) -> Dictionary:
@@ -29,6 +62,8 @@ static func portrait(sel: Dictionary) -> Dictionary:
 			out["color"] = t.color
 			lines.append("Wall L%d · Garrison %d · Plots %d/%d" % [t.level("wall"), t.unit_count(), t.plots_used(), t.plot_cap()])
 			lines.append("Armies %d/%d · Build queue %d/%d" % [Game.armies_of_town(t.id).size(), Game.army_cap(t.id), t.queue.size(), t.queue_slots()])
+			var pr: Dictionary = population_readout(t)
+			lines.append("%s · %s" % [pr["pop_text"], pr["food_text"]])
 			if not t.queue.is_empty():
 				var q: Dictionary = t.queue[0]
 				out["bar"] = 1.0 - float(q["time_left"]) / maxf(float(q["time_total"]), 0.001)

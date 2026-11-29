@@ -52,8 +52,14 @@ static func tool_multiplier(town: Town, resource: String) -> float:
 
 
 ## Gross production per minute of wood/stone/iron/grain and gold from
-## buildings, tools and fort / difficulty bonuses included (no taxes).
+## buildings, tools, fort / difficulty bonuses and the population bonus
+## included (no taxes).
 static func production(town: Town) -> Dictionary:
+	return _production(town, population_bonus(town))
+
+
+## Production with `pop_bonus` as the population share (wood/stone/iron/grain only).
+static func _production(town: Town, pop_bonus: float) -> Dictionary:
 	var out: Dictionary = {}
 	for r: String in PRODUCED:
 		out[r] = 0.0
@@ -62,10 +68,64 @@ static func production(town: Town) -> Dictionary:
 		var o: Dictionary = plot_output(town, i)
 		for r: String in o:
 			out[r] = float(out.get(r, 0.0)) + float(o[r])
+	# Fort bonus and difficulty first; the population workforce stacks on top.
 	var mult: float = (1.0 + town.production_bonus) * town.production_mult
 	for r: String in out:
-		out[r] = float(out[r]) * mult * tool_multiplier(town, r)
+		var pop_mult: float = (1.0 + pop_bonus) if PRODUCED.has(r) else 1.0
+		out[r] = float(out[r]) * mult * pop_mult * tool_multiplier(town, r)
 	return out
+
+
+# --- Population (Build Population, issue #144) ----------------------------------
+
+static func _pop_value(key: String) -> float:
+	return float((Defs.econ("population") as Dictionary).get(key, 0.0))
+
+
+## Full civilian grain demand per minute (rises with population).
+static func civilian_upkeep(town: Town) -> float:
+	if town.is_fort:
+		return 0.0
+	return _pop_value("grain_upkeep_per_min") * town.population
+
+
+## Production bonus the citizens give when fully fed (0.02 each: 10 = +20%).
+static func population_bonus_full(town: Town) -> float:
+	if town.is_fort:
+		return 0.0
+	return _pop_value("bonus_per_pop") * town.population
+
+
+## Share (0..1) of civilian food that is covered. It is 1 while the granary
+## holds grain. With the granary empty, units eat first and the citizens get
+## what is left. The bonus also lifts grain output, so the share is solved as
+## the point where grain in equals grain eaten.
+static func food_share(town: Town) -> float:
+	var c: float = civilian_upkeep(town)
+	if c <= 0.0 or float(town.stock.get("grain", 0.0)) > 0.0:
+		return 1.0
+	var b: float = float(_production(town, 0.0)["grain"])
+	var u: float = upkeep(town)
+	var net_zero: float = b - u
+	var net_full: float = b * (1.0 + population_bonus_full(town)) - u - c
+	if net_full >= 0.0:
+		return 1.0
+	if net_zero <= 0.0:
+		return 0.0
+	return clampf(net_zero / (net_zero - net_full), 0.0, 1.0)
+
+
+## Production bonus actually applied: the full bonus times the food share.
+static func population_bonus(town: Town) -> float:
+	var full: float = population_bonus_full(town)
+	if full <= 0.0:
+		return 0.0
+	return full * food_share(town)
+
+
+## Grain the citizens actually eat per minute (less than civilian_upkeep when short).
+static func civilian_eaten(town: Town) -> float:
+	return civilian_upkeep(town) * food_share(town)
 
 
 static func upkeep(town: Town) -> float:
@@ -92,19 +152,23 @@ static func wages_unpaid(town: Town) -> bool:
 	return float(town.stock.get("gold", 0.0)) <= 0.0 and gold_upkeep(town) > 0.0
 
 
-## Flat Town Hall taxes plus the citizens bought with Build Population, silver per minute.
+## Flat Town Hall taxes, silver per minute.
 static func taxes(town: Town) -> float:
 	if town.is_fort:
 		return 0.0
-	var per_pop: float = float((Defs.econ("population") as Dictionary).get("taxes_silver_per_min", 0.0))
-	return float(Defs.effect_at("town_hall", "taxes_silver_per_min", town.level("town_hall"), 0.0)) + per_pop * town.population
+	return float(Defs.effect_at("town_hall", "taxes_silver_per_min", town.level("town_hall"), 0.0))
 
 
-## Net change per minute for every resource (grain minus grain upkeep, gold
-## plus taxes minus gold wages).
+## Net change per minute for every resource (grain minus unit and civilian
+## upkeep, gold plus taxes minus gold wages).
 static func net_rates(town: Town) -> Dictionary:
-	var out: Dictionary = production(town)
-	out["grain"] = float(out["grain"]) - upkeep(town)
+	var share: float = food_share(town)
+	var out: Dictionary = _production(town, population_bonus_full(town) * share)
+	out["grain"] = float(out["grain"]) - upkeep(town) - civilian_upkeep(town) * share
+	if share < 1.0:
+		# Short citizens eat every spare grain: never a float speck of surplus
+		# that would refill the granary and flip the share back to 1.
+		out["grain"] = minf(float(out["grain"]), 0.0)
 	out["gold"] = float(out["gold"]) + taxes(town) - gold_upkeep(town)
 	return out
 
@@ -131,7 +195,10 @@ static func has_hideout(town: Town) -> bool:
 ## refunds and handles grain / gold desertion. Returns the ids of units that
 ## deserted.
 static func tick(town: Town, dt: float, rng: RandomNumberGenerator) -> Array[String]:
+	var share: float = food_share(town)
 	var net: Dictionary = net_rates(town)
+	# Units eat before citizens, so desertion only looks at unit upkeep.
+	var unit_net_grain: float = float(net["grain"]) + civilian_upkeep(town) * share
 	for r: String in Defs.RESOURCE_IDS:
 		if r == "gold":
 			continue
@@ -140,8 +207,18 @@ static func tick(town: Town, dt: float, rng: RandomNumberGenerator) -> Array[Str
 	_tick_treasury(town, float(net.get("gold", 0.0)) * dt / 60.0)
 	_flush_pending_refunds(town)
 	var deserted: Array[String] = []
+	# Citizens short of food: the bonus has already dropped with the share.
+	# While the shortage lasts, one citizen starves every starve_interval_s.
+	if town.population > 0 and share < 1.0:
+		town.starve_timer += dt
+		var starve_every: float = maxf(_pop_value("starve_interval_s"), 1.0)
+		while town.starve_timer >= starve_every and town.population > 0:
+			town.starve_timer -= starve_every
+			town.population -= 1
+	else:
+		town.starve_timer = 0.0
 	# Grain shortfall: one unit every interval, cheapest first.
-	if float(town.stock["grain"]) <= 0.0 and float(net["grain"]) < 0.0 and town.unit_count() > 0:
+	if float(town.stock["grain"]) <= 0.0 and unit_net_grain < 0.0 and town.unit_count() > 0:
 		town.desertion_timer += dt
 		var interval: float = float(Defs.econ("desertion_interval_s"))
 		while town.desertion_timer >= interval and town.unit_count() > 0:

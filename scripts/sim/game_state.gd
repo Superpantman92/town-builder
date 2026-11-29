@@ -727,7 +727,10 @@ func _step_world(dt: float) -> void:
 			stats["gathered"] = float(stats["gathered"]) + float(prod[r]) * dt / 60.0
 	for id: String in town_order:
 		var t: Town = towns[id]
+		var pop_before: int = t.population
 		var deserted: Array[String] = Economy.tick(t, dt, rng)
+		if t.owner == PLAYER_TOWN and t.population < pop_before:
+			log_event("%s: a citizen starved (population %d, grain empty)" % [t.display_name, t.population])
 		for u: String in deserted:
 			unit_deserted.emit(id, u)
 		if t.owner == PLAYER_TOWN and not deserted.is_empty():

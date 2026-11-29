@@ -151,15 +151,20 @@ func test_build_population_spends_grain_and_is_blocked_when_short() -> void:
 	var cost: float = float(Defs.econ("population")["grain_cost"])
 	town.stock["grain"] = cost + 1.0
 	var taxes: float = Economy.taxes(town)
+	var pop_before: int = town.population
 	var sel: Dictionary = ActionCatalog.sel_site("player")
 	assert_eq(ActionCatalog.disabled_reason(sel, "build_population"), "")
 	assert_eq(ActionCatalog.run(sel, "build_population"), "")
-	assert_eq(town.population, 1)
+	assert_eq(town.population, pop_before + 1)
 	assert_almost_eq(float(town.stock["grain"]), 1.0, 0.001)
-	assert_almost_eq(Economy.taxes(town), taxes + float(Defs.econ("population")["taxes_silver_per_min"]), 0.001, "citizens pay taxes")
+	assert_almost_eq(Economy.taxes(town), taxes, 0.001, "citizens pay no silver tax")
+	assert_almost_eq(Economy.population_bonus_full(town), float(Defs.econ("population")["bonus_per_pop"]), 0.0001, "a citizen adds production")
+	assert_almost_eq(Economy.civilian_upkeep(town), float(Defs.econ("population")["grain_upkeep_per_min"]), 0.0001, "and eats grain")
+	assert_string_contains(ActionCatalog.tooltip_text(sel, "build_population"), "+2%")
+	assert_true(ActionCatalog.actions_for(sel).has("build_population"), "still on the town centre")
 	assert_string_starts_with(ActionCatalog.disabled_reason(sel, "build_population"), "Short")
 	assert_eq(ActionCatalog.run(sel, "build_population"), "blocked")
-	assert_eq(town.population, 1, "nothing bought while short")
+	assert_eq(town.population, pop_before + 1, "nothing bought while short")
 
 
 # --- Selection ------------------------------------------------------------------
