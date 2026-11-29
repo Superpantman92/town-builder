@@ -5,12 +5,13 @@ extends PanelContainer
 
 signal closed
 
-const MIN_HEIGHT := 392.0
-const MAX_HEIGHT := 432.0
+const MIN_HEIGHT := 410.0
+const MAX_HEIGHT := 450.0
 
 var _sub: Label
 var _status: Label
 var _summary: Label
+var _deal: Label
 var _block: Label
 var _give_res: OptionButton
 var _want_res: OptionButton
@@ -98,6 +99,12 @@ func _ready() -> void:
 	_summary.add_theme_color_override("font_color", UiTheme.GOLD)
 	_summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	col.add_child(_summary)
+	_deal = Label.new()
+	_deal.name = "MarketDeal"
+	_deal.add_theme_font_size_override("font_size", 10)
+	_deal.add_theme_color_override("font_color", Color(UiTheme.TEXT, 0.7))
+	_deal.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	col.add_child(_deal)
 	_block = Label.new()
 	_block.name = "BlockReason"
 	_block.add_theme_font_size_override("font_size", 11)
@@ -308,8 +315,8 @@ func _sync_level(reset_amount: bool) -> void:
 		b.set_pressed_no_signal(on and s == _step)
 	_sub.text = "Trader L%d · max %d · give side escrowed · offers expire after %s." % [
 		level, cap, Game.format_clock(TradeBoard.expiry_seconds())]
-	_give_stock.text = "Stock %d" % int(float(Game.player_town().stock[_selected(_give_res)]))
-	_want_stock.text = "Stock %d" % int(float(Game.player_town().stock[_selected(_want_res)]))
+	_give_stock.text = "Stock %s" % Currency.amount_text(_selected(_give_res), float(Game.player_town().stock[_selected(_give_res)]))
+	_want_stock.text = "Stock %s" % Currency.amount_text(_selected(_want_res), float(Game.player_town().stock[_selected(_want_res)]))
 	for ratio: Vector2i in _ratio_buttons:
 		(_ratio_buttons[ratio] as Button).set_pressed_no_signal(ratio == _ratio)
 	if _syncing:
@@ -415,16 +422,27 @@ func _update_preview() -> void:
 	var want: String = _selected(_want_res)
 	var terms: Dictionary = TradeBoard.terms_for_ratio(_level, _ratio, float(_give_amount))
 	if terms.is_empty() or not bool(terms.get("ok", false)):
-		_summary.text = "Minimum lot: %d %s for %d %s" % [
-			TradeBoard.lot_size(_level) * _ratio.x, give,
-			TradeBoard.lot_size(_level) * _ratio.y, want]
+		_summary.text = "Minimum lot: %s for %s" % [
+			Currency.amount_text(give, float(TradeBoard.lot_size(_level) * _ratio.x)),
+			Currency.amount_text(want, float(TradeBoard.lot_size(_level) * _ratio.y))]
 		_place.disabled = true
 		_place.tooltip_text = _summary.text
 		_block.text = _summary.text
 		_block.visible = true
 		return
-	_summary.text = "%d %s → %d %s · %d lots" % [
-		int(terms["give_amount"]), give, int(terms["want_amount"]), want, int(terms["lots"])]
+	_summary.text = "%s → %s · %d lots" % [
+		Currency.amount_text(give, float(terms["give_amount"])),
+		Currency.amount_text(want, float(terms["want_amount"])), int(terms["lots"])]
+	var priced: String = give if give != "gold" else want
+	if priced != "gold":
+		var amount: float = float(terms["give_amount"]) if give != "gold" else float(terms["want_amount"])
+		var value: float = Game.market.value(priced, amount)
+		var bonus: int = Currency.round_half_up(value * Market.trade_bonus_share())
+		var fee: int = ceili(value * Market.trade_fee_share() - 0.000001)
+		_deal.text = "Market %s each · bonus +%s if sold · buyer fee %s" % [
+			Game.market.price_text(priced), Currency.format(bonus), Currency.format(fee)]
+	else:
+		_deal.text = ""
 	var reason: String = Game.trade_board_block_reason(Game.PLAYER_TOWN, give, want, _ratio, float(_give_amount))
 	_place.disabled = reason != ""
 	_place.tooltip_text = reason if reason != "" else "Post the offer. The give side is held in escrow."
@@ -443,8 +461,9 @@ func _place_trade() -> void:
 	if offer.is_empty():
 		_say("Could not post that offer", false)
 		return
-	_say("Posted %d %s for %d %s · %d lots" % [
-		int(offer["give_amount"]), give, int(offer["want_amount"]), want, int(offer["lots_total"])], true)
+	_say("Posted %s for %s · %d lots" % [
+		Currency.amount_text(give, float(offer["give_amount"])),
+		Currency.amount_text(want, float(offer["want_amount"])), int(offer["lots_total"])], true)
 	_give_amount = int(offer["give_amount"])
 	_want_amount = int(offer["want_amount"])
 	refresh()

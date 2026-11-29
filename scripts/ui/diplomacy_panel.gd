@@ -102,8 +102,8 @@ func _ready() -> void:
 	ex.add_child(_lbl("Exchange"))
 	_ex_amt = _spin(ex, 10)
 	_ex_res = _options(ex, RES)
-	_btn(ex, "Buy", "Buy for gold (5% spread, no instant fee)", func() -> void: _say(Game.exchange_trade(Game.PLAYER_TOWN, RES[_ex_res.selected], _ex_amt.value, true), "Bought", "Can't buy"))
-	_btn(ex, "Sell", "Sell for gold (5% spread, no instant fee)", func() -> void: _say(Game.exchange_trade(Game.PLAYER_TOWN, RES[_ex_res.selected], _ex_amt.value, false), "Sold", "Can't sell"))
+	_btn(ex, "Buy", "Buy at the market price in silver (5% spread)", func() -> void: _say(Game.exchange_trade(Game.PLAYER_TOWN, RES[_ex_res.selected], _ex_amt.value, true), "Bought", "Can't buy"))
+	_btn(ex, "Sell", "Sell at the market price in silver (5% spread)", func() -> void: _say(Game.exchange_trade(Game.PLAYER_TOWN, RES[_ex_res.selected], _ex_amt.value, false), "Sold", "Can't sell"))
 	_ex_info = _lbl("")
 	col.add_child(_ex_info)
 	_status = _lbl("")
@@ -119,7 +119,10 @@ func _exit_tree() -> void:
 func _process(_delta: float) -> void:
 	if visible:
 		var r: String = RES[maxi(_ex_res.selected, 0)]
-		_ex_info.text = "%s: buy %.2f / sell %.2f gold each" % [r.capitalize(), Game.exchange.buy_price(r), Game.exchange.sell_price(r)]
+		_ex_info.text = "%s: market %s · buy %s / sell %s each" % [r.capitalize(),
+			Game.market.price_text(r),
+			Currency.format(Game.exchange.buy_cost(r, 1.0)),
+			Currency.format(Game.exchange.sell_gain(r, 1.0))]
 
 
 ## Trade with a rival from its town card: preselects it as the partner.

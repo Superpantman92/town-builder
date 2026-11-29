@@ -2,13 +2,13 @@ extends ScreenPanel
 ## How to Play cheat sheet (C3): the rules in a few lines, then every key.
 
 const TOPICS: Array = [
-	[Color(0.55, 0.38, 0.2), "Economy", "Nothing produces until you build it. Click an empty plot, then Build (Q): Woodcutter, Quarry, Iron Mine, Farm, or Sawmill / Stonemason / Foundry / Mill for gold. Town Hall 1/2/3 allows 5/9/13 plots and caps building levels. Outside plots give +25% but can be burned by raiders. Keep grain positive or units desert."],
+	[Color(0.55, 0.38, 0.2), "Economy", "Nothing produces until you build it. Click an empty plot, then Build (Q): Woodcutter, Quarry, Iron Mine, Farm, or Sawmill / Stonemason / Foundry / Mill for gold income. 10 silver = 1 gold; every resource has a market price shown under it in the top bar. Town Hall 1/2/3 allows 5/9/13 plots and caps building levels. Outside plots give +25% but can be burned by raiders. Keep grain positive or units desert."],
 	[Color(0.7, 0.7, 0.72), "Select, then act", "Left-click anything: the bottom panel shows its portrait and its buttons. Click a building, then Upgrade (U). Click an empty plot, then Build. Every action is a button; right-click only repeats one."],
 	[Color(0.2, 0.4, 0.85), "Training", "Select your town and press Train (E), or select a Barracks / Archery Range / Siege Workshop. Click a unit card for 1, Shift for 5, Ctrl for as many as you can afford."],
 	[Color(0.85, 0.6, 0.2), "Armies and orders", "New Army (N) forms one from the garrison. Select it: Attack (A) or Raid (R), then click a town. Defend Walls (W), Defend Outskirts (O), Halt (H), Return (B), Retreat (X)."],
 	[Color(0.85, 0.15, 0.1), "Enemy towns", "Click a rival: Raid, Capture (pick an army, then Send), Offer Alliance, Trade, Send Gift, View Intel. A red banner warns you of incoming attacks."],
 	[Color(0.85, 0.6, 0.2), "Intel", "Enemy armies disappear outside your territory and the roads you can see. Build a Watchtower to see farther and learn more from attack warnings and advisor reports. The first report arrives at 10:00. Reopen it from the Log."],
-	[Color(0.88, 0.66, 0.16), "Trade and alliances", "Trade board (K): post offers from Town Hall 1; each click buys one lot. Market: swap 3:1 (2:1 at L3). Exchange: buy/sell for gold with a 5% spread. Embassy: allies share intel and can't attack each other."],
+	[Color(0.88, 0.66, 0.16), "Trade and alliances", "Trade board (K): post offers from Town Hall 1; each click buys one lot. Market: swap 3:1 (2:1 at L3). Exchange: buy/sell at the market price in silver with a 5% spread. Selling an offer earns 10% of its market value; taking one costs a 5% fee. Embassy: allies share intel and can't attack each other."],
 	[Color(0.55, 0.25, 0.7), "Win", "Hold 3 of the 4 towns to win. You lose when your last town falls. No AI attacks you in the first 6 minutes."],
 ]
 

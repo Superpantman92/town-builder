@@ -162,7 +162,7 @@ func _make_tile(offer: Dictionary) -> void:
 	var b := Button.new()
 	b.name = "Offer%d" % id
 	b.focus_mode = Control.FOCUS_NONE
-	b.custom_minimum_size = Vector2(0, 62)
+	b.custom_minimum_size = Vector2(0, 78)
 	b.mouse_filter = Control.MOUSE_FILTER_STOP
 	b.add_theme_stylebox_override("normal", _tile_box(false))
 	b.add_theme_stylebox_override("hover", _tile_box(true))
@@ -224,6 +224,12 @@ func _make_tile(offer: Dictionary) -> void:
 	lots.add_theme_color_override("font_color", UiTheme.GOLD)
 	lots.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	meta.add_child(lots)
+	var deal := Label.new()
+	deal.name = "Deal"
+	deal.add_theme_font_size_override("font_size", 9)
+	deal.add_theme_color_override("font_color", Color(UiTheme.GOLD, 0.9))
+	deal.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	col.add_child(deal)
 	var x := Button.new()
 	x.name = "Dismiss"
 	UiTheme.set_button_icon(x, "close", 10)
@@ -253,6 +259,7 @@ func _make_tile(offer: Dictionary) -> void:
 		"level": level,
 		"seller": seller,
 		"lots": lots,
+		"deal": deal,
 		"dismiss": x,
 	}
 	b.pressed.connect(func() -> void: _take(id))
@@ -289,12 +296,14 @@ func _update_tile(id: int, offer: Dictionary) -> void:
 	var want: String = String(offer["want"])
 	var lots_left: int = int(offer["lots_left"])
 	var own: bool = String(offer["owner"]) == Game.PLAYER_TOWN
-	(tile["get_amount"] as Label).text = "%d %s" % [int(offer["give_per_lot"]), give]
-	(tile["pay_amount"] as Label).text = "%d %s" % [int(offer["want_per_lot"]), want]
+	(tile["get_amount"] as Label).text = Currency.amount_text(give, float(offer["give_per_lot"]))
+	(tile["pay_amount"] as Label).text = Currency.amount_text(want, float(offer["want_per_lot"]))
 	(tile["get_icon"] as TextureRect).texture = UiTheme.icon(give)
 	(tile["pay_icon"] as TextureRect).texture = UiTheme.icon(want)
 	(tile["ratio"] as Label).text = "%d:%d" % [int(offer["ratio_g"]), int(offer["ratio_w"])]
-	(tile["amounts"] as Label).text = "%d %s for %d %s" % [int(offer["give_per_lot"]), give, int(offer["want_per_lot"]), want]
+	(tile["amounts"] as Label).text = "%s for %s" % [
+		Currency.amount_text(give, float(offer["give_per_lot"])),
+		Currency.amount_text(want, float(offer["want_per_lot"]))]
 	var level: HBoxContainer = tile["level"]
 	var lv: int = clampi(int(offer.get("trader_level", 1)), 1, 3)
 	if level.get_child_count() != lv:
@@ -309,17 +318,29 @@ func _update_tile(id: int, offer: Dictionary) -> void:
 	(tile["dismiss"] as Button).tooltip_text = "Withdraw your offer" if own else "Hide this offer"
 	(tile["seller"] as Label).text = "Yours" if own else String(Game.owner_name(String(offer["owner"]))).replace("The ", "")
 	(tile["lots"] as Label).text = "%d lot%s" % [lots_left, "" if lots_left == 1 else "s"]
+	var priced: String = give if give != "gold" else want
+	if priced != "gold":
+		var fee: int = TradeBoard.fee_silver(offer)
+		var bonus: int = TradeBoard.bonus_silver(offer)
+		if own:
+			(tile["deal"] as Label).text = "Market %s · +%s per lot" % [Game.market.price_text(priced), Currency.format(bonus)]
+		else:
+			(tile["deal"] as Label).text = "Market %s · fee %s" % [Game.market.price_text(priced), Currency.format(fee)]
+	else:
+		(tile["deal"] as Label).text = ""
 	var b: Button = tile["button"]
 	b.add_theme_stylebox_override("normal", _tile_box(false, own))
 	b.add_theme_stylebox_override("hover", _tile_box(true, own))
 	b.add_theme_stylebox_override("pressed", _tile_box(true, own))
 	var expiry: String = "Expires in %s" % Game.format_clock(ceilf(TradeBoard.expiry_left(offer, Game.clock)))
 	if own:
-		b.tooltip_text = "Your offer: %d %s for %d %s (%d lots left).\n%s.\nClick to withdraw the unsold lots." % [
-			int(offer["give_amount"]), give, int(offer["want_amount"]), want, lots_left, expiry]
+		b.tooltip_text = "Your offer: %s for %s (%d lots left).\n%s.\nClick to withdraw the unsold lots." % [
+			Currency.amount_text(give, float(offer["give_amount"])),
+			Currency.amount_text(want, float(offer["want_amount"])), lots_left, expiry]
 	else:
-		b.tooltip_text = "Buy one lot: pay %d %s, get %d %s.\n%d of %d lots left · %s L%d\n%s." % [
-			int(offer["want_per_lot"]), want, int(offer["give_per_lot"]), give,
+		b.tooltip_text = "Buy one lot: pay %s, get %s.\n%d of %d lots left · %s L%d\n%s." % [
+			Currency.amount_text(want, float(offer["want_per_lot"])),
+			Currency.amount_text(give, float(offer["give_per_lot"])),
 			lots_left, int(offer["lots_total"]), Game.owner_name(String(offer["owner"])), int(offer["trader_level"]), expiry]
 
 

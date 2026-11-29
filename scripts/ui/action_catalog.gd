@@ -197,7 +197,10 @@ static func short_text(t: Town, cost: Dictionary) -> String:
 	for r: String in Defs.RESOURCE_IDS:
 		var gap: float = float(cost.get(r, 0.0)) - float(t.stock.get(r, 0.0))
 		if gap > 0.0:
-			parts.append("%d %s" % [ceili(gap), r])
+			if r == "gold":
+				parts.append(Currency.format(ceili(gap)))
+			else:
+				parts.append("%d %s" % [ceili(gap), r])
 	if parts.is_empty():
 		return ""
 	return "Short " + ", ".join(parts.slice(0, 2))
