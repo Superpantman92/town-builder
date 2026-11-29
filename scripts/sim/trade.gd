@@ -20,15 +20,31 @@ static func capacity(t: Town) -> float:
 	return merchants(t) * float(Defs.trade("merchant_carry"))
 
 
-## Fixed swap at your own Market: pay `amount` of `give`, get amount / ratio of `want`.
-## Rejects the whole swap when the received goods would overflow the store.
-static func swap(t: Town, give: String, want: String, amount: float) -> bool:
-	if t.level("market") < 1 or give == want or amount <= 0.0 or float(t.stock.get(give, 0.0)) < amount:
-		return false
+## "" when the fixed Market swap can happen, else a short UI reason.
+static func swap_block_reason(t: Town, give: String, want: String, amount: float) -> String:
+	if t == null:
+		return "No town"
+	if t.level("market") < 1:
+		return "Build a Market"
+	if give == want or not Defs.resources.has(give) or not Defs.resources.has(want):
+		return "Pick two different resources"
+	if amount <= 0.0:
+		return "Choose an amount"
+	if float(t.stock.get(give, 0.0)) < amount:
+		return "Not enough %s" % give.capitalize()
 	var gain: float = amount / swap_ratio(t)
 	var cap: float = Economy.cap(t, want)
 	if not is_inf(cap) and float(t.stock[want]) + gain > cap:
+		return "Storage full for %s" % want.capitalize()
+	return ""
+
+
+## Fixed swap at your own Market: pay `amount` of `give`, get amount / ratio of `want`.
+## Rejects the whole swap when the received goods would overflow the store.
+static func swap(t: Town, give: String, want: String, amount: float) -> bool:
+	if swap_block_reason(t, give, want, amount) != "":
 		return false
+	var gain: float = amount / swap_ratio(t)
 	if give == "gold":
 		t.stock[give] = int(t.stock[give]) - Currency.round_half_up(amount)
 	else:

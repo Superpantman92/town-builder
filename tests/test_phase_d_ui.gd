@@ -104,6 +104,8 @@ func test_trade_board_place_and_dismiss() -> void:
 	Game.paused = true
 	var ui: Control = main.ui
 	var strip: Control = ui.trade_strip
+	Game.player_town().set_level("market", 1)
+	Game.town("merchant").set_level("market", 1)
 	(strip.find_child("Place", true, false) as Button).pressed.emit()
 	assert_true(ui.place_trade_panel.visible, "Place opens the Place Trade panel")
 	ui.close_place_trade()

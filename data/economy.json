@@ -86,7 +86,43 @@
 		"mean_reversion_per_min": 0.1,
 		"trade_bonus_share": 0.1,
 		"trade_fee_share": 0.05,
-		"exchange_spread": 0.05
+		"exchange_spread": 0.05,
+		"trader": {
+			"max_offer_by_level": [
+				20,
+				50,
+				150
+			],
+			"max_offers_per_owner_by_level": [
+				2,
+				3,
+				4
+			],
+			"steps_by_level": [
+				[
+					1,
+					5
+				],
+				[
+					1,
+					5,
+					10
+				],
+				[
+					1,
+					5,
+					50
+				]
+			],
+			"lot_size_base": 0,
+			"lot_size_per_level": 1,
+			"exchange_volume_per_min_by_level": [
+				30,
+				80,
+				200
+			],
+			"exchange_volume_window_s": 60.0
+		}
 	},
 	"buildings": [
 		{
@@ -705,29 +741,29 @@
 			"levels": [
 				{
 					"cost": {
-						"wood": 50,
-						"stone": 30
+						"wood": 20,
+						"stone": 15
 					},
-					"time": 30
+					"time": 15
 				},
 				{
 					"cost": {
-						"wood": 120,
-						"stone": 80,
+						"wood": 80,
+						"stone": 50,
 						"iron": 10
 					},
-					"time": 60
+					"time": 45
 				},
 				{
 					"cost": {
-						"wood": 250,
-						"stone": 180,
-						"iron": 20
+						"wood": 160,
+						"stone": 120,
+						"iron": 15
 					},
-					"time": 120
+					"time": 90
 				}
 			],
-			"description": "Quick Swap at 3:1 (2:1 at L3) and Exchange access.",
+			"description": "L1 unlocks the trade board, Quick Swap and the Exchange. L2/L3 only raise the amounts you can trade.",
 			"effects": {
 				"merchants_per_level": 2,
 				"merchant_carry": 50

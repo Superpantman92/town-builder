@@ -8,7 +8,7 @@ const TOPICS: Array = [
 	[Color(0.85, 0.6, 0.2), "Armies and orders", "New Army (N) forms one from the garrison. Select it: Attack (A) or Raid (R), then click a town. Defend Walls (W), Defend Outskirts (O), Halt (H), Return (B), Retreat (X)."],
 	[Color(0.85, 0.15, 0.1), "Enemy towns", "Click a rival: Raid, Capture (pick an army, then Send), Offer Alliance, Trade, Send Gift, View Intel. A red banner warns you of incoming attacks."],
 	[Color(0.85, 0.6, 0.2), "Intel", "Enemy armies disappear outside your territory and the roads you can see. Build a Watchtower to see farther and learn more from attack warnings and advisor reports. The first report arrives at 10:00. Reopen it from the Log."],
-	[Color(0.88, 0.66, 0.16), "Trade and alliances", "Trade board (K): post offers from Town Hall 1; each click buys one lot. Market: swap 3:1 (2:1 at L3). Exchange: buy/sell at the market price in silver with a 5% spread. Selling an offer earns 10% of its market value; taking one costs a 5% fee. Embassy: allies share intel and can't attack each other."],
+	[Color(0.88, 0.66, 0.16), "Trade and alliances", "Market L1 (20 wood, 15 stone, 15s at Town Hall 1) unlocks the trade board, Quick Swap and the Exchange. Trade board (K): post offers, each click buys one lot. L2/L3 only raise the amounts you can trade. Quick Swap is 3:1 (2:1 at L3). Exchange: buy/sell at the market price in silver with a 5% spread and a per-minute volume cap. Selling an offer earns 10% of its market value; taking one costs a 5% fee. Embassy: allies share intel and can't attack each other."],
 	[Color(0.55, 0.25, 0.7), "Win", "Hold 3 of the 4 towns to win. You lose when your last town falls. No AI attacks you in the first 6 minutes."],
 ]
 

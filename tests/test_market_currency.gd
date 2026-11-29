@@ -47,26 +47,30 @@ func test_four_footmen_cost_240_silver_plus_8_iron() -> void:
 
 
 func test_trade_board_seller_bonus_and_buyer_fee() -> void:
-	town.set_level("market", 5)
+	town.set_level("market", 1)
 	var merchant: Town = Game.town("merchant")
+	merchant.set_level("market", 1)
 	merchant.stock["stone"] = 100.0
 	var offer: Dictionary = Game.place_trade_offer("player", "wood", "stone", Vector2i(2, 1), 10.0)
-	assert_false(offer.is_empty(), "a 10-wood lot at market L5 (2:1 lots of 10)")
+	assert_false(offer.is_empty(), "a 10-wood lot at Market L1 (2:1 lots of 2)")
 	var player_gold: int = int(town.stock["gold"])
 	var merchant_gold: int = int(merchant.stock["gold"])
 	var value: float = TradeBoard.market_value(offer)
-	assert_almost_eq(value, 100.0, 0.001, "10 wood x 10s")
-	assert_eq(TradeBoard.bonus_silver(offer), 10, "10% of 100s = 1g")
-	assert_eq(TradeBoard.fee_silver(offer), 5, "5% of 100s = 5s")
-	assert_true(Game.take_trade_lot(int(offer["id"]), "merchant"))
-	assert_eq(int(town.stock["gold"]), player_gold + 10, "seller bonus in silver")
-	assert_eq(int(merchant.stock["gold"]), merchant_gold - 5, "buyer fee in silver")
-	assert_string_contains(str(Game.events), "Sold 10 wood for 5 stone (+1g)")
+	assert_almost_eq(value, 20.0, 0.001, "2 wood x 10s per lot")
+	assert_eq(TradeBoard.bonus_silver(offer), 2, "10% of 20s per lot")
+	assert_eq(TradeBoard.fee_silver(offer), 1, "5% of 20s per lot")
+	for i: int in 5:
+		assert_true(Game.take_trade_lot(int(offer["id"]), "merchant"), "lot %d" % (i + 1))
+	assert_eq(int(town.stock["gold"]), player_gold + 10, "five seller bonuses in silver")
+	assert_eq(int(merchant.stock["gold"]), merchant_gold - 5, "five buyer fees in silver")
+	assert_string_contains(str(Game.events), "Sold 2 wood for 1 stone (+2s)")
 
 
 func test_take_rejected_when_buyer_cannot_pay_the_fee() -> void:
 	var merchant: Town = Game.town("merchant")
+	merchant.set_level("market", 1)
 	merchant.stock["wood"] = 100.0
+	town.set_level("market", 1)
 	var offer: Dictionary = Game.place_trade_offer("merchant", "wood", "stone", Vector2i(1, 1), 5.0)
 	assert_false(offer.is_empty())
 	town.stock["gold"] = 0
@@ -81,6 +85,7 @@ func test_take_rejected_when_buyer_cannot_pay_the_fee() -> void:
 
 
 func test_exchange_buy_and_sell_use_the_market_price_without_a_bonus() -> void:
+	town.set_level("market", 1)
 	town.stock["gold"] = 1000
 	town.stock["wood"] = 50.0
 	var mid: float = Game.market.price("wood")
@@ -151,6 +156,7 @@ func test_unit_costs_and_wages_match_the_silver_table() -> void:
 
 
 func test_top_bar_and_trade_tile_show_market_values() -> void:
+	Game.town("merchant").set_level("market", 1)
 	var main: Node3D = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	add_child_autofree(main)
 	await wait_process_frames(2)
@@ -172,16 +178,55 @@ func test_top_bar_and_trade_tile_show_market_values() -> void:
 
 func test_board_buys_raise_and_your_sold_offer_lowers_the_price() -> void:
 	var merchant: Town = Game.town("merchant")
+	merchant.set_level("market", 1)
 	merchant.stock["wood"] = 100.0
 	merchant.stock["stone"] = 100.0
+	town.set_level("market", 1)
 	var base: float = Game.market.price("wood")
 	var offer: Dictionary = Game.place_trade_offer("merchant", "wood", "stone", Vector2i(1, 1), 5.0)
 	assert_false(offer.is_empty())
 	assert_true(Game.take_trade_lot(int(offer["id"])))
 	assert_gt(Game.market.price("wood"), base, "the player bought wood: price up")
 	Game.market.prices["wood"] = base
-	town.set_level("market", 5)
-	var mine: Dictionary = Game.place_trade_offer("player", "wood", "stone", Vector2i(2, 1), 10.0)
+	town.set_level("market", 3)
+	var mine: Dictionary = Game.place_trade_offer("player", "wood", "stone", Vector2i(2, 1), 12.0)
 	assert_false(mine.is_empty())
 	assert_true(Game.take_trade_lot(int(mine["id"]), "merchant"))
 	assert_lt(Game.market.price("wood"), base, "the player's wood was sold: price down")
+
+
+func test_market_trader_tables_have_three_rows_and_l2_l3_only_raise_caps() -> void:
+	var trader: Dictionary = Market.trader_config()
+	assert_eq((trader["max_offer_by_level"] as Array).size(), 3, "no L4/L5 max offer row")
+	assert_eq((trader["max_offers_per_owner_by_level"] as Array).size(), 3)
+	assert_eq((trader["steps_by_level"] as Array).size(), 3, "no duplicate L4/L5 step rows")
+	assert_eq((trader["exchange_volume_per_min_by_level"] as Array).size(), 3)
+	var board: Dictionary = Defs.ai["trade"]["board"]
+	assert_false(board.has("max_offer_by_level"), "old ai.json table is gone")
+	assert_false(board.has("steps_by_level"), "old ai.json step table is gone")
+	assert_eq([TradeBoard.max_offer(1), TradeBoard.max_offer(2), TradeBoard.max_offer(3)], [20, 50, 150])
+	assert_eq([TradeBoard.max_offers_per_owner(1), TradeBoard.max_offers_per_owner(2), TradeBoard.max_offers_per_owner(3)], [2, 3, 4])
+	assert_eq(TradeBoard.steps(1), [1, 5] as Array[int])
+	assert_eq(TradeBoard.steps(2), [1, 5, 10] as Array[int])
+	assert_eq(TradeBoard.steps(3), [1, 5, 50] as Array[int])
+	assert_eq([Market.exchange_volume_per_min(1), Market.exchange_volume_per_min(2), Market.exchange_volume_per_min(3)], [30, 80, 200])
+	assert_eq(Market.exchange_volume_per_min(0), 0, "no Market: no Exchange volume")
+
+
+func test_exchange_volume_is_a_rolling_per_minute_allowance() -> void:
+	town.set_level("market", 1)
+	town.stock["wood"] = 100.0
+	town.stock["gold"] = 1000
+	assert_eq(int(town.exchange_volume_cap()), 30)
+	assert_true(Game.exchange_trade("player", "wood", 30.0, false), "30 units fills the L1 minute")
+	assert_almost_eq(float(town.stock["wood"]), 70.0, 0.001)
+	assert_false(Game.exchange_trade("player", "wood", 1.0, false), "volume used up")
+	assert_string_contains(Game.exchange_block_reason("player", "wood", 1.0, false), "volume")
+	assert_almost_eq(float(town.stock["wood"]), 70.0, 0.001, "blocked trade moves nothing")
+	Game.clock += Market.exchange_volume_window()
+	assert_true(Game.exchange_trade("player", "wood", 1.0, false), "the window rolls after 60s")
+	assert_almost_eq(float(town.stock["wood"]), 69.0, 0.001)
+	town.set_level("market", 2)
+	assert_eq(int(town.exchange_volume_cap()), 80, "L2 raises the allowance")
+	town.set_level("market", 3)
+	assert_eq(int(town.exchange_volume_cap()), 200, "L3 raises it again")

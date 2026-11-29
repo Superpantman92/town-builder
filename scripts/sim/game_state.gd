@@ -844,7 +844,7 @@ static func format_clock(seconds: float) -> String:
 func trade_block_reason(from_town: String, give_amt: float) -> String:
 	var t: Town = town(from_town)
 	if t == null or t.level("market") < 1:
-		return "Needs a Market"
+		return "Build a Market"
 	if give_amt <= 0.0:
 		return "Choose an amount"
 	if give_amt > Trade.capacity(t):
@@ -887,14 +887,27 @@ func market_swap(town_id: String, give: String, want: String, amount: float) -> 
 	return true
 
 
+## "" when this town can make the fixed Market swap, else a UI reason.
+func market_swap_block_reason(town_id: String, give: String, want: String, amount: float) -> String:
+	return Trade.swap_block_reason(town(town_id), give, want, amount)
+
+
 func exchange_trade(town_id: String, resource: String, amount: float, buying: bool) -> bool:
 	var t: Town = town(town_id)
-	if t == null:
+	if t == null or exchange_block_reason(town_id, resource, amount, buying) != "":
 		return false
 	var ok: bool = exchange.buy(t, resource, amount) if buying else exchange.sell(t, resource, amount)
 	if ok:
 		resources_changed.emit(town_id)
 	return ok
+
+
+## "" when this town can use the Exchange for `amount` now, else a UI reason.
+func exchange_block_reason(town_id: String, resource: String, amount: float, buying: bool) -> String:
+	var t: Town = town(town_id)
+	if t == null:
+		return "No town"
+	return exchange.buy_block_reason(t, resource, amount) if buying else exchange.sell_block_reason(t, resource, amount)
 
 
 # --- Trade board (GDD section 7) --------------------------------------------
@@ -934,6 +947,8 @@ func trade_board_block_reason(town_id: String, give: String, want: String,
 	var t: Town = town(town_id)
 	if t == null:
 		return "No town"
+	if t.level("market") < 1:
+		return "Build a Market"
 	if not TradeBoard.RESOURCES.has(give) or not TradeBoard.RESOURCES.has(want):
 		return "Pick a resource"
 	if give == want:
@@ -952,12 +967,11 @@ func trade_board_block_reason(town_id: String, give: String, want: String,
 	var need: float = float(terms["give_amount"])
 	if float(t.stock.get(give, 0.0)) < need:
 		return "Need %d %s (you have %d)" % [int(need), give.capitalize(), int(float(t.stock.get(give, 0.0)))]
-	var cfg: Dictionary = TradeBoard.config()
 	var outbid: Array[Dictionary] = _offers_outbid_by(give, want, int(terms["give_per_lot"]), int(terms["want_per_lot"]))
 	if trade_offers.size() >= TradeBoard.board_cap() and outbid.is_empty():
 		return "Trade board full"
 	var owner_offers: Array[Dictionary] = trade_offers_of(t.owner)
-	var max_owner: int = int(cfg.get("max_offers_per_owner", 2))
+	var max_owner: int = TradeBoard.max_offers_per_owner(level)
 	if owner_offers.size() >= max_owner:
 		var replaces_own: bool = false
 		for offer: Dictionary in outbid:
@@ -1141,8 +1155,10 @@ func ai_post_trade(town_id: String, force: bool = false) -> Dictionary:
 	var t: Town = town(town_id)
 	if t == null:
 		return {}
+	if t.level("market") < 1:
+		return {}
 	var cfg: Dictionary = TradeBoard.config()
-	if trade_offers_of(t.owner).size() >= int(cfg.get("max_offers_per_owner", 2)):
+	if trade_offers_of(t.owner).size() >= TradeBoard.max_offers_per_owner(TradeBoard.trader_level(t)):
 		return {}
 	if trade_offers.size() >= TradeBoard.board_cap():
 		return {}
@@ -1162,7 +1178,7 @@ func ai_post_trade(town_id: String, force: bool = false) -> Dictionary:
 ## AI loop hook: maybe buy one lot from a player offer.
 func ai_take_trade(town_id: String, force: bool = false) -> bool:
 	var t: Town = town(town_id)
-	if t == null:
+	if t == null or t.level("market") < 1:
 		return false
 	if not force and rng.randf() > float(TradeBoard.config().get("ai_buy_chance", 0.6)):
 		return false

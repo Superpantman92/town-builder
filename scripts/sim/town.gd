@@ -29,6 +29,10 @@ var units: Dictionary = {}
 ## expired. Economy.tick moves them into stock as room appears; they are never
 ## clamped away.
 var pending_refunds: Dictionary = {}
+## Exchange trades in the rolling volume window: [{"at": game seconds,
+## "units": resource units}]. Both buy and sell units count toward
+## Market.exchange_volume_per_min(level).
+var exchange_volume_events: Array[Dictionary] = []
 ## Blacksmith tool tiers 0..3.
 var tools: Dictionary = {"axes": 0, "picks": 0, "ploughs": 0}
 var desertion_timer: float = 0.0
@@ -325,6 +329,43 @@ func credit(resource: String, amount: float) -> void:
 	var leftover: float = amount - now
 	if leftover > 0.000001:
 		pending_refunds[resource] = float(pending_refunds.get(resource, 0.0)) + leftover
+
+
+# --- Exchange volume (data/economy.json -> market.trader) ------------------
+
+## Resource units this town may still trade at the Exchange in the current
+## rolling window. 0 without a working Market.
+func exchange_volume_cap() -> float:
+	return float(Market.exchange_volume_per_min(level("market")))
+
+
+func exchange_volume_used(now: float) -> float:
+	_prune_exchange_volume(now)
+	var used: float = 0.0
+	for e: Dictionary in exchange_volume_events:
+		used += float(e.get("units", 0.0))
+	return used
+
+
+func exchange_volume_left(now: float) -> float:
+	return maxf(0.0, exchange_volume_cap() - exchange_volume_used(now))
+
+
+## Records `units` bought/sold now. False when it would exceed the allowance.
+func spend_exchange_volume(units: float, now: float) -> bool:
+	if units <= 0.0:
+		return true
+	if exchange_volume_cap() <= 0.0 or units > exchange_volume_left(now) + 0.000001:
+		return false
+	exchange_volume_events.append({"at": now, "units": units})
+	return true
+
+
+func _prune_exchange_volume(now: float) -> void:
+	var window: float = Market.exchange_volume_window()
+	for i: int in range(exchange_volume_events.size() - 1, -1, -1):
+		if now - float(exchange_volume_events[i].get("at", now)) >= window:
+			exchange_volume_events.remove_at(i)
 
 
 func _pay(cost: Dictionary) -> void:

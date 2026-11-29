@@ -7,6 +7,7 @@ extends Control
 signal place_trade_pressed
 
 var top_bar: Control
+var _place: Button
 var _list: VBoxContainer
 var _count: Label
 var _status: Label
@@ -70,6 +71,7 @@ func _ready() -> void:
 	place.custom_minimum_size = Vector2(52, 24)
 	place.pressed.connect(func() -> void: place_trade_pressed.emit())
 	hrow.add_child(place)
+	_place = place
 	var sub := Label.new()
 	sub.name = "Hint"
 	sub.text = "Click an offer to buy one lot."
@@ -138,6 +140,10 @@ func _on_match_started() -> void:
 
 
 func refresh() -> void:
+	if _place != null:
+		var has_market: bool = Game.player_town() != null and Game.player_town().level("market") >= 1
+		_place.disabled = not has_market
+		_place.tooltip_text = "Post a trade offer (K)" if has_market else "Build a Market to trade"
 	var live: Dictionary = {}
 	for offer: Dictionary in Game.trade_offers:
 		if not dismissed.has(int(offer["id"])):

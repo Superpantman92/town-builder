@@ -74,7 +74,7 @@ func _ready() -> void:
 	_board_info.add_theme_font_size_override("font_size", 11)
 	_board_info.add_theme_color_override("font_color", Color(UiTheme.TEXT, 0.7))
 	board.add_child(_board_info)
-	_btn(board, "Place Trade", "Open the Place Trade panel (K). Available from Town Hall 1; the give side is escrowed.", func() -> void:
+	_btn(board, "Place Trade", "Open the Place Trade panel (K). Needs a Market; the give side is escrowed.", func() -> void:
 		place_trade_requested.emit())
 	var offer := HBoxContainer.new()
 	col.add_child(offer)
@@ -96,14 +96,26 @@ func _ready() -> void:
 	_swap_want = _options(swap, RES)
 	_swap_want.select(2)
 	_btn(swap, "Swap", "Fixed swap 3:1 (2:1 at Market L3)", func() -> void:
-		_say(Game.market_swap(Game.PLAYER_TOWN, RES[_swap_give.selected], RES[_swap_want.selected], _swap_amt.value), "Swapped", "Can't swap (Market needed, enough stock, storage room)"))
+		var g: String = RES[_swap_give.selected]
+		var w: String = RES[_swap_want.selected]
+		var a: float = _swap_amt.value
+		var reason: String = Game.market_swap_block_reason(Game.PLAYER_TOWN, g, w, a)
+		_say(reason == "" and Game.market_swap(Game.PLAYER_TOWN, g, w, a), "Swapped", reason if reason != "" else "Can't swap"))
 	var ex := HBoxContainer.new()
 	col.add_child(ex)
 	ex.add_child(_lbl("Exchange"))
 	_ex_amt = _spin(ex, 10)
 	_ex_res = _options(ex, RES)
-	_btn(ex, "Buy", "Buy at the market price in silver (5% spread)", func() -> void: _say(Game.exchange_trade(Game.PLAYER_TOWN, RES[_ex_res.selected], _ex_amt.value, true), "Bought", "Can't buy"))
-	_btn(ex, "Sell", "Sell at the market price in silver (5% spread)", func() -> void: _say(Game.exchange_trade(Game.PLAYER_TOWN, RES[_ex_res.selected], _ex_amt.value, false), "Sold", "Can't sell"))
+	_btn(ex, "Buy", "Buy at the market price in silver (5% spread)", func() -> void:
+		var r: String = RES[_ex_res.selected]
+		var a: float = _ex_amt.value
+		var reason: String = Game.exchange_block_reason(Game.PLAYER_TOWN, r, a, true)
+		_say(reason == "" and Game.exchange_trade(Game.PLAYER_TOWN, r, a, true), "Bought", reason if reason != "" else "Can't buy"))
+	_btn(ex, "Sell", "Sell at the market price in silver (5% spread)", func() -> void:
+		var r: String = RES[_ex_res.selected]
+		var a: float = _ex_amt.value
+		var reason: String = Game.exchange_block_reason(Game.PLAYER_TOWN, r, a, false)
+		_say(reason == "" and Game.exchange_trade(Game.PLAYER_TOWN, r, a, false), "Sold", reason if reason != "" else "Can't sell"))
 	_ex_info = _lbl("")
 	col.add_child(_ex_info)
 	_status = _lbl("")
@@ -119,10 +131,13 @@ func _exit_tree() -> void:
 func _process(_delta: float) -> void:
 	if visible:
 		var r: String = RES[maxi(_ex_res.selected, 0)]
-		_ex_info.text = "%s: market %s · buy %s / sell %s each" % [r.capitalize(),
+		var t: Town = Game.player_town()
+		var left: float = t.exchange_volume_left(Game.clock) if t != null else 0.0
+		_ex_info.text = "%s: market %s · buy %s / sell %s each · Exchange %d/%d units left" % [r.capitalize(),
 			Game.market.price_text(r),
 			Currency.format(Game.exchange.buy_cost(r, 1.0)),
-			Currency.format(Game.exchange.sell_gain(r, 1.0))]
+			Currency.format(Game.exchange.sell_gain(r, 1.0)),
+			int(left), Market.exchange_volume_per_min(Game.trader_level(Game.PLAYER_TOWN))]
 
 
 ## Trade with a rival from its town card: preselects it as the partner.
@@ -135,8 +150,11 @@ func set_partner(owner: String) -> void:
 func refresh() -> void:
 	if _board_info != null:
 		var level: int = Game.trader_level(Game.PLAYER_TOWN)
-		_board_info.text = "Trader L%d · max %d · %d live offers" % [
-			level, TradeBoard.max_offer(level), Game.trade_offers.size()]
+		if level < 1:
+			_board_info.text = "Build a Market to trade"
+		else:
+			_board_info.text = "Trader L%d · max %d · %d offers · %d live" % [
+				level, TradeBoard.max_offer(level), TradeBoard.max_offers_per_owner(level), Game.trade_offers.size()]
 	for o: String in _rows:
 		var row: Dictionary = _rows[o]
 		var rel: int = Game.diplomacy.relation(Game.PLAYER_TOWN, o)

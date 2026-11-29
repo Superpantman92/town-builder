@@ -49,16 +49,15 @@ func sell_gain(resource: String, amount: float) -> int:
 
 ## Town buys `amount` of `resource`. Fills only what fits in the store and
 ## charges for that amount; returns false when nothing fits or it can't pay.
-func buy(t: Town, resource: String, amount: float) -> bool:
-	if resource == "gold" or amount <= 0.0 or not Market.base_prices().has(resource):
+func buy(t: Town, resource: String, amount: float, now: float = -1.0) -> bool:
+	var at: float = _now(now)
+	if buy_block_reason(t, resource, amount, at) != "":
 		return false
 	var cap: float = Economy.cap(t, resource)
 	var room: float = INF if is_inf(cap) else maxf(0.0, cap - float(t.stock.get(resource, 0.0)))
 	var filled: float = minf(amount, room)
-	if filled <= 0.0:
-		return false
 	var cost: int = buy_cost(resource, filled)
-	if int(t.stock.get("gold", 0.0)) < cost:
+	if not t.spend_exchange_volume(filled, at):
 		return false
 	t.stock["gold"] = int(t.stock["gold"]) - cost
 	t.stock[resource] = float(t.stock[resource]) + filled
@@ -66,16 +65,66 @@ func buy(t: Town, resource: String, amount: float) -> bool:
 	return true
 
 
-func sell(t: Town, resource: String, amount: float) -> bool:
-	if resource == "gold" or amount <= 0.0 or not Market.base_prices().has(resource):
-		return false
-	if float(t.stock.get(resource, 0.0)) < amount:
+## "" when the town may buy `amount` now, else a short UI reason. With no
+## Market the Exchange is closed; volume is a rolling per-minute allowance.
+func buy_block_reason(t: Town, resource: String, amount: float, now: float = -1.0) -> String:
+	if t == null:
+		return "No town"
+	if t.level("market") < 1:
+		return "Build a Market"
+	if resource == "gold" or not Market.base_prices().has(resource):
+		return "Can't trade that"
+	if amount <= 0.0:
+		return "Choose an amount"
+	var cap: float = Economy.cap(t, resource)
+	var room: float = INF if is_inf(cap) else maxf(0.0, cap - float(t.stock.get(resource, 0.0)))
+	var filled: float = minf(amount, room)
+	if filled <= 0.0:
+		return "Storage full for %s" % resource.capitalize()
+	var cost: int = buy_cost(resource, filled)
+	if int(t.stock.get("gold", 0.0)) < cost:
+		return "Not enough gold (need %s)" % Currency.format(cost)
+	if filled > t.exchange_volume_left(_now(now)) + 0.000001:
+		return _volume_reason(t)
+	return ""
+
+
+func sell(t: Town, resource: String, amount: float, now: float = -1.0) -> bool:
+	var at: float = _now(now)
+	if sell_block_reason(t, resource, amount, at) != "":
 		return false
 	var gain: int = sell_gain(resource, amount)
+	if not t.spend_exchange_volume(amount, at):
+		return false
 	t.stock[resource] = float(t.stock[resource]) - amount
 	t.stock["gold"] = int(t.stock.get("gold", 0)) + gain
 	market.nudge(resource, amount, -1)
 	return true
+
+
+## "" when the town may sell `amount` now, else a short UI reason.
+func sell_block_reason(t: Town, resource: String, amount: float, now: float = -1.0) -> String:
+	if t == null:
+		return "No town"
+	if t.level("market") < 1:
+		return "Build a Market"
+	if resource == "gold" or not Market.base_prices().has(resource):
+		return "Can't trade that"
+	if amount <= 0.0:
+		return "Choose an amount"
+	if float(t.stock.get(resource, 0.0)) < amount:
+		return "Not enough %s (need %d)" % [resource.capitalize(), ceili(amount)]
+	if amount > t.exchange_volume_left(_now(now)) + 0.000001:
+		return _volume_reason(t)
+	return ""
+
+
+func _volume_reason(t: Town) -> String:
+	return "Exchange volume used (%d/min)" % Market.exchange_volume_per_min(t.level("market"))
+
+
+func _now(now: float) -> float:
+	return Game.clock if now < 0.0 else now
 
 
 ## Mean-reverts the shared market toward its base prices.

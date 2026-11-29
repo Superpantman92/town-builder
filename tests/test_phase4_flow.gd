@@ -89,6 +89,7 @@ func test_exchange_pricing_and_clamp() -> void:
 	assert_eq(ex.buy_cost("wood", 1.0), 11, "5% spread rounds the buy up")
 	assert_eq(ex.sell_gain("wood", 1.0), 9, "5% spread rounds the sell down")
 	var t: Town = Game.player_town()
+	t.set_level("market", 1)
 	var gold: int = int(t.stock["gold"])
 	assert_true(ex.sell(t, "wood", 20.0))
 	assert_eq(int(t.stock["gold"]), gold + 180, "20 wood x 9s")

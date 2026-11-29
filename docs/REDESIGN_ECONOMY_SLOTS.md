@@ -39,7 +39,7 @@ All use a plot. L2 needs TH2 and L3 needs TH3. Costs are W/S/I; Phase E2 removed
 - **Archery Range:** L1 40/20 unlocks Bowman. L2 90/60/25 unlocks Crossbowman and Skilled Bowman. L3 200/150/80 unlocks Skilled Arbalest.
 - **Siege Workshop** (needs TH2): L1 120/100/50 unlocks the Catapult. L2 (TH3) 250/200/100 unlocks the Siege Engine. Maximum level is 2.
 - **Blacksmith:** weapons, armour and tools research tiers 1-3, one tier per Blacksmith level. L1 40/40/10, L2 100/100/40, L3 220/220/120.
-- **Market:** Quick Swap at 3:1 (2:1 at L3), plus Exchange access. L1 50/30, L2 120/80/10, L3 250/180/20.
+- **Market:** L1 unlocks the trade board, Quick Swap and the Exchange; L2 and L3 only raise the amounts you can trade. L1 20/15 (15s), L2 80/50/10 (45s, TH2), L3 160/120/15 (90s, TH3).
 - **Embassy** (needs TH2): alliance slots, 1 at L1 and 2 at L2. L1 80/80/20, L2 160/160/40.
 - **Watchtower:** intel L1 to L3 (section 8). L1 40/60, L2 120/160/60, L3 250/300/140.
 - **Storehouse:** L1 30/20, L2 70/50/10, L3 150/120/40. At L2 and above it also works as the Hideout, protecting 15% of stock from raids.
@@ -86,7 +86,7 @@ Silver buys soldiers; buildings and repairs are paid in resources. The sinks tha
 Income arrives from:
 - Economic buildings: Sawmill / Stonemason / Foundry / Mill give 10/20/40 silver (1g/2g/4g) per minute by level.
 - Town Hall taxes: 10 silver (1g)/min at TH2, 20 silver (2g)/min at TH3.
-- Selling surplus resources on the trade board: the ask plus a 10% market-value bonus when your offer is taken (available from Town Hall 1; a higher Market upgrades the trader).
+- Selling surplus resources on the trade board: the ask plus a 10% market-value bonus when your offer is taken (needs a Market; L1 unlocks trading, a higher Market raises the amounts).
 - Selling resources at the Exchange for the market sell price.
 - Raid loot.
 
@@ -173,8 +173,27 @@ The top bar shows the price under each resource; trade-board tiles, fees/bonuses
 ### Exchange
 The Exchange keeps its 5% spread around the shared market mid, now in silver. A direct buy costs the market buy price (ceil to whole silver) and a direct sell pays the market sell price (floor to whole silver); there is no extra 10% trade-board bonus on an Exchange sale. Base prices come only from the `market` block in `data/economy.json`; `data/ai.json` no longer carries `trade.exchange_base`.
 
+### Market tiers (L1 to L3)
+A Market is cheap and purchased early: **L1 is 20 wood + 15 stone and takes 15s at Town Hall 1**, so it is affordable from the opening 50/50 stock with plenty left. It uses a plot and stays unique. **L1 unlocks essentially all trading**: posting and taking trade-board offers, the Exchange, Quick Swap, fees/bonuses and price drift from your trades. **L2 and L3 only raise quantitative limits**; they do not unlock new kinds of trade.
+
+| | Market L1 | Market L2 | Market L3 |
+|---|---|---|---|
+| Cost | 20 wood, 15 stone | 80 wood, 50 stone, 10 iron | 160 wood, 120 stone, 15 iron |
+| Build time | 15s | 45s | 90s |
+| Town Hall needed | 1 | 2 | 3 |
+| Max offer size | 20 | 50 | 150 |
+| Open offers per owner | 2 | 3 | 4 |
+| Trade amount steps | 1, 5 | 1, 5, 10 | 1, 5, 50 |
+| Exchange volume per minute | 30 | 80 | 200 |
+| Lot size (both sides) | 1 | 2 | 3 |
+
+- `trader_level` **is the Market level, 0 when none is built** (no more `max(1, level)`). With no Market the player and the AI cannot post offers, take lots, Quick Swap or buy/sell at the Exchange; the block reason is `Build a Market`. The top bar still shows the shared world prices so you can plan.
+- **Exchange volume** is a rolling 60s window per town: buy units plus sell units count against the Market-level allowance, and a trade over the remaining allowance is rejected with `Exchange volume used (N/min)`. Without a Market the allowance is 0. The AI obeys the same cap.
+- The tier values are data-driven in `data/economy.json` -> `market.trader`. There are exactly **three rows**; the unreachable L4/L5 `max_offer_by_level` and `steps_by_level` rows were deleted, and `max_offers_per_owner` is now per level rather than a flat 2. `TradeBoard.trader_level`/`max_offer`/`max_offers_per_owner`/`steps` clamp anything above L3 to the top real tier.
+- Quick Swap stays 3:1 at every Market level and 2:1 at L3. It is not a new L2/L3 feature.
+
 ### AI
-The AI uses the same treasury, prices, fee/bonus rules, Exchange prices and unit costs. Its reserve thresholds were scaled x10 (`gold_reserve_min` 120s, `gold_low` 150s, board `ai_gold_low` 150s), and it checks the 5% fee before taking a lot so it cannot overdraw.
+The AI uses the same treasury, prices, fee/bonus rules, Exchange prices and unit costs. It must build a Market before it posts, takes, swaps or uses the Exchange, and the same Market-level caps apply to it. Every personality keeps a Market in its build weights (the Merchant wants it most, the Baron and Warlord also weight one) so rivals that want to trade can unlock it. Its reserve thresholds were scaled x10 (`gold_reserve_min` 120s, `gold_low` 150s, board `ai_gold_low` 150s), and it checks the 5% fee before taking a lot so it cannot overdraw.
 
 ## Assumptions
 - Capture lowers buildings by at most 1 level, down to L1.

@@ -208,7 +208,7 @@ func _offer_box(title: String, is_give: bool) -> Dictionary:
 	step_label.add_theme_font_size_override("font_size", 10)
 	step_label.add_theme_color_override("font_color", Color(UiTheme.TEXT, 0.6))
 	step_row.add_child(step_label)
-	for s: int in TradeBoard.steps(5):
+	for s: int in TradeBoard.all_steps():
 		var b := Button.new()
 		b.name = "Step%d" % s
 		b.text = str(s)
@@ -296,6 +296,16 @@ func refresh() -> void:
 func _sync_level(reset_amount: bool) -> void:
 	var level: int = Game.trader_level(Game.PLAYER_TOWN)
 	_level = level
+	if level < 1:
+		_give_spin.max_value = 0
+		_want_spin.max_value = 100
+		_sub.text = "Build a Market to unlock trading."
+		if not _syncing:
+			_syncing = true
+			_give_spin.set_value_no_signal(0)
+			_want_spin.set_value_no_signal(0)
+			_syncing = false
+		return
 	var cap: int = TradeBoard.max_offer(level)
 	_give_spin.max_value = cap
 	_want_spin.max_value = maxi(cap * 3, 100)
@@ -329,10 +339,10 @@ func _sync_level(reset_amount: bool) -> void:
 
 
 func _unlock_level_for(step: int) -> int:
-	for lv: int in range(1, 6):
+	for lv: int in range(1, 4):
 		if TradeBoard.steps(lv).has(step):
 			return lv
-	return 5
+	return 3
 
 
 func _ensure_default() -> void:
@@ -420,6 +430,14 @@ func _recompute(source: String) -> void:
 func _update_preview() -> void:
 	var give: String = _selected(_give_res)
 	var want: String = _selected(_want_res)
+	if Game.trader_level(Game.PLAYER_TOWN) < 1:
+		_summary.text = "Build a Market to unlock the trade board."
+		_place.disabled = true
+		_place.tooltip_text = _summary.text
+		_block.text = _summary.text
+		_block.visible = true
+		_deal.text = ""
+		return
 	var terms: Dictionary = TradeBoard.terms_for_ratio(_level, _ratio, float(_give_amount))
 	if terms.is_empty() or not bool(terms.get("ok", false)):
 		_summary.text = "Minimum lot: %s for %s" % [

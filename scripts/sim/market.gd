@@ -25,6 +25,25 @@ static func config() -> Dictionary:
 	return Defs.economy.get("market", {})
 
 
+## Market-tier trade limits (data/economy.json -> market.trader). Kept here with
+## the Market rather than in the AI file so every tier value has one source.
+static func trader_config() -> Dictionary:
+	return (config().get("trader", {}) as Dictionary)
+
+
+## Exchange volume per game minute at Market level `level`, 0 without a Market.
+static func exchange_volume_per_min(level: int) -> int:
+	if level < 1:
+		return 0
+	var arr: Array = trader_config().get("exchange_volume_per_min_by_level", [0])
+	return int(arr[clampi(level, 1, arr.size()) - 1])
+
+
+## Rolling window for the Exchange volume allowance, in game seconds.
+static func exchange_volume_window() -> float:
+	return maxf(1.0, float(trader_config().get("exchange_volume_window_s", 60.0)))
+
+
 static func base_prices() -> Dictionary:
 	return config().get("base_prices", {})
 

@@ -109,7 +109,9 @@ func test_disabled_reasons() -> void:
 	var field: Dictionary = _sel_of("farm")
 	assert_eq(ActionCatalog.disabled_reason(field, "upgrade"), "")
 	assert_eq(ActionCatalog.disabled_reason(ActionCatalog.sel_site("player"), "trade"), "", "Trade opens from Town Hall 1")
-	assert_eq(ActionCatalog.disabled_reason(ActionCatalog.sel_site("player"), "place_trade"), "", "Place Trade opens from Town Hall 1")
+	assert_eq(ActionCatalog.disabled_reason(ActionCatalog.sel_site("player"), "place_trade"), "Build a Market", "Place Trade needs a Market")
+	t.set_level("market", 1)
+	assert_eq(ActionCatalog.disabled_reason(ActionCatalog.sel_site("player"), "place_trade"), "", "Market L1 unlocks Place Trade")
 	for r: String in Defs.RESOURCE_IDS:
 		t.stock[r] = 0.0
 	var reason: String = ActionCatalog.disabled_reason(field, "upgrade")
@@ -161,6 +163,7 @@ func test_run_actions() -> void:
 	assert_eq(ActionCatalog.run(ActionCatalog.sel_site("player"), "train"), "blocked", "no Barracks yet")
 	t.set_level("barracks", 1)
 	assert_eq(ActionCatalog.run(ActionCatalog.sel_site("player"), "train"), "modal:train")
+	t.set_level("market", 1)
 	assert_eq(ActionCatalog.run(ActionCatalog.sel_site("player"), "place_trade"), "panel:place_trade")
 	t.units = {"footman": 10}
 	assert_eq(ActionCatalog.run(ActionCatalog.sel_site("baron"), "raid"), "picker:raid")
