@@ -6,6 +6,19 @@ enum Mode { RAID, CAPTURE, REINFORCE, RETURN, INTERCEPT }
 
 const MODE_NAMES: Array[String] = ["Raid", "Capture", "Reinforce", "Return", "Intercept"]
 
+## Redesign Phase A orders (docs/REDESIGN_ARMIES_UI.md 1.2). NONE = idle.
+enum Order { NONE, ATTACK, RAID, DEFEND_OUTSKIRTS, DEFEND_WALLS, RETURN, HALT, RETREAT }
+const ORDER_NAMES: Array[String] = ["Idle", "Attack", "Raid", "Defend Outskirts", "Defend Walls", "Return", "Halt", "Retreat"]
+## Command bar hotkeys, one per order (NONE has none).
+const ORDER_KEYS: Array[String] = ["", "A", "R", "O", "W", "B", "H", "X"]
+## Banner order icons: sword, torch, shield, tower (+ return / halt / retreat).
+const ORDER_ICONS: Array[String] = ["", "⚔", "🔥", "🛡", "♜", "↩", "✋", "⚑"]
+
+## IDLE: standing at a node (`location`). MARCHING: walking `path`.
+## DEPLOYED: holding a town (defend orders). HALTED: holding on the road.
+enum State { IDLE, MARCHING, DEPLOYED, HALTED }
+const STATE_NAMES: Array[String] = ["Idle", "Marching", "Deployed", "Halted"]
+
 var id: int = 0
 var owner: String = ""
 ## Town the units belong to (pop, upkeep, where they go home).
@@ -27,6 +40,17 @@ var travelled: float = 0.0
 var speed: float = 1.0
 ## INTERCEPT: id of the incoming army this one waits for at `target`.
 var intercept_army: int = -1
+## Phase A army entity. Display name ("1st Army") and order state.
+var name: String = ""
+var order: Order = Order.NONE
+var state: State = State.MARCHING
+## Town or node the current order is about (attack / raid / defend target).
+var order_target: String = ""
+## Legacy send_army / AI armies disband into the garrison when they get home;
+## player armies made with Game.create_army stay formed up in the square.
+var disband_on_return: bool = true
+## Speed multiplier (RETREAT runs faster).
+var speed_mult: float = 1.0
 var _roads_ref: RoadGraph
 
 
@@ -42,6 +66,7 @@ static func create(p_id: int, p_owner: String, p_origin: String, p_target: Strin
 	a.path_length = roads.path_length(a.path)
 	a.speed = march_speed(a.units)
 	a._roads_ref = roads
+	a.peak_size = a.size()
 	return a
 
 
@@ -74,7 +99,14 @@ func progress() -> float:
 
 
 func eta() -> float:
-	return maxf(path_length - travelled, 0.0) / maxf(speed, 0.001)
+	if state != State.MARCHING:
+		return 0.0
+	return maxf(path_length - travelled, 0.0) / maxf(speed * speed_mult, 0.001)
+
+
+## Seconds to walk `distance` metres with these units (ETA maths).
+static func eta_for(distance: float, p_units: Dictionary, mult: float = 1.0) -> float:
+	return distance / maxf(march_speed(p_units) * mult, 0.001)
 
 
 func arrived() -> bool:
@@ -83,8 +115,94 @@ func arrived() -> bool:
 
 ## Walks for dt seconds. Returns true when the army reaches its target.
 func advance(dt: float) -> bool:
-	travelled = minf(travelled + speed * dt, path_length)
+	if state != State.MARCHING:
+		return false
+	travelled = minf(travelled + speed * speed_mult * dt, path_length)
 	return arrived()
+
+
+## Node the army stands on when it is not between two nodes, else "".
+func location() -> String:
+	var e: Array[String] = current_edge()
+	return e[0] if e[0] == e[1] else ""
+
+
+## Route from where the army stands now to `dest`: {"path", "length",
+## "travelled"} with the first edge partly walked when it is mid-road.
+## Empty "path" when unreachable.
+func route_to(dest: String, roads: RoadGraph) -> Dictionary:
+	var e: Array[String] = current_edge()
+	if e[0] == e[1]:
+		var p: Array[String] = roads.shortest_path(e[0], dest)
+		return {"path": p, "length": roads.path_length(p), "travelled": 0.0}
+	var here: Vector3 = position(roads)
+	var da: float = here.distance_to(roads.position_of(e[0]))
+	var db: float = here.distance_to(roads.position_of(e[1]))
+	var via_a: Array[String] = roads.shortest_path(e[0], dest)
+	var via_b: Array[String] = roads.shortest_path(e[1], dest)
+	var best: Dictionary = {"path": [] as Array[String], "length": 0.0, "travelled": 0.0}
+	var best_cost: float = INF
+	# Through a: walk back from b towards a, so the path starts [b, a, ...].
+	if not via_a.is_empty():
+		var cost_a: float = da + roads.path_length(via_a)
+		if cost_a < best_cost:
+			best_cost = cost_a
+			var pa: Array[String] = [e[1]]
+			pa.append_array(via_a)
+			best = {"path": pa, "length": roads.path_length(pa), "travelled": db}
+	if not via_b.is_empty():
+		var cost_b: float = db + roads.path_length(via_b)
+		if cost_b < best_cost:
+			var pb: Array[String] = [e[0]]
+			pb.append_array(via_b)
+			best = {"path": pb, "length": roads.path_length(pb), "travelled": da}
+	return best
+
+
+## Starts walking `route` (from route_to).
+func follow(route: Dictionary) -> void:
+	path = (route["path"] as Array[String]).duplicate()
+	path_length = float(route["length"])
+	travelled = float(route["travelled"])
+	target = path[path.size() - 1] if not path.is_empty() else target
+	state = State.MARCHING
+
+
+## Stands still at `node`.
+func station(node: String, p_state: State = State.IDLE) -> void:
+	path = [node]
+	path_length = 0.0
+	travelled = 0.0
+	target = node
+	state = p_state
+
+
+## Progress of the current offensive march (0..1), or 0 when not attacking.
+func offensive_progress() -> float:
+	if state != State.MARCHING or (order != Order.ATTACK and order != Order.RAID):
+		return 0.0
+	return progress()
+
+
+## True when the 75% recall lock forbids any new order.
+func order_locked() -> bool:
+	return offensive_progress() >= float(Defs.mil("recall_max_progress"))
+
+
+func order_name() -> String:
+	return ORDER_NAMES[order]
+
+
+func order_icon() -> String:
+	return ORDER_ICONS[order]
+
+
+## Combat strength 0..1 relative to the army at its largest.
+var peak_size: int = 0
+
+
+func strength() -> float:
+	return clampf(float(size()) / maxf(float(peak_size), 1.0), 0.0, 1.0)
 
 
 func can_recall() -> bool:
@@ -109,6 +227,18 @@ func recall() -> bool:
 
 ## Mode RETURN, path reversed from the current position back to `origin`.
 func turn_home() -> void:
+	if order != Order.NONE and _roads_ref != null:
+		if order != Order.RETREAT:
+			order = Order.RETURN
+		mode = Mode.RETURN
+		if location() == origin:
+			station(origin)
+			return
+		var r: Dictionary = route_to(origin, _roads_ref)
+		if not (r["path"] as Array).is_empty():
+			follow(r)
+			return
+	state = State.MARCHING
 	var back: Array[String] = path.duplicate()
 	back.reverse()
 	path = back

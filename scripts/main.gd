@@ -16,10 +16,15 @@ const EndScreen := preload("res://scripts/ui/end_screen.gd")
 const Tutorial := preload("res://scripts/ui/tutorial.gd")
 const DiplomacyPanel := preload("res://scripts/ui/diplomacy_panel.gd")
 const OfferPopup := preload("res://scripts/ui/offer_popup.gd")
+const ArmyCommand := preload("res://scripts/ui/army_command.gd")
+const RoutePreview := preload("res://scripts/world/route_preview.gd")
 
 ## The open Battle view, or null.
 var battle: Node3D
 var diplomacy: PanelContainer
+## Phase A roster rail, command bar and radial.
+var command: Control
+var route_preview: Node3D
 
 
 func _ready() -> void:
@@ -33,6 +38,14 @@ func _ready() -> void:
 	Game.interactive_battles = true
 	Game.ai_enabled = true
 	Game.battle_started.connect(_on_battle_started)
+	route_preview = RoutePreview.new()
+	route_preview.name = "RoutePreview"
+	add_child(route_preview)
+	command = ArmyCommand.new()
+	command.name = "ArmyCommand"
+	command.route_preview = route_preview
+	$UI.add_child(command)
+	command.army_selected.connect(func(id: int) -> void: armies.selected_id = id)
 	var skirmish := Button.new()
 	skirmish.name = "SkirmishButton"
 	skirmish.text = "Skirmish (F8)"
@@ -220,6 +233,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if battle != null:
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
+		if command.handle_key((event as InputEventKey).keycode):
+			get_viewport().set_input_as_handled()
+			return
 		match (event as InputEventKey).keycode:
 			KEY_H, KEY_SPACE:
 				focus_player()
@@ -235,10 +251,21 @@ func _unhandled_input(event: InputEvent) -> void:
 				diplomacy.hide()
 	elif event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
+		if mb.button_index == MOUSE_BUTTON_RIGHT and mb.pressed and command.selected_id >= 0:
+			var g: Vector3 = camera_rig.ground_at(mb.position)
+			command.open_radial(world.site_at(g), mb.position)
+			return
 		if mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed:
 			var ground: Vector3 = camera_rig.ground_at(mb.position)
+			if command.pending_order != Army.Order.NONE:
+				command.click_target(world.site_at(ground))
+				return
 			var army_id: int = armies.army_at(ground)
 			if army_id >= 0:
-				open_army(army_id)
+				var a: Army = Game.army(army_id)
+				if a != null and a.owner == Game.PLAYER_TOWN and a.name != "":
+					command.select(army_id)
+				else:
+					open_army(army_id)
 			else:
 				open_site(world.site_at(ground))

@@ -52,6 +52,7 @@ func think() -> void:
 	if t == null:
 		return
 	last = {}
+	recall_idle()
 	last["defend"] = defend(t)
 	last["fix"] = fix_deficit(t)
 	last["build"] = spend_build(t)
@@ -134,6 +135,32 @@ static func defence(site: Town) -> float:
 	return power(site.units) * (1.0 + float(Defs.mil("wall_defence_bonus_per_level")) * site.level("wall"))
 
 
+## Forms an army from the garrison and gives it an order through the same
+## Game.create_army / Game.issue_order API the player uses. AI armies
+## disband into the garrison when they get home. Returns null on failure.
+func order_army(t: Town, p_units: Dictionary, order: Army.Order, target: String) -> Army:
+	var a: Army = Game.create_army(t.id, p_units)
+	if a == null:
+		return null
+	a.disband_on_return = true
+	if not Game.issue_order(a.id, order, target):
+		Game.disband_army(a.id)
+		return null
+	return a
+
+
+## Sends idle or halted armies home once no warned attacker is left.
+func recall_idle() -> void:
+	var threatened: bool = not Game.warnings_for(owner).is_empty()
+	for a: Army in Game.armies_of(owner):
+		if a.name == "":
+			continue
+		if a.state == Army.State.IDLE and a.location() == a.origin:
+			Game.disband_army(a.id)
+		elif not threatened and (a.state == Army.State.HALTED or a.state == Army.State.DEPLOYED):
+			Game.issue_order(a.id, Army.Order.RETURN)
+
+
 func _has_army_out() -> bool:
 	for a: Army in Game.armies:
 		if a.owner == owner and a.mode != Army.Mode.RETURN:
@@ -204,8 +231,9 @@ func attack(t: Town) -> String:
 		var mode: int = choose_mode(float(c["ratio"]), has_siege, s.unit_count() == 0, bool(c["fort"]))
 		if mode < 0:
 			continue
-		var a: Army = Game.send_army(t.id, c["id"], force, mode, bool(personality.get("burn", false)))
+		var a: Army = order_army(t, force, Army.Order.ATTACK if mode == Army.Mode.CAPTURE else Army.Order.RAID, c["id"])
 		if a != null:
+			a.burn_fields = mode == Army.Mode.RAID and bool(personality.get("burn", false))
 			return "%s:%s" % [Army.MODE_NAMES[mode], c["id"]]
 	return ""
 
@@ -227,7 +255,9 @@ func defend(t: Town) -> String:
 		var estimate: float = power(r["units"]) if r.has("units") else a.size() * power({"footman": 1})
 		var ahead: Array[String] = a.nodes_ahead()
 		if power(mine.units) >= estimate and not ahead.is_empty() and mine.unit_count() > 0:
-			if Game.meet_on_road(a.id, ahead[ahead.size() - 1], mine.units.duplicate(), mine.id) != null:
+			var meet: Army = order_army(mine, mine.units.duplicate(), Army.Order.HALT, ahead[ahead.size() - 1])
+			if meet != null:
+				meet.intercept_army = a.id
 				answer = "meet"
 				continue
 		answer = "hold"

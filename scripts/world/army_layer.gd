@@ -5,6 +5,8 @@ const ARMY_SCENE: PackedScene = preload("res://scenes/art/army.tscn")
 
 ## army id -> visual node
 var visuals: Dictionary = {}
+## Army the player has selected (roster rail / click), or -1.
+var selected_id: int = -1
 
 
 func _ready() -> void:
@@ -25,6 +27,16 @@ func sync() -> void:
 			add_child(v)
 			visuals[a.id] = v
 		visuals[a.id].sync(a)
+		visuals[a.id].set("selected", a.id == selected_id)
+	# Armies standing at the same node form up side by side in the square.
+	var at_node: Dictionary = {}
+	for a: Army in Game.armies:
+		if a.state == Army.State.MARCHING:
+			continue
+		var k: String = a.location()
+		var n: int = int(at_node.get(k, 0))
+		at_node[k] = n + 1
+		(visuals[a.id] as Node3D).position += Vector3(-6.0 + 6.0 * float(n), 0, 8.0)
 	for id: int in visuals.keys():
 		if Game.army(id) == null:
 			_on_removed(id)
@@ -46,7 +58,7 @@ func army_at(p: Vector3, radius: float = 4.0) -> int:
 	var best: int = -1
 	var best_d: float = radius
 	for a: Army in Game.armies:
-		var q: Vector3 = a.position(Game.roads)
+		var q: Vector3 = (visuals[a.id] as Node3D).position if visuals.has(a.id) else a.position(Game.roads)
 		var d: float = Vector2(p.x, p.z).distance_to(Vector2(q.x, q.z))
 		if d < best_d:
 			best_d = d

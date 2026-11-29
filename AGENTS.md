@@ -27,18 +27,20 @@ Architecture rules:
 
 | Path | Purpose |
 | --- | --- |
-| `data/` | JSON definitions: `resources.json`, `buildings.json`, `units.json`, `map.json`, `ai.json` (AI personalities, diplomacy, trade). |
+| `data/` | JSON definitions: `resources.json`, `buildings.json`, `units.json`, `map.json`, `ai.json` (AI personalities, diplomacy, trade), `models.json` (model id -> `res://assets/models/*.glb` for `ModelLibrary`). |
+| `assets/models/` | Drop-in `.glb` models (see `docs/REDESIGN_ARMIES_UI.md` 2.7). Empty until the art pass; every id falls back to its primitive. |
 | `scenes/menu.tscn` | Main menu (run scene): title, orbiting map camera, New game / How to play / Skirmish / Quit. |
 | `scenes/main.tscn` | Match scene: 3D world map, camera, HUD, Town panel, warnings, diplomacy, end screen. |
 | `scenes/battle/battle.tscn` | Battle view (player battles and the F8 Skirmish test). |
 | `scenes/art/` | Placeholder low-poly visuals, one small scene each (town, fort, exchange, buildings, fields, trees, armies). |
-| `scripts/core/` | Autoloads that are not game rules, such as `defs.gd` (`Defs`). |
-| `scripts/sim/` | Pure game logic: `town.gd`, `economy.gd`, `road_graph.gd`, `military.gd` (training, Blacksmith, combatant stats), `army.gd`, `war.gd` (loot, burn, capture), `battle_resolver.gd` (runs a `BattleSim` instantly) + `battle_result.gd`, `intel.gd` (Watchtower intel), `diplomacy.gd` (relations, alliances), `trade.gd` (Market), `exchange.gd` (Lumbria Exchange), and the `Game` autoload `game_state.gd`. |
-| `scripts/ai/` | `ai_controller.gd`: one `AiController` per AI town, driven by `Game.step` when `Game.ai_enabled`. |
+| `scripts/core/` | Autoloads that are not game rules: `defs.gd` (`Defs`) and `model_library.gd` (`ModelLibrary`, model ids from `data/models.json` with primitive fallback). |
+| `scripts/sim/` | Pure game logic: `town.gd`, `economy.gd`, `road_graph.gd`, `military.gd` (training, Blacksmith, combatant stats), `army.gd` (army entity: name, units, order + state machine, routes, ETA), `war.gd` (loot, burn, capture), `battle_resolver.gd` (runs a `BattleSim` instantly) + `battle_result.gd`, `intel.gd` (Watchtower intel), `diplomacy.gd` (relations, alliances), `trade.gd` (Market), `exchange.gd` (Lumbria Exchange), and the `Game` autoload `game_state.gd` (army API: `create_army`, `split_army`, `merge_armies`, `disband_army`, `issue_order`, `preview_order`, `army_cap`). |
+| `scripts/ai/` | `ai_controller.gd`: one `AiController` per AI town, driven by `Game.step` when `Game.ai_enabled`. It forms armies and orders them through the same `Game.create_army` / `Game.issue_order` API as the player. |
 | `scripts/battle/` | Phase 3 battles: `battle_sim.gd` (`BattleSim`, deterministic soldier simulation), the Battle view (`battle_view.gd`, `scenes/battle/battle.tscn`), MultiMesh soldiers, wall and siege visuals. |
-| `scripts/world/` | Scripts for the 3D map: camera, map builder, town/fort visuals. |
-| `scripts/ui/` | HUD, Town panel (incl. Military tab), Send army dialog, army panel, event log, warning banner, diplomacy panel, offer popup, tutorial, how to play, end screen, main menu. |
+| `scripts/world/` | Scripts for the 3D map: camera, map builder, town/fort visuals, `army_visual.gd` (2-abreast column, strategic banner token, order icon), `route_preview.gd` (dotted route + ETA chip). |
+| `scripts/ui/` | `army_command.gd` (roster rail, New Army / Split sliders, command bar A R O W H B X, right-click Attack/Raid radial), HUD, Town panel (incl. Military tab), Send army dialog, army panel, event log, warning banner, diplomacy panel, offer popup, tutorial, how to play, end screen, main menu. |
 | `docs/GDD.md` | Game design document, source of truth for names and numbers. |
+| `docs/REDESIGN_ARMIES_UI.md` | Armies / orders / map combat / UI redesign spec. Wins over the GDD where they differ. Phases A → B1 → B2 → C. |
 | `tests/` | GUT tests. Files must be named `test_*.gd`. |
 | `addons/gut/` | Vendored GUT 9.7.1 (MIT, see `addons/gut/LICENSE.md`). Do not hand-edit it. Upgrade on purpose and record the version here. |
 | `tools/` | Shell helpers for headless tests, the web export, and the agent workflows. |
@@ -57,7 +59,7 @@ Godot's import cache lives in `.godot/` and is gitignored. Commit `*.import` and
 - `snake_case` for files, functions, and variables. `PascalCase` for `class_name`.
 - Keep one responsibility per script. Prefer built-in nodes and resources until a pattern actually repeats.
 - Use signals when systems need to talk. Avoid reaching across the tree with long hardcoded paths once a signal or a small autoload is clearer.
-- Scenes and scripts stay in `scenes/` and `scripts/`. Tests stay in `tests/` and are not wired into the shipping scene.
+- Scenes and scripts stay in `scenes/` and `scripts/`. Tests stay in `tests/` and are not wired into the shipping scene. Test fixtures (such as the dummy `.glb`) live in `tests/fixtures/`.
 
 ## Tests
 

@@ -452,23 +452,30 @@ func _check_meetings() -> void:
 				continue
 			if a.size() <= 0 or b.size() <= 0:
 				continue
+			if not _on_road(a) or not _on_road(b):
+				continue
 			if a.position(roads).distance_to(b.position(roads)) > reach or not Army.share_edge(a, b):
 				continue
 			_met[_pair_key(a, b)] = true
 			# The waiting / homeward army defends; otherwise the older army attacks.
 			var att: Army = a
 			var def: Army = b
-			if a.mode == Army.Mode.INTERCEPT or (a.mode == Army.Mode.RETURN and b.mode != Army.Mode.INTERCEPT):
+			if a.state == Army.State.HALTED or a.mode == Army.Mode.INTERCEPT or (a.mode == Army.Mode.RETURN and b.mode != Army.Mode.INTERCEPT):
 				att = b
 				def = a
 			_road_battle(att, def)
+
+
+## Marching or HALTed armies meet on roads; armies standing in a town do not.
+static func _on_road(a: Army) -> bool:
+	return a.state == Army.State.MARCHING or a.state == Army.State.HALTED
 
 
 func _road_battle(att: Army, def: Army) -> void:
 	var sim: BattleSim = BattleResolver.build(att.units, town(att.origin), def.units, town(def.origin), {
 		"battle_context": BattleSim.Context.ROAD, "rng": rng,
 	})
-	if interactive_battles and (att.owner == "player" or def.owner == "player") and pending_battle.is_empty():
+	if interactive_battles and att.order == Army.Order.NONE and def.order == Army.Order.NONE and (att.owner == "player" or def.owner == "player") and pending_battle.is_empty():
 		pending_battle = {
 			"sim": sim, "army": att, "defender_army": def, "kind": "road",
 			"title": "Road battle: %s vs %s" % [owner_name(att.owner), owner_name(def.owner)],
@@ -500,6 +507,8 @@ func _apply_road_battle(att: Army, def: Army, result: BattleResult) -> Dictionar
 	for army_obj: Army in [winner, loser]:
 		if army_obj.size() <= 0:
 			_remove_army(army_obj)
+		elif army_obj == winner and (army_obj.state == Army.State.HALTED or army_obj.state == Army.State.DEPLOYED):
+			pass
 		elif army_obj == loser or army_obj.mode == Army.Mode.INTERCEPT:
 			if army_obj.mode != Army.Mode.RETURN:
 				army_obj.turn_home()
@@ -545,6 +554,9 @@ func _remove_army(a: Army) -> void:
 
 
 func _on_arrival(a: Army) -> void:
+	if a.order != Army.Order.NONE and a.order != Army.Order.ATTACK and a.order != Army.Order.RAID:
+		_on_order_reached(a)
+		return
 	if a.mode == Army.Mode.INTERCEPT:
 		# Waits at the node until the incoming army is met or turns back.
 		var incoming: Army = army(a.intercept_army)
@@ -554,6 +566,9 @@ func _on_arrival(a: Army) -> void:
 	army_arrived.emit(a)
 	var home: Town = town(a.origin)
 	var dest: Town = site(a.target)
+	if a.mode == Army.Mode.RETURN and not a.disband_on_return:
+		_arrive_home(a)
+		return
 	if a.mode == Army.Mode.RETURN:
 		if home != null:
 			Town.add_units(home.away, a.units, -1)
@@ -592,6 +607,9 @@ func _on_arrival(a: Army) -> void:
 
 
 func _battle(a: Army, home: Town, dest: Town) -> void:
+	if a.order != Army.Order.NONE:
+		_order_battle(a, home, dest)
+		return
 	var involves_player: bool = a.owner == "player" or dest.owner == "player"
 	var sim: BattleSim = BattleResolver.build(a.units, home, dest.units.duplicate(), dest, {
 		"mode": a.mode, "hold_at_town": true, "rng": rng,
@@ -837,3 +855,389 @@ func break_alliance(a: String, b: String) -> void:
 		diplomacy.change(a, b, -20)
 		log_event("Alliance between %s and %s broken" % [owner_name(a), owner_name(b)])
 		diplomacy_changed.emit()
+
+
+# --- Armies and orders (redesign Phase A, docs/REDESIGN_ARMIES_UI.md 1.1-1.2) --
+
+const ORDINALS: Array[String] = ["1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th"]
+
+
+## Army cap of a town: 2, +1 per Barracks level from L3 upward, max 4.
+func army_cap(town_id: String) -> int:
+	var t: Town = town(town_id)
+	if t == null:
+		return 0
+	var base: int = int(Defs.mil("army_cap_base"))
+	var from: int = int(Defs.mil("army_cap_barracks_from"))
+	var extra: int = maxi(0, t.level("barracks") - from + 1)
+	return mini(base + extra, int(Defs.mil("army_cap_max")))
+
+
+## Formed (named) armies raised in `town_id`.
+func armies_of_town(town_id: String) -> Array[Army]:
+	var out: Array[Army] = []
+	for a: Army in armies:
+		if a.origin == town_id and a.name != "":
+			out.append(a)
+	return out
+
+
+## Armies of `owner` (formed or not), oldest first.
+func armies_of(owner: String) -> Array[Army]:
+	var out: Array[Army] = []
+	for a: Army in armies:
+		if a.owner == owner:
+			out.append(a)
+	return out
+
+
+func _next_army_name(town_id: String) -> String:
+	var used: Dictionary = {}
+	for a: Army in armies_of_town(town_id):
+		used[a.name] = true
+	for o: String in ORDINALS:
+		var n: String = "%s Army" % o
+		if not used.has(n):
+			return n
+	return "Army %d" % _next_army_id
+
+
+static func _clean_units(p_units: Dictionary) -> Dictionary:
+	var out: Dictionary = {}
+	for u: String in p_units:
+		if int(p_units[u]) > 0:
+			out[u] = int(p_units[u])
+	return out
+
+
+## "" when a new army can form from `town_id`'s garrison with `p_units`.
+func create_block_reason(town_id: String, p_units: Dictionary) -> String:
+	var t: Town = town(town_id)
+	if t == null:
+		return "Unknown town"
+	var n: int = 0
+	for u: String in p_units:
+		var c: int = int(p_units[u])
+		if c < 0 or c > int(t.units.get(u, 0)):
+			return "Not enough units in the garrison"
+		n += c
+	if n <= 0:
+		return "Pick some units"
+	if armies_of_town(town_id).size() >= army_cap(town_id):
+		return "Army cap reached (%d)" % army_cap(town_id)
+	return ""
+
+
+## New Army: takes units from the garrison and forms up in the town square.
+func create_army(town_id: String, p_units: Dictionary) -> Army:
+	if create_block_reason(town_id, p_units) != "":
+		return null
+	var t: Town = town(town_id)
+	var picked: Dictionary = _clean_units(p_units)
+	Town.add_units(t.units, picked, -1)
+	Town.add_units(t.away, picked)
+	var a := Army.create(_next_army_id, t.owner, town_id, town_id, Army.Mode.REINFORCE, picked, roads)
+	_next_army_id += 1
+	a.name = _next_army_name(town_id)
+	a.disband_on_return = false
+	a.station(town_id)
+	armies.append(a)
+	army_sent.emit(a)
+	resources_changed.emit(town_id)
+	if t.owner == PLAYER_TOWN:
+		log_event("%s formed: %d units" % [a.name, a.size()])
+	return a
+
+
+## True when both armies stand still at the same spot.
+func co_located(a: Army, b: Army) -> bool:
+	if a.state == Army.State.MARCHING or b.state == Army.State.MARCHING:
+		return false
+	return a.position(roads).distance_to(b.position(roads)) < 1.0
+
+
+## Split: moves `p_units` out of army `army_id` into a new army at the same spot.
+func split_army(army_id: int, p_units: Dictionary) -> Army:
+	var src: Army = army(army_id)
+	if src == null or src.state == Army.State.MARCHING or src.name == "":
+		return null
+	var picked: Dictionary = _clean_units(p_units)
+	if picked.is_empty() or Town.count_units(picked) >= src.size():
+		return null
+	for u: String in picked:
+		if int(picked[u]) > int(src.units.get(u, 0)):
+			return null
+	if armies_of_town(src.origin).size() >= army_cap(src.origin):
+		return null
+	Town.add_units(src.units, picked, -1)
+	src.units = _clean_units(src.units)
+	src.speed = Army.march_speed(src.units)
+	var a := Army.create(_next_army_id, src.owner, src.origin, src.target, src.mode, picked, roads)
+	_next_army_id += 1
+	a.name = _next_army_name(src.origin)
+	a.disband_on_return = src.disband_on_return
+	a.path = src.path.duplicate()
+	a.path_length = src.path_length
+	a.travelled = src.travelled
+	a.state = src.state
+	a.order = src.order
+	a.order_target = src.order_target
+	armies.append(a)
+	army_sent.emit(a)
+	return a
+
+
+## Merge: drops army `src_id` onto the co-located army `dst_id`.
+func merge_armies(src_id: int, dst_id: int) -> bool:
+	var src: Army = army(src_id)
+	var dst: Army = army(dst_id)
+	if src == null or dst == null or src == dst or src.owner != dst.owner or src.origin != dst.origin:
+		return false
+	if not co_located(src, dst):
+		return false
+	Town.add_units(dst.units, src.units)
+	Town.add_units(dst.loot, src.loot)
+	dst.speed = Army.march_speed(dst.units)
+	dst.peak_size = maxi(dst.peak_size, dst.size())
+	_remove_army(src)
+	return true
+
+
+## Disband an army standing in its home town: units rejoin the garrison.
+func disband_army(army_id: int) -> bool:
+	var a: Army = army(army_id)
+	if a == null or a.state == Army.State.MARCHING or a.location() != a.origin:
+		return false
+	var home: Town = town(a.origin)
+	if home == null or home.owner != a.owner:
+		return false
+	Town.add_units(home.away, a.units, -1)
+	Town.add_units(home.units, a.units)
+	_deposit_loot(a, home)
+	_remove_army(a)
+	resources_changed.emit(home.id)
+	return true
+
+
+func _deposit_loot(a: Army, home: Town) -> void:
+	for r: String in a.loot:
+		home.stock[r] = minf(float(home.stock.get(r, 0.0)) + float(a.loot[r]), Economy.cap(home, r))
+	a.loot = {}
+
+
+func _friendly_site(owner: String, site_id: String) -> bool:
+	var s: Town = site(site_id)
+	return s != null and (s.owner == owner or diplomacy.allied(s.owner, owner))
+
+
+## Default target for an order: RETURN / RETREAT go home; defend orders use
+## the town the army stands in, else the nearest friendly town, else home.
+func default_target(a: Army, order: Army.Order) -> String:
+	match order:
+		Army.Order.RETURN, Army.Order.RETREAT:
+			return a.origin
+		Army.Order.DEFEND_OUTSKIRTS, Army.Order.DEFEND_WALLS:
+			var here: String = a.location()
+			if here != "" and site(here) != null and _friendly_site(a.owner, here):
+				return here
+			var best: String = a.origin
+			var best_d: float = INF
+			for id: String in town_order:
+				if _friendly_site(a.owner, id):
+					var r: Dictionary = a.route_to(id, roads)
+					if not (r["path"] as Array).is_empty():
+						var d: float = float(r["length"]) - float(r["travelled"])
+						if d < best_d:
+							best_d = d
+							best = id
+			return best
+	return ""
+
+
+## "" when army `army_id` may take `order` towards `target` now.
+func order_block_reason(army_id: int, order: Army.Order, target: String = "") -> String:
+	var a: Army = army(army_id)
+	if a == null:
+		return "No such army"
+	if a.order_locked():
+		return "Too close to recall (%d%%)" % roundi(float(Defs.mil("recall_max_progress")) * 100.0)
+	if target == "":
+		target = default_target(a, order)
+	match order:
+		Army.Order.NONE:
+			return "Bad order"
+		Army.Order.ATTACK, Army.Order.RAID:
+			var dest: Town = site(target)
+			if dest == null:
+				return "Pick a target"
+			if dest.owner == a.owner:
+				return "That site is yours"
+			if diplomacy.allied(dest.owner, a.owner):
+				return "Allies can't attack each other"
+		Army.Order.DEFEND_OUTSKIRTS, Army.Order.DEFEND_WALLS:
+			if site(target) == null or not _friendly_site(a.owner, target):
+				return "Can only defend your own or allied towns"
+		Army.Order.HALT:
+			if target != "" and not roads.nodes.has(target):
+				return "Unknown road point"
+	if target != "" and a.location() != target and (a.route_to(target, roads)["path"] as Array).is_empty():
+		return "No road"
+	return ""
+
+
+## Path preview {"path", "length", "eta", "target"} for an order (no state change).
+func preview_order(army_id: int, order: Army.Order, target: String = "") -> Dictionary:
+	var a: Army = army(army_id)
+	if a == null:
+		return {}
+	if target == "":
+		target = default_target(a, order)
+	if target == "" or a.location() == target:
+		return {"path": [] as Array[String], "length": 0.0, "eta": 0.0, "target": target}
+	var r: Dictionary = a.route_to(target, roads)
+	var left: float = float(r["length"]) - float(r["travelled"])
+	var mult: float = float(Defs.mil("retreat_speed_mult")) if order == Army.Order.RETREAT else 1.0
+	return {"path": r["path"], "length": left, "eta": Army.eta_for(left, a.units, mult), "target": target, "route": r}
+
+
+## Issues an order. The single order API used by the player UI and the AI.
+func issue_order(army_id: int, order: Army.Order, target: String = "") -> bool:
+	if order_block_reason(army_id, order, target) != "":
+		return false
+	var a: Army = army(army_id)
+	if target == "":
+		target = default_target(a, order)
+	var was_attacking: bool = a.order == Army.Order.ATTACK or a.order == Army.Order.RAID
+	warnings.erase(a.id)
+	a.order = order
+	a.order_target = target
+	a.speed_mult = float(Defs.mil("retreat_speed_mult")) if order == Army.Order.RETREAT else 1.0
+	a.intercept_army = -1
+	match order:
+		Army.Order.ATTACK:
+			a.mode = Army.Mode.CAPTURE
+		Army.Order.RAID:
+			a.mode = Army.Mode.RAID
+		Army.Order.DEFEND_OUTSKIRTS, Army.Order.DEFEND_WALLS:
+			a.mode = Army.Mode.REINFORCE
+		Army.Order.RETURN, Army.Order.RETREAT:
+			a.mode = Army.Mode.RETURN
+		Army.Order.HALT:
+			a.mode = Army.Mode.INTERCEPT
+	if order == Army.Order.HALT and (target == "" or a.location() == target):
+		a.state = Army.State.HALTED
+	elif a.location() == target:
+		_on_order_reached(a)
+	else:
+		a.follow(a.route_to(target, roads))
+	if order == Army.Order.ATTACK or order == Army.Order.RAID:
+		_met.clear()
+		if towns.has(target):
+			_warn(a, target)
+	elif was_attacking:
+		army_recalled.emit(a)
+	if a.owner == PLAYER_TOWN:
+		var where: String = site(target).display_name if site(target) != null else String(roads.nodes.get(target, {}).get("name", target))
+		log_event("%s: %s %s%s" % [a.name if a.name != "" else "Army", a.order_name(), where,
+			", ETA %s" % format_clock(a.eta()) if a.state == Army.State.MARCHING else ""])
+	return true
+
+
+## Called when an order-driven army reaches (or already stands on) its target.
+func _on_order_reached(a: Army) -> void:
+	match a.order:
+		Army.Order.DEFEND_OUTSKIRTS, Army.Order.DEFEND_WALLS:
+			if _friendly_site(a.owner, a.order_target):
+				a.station(a.order_target, Army.State.DEPLOYED)
+			else:
+				a.turn_home()
+		Army.Order.HALT:
+			a.station(a.order_target, Army.State.HALTED)
+		Army.Order.RETURN, Army.Order.RETREAT:
+			_arrive_home(a)
+
+
+## A returning formed army stands in its home square again (loot banked).
+func _arrive_home(a: Army) -> void:
+	var home: Town = town(a.origin)
+	if home == null or home.owner != a.owner:
+		if home != null:
+			Town.add_units(home.away, a.units, -1)
+		_remove_army(a)
+		return
+	if a.disband_on_return:
+		Town.add_units(home.away, a.units, -1)
+		Town.add_units(home.units, a.units)
+		_deposit_loot(a, home)
+		_remove_army(a)
+	else:
+		var had_loot: String = _loot_text(a.loot, ", banked ")
+		_deposit_loot(a, home)
+		a.order = Army.Order.NONE
+		a.order_target = ""
+		a.speed_mult = 1.0
+		a.mode = Army.Mode.REINFORCE
+		a.station(a.origin)
+		if a.owner == PLAYER_TOWN:
+			log_event("%s home in %s: %d units%s" % [a.name, home.display_name, a.size(), had_loot])
+	resources_changed.emit(home.id)
+
+
+## Armies standing still at `site_id` that help defend it against `attacker`.
+## `outskirts` true: DEFEND_OUTSKIRTS armies; false: wall defenders (DEFEND_WALLS
+## or idle armies in the square).
+func stationed_defenders(site_id: String, attacker: String, outskirts: bool) -> Array[Army]:
+	var out: Array[Army] = []
+	for a: Army in armies:
+		if a.owner == attacker or diplomacy.allied(a.owner, attacker) or a.location() != site_id:
+			continue
+		if not _friendly_site(a.owner, site_id):
+			continue
+		if outskirts and a.state == Army.State.DEPLOYED and a.order == Army.Order.DEFEND_OUTSKIRTS:
+			out.append(a)
+		elif not outskirts and (a.state == Army.State.IDLE or (a.state == Army.State.DEPLOYED and a.order == Army.Order.DEFEND_WALLS)):
+			out.append(a)
+	return out
+
+
+## Order-driven attack on a site, resolved instantly: outskirts defenders
+## first (no walls), then the garrison plus wall defenders behind the walls.
+func _order_battle(a: Army, home: Town, dest: Town) -> void:
+	for o: Army in stationed_defenders(dest.id, a.owner, true):
+		if not armies.has(a) or a.mode == Army.Mode.RETURN:
+			return
+		var sim: BattleSim = BattleResolver.build(a.units, home, o.units, town(o.origin), {
+			"battle_context": BattleSim.Context.ROAD, "rng": rng,
+		})
+		_apply_road_battle(a, o, sim.run_to_end())
+	if not armies.has(a) or a.mode == Army.Mode.RETURN or a.size() <= 0:
+		return
+	var walls: Array[Army] = stationed_defenders(dest.id, a.owner, false)
+	var before: Dictionary = {}
+	for w: Army in walls:
+		Town.add_units(dest.units, w.units)
+	for u: String in dest.units:
+		before[u] = int(dest.units[u])
+	var sim2: BattleSim = BattleResolver.build(a.units, home, dest.units.duplicate(), dest, {
+		"mode": a.mode, "hold_at_town": true, "rng": rng,
+	})
+	var summary: Dictionary = _apply_site_battle(a, home, dest, sim2.run_to_end())
+	# Hand survivors back to the wall armies in proportion to what they brought.
+	for w: Army in walls:
+		var wh: Town = town(w.origin)
+		var back: Dictionary = {}
+		for u: String in w.units:
+			var total: int = int(before.get(u, 0))
+			var left: int = 0 if bool(summary["captured"]) else int(dest.units.get(u, 0))
+			var keep: int = mini(int(floor(float(w.units[u]) * float(left) / maxf(float(total), 1.0))), left)
+			back[u] = keep
+			if not bool(summary["captured"]):
+				dest.units[u] = left - keep
+		if wh != null:
+			var lost: Dictionary = w.units.duplicate()
+			Town.add_units(lost, back, -1)
+			Town.add_units(wh.away, lost, -1)
+		w.units = _clean_units(back)
+		if w.size() <= 0:
+			_remove_army(w)
+	dest.units = _clean_units(dest.units)
