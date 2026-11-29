@@ -111,6 +111,7 @@ func _build_radial() -> void:
 	radial = _panel("Radial")
 	radial.visible = false
 	var h := HBoxContainer.new()
+	h.name = "Buttons"
 	radial.add_child(h)
 	for o: int in [Army.Order.ATTACK, Army.Order.RAID]:
 		var b := Button.new()
