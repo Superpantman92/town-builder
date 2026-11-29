@@ -35,4 +35,4 @@ func test_request_upgrade_finishes_with_signal() -> void:
 	assert_signal_emitted(Game, "build_started")
 	Game.step(60.0)
 	assert_signal_emitted_with_parameters(Game, "build_finished", ["player", Town.plot_target(plot), 1])
-	assert_almost_eq(float(Economy.production(Game.player_town())["wood"]), 7.5, 0.001)
+	assert_almost_eq(float(Economy.production(Game.player_town())["wood"]), 12.5, 0.001)

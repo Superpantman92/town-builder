@@ -32,6 +32,37 @@ static func max_offer(level: int) -> int:
 	return int(arr[i])
 
 
+## Maximum live offers on the whole board (data/ai.json trade.board.board_cap).
+static func board_cap() -> int:
+	var cfg: Dictionary = config()
+	return maxi(1, int(cfg.get("board_cap", cfg.get("max_active_offers", 8))))
+
+
+## Offers expire after this many seconds of game time at 1x.
+static func expiry_seconds() -> float:
+	return maxf(1.0, float(config().get("expiry_s", 90.0)))
+
+
+static func is_expired(offer: Dictionary, now: float) -> bool:
+	return now - float(offer.get("created_at", now)) >= expiry_seconds()
+
+
+## True when a new lot is a better deal for the taker than `old`: it gives
+## more of the same resource for each unit of the wanted resource.
+static func better_for_taker(new_give: int, new_want: int, old: Dictionary) -> bool:
+	var old_give: int = int(old.get("give_per_lot", 0))
+	var old_want: int = int(old.get("want_per_lot", 0))
+	if old_give <= 0 or old_want <= 0 or new_give <= 0 or new_want <= 0:
+		return false
+	return new_give * old_want > old_give * new_want
+
+
+static func is_worse_offer_for_pair(offer: Dictionary, give: String, want: String,
+		new_give: int, new_want: int) -> bool:
+	return String(offer.get("give", "")) == give and String(offer.get("want", "")) == want \
+		and better_for_taker(new_give, new_want, offer)
+
+
 ## Amount steps unlocked at this trader level, e.g. L1 [1], L2 [1, 5].
 static func steps(level: int) -> Array[int]:
 	var out: Array[int] = []
@@ -173,12 +204,22 @@ static func apply_lot(offer: Dictionary, buyer: Town, seller: Town) -> Dictionar
 	}
 
 
-## Refunds the unsold give side of a cancelled offer. Returns the refund.
+## Refunds the unsold give side of a cancelled / expired offer. Credits what
+## fits now and parks the overflow in the town's pending_refunds, which
+## Economy.tick drains as room appears. No goods are ever clamped away.
 static func refund_remaining(offer: Dictionary, seller: Town) -> float:
 	var refund: float = float(offer.get("give_per_lot", 0)) * int(offer.get("lots_left", 0))
-	if seller != null and refund > 0.0:
-		var give: String = String(offer["give"])
-		seller.stock[give] = minf(float(seller.stock.get(give, 0.0)) + refund, Economy.cap(seller, give))
+	if seller == null or refund <= 0.0:
+		return refund
+	var give: String = String(offer["give"])
+	var max_v: float = Economy.cap(seller, give)
+	var room: float = INF if is_inf(max_v) else maxf(0.0, max_v - float(seller.stock.get(give, 0.0)))
+	var credit: float = minf(refund, room)
+	if credit > 0.0:
+		seller.stock[give] = float(seller.stock.get(give, 0.0)) + credit
+	var leftover: float = refund - credit
+	if leftover > 0.000001:
+		seller.pending_refunds[give] = float(seller.pending_refunds.get(give, 0.0)) + leftover
 	return refund
 
 
@@ -190,10 +231,17 @@ static func refund_remaining(offer: Dictionary, seller: Town) -> float:
 static func ai_offer(t: Town) -> Dictionary:
 	if t == null:
 		return {}
-	var want: String = Trade.deficit(t)
-	if want == "":
-		return {}
-	var give: String = _surplus(t, want)
+	var want: String = ""
+	var give: String = ""
+	if float(t.stock.get("gold", 0.0)) < float(config().get("ai_gold_low", 15.0)):
+		# Gold is the unit currency now: sell a surplus for gold when short.
+		want = "gold"
+		give = _surplus(t, want)
+	else:
+		want = Trade.deficit(t)
+		if want == "":
+			return {}
+		give = _surplus(t, want)
 	if give == "":
 		return {}
 	var ratio: Vector2i = _fairest_ratio(give, want)

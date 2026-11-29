@@ -25,9 +25,18 @@ var plots: Array[Dictionary] = []
 var queue: Array[Dictionary] = []
 ## Garrison: unit id -> count.
 var units: Dictionary = {}
+## Refunds that could not fit in the store when an offer was cancelled or
+## expired. Economy.tick moves them into stock as room appears; they are never
+## clamped away.
+var pending_refunds: Dictionary = {}
 ## Blacksmith tool tiers 0..3.
 var tools: Dictionary = {"axes": 0, "picks": 0, "ploughs": 0}
 var desertion_timer: float = 0.0
+## Seconds of unpaid gold wages since the treasury last had gold.
+var gold_unpaid_timer: float = 0.0
+## Lifetime counters, used by balance tests.
+var grain_desertions: int = 0
+var gold_desertions: int = 0
 ## Training queues: building id -> Array of batches
 ## {"unit": String, "count": int (left), "total": int, "unit_time": float, "time_left": float, "cost": Dictionary}.
 var training: Dictionary = {}
@@ -501,13 +510,16 @@ func demolish(index: int) -> bool:
 
 # --- Repair (section 4) ---------------------------------------------------
 
-## 50% of the plot building's last upgrade cost, gold included.
+## 50% of the plot building's last upgrade cost, resources only. Phase E2:
+## repairs never cost gold; that is a unit-economy currency.
 func repair_cost(index: int) -> Dictionary:
 	var out: Dictionary = {}
 	if not _plot_ok(index) or plots[index]["building"] == "":
 		return out
 	var full: Dictionary = level_cost(plots[index]["building"], maxi(int(plots[index]["level"]), 1))
 	for r: String in full:
+		if r == "gold":
+			continue
 		var v: float = roundf(float(full[r]) * float(Defs.econ("repair_cost_share")))
 		if v > 0.0:
 			out[r] = v

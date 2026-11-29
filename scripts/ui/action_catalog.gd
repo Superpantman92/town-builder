@@ -36,7 +36,7 @@ const ACTIONS := {
 	"defend_walls": ["Defend Walls", "De", KEY_W, "Man the walls (wall bonus)"],
 	"raid": ["Raid", "Ra", KEY_R, "Loot the outskirts, optionally burn fields"],
 	"capture": ["Capture", "Ca", KEY_C, "Siege the town and take it"],
-	"alliance": ["Offer Alliance", "Of", KEY_L, "Propose an alliance (10 gold, needs +30 relation)"],
+	"alliance": ["Offer Alliance", "Of", KEY_L, "Propose an alliance (needs an Embassy slot and +30 relation)"],
 	"gift": ["Send Gift", "Se", KEY_G, "Gift 10 of your most plentiful resource (+2 relation)"],
 	"intel": ["View Intel", "Vi", KEY_V, "What your Watchtower knows"],
 	"attack": ["Attack", "At", KEY_A, "March on a town to capture it"],
@@ -290,7 +290,7 @@ static func disabled_reason(sel: Dictionary, id: String) -> String:
 			if me == null:
 				return "No town"
 			var cfg: Dictionary = TradeBoard.config()
-			if Game.trade_offers.size() >= int(cfg.get("max_active_offers", 8)):
+			if Game.trade_offers.size() >= TradeBoard.board_cap():
 				return "Trade board full"
 			if Game.trade_offers_of(Game.PLAYER_TOWN).size() >= int(cfg.get("max_offers_per_owner", 2)):
 				return "You already have offers up"
@@ -406,7 +406,7 @@ static func cost_of(sel: Dictionary, id: String) -> Dictionary:
 			if Town.is_plot_target(target):
 				return {"cost": t.repair_cost(Town.plot_index(target)), "time": t.repair_time(Town.plot_index(target))}
 		"alliance":
-			return {"cost": {"gold": float(Defs.diplo("alliance_cost_gold"))}, "time": 0.0}
+			return {}
 	return {}
 
 

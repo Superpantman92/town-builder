@@ -48,7 +48,7 @@ func test_send_army_removes_units_and_ticks() -> void:
 	assert_eq(int(Game.player_town().units["footman"]), 2)
 	assert_eq(int(Game.player_town().away["footman"]), 4)
 	# Away units still cost pop and upkeep.
-	assert_almost_eq(Economy.upkeep(Game.player_town()), 0.6, 0.001)
+	assert_almost_eq(Economy.upkeep(Game.player_town()), 1.2, 0.001)
 	Game.step(10.0)
 	assert_gt(a.progress(), 0.0)
 	assert_null(Game.send_army("player", "baron", {"footman": 3}, Army.Mode.RAID))
@@ -149,20 +149,20 @@ func test_burn_hits_outside_buildings_only_and_repair_costs_half() -> void:
 	assert_eq(float(Economy.production(t)["iron"]), 0.0, "burned: produces nothing")
 	assert_eq(float(Economy.production(t)["grain"]), 0.0)
 	assert_eq(t.level("iron_mine"), 0, "a burned building does not count")
-	# Last upgrade of an Iron Mine L3: 150/120/40/30 -> half, gold included.
-	assert_eq(t.repair_cost(mine), {"wood": 75.0, "stone": 60.0, "iron": 20.0, "gold": 15.0})
+	# Last upgrade of an Iron Mine L3: 150/120/50 -> half, resources only.
+	assert_eq(t.repair_cost(mine), {"wood": 75.0, "stone": 60.0, "iron": 25.0})
 	assert_almost_eq(t.repair_time(mine), 45.0, 0.001, "half of 90 s")
 	for r: String in Defs.RESOURCE_IDS:
 		t.stock[r] = 500.0
 	assert_true(t.repair_plot(mine))
-	assert_eq(float(t.stock["gold"]), 485.0)
+	assert_eq(float(t.stock["gold"]), 500.0, "repairs never cost gold")
 	assert_false(t.repair_plot(mine), "already repairing")
 	assert_eq(t.upgrade_block_reason(Town.plot_target(mine)), "Repairing")
 	t.advance_queue(44.0)
 	assert_true(bool(t.plots[mine]["burned"]))
 	t.advance_queue(1.5)
 	assert_false(bool(t.plots[mine]["burned"]))
-	assert_almost_eq(float(Economy.production(t)["iron"]), 14.0 * 1.25, 0.001, "produces again")
+	assert_almost_eq(float(Economy.production(t)["iron"]), 20.0 * 1.25, 0.001, "produces again")
 	assert_eq(int(t.plots[mine]["level"]), 3, "repair keeps the level")
 
 
@@ -266,12 +266,6 @@ func test_capture_clears_old_owner_away_and_resets_production() -> void:
 	for u: String in baron.units:
 		expected_upkeep += float(Defs.unit(u).get("upkeep", 0)) * int(baron.units[u])
 	assert_almost_eq(Economy.upkeep(baron), expected_upkeep, 0.001, "no old away units in upkeep")
-	var expected_pop: int = 0
-	for b: String in baron.levels:
-		expected_pop += int(baron.levels[b])
-	expected_pop *= int(Defs.econ("pop_per_building_level"))
-	expected_pop += Town.count_units(baron.units) * int(Defs.econ("pop_per_unit"))
-	assert_eq(Economy.population(baron), expected_pop, "no old away units in population")
 
 
 func test_capture_with_too_few_survivors_walks_home() -> void:

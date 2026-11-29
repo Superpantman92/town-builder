@@ -1,16 +1,9 @@
 {
+	"_comment": "Combat stats only (GDD section 4). Costs, grain upkeep, gold wages and train times live in data/economy.json under \"units\" (Phase E2).",
 	"units": [
 		{
 			"id": "footman",
 			"name": "Footman",
-			"cost": {
-				"wood": 4,
-				"stone": 2,
-				"iron": 3,
-				"grain": 1,
-				"gold": 0
-			},
-			"upkeep": 0.1,
 			"hp": 100,
 			"armour": 2,
 			"damage_min": 10,
@@ -20,7 +13,6 @@
 			"attack_interval": 1.0,
 			"speed": 5,
 			"carry": 4,
-			"train_time": 20,
 			"requires": {
 				"barracks": 1
 			},
@@ -33,14 +25,6 @@
 		{
 			"id": "trained_footman",
 			"name": "Trained Footman",
-			"cost": {
-				"wood": 6,
-				"stone": 3,
-				"iron": 6,
-				"grain": 2,
-				"gold": 1
-			},
-			"upkeep": 0.1,
 			"hp": 140,
 			"armour": 4,
 			"damage_min": 14,
@@ -50,7 +34,6 @@
 			"attack_interval": 1.0,
 			"speed": 5,
 			"carry": 5,
-			"train_time": 30,
 			"requires": {
 				"barracks": 2
 			},
@@ -63,14 +46,6 @@
 		{
 			"id": "spearman",
 			"name": "Spearman",
-			"cost": {
-				"wood": 5,
-				"stone": 1,
-				"iron": 4,
-				"grain": 1,
-				"gold": 0
-			},
-			"upkeep": 0.1,
 			"hp": 110,
 			"armour": 3,
 			"damage_min": 9,
@@ -80,7 +55,6 @@
 			"attack_interval": 1.0,
 			"speed": 5,
 			"carry": 3,
-			"train_time": 22,
 			"requires": {
 				"barracks": 1
 			},
@@ -95,14 +69,6 @@
 		{
 			"id": "trained_spearman",
 			"name": "Trained Spearman",
-			"cost": {
-				"wood": 7,
-				"stone": 2,
-				"iron": 7,
-				"grain": 2,
-				"gold": 1
-			},
-			"upkeep": 0.1,
 			"hp": 150,
 			"armour": 5,
 			"damage_min": 13,
@@ -112,7 +78,6 @@
 			"attack_interval": 1.0,
 			"speed": 5,
 			"carry": 4,
-			"train_time": 32,
 			"requires": {
 				"barracks": 2
 			},
@@ -126,14 +91,6 @@
 		{
 			"id": "bowman",
 			"name": "Bowman",
-			"cost": {
-				"wood": 6,
-				"stone": 0,
-				"iron": 2,
-				"grain": 1,
-				"gold": 0
-			},
-			"upkeep": 0.1,
 			"hp": 70,
 			"armour": 0,
 			"damage_min": 8,
@@ -143,7 +100,6 @@
 			"attack_interval": 1.5,
 			"speed": 6,
 			"carry": 2,
-			"train_time": 20,
 			"requires": {
 				"archery_range": 1
 			},
@@ -154,14 +110,6 @@
 		{
 			"id": "skilled_bowman",
 			"name": "Skilled Bowman",
-			"cost": {
-				"wood": 8,
-				"stone": 0,
-				"iron": 4,
-				"grain": 2,
-				"gold": 1
-			},
-			"upkeep": 0.1,
 			"hp": 80,
 			"armour": 1,
 			"damage_min": 10,
@@ -171,7 +119,6 @@
 			"attack_interval": 1.5,
 			"speed": 6,
 			"carry": 3,
-			"train_time": 30,
 			"requires": {
 				"archery_range": 2
 			},
@@ -182,14 +129,6 @@
 		{
 			"id": "crossbowman",
 			"name": "Crossbowman",
-			"cost": {
-				"wood": 5,
-				"stone": 1,
-				"iron": 7,
-				"grain": 2,
-				"gold": 1
-			},
-			"upkeep": 0.1,
 			"hp": 90,
 			"armour": 3,
 			"damage_min": 18,
@@ -199,7 +138,6 @@
 			"attack_interval": 2.5,
 			"speed": 4.5,
 			"carry": 3,
-			"train_time": 30,
 			"requires": {
 				"archery_range": 2
 			},
@@ -210,14 +148,6 @@
 		{
 			"id": "skilled_arbalest",
 			"name": "Skilled Arbalest",
-			"cost": {
-				"wood": 7,
-				"stone": 2,
-				"iron": 11,
-				"grain": 2,
-				"gold": 2
-			},
-			"upkeep": 0.2,
 			"hp": 110,
 			"armour": 4,
 			"damage_min": 26,
@@ -227,7 +157,6 @@
 			"attack_interval": 3.0,
 			"speed": 4,
 			"carry": 3,
-			"train_time": 40,
 			"requires": {
 				"archery_range": 3
 			},
@@ -240,14 +169,6 @@
 		{
 			"id": "catapult",
 			"name": "Short-range Catapult",
-			"cost": {
-				"wood": 15,
-				"stone": 12,
-				"iron": 6,
-				"grain": 3,
-				"gold": 2
-			},
-			"upkeep": 0.3,
 			"hp": 200,
 			"armour": 2,
 			"damage_min": 60,
@@ -257,7 +178,6 @@
 			"attack_interval": 4.0,
 			"speed": 3,
 			"carry": 0,
-			"train_time": 60,
 			"requires": {
 				"siege_workshop": 1
 			},
@@ -272,14 +192,6 @@
 		{
 			"id": "siege_engine",
 			"name": "Siege Engine",
-			"cost": {
-				"wood": 25,
-				"stone": 15,
-				"iron": 15,
-				"grain": 4,
-				"gold": 4
-			},
-			"upkeep": 0.4,
 			"hp": 450,
 			"armour": 8,
 			"damage_min": 300,
@@ -289,7 +201,6 @@
 			"attack_interval": 4.0,
 			"speed": 2.5,
 			"carry": 0,
-			"train_time": 90,
 			"requires": {
 				"siege_workshop": 2
 			},
@@ -391,8 +302,7 @@
 			"wood": 15,
 			"stone": 10,
 			"iron": 20,
-			"grain": 0,
-			"gold": 2
+			"grain": 0
 		},
 		"cost_growth": 1.8,
 		"base_time_s": 60.0,

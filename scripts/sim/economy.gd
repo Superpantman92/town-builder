@@ -76,6 +76,22 @@ static func upkeep(town: Town) -> float:
 	return total
 
 
+## Gold wages per minute for the garrison and units away (Phase E2). Skilled
+## and siege units draw wages; cheap units cost only grain upkeep.
+static func gold_upkeep(town: Town) -> float:
+	var total: float = 0.0
+	for d: Dictionary in [town.units, town.away]:
+		for u: String in d:
+			total += float(Defs.unit(u).get("gold_upkeep", 0)) * int(d[u])
+	return total
+
+
+## True while gold is at 0 and at least one unit is owed wages. These units
+## fight at reduced damage and no new units train until gold comes in.
+static func wages_unpaid(town: Town) -> bool:
+	return float(town.stock.get("gold", 0.0)) <= 0.0 and gold_upkeep(town) > 0.0
+
+
 ## Flat Town Hall taxes, gold per minute.
 static func taxes(town: Town) -> float:
 	if town.is_fort:
@@ -83,11 +99,12 @@ static func taxes(town: Town) -> float:
 	return float(Defs.effect_at("town_hall", "taxes_gold_per_min", town.level("town_hall"), 0.0))
 
 
-## Net change per minute for every resource (grain minus upkeep, gold plus taxes).
+## Net change per minute for every resource (grain minus grain upkeep, gold
+## plus taxes minus gold wages).
 static func net_rates(town: Town) -> Dictionary:
 	var out: Dictionary = production(town)
 	out["grain"] = float(out["grain"]) - upkeep(town)
-	out["gold"] = float(out["gold"]) + taxes(town)
+	out["gold"] = float(out["gold"]) + taxes(town) - gold_upkeep(town)
 	return out
 
 
@@ -109,32 +126,96 @@ static func has_hideout(town: Town) -> bool:
 	return town.level("storehouse") >= from
 
 
-## Advances stock by dt seconds, clamps to caps and handles desertion.
-## Returns the ids of units that deserted.
+## Advances stock by dt seconds, clamps to caps, settles pending trade
+## refunds and handles grain / gold desertion. Returns the ids of units that
+## deserted.
 static func tick(town: Town, dt: float, rng: RandomNumberGenerator) -> Array[String]:
 	var net: Dictionary = net_rates(town)
 	for r: String in Defs.RESOURCE_IDS:
 		var v: float = float(town.stock.get(r, 0.0)) + float(net.get(r, 0.0)) * dt / 60.0
 		town.stock[r] = clampf(v, 0.0, cap(town, r))
+	_flush_pending_refunds(town)
 	var deserted: Array[String] = []
+	# Grain shortfall: one unit every interval, cheapest first.
 	if float(town.stock["grain"]) <= 0.0 and float(net["grain"]) < 0.0 and town.unit_count() > 0:
 		town.desertion_timer += dt
 		var interval: float = float(Defs.econ("desertion_interval_s"))
 		while town.desertion_timer >= interval and town.unit_count() > 0:
 			town.desertion_timer -= interval
-			deserted.append(_desert_one(town, rng))
+			var gone: String = _desert_one(town, false)
+			if gone == "":
+				break
+			town.grain_desertions += 1
+			deserted.append(gone)
 	else:
 		town.desertion_timer = 0.0
+	# Gold shortfall: after the grace period, wage-drawing units leave one
+	# every interval. Unpaid units also fight at reduced damage (Military).
+	if wages_unpaid(town) and _wage_unit_count(town) > 0:
+		town.gold_unpaid_timer += dt
+		var grace: float = float(Defs.econ("gold_unpaid_grace_s"))
+		var wage_interval: float = float(Defs.econ("gold_desertion_interval_s"))
+		while town.gold_unpaid_timer >= grace and _wage_unit_count(town) > 0:
+			var unpaid_deserter: String = _desert_one(town, true)
+			if unpaid_deserter == "":
+				break
+			town.gold_desertions += 1
+			deserted.append(unpaid_deserter)
+			town.gold_unpaid_timer -= wage_interval
+	else:
+		town.gold_unpaid_timer = 0.0
 	return deserted
 
 
-static func _desert_one(town: Town, rng: RandomNumberGenerator) -> String:
-	var pick: int = rng.randi_range(0, town.unit_count() - 1)
+## Credits pending trade refunds back into stock as room appears.
+static func _flush_pending_refunds(town: Town) -> void:
+	if town.pending_refunds.is_empty():
+		return
+	for r: String in town.pending_refunds.keys():
+		var amount: float = float(town.pending_refunds[r])
+		if amount <= 0.0:
+			town.pending_refunds.erase(r)
+			continue
+		var max_v: float = cap(town, r)
+		var room: float = INF if is_inf(max_v) else maxf(0.0, max_v - float(town.stock.get(r, 0.0)))
+		var credit: float = minf(amount, room)
+		if credit > 0.0:
+			town.stock[r] = float(town.stock.get(r, 0.0)) + credit
+			amount -= credit
+		if amount <= 0.000001:
+			town.pending_refunds.erase(r)
+		else:
+			town.pending_refunds[r] = amount
+
+
+static func _wage_unit_count(town: Town) -> int:
+	var n: int = 0
 	for u: String in town.units:
-		pick -= int(town.units[u])
-		if pick < 0:
-			town.units[u] = int(town.units[u]) - 1
-			if int(town.units[u]) <= 0:
-				town.units.erase(u)
-			return u
-	return ""
+		if float(Defs.unit(u).get("gold_upkeep", 0.0)) > 0.0:
+			n += int(town.units[u])
+	return n
+
+
+## Cheapest unit in the garrison (by total listed cost). `wage_only` limits
+## the pick to units that draw gold wages.
+static func _desert_one(town: Town, wage_only: bool) -> String:
+	var pick: String = ""
+	var pick_value: float = INF
+	for u: String in Defs.unit_order:
+		if int(town.units.get(u, 0)) <= 0:
+			continue
+		var d: Dictionary = Defs.unit(u)
+		if wage_only and float(d.get("gold_upkeep", 0.0)) <= 0.0:
+			continue
+		var value: float = 0.0
+		for r: String in (d.get("cost", {}) as Dictionary):
+			value += float(d["cost"][r])
+		if value < pick_value:
+			pick_value = value
+			pick = u
+	if pick == "":
+		return ""
+	town.units[pick] = int(town.units[pick]) - 1
+	if int(town.units[pick]) <= 0:
+		town.units.erase(pick)
+	return pick

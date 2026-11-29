@@ -217,16 +217,32 @@ static func build_target(t: Town, b: String) -> String:
 	return ""
 
 
-## Trains a batch while grain stays net positive afterwards.
+## Gold kept back for wages and the next purchase (data/ai.json economy).
+func _gold_reserve(t: Town) -> float:
+	var wages: float = Economy.gold_upkeep(t)
+	return maxf(_econ("gold_reserve_min", 12.0), wages * _econ("gold_wage_reserve_minutes", 3.0))
+
+
+func _can_train(t: Town, u: String, count: int) -> bool:
+	if not Defs.units.has(u) or Military.train_block_reason(t, u, count) != "":
+		return false
+	var gold_cost: float = float(Military.batch_cost(u, count).get("gold", 0.0))
+	return float(t.stock.get("gold", 0.0)) - gold_cost >= _gold_reserve(t)
+
+
+## Trains the largest affordable batch while grain stays net positive and a
+## gold reserve remains for wages. Phase E2: gold buys soldiers, so an AI
+## that spends it all cannot train or pay its skilled units.
 func spend_train(t: Town) -> String:
 	var grain_net: float = float(Economy.net_rates(t)["grain"])
 	if grain_net < _econ("grain_train_threshold", 0.3):
 		return ""
 	var count: int = clampi(int(grain_net / _econ("batch_grain_divisor", 0.2)), 1, 5)
-	var pick: String = _weighted_pick(personality["train"], func(u: String) -> bool:
-		return Defs.units.has(u) and Military.train_block_reason(t, u, count) == "")
-	if pick != "" and Game.request_training(t.id, pick, count):
-		return pick
+	for c: int in range(count, 0, -1):
+		var pick: String = _weighted_pick(personality["train"], func(u: String) -> bool:
+			return _can_train(t, u, c))
+		if pick != "" and Game.request_training(t.id, pick, c):
+			return pick
 	return ""
 
 

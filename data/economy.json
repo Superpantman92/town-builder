@@ -1,5 +1,5 @@
 {
-	"_comment": "Phase E1 economy (docs/REDESIGN_ECONOMY_SLOTS.md sections 1-5, 9). Rates are per minute at 1x. Costs/times per level: levels[0] is L1.",
+	"_comment": "Phase E1 economy (docs/REDESIGN_ECONOMY_SLOTS.md sections 1-9) with Phase E2 unit costs, wages, gold shortage rules and pacing. Unit purchase / upkeep / wages / train times live under the units block. Rates are per minute at 1x. Costs/times per level: levels[0] is L1.",
 	"plots": {
 		"inside": 6,
 		"outside": 10
@@ -34,7 +34,7 @@
 			"stone": 50,
 			"iron": 50,
 			"grain": 50,
-			"gold": 20
+			"gold": 30
 		},
 		"units": {
 			"footman": 4
@@ -55,18 +55,17 @@
 				},
 				{
 					"cost": {
-						"wood": 200,
-						"stone": 150,
+						"wood": 120,
+						"stone": 90,
 						"iron": 40
 					},
 					"time": 90
 				},
 				{
 					"cost": {
-						"wood": 500,
-						"stone": 400,
-						"iron": 120,
-						"gold": 100
+						"wood": 320,
+						"stone": 260,
+						"iron": 90
 					},
 					"time": 180
 				}
@@ -121,8 +120,7 @@
 				{
 					"cost": {
 						"stone": 500,
-						"iron": 120,
-						"gold": 60
+						"iron": 150
 					},
 					"time": 120
 				}
@@ -165,20 +163,19 @@
 					"cost": {
 						"wood": 150,
 						"stone": 120,
-						"iron": 40,
-						"gold": 30
+						"iron": 50
 					},
 					"time": 90
 				}
 			],
 			"output": {
 				"wood": [
-					6,
-					12,
-					20
+					10,
+					16,
+					26
 				]
 			},
-			"description": "Production: wood 6/12/20 per min (+25% on an outside plot)."
+			"description": "Production: wood 10/16/26 per min (+25% on an outside plot)."
 		},
 		{
 			"id": "quarry",
@@ -207,20 +204,19 @@
 					"cost": {
 						"wood": 150,
 						"stone": 120,
-						"iron": 40,
-						"gold": 30
+						"iron": 50
 					},
 					"time": 90
 				}
 			],
 			"output": {
 				"stone": [
-					6,
-					12,
-					20
+					10,
+					16,
+					26
 				]
 			},
-			"description": "Production: stone 6/12/20 per min (+25% on an outside plot)."
+			"description": "Production: stone 10/16/26 per min (+25% on an outside plot)."
 		},
 		{
 			"id": "iron_mine",
@@ -249,20 +245,19 @@
 					"cost": {
 						"wood": 150,
 						"stone": 120,
-						"iron": 40,
-						"gold": 30
+						"iron": 50
 					},
 					"time": 90
 				}
 			],
 			"output": {
 				"iron": [
-					4,
-					8,
-					14
+					7,
+					12,
+					20
 				]
 			},
-			"description": "Production: iron 4/8/14 per min (+25% on an outside plot)."
+			"description": "Production: iron 7/12/20 per min (+25% on an outside plot)."
 		},
 		{
 			"id": "farm",
@@ -291,20 +286,19 @@
 					"cost": {
 						"wood": 150,
 						"stone": 120,
-						"iron": 40,
-						"gold": 30
+						"iron": 50
 					},
 					"time": 90
 				}
 			],
 			"output": {
 				"grain": [
-					8,
-					16,
-					26
+					11,
+					19,
+					30
 				]
 			},
-			"description": "Production: grain 8/16/26 per min (+25% on an outside plot)."
+			"description": "Production: grain 11/19/30 per min (+25% on an outside plot)."
 		},
 		{
 			"id": "sawmill",
@@ -334,8 +328,7 @@
 					"cost": {
 						"wood": 180,
 						"stone": 150,
-						"iron": 50,
-						"gold": 40
+						"iron": 60
 					},
 					"time": 120
 				}
@@ -382,8 +375,7 @@
 					"cost": {
 						"wood": 180,
 						"stone": 150,
-						"iron": 50,
-						"gold": 40
+						"iron": 60
 					},
 					"time": 120
 				}
@@ -430,8 +422,7 @@
 					"cost": {
 						"wood": 180,
 						"stone": 150,
-						"iron": 50,
-						"gold": 40
+						"iron": 60
 					},
 					"time": 120
 				}
@@ -478,8 +469,7 @@
 					"cost": {
 						"wood": 180,
 						"stone": 150,
-						"iron": 50,
-						"gold": 40
+						"iron": 60
 					},
 					"time": 120
 				}
@@ -524,8 +514,7 @@
 					"cost": {
 						"wood": 200,
 						"stone": 200,
-						"iron": 60,
-						"gold": 40
+						"iron": 80
 					},
 					"time": 120
 				}
@@ -565,8 +554,7 @@
 					"cost": {
 						"wood": 200,
 						"stone": 150,
-						"iron": 60,
-						"gold": 40
+						"iron": 80
 					},
 					"time": 120
 				}
@@ -584,8 +572,7 @@
 					"cost": {
 						"wood": 120,
 						"stone": 100,
-						"iron": 40,
-						"gold": 20
+						"iron": 50
 					},
 					"time": 30
 				},
@@ -593,8 +580,7 @@
 					"cost": {
 						"wood": 250,
 						"stone": 200,
-						"iron": 80,
-						"gold": 60
+						"iron": 100
 					},
 					"time": 60
 				}
@@ -624,8 +610,7 @@
 					"cost": {
 						"wood": 100,
 						"stone": 100,
-						"iron": 30,
-						"gold": 20
+						"iron": 40
 					},
 					"time": 60
 				},
@@ -633,8 +618,7 @@
 					"cost": {
 						"wood": 220,
 						"stone": 220,
-						"iron": 80,
-						"gold": 60
+						"iron": 120
 					},
 					"time": 120
 				}
@@ -664,7 +648,7 @@
 					"cost": {
 						"wood": 120,
 						"stone": 80,
-						"gold": 20
+						"iron": 10
 					},
 					"time": 60
 				},
@@ -672,7 +656,7 @@
 					"cost": {
 						"wood": 250,
 						"stone": 180,
-						"gold": 60
+						"iron": 20
 					},
 					"time": 120
 				}
@@ -694,7 +678,7 @@
 					"cost": {
 						"wood": 80,
 						"stone": 80,
-						"gold": 30
+						"iron": 20
 					},
 					"time": 30
 				},
@@ -702,7 +686,7 @@
 					"cost": {
 						"wood": 160,
 						"stone": 160,
-						"gold": 80
+						"iron": 40
 					},
 					"time": 60
 				}
@@ -738,8 +722,7 @@
 					"cost": {
 						"wood": 120,
 						"stone": 160,
-						"iron": 40,
-						"gold": 40
+						"iron": 60
 					},
 					"time": 60
 				},
@@ -747,8 +730,7 @@
 					"cost": {
 						"wood": 250,
 						"stone": 300,
-						"iron": 80,
-						"gold": 120
+						"iron": 140
 					},
 					"time": 120
 				}
@@ -781,8 +763,7 @@
 					"cost": {
 						"wood": 150,
 						"stone": 120,
-						"iron": 30,
-						"gold": 20
+						"iron": 40
 					},
 					"time": 120
 				}
@@ -797,5 +778,130 @@
 				"hideout_from_level": 2
 			}
 		}
-	]
+	],
+	"gold_unpaid_grace_s": 60.0,
+	"gold_desertion_interval_s": 15.0,
+	"gold_unpaid_damage_mult": 0.7,
+	"units": {
+		"footman": {
+			"cost": {
+				"wood": 0,
+				"stone": 0,
+				"iron": 2,
+				"grain": 0,
+				"gold": 6
+			},
+			"upkeep": 0.2,
+			"gold_upkeep": 0.0,
+			"train_time": 8
+		},
+		"spearman": {
+			"cost": {
+				"wood": 0,
+				"stone": 0,
+				"iron": 2,
+				"grain": 0,
+				"gold": 6
+			},
+			"upkeep": 0.2,
+			"gold_upkeep": 0.0,
+			"train_time": 8
+		},
+		"bowman": {
+			"cost": {
+				"wood": 2,
+				"stone": 0,
+				"iron": 0,
+				"grain": 0,
+				"gold": 6
+			},
+			"upkeep": 0.2,
+			"gold_upkeep": 0.0,
+			"train_time": 10
+		},
+		"trained_footman": {
+			"cost": {
+				"wood": 2,
+				"stone": 0,
+				"iron": 8,
+				"grain": 0,
+				"gold": 20
+			},
+			"upkeep": 0.5,
+			"gold_upkeep": 0.1,
+			"train_time": 15
+		},
+		"trained_spearman": {
+			"cost": {
+				"wood": 2,
+				"stone": 0,
+				"iron": 9,
+				"grain": 0,
+				"gold": 20
+			},
+			"upkeep": 0.5,
+			"gold_upkeep": 0.1,
+			"train_time": 15
+		},
+		"crossbowman": {
+			"cost": {
+				"wood": 5,
+				"stone": 0,
+				"iron": 10,
+				"grain": 0,
+				"gold": 24
+			},
+			"upkeep": 0.5,
+			"gold_upkeep": 0.15,
+			"train_time": 18
+		},
+		"skilled_bowman": {
+			"cost": {
+				"wood": 8,
+				"stone": 0,
+				"iron": 4,
+				"grain": 0,
+				"gold": 22
+			},
+			"upkeep": 0.5,
+			"gold_upkeep": 0.15,
+			"train_time": 18
+		},
+		"skilled_arbalest": {
+			"cost": {
+				"wood": 10,
+				"stone": 0,
+				"iron": 14,
+				"grain": 0,
+				"gold": 45
+			},
+			"upkeep": 0.8,
+			"gold_upkeep": 0.3,
+			"train_time": 25
+		},
+		"catapult": {
+			"cost": {
+				"wood": 15,
+				"stone": 15,
+				"iron": 10,
+				"grain": 0,
+				"gold": 50
+			},
+			"upkeep": 1.0,
+			"gold_upkeep": 0.3,
+			"train_time": 40
+		},
+		"siege_engine": {
+			"cost": {
+				"wood": 30,
+				"stone": 25,
+				"iron": 30,
+				"grain": 0,
+				"gold": 100
+			},
+			"upkeep": 1.5,
+			"gold_upkeep": 0.6,
+			"train_time": 60
+		}
+	}
 }

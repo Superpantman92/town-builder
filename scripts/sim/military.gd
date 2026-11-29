@@ -71,6 +71,8 @@ static func train_block_reason(town: Town, unit_id: String, count: int) -> Strin
 	var b: String = training_building(unit_id)
 	if queue_of(town, b).size() >= int(Defs.mil("max_batches_per_queue")):
 		return "Queue full"
+	if float(town.stock.get("gold", 0.0)) <= 0.0:
+		return "No gold"
 	if not town.can_afford(batch_cost(unit_id, count)):
 		return "Not enough resources"
 	return ""
@@ -225,6 +227,11 @@ static func combatant_stats(unit_id: String, town: Town) -> Dictionary:
 	var weapons: int = tier(town, "weapons") if town != null else 0
 	var armour: int = tier(town, "armour") if town != null else 0
 	var dmg_mult: float = 1.0 + float(rd["weapons_damage_per_tier"]) * weapons
+	# Phase E2: while gold is at 0, wage-drawing units fight at -30% damage.
+	var unpaid: bool = town != null and float(u.get("gold_upkeep", 0.0)) > 0.0 \
+		and float(town.stock.get("gold", 0.0)) <= 0.0
+	if unpaid:
+		dmg_mult *= float(Defs.econ("gold_unpaid_damage_mult"))
 	var dmin: float = float(u["damage_min"]) * dmg_mult
 	var dmax: float = float(u["damage_max"]) * dmg_mult
 	return {
@@ -239,6 +246,8 @@ static func combatant_stats(unit_id: String, town: Town) -> Dictionary:
 		"speed": float(u["speed"]),
 		"carry": float(u["carry"]),
 		"upkeep": float(u["upkeep"]),
+		"gold_upkeep": float(u.get("gold_upkeep", 0.0)),
+		"wages_unpaid": unpaid,
 		"class": String(u.get("class", "")),
 		"flags": u.get("flags", {}),
 	}
