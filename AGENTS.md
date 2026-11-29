@@ -27,15 +27,17 @@ Architecture rules:
 
 | Path | Purpose |
 | --- | --- |
-| `data/` | JSON definitions: `resources.json`, `buildings.json`, `units.json`, `map.json`. |
-| `scenes/main.tscn` | Main scene: 3D world map, camera, HUD, Town panel. |
+| `data/` | JSON definitions: `resources.json`, `buildings.json`, `units.json`, `map.json`, `ai.json` (AI personalities, diplomacy, trade). |
+| `scenes/menu.tscn` | Main menu (run scene): title, orbiting map camera, New game / How to play / Skirmish / Quit. |
+| `scenes/main.tscn` | Match scene: 3D world map, camera, HUD, Town panel, warnings, diplomacy, end screen. |
 | `scenes/battle/battle.tscn` | Battle view (player battles and the F8 Skirmish test). |
 | `scenes/art/` | Placeholder low-poly visuals, one small scene each (town, fort, exchange, buildings, fields, trees, armies). |
 | `scripts/core/` | Autoloads that are not game rules, such as `defs.gd` (`Defs`). |
-| `scripts/sim/` | Pure game logic: `town.gd`, `economy.gd`, `road_graph.gd`, `military.gd` (training, Blacksmith, combatant stats), `army.gd`, `war.gd` (loot, burn, capture), `battle_resolver.gd` (runs a `BattleSim` instantly) + `battle_result.gd`, and the `Game` autoload `game_state.gd`. |
+| `scripts/sim/` | Pure game logic: `town.gd`, `economy.gd`, `road_graph.gd`, `military.gd` (training, Blacksmith, combatant stats), `army.gd`, `war.gd` (loot, burn, capture), `battle_resolver.gd` (runs a `BattleSim` instantly) + `battle_result.gd`, `intel.gd` (Watchtower intel), `diplomacy.gd` (relations, alliances), `trade.gd` (Market), `exchange.gd` (Lumbria Exchange), and the `Game` autoload `game_state.gd`. |
+| `scripts/ai/` | `ai_controller.gd`: one `AiController` per AI town, driven by `Game.step` when `Game.ai_enabled`. |
 | `scripts/battle/` | Phase 3 battles: `battle_sim.gd` (`BattleSim`, deterministic soldier simulation), the Battle view (`battle_view.gd`, `scenes/battle/battle.tscn`), MultiMesh soldiers, wall and siege visuals. |
 | `scripts/world/` | Scripts for the 3D map: camera, map builder, town/fort visuals. |
-| `scripts/ui/` | HUD, Town panel (incl. Military tab), Send army dialog, army panel, event log. |
+| `scripts/ui/` | HUD, Town panel (incl. Military tab), Send army dialog, army panel, event log, warning banner, diplomacy panel, offer popup, tutorial, how to play, end screen, main menu. |
 | `docs/GDD.md` | Game design document, source of truth for names and numbers. |
 | `tests/` | GUT tests. Files must be named `test_*.gd`. |
 | `addons/gut/` | Vendored GUT 9.7.1 (MIT, see `addons/gut/LICENSE.md`). Do not hand-edit it. Upgrade on purpose and record the version here. |

@@ -1,9 +1,8 @@
 class_name Exchange
 extends RefCounted
 ## The Lumbria Exchange (GDD section 7): buy / sell resources for gold.
-## mid = base x scale / (stock / reference) ... expressed as
-## mid = base x 20 / (stock / (reference / 20)), clamped 0.4-2.5x base, so
-## at the reference stock mid = base. Buy = mid x (1 + spread/2), sell =
+## mid = base x 20 / stock, with stock counted in lots of reference / 20
+## (so mid = base at the reference stock), clamped 0.4-2.5x base. Buy = mid x (1 + spread/2), sell =
 ## mid x (1 - spread/2). Stock drifts back to the reference over time.
 ## Prototype: trades are instant with an extra 10% fee instead of walking
 ## merchants to the Exchange node.
