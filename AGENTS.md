@@ -31,7 +31,7 @@ Architecture rules:
 | `assets/models/` | Drop-in `.glb` models (see `docs/REDESIGN_ARMIES_UI.md` 2.7). Empty until the art pass; every id falls back to its primitive. |
 | `scenes/menu.tscn` | Main menu (run scene): title, orbiting map camera, New game / How to play / Skirmish / Quit. |
 | `scenes/main.tscn` | Match scene: 3D world map, camera, HUD, Town panel, warnings, diplomacy, end screen. |
-| `scenes/battle/battle.tscn` | Battle view (player battles and the F8 Skirmish test). |
+| `scenes/battle/battle.tscn` | Battle view (F8 Skirmish test only; road and outskirts fights are live on the map). |
 | `scenes/art/` | Placeholder low-poly visuals, one small scene each (town, fort, exchange, buildings, fields, trees, armies). |
 | `scripts/core/` | Autoloads that are not game rules: `defs.gd` (`Defs`) and `model_library.gd` (`ModelLibrary`, model ids from `data/models.json` with primitive fallback). |
 | `scripts/sim/` | Pure game logic: `town.gd`, `economy.gd`, `road_graph.gd`, `engagement.gd` (Phase B1 real-time map battle around a `BattleSim`), `outskirts.gd` (field ring, raid loot, wall archers), `military.gd` (training, Blacksmith, combatant stats), `army.gd` (army entity: name, units, order + state machine, routes, ETA), `war.gd` (loot, burn, capture), `battle_resolver.gd` (runs a `BattleSim` instantly) + `battle_result.gd`, `intel.gd` (Watchtower intel), `diplomacy.gd` (relations, alliances), `trade.gd` (Market), `exchange.gd` (Lumbria Exchange), and the `Game` autoload `game_state.gd` (army API: `create_army`, `split_army`, `merge_armies`, `disband_army`, `issue_order`, `preview_order`, `army_cap`). |

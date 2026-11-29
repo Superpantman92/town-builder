@@ -113,7 +113,7 @@ Data lives in `data/units.json` (`trained_at`, `military`, `research`).
 
 ## 14. Prototype numbers added in phase 3 (battles)
 Data lives in `data/units.json` (`military`). Code: `scripts/battle/battle_sim.gd` (`BattleSim`).
-- Every battle is a `BattleSim`: individual soldiers on a flat plane, fixed 0.1 s ticks, seeded so the same seed gives the same battle. Off-screen (AI vs AI) battles run it to the end instantly through `BattleResolver.resolve`; battles with the player open the Battle view, which plays the same sim.
+- Every battle is a `BattleSim`: individual soldiers on a flat plane, fixed 0.1 s ticks, seeded so the same seed gives the same battle. Road and outskirts fights are live `Engagement`s on the world map (redesign Phase B1), for every army including legacy Send Army raids / captures, which take a RAID / ATTACK order. An attack on a town first fights its Defend Outskirts armies live in the outskirts ring, then (until Phase B2) the wall / garrison assault runs to the end instantly through `BattleResolver`.
 - At most 80 soldiers per side; bigger armies are scaled (each soldier stands for several units, survivors are scaled back).
 - Formation: melee front, spears second, ranged behind, siege at the back, 16 per row, 1.4 m apart. Road armies start 30 m apart.
 - Soldiers re-pick the nearest valid enemy every 0.5 s, walk at unit speed until in range (melee reach = range + 0.8 m body width), then attack on their interval. Spears are braced (first strike); other melee lose 0.3 x interval when they first engage a spear.
@@ -122,7 +122,7 @@ Data lives in `data/units.json` (`military`). Code: `scripts/battle/battle_sim.g
 - Contexts: a town or fort without a wall is fought in the open (ROAD). With a wall: CAPTURE -> TOWN_HOLD / FORT, RAID -> RAID. Wall 44 m wide with a 5 m gate; gate HP = 40% of wall HP (section 3). Ranged defenders stand on the wall (+25% range, half ranged damage taken, +10%/wall level armour and accuracy, accuracy capped at 95%); other defenders wait inside and come out once the gate breaks. Attacker melee hack the gate for 25% of their roll while the wall is below L3; catapults do 150 per hit below L3; at L3+ only the Siege Engine (300 per hit) can break it, catapults just chip it.
 - RAID with a wall: raiders plunder for 30 s outside; only wall archers and raider archers shoot; then the raiders leave with loot (they win the raid if any survive).
 - Ends when a side is dead, when the attackers can no longer breach and no defender can hurt them, or at 180 s (the defender holds). Routing is not modelled yet.
-- Battle view: the world map pauses while a player battle is open; it resumes on Continue. Speed 1x / 2x / 4x and Skip. F8 or the "Skirmish (F8)" button opens the Skirmish test with preset armies and battlefields.
+- Battle view: only the Skirmish test uses it now (no road or field fight opens it). Speed 1x / 2x / 4x and Skip. F8 or the "Skirmish (F8)" button opens the Skirmish test with preset armies and battlefields.
 - Road meetings: two hostile armies on the same road edge within 4 m fight a ROAD battle there. The waiting (intercepting) or homeward army defends. The winner keeps its mission (an interceptor goes home), the loser's survivors go home. A pair of armies only fights once. `Game.intercept(army_id, from_town, node_id, units)` sends a defending army to wait at a road node until that army is met or turns back.
 
 ## 15. Prototype numbers added in phase 4

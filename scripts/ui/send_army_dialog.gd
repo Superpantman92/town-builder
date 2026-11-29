@@ -1,6 +1,7 @@
 extends PanelContainer
 ## "Send army" dialog: pick a target, unit counts, Raid or Capture, the burn
-## toggle; shows path length, ETA and carry. Confirm calls Game.send_army.
+## toggle; shows path length, ETA and carry. Confirm calls Game.send_army,
+## which issues a RAID / ATTACK order (the order API) for Raid / Capture.
 
 var from_town: String = Game.PLAYER_TOWN
 var _targets: OptionButton
