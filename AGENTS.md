@@ -27,7 +27,7 @@ Architecture rules:
 
 | Path | Purpose |
 | --- | --- |
-| `data/` | JSON definitions: `resources.json`, `buildings.json`, `units.json`, `map.json`, `ai.json` (AI personalities, diplomacy, trade), `models.json` (model id -> `res://assets/models/*.glb` for `ModelLibrary`). |
+| `data/` | JSON definitions: `resources.json`, `economy.json` (Phase E1: buildings, plots, Town Hall caps, outputs, raid/repair, speeds, start), `units.json`, `map.json`, `ai.json` (AI personalities, diplomacy, trade), `models.json` (model id -> `res://assets/models/*.glb` for `ModelLibrary`). |
 | `assets/fonts/` | Cinzel (headings) and Inter (body), both SIL OFL 1.1, licences next to them (`*-OFL.txt`). |
 | `assets/icons/` | Flat placeholder SVG icons, one per action id and resource plus UI icons (`crest`, `trader`, `alert`, `log`) (`UiTheme.icon(id)`), imported at 2x. Swappable. No Unicode glyph icons. |
 | `assets/models/` | Drop-in `.glb` models (see `docs/REDESIGN_ARMIES_UI.md` 2.7). Empty until the art pass; every id falls back to its primitive. |
@@ -41,6 +41,7 @@ Architecture rules:
 | `scripts/ui/` | Phase C (docs/PHASE_C_ADDENDUM.md): `action_catalog.gd` (`ActionCatalog`, pure logic: selection -> button set, disabled reasons, hotkeys, army picker rows), `match_ui.gd` (top bar, Phase D floating bottom HUD per `docs/ref/ui_mockup_v1.png`: town card + queue bar / 5-column action grid / framed minimap, queue chips, toasts, target-mode hint bar, pop-ups), `ui_theme.gd` (`UiTheme`, the one Theme: gold-framed dark panels, `GoldButton` / `BigGold` call-to-action, `BigButton`, `TextLink`, `Card` variations), `action_button.gd`, `top_bar.gd`, `minimap.gd`, `queue_chips.gd`, `toasts.gd`, `info_text.gd`, `sub_modal.gd` (Build / Train / Research / Trade / Diplomacy / Info tabs: `build_tab.gd`, `military_tab.gd`, `diplomacy_panel.gd`), `army_picker.gd`, `army_form.gd`, `screen_panel.gd` (`ScreenPanel`, centred panel that always fits the scaled view) with `settings_panel.gd`, `new_game_panel.gd`, `how_to_play.gd`, `credits_panel.gd`; `pause_menu.gd`; `keybinds.gd` (`Keybinds`, the key list); plus warning banner, offer popup, tutorial, end screen, main menu. |
 | `docs/ref/` | Visual references. `ui_mockup_v1.png` is the Phase D UI target (layout and style; its numbers are only examples). |
 | `docs/GDD.md` | Game design document, source of truth for names and numbers. |
+| `docs/REDESIGN_ECONOMY_SLOTS.md` | Economy and build-slot redesign (E1 plots and economy, E2 units and gold, E3 intel and fog). Wins over the GDD. |
 | `docs/REDESIGN_ARMIES_UI.md` | Armies / orders / map combat / UI redesign spec. Wins over the GDD where they differ. Phases A → B1 → B2 → C. |
 | `tests/` | GUT tests. Files must be named `test_*.gd`. |
 | `addons/gut/` | Vendored GUT 9.7.1 (MIT, see `addons/gut/LICENSE.md`). Do not hand-edit it. Upgrade on purpose and record the version here. |
