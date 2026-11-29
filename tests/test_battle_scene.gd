@@ -67,6 +67,7 @@ func test_player_battle_opens_view_and_applies_result_on_continue() -> void:
 	main.battle.skip()
 	assert_true(main.battle.end_panel.visible)
 	assert_eq(a.mode, Army.Mode.RETURN, "result applied when the sim ends")
+	assert_true(Game.paused, "still paused behind the end screen")
 	assert_eq(Game.town("baron").unit_count(), 0)
 	main.close_battle()
 	assert_null(main.battle)

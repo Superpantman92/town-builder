@@ -63,7 +63,8 @@ func _open_battle_view() -> Node3D:
 func close_battle() -> void:
 	if battle == null:
 		return
-	if not battle.ended and battle.from_game:
+	var from_game: bool = battle.from_game
+	if not battle.ended and from_game:
 		battle.skip()
 	battle.queue_free()
 	battle = null
@@ -73,6 +74,8 @@ func close_battle() -> void:
 	(camera_rig.get_node("Camera3D") as Camera3D).current = true
 	if not Game.pending_battle.is_empty():
 		Game.finish_battle()
+	if from_game:
+		Game.paused = false
 
 
 ## F8 / debug button: pick two armies and watch them fight.

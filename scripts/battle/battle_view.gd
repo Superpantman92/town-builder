@@ -185,7 +185,10 @@ func _update_hud() -> void:
 
 func _on_end() -> void:
 	ended = true
-	summary = Game.finish_battle() if from_game else {}
+	if from_game:
+		summary = Game.finish_battle()
+		# Keep the world paused behind the end screen until Continue.
+		Game.paused = true
 	var r: BattleResult = sim.result()
 	end_title.text = "%s wins" % ("Attacker" if r.attacker_won else "Defender")
 	end_text.text = result_text(r, summary)
