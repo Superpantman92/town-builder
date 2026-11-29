@@ -112,6 +112,9 @@ func pick(i: int) -> void:
 func confirm() -> Army:
 	if picked < 0 or picked >= options.size():
 		return null
+	if kind == "intercept" and not Game.army_visible(Game.army(enemy_id), Game.PLAYER_TOWN):
+		hide()
+		return null
 	var a: Army = ActionCatalog.send_picked(kind, target, options[picked])
 	if a != null:
 		if kind == "raid" and _burn.button_pressed:

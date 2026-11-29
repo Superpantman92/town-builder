@@ -51,6 +51,23 @@ func edge_length(a: String, b: String) -> float:
 	return position_of(a).distance_to(position_of(b))
 
 
+## All nodes reachable from any of the given nodes within the hop limit.
+func nodes_within(origins: Array[String], hops: int) -> Dictionary:
+	var seen: Dictionary = {}
+	var frontier: Array[String] = origins
+	for id: String in frontier:
+		seen[id] = true
+	for _hop: int in hops:
+		var next: Array[String] = []
+		for id: String in frontier:
+			for neighbor: String in adjacency.get(id, []):
+				if not seen.has(neighbor):
+					seen[neighbor] = true
+					next.append(neighbor)
+		frontier = next
+	return seen
+
+
 ## Dijkstra. Returns node ids from `from` to `to`, or [] if unreachable.
 func shortest_path(from: String, to: String) -> Array[String]:
 	var result: Array[String] = []

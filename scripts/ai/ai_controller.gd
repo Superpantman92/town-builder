@@ -401,7 +401,6 @@ func diplomacy(t: Town) -> void:
 		Game.diplomacy.change(owner, other, signi(bias + other_bias))
 		if bias > 0 and other_bias > 0 and not Game.diplomacy.allied(owner, other) and Game.diplomacy.would_accept(owner, other):
 			Game.diplomacy.make_alliance(owner, other)
-			Game.log_event("%s and %s formed an alliance" % [Game.owner_name(owner), Game.owner_name(other)])
 			Game.diplomacy_changed.emit()
 	# Trade board: post a fair offer from surplus and take a player's lot.
 	Game.ai_post_trade(t.id)
