@@ -235,13 +235,20 @@ func test_placement_rules_for_player_and_ai() -> void:
 	assert_false(bool(t.plots[int(raw_target.substr(4))]["inside"]), "and raw production outside")
 
 
-func test_repair_time_has_a_90_second_minimum() -> void:
+func test_repair_time_is_the_remaining_share_of_the_town_hall_downtime() -> void:
 	var t: Town = Town.create_start("x", "X", "baron", Color.RED)
 	t.set_level("iron_mine", 3)
 	var plot: int = t.plots_of("iron_mine")[0]
 	assert_eq(Town.level_time("iron_mine", 3), 90.0)
-	assert_almost_eq(t.repair_time(plot), 90.0, 0.001, "max(90, 0.75 x build time)")
-	assert_eq(float(Defs.econ("repair_time_share")), 0.75)
+	assert_almost_eq(t.repair_time(plot), 36.0, 0.001, "TH1: 40% of the 90s TH2 build time")
+	t.set_level("town_hall", 2)
+	assert_almost_eq(t.repair_time(plot), 72.0, 0.001, "TH2: 40% of the 180s TH3 build time")
+	var downtime: Dictionary = Defs.econ("raid_downtime")
+	assert_eq(String(downtime.get("match", "")), "town_hall_next_level")
+	assert_eq(float(downtime.get("mult", 0.0)), 1.0)
+	assert_eq(float(downtime.get("smoulder_share", 0.0)), 0.6)
+	assert_false(downtime.has("smoulder_s"), "no separate smoulder constant")
+	assert_false(downtime.has("repair_min_s"), "no separate repair constant")
 
 
 func test_ai_pays_send_costs_and_skips_unprofitable_raids() -> void:

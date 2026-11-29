@@ -316,7 +316,8 @@ func cancel_research(town_id: String, index: int) -> bool:
 	return true
 
 
-## Repairs a burned plot building (queued, half its build time).
+## Repairs a burned plot building (queued, the repair share of the town's
+## raid downtime after the smoulder).
 func request_repair(town_id: String, index: int) -> bool:
 	var t: Town = town(town_id)
 	if t == null or not t.repair_plot(index):

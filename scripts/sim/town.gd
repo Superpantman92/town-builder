@@ -728,19 +728,13 @@ func repair_cost(index: int) -> Dictionary:
 	return out
 
 
-## Repair time: max(repair_min_s, the configured share of the build time).
-## The share is 0.75 (1.5x the old half); data/economy.json raid_downtime
-## raises every repair to at least 90 s.
+## Repair time: the part of the town's raid downtime that is left after the
+## smoulder. The total follows the NEXT Town Hall level's build time (data),
+## so it needs no separate repair constant.
 func repair_time(index: int) -> float:
 	if not _plot_ok(index) or plots[index]["building"] == "":
 		return 0.0
-	var base: float = level_time(plots[index]["building"], maxi(int(plots[index]["level"]), 1)) * float(Defs.econ("repair_time_share"))
-	return maxf(base, float((Defs.econ("raid_downtime") as Dictionary).get("repair_min_s", 0.0)))
-
-
-## Game time a freshly burned tile smoulders before repair may start.
-static func smoulder_seconds() -> float:
-	return float((Defs.econ("raid_downtime") as Dictionary).get("smoulder_s", 0.0))
+	return Economy.raid_repair_s(self)
 
 
 func _now(now: float = -1.0) -> float:
@@ -753,7 +747,7 @@ func burn_plot(index: int, now: float = -1.0) -> bool:
 	if not _plot_ok(index) or plots[index]["building"] == "":
 		return false
 	plots[index]["burned"] = true
-	plots[index]["smoulder_until"] = _now(now) + smoulder_seconds()
+	plots[index]["smoulder_until"] = _now(now) + Economy.raid_smoulder_s(self)
 	return true
 
 

@@ -11,7 +11,6 @@
 		"stone"
 	],
 	"repair_cost_share": 0.5,
-	"repair_time_share": 0.75,
 	"raid_burn_time_s": 8.0,
 	"hideout_share": 0.15,
 	"capture_level_loss": 1,
@@ -1124,8 +1123,9 @@
 		"defender_share": 0.08
 	},
 	"raid_downtime": {
-		"smoulder_s": 180.0,
-		"repair_min_s": 90.0
+		"match": "town_hall_next_level",
+		"mult": 1.0,
+		"smoulder_share": 0.6
 	},
 	"raid_reward": {
 		"base_pct": 100,

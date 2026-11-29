@@ -133,7 +133,7 @@ func test_army_label_shows_captured_gold() -> void:
 	assert_false(ArmyVisual.label_text(a).contains("+"), "no gold, no suffix")
 
 
-func test_smoulder_blocks_repair_for_180s_then_repair_takes_at_least_90s() -> void:
+func test_smoulder_blocks_repair_for_54s_then_the_36s_repair_runs() -> void:
 	var t: Town = Town.create_start("x", "X", "baron", Color.RED)
 	t.set_level("iron_mine", 3)
 	var plot: int = t.plots_of("iron_mine")[0]
@@ -142,33 +142,66 @@ func test_smoulder_blocks_repair_for_180s_then_repair_takes_at_least_90s() -> vo
 	t.stock["iron"] = 500.0
 	Game.clock = 100.0
 	assert_true(t.burn_plot(plot))
-	assert_almost_eq(t.tile_downtime_left(plot), 270.0, 0.001, "180s smoulder + 90s repair")
+	assert_almost_eq(t.tile_downtime_left(plot), 90.0, 0.001, "TH1: 54s smoulder + 36s repair")
 	assert_string_contains(t.repair_block_reason(plot), "Still smouldering")
-	Game.clock = 279.9
+	Game.clock = 153.9
 	assert_string_contains(t.repair_block_reason(plot), "Still smouldering")
 	assert_false(t.repair_plot(plot), "repair cannot start while smouldering")
-	Game.clock = 280.1
-	assert_eq(t.repair_block_reason(plot), "", "180s later repair may start")
-	assert_almost_eq(t.repair_time(plot), 90.0, 0.001, "repair has a 90s minimum")
+	Game.clock = 154.1
+	assert_eq(t.repair_block_reason(plot), "", "54s later repair may start")
+	assert_almost_eq(t.repair_time(plot), 36.0, 0.001, "the rest of the 90s TH1 downtime")
 	assert_true(t.repair_plot(plot))
-	assert_almost_eq(t.tile_downtime_left(plot), 90.0, 0.001, "then the 90s repair runs")
-	t.advance_queue(89.9)
+	assert_almost_eq(t.tile_downtime_left(plot), 36.0, 0.001, "then the 36s repair runs")
+	t.advance_queue(35.9)
 	assert_true(bool(t.plots[plot]["burned"]))
 	t.advance_queue(0.2)
 	assert_false(bool(t.plots[plot]["burned"]), "back online after the full downtime")
 	assert_eq(t.tile_downtime_left(plot), 0.0)
 
 
-func test_reburn_resets_the_smoulder_timer() -> void:
+func test_total_downtime_follows_the_next_town_hall_build_time() -> void:
+	for case: Array in [[1, 90.0], [2, 180.0], [3, 180.0]]:
+		var t: Town = Town.create_start("x", "X", "baron", Color.RED)
+		t.set_level("town_hall", int(case[0]))
+		t.set_level("farm", 1)
+		var plot: int = t.plots_of("farm")[0]
+		var total: float = float(case[1])
+		assert_almost_eq(Economy.raid_downtime_s(t), total, 0.001, "TH%d next level build time" % int(case[0]))
+		assert_almost_eq(Economy.raid_smoulder_s(t), total * 0.6, 0.001, "smoulder share at TH%d" % int(case[0]))
+		assert_almost_eq(Economy.raid_repair_s(t), total * 0.4, 0.001, "repair share at TH%d" % int(case[0]))
+		assert_true(t.burn_plot(plot, 1000.0))
+		assert_almost_eq(t.tile_downtime_left(plot, 1000.0), total, 0.001,
+			"tile downtime matches at TH%d" % int(case[0]))
+
+
+func test_downtime_follows_an_edited_town_hall_time() -> void:
+	var levels: Array = Defs.building("town_hall")["levels"]
+	var th2_time: float = float(levels[1]["time"])
+	var th3_time: float = float(levels[2]["time"])
 	var t: Town = Town.create_start("x", "X", "baron", Color.RED)
+	t.set_level("town_hall", 1)
+	levels[1]["time"] = 123.0
+	assert_almost_eq(Economy.raid_downtime_s(t), 123.0, 0.001, "TH1 follows the edited TH2 build time")
+	t.set_level("town_hall", 2)
+	levels[2]["time"] = 246.0
+	assert_almost_eq(Economy.raid_downtime_s(t), 246.0, 0.001, "TH2 follows the edited TH3 build time")
+	t.set_level("town_hall", 3)
+	assert_almost_eq(Economy.raid_downtime_s(t), 246.0, 0.001, "max Town Hall uses the max level's time")
+	levels[1]["time"] = th2_time
+	levels[2]["time"] = th3_time
+
+
+func test_reburn_resets_the_smoulder_timer_using_the_current_value() -> void:
+	var t: Town = Town.create_start("x", "X", "baron", Color.RED)
+	t.set_level("town_hall", 2)
 	t.set_level("farm", 1)
 	var plot: int = t.plots_of("farm")[0]
 	Game.clock = 50.0
 	t.burn_plot(plot)
 	Game.clock = 100.0
-	assert_almost_eq(t.smoulder_left(plot), 130.0, 0.001)
+	assert_almost_eq(t.smoulder_left(plot), 58.0, 0.001, "TH2 smoulders 108s")
 	t.burn_plot(plot)
-	assert_almost_eq(t.smoulder_left(plot), 180.0, 0.001, "re-burning resets the full 180s")
+	assert_almost_eq(t.smoulder_left(plot), 108.0, 0.001, "re-burning resets the full current smoulder")
 
 
 func test_raid_and_capture_signals_fire_once_on_launch() -> void:

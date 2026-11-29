@@ -48,8 +48,8 @@ All use a plot. L2 needs TH2 and L3 needs TH3. Costs are W/S/I; Phase E2 removed
 ## 4. Raids under the slot system
 - Raiders loot from the town's stock, with the Hideout share protected.
 - Every outside building they successfully raid is BURNED, with no toggle, at 8s per building. A tile counts as raided once the army spends `raid_burn_time_s` (8s) on it without being driven off; it burns even when the defender's stock is empty, and a burned building produces nothing until repaired.
-- Repair costs 50% of the building's last upgrade cost in resources only (never gold), and takes `max(90s, 75% of the build time)` (section 12 L).
-- A burned tile smoulders for **180s**, during which repair cannot start; the repair adds at least **90s**, so a raided tile is offline for at least **4m 30s**.
+- Repair costs 50% of the building's last upgrade cost in resources only (never gold). Its downtime is derived from the defender's Town Hall: total = the NEXT Town Hall level's build time (section 12 L), split 60% smoulder + 40% repair.
+- A burned tile smoulders for 60% of that downtime, during which repair cannot start; the repair then takes the remaining 40%. With the current data a TH1 town is offline for **90s (54s + 36s)**, a TH2 or TH3 town for **180s (108s + 72s)**.
 - Inside buildings are only lost when the town is captured, and a capture lowers every building by 1 level, down to a minimum of L1.
 
 ## 5. Game speed
@@ -216,10 +216,10 @@ This section supersedes the raid and trade numbers above where they differ. All 
 - A burned building produces 0 until repaired (`Economy.plot_output` returns {}), and its level does not count for effects until repaired.
 - `Army.burn_fields` is a deprecated save/UI field only. The sim never reads it and the Burn Fields button/checkbox is gone.
 - Carry no longer ends a raid before its first tile. The army visits every target tile in order (burning each), taking only what fits. Silver/gold ignores carry.
-- A raided tile is **not** instantly repairable: it smoulders for 180s, then needs a repair of at least 90s (section 12 L).
+- A raided tile is **not** instantly repairable: it smoulders for 60% of the town's raid downtime, then repairs for the remaining 40% (section 12 L).
 
 ### B. Repair time
-`repair_time_share` is **0.75** (1.5x the old 0.5) and `raid_downtime.repair_min_s` is **90s**: a repair takes `max(90, 75% of the build time of the current level)`. Repair cost stays 50% of the last upgrade cost, resources only, never silver. See section 12 L for the 180s smoulder that precedes it.
+Repair time comes from the same derived downtime as the smoulder (section 12 L), not from the burned building's build time. `Economy.raid_repair_s(town)` is **40%** of `raid_downtime_s(town)`; with the current TH data that is **36s at TH1** and **72s at TH2/TH3**. Repair cost stays 50% of the last upgrade cost, resources only, never silver.
 
 ### C. Per-tile gold payout
 - Each successfully raided tile pays **40s base + 8% of the defender's current treasury**, all floored and then scaled by the defender's raid reward % (D): `floor((40 + floor(treasury x 0.08)) x reward/100)`. Data: `raid_tile_payout: {base_silver: 40, defender_share: 0.08}`.
@@ -285,11 +285,12 @@ This section supersedes the raid and trade numbers above where they differ. All 
 - `tile_raided(town_id, plot, gold_silver)`: emitted after each successfully raided tile; `gold_silver` is that tile's whole payout (created base + stolen defender share).
 
 ### L. Raid downtime (smoulder + repair)
-Data: `raid_downtime: {smoulder_s: 180, repair_min_s: 90}` in `data/economy.json`.
-- A burned tile **smoulders for 180s**. `Town.repair_block_reason` returns `Still smouldering (m:ss)` and `Town.repair_plot` refuses; the AI obeys the same rule.
-- After the smoulder, repair takes `max(90s, 0.75 x build time)`.
-- Total offline time is therefore at least **180 + 90 = 270s (4m 30s)**. `Town.tile_downtime_left(plot)` returns smoulder left + repair left for the UI.
-- Burning an already-smouldering tile **resets** its smoulder timer to the full 180s.
+Data: `raid_downtime: {match: "town_hall_next_level", mult: 1.0, smoulder_share: 0.6}` in `data/economy.json`. `Economy.raid_downtime_s(town)` is the single sim helper; `Town.repair_time`, `Town.burn_plot` and the AI all use it.
+- **Total downtime** = `mult` x the build time (`levels[n].time`) of the defender town's **NEXT** Town Hall level (current + 1). At the max Town Hall level it uses the max level's time. It is game time at 1x and is multiplied by the normal game-speed rules like every other timer.
+- **Split:** smoulder = `smoulder_share` x total (no repair may start); repair = the remaining (1 - `smoulder_share`) x total, and the repair job's duration is exactly that. Re-burn resets the smoulder timer using the current value. Repair cost is unchanged (50% of the last upgrade cost, resources only).
+- **Current values:** TH1 -> **90s total** (54s smoulder + 36s repair, from TH2's 90s build time); TH2 -> **180s total** (108s + 72s, from TH3's 180s); TH3 (max) -> **180s total** (108s + 72s, the max level's 180s).
+- `Town.repair_block_reason` returns `Still smouldering (m:ss)` and `Town.repair_plot` refuses during the smoulder; the AI obeys the same rule. `Town.tile_downtime_left(plot)` returns smoulder left + repair left for the UI.
+- If the Town Hall data changes, downtime follows it (there is no separate smoulder or repair constant).
 
 ## 13. Bank & coins
 

@@ -24,7 +24,7 @@ extends RefCounted
 const ACTIONS := {
 	"upgrade": ["Upgrade", "Up", KEY_U, "Queue the next level"],
 	"info": ["Info", "i", KEY_I, "What it does and what the next level gives"],
-	"repair": ["Repair", "Re", KEY_Z, "Repair the burned building: 50% of its last cost, half its build time (output 0 until then)"],
+	"repair": ["Repair", "Re", KEY_Z, "Repair the burned building: 50% of its last cost, then 40% of the next Town Hall's build time (output 0 until then)"],
 	"demolish": ["Demolish", "Dm", KEY_BACKSPACE, "Free: refunds 50% of its wood and stone and frees the plot"],
 	"build": ["Build", "Bu", KEY_Q, "Open the build grid"],
 	"train": ["Train", "Tr", KEY_E, "Open the training screen"],
