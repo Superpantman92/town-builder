@@ -2056,7 +2056,8 @@ func order_block_reason(army_id: int, order: Army.Order, target: String = "") ->
 				return "Unknown road point"
 	if target != "" and a.location() != target and (a.route_to(target, roads)["path"] as Array).is_empty():
 		return "No road"
-	if order == Army.Order.ATTACK or order == Army.Order.RAID:
+	if (order == Army.Order.ATTACK or order == Army.Order.RAID) \
+			and not (a.order == order and a.order_target == target):
 		var cost_reason: String = send_cost_block_reason(a.origin, a.units,
 			Army.Mode.RAID if order == Army.Order.RAID else Army.Mode.CAPTURE)
 		if cost_reason != "":
