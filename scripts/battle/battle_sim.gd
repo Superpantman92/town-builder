@@ -68,6 +68,8 @@ class Soldier:
 	## Running away (morale retreat): no attacks, enemies get free hits.
 	var retreating: bool = false
 	var retreat_dir: Vector2 = Vector2.DOWN
+	## Seconds spent turning before running (no attacks: free hits).
+	var retreat_wait: float = 0.0
 	## Left the battle alive (retreated off the field).
 	var left_field: bool = false
 
@@ -418,6 +420,9 @@ func step() -> void:
 func _act(s: Soldier, dt: float) -> void:
 	s.moving = false
 	if s.retreating:
+		if s.retreat_wait > 0.0:
+			s.retreat_wait -= dt
+			return
 		s.moving = true
 		s.facing = s.retreat_dir
 		s.pos = _clamp_wall(s.pos, s.pos + s.retreat_dir * s.speed * dt)

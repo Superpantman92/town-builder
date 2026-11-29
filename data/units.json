@@ -357,6 +357,7 @@
 		"ranged_line_offset": 8.0,
 		"morale_retreat_strength": 0.25,
 		"retreat_free_hit_time": 3.0,
+		"retreat_turn_time": 0.6,
 		"outskirts_inner": 19.0,
 		"outskirts_outer": 45.0,
 		"field_ring": 30.0,

@@ -194,7 +194,12 @@ func start_retreat(a: Army) -> void:
 			s.retreating = true
 			s.retreat_dir = dir
 			s.speed *= float(Defs.mil("retreat_speed_mult"))
+			s.retreat_wait = float(Defs.mil("retreat_turn_time"))
 			s.target = null
+	# The enemy sees the line break and goes for the fleeing men.
+	for s: BattleSim.Soldier in sim.soldiers:
+		if s.alive and s.team != side:
+			s.retarget_in = 0.0
 	retreating[a.id] = float(Defs.mil("retreat_free_hit_time"))
 
 
