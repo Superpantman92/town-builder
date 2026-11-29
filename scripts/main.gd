@@ -26,6 +26,7 @@ func _ready() -> void:
 	town_panel.send_army_requested.connect(open_send_dialog)
 	site_info.send_army_requested.connect(open_send_dialog)
 	Game.interactive_battles = true
+	Game.ai_enabled = true
 	Game.battle_started.connect(_on_battle_started)
 	var skirmish := Button.new()
 	skirmish.name = "SkirmishButton"
@@ -52,6 +53,7 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	Game.interactive_battles = false
+	Game.ai_enabled = false
 	if Game.battle_started.is_connected(_on_battle_started):
 		Game.battle_started.disconnect(_on_battle_started)
 
