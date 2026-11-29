@@ -1,1 +1,45 @@
-{"nodes": [], "edges": []}
+{
+	"towns": [
+		{"id": "player", "name": "Ashford", "owner": "player", "color": "#2f6fd6", "capital": true},
+		{"id": "baron", "name": "Greywatch", "owner": "baron", "color": "#8a3fb8", "capital": true},
+		{"id": "warlord", "name": "Redmoor", "owner": "warlord", "color": "#c8322a", "capital": true},
+		{"id": "merchant", "name": "Goldhaven", "owner": "merchant", "color": "#e0a92a", "capital": true}
+	],
+	"owners": {
+		"player": "You",
+		"baron": "The Baron",
+		"warlord": "The Warlord",
+		"merchant": "The Merchant"
+	},
+	"nodes": [
+		{"id": "player", "kind": "town", "name": "Ashford", "pos": [-70, 0, 70]},
+		{"id": "baron", "kind": "town", "name": "Greywatch", "pos": [-70, 0, -70]},
+		{"id": "warlord", "kind": "town", "name": "Redmoor", "pos": [70, 0, -70]},
+		{"id": "merchant", "kind": "town", "name": "Goldhaven", "pos": [70, 0, 70]},
+		{"id": "fort_west", "kind": "fort", "name": "Westmarch Fort", "pos": [-62, 0, 0]},
+		{"id": "fort_east", "kind": "fort", "name": "Eastmarch Fort", "pos": [62, 0, 0]},
+		{"id": "exchange", "kind": "exchange", "name": "Lumbria Exchange", "pos": [0, 0, 0]},
+		{"id": "wp_sw", "kind": "waypoint", "pos": [-56, 0, 36]},
+		{"id": "wp_nw", "kind": "waypoint", "pos": [-72, 0, -34]},
+		{"id": "wp_ne", "kind": "waypoint", "pos": [56, 0, -36]},
+		{"id": "wp_se", "kind": "waypoint", "pos": [72, 0, 34]},
+		{"id": "wp_w", "kind": "waypoint", "pos": [-30, 0, 6]},
+		{"id": "wp_e", "kind": "waypoint", "pos": [30, 0, -6]},
+		{"id": "wp_s", "kind": "waypoint", "pos": [0, 0, 78]},
+		{"id": "wp_n", "kind": "waypoint", "pos": [0, 0, -78]},
+		{"id": "wp_s_in", "kind": "waypoint", "pos": [-6, 0, 36]},
+		{"id": "wp_n_in", "kind": "waypoint", "pos": [6, 0, -36]}
+	],
+	"edges": [
+		["player", "wp_sw"], ["wp_sw", "fort_west"],
+		["fort_west", "wp_nw"], ["wp_nw", "baron"],
+		["warlord", "wp_ne"], ["wp_ne", "fort_east"],
+		["fort_east", "wp_se"], ["wp_se", "merchant"],
+		["fort_west", "wp_w"], ["wp_w", "exchange"],
+		["exchange", "wp_e"], ["wp_e", "fort_east"],
+		["player", "wp_s"], ["wp_s", "merchant"],
+		["baron", "wp_n"], ["wp_n", "warlord"],
+		["wp_s", "wp_s_in"], ["wp_s_in", "exchange"],
+		["wp_n", "wp_n_in"], ["wp_n_in", "exchange"]
+	]
+}
