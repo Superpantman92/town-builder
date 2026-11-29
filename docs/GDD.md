@@ -1,0 +1,87 @@
+# Lumbria: Crowns & Roads — GDD (Game Designer, prototype values, tune later)
+
+## 1. Pillars
+- Cosy but cutthroat town economy; every upgrade matters.
+- Armies march along real roads; you can see them coming; timing is the game.
+- TABS-lite battles: readable, a bit chaotic, fun to watch.
+- Trade and alliances (Catan feel) matter as much as swords.
+- 30–45 min matches. Player + 3 AI towns; hold 3 towns to win.
+
+## 2. Resources
+Wood, Stone, Iron, Grain + Gold. Warehouse (wood/stone/iron) and Granary (grain) have caps; Gold uncapped in Treasury.
+50/50 rule: half of each resource from OUTER fields (outside walls, 8 plots, 2 per resource: Woodcutter, Quarry, Iron Mine, Farm; L1–10; 10/min at L1, x1.35 per level; raidable/burnable), half from INNER workshops (Sawmill, Masonry, Foundry, Mill; L1–5; each level adds output = average of its two fields, capped by level; safe unless town falls).
+Grain upkeep per unit; at 0 grain one random unit deserts every 10 s.
+Gold: taxes 1 gold / 10 pop / min (x1.2 if grain surplus positive); Market/Exchange sales; raid loot. Spent on elite units, upgrades, alliances.
+Tools (Blacksmith tiers 1–3): Axes +15/30/45% wood; Picks same for stone & iron; Ploughs same for grain.
+
+## 3. Buildings (inside walls)
+Cost = base x 1.6^level; build time = 20 s x 1.5^level. One build queue (+1 at Town Hall 3).
+- Town Hall L1–5: caps other buildings at TH level x2; +10% build speed/level.
+- Houses L1–10: +20 pop cap/level; each building level costs 2 pop.
+- Warehouse & Granary L1–10: cap 800 x 1.4^level. Hideout (Warehouse L3+) protects 15% of stock from raids.
+- Wall L0–5: HP 0/1500/3000/5000/7500/10000; defenders +10%/level armour and ranged accuracy; L3+ only Siege Engine can breach.
+- Barracks L1–5: footmen, spearmen; trained variants at L3.
+- Archery Range L1–5: bowman L1, crossbowman L2, skilled bowman L3, arbalest L4.
+- Siege Workshop L1–3: catapult L1, siege engine L3; needs TH3.
+- Blacksmith L1–3: Weapons (+10% dmg/tier), Armour (+2/tier), Tools.
+- Watchtower L0–4: intel (sec 6).
+- Market L1–5: trade (sec 7).
+- Embassy L1–3: alliances, 1/2/2 ally slots.
+
+## 4. Units (cost W/S/I/G + gold, upkeep grain/min, HP, armour, damage, range, accuracy, speed m/s, carry, train time, req)
+- Footman 40/20/30/10 +0g, 1, 100, 2, 10–14, melee, -, 5, 40, 20s, Barracks 1
+- Trained Footman 60/30/60/20 +5g, 1, 140, 4, 14–18, melee, -, 5, 50, 30s, Barracks 3
+- Spearman 50/10/40/10 +0g, 1, 110, 3, 9–13 reach 2 m, strikes first, x2 vs siege, 5, 30, 22s, Barracks 1
+- Trained Spearman 70/20/70/20 +5g, 1, 150, 5, 13–17 reach 2 m, x2 vs siege, 5, 40, 32s, Barracks 3
+- Bowman 60/0/20/10 +0g, 1, 70, 0, 8–12, 20 m, 55%, 6, 20, 20s, Range 1
+- Skilled Bowman 80/0/40/20 +5g, 1, 80, 1, 10–14, 24 m, 70%, 6, 25, 30s, Range 3
+- Crossbowman 50/10/70/15 +10g, 1, 90, 3, 18–24 every 2.5 s, 18 m, 70%, 4.5, 25, 30s, Range 2 + Blacksmith 2
+- Skilled Arbalest 70/20/110/20 +20g, 2, 110, 4, 26–34 every 3 s ignores 50% armour, 22 m, 80%, 4, 25, 40s, Range 4
+- Short-range Catapult 150/120/60/30 +20g, 3, 200, 2, 60 to units (3 m splash) or 150 to walls/buildings, 30 m, 40%, 3, 0, 60s, Siege 1; can't breach walls L3+ alone
+- Siege Engine (covered ram) 250/150/150/40 +40g, 4, 450, 8, 300 to walls/gates/buildings only, melee, 2.5, 0, 90s, Siege 3
+Combat: damage = uniform roll - armour (min 1). Real projectiles; a miss deviates and can hit someone else. Units target nearest enemy. Spears beat melee charge, archers beat slow units, catapults beat clumps, melee beats archers once closed. Wall defenders +25% range, -50% ranged damage taken. Gate HP = 40% of wall HP, default breach point.
+
+## 5. Marches, raids, captures
+Road graph: 4 towns (one per quadrant), 2 neutral forts at crossroads, central Lumbria Exchange (neutral market). Army speed = slowest unit; ETA = path length / speed.
+Send: pick units + mode RAID or CAPTURE. Recall allowed until 75% of path covered.
+Defender on warning: MEET ON ROAD (pick intercept node, no walls; win = outskirts safe) or HOLD AT TOWN (wall bonus, outskirts exposed; a raid never assaults walls; raiders plunder fields while wall archers shoot those in range).
+Raid result (attacker wins or town holds inside): loot stock up to total carry (not the 15% Hideout share), up to 25% of Treasury gold, optional burn toggle burns up to 2 outer fields (0 output until repaired at 50% of last upgrade cost). Survivors walk home with loot.
+Capture: breach gate/wall, defeat garrison, hold Town Hall square with >=10 units for 60 s (banner raise; defender may counterattack). Success: town is yours, every building -1 level, stock halved.
+Forts: neutral, 20 units, L2 wall, no economy. Owner gets +10% production, forward base. Don't count toward win.
+
+## 6. Military intelligence (Watchtower)
+- L0: "Attack incoming!" with ETA ±50%.
+- L1: exact ETA + attacker identity.
+- L2: relative size band (Smaller/Similar/Larger/Overwhelming vs your garrison).
+- L3: composition (infantry/ranged/siege %) + mode (Raid/Capture).
+- L4: exact counts; also spots armies on any road within 1 node of your territory.
+Allies share intel at their own level.
+
+## 7. Trade and alliances
+- Market: post offers to AI towns (e.g. 200 wood for 120 iron); AI accepts if it matches its deficit and isn't hostile. 2 merchants per Market level, 500 carry each; merchants walk roads.
+- Fixed swap at any Market: 3:1 any resource, 2:1 at Market L5.
+- Lumbria Exchange: buy/sell for gold. mid = base x 20 / stock, clamped 0.4–2.5x base, 10% spread, stock drifts back to reference. Base: wood 1, stone 1, iron 2, grain 1 gold.
+
+## 7b. Alliances
+Propose at Embassy for 100 gold; slots 1/2/2 by Embassy level. AI relations -100..+100, accepts at >= +30. Fair trade +5, gift +1 per 50 resources, raiding that AI -50. Allies can't attack each other, share intel at their Watchtower level, can send reinforcements along roads that defend as your own. Raiding an ally breaks the alliance and drops all AI relations with you by 60.
+
+## 8. AI rivals
+- The Baron (blue): turtle builder; rushes walls + Watchtower, trades a lot, attacks only with overwhelming odds.
+- The Warlord (red): early raider; targets weakest/least-defended town, burns fields, rarely allies.
+- The Merchant (gold): trade economy; allies easily, mixed armies, goes after neutral forts.
+Loop every 15 s: 1) fix biggest economic deficit, keep grain surplus positive; 2) spend on personality priorities; 3) target by power ratio (own army / target's estimated defence): raid if > 1.2 or target outskirts undefended; capture if > 1.8 and has siege; 4) when warned: meet on road if own army >= attacker estimate, else hold at town.
+Difficulty multiplies AI production 0.8 / 1.0 / 1.25. No AI attacks the player in the first 5 minutes.
+(Note: player's team is blue in art; give the Baron a different colour in-game if it clashes, e.g. purple/green.)
+
+## 9. Win condition and start
+Win: control 3 of 4 towns (capital counts; forts don't). Lose: capital falls while holding no other town. AI towns can capture each other and the player.
+Start: Town Hall 1, Wall 0, Barracks 1, Warehouse 1, Granary 1, 2 Houses, all 8 fields L1, workshops L0, 300 of each resource, 100 gold, 6 footmen.
+
+## 10. Art direction
+Warm stylised low-poly medieval, 3/4 isometric camera. Grey crenellated stone walls, square towers, gatehouse, blue banners; timber houses with red-tile roofs; palisades, pines, bushes; dirt battlefields, stone bridges. Chunky readable units: player blue, enemies rust/brown. Arrows visibly in flight, catapult smoke, small fires on hits. Placeholder low-poly tonight.
+
+## 11. Suggested phases
+P1 map/roads/economy skeleton; P2 buildings/upgrades/build queue/HUD; P3 training, road marching, TABS-lite combat; P4 raids/captures/walls/warnings/intel/recall; P5 AI/Market/Exchange/alliances; P6 win/lose flow, balance, polish.
+
+## Assumptions to confirm with Super PantMan
+Only towns count toward win (not forts); resources wood/stone/iron/grain + gold; AI can capture player's town.
