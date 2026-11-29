@@ -1,6 +1,11 @@
 extends PanelContainer
 ## Town panel for the player's town: "Inside the walls" building slots,
-## "Outskirts" field plots, and the build queue with progress bars.
+## "Outskirts" field plots (with repair for burned ones), the "Military" tab,
+## and the build queue with progress bars.
+
+signal send_army_requested
+
+const MilitaryTabScript: GDScript = preload("res://scripts/ui/military_tab.gd")
 
 var town_id: String = Game.PLAYER_TOWN
 ## target -> {"title": Label, "info": Label, "cost": Label, "button": Button}
@@ -8,6 +13,7 @@ var _rows: Dictionary = {}
 var _queue_box: VBoxContainer
 var _title: Label
 var _tabs: TabContainer
+var military: MilitaryTab
 
 
 func _ready() -> void:
@@ -34,6 +40,10 @@ func _ready() -> void:
 	for i: int in Game.town(town_id).fields.size():
 		outer_targets.append(Town.field_target(i))
 	_tabs.add_child(_make_tab("Outskirts", outer_targets))
+	military = MilitaryTabScript.new()
+	military.name = "Military"
+	military.send_army_requested.connect(func() -> void: send_army_requested.emit())
+	_tabs.add_child(military)
 	var qtitle := Label.new()
 	qtitle.text = "Build queue"
 	root.add_child(qtitle)
@@ -78,7 +88,11 @@ func _make_tab(tab_name: String, targets: Array[String]) -> Control:
 
 
 func _on_upgrade(target: String) -> void:
-	Game.request_upgrade(town_id, target)
+	var t: Town = Game.town(town_id)
+	if Town.is_field_target(target) and bool(t.fields[Town.field_index(target)]["burned"]):
+		Game.request_repair(town_id, Town.field_index(target))
+	else:
+		Game.request_upgrade(town_id, target)
 	refresh()
 
 
@@ -105,6 +119,14 @@ func refresh() -> void:
 		b.disabled = reason != ""
 		b.text = "Upgrade" if reason == "" else reason
 		b.tooltip_text = reason
+		if reason == "Burned":
+			var repair: Dictionary = t.repair_cost(Town.field_index(target))
+			b.disabled = not t.can_afford(repair)
+			b.text = "Repair"
+			b.tooltip_text = "Repair: %s" % cost_text(repair)
+			(row["cost"] as Label).text = "Repair: %s" % cost_text(repair)
+	if military.visible:
+		military.refresh()
 	_refresh_queue(t)
 
 

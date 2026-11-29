@@ -103,6 +103,14 @@ func request_upgrade(town_id: String, target: String) -> bool:
 	return true
 
 
+func request_repair(town_id: String, index: int) -> bool:
+	var t: Town = town(town_id)
+	if t == null or not t.repair_field(index):
+		return false
+	resources_changed.emit(town_id)
+	return true
+
+
 func request_training(town_id: String, unit_id: String, count: int) -> bool:
 	var t: Town = town(town_id)
 	if t == null or not Military.queue_training(t, unit_id, count):

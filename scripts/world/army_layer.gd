@@ -1,0 +1,54 @@
+extends Node3D
+## Spawns one army visual per Game army and moves it along its road.
+
+const ARMY_SCENE: PackedScene = preload("res://scenes/art/army.tscn")
+
+## army id -> visual node
+var visuals: Dictionary = {}
+
+
+func _ready() -> void:
+	Game.army_removed.connect(_on_removed)
+
+
+func _process(_delta: float) -> void:
+	sync()
+
+
+func sync() -> void:
+	for a: Army in Game.armies:
+		if not visuals.has(a.id):
+			var v: Node3D = ARMY_SCENE.instantiate()
+			v.set("army_id", a.id)
+			v.set("color", _color_of(a))
+			v.position = a.position(Game.roads)
+			add_child(v)
+			visuals[a.id] = v
+		visuals[a.id].sync(a)
+	for id: int in visuals.keys():
+		if Game.army(id) == null:
+			_on_removed(id)
+
+
+func _on_removed(id: int) -> void:
+	if visuals.has(id):
+		(visuals[id] as Node).queue_free()
+		visuals.erase(id)
+
+
+func _color_of(a: Army) -> Color:
+	var home: Town = Game.town(a.origin)
+	return home.color if home != null else Palette.NEUTRAL
+
+
+## Id of the army closest to a ground point within `radius`, or -1.
+func army_at(p: Vector3, radius: float = 4.0) -> int:
+	var best: int = -1
+	var best_d: float = radius
+	for a: Army in Game.armies:
+		var q: Vector3 = a.position(Game.roads)
+		var d: float = Vector2(p.x, p.z).distance_to(Vector2(q.x, q.z))
+		if d < best_d:
+			best_d = d
+			best = a.id
+	return best
