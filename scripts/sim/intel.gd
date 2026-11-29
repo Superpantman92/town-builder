@@ -1,27 +1,27 @@
 class_name Intel
 extends RefCounted
-## Military intelligence about an incoming army (GDD section 6). Pure logic:
-## what a defender with a given Watchtower level learns about an attack.
+## Attack warnings and army visibility at each Watchtower level (E3).
 
 const BANDS: Array[String] = ["Smaller", "Similar", "Larger", "Overwhelming"]
-## Fixed ETA skew bounds at Watchtower 0 (ETA shown x skew).
-const SKEW_MIN := 0.5
-const SKEW_MAX := 1.5
+static func config() -> Dictionary:
+	return Defs.econ("intel")
 
 
-## A fixed random skew for one attack, in [SKEW_MIN, SKEW_MAX].
+## A fixed random skew for one attack, rather than a new roll each frame.
 static func roll_skew(rng: RandomNumberGenerator) -> float:
-	return rng.randf_range(SKEW_MIN, SKEW_MAX)
+	var bounds: Array = config()["warning_eta_skew"]
+	return rng.randf_range(float(bounds[0]), float(bounds[1]))
 
 
 ## Size band of the attacker vs the defender garrison (by unit count).
 static func size_band(attacker_count: int, garrison_count: int) -> String:
 	var ratio: float = float(attacker_count) / float(maxi(garrison_count, 1))
-	if ratio < 0.75:
+	var bounds: Array = config()["warning_size_ratios"]
+	if ratio < float(bounds[0]):
 		return BANDS[0]
-	if ratio <= 1.33:
+	if ratio <= float(bounds[1]):
 		return BANDS[1]
-	if ratio <= 2.5:
+	if ratio <= float(bounds[2]):
 		return BANDS[2]
 	return BANDS[3]
 
@@ -49,6 +49,17 @@ static func unit_class(unit_id: String) -> String:
 	return "infantry"
 
 
+## An open road segment is visible when both ends are in sight. A unit
+## standing exactly on the boundary node is visible even if its next edge isn't.
+static func road_army_visible(a: Army, roads: RoadGraph, nodes: Dictionary) -> bool:
+	var edge: Array[String] = a.current_edge()
+	if nodes.has(edge[0]) and nodes.has(edge[1]):
+		return true
+	if nodes.has(edge[0]):
+		return a.position(roads).is_equal_approx(roads.position_of(edge[0]))
+	return false
+
+
 ## Everything a defender at `level` sees. Keys always present: "level",
 ## "eta" (shown ETA in s), "eta_exact" (bool). Higher levels add "attacker",
 ## "band", "composition", "mode", "units". "recallable" is always known.
@@ -68,10 +79,10 @@ static func report(a: Army, level: int, garrison_count: int, skew: float) -> Dic
 
 
 ## One-line text for the banner / event log.
-static func describe(r: Dictionary, attacker_name: String = "") -> String:
-	var parts: PackedStringArray = ["Attack incoming!"]
-	if r.has("attacker"):
-		parts[0] = "%s attacks!" % (attacker_name if attacker_name != "" else String(r["attacker"]))
+static func describe(r: Dictionary, attacker_name: String = "", include_attacker: bool = true) -> String:
+	var parts: PackedStringArray = []
+	if include_attacker:
+		parts.append("%s attacks!" % (attacker_name if attacker_name != "" else String(r["attacker"])) if r.has("attacker") else "Attack incoming!")
 	var eta_s: String = "%02d:%02d" % [int(r["eta"]) / 60, int(r["eta"]) % 60]
 	parts.append(("ETA %s" if bool(r["eta_exact"]) else "ETA ~%s") % eta_s)
 	if r.has("band"):
@@ -84,6 +95,4 @@ static func describe(r: Dictionary, attacker_name: String = "") -> String:
 		for id: String in r["units"]:
 			u.append("%d %s" % [int(r["units"][id]), Defs.unit(id).get("name", id)])
 		parts.append(", ".join(u))
-	if not bool(r["recallable"]):
-		parts.append("can no longer be recalled")
 	return " · ".join(parts)

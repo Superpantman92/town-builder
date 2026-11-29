@@ -1,5 +1,5 @@
 extends Node3D
-## Spawns one army visual per Game army and moves it along its road.
+## Spawns visuals for armies in sight and moves them along their roads.
 
 const ARMY_SCENE: PackedScene = preload("res://scenes/art/army.tscn")
 
@@ -18,7 +18,11 @@ func _process(_delta: float) -> void:
 
 
 func sync() -> void:
-	for a: Army in Game.armies:
+	var visible_armies: Array[Army] = Game.visible_armies(Game.PLAYER_TOWN)
+	var in_sight: Dictionary = {}
+	var at_node: Dictionary = {}
+	for a: Army in visible_armies:
+		in_sight[a.id] = true
 		if not visuals.has(a.id):
 			var v: Node3D = ARMY_SCENE.instantiate()
 			v.set("army_id", a.id)
@@ -30,23 +34,23 @@ func sync() -> void:
 		visuals[a.id].set("selected", a.id == selected_id)
 		# In battle, the engagement layer draws every soldier instead.
 		(visuals[a.id] as Node3D).visible = a.engagement_id < 0
-	# Armies standing at the same node form up side by side in the square.
-	var at_node: Dictionary = {}
-	for a: Army in Game.armies:
-		if a.state == Army.State.MARCHING or a.off_road:
+		# Armies standing at the same node form up side by side in the square.
+		if a.engagement_id >= 0 or a.state == Army.State.MARCHING or a.off_road:
 			continue
 		var k: String = a.location()
 		var n: int = int(at_node.get(k, 0))
 		at_node[k] = n + 1
 		(visuals[a.id] as Node3D).position += Vector3(-6.0 + 6.0 * float(n), 0, 8.0)
 	for id: int in visuals.keys():
-		if Game.army(id) == null:
+		if not in_sight.has(id):
 			_on_removed(id)
 
 
 func _on_removed(id: int) -> void:
 	if visuals.has(id):
-		(visuals[id] as Node).queue_free()
+		var visual: Node3D = visuals[id]
+		visual.hide()
+		visual.queue_free()
 		visuals.erase(id)
 
 
@@ -59,7 +63,7 @@ func _color_of(a: Army) -> Color:
 func army_at(p: Vector3, radius: float = 4.0) -> int:
 	var best: int = -1
 	var best_d: float = radius
-	for a: Army in Game.armies:
+	for a: Army in Game.visible_armies(Game.PLAYER_TOWN):
 		var q: Vector3 = (visuals[a.id] as Node3D).position if visuals.has(a.id) else a.position(Game.roads)
 		var d: float = Vector2(p.x, p.z).distance_to(Vector2(q.x, q.z))
 		if d < best_d:

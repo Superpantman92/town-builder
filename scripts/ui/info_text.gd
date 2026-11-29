@@ -63,18 +63,27 @@ static func portrait(sel: Dictionary) -> Dictionary:
 				out["color"] = t.color if not t.is_fort or t.owner == Game.PLAYER_TOWN else Palette.NEUTRAL
 				out["subtitle"] = "%s of %s" % ["Fort" if t.is_fort else "Town", Game.owner_name(t.owner)]
 				lines.append("Wall L%d%s" % [t.level("wall"), " · BREACHED" if t.breach != "" else ""])
-				lines.append(intel_line(t))
+				if t.owner == Game.PLAYER_TOWN:
+					lines.append("Garrison: " + units_text(t.units))
 				if t.owner != "neutral" and t.owner != Game.PLAYER_TOWN:
 					var rel: int = Game.diplomacy.relation(Game.PLAYER_TOWN, t.owner)
 					lines.append("Relation %+d%s" % [rel, " · Allied" if Game.diplomacy.allied(Game.PLAYER_TOWN, t.owner) else ""])
 		"own_army", "enemy_army":
 			var a: Army = Game.army(int(sel["army"]))
-			if a == null:
+			if not Game.army_visible(a, Game.PLAYER_TOWN):
 				return out
 			out["title"] = a.name if a.name != "" else "%s army" % Game.owner_name(a.owner)
 			out["owner"] = a.owner
 			var home: Town = Game.town(a.origin)
 			out["color"] = home.color if home != null else Palette.NEUTRAL
+			if kind == "enemy_army":
+				out["title"] = "Army"
+				out["subtitle"] = "Army of %s" % Game.owner_name(a.owner)
+				var intel: Dictionary = Game.intel_report(a.id, Game.PLAYER_TOWN)
+				if intel.has("attacker"):
+					lines.append(Intel.describe(intel, "", false))
+				out["lines"] = lines
+				return out
 			var tail: String = Army.STATE_NAMES[a.state]
 			if a.engagement_id >= 0:
 				tail = "In battle"
@@ -85,36 +94,20 @@ static func portrait(sel: Dictionary) -> Dictionary:
 			var dest: Town = Game.site(a.order_target)
 			var where: String = dest.display_name if dest != null else String(Game.roads.nodes.get(a.order_target, {}).get("name", ""))
 			out["subtitle"] = "%s%s · %s" % [a.order_name(), " → " + where if where != "" else "", tail]
-			if kind == "own_army":
-				lines.append(units_text(a.units))
-				var flags: PackedStringArray = []
-				if a.burn_fields:
-					flags.append("Burn fields")
-				if a.fight_to_last:
-					flags.append("Fight to the last")
-				if not a.loot.is_empty():
-					flags.append("Carrying " + MilitaryTab.cost_short(a.loot))
-				if not flags.is_empty():
-					lines.append(" · ".join(flags))
-			else:
-				var r: Dictionary = Game.intel_report(a.id, Game.PLAYER_TOWN)
-				lines.append(Intel.describe(r, Game.owner_name(a.owner)) if not r.is_empty() else "%d units (estimate)" % a.size())
+			lines.append(units_text(a.units))
+			var flags: PackedStringArray = []
+			if a.burn_fields:
+				flags.append("Burn fields")
+			if a.fight_to_last:
+				flags.append("Fight to the last")
+			if not a.loot.is_empty():
+				flags.append("Carrying " + MilitaryTab.cost_short(a.loot))
+			if not flags.is_empty():
+				lines.append(" · ".join(flags))
 			out["bar"] = a.strength()
 			out["bar_text"] = "Strength %d%%" % roundi(a.strength() * 100.0)
 	out["lines"] = lines
 	return out
-
-
-## What the player's Watchtower shows about a site's garrison.
-static func intel_line(t: Town) -> String:
-	var lv: int = Game.intel_level(Game.PLAYER_TOWN, t.id)
-	if t.owner == Game.PLAYER_TOWN:
-		return "Garrison: " + units_text(t.units)
-	if lv <= 0:
-		return "Garrison: unknown (build a Watchtower)"
-	if lv <= 2:
-		return "Garrison: about %d units" % (roundi(t.unit_count() / 5.0) * 5)
-	return "Garrison: " + units_text(t.units)
 
 
 ## Info / View Intel tab body (BBCode).

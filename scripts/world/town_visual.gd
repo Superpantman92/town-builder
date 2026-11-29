@@ -29,6 +29,9 @@ func _ready() -> void:
 	Game.walls_changed.connect(func(id: String) -> void:
 		if id == town_id:
 			rebuild())
+	Game.site_captured.connect(func(id: String, _owner: String) -> void:
+		if id == town_id:
+			rebuild())
 	rebuild()
 
 
@@ -39,6 +42,7 @@ func _on_build_finished(id: String, _target: String, _level: int) -> void:
 
 func rebuild() -> void:
 	if _content != null:
+		_content.hide()
 		_content.queue_free()
 	_content = Node3D.new()
 	_content.name = "Content"
@@ -184,7 +188,10 @@ static func target_at(town: Town, local: Vector3) -> String:
 
 func _build_inner(town: Town) -> void:
 	MeshKit.cylinder(_content, WALL_RADIUS - 0.5, 0.06, Vector3(0, 0.03, 0), Color(0.6, 0.52, 0.38), 8)
-	_place_building("town_hall", town.level("town_hall"), Vector3(0, 0, -1.5), 0.0, town.color)
+	var owned: bool = town.owner == Game.PLAYER_TOWN
+	_place_building("town_hall", town.level("town_hall") if owned else 1, Vector3(0, 0, -1.5), 0.0, town.color)
+	if not owned:
+		return
 	for i: int in town.plots.size():
 		if bool(town.plots[i]["inside"]):
 			_build_plot(town, i)

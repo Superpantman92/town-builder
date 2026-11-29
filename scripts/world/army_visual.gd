@@ -116,10 +116,13 @@ func sync(a: Army) -> void:
 	_column.visible = not strategic
 	_token.visible = strategic
 	var s: float = a.strength()
+	var own: bool = a.owner == Game.PLAYER_TOWN
+	_bar_fill.visible = own
 	_bar_fill.scale = Vector3(maxf(s, 0.02), 1, 1)
 	_bar_fill.position.x = -2.0 * (1.0 - s)
 	_selected_ring.visible = selected
-	var warned: bool = Game.warnings.has(a.id) and Game.watches(Game.PLAYER_TOWN, Game.warnings[a.id]["town"])
+	var warned: bool = Game.warnings.has(a.id) and Game.watches(Game.PLAYER_TOWN, Game.warnings[a.id]["town"]) \
+			and Game.intel_level(Game.PLAYER_TOWN) >= 1
 	_alert.visible = warned
 	if warned:
 		var pulse: float = 1.0 + 0.25 * sin(Time.get_ticks_msec() / 150.0)
@@ -130,7 +133,9 @@ func sync(a: Army) -> void:
 
 
 static func label_text(a: Army, warned: bool = false) -> String:
-	var who: String = a.name if a.name != "" and a.owner == Game.PLAYER_TOWN else Game.owner_name(a.owner)
+	if a.owner != Game.PLAYER_TOWN:
+		return "%s%s army" % ["! " if warned else "", Game.owner_name(a.owner)]
+	var who: String = a.name if a.name != "" else Game.owner_name(a.owner)
 	var icon: String = a.order_icon()
 	var tail: String = Game.format_clock(ceilf(a.eta())) if a.state == Army.State.MARCHING else Army.STATE_NAMES[a.state]
 	return "%s%s%s · %d · %s" % ["! " if warned else "", (icon + " ") if icon != "" else "", who, a.size(), tail]

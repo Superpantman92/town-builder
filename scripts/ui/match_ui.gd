@@ -29,6 +29,7 @@ var modal: PanelContainer
 var picker: PanelContainer
 var form: PanelContainer
 var log_panel: PanelContainer
+var advisor_panel: ScreenPanel
 var armies_popup: PanelContainer
 var menu_popup: Control
 var trade_strip: Control
@@ -47,6 +48,7 @@ var _queue_text: Label
 var _queue_progress: ProgressBar
 var _hint_label: Label
 var _log_label: Label
+var _log_reports: VBoxContainer
 var _armies_list: VBoxContainer
 var _timer: float = 0.0
 
@@ -99,7 +101,10 @@ func _ready() -> void:
 	_build_log()
 	_build_armies_popup()
 	_build_menu()
+	_build_advisor()
 	Game.army_removed.connect(_on_army_removed)
+	Game.advisor_report_delivered.connect(_open_advisor)
+	Game.event_logged.connect(_on_logged)
 	select(ActionCatalog.sel_none())
 
 
@@ -110,7 +115,7 @@ func _exit_tree() -> void:
 
 ## True while the pause menu or any centred modal / pop-up is open.
 func overlay_open() -> bool:
-	return modal.visible or picker.visible or form.visible or menu_popup.visible or place_trade_panel.visible
+	return modal.visible or picker.visible or form.visible or menu_popup.visible or place_trade_panel.visible or advisor_panel.visible
 
 
 # --- Layout -----------------------------------------------------------------
@@ -332,17 +337,71 @@ func _build_log() -> void:
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	log_panel.add_child(scroll)
+	var rows := VBoxContainer.new()
+	rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(rows)
+	_log_reports = VBoxContainer.new()
+	rows.add_child(_log_reports)
 	_log_label = Label.new()
 	_log_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_log_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_log_label.add_theme_font_size_override("font_size", 12)
-	scroll.add_child(_log_label)
+	rows.add_child(_log_label)
+
+
+func _refresh_log() -> void:
+	for child: Node in _log_reports.get_children():
+		_log_reports.remove_child(child)
+		child.queue_free()
+	for i: int in range(Game.advisor_reports.size() - 1, -1, -1):
+		var report: Dictionary = Game.advisor_reports[i]
+		var button := Button.new()
+		button.text = "[%s] Read Advisor Report" % Game.format_clock(report["at"])
+		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		button.focus_mode = Control.FOCUS_NONE
+		button.pressed.connect(_open_advisor.bind(report))
+		_log_reports.add_child(button)
+	_refresh_log_events()
+
+
+func _on_logged(_line: String) -> void:
+	if log_panel.visible:
+		_refresh_log_events()
+
+
+func _refresh_log_events() -> void:
+	_log_label.text = "\n".join(Game.events) if not Game.events.is_empty() else "Nothing yet"
+
+
+func _open_advisor(report: Dictionary) -> void:
+	log_panel.hide()
+	if get_viewport_rect().size.x < 1120.0:
+		trade_strip.hide()
+	advisor_panel.call("show_report", report)
 
 
 func _build_armies_popup() -> void:
 	armies_popup = _popup("ArmiesPopup", 320, 220)
 	_armies_list = VBoxContainer.new()
 	armies_popup.add_child(_armies_list)
+
+
+func _build_advisor() -> void:
+	# The report opens over the tutorial and attack banner, below the pause menu.
+	var layer := CanvasLayer.new()
+	layer.name = "AdvisorLayer"
+	layer.layer = 4
+	add_child(layer)
+	var backdrop := ColorRect.new()
+	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	backdrop.color = Color(0, 0, 0, 0.20)
+	backdrop.hide()
+	layer.add_child(backdrop)
+	advisor_panel = preload("res://scripts/ui/advisor_panel.gd").new()
+	advisor_panel.theme = UiTheme.get_theme()
+	layer.add_child(advisor_panel)
+	advisor_panel.visibility_changed.connect(func() -> void: backdrop.visible = advisor_panel.visible)
+	Game.match_ended.connect(func(_won: bool) -> void: advisor_panel.close())
 
 
 func _build_menu() -> void:
@@ -363,7 +422,7 @@ func _toggle(p: Control) -> void:
 		other.hide()
 	p.visible = show_it
 	if p == log_panel:
-		_log_label.text = "\n".join(Game.events) if not Game.events.is_empty() else "Nothing yet"
+		_refresh_log()
 	elif p == armies_popup:
 		_refresh_armies_list()
 
@@ -435,11 +494,11 @@ func _on_army_removed(id: int) -> void:
 func _process(delta: float) -> void:
 	SiteLabel.hidden_by_ui = overlay_open()
 	# Toasts share the top-right corner with the centred pop-ups: hide them meanwhile.
-	toasts.visible = not (modal.visible or picker.visible or form.visible or log_panel.visible or armies_popup.visible or menu_popup.visible or place_trade_panel.visible)
+	toasts.visible = advisor_panel.visible or not (modal.visible or picker.visible or form.visible or log_panel.visible or armies_popup.visible or menu_popup.visible or place_trade_panel.visible)
 	# At narrow scaled sizes the centred modal can reach the right edge; give it
 	# the stage while it is open and bring the offer strip back afterwards.
 	var narrow: bool = get_viewport_rect().size.x < 1120.0
-	trade_strip.visible = not place_trade_panel.visible and not (modal.visible and narrow)
+	trade_strip.visible = not place_trade_panel.visible and not ((modal.visible or advisor_panel.visible) and narrow)
 	_timer += delta
 	if _timer >= 0.25:
 		_timer = 0.0
@@ -447,7 +506,8 @@ func _process(delta: float) -> void:
 
 
 func refresh() -> void:
-	if selection.get("kind", "") in ["own_army", "enemy_army"] and Game.army(int(selection["army"])) == null:
+	if selection.get("kind", "") in ["own_army", "enemy_army"] \
+			and not Game.army_visible(Game.army(int(selection["army"])), Game.PLAYER_TOWN):
 		deselect()
 		return
 	var p: Dictionary = InfoText.portrait(selection)
@@ -477,6 +537,8 @@ func press(id: String) -> String:
 		return result
 	if result.begins_with("modal:"):
 		open_modal(result.substr(6))
+	elif result == "advisor":
+		_open_advisor(Game.advisor_reports.back() if not Game.advisor_reports.is_empty() else {})
 	elif result.begins_with("target:"):
 		begin_target(result.substr(7))
 	elif result.begins_with("picker:"):
@@ -509,7 +571,7 @@ func open_modal(tab: String) -> void:
 func open_place_trade() -> void:
 	if modal.visible:
 		modal.hide()
-	for p: Control in [picker, form, log_panel, armies_popup]:
+	for p: Control in [advisor_panel, picker, form, log_panel, armies_popup]:
 		p.hide()
 	trade_strip.hide()
 	place_trade_panel.call("open")
@@ -535,6 +597,8 @@ func handle_key(keycode: int) -> bool:
 	if menu_popup.visible:
 		# The pause menu swallows game keys.
 		return true
+	if advisor_panel.visible:
+		return false
 	var id: String = ActionCatalog.action_for_key(selection, keycode)
 	if id == "":
 		return false
@@ -547,6 +611,9 @@ func handle_key(keycode: int) -> bool:
 func back_out() -> bool:
 	if menu_popup.visible:
 		menu_popup.call("back")
+		return true
+	if advisor_panel.visible:
+		advisor_panel.close()
 		return true
 	if place_trade_panel.visible:
 		close_place_trade()

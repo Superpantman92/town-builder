@@ -21,6 +21,18 @@
 		2.0,
 		4.0
 	],
+	"intel": {
+		"base_road_hops": 1,
+		"territory_road_hops": [0, 2, 3],
+		"map_wide_level": 3,
+		"warning_eta_skew": [0.5, 1.5],
+		"warning_size_ratios": [0.75, 1.33, 2.5],
+		"report_interval_s": 600.0,
+		"report_delay_s": 300.0,
+		"stock_divisor": 10.0,
+		"economy_bands": [50.0, 125.0, 250.0],
+		"military_bands": [64.0, 256.0, 768.0]
+	},
 	"tool_bonus_per_tier": [
 		0.0,
 		0.15,
@@ -753,7 +765,7 @@
 					"time": 120
 				}
 			],
-			"description": "Intel on incoming armies and rivals."
+			"description": "Improves advisor reports, incoming attack warnings and army visibility on the road map."
 		},
 		{
 			"id": "storehouse",

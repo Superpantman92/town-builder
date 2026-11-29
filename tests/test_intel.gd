@@ -33,7 +33,7 @@ func test_skew_bounds() -> void:
 	rng.seed = 4
 	for i: int in 200:
 		var s: float = Intel.roll_skew(rng)
-		assert_between(s, Intel.SKEW_MIN, Intel.SKEW_MAX)
+		assert_between(s, 0.5, 1.5)
 
 
 func test_levels_reveal_more() -> void:
@@ -124,18 +124,120 @@ func test_meet_on_road_intercepts() -> void:
 	assert_eq(int(Game.player_town().units.get("footman", 0)), 0)
 
 
-func test_spotting_at_watchtower_4() -> void:
-	var a: Army = Game.send_army("merchant", "player", {"footman": 3}, Army.Mode.RAID)
-	assert_false(Game.spotted_armies("player").has(a))
-	Game.player_town().set_level("watchtower", 4)
-	# Goldhaven -> wp_s -> Ashford: spotted once it is on the wp_s road.
-	var seen: bool = false
-	for i: int in 400:
-		a.advance(0.5)
-		if Game.spotted_armies("player").has(a):
-			seen = true
-			break
-	assert_true(seen)
+func test_army_sight_by_level() -> void:
+	var a: Army = Game.create_army("baron", {"footman": 1})
+	var nodes: Array[String] = ["baron", "wp_nw", "fort_west", "exchange", "wp_n_in"]
+	var first_visible_at: Array[int] = [0, 0, 1, 2, 3]
+	var own: Army = Game.create_army("player", {"footman": 1})
+	own.station("wp_n_in")
+	for level: int in 4:
+		Game.player_town().set_level("watchtower", level)
+		for i: int in nodes.size():
+			a.station(nodes[i])
+			var expected: bool = level >= first_visible_at[i]
+			assert_eq(Game.visible_armies("player").has(a), expected, "L%d at %s" % [level, nodes[i]])
+			assert_eq(Game.army_visible(a, "player"), expected)
+			assert_true(Game.army_visible(own, "player"))
+			assert_true(Game.roads.nodes.has(nodes[i]), "map locations stay known")
+
+
+func test_army_sight_changes_when_it_marches_across_the_boundary() -> void:
+	var a: Army = Game.send_army("baron", "player", {"footman": 3}, Army.Mode.RAID)
+	a.travelled = Game.roads.edge_length("baron", "wp_nw")
+	assert_true(Game.army_visible(a, "player"), "the boundary node is visible")
+	a.travelled += 3.0
+	assert_true(Game.army_visible(a, "player"), "the army is still in the town outskirts")
+	a.travelled += 9.0
+	assert_false(Game.army_visible(a, "player"), "beyond both the outskirts and the boundary node is fogged")
+	Game.diplomacy.make_alliance("player", "merchant")
+	Game.town("merchant").set_level("watchtower", 1)
+	Game.town("baron").set_level("watchtower", 3)
+	assert_eq(Game.intel_level("player"), 1, "only direct allies share Watchtower levels")
+	assert_true(Game.army_visible(a, "player"), "the ally extends sight from Ashford")
+	Game.break_alliance("player", "merchant")
+	assert_false(Game.army_visible(a, "player"), "the alliance benefit ends immediately")
+
+
+func test_warning_banner_observes_level_gates() -> void:
+	var banner: PanelContainer = preload("res://scripts/ui/warning_banner.gd").new()
+	add_child_autofree(banner)
+	var a: Army = _attack({"footman": 4, "bowman": 2, "catapult": 1}, Army.Mode.CAPTURE)
+	a.name = "Private Army Name"
+	var detail: Label = banner.find_child("Detail", true, false)
+	for level: int in 4:
+		Game.player_town().set_level("watchtower", level)
+		banner.refresh()
+		assert_eq(banner.title.text.contains("The Warlord"), level >= 1)
+		assert_false(banner.title.text.contains(a.name))
+		assert_eq(detail.text.contains("ETA ~"), level == 0)
+		assert_eq(detail.text.contains("Size:"), level >= 2)
+		assert_eq(detail.text.contains("inf 57%"), level >= 3)
+		assert_eq(detail.text.contains("Capture"), level >= 3)
+		assert_false(detail.text.contains("Footman"))
+	assert_true(Game.intel_report(a.id, "merchant").is_empty(), "uninvolved lords receive no warning")
+
+
+func test_map_applies_fog_to_army_picking_and_battle_markers() -> void:
+	var main: Node3D = preload("res://scenes/main.tscn").instantiate()
+	add_child_autofree(main)
+	Game.ai_enabled = false
+	var a: Army = Game.create_army("baron", {"footman": 2})
+	a.station("exchange", Army.State.MARCHING)
+	var pos: Vector3 = a.position(Game.roads)
+	var layer: Node3D = main.armies
+	layer.sync()
+	assert_false(layer.visuals.has(a.id))
+	assert_ne(main.selection_at(pos)["kind"], "enemy_army")
+	Game.player_town().set_level("watchtower", 2)
+	layer.sync()
+	assert_true((layer.visuals[a.id] as Node3D).visible)
+	assert_eq(main.selection_at(pos)["army"], a.id)
+	main.ui.select(ActionCatalog.sel_army(a.id))
+	Game.player_town().set_level("watchtower", 0)
+	main.ui.refresh()
+	assert_eq(main.ui.selection["kind"], "none")
+	var b: Army = Game.create_army("warlord", {"footman": 2})
+	b.station("exchange")
+	var battle: Engagement = Game._start_engagement(a, pos, b, pos + Vector3(0, 0, 3))
+	var battles: Node3D = main.get_node("EngagementLayer")
+	battles.sync()
+	assert_false(Game.has_latest_battle)
+	assert_null(battles.get_node_or_null("Engagement%d" % battle.id))
+	Game.player_town().set_level("watchtower", 3)
+	battles.sync()
+	assert_not_null(battles.get_node_or_null("Engagement%d" % battle.id))
+
+
+func test_watchtower_costs_resources_at_each_level() -> void:
+	for level: int in range(1, 4):
+		var cost: Dictionary = Town.level_cost("watchtower", level)
+		assert_false(cost.is_empty())
+		assert_eq(float(cost.get("gold", 0.0)), 0.0)
+
+
+func test_town_visual_keeps_inner_plots_private_until_capture() -> void:
+	var rival: Town = Game.town("baron")
+	rival.set_level("town_hall", 3)
+	rival.set_level("barracks", 1)
+	var outside: Dictionary = rival.plots[rival.free_plot(false)]
+	outside["building"] = "market"
+	outside["level"] = 1
+	var visual: Node3D = preload("res://scenes/art/town.tscn").instantiate()
+	visual.town_id = rival.id
+	add_child_autofree(visual)
+	Game.player_town().set_level("watchtower", 3)
+	assert_eq(_visual_buildings(visual), {"town_hall": 1, "market": 1})
+	rival.owner = Game.PLAYER_TOWN
+	Game.site_captured.emit(rival.id, rival.owner)
+	assert_eq(_visual_buildings(visual), {"town_hall": 3, "barracks": 1, "market": 1})
+
+
+func _visual_buildings(town: Node3D) -> Dictionary:
+	var buildings: Dictionary = {}
+	for child: Node in town._content.get_children():
+		if child.get_script() == preload("res://scripts/world/building_visual.gd"):
+			buildings[child.get("building_id")] = child.get("level")
+	return buildings
 
 
 func test_allies_cannot_attack_each_other() -> void:

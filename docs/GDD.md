@@ -138,7 +138,7 @@ Data lives in `data/units.json` (`military`). Code: `scripts/sim/battle_sim.gd` 
 ## 15. Prototype numbers added in phase 4
 Data lives in `data/ai.json` (AI, diplomacy, trade) and `data/units.json` (`military`).
 - Warnings: every RAID / CAPTURE sent at a town raises a warning (red banner, event log line, red pulsing marker under the army). Forts are not warned. A warning ends when the army arrives, is beaten or turns home.
-- Intel: the Watchtower level used is the best of the defender, the town's owner and the viewer's allies. L0 ETA x a fixed random skew in [0.5, 1.5] per attack. Size bands by unit count, attacker / garrison: < 0.75 Smaller, <= 1.33 Similar, <= 2.5 Larger, else Overwhelming. Composition classes: infantry (Barracks units), ranged (Archery Range), siege (Siege Workshop). L4 also spots any non-own army on a road edge touching a node within 1 step of an own town.
+- Intel and army visibility now follow the Phase E3a rules in section 20.
 - Meet on road: the banner offers all or half of the threatened town's garrison and an intercept node from the attacker's remaining path (nearest to the town first). Uses `Game.intercept`. Hold at town is the default.
 - AI loop every 15 s game time: defend (meet on road if own garrison power >= attacker estimate; estimate = exact units at intel L4, else attacker count x a footman), fix the lowest-stock resource field (grain first when grain net <= +0.1/min), one weighted build pick, one weighted train batch (only while grain net >= +0.3/min, batch 1–5, sized grain_net / 0.2), then attack. Power = sum count x hp x average damage; defence = garrison power x (1 + 10% per wall level). Strike force = army_share of the garrison (Baron 0.5, Warlord 0.8, Merchant 0.6), at least 6 units, one army out at a time. Raid if ratio > max(1.2, personality attack ratio) or the target has no garrison; capture if ratio > 1.8 (and > the personality ratio) and it has siege (forts are only captured). Personality attack ratios: Baron 2.5, Warlord 1.2, Merchant 1.5. Warlord targets the lowest defence and burns fields; the Merchant goes after forts. No AI target is the player before 300 s.
 - Difficulty multiplies AI production: Easy 0.8, Normal 1.0, Hard 1.25 (`Town.production_mult`).
@@ -359,3 +359,33 @@ All values live in `data/economy.json` (buildings, levels, outputs, plots, raid/
 - **Pacing note:** the first five minutes play out (tests/test_pacing.gd). With 5 TH1 plots and one
   Woodcutter (7.5 wood/min) TH2 (200 wood) lands around 30 minutes, not the 12-15 target; the next
   tuning pass should lower TH2's cost or raise TH1 output.
+
+## 20. Phase E3a: fog, Watchtower intel and advisor reports
+
+Intel tuning lives in `data/economy.json` under `intel`. The working Watchtower level
+is the highest across your towns and your direct allies' towns. The resource-only
+Watchtower costs are 40W/60S, 120W/160S/60I and 250W/300S/140I.
+
+| Level | Advisor report | Incoming attack warning | Army visibility |
+| --- | --- | --- | --- |
+| 0 | Your rank on each board | ETA with a fixed 0.5–1.5 multiplier per attack | All town outskirts and roads up to 1 node away |
+| 1 | Ranked faction names | Exact ETA and attacker name | Base plus 2 road nodes from each holding |
+| 2 | Ranked names, score bands and the diplomacy web | Adds the army size band | Base plus 3 road nodes from each holding |
+| 3 | Ranked names, exact scores, trends and diplomacy web | Adds composition and raid or capture | Map-wide, live |
+
+Towns, forts and roads are always on the map. Your armies and holdings are always visible.
+Beyond a town's outskirts, a road segment is in sight when both endpoints are in sight.
+Only your own towns show their Town Hall levels and inside plots. Attack size bands compare
+army count to garrison count, using at least 1 for the garrison: below 0.75 Smaller,
+through 1.33 Similar, through 2.5 Larger, and above 2.5 Overwhelming. Warning composition
+is the percentage of infantry, ranged and siege units.
+
+The first report arrives at 10:00 and repeats every 600 seconds of game time. Every report
+uses scores and alliances sampled 300 seconds earlier. A trend compares scores to the
+previous sample, or to the start of the match for the first report. The Log retains each
+report with the intel level available when it arrived.
+
+- Economic Power sums gross output per minute (including taxes) and stock value / 10 across a faction's towns.
+- Military Power sums the purchase cost value of all living units of the faction, including garrisons and field armies.
+- Stock and unit costs use the base exchange values (wood 1, stone 1, iron 2, grain 1, gold 1).
+- Weak / Moderate / Strong / Dominant cutoffs are 50 / 125 / 250 for Economic Power and 64 / 256 / 768 for Military Power. A score at a cutoff enters the higher band.

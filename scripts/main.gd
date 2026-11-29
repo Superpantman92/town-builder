@@ -110,9 +110,12 @@ func _process(_delta: float) -> void:
 
 ## Space: jump the camera to the most recent battle (else home).
 func focus_latest_battle() -> void:
-	if not Game.engagements.is_empty():
-		camera_rig.focus(Game.engagements[Game.engagements.size() - 1].center)
-	elif Game.has_latest_battle:
+	for i: int in range(Game.engagements.size() - 1, -1, -1):
+		var e: Engagement = Game.engagements[i]
+		if Game.engagement_visible(e, Game.PLAYER_TOWN):
+			camera_rig.focus(e.center)
+			return
+	if Game.has_latest_battle:
 		camera_rig.focus(Game.latest_battle_pos)
 	else:
 		focus_player()
@@ -139,7 +142,7 @@ const HOTKEYS := {
 func focus_selection() -> void:
 	var sel: Dictionary = ui.selection
 	var a: Army = Game.army(int(sel.get("army", -1)))
-	if a != null:
+	if Game.army_visible(a, Game.PLAYER_TOWN):
 		camera_rig.focus(a.position(Game.roads))
 	elif sel.get("kind", "none") != "none" and Game.roads.nodes.has(String(sel.get("site", ""))):
 		camera_rig.focus(Game.roads.position_of(sel["site"]))

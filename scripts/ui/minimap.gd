@@ -81,10 +81,12 @@ func _draw() -> void:
 		var r: float = 7.0 if n["kind"] == "town" else 5.0
 		draw_circle(p, r, c)
 		draw_arc(p, r, 0, TAU, 16, Color(0, 0, 0, 0.6), 1.0)
-	for a: Army in Game.armies:
+	for a: Army in Game.visible_armies(Game.PLAYER_TOWN):
 		var c: Color = owner_color(a.owner)
 		draw_circle(world_to_map(a.position(Game.roads)), 2.5, c.lightened(0.3))
 	for e: Engagement in Game.engagements:
+		if not Game.engagement_visible(e, Game.PLAYER_TOWN):
+			continue
 		var p: Vector2 = world_to_map(e.center)
 		draw_line(p + Vector2(-5, -5), p + Vector2(5, 5), UiTheme.RED, 2.0)
 		draw_line(p + Vector2(-5, 5), p + Vector2(5, -5), UiTheme.RED, 2.0)
