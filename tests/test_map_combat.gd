@@ -320,3 +320,38 @@ func test_wall_archers_shoot_raiders_in_the_inner_outskirts() -> void:
 
 func test_speeds_are_1_2_3() -> void:
 	assert_eq(Game.SPEEDS, [1.0, 2.0, 3.0] as Array[float])
+
+
+func test_main_scene_draws_battles_and_banner_buttons_order() -> void:
+	var main: Node3D = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	add_child_autofree(main)
+	await wait_process_frames(1)
+	Game.ai_enabled = false
+	Game.paused = true
+	var layer: Node3D = main.find_child("EngagementLayer", true, false)
+	assert_not_null(layer)
+	var a: Army = _army("player", {"footman": 10, "bowman": 4})
+	var b: Army = _army("baron", {"footman": 10})
+	var e: Engagement = Game._start_engagement(a, Vector3(-60, 0, 20), b, Vector3(-60, 0, 0))
+	Game.step(4.0)
+	await wait_process_frames(2)
+	assert_not_null(layer.find_child("Engagement%d" % e.id, true, false), "battle ring, marker and soldiers drawn")
+	main.focus_latest_battle()
+	var rig: Node3D = main.get_node("CameraRig")
+	assert_almost_eq(rig.position.x, e.center.x, 0.01, "Space jumps to the latest battle")
+	main.command.select(a.id)
+	main._process(0.016)
+	assert_true(bool(rig.get("order_keys")), "A/W are orders while an army is selected")
+	var raider: Army = _army("warlord", {"footman": 6})
+	Game.issue_order(raider.id, Army.Order.RAID, "player")
+	Game.player_town().units = {"footman": 5}
+	var banner: PanelContainer = main.find_child("WarningBanner", true, false)
+	banner.refresh()
+	assert_true(banner.visible)
+	assert_true(banner.respond("outskirts"))
+	var sent: Army = null
+	for x: Army in Game.armies_of(Game.PLAYER_TOWN):
+		if x.order == Army.Order.DEFEND_OUTSKIRTS:
+			sent = x
+	assert_not_null(sent, "one click sends the garrison to defend the outskirts")
+	Game.paused = true
