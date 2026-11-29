@@ -35,6 +35,7 @@ MODELS = {
     "bld_embassy": buildings.embassy,
     "bld_storehouse": buildings.storehouse,
     "wall_segment": defenses.wall_segment,
+    "wall_tower": defenses.wall_tower,
     "wall_gate": defenses.wall_gate,
     "wall_gate_broken": defenses.wall_gate_broken,
     "wall_breach": defenses.wall_breach,

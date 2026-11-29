@@ -16,6 +16,7 @@ const FIELD_RING := 30.0
 const FIELD_IDS: Array[String] = ["woodcutter", "quarry", "iron_mine", "farm"]
 const PAD_COLOR := Color(0.5, 0.42, 0.3)
 const WALL_PANEL_SIZE := Vector3(5.0, 2.9, 1.2)
+const WALL_TOWER_SIZE := Vector3(2.4, 4.7, 2.4)
 const GATE_MODEL_HEIGHT := 2.8
 
 @export var town_id: String = "player"
@@ -93,8 +94,7 @@ func _build_walls(town: Town) -> void:
 			_build_gatehouse(mid, a, side_len, h, town.color, town.breach)
 		else:
 			add_wall_span(_content, mid, a, Vector3(side_len, h, 1.2), 5)
-		MeshKit.box(_content, Vector3(2.4, tower_h, 2.4), corner + Vector3(0, tower_h / 2.0, 0), Palette.STONE, a)
-		MeshKit.box(_content, Vector3(2.8, 0.5, 2.8), corner + Vector3(0, tower_h + 0.25, 0), Palette.STONE_DARK, a)
+		add_wall_tower(_content, corner, a, Vector3(2.4, tower_h, 2.4), 0.5)
 		if i % 2 == 1:
 			MeshKit.banner(_content, corner + Vector3(0, tower_h + 0.5, 0), town.color, 2.5)
 
@@ -116,7 +116,7 @@ func _build_gatehouse(mid: Vector3, a: float, side_len: float, h: float, color: 
 			continue
 		add_wall_span(_content, mid + off, a, Vector3(seg_len, h, 1.2))
 		var t_off := Vector3(s * 2.4, 0, 0).rotated(Vector3.UP, a)
-		MeshKit.box(_content, Vector3(2.2, gh, 2.6), mid + t_off + Vector3(0, gh / 2.0, 0), Palette.STONE, a)
+		add_wall_tower(_content, mid + t_off, a, Vector3(2.2, gh, 2.6), 0.0)
 		MeshKit.banner(_content, mid + t_off + Vector3(0, gh, 0), color, 2.5)
 	MeshKit.box(_content, Vector3(2.8, 1.4, 2.4), mid + Vector3(0, gh - 0.7, 0), Palette.STONE_DARK, a)
 	var broken: bool = breach != ""
@@ -144,6 +144,20 @@ static func add_wall_span(parent: Node3D, mid: Vector3, angle: float, size: Vect
 	for i: int in fallback_merlons:
 		var offset := Vector3(size.x * ((i + 0.5) / fallback_merlons - 0.5), size.y + 0.3, 0)
 		MeshKit.box(parent, Vector3(0.9, 0.6, 1.3), mid + offset.rotated(Vector3.UP, angle), Palette.STONE_DARK, angle)
+
+
+static func add_wall_tower(parent: Node3D, base: Vector3, angle: float, size: Vector3, cap_height: float) -> void:
+	if ModelLibrary.has_model("wall_tower"):
+		var tower: Node3D = ModelLibrary.instance("wall_tower")
+		tower.position = base
+		tower.rotation.y = angle
+		tower.scale = (size + Vector3(0, cap_height, 0)) / WALL_TOWER_SIZE
+		parent.add_child(tower)
+		return
+	MeshKit.box(parent, size, base + Vector3(0, size.y / 2.0, 0), Palette.STONE, angle)
+	if cap_height > 0.0:
+		var cap := Vector3(size.x + 0.4, cap_height, size.z + 0.4)
+		MeshKit.box(parent, cap, base + Vector3(0, size.y + cap_height / 2.0, 0), Palette.STONE_DARK, angle)
 
 
 static func make_gate(broken: bool, door_h: float) -> Node3D:

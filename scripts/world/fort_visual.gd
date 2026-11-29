@@ -26,8 +26,7 @@ func _ready() -> void:
 		else:
 			TownVisual.add_wall_span(self, n * HALF_WIDTH, a, Vector3(HALF_WIDTH * 2.0, WALL_HEIGHT, 1.0))
 		var c: Vector3 = Vector3(sin(a + PI / 4.0), 0, cos(a + PI / 4.0)) * HALF_WIDTH * sqrt(2.0)
-		MeshKit.box(self, Vector3(2.2, WALL_HEIGHT + 1.6, 2.2), c + Vector3(0, (WALL_HEIGHT + 1.6) / 2.0, 0), Palette.STONE)
-		MeshKit.box(self, Vector3(2.6, 0.4, 2.6), c + Vector3(0, WALL_HEIGHT + 1.8, 0), Palette.STONE_DARK)
+		TownVisual.add_wall_tower(self, c, a, Vector3(2.2, WALL_HEIGHT + 1.6, 2.2), 0.4)
 	MeshKit.box(self, Vector3(4.5, 6.0, 4.5), Vector3(0, 3.0, 0), Palette.STONE_DARK)
 	MeshKit.box(self, Vector3(5.0, 0.6, 5.0), Vector3(0, 6.3, 0), Palette.STONE)
 	MeshKit.banner(self, Vector3(0, 6.6, 0), Palette.NEUTRAL, 3.0)

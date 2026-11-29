@@ -1,6 +1,6 @@
 """Modular stone spans and interchangeable gate and breach states."""
 
-from geometry import BRASS, IRON, ROCK, STONE, STONE_DARK, TIMBER, WOOD_DARK, shade
+from geometry import BRASS, IRON, ROCK, SHADOW, STONE, STONE_DARK, TIMBER, WOOD_DARK, shade
 
 
 def wall_segment(model):
@@ -20,6 +20,27 @@ def wall_segment(model):
     for x in (-1.25, 1.25):
         model.box((x, 0, 3.15), (1.11, 1.20, 0.60), STONE, 0.061)
         model.box((x, 0, 3.44), (1.23, 1.32, 0.15), ROCK, 0.035)
+
+
+def wall_tower(model):
+    """Square pier shared by gatehouses and the corners of stone walls."""
+    model.box((0, 0, 2.08), (2.40, 2.40, 4.16), STONE, 0.074)
+    model.box((0, 0, 0.18), (2.57, 2.57, 0.36), ROCK, 0.040)
+    for i in range(8):
+        z = 0.57 + i * 0.45
+        width = 0.41 if i % 2 else 0.31
+        offset = 1.23 - width / 2
+        for x, y in ((-1, -1), (1, -1), (-1, 1), (1, 1)):
+            model.box((x * offset, y * offset, z), (width, width, 0.381),
+                      model.tint(ROCK, 0.12))
+    for x in (-0.69, 0.69):
+        for z in (0.73, 1.66, 3.13):
+            model.box((x, -1.195, z), (0.43, 0.12, 0.25), model.tint(STONE_DARK, 0.17))
+    model.box((0, -1.21, 2.67), (0.21, 0.08, 0.69), SHADOW)
+    model.box((0, -1.24, 2.31), (0.37, 0.21, 0.105), ROCK)
+    model.box((0, 0, 4.06), (2.60, 2.60, 0.22), STONE_DARK, 0.040)
+    model.box((0, 0, 4.38), (2.76, 2.76, 0.40), ROCK, 0.058)
+    model.box((0, 0, 4.61), (2.81, 2.81, 0.18), STONE, 0.035)
 
 
 def wall_gate(model):

@@ -27,6 +27,7 @@
 		"bld_embassy": "res://assets/models/bld_embassy.glb",
 		"bld_storehouse": "res://assets/models/bld_storehouse.glb",
 		"wall_segment": "res://assets/models/wall_segment.glb",
+		"wall_tower": "res://assets/models/wall_tower.glb",
 		"wall_gate": "res://assets/models/wall_gate.glb",
 		"wall_gate_broken": "res://assets/models/wall_gate_broken.glb",
 		"wall_breach": "res://assets/models/wall_breach.glb",
