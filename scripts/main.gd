@@ -11,9 +11,15 @@ extends Node3D
 @onready var armies: Node3D = $Armies
 
 const BATTLE_SCENE := preload("res://scenes/battle/battle.tscn")
+const WarningBanner := preload("res://scripts/ui/warning_banner.gd")
+const EndScreen := preload("res://scripts/ui/end_screen.gd")
+const Tutorial := preload("res://scripts/ui/tutorial.gd")
+const DiplomacyPanel := preload("res://scripts/ui/diplomacy_panel.gd")
+const OfferPopup := preload("res://scripts/ui/offer_popup.gd")
 
 ## The open Battle view, or null.
 var battle: Node3D
+var diplomacy: PanelContainer
 
 
 func _ready() -> void:
@@ -25,6 +31,7 @@ func _ready() -> void:
 	town_panel.send_army_requested.connect(open_send_dialog)
 	site_info.send_army_requested.connect(open_send_dialog)
 	Game.interactive_battles = true
+	Game.ai_enabled = true
 	Game.battle_started.connect(_on_battle_started)
 	var skirmish := Button.new()
 	skirmish.name = "SkirmishButton"
@@ -38,11 +45,73 @@ func _ready() -> void:
 	skirmish.offset_right = 130.0
 	skirmish.pressed.connect(open_skirmish)
 	$UI.add_child(skirmish)
+	var banner := WarningBanner.new()
+	banner.anchor_left = 0.5
+	banner.anchor_right = 0.5
+	banner.offset_left = -290.0
+	banner.offset_right = 290.0
+	banner.offset_top = 40.0
+	banner.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	$UI.add_child(banner)
+	var tut := Tutorial.new()
+	tut.anchor_left = 1.0
+	tut.anchor_right = 1.0
+	tut.anchor_top = 1.0
+	tut.anchor_bottom = 1.0
+	tut.offset_left = -400.0
+	tut.offset_right = -10.0
+	tut.offset_top = -130.0
+	tut.offset_bottom = -10.0
+	tut.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	$UI.add_child(tut)
+	diplomacy = DiplomacyPanel.new()
+	diplomacy.offset_left = 340.0
+	diplomacy.offset_top = 44.0
+	diplomacy.hide()
+	$UI.add_child(diplomacy)
+	var dip_btn := Button.new()
+	dip_btn.name = "DiplomacyButton"
+	dip_btn.text = "Diplomacy (P)"
+	dip_btn.tooltip_text = "Relations, alliances, trade offers, Market swaps and the Lumbria Exchange"
+	dip_btn.focus_mode = Control.FOCUS_NONE
+	dip_btn.anchor_top = 1.0
+	dip_btn.anchor_bottom = 1.0
+	dip_btn.offset_left = 140.0
+	dip_btn.offset_top = -40.0
+	dip_btn.offset_bottom = -8.0
+	dip_btn.offset_right = 270.0
+	dip_btn.pressed.connect(toggle_diplomacy)
+	$UI.add_child(dip_btn)
+	var offer := OfferPopup.new()
+	offer.anchor_left = 0.5
+	offer.anchor_right = 0.5
+	offer.offset_left = -200.0
+	offer.offset_right = 200.0
+	offer.offset_top = 130.0
+	$UI.add_child(offer)
+	var end := EndScreen.new()
+	end.anchor_left = 0.5
+	end.anchor_right = 0.5
+	end.anchor_top = 0.5
+	end.anchor_bottom = 0.5
+	end.offset_left = -200.0
+	end.offset_right = 200.0
+	end.offset_top = -120.0
+	end.offset_bottom = 120.0
+	$UI.add_child(end)
+	Game.match_ended.connect(_on_match_ended)
+	skirmish.tooltip_text = "Battle sandbox with preset armies"
 	focus_player()
+	if Game.start_skirmish:
+		Game.start_skirmish = false
+		open_skirmish.call_deferred()
 
 
 func _exit_tree() -> void:
 	Game.interactive_battles = false
+	Game.ai_enabled = false
+	if Game.match_ended.is_connected(_on_match_ended):
+		Game.match_ended.disconnect(_on_match_ended)
 	if Game.battle_started.is_connected(_on_battle_started):
 		Game.battle_started.disconnect(_on_battle_started)
 
@@ -106,6 +175,16 @@ static func _side_color(owner: String, c: Color) -> Color:
 	return c
 
 
+func _on_match_ended(_won: bool) -> void:
+	Game.paused = true
+
+
+func toggle_diplomacy() -> void:
+	diplomacy.visible = not diplomacy.visible
+	if diplomacy.visible:
+		diplomacy.refresh()
+
+
 func focus_player() -> void:
 	camera_rig.focus(Game.roads.position_of(Game.PLAYER_TOWN))
 
@@ -146,11 +225,14 @@ func _unhandled_input(event: InputEvent) -> void:
 				focus_player()
 			KEY_T:
 				toggle_town_panel()
+			KEY_P:
+				toggle_diplomacy()
 			KEY_ESCAPE:
 				town_panel.hide()
 				site_info.hide()
 				send_dialog.hide()
 				army_panel.hide()
+				diplomacy.hide()
 	elif event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
 		if mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed:

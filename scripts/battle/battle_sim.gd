@@ -627,7 +627,8 @@ func launch(s: Soldier, e: Soldier) -> Projectile:
 	p.target = e
 	p.hit = rng.randf() < s.accuracy
 	if not p.hit:
-		p.to += _miss_offset()
+		# Catapult stones stray less (phase 4 friendly-fire fix).
+		p.to += _miss_offset() * (float(Defs.mil("splash_miss_scale")) if p.splash > 0.0 else 1.0)
 	projectiles.append(p)
 	return p
 
@@ -655,6 +656,10 @@ func _land(p: Projectile) -> void:
 	if p.splash > 0.0:
 		for o: Soldier in soldiers:
 			if o.alive and o.pos.distance_to(p.to) <= p.splash:
+				# Crews aim away from their own men: friends in the splash are
+				# only hit some of the time.
+				if o.team == p.team and rng.randf() >= float(Defs.mil("splash_friendly_hit_chance")):
+					continue
 				_hit_by(p, o)
 		return
 	var victim: Soldier = null

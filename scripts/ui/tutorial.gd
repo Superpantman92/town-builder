@@ -1,0 +1,62 @@
+extends PanelContainer
+## Skippable first-time hint sequence (Next / Skip).
+
+const HINTS: Array[String] = [
+	"Welcome to Ashford! Press T to open your Town and upgrade an outer field (e.g. a Farm).",
+	"Inner workshops (Sawmill, Masonry, Foundry, Mill) double your output once their two fields reach L2.",
+	"Train units in the Military tab of the Town panel. Watch your grain upkeep.",
+	"Drag / scroll the map to look around. Click a rival town to see it and send an army.",
+	"Send army: RAID to loot and burn fields, CAPTURE to take the town. You can recall until 75% of the way.",
+	"A red banner means an attack is coming. Build a Watchtower for better intel, then Meet on road or Hold at town.",
+	"Market and Embassy (Diplomacy (P)) let you trade with and ally the rivals.",
+	"Goal: hold 3 of the 4 towns. AIs leave you alone for the first 5 minutes. Good luck!",
+]
+
+var index: int = 0
+var _label: Label
+
+
+func _ready() -> void:
+	name = "Tutorial"
+	custom_minimum_size = Vector2(380, 0)
+	var col := VBoxContainer.new()
+	add_child(col)
+	_label = Label.new()
+	_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_label.add_theme_font_size_override("font_size", 13)
+	col.add_child(_label)
+	var row := HBoxContainer.new()
+	col.add_child(row)
+	var next := Button.new()
+	next.name = "Next"
+	next.text = "Next"
+	next.focus_mode = Control.FOCUS_NONE
+	next.pressed.connect(advance)
+	row.add_child(next)
+	var skip := Button.new()
+	skip.name = "Skip"
+	skip.text = "Skip tutorial"
+	skip.focus_mode = Control.FOCUS_NONE
+	skip.pressed.connect(finish)
+	row.add_child(skip)
+	if Game.tutorial_done:
+		hide()
+	else:
+		_show_hint()
+
+
+func _show_hint() -> void:
+	_label.text = "Tip %d/%d: %s" % [index + 1, HINTS.size(), HINTS[index]]
+
+
+func advance() -> void:
+	index += 1
+	if index >= HINTS.size():
+		finish()
+	else:
+		_show_hint()
+
+
+func finish() -> void:
+	Game.tutorial_done = true
+	hide()

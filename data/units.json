@@ -334,6 +334,8 @@
 		"wall_accuracy_cap": 0.95,
 		"gate_hack_damage_mult": 0.25,
 		"miss_offset_min": 1.0,
+		"splash_miss_scale": 0.5,
+		"splash_friendly_hit_chance": 0.25,
 		"miss_offset_max": 4.0,
 		"stray_hit_radius": 0.7,
 		"max_soldiers_per_side": 80,

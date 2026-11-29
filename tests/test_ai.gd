@@ -1,0 +1,113 @@
+extends GutTest
+## Phase 4 milestone 2: AI rivals.
+
+
+func before_each() -> void:
+	Game.new_game(33)
+	Game.paused = true
+
+
+func after_each() -> void:
+	Game.ai_enabled = false
+	Game.paused = false
+
+
+func test_one_controller_per_ai_town_with_difficulty() -> void:
+	assert_eq(Game.ai.size(), 3)
+	Game.new_game(1, "hard")
+	assert_almost_eq(Game.town("baron").production_mult, 1.25, 0.001)
+	assert_almost_eq(Game.player_town().production_mult, 1.0, 0.001)
+	Game.new_game(1, "normal")
+
+
+func test_fix_deficit_upgrades_grain_when_negative() -> void:
+	var t: Town = Game.town("warlord")
+	t.units = {"footman": 80}
+	assert_lte(float(Economy.net_rates(t)["grain"]), 1.0)
+	var ai: AiController = Game.ai["warlord"]
+	var target: String = ai.fix_deficit(t)
+	assert_true(Town.is_field_target(target))
+	assert_eq(t.fields[Town.field_index(target)]["type"], "farm")
+
+
+func test_fix_deficit_picks_lowest_stock() -> void:
+	var t: Town = Game.town("baron")
+	t.stock["stone"] = 60.0
+	var ai: AiController = Game.ai["baron"]
+	var target: String = ai.fix_deficit(t)
+	assert_eq(t.fields[Town.field_index(target)]["type"], "quarry")
+
+
+func test_training_keeps_grain_positive() -> void:
+	var t: Town = Game.town("merchant")
+	t.units = {"footman": 60}
+	var ai: AiController = Game.ai["merchant"]
+	assert_eq(ai.spend_train(t), "")
+
+
+func test_mode_by_ratio() -> void:
+	var ai: AiController = Game.ai["warlord"]
+	assert_eq(ai.choose_mode(1.0, false, false, false), -1)
+	assert_eq(ai.choose_mode(1.3, false, false, false), Army.Mode.RAID)
+	assert_eq(ai.choose_mode(0.5, false, true, false), Army.Mode.RAID)
+	assert_eq(ai.choose_mode(2.0, false, false, false), Army.Mode.RAID)
+	assert_eq(ai.choose_mode(2.0, true, false, false), Army.Mode.CAPTURE)
+	var baron: AiController = Game.ai["baron"]
+	assert_eq(baron.choose_mode(2.0, false, false, false), -1, "Baron needs > 2.5")
+	assert_eq(baron.choose_mode(3.0, false, false, false), Army.Mode.RAID)
+
+
+func test_grace_period_protects_player() -> void:
+	var t: Town = Game.town("warlord")
+	t.units = {"trained_footman": 40}
+	Game.player_town().units = {}
+	var ai: AiController = Game.ai["warlord"]
+	for c: Dictionary in ai.rank_targets(t, ai.strike_force(t)):
+		assert_ne(c["id"], "player")
+	Game.clock = 301.0
+	var ids: Array = ai.rank_targets(t, ai.strike_force(t)).map(func(c: Dictionary) -> String: return c["id"])
+	assert_has(ids, "player")
+	assert_eq(ids[0], "player", "Warlord goes for the weakest town")
+
+
+func test_ai_meets_weaker_attacker_on_road() -> void:
+	Game.town("baron").units = {"spearman": 30}
+	Game.town("warlord").units = {"footman": 5}
+	Game.town("baron").levels["watchtower"] = 4
+	var a: Army = Game.send_army("warlord", "baron", {"footman": 5}, Army.Mode.RAID)
+	var ai: AiController = Game.ai["baron"]
+	assert_eq(ai.defend(Game.town("baron")), "meet")
+	var found: bool = false
+	for x: Army in Game.armies:
+		if x.mode == Army.Mode.INTERCEPT and x.intercept_army == a.id:
+			found = true
+	assert_true(found)
+
+
+func test_fast_forward_match_runs_and_ais_send_armies() -> void:
+	Game.new_game(5)
+	Game.paused = true
+	Game.ai_enabled = true
+	var sent: Array = []
+	var cb := func(a: Army) -> void:
+		if a.owner != "player":
+			sent.append(a.id)
+	Game.army_sent.connect(cb)
+	var before: int = _total_levels()
+	for i: int in 1200:
+		Game.step(1.0)
+	Game.army_sent.disconnect(cb)
+	assert_gt(sent.size(), 0, "AIs sent at least one army")
+	assert_gt(_total_levels(), before + 15, "AIs built")
+	gut.p("AI armies sent in 20 min: %d, events: %d" % [sent.size(), Game.events.size()])
+
+
+func _total_levels() -> int:
+	var n: int = 0
+	for id: String in Game.ai:
+		var t: Town = Game.town(id)
+		for b: String in t.levels:
+			n += int(t.levels[b])
+		for f: Dictionary in t.fields:
+			n += int(f["level"])
+	return n

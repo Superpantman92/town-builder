@@ -1,0 +1,66 @@
+{
+	"loop_interval": 15.0,
+	"player_grace_period": 300.0,
+	"difficulty": {"easy": 0.8, "normal": 1.0, "hard": 1.25},
+	"raid_ratio": 1.2,
+	"capture_ratio": 1.8,
+	"min_army": 6,
+	"personalities": {
+		"baron": {
+			"name": "The Baron",
+			"attack_ratio": 2.5,
+			"ally_bias": 10,
+			"trade_bias": 1.0,
+			"burn": false,
+			"prefers_forts": false,
+			"army_share": 0.5,
+			"build": {"wall": 5, "watchtower": 4, "warehouse": 2, "granary": 2, "houses": 2, "town_hall": 2, "market": 2, "barracks": 1, "archery_range": 2},
+			"train": {"spearman": 2, "bowman": 3, "footman": 1, "catapult": 0.5}
+		},
+		"warlord": {
+			"name": "The Warlord",
+			"attack_ratio": 1.2,
+			"ally_bias": -20,
+			"trade_bias": 0.2,
+			"burn": true,
+			"prefers_forts": false,
+			"army_share": 0.8,
+			"target_weakest": true,
+			"build": {"barracks": 5, "houses": 3, "granary": 2, "town_hall": 2, "archery_range": 2, "blacksmith": 1, "siege_workshop": 1},
+			"train": {"footman": 4, "spearman": 2, "bowman": 1, "catapult": 1}
+		},
+		"merchant": {
+			"name": "The Merchant",
+			"attack_ratio": 1.5,
+			"ally_bias": 25,
+			"trade_bias": 2.0,
+			"burn": false,
+			"prefers_forts": true,
+			"army_share": 0.6,
+			"build": {"market": 5, "houses": 2, "warehouse": 3, "granary": 2, "town_hall": 2, "embassy": 2, "barracks": 1, "archery_range": 2},
+			"train": {"footman": 2, "spearman": 2, "bowman": 2, "catapult": 0.5}
+		}
+	},
+	"diplomacy": {
+		"alliance_cost_gold": 100,
+		"alliance_accept_relation": 30,
+		"fair_trade_bonus": 5,
+		"gift_per_point": 50,
+		"raid_penalty": 50,
+		"betrayal_penalty": 60
+	},
+	"trade": {
+		"swap_ratio": 3.0,
+		"swap_ratio_l5": 2.0,
+		"merchants_per_level": 2,
+		"merchant_carry": 500,
+		"exchange_base": {"wood": 1.0, "stone": 1.0, "iron": 2.0, "grain": 1.0},
+		"exchange_reference_stock": 20000,
+		"exchange_price_scale": 20,
+		"exchange_clamp_min": 0.4,
+		"exchange_clamp_max": 2.5,
+		"exchange_spread": 0.1,
+		"exchange_instant_fee": 0.1,
+		"exchange_drift_per_min": 0.05
+	}
+}

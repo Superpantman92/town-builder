@@ -7,6 +7,8 @@ const FIGURES := 5
 var army_id: int = -1
 var color: Color = Color.WHITE
 var _label: Label3D
+## Red marker under armies the player is warned about (phase 4).
+var _alert: Node3D
 
 
 func _ready() -> void:
@@ -27,6 +29,10 @@ func _ready() -> void:
 	_label.no_depth_test = true
 	_label.position = Vector3(0, 4.6, 0)
 	add_child(_label)
+	_alert = Node3D.new()
+	add_child(_alert)
+	MeshKit.box(_alert, Vector3(5.0, 0.15, 5.0), Vector3(0, 0.08, 0), Color(0.9, 0.1, 0.1))
+	_alert.visible = false
 
 
 func sync(a: Army) -> void:
@@ -35,4 +41,10 @@ func sync(a: Army) -> void:
 	var d: Vector3 = position - prev
 	if d.length() > 0.001:
 		rotation.y = atan2(d.x, d.z)
-	_label.text = "%s · %d · %s" % [Game.owner_name(a.owner), a.size(), Game.format_clock(ceilf(a.eta()))]
+	var warned: bool = Game.warnings.has(a.id) and Game.watches(Game.PLAYER_TOWN, Game.warnings[a.id]["town"])
+	_alert.visible = warned
+	if warned:
+		var pulse: float = 1.0 + 0.25 * sin(Time.get_ticks_msec() / 150.0)
+		_alert.scale = Vector3(pulse, 1.0, pulse)
+	_label.modulate = Color(1, 0.35, 0.3) if warned else Color.WHITE
+	_label.text = "%s%s · %d · %s" % ["! " if warned else "", Game.owner_name(a.owner), a.size(), Game.format_clock(ceilf(a.eta()))]
