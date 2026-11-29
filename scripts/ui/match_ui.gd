@@ -523,6 +523,9 @@ func refresh() -> void:
 	_refresh_queue_bar()
 	for id: String in buttons:
 		(buttons[id] as ActionButton).update_for(selection)
+	# Keep the dotted route and its ETA in step with the march (the 0.25 s
+	# refresh loop drives this; orders only set the first frame).
+	_show_current_route()
 
 
 # --- Actions ----------------------------------------------------------------

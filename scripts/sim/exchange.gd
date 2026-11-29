@@ -45,7 +45,7 @@ func sell_price(resource: String) -> float:
 ## Town buys `amount` of `resource`. Fills only what fits in the store and
 ## charges for that amount; returns false when nothing fits or it can't pay.
 func buy(t: Town, resource: String, amount: float) -> bool:
-	if amount <= 0.0 or float(stock.get(resource, 0.0)) <= 0.0:
+	if resource == "gold" or amount <= 0.0 or float(stock.get(resource, 0.0)) <= 0.0:
 		return false
 	var cap: float = Economy.cap(t, resource)
 	var room: float = INF if is_inf(cap) else maxf(0.0, cap - float(t.stock.get(resource, 0.0)))
@@ -62,7 +62,7 @@ func buy(t: Town, resource: String, amount: float) -> bool:
 
 
 func sell(t: Town, resource: String, amount: float) -> bool:
-	if amount <= 0.0 or float(t.stock[resource]) < amount:
+	if resource == "gold" or amount <= 0.0 or float(t.stock[resource]) < amount:
 		return false
 	var gain: float = sell_price(resource) * amount
 	t.stock[resource] = float(t.stock[resource]) - amount

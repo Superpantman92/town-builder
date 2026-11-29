@@ -126,7 +126,8 @@
 			"wood": 1.0,
 			"stone": 1.0,
 			"iron": 2.0,
-			"grain": 1.0
+			"grain": 1.0,
+			"gold": 1.0
 		},
 		"exchange_reference_stock": 2000,
 		"exchange_price_scale": 20,

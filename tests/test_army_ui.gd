@@ -79,6 +79,25 @@ func test_right_click_repeats_attack_on_enemies_only() -> void:
 	assert_eq(a.order_target, "warlord")
 
 
+func test_picker_burn_checkbox_resets_and_can_be_turned_off() -> void:
+	var main: Node3D = _main()
+	await wait_process_frames(1)
+	Game.paused = true
+	Game.ai_enabled = false
+	Game.player_town().units = {"footman": 10}
+	var a: Army = Game.create_army("player", {"footman": 5})
+	var ui: Control = main.ui
+	ui.picker.call("open", "raid", "baron")
+	assert_false(ui.picker._burn.button_pressed, "a fresh raid starts unchecked")
+	ui.picker._burn.button_pressed = true
+	assert_not_null(ui.picker.call("confirm"))
+	assert_true(a.burn_fields, "checked burn is applied")
+	ui.picker.call("open", "raid", "baron")
+	assert_false(ui.picker._burn.button_pressed, "the checkbox does not stick")
+	assert_not_null(ui.picker.call("confirm"))
+	assert_false(a.burn_fields, "unchecked burn turns the toggle off again")
+
+
 func test_column_two_abreast_banner_leading() -> void:
 	var slots: Array[Vector2] = preload("res://scripts/world/army_visual.gd").column_slots(5)
 	assert_eq(slots.size(), 5)

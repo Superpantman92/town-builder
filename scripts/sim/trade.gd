@@ -47,14 +47,15 @@ static func deficit(t: Town) -> String:
 		if share < worst_stock:
 			worst_stock = share
 			worst = r
-	return worst
+	# All stores full / no meaningful shortage: nothing to fix or trade for.
+	return "" if worst == "" or worst_stock >= 0.999 else worst
 
 
 ## Would AI town `t` accept giving `want_amt` of `want` for `give_amt` of `give`?
 ## It must want what it gets (its deficit or low stock), have what it gives,
 ## the offer must be fair (value of give >= 0.8 x want) and relations not hostile.
 static func ai_accepts(t: Town, give: String, give_amt: float, want: String, want_amt: float, relation: int) -> bool:
-	if relation < 0 or give == want:
+	if relation < 0 or give == want or give_amt <= 0.0 or want_amt <= 0.0:
 		return false
 	if float(t.stock.get(want, 0.0)) < want_amt + float(Defs.trade("ai_accept_spare_stock")):
 		return false
@@ -68,6 +69,8 @@ static func ai_accepts(t: Town, give: String, give_amt: float, want: String, wan
 ## whole trade when either side's store would overflow, so nothing is clamped
 ## away after payment.
 static func execute(a: Town, give: String, give_amt: float, b: Town, want: String, want_amt: float) -> bool:
+	if give == want or give_amt <= 0.0 or want_amt <= 0.0:
+		return false
 	if float(a.stock.get(give, 0.0)) < give_amt or float(b.stock.get(want, 0.0)) < want_amt:
 		return false
 	var b_cap: float = Economy.cap(b, give)

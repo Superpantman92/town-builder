@@ -144,3 +144,27 @@ func test_ai_accepts_trade_by_deficit_and_relation() -> void:
 	Game.player_town().set_level("market", 1)
 	assert_true(Game.propose_trade("player", "merchant", "wood", 20.0, "iron", 10.0))
 	assert_eq(Game.diplomacy.relation("player", "merchant"), 5)
+
+
+func test_deficit_is_empty_when_every_store_is_full() -> void:
+	var t: Town = Game.town("merchant")
+	t.units = {}
+	for r: String in Economy.PRODUCED:
+		t.stock[r] = Economy.cap(t, r)
+	assert_eq(Trade.deficit(t), "", "nothing is short")
+	t.stock["iron"] = Economy.cap(t, "iron") - 10.0
+	assert_eq(Trade.deficit(t), "iron", "the lowest store is the deficit")
+
+
+func test_zero_and_negative_trades_are_refused_without_relation() -> void:
+	var m: Town = Game.town("merchant")
+	m.stock["iron"] = 60.0
+	m.stock["wood"] = 60.0
+	var relation: int = Game.diplomacy.relation("player", "merchant")
+	Game.player_town().set_level("market", 1)
+	assert_eq(Game.trade_block_reason("player", 0.0), "Choose an amount")
+	assert_false(Game.propose_trade("player", "merchant", "wood", 0.0, "iron", 0.0))
+	assert_false(Game.propose_trade("player", "merchant", "wood", -10.0, "iron", 0.0))
+	assert_false(Game.propose_trade("player", "merchant", "wood", 10.0, "iron", -10.0))
+	assert_false(Trade.execute(Game.player_town(), "wood", 0.0, m, "iron", 0.0))
+	assert_eq(Game.diplomacy.relation("player", "merchant"), relation, "no free relation points")

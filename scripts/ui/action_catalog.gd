@@ -342,6 +342,8 @@ static func disabled_reason(sel: Dictionary, id: String) -> String:
 				return "In battle"
 			if a.state == Army.State.MARCHING:
 				return "Halt first (on the march)"
+			if a.state == Army.State.RAIDING:
+				return "Can't split while raiding"
 			if a.size() < 2:
 				return "Needs 2+ units"
 			if Game.armies_of_town(a.origin).size() >= Game.army_cap(a.origin):
@@ -570,7 +572,7 @@ static func outcome_band(p_units: Dictionary, target: String) -> String:
 	if dest == null:
 		return "Even"
 	var mine: float = power(p_units, Game.player_town())
-	var theirs: float = power(dest.units, dest) * (1.0 + 0.25 * dest.level("wall"))
+	var theirs: float = power(dest.units, dest) * (1.0 + float(Defs.mil("wall_defence_bonus_per_level")) * dest.level("wall"))
 	for d: Army in Game.stationed_defenders(target, Game.PLAYER_TOWN, false):
 		theirs += power(d.units, Game.town(d.origin))
 	if theirs <= 0.0:

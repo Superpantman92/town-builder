@@ -200,6 +200,24 @@ func test_swap_exchange_and_gift_never_eat_overflow() -> void:
 	assert_almost_eq(float(m.stock["grain"]), Economy.cap(m, "grain"), 0.001)
 
 
+func test_ai_can_sell_a_surplus_for_gold() -> void:
+	var m: Town = _merchant()
+	m.stock = {"wood": 100.0, "stone": 100.0, "iron": 20.0, "grain": 100.0, "gold": 5.0}
+	var offer: Dictionary = Game.ai_post_trade("merchant", true)
+	assert_false(offer.is_empty(), "a gold-short AI posts a surplus for gold")
+	assert_eq(String(offer["want"]), "gold")
+	assert_gt(int(offer["lots_left"]), 0)
+
+
+func test_exchange_refuses_to_trade_gold_for_gold() -> void:
+	var ex := Exchange.new()
+	var p: Town = _player()
+	var gold: float = float(p.stock["gold"])
+	assert_false(ex.sell(p, "gold", 1.0))
+	assert_false(ex.buy(p, "gold", 1.0))
+	assert_almost_eq(float(p.stock["gold"]), gold, 0.001)
+
+
 func test_board_per_owner_limit_and_new_game_clears_it() -> void:
 	for i: int in 2:
 		assert_false(Game.place_trade_offer("player", "wood", "gold", Vector2i(1, 1), 5.0).is_empty())
@@ -215,8 +233,10 @@ func test_offer_expires_and_refunds_the_unsold_escrow() -> void:
 	assert_false(offer.is_empty())
 	assert_almost_eq(float(p.stock["wood"]), 15.0, 0.001, "5 escrowed")
 	var expiry: float = TradeBoard.expiry_seconds()
+	assert_almost_eq(TradeBoard.expiry_left(offer, Game.clock), expiry, 0.001)
 	Game.step(expiry - 1.0)
 	assert_false(Game.trade_offer(int(offer["id"])).is_empty(), "one second short: still live")
+	assert_almost_eq(TradeBoard.expiry_left(offer, Game.clock), 1.0, 0.01, "countdown reaches 1 s")
 	Game.step(2.0)
 	assert_true(Game.trade_offer(int(offer["id"])).is_empty(), "expired and removed")
 	assert_almost_eq(float(p.stock["wood"]), 20.0, 0.001, "remaining escrow refunded")

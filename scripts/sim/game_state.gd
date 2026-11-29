@@ -230,7 +230,7 @@ func cancel_research(town_id: String, index: int) -> bool:
 		return false
 	var cost: Dictionary = t.research_queue[index].get("cost", {})
 	for r: String in cost:
-		t.stock[r] = float(t.stock.get(r, 0.0)) + float(cost[r])
+		t.credit(r, float(cost[r]))
 	t.research_queue.remove_at(index)
 	resources_changed.emit(town_id)
 	return true
@@ -573,10 +573,19 @@ func _step_world(dt: float) -> void:
 			stats["gathered"] = float(stats["gathered"]) + float(prod[r]) * dt / 60.0
 	for id: String in town_order:
 		var t: Town = towns[id]
-		for u: String in Economy.tick(t, dt, rng):
+		var deserted: Array[String] = Economy.tick(t, dt, rng)
+		for u: String in deserted:
 			unit_deserted.emit(id, u)
+		if t.owner == PLAYER_TOWN and not deserted.is_empty():
+			log_event("%s: %s deserted (grain or wages empty)" % [t.display_name, _unit_counts_text(deserted)])
 		for entry: Dictionary in t.advance_queue(dt):
 			build_finished.emit(id, entry["target"], int(entry["to_level"]))
+			if t.owner == PLAYER_TOWN:
+				var name: String = String(Defs.building(String(entry.get("building", ""))).get("name", "Building"))
+				if bool(entry.get("repair", false)):
+					log_event("Repair complete: %s" % name)
+				else:
+					log_event("%s L%d complete" % [name, int(entry["to_level"])])
 		for done: Dictionary in Military.advance_training(t, dt):
 			_assign_trained(t, String(done["unit"]), int(done["count"]), String(done.get("spawn_to", "")))
 			training_finished.emit(id, done["unit"], int(done["count"]))
@@ -798,6 +807,18 @@ static func _loot_text(loot: Dictionary, prefix: String) -> String:
 	return "" if parts.is_empty() else prefix + ", ".join(parts)
 
 
+## "2 Footman, 1 Spearman" for a list of unit ids, in data order.
+static func _unit_counts_text(unit_ids: Array[String]) -> String:
+	var counts: Dictionary = {}
+	for u: String in unit_ids:
+		counts[u] = int(counts.get(u, 0)) + 1
+	var parts: PackedStringArray = []
+	for u: String in Defs.unit_order:
+		if counts.has(u):
+			parts.append("%d %s" % [int(counts[u]), String(Defs.unit(u).get("name", u))])
+	return ", ".join(parts)
+
+
 func log_event(text: String) -> void:
 	var line: String = "[%s] %s" % [format_clock(clock), text]
 	events.append(line)
@@ -818,6 +839,8 @@ func trade_block_reason(from_town: String, give_amt: float) -> String:
 	var t: Town = town(from_town)
 	if t == null or t.level("market") < 1:
 		return "Needs a Market"
+	if give_amt <= 0.0:
+		return "Choose an amount"
 	if give_amt > Trade.capacity(t):
 		return "Merchants carry %d at most" % int(Trade.capacity(t))
 	return ""
@@ -829,6 +852,8 @@ func propose_trade(from_town: String, to_town: String, give: String, give_amt: f
 	var a: Town = town(from_town)
 	var b: Town = town(to_town)
 	if a == null or b == null or a.owner == b.owner or trade_block_reason(from_town, give_amt) != "":
+		return false
+	if want_amt <= 0.0 or give == want:
 		return false
 	if float(a.stock.get(give, 0.0)) < give_amt:
 		return false
@@ -1236,11 +1261,14 @@ func army_cap(town_id: String) -> int:
 	return mini(base + extra, int(Defs.mil("army_cap_max")))
 
 
-## Formed (named) armies raised in `town_id`.
+## Formed (named) armies raised in `town_id` by its current owner. An old
+## owner's armies must not block the capturer's cap or army names.
 func armies_of_town(town_id: String) -> Array[Army]:
 	var out: Array[Army] = []
+	var t: Town = town(town_id)
+	var owner: String = t.owner if t != null else ""
 	for a: Army in armies:
-		if a.origin == town_id and a.name != "":
+		if a.origin == town_id and a.name != "" and a.owner == owner:
 			out.append(a)
 	return out
 
@@ -1528,7 +1556,7 @@ func co_located(a: Army, b: Army) -> bool:
 ## Split: moves `p_units` out of army `army_id` into a new army at the same spot.
 func split_army(army_id: int, p_units: Dictionary) -> Army:
 	var src: Army = army(army_id)
-	if src == null or src.state == Army.State.MARCHING or src.name == "":
+	if src == null or src.state == Army.State.MARCHING or src.state == Army.State.RAIDING or src.name == "":
 		return null
 	var picked: Dictionary = _clean_units(p_units)
 	if picked.is_empty() or Town.count_units(picked) >= src.size():
@@ -1628,10 +1656,13 @@ func order_block_reason(army_id: int, order: Army.Order, target: String = "") ->
 	var a: Army = army(army_id)
 	if a == null:
 		return "No such army"
-	if a.order_locked():
+	# Retreat out of a fight is always allowed; the 75% recall lock only stops
+	# changing an offensive march that has not reached the walls yet.
+	if a.engagement_id >= 0:
+		if order != Army.Order.RETREAT:
+			return "In battle (Retreat X to pull out)"
+	elif a.order_locked():
 		return "Too close to recall (%d%%)" % roundi(float(Defs.mil("recall_max_progress")) * 100.0)
-	if a.engagement_id >= 0 and order != Army.Order.RETREAT:
-		return "In battle (Retreat X to pull out)"
 	if target == "":
 		target = default_target(a, order)
 	match order:
@@ -1787,6 +1818,10 @@ func stationed_defenders(site_id: String, attacker: String, outskirts: bool) -> 
 ## instantly.
 func _order_battle(a: Army, home: Town, dest: Town) -> void:
 	if not armies.has(a) or a.mode == Army.Mode.RETURN or a.size() <= 0:
+		return
+	# A town that became ours / allied while the army marched is not a target.
+	if dest.owner == a.owner or diplomacy.allied(dest.owner, a.owner):
+		a.turn_home()
 		return
 	if _engage_outskirts(a, dest):
 		return
@@ -2177,7 +2212,10 @@ func _end_siege(e: Engagement) -> void:
 				_remove_army(a)
 			else:
 				_leave_engagement(e, a, true)
-	_count_battle(att_owner if win == 0 else def_owner, def_owner if win == 0 else att_owner, {})
+	# The garrison is not an Army, so its losses are not counted by
+	# _leave_engagement; add them when the player is the defender.
+	var garrison_losses: Dictionary = e.losses_of(Engagement.GARRISON_KEY) if def_owner == PLAYER_TOWN else {}
+	_count_battle(att_owner if win == 0 else def_owner, def_owner if win == 0 else att_owner, garrison_losses)
 	var captured: bool = false
 	if win == BattleSim.ATTACKER and e.sim.captured and lead != null and armies.has(lead) and War.can_capture(lead.units):
 		var home: Town = town(lead.origin)
@@ -2361,8 +2399,8 @@ func _wall_archers_fire(a: Army, t: Town, dt: float) -> void:
 		for u: String in d.units:
 			if int(d.units[u]) > 0 and String(Defs.unit(u).get("class", "")) == "ranged":
 				wall_units[u] = int(wall_units.get(u, 0)) + int(d.units[u])
-	a.wounds += Outskirts.wall_archer_dps(t, victim, wall_units) * dt
 	var home: Town = town(a.origin)
+	a.wounds += Outskirts.wall_archer_dps(t, victim, wall_units, home) * dt
 	while victim != "" and a.wounds > 0.0:
 		var hp: float = float(Military.combatant_stats(victim, home)["hp"])
 		if a.wounds < hp:

@@ -5,6 +5,10 @@ Model: deepseek-flash (DeepSeek headless coding harness)
 Base commit: `3949cef5d3fe54ae3af8cec645c2c1e4f88ecb81` (`main`, "Phase E3a: fog of war, intel L0-L3, advisor reports (#129)")
 Branch: `deepseek/audit-qol`
 
+_Line numbers were taken on the audited base commit. PR #130 (army auto-join / parallel training)
+landed while this branch was open; some `game_state.gd` / `military.gd` line numbers shift by a
+few dozen lines after the rebase, but the cited functions are unchanged._
+
 This audit covers the simulation, AI, UI and data layers. It is based on reading the
 code and data, not on gameplay screenshots. Each finding says where it is, how to
 reproduce it, what should happen, what does happen and how confident I am. I fixed
@@ -287,3 +291,58 @@ These areas are in flight or just landed; I did not change them.
 - **Tests:** 30 test scripts, no skipped/pending/assert-free tests; strong coverage
   of economy, buildings, trade, orders, sieges, intel, AI solvency and UI wiring.
   The suite is green on this branch.
+
+---
+
+## Implemented in this PR
+
+Bugs fixed:
+
+1. Block a second queued upgrade on the same plot (P0-1) and add a guard test.
+2. Allow manual Retreat from a live siege/battle (P0-2) and test it.
+3. Reject zero/negative direct trades so relation cannot be farmed (P0-3).
+4. Park refund overflow in `pending_refunds` instead of destroying it (P0-4).
+5. Add gold to the Exchange valuation table so AI surplus-for-gold offers work;
+   block gold-for-gold Exchange trades (P0-7).
+6. Refuse Split while raiding (P0-8).
+7. Abort a capture when the target becomes an ally during the march (P0-9).
+8. Ignore the previous owner's armies in a captured town's army cap/names (P0-10).
+9. Start Play again unpaused (P0-11).
+10. Use the data wall-defence bonus in the attack outcome band instead of a
+    hardcoded 25% (`scripts/ui/action_catalog.gd:573`).
+11. Include garrison losses in the player's `units_lost` stat after a siege.
+12. Pass the raider's Blacksmith armour into wall-archer DPS.
+13. Make `Trade.deficit()` return `""` when all stores are full.
+
+Quality of life added:
+
+- Tour camera reset on `Home` (reset zoom + centre capital), listed in Keybinds.
+- Speed keys `1/2/3` resume play like the top-bar speed buttons.
+- Correct right-click description and Market-swap tooltip.
+- Enter now really sends in the army picker and starts New Game (outside the seed field).
+- Build/repair completion and unit desertion are logged and toasted.
+- Toasts no longer age while hidden behind a modal.
+- Trade tiles show an expiry countdown; the Place panel says offers last 90 s and
+  shows its block reason inline.
+- Burn fields resets each picker open and can be turned off.
+- Map clicks no longer change the selection behind a modal/picker/pause menu.
+- The selected army's route preview now updates with the march instead of freezing.
+- The tutorial teaches New Army (N), uses the real banner button names and
+  clarifies that the Embassy is only for alliances.
+- Camera panning stops while paused or while a focused UI field is using the arrows.
+
+Deferred (see the tables above): multi-town/captured-capital UI binding, away-unit
+desertion, demolish/break-alliance confirmations, camera follow, selection rings,
+idle-army alerts, queue-chip overflow, towns-held HUD/end-screen redesign, save
+games, Market L4/L5 / army-cap-4 balance decisions, GDD number refresh.
+
+## Tests
+
+`./tools/run_tests.sh` (GUT 9.7.1, Godot 4.7.2): **322 tests, 322 passing**, 0
+skipped. The three baseline failures on this machine were environmental
+(`$HOME` is read-only, so `user://` could not be created); with a writable
+`HOME` the untouched base commit is green too. This PR adds tests for the new
+queue guard, retreat-in-siege, zero/negative trades, refund overflow, AI
+gold offers, deficit-empty, split-while-raiding, captured-town cap, alliance
+abort, wall-archer armour, picker burn reset, trade expiry countdown, toasts,
+tutorial copy, speed-hotkey resume and Home camera reset.

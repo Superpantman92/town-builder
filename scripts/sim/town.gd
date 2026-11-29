@@ -305,6 +305,22 @@ func can_afford(cost: Dictionary) -> bool:
 	return true
 
 
+## Adds a refund / credit without ever destroying the overflow: what does not
+## fit in the store is parked in pending_refunds and Economy.tick moves it in
+## as room appears (the same rule the trade board uses).
+func credit(resource: String, amount: float) -> void:
+	if amount <= 0.0:
+		return
+	var cap: float = Economy.cap(self, resource)
+	var room: float = INF if is_inf(cap) else maxf(0.0, cap - float(stock.get(resource, 0.0)))
+	var now: float = minf(amount, room)
+	if now > 0.0:
+		stock[resource] = float(stock.get(resource, 0.0)) + now
+	var leftover: float = amount - now
+	if leftover > 0.000001:
+		pending_refunds[resource] = float(pending_refunds.get(resource, 0.0)) + leftover
+
+
 func _pay(cost: Dictionary) -> void:
 	for r: String in cost:
 		stock[r] = float(stock.get(r, 0.0)) - float(cost[r])
@@ -374,6 +390,10 @@ func upgrade_block_reason(target: String) -> String:
 		return "Empty plot" if is_plot_target(target) else "Unknown building"
 	if _repairing(target):
 		return "Repairing"
+	# One upgrade per plot at a time: the build queue runs entries in parallel,
+	# so a second entry on the same target would finish both timers at once.
+	if _queued(target):
+		return "Already queued"
 	var next: int = planned_level(target) + 1
 	if next > int(d["max_level"]):
 		return "Max level"
@@ -413,7 +433,7 @@ func cancel_upgrade(index: int) -> bool:
 	var entry: Dictionary = queue[index]
 	var cost: Dictionary = entry.get("cost", {})
 	for r: String in cost:
-		stock[r] = float(stock.get(r, 0.0)) + float(cost[r])
+		credit(r, float(cost[r]))
 	queue.remove_at(index)
 	if bool(entry.get("repair", false)):
 		return true
@@ -509,7 +529,7 @@ func demolish(index: int) -> bool:
 		return false
 	var refund: Dictionary = demolish_refund(index)
 	for r: String in refund:
-		stock[r] = minf(float(stock.get(r, 0.0)) + float(refund[r]), Economy.cap(self, r))
+		credit(r, float(refund[r]))
 	clear_plot(index)
 	return true
 

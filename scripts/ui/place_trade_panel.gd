@@ -11,6 +11,7 @@ const MAX_HEIGHT := 432.0
 var _sub: Label
 var _status: Label
 var _summary: Label
+var _block: Label
 var _give_res: OptionButton
 var _want_res: OptionButton
 var _give_icon: TextureRect
@@ -97,6 +98,13 @@ func _ready() -> void:
 	_summary.add_theme_color_override("font_color", UiTheme.GOLD)
 	_summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	col.add_child(_summary)
+	_block = Label.new()
+	_block.name = "BlockReason"
+	_block.add_theme_font_size_override("font_size", 11)
+	_block.add_theme_color_override("font_color", UiTheme.RED)
+	_block.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_block.visible = false
+	col.add_child(_block)
 	_place = Button.new()
 	_place.name = "PlaceButton"
 	_place.theme_type_variation = "GoldButton"
@@ -298,7 +306,8 @@ func _sync_level(reset_amount: bool) -> void:
 		b.disabled = not on
 		b.tooltip_text = "Step %d" % s if on else "Trader L%d unlocks step %d" % [_unlock_level_for(s), s]
 		b.set_pressed_no_signal(on and s == _step)
-	_sub.text = "Trader L%d · max %d · give side escrowed." % [level, cap]
+	_sub.text = "Trader L%d · max %d · give side escrowed · offers expire after %s." % [
+		level, cap, Game.format_clock(TradeBoard.expiry_seconds())]
 	_give_stock.text = "Stock %d" % int(float(Game.player_town().stock[_selected(_give_res)]))
 	_want_stock.text = "Stock %d" % int(float(Game.player_town().stock[_selected(_want_res)]))
 	for ratio: Vector2i in _ratio_buttons:
@@ -411,12 +420,16 @@ func _update_preview() -> void:
 			TradeBoard.lot_size(_level) * _ratio.y, want]
 		_place.disabled = true
 		_place.tooltip_text = _summary.text
+		_block.text = _summary.text
+		_block.visible = true
 		return
 	_summary.text = "%d %s → %d %s · %d lots" % [
 		int(terms["give_amount"]), give, int(terms["want_amount"]), want, int(terms["lots"])]
 	var reason: String = Game.trade_board_block_reason(Game.PLAYER_TOWN, give, want, _ratio, float(_give_amount))
 	_place.disabled = reason != ""
 	_place.tooltip_text = reason if reason != "" else "Post the offer. The give side is held in escrow."
+	_block.text = reason
+	_block.visible = reason != ""
 
 
 func _place_trade() -> void:
