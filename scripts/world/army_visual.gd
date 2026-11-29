@@ -10,6 +10,11 @@ const MAX_FIGURES := 24
 ## Camera distance beyond which the army is drawn as a token.
 const STRATEGIC_DISTANCE := 150.0
 const BANNER_MODEL_HEIGHT := 3.2
+## Strategic token size (issue #144: a big, readable, clickable banner).
+const TOKEN_SCALE := 1.6
+## Click radius (map units) around an army: close up / zoomed out.
+const PICK_RADIUS := 7.0
+const STRATEGIC_PICK_RADIUS := 16.0
 const MODEL_PALETTE_PATH := "res://assets/models/lumbria_palette.tres"
 
 static var _owner_materials: Dictionary[Color, StandardMaterial3D] = {}
@@ -50,7 +55,9 @@ func _ready() -> void:
 	add_child(_alert)
 	MeshKit.box(_alert, Vector3(5.0, 0.15, 5.0), Vector3(0, 0.08, 0), Color(0.9, 0.1, 0.1))
 	_alert.visible = false
-	_selected_ring = MeshKit.box(self, Vector3(4.0, 0.12, 4.0), Vector3(0, 0.06, 0), Color(0.89, 0.71, 0.29))
+	_token.scale = Vector3.ONE * TOKEN_SCALE
+	# Selected: a wide gold plate that pulses (see sync), readable at any zoom.
+	_selected_ring = MeshKit.box(self, Vector3(7.0, 0.12, 7.0), Vector3(0, 0.06, 0), Color(0.89, 0.71, 0.29))
 	_selected_ring.visible = false
 
 
@@ -125,6 +132,11 @@ func _primitive_soldier() -> Node3D:
 	return fig
 
 
+## How far from the army a click still selects it.
+func pick_radius() -> float:
+	return STRATEGIC_PICK_RADIUS if is_strategic() else PICK_RADIUS
+
+
 func is_strategic() -> bool:
 	var cam: Camera3D = get_viewport().get_camera_3d() if is_inside_tree() else null
 	if cam == null:
@@ -151,14 +163,18 @@ func sync(a: Army) -> void:
 	_bar_fill.scale = Vector3(maxf(s, 0.02), 1, 1)
 	_bar_fill.position.x = -2.0 * (1.0 - s)
 	_selected_ring.visible = selected
+	if selected:
+		var grow: float = (TOKEN_SCALE if strategic else 1.0) * (1.0 + 0.08 * sin(Time.get_ticks_msec() / 200.0))
+		_selected_ring.scale = Vector3(grow, 1.0, grow)
 	var warned: bool = Game.warnings.has(a.id) and Game.watches(Game.PLAYER_TOWN, Game.warnings[a.id]["town"]) \
 			and Game.intel_level(Game.PLAYER_TOWN) >= 1
 	_alert.visible = warned
 	if warned:
 		var pulse: float = 1.0 + 0.25 * sin(Time.get_ticks_msec() / 150.0)
 		_alert.scale = Vector3(pulse, 1.0, pulse)
-	_label.modulate = Color(1, 0.35, 0.3) if warned else Color.WHITE
-	_label.position.y = 10.0 if strategic else 4.6
+	_label.modulate = Color(1, 0.35, 0.3) if warned else (UiTheme.GOLD if selected else Color.WHITE)
+	_label.position.y = 10.0 * TOKEN_SCALE if strategic else 4.6
+	_label.font_size = 40 if own else 32
 	_label.text = label_text(a, warned)
 
 

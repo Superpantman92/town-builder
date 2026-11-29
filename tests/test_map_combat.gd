@@ -8,6 +8,8 @@ func before_each() -> void:
 	Game.new_game(21)
 	Game.paused = true
 	Game.ai_enabled = false
+	# Multi-army rules: Military Intelligence unlocks more than one army (#144).
+	Game.player_town().research[Game.MILITARY_INTEL] = 1
 	for id: String in Game.town_order:
 		var t: Town = Game.towns[id]
 		t.units = {}

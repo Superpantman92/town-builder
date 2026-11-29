@@ -33,7 +33,7 @@ func test_layout_hooks() -> void:
 	ui.top_bar.call("refresh")
 	assert_eq(plots.text, "Plots 0/5")
 	ui.select(ActionCatalog.sel_site("player"))
-	assert_eq(ui.grid.get_child_count(), 9, "town grid: Train..Info (Build lives in build mode)")
+	assert_eq(ui.grid.get_child_count(), 2, "town centre: Build Population and Upgrade only (#144)")
 	assert_eq(ui.grid.columns, 5, "two rows of five")
 
 
@@ -83,7 +83,7 @@ func test_build_window_tabs_and_cards() -> void:
 	assert_gt(blocked, 0, "some cards are locked at the start")
 	assert_true(ui.modal.build_tab._rows.has("plot:0"), "every plot has a card")
 	Game.player_town().set_level("barracks", 1)
-	ui.refresh()
+	ui.select(ActionCatalog.sel_building("player", Town.plot_target(Game.player_town().plots_of("barracks")[0])))
 	ui.press("train")
 	assert_false(tabs.is_tab_hidden(1), "Train shows when opened with E")
 	assert_true(tabs.is_tab_hidden(0), "Build hides then")
@@ -189,13 +189,16 @@ func test_trade_board_place_and_dismiss() -> void:
 	Game.paused = false
 
 
-func test_tutorial_covers_new_army_and_the_real_banner_buttons() -> void:
+func test_tutorial_covers_the_one_army_and_the_real_banner_buttons() -> void:
 	var hints: Array = preload("res://scripts/ui/tutorial.gd").HINTS
 	var parts: PackedStringArray = []
 	for h: Variant in hints:
 		parts.append(String(h))
 	var text: String = "\n".join(parts)
-	assert_string_contains(text, "New Army (N)", "the only way to form an army is taught")
+	assert_string_contains(text, "Press Space", "selecting the army is taught")
+	assert_string_contains(text, "Barracks", "training at the Barracks is taught")
+	assert_string_contains(text, "Military Intelligence", "splitting unlocks later")
+	assert_false(text.contains("Click your town, press New Army"), "no town-centre New Army step")
 	assert_string_contains(text, "Defend Walls", "matches the warning banner button")
 	assert_false(text.contains("Hold at town"), "no non-existent button name")
 

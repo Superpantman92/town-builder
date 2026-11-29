@@ -31,7 +31,8 @@
 		"stock_estimate_step": 25.0,
 		"research": {
 			"spy_network": {"name": "Spy Network", "level": 4, "needs_watchtower": 3, "needs": "", "cost": {"wood": 60, "stone": 60, "iron": 30}, "time_s": 90.0},
-			"royal_cartographers": {"name": "Royal Cartographers", "level": 5, "needs_watchtower": 3, "needs": "spy_network", "cost": {"wood": 100, "stone": 100, "iron": 50}, "time_s": 150.0}
+			"royal_cartographers": {"name": "Royal Cartographers", "level": 5, "needs_watchtower": 3, "needs": "spy_network", "cost": {"wood": 100, "stone": 100, "iron": 50}, "time_s": 150.0},
+			"military_intelligence": {"name": "Military Intelligence", "level": 0, "needs_watchtower": 2, "needs": "", "cost": {"wood": 80, "stone": 80, "iron": 40}, "time_s": 120.0, "unlocks": "Split armies: New Army and Split can form more than one army (up to the army cap), and the Train screen offers Spawn to"}
 		},
 		"ai_estimate": {"unknown_town_footmen": 4.0, "unknown_wall_level": 0, "band_ratio_mid": [0.5, 1.0, 1.8, 3.0], "top_band_mult": 1.5},
 		"warning_eta_skew": [0.5, 1.5],
@@ -57,6 +58,7 @@
 		0.45
 	],
 	"desertion_interval_s": 10.0,
+	"population": {"_comment": "Town centre Build Population (issue #144): each citizen costs grain_cost grain and pays taxes_silver_per_min silver per minute. The full food / production economy is a later pass.", "grain_cost": 25, "max": 50, "taxes_silver_per_min": 1.0},
 	"start": {
 		"stock": {
 			"wood": 50,

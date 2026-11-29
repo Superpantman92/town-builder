@@ -7,6 +7,8 @@ extends Control
 ## goes through ActionCatalog.
 
 signal army_selected(army_id: int)
+## HUD Army button: same as Space (main.gd select_army).
+signal select_army_requested
 
 const GRID_COLS := 5
 const GRID_SLOTS := 15
@@ -291,14 +293,16 @@ func _build_queue_bar(parent: Control) -> void:
 	_queue_progress.show_percentage = false
 	_queue_progress.custom_minimum_size.y = 8
 	col.add_child(_queue_progress)
+	# Training is only at a Barracks / Archery Range / Siege Workshop (#144):
+	# this button selects your army instead, like Space.
 	var open_b := Button.new()
-	open_b.name = "OpenTrain"
-	UiTheme.set_button_icon(open_b, "train", 16)
-	open_b.tooltip_text = "Train units (E)"
+	open_b.name = "SelectArmy"
+	UiTheme.set_button_icon(open_b, "new_army", 16)
+	open_b.tooltip_text = "Select your army (Space)"
 	open_b.focus_mode = Control.FOCUS_NONE
 	open_b.custom_minimum_size = Vector2(32, 30)
 	open_b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	open_b.pressed.connect(func() -> void: open_modal("train"))
+	open_b.pressed.connect(func() -> void: select_army_requested.emit())
 	UiMotion.bind_button(open_b)
 	qrow.add_child(open_b)
 

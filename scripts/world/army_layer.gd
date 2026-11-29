@@ -2,6 +2,7 @@ extends Node3D
 ## Spawns visuals for armies in sight and moves them along their roads.
 
 const ARMY_SCENE: PackedScene = preload("res://scenes/art/army.tscn")
+const ARMY_VISUAL := preload("res://scripts/world/army_visual.gd")
 
 ## army id -> visual node
 var visuals: Dictionary = {}
@@ -59,14 +60,23 @@ func _color_of(a: Army) -> Color:
 	return home.color if home != null else Palette.NEUTRAL
 
 
-## Id of the army closest to a ground point within `radius`, or -1.
-func army_at(p: Vector3, radius: float = 4.0) -> int:
+## Id of the army closest to a ground point, or -1. Each army is clickable
+## within its visual's pick radius (7 close up, 16 zoomed out; issue #144),
+## or `radius` when given. Your own armies get the full radius, others 60%,
+## so your banner wins a crowded click.
+func army_at(p: Vector3, radius: float = -1.0) -> int:
 	var best: int = -1
-	var best_d: float = radius
+	var best_score: float = 1.0
 	for a: Army in Game.visible_armies(Game.PLAYER_TOWN):
-		var q: Vector3 = (visuals[a.id] as Node3D).position if visuals.has(a.id) else a.position(Game.roads)
-		var d: float = Vector2(p.x, p.z).distance_to(Vector2(q.x, q.z))
-		if d < best_d:
-			best_d = d
+		var v: Node3D = visuals.get(a.id)
+		var q: Vector3 = v.position if v != null else a.position(Game.roads)
+		var r: float = radius
+		if r <= 0.0:
+			r = float(v.call("pick_radius")) if v != null else ARMY_VISUAL.PICK_RADIUS
+		if a.owner != Game.PLAYER_TOWN:
+			r *= 0.6
+		var score: float = Vector2(p.x, p.z).distance_to(Vector2(q.x, q.z)) / maxf(r, 0.01)
+		if score <= best_score:
+			best_score = score
 			best = a.id
 	return best

@@ -161,7 +161,7 @@ Data lives in `data/ai.json` (AI, diplomacy, trade) and `data/units.json` (`mili
 - Outskirts: the ring reaches 45 m from the town centre (walls at 19 m, field plots at 30 m; scaled to the prototype map). A RAID army leaves the road on entering it, walks to the 3 richest fields in turn and stands 8 s on each. One field yields its share of its resource (field level / levels of same-resource fields x stock x (1 - Hideout 15%)) plus a third of 25% of the gold, within carry. Burn toggle: the field burns (output 0, repair as before). Raiders walk back to the road and RETURN after 3 fields or a full carry.
 - Defend Outskirts: deployed armies engage any hostile army in the ring, standing 4 m outside the wall towards the threat (no wall bonus). No looting while one lives.
 - Wall archers: garrison ranged units (up to the wall's 31 slots) shoot raiders within 20 m outside the wall: damage/s = count x (mean hit - target armour, min 1) x accuracy / interval x 0.35.
-- Time controls: Pause (P), 1x / 2x / 3x (1 / 2 / 3). Orders are allowed while paused. Diplomacy moved to G. Space jumps to the latest battle.
+- Time controls: Pause (P), 1x / 2x / 3x (1 / 2 / 3). Orders are allowed while paused. Diplomacy moved to G. Space selects your army and centres on it (issue #144); Period (.) jumps to the latest battle.
 - Incoming-attack banner: [Defend Outskirts] [Defend Walls] [Meet on road] send the threatened town's garrison (formed into a new army) or the nearest free home army. Meet on road halts at the first node on the attacker's path the defender reaches 2 s before it, else at the town.
 
 ## 17. Phase C-b numbers (menus, settings, polish)
@@ -436,3 +436,11 @@ report with the intel level available when it arrived.
   trade-board lot involving the player plays the trade chime.
 - The short procedural cues use 22.05 kHz mono audio. Volume defaults to 80%.
   Mute defaults to off and preserves the selected volume. Both settings persist.
+
+## 22. Army UX pass: one early-game army (issue #144)
+
+- **One army early.** A player town fields one formed army until **Military Intelligence** is researched (Watchtower 2; 80 wood, 80 stone, 40 iron; 2:00; `data/economy.json` `intel.research.military_intelligence`). While locked the army cap is 1: New Army and Split say "Needs Military Intelligence", the Train screen hides Spawn to, and a "garrison" spawn falls back to the army. Afterwards the normal cap (2, +1 per Barracks level from L3, max 4) applies. AI lords are not gated.
+- **Recruits join the army.** Every finished recruit joins the one army: at once when it stands in town, otherwise as an unnamed walking reinforcement that merges on arrival. The first recruits form the army when none exists.
+- **Training only at military buildings.** Barracks trains footmen, Archery Range archers, Siege Workshop siege. The town centre and the empty HUD have no Train; `Game.request_training(..., at_building)` refuses any other building's unit.
+- **Town centre** has only Build Population (hotkey 6) and Upgrade. One citizen costs 25 grain, a town holds at most 50, and each pays 1 silver per minute in taxes (`data/economy.json` `population`). The food upkeep / production economy is a later pass.
+- **Selecting the army.** Space (or the HUD Army button) selects your army and centres on it; with several armies it cycles. Period (.) jumps to the latest battle. Your army is clickable within 7 map units close up and 16 zoomed out (others 60% of that); the strategic token is 1.6x larger and a selected army shows a pulsing gold plate and a gold label. Selecting never issues an order, so Return / Retreat stay on the panel for a raiding army.

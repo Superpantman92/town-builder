@@ -7,6 +7,12 @@ extends ScrollContainer
 const QUEUE_ROWS := 5
 
 var section: String = "all"
+## Training building the Train screen was opened from ("barracks", ...). Only
+## its units are shown and queued (issue #144); "" shows every building.
+var building_filter: String = ""
+## building id -> VBoxContainer with its heading, unit rows and queue rows.
+var _sections: Dictionary = {}
+var _army_label: Label
 var train_box: VBoxContainer
 var research_box: VBoxContainer
 
@@ -47,6 +53,12 @@ func _ready() -> void:
 	train_box.visible = section != "research"
 	research_box.visible = section != "train"
 	var list: VBoxContainer = train_box
+	_army_label = Label.new()
+	_army_label.name = "ArmyLine"
+	_army_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_army_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_army_label.add_theme_color_override("font_color", UiTheme.GOLD)
+	list.add_child(_army_label)
 	_spawn_row = HBoxContainer.new()
 	_spawn_row.name = "SpawnTo"
 	_spawn_label = Label.new()
@@ -72,6 +84,10 @@ func _ready() -> void:
 	_away.add_theme_font_size_override("font_size", 12)
 	list.add_child(_away)
 	for b: String in (Defs.mil("training_buildings") as Array):
+		list = VBoxContainer.new()
+		list.name = "Section_" + b
+		train_box.add_child(list)
+		_sections[b] = list
 		list.add_child(HSeparator.new())
 		var head := Label.new()
 		head.text = Defs.building(b)["name"]
@@ -216,7 +232,7 @@ func max_affordable(u: String) -> int:
 
 
 func train(u: String, n: int) -> bool:
-	var ok: bool = Game.request_training(town_id, u, n, spawn_choice())
+	var ok: bool = Game.request_training(town_id, u, n, spawn_choice(), building_filter)
 	if ok:
 		Sfx.confirm()
 	else:
@@ -239,10 +255,11 @@ func _on_spawn_selected(index: int) -> void:
 		UiMotion.select_button(_spawn_option)
 
 
-## Shows the army picker only when the town has split into 2+ formed armies.
+## Shows the army picker only after Military Intelligence, once the town has
+## split into 2+ formed armies. Early game every recruit joins the one army.
 func _refresh_spawn(t: Town) -> void:
 	var formed: Array[Army] = Game.armies_of_town(town_id)
-	_spawn_option.disabled = formed.size() < 2
+	_spawn_option.disabled = formed.size() < 2 or not Game.multi_army_unlocked(town_id)
 	if _spawn_option.disabled:
 		_spawn_sig = ""
 		UiMotion.dismiss(_spawn_row)
@@ -292,6 +309,9 @@ func refresh() -> void:
 		return
 	_garrison.text = "Garrison: %s" % units_text(t.units)
 	_away.text = "Out marching: %s" % units_text(t.away)
+	_army_label.text = army_line(town_id)
+	for b: String in _sections:
+		(_sections[b] as Control).visible = building_filter == "" or b == building_filter
 	_refresh_spawn(t)
 	for u: String in _unit_rows:
 		var row: Dictionary = _unit_rows[u]
@@ -348,7 +368,8 @@ func refresh() -> void:
 		var row: Dictionary = _research_rows[line]
 		if Intel.is_research(line):
 			var d: Dictionary = Intel.research_def(line)
-			(row["label"] as Label).text = "%s (intel L%d)%s  |  %s, %s" % [d["name"], int(d["level"]),
+			var tag: String = "intel L%d" % int(d["level"]) if int(d["level"]) > 0 else "Watchtower %d" % int(d["needs_watchtower"])
+			(row["label"] as Label).text = "%s (%s)%s  |  %s, %s" % [d["name"], tag,
 				" · done" if Intel.has_research(t, line) else "", cost_short(Intel.research_cost(line)),
 				Game.format_clock(Intel.research_time(line))]
 			var why: String = Intel.research_block_reason(t, line)
@@ -397,6 +418,19 @@ func _refresh_training_bars(bars: HBoxContainer, batch: Dictionary, batch_change
 		index += 1
 	for i: int in range(index, bars.get_child_count()):
 		UiMotion.dismiss(bars.get_child(i))
+
+
+## "Your army: 1st Army · 12 units · Raiding" (recruits walk to it), or how
+## the first army forms.
+static func army_line(p_town_id: String) -> String:
+	var formed: Array[Army] = Game.armies_of_town(p_town_id)
+	if formed.is_empty():
+		return "No army yet: your first recruits form it."
+	var parts: PackedStringArray = []
+	for a: Army in formed:
+		parts.append("%s · %d units · %s" % [a.name, a.size(), Army.STATE_NAMES[a.state]])
+	var tail: String = " New recruits join it wherever it is." if formed.size() == 1 else ""
+	return "Your army: " + "; ".join(parts) + "." + tail
 
 
 static func units_text(d: Dictionary) -> String:

@@ -145,6 +145,8 @@ func open(tab: String, sel: Dictionary = {}) -> void:
 	tabs.current_tab = i
 	if tab == "build":
 		build_tab.set_selection(sel)
+	if tab == "train":
+		train_tab.building_filter = ActionCatalog.train_building(sel)
 	var site: Town = Game.site(sel.get("site", ""))
 	if tab == "trade" and site != null and site.owner != Game.PLAYER_TOWN:
 		trade_tab.call("set_partner", site.owner)

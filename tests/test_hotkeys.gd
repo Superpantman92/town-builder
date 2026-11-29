@@ -37,7 +37,9 @@ func test_required_keys() -> void:
 	assert_false(Main.HOTKEYS.has(KEY_H), "H never centres the camera")
 	assert_eq(Main.HOTKEYS[KEY_P], "toggle_pause", "P pauses")
 	assert_eq(Main.HOTKEYS[KEY_F], "focus_selection")
-	assert_eq(Main.HOTKEYS[KEY_SPACE], "focus_latest_battle")
+	assert_eq(Main.HOTKEYS[KEY_SPACE], "select_army", "Space selects your army (#144)")
+	assert_eq(Main.HOTKEYS[KEY_PERIOD], "focus_latest_battle", "the battle jump moved to Period")
+	assert_false(Main.HOTKEYS.has(KEY_A), "Attack keeps A")
 	assert_false(Main.HOTKEYS.values().has("toggle_diplomacy"), "Diplomacy is a button, not a P/G hotkey")
 
 

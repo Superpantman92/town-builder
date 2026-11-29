@@ -37,6 +37,7 @@ func _ready() -> void:
 	$UI.add_child(ui)
 	ui.minimap.set("camera_rig", camera_rig)
 	ui.army_selected.connect(func(id: int) -> void: armies.selected_id = id)
+	ui.select_army_requested.connect(func() -> void: select_army())
 	highlights = BuildHighlights.new()
 	add_child(highlights)
 	ui.build_mode_changed.connect(_on_build_mode_changed)
@@ -146,7 +147,22 @@ func _process(_delta: float) -> void:
 	Game.has_view = true
 
 
-## Space: jump the camera to the most recent battle (else home).
+## Space: select your army and centre the camera on it (issue #144). Early
+## game that is always the one army; after Military Intelligence each press
+## cycles to the next formed army. Never issues an order, so Return / Recall
+## and every other order button stay on the command panel.
+func select_army() -> Army:
+	var current: int = int(ui.selection.get("army", -1)) if ui.selection.get("kind", "") == "own_army" else -1
+	var a: Army = ActionCatalog.primary_army(current)
+	if a == null:
+		Game.log_event("No army yet: train units at a Barracks, Archery Range or Siege Workshop")
+		return null
+	ui.select(ActionCatalog.sel_army(a.id))
+	camera_rig.focus(a.world_pos if a.off_road else a.position(Game.roads))
+	return a
+
+
+## Period: jump the camera to the most recent battle (else home).
 func focus_latest_battle() -> void:
 	for i: int in range(Game.engagements.size() - 1, -1, -1):
 		var e: Engagement = Game.engagements[i]
@@ -171,7 +187,7 @@ func toggle_pause() -> void:
 ## for the selection whose grid shows them; no key is in both maps and the
 ## camera pans with arrows / edge-scroll / middle-drag only.
 const HOTKEYS := {
-	KEY_F: "focus_selection", KEY_SPACE: "focus_latest_battle", KEY_P: "toggle_pause",
+	KEY_F: "focus_selection", KEY_SPACE: "select_army", KEY_PERIOD: "focus_latest_battle", KEY_P: "toggle_pause",
 	KEY_1: "speed_1", KEY_2: "speed_2", KEY_3: "speed_3", KEY_ESCAPE: "back_out",
 	KEY_HOME: "focus_home",
 }
@@ -210,6 +226,8 @@ func run_hotkey(keycode: int) -> bool:
 		# Plain 1/2/3 behave like the top-bar speed buttons: they resume play.
 		Game.paused = false
 		Game.set_speed(Game.SPEEDS[int(action.substr(6)) - 1])
+	elif action == "select_army":
+		select_army()
 	else:
 		call(action)
 	return true

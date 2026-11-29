@@ -40,13 +40,15 @@ func test_selection_kinds() -> void:
 
 
 func test_button_sets_per_selection() -> void:
-	assert_eq(_ids(ActionCatalog.sel_site("player")),
-		["train", "research", "trade", "place_trade", "diplomacy", "new_army", "defend_walls", "upgrade", "info"] as Array[String])
+	assert_eq(_ids(ActionCatalog.sel_site("player")), ["build_population", "upgrade"] as Array[String],
+		"town centre: only Build Population and Upgrade (#144)")
+	assert_eq(_ids(ActionCatalog.sel_none()), ["build", "research", "trade", "place_trade", "diplomacy"] as Array[String],
+		"empty HUD: no Train, no New Army")
 	assert_eq(_ids(ActionCatalog.sel_site("baron")),
 		["raid", "capture", "alliance", "trade", "gift", "intel"] as Array[String])
 	assert_eq(_ids(ActionCatalog.sel_site("fort_east")), ["capture", "intel"] as Array[String])
 	var b: Array[String] = _ids(_sel_of("barracks"))
-	assert_eq(b, ["upgrade", "info", "train", "demolish"] as Array[String], "Barracks: Train, Demolish")
+	assert_eq(b, ["upgrade", "info", "train", "new_army", "demolish"] as Array[String], "Barracks: Train, New Army, Demolish")
 	for pair: Array in [["market", "trade"], ["embassy", "diplomacy"], ["watchtower", "intel"], ["blacksmith", "research"]]:
 		assert_true(_ids(_sel_of(pair[0])).has(pair[1]), "%s: %s" % pair)
 	assert_true(_ids(_sel_of("market")).has("place_trade"), "Market: Place Trade")
@@ -145,6 +147,8 @@ func test_army_reasons() -> void:
 	Game.player_town().units = {"footman": 10}
 	var a: Army = Game.create_army("player", {"footman": 1})
 	var sel: Dictionary = ActionCatalog.sel_army(a.id)
+	assert_eq(ActionCatalog.disabled_reason(sel, "split"), "Needs Military Intelligence", "one army early")
+	Game.player_town().research[Game.MILITARY_INTEL] = 1
 	assert_eq(ActionCatalog.disabled_reason(sel, "split"), "Needs 2+ units")
 	assert_eq(ActionCatalog.disabled_reason(sel, "merge"), "No army here to merge with")
 	assert_eq(ActionCatalog.disabled_reason(sel, "attack"), "")
@@ -160,11 +164,13 @@ func test_run_actions() -> void:
 	var field: Dictionary = ActionCatalog.sel_building("player", "wall")
 	assert_eq(ActionCatalog.run(field, "upgrade"), "")
 	assert_eq(t.queue.size(), 1, "Upgrade queues the build (1 click)")
-	assert_eq(ActionCatalog.run(ActionCatalog.sel_site("player"), "train"), "blocked", "no Barracks yet")
+	assert_eq(ActionCatalog.run(ActionCatalog.sel_site("player"), "train"), "blocked", "no Train at the town centre")
+	assert_eq(ActionCatalog.run(ActionCatalog.sel_none(), "train"), "blocked", "no Train on the empty HUD")
 	t.set_level("barracks", 1)
-	assert_eq(ActionCatalog.run(ActionCatalog.sel_site("player"), "train"), "modal:train")
+	assert_eq(ActionCatalog.run(ActionCatalog.sel_site("player"), "train"), "blocked", "still not at the town centre")
+	assert_eq(ActionCatalog.run(_sel_of("barracks"), "train"), "modal:train", "the Barracks trains")
 	t.set_level("market", 1)
-	assert_eq(ActionCatalog.run(ActionCatalog.sel_site("player"), "place_trade"), "panel:place_trade")
+	assert_eq(ActionCatalog.run(ActionCatalog.sel_none(), "place_trade"), "panel:place_trade")
 	t.units = {"footman": 10}
 	assert_eq(ActionCatalog.run(ActionCatalog.sel_site("baron"), "raid"), "picker:raid")
 	var a: Army = Game.create_army("player", {"footman": 4})

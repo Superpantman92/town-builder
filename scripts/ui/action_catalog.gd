@@ -27,12 +27,13 @@ const ACTIONS := {
 	"repair": ["Repair", "Re", KEY_Z, "Repair the burned building: 50% of its last cost, half its build time (output 0 until then)"],
 	"demolish": ["Demolish", "Dm", KEY_BACKSPACE, "Free: refunds 50% of its wood and stone and frees the plot"],
 	"build": ["Build", "Bu", KEY_Q, "Build mode: the camera frames your town and the free plots glow (gold inside the walls, green outside). Click one to build"],
-	"train": ["Train", "Tr", KEY_E, "Open the training screen"],
+	"train": ["Train", "Tr", KEY_E, "Train this building's units: they join your army wherever it is"],
+	"build_population": ["Build Population", "Po", KEY_6, "Spend grain on a new citizen (pays taxes)"],
 	"research": ["Research", "Re", KEY_Y, "Blacksmith tiers and Watchtower intel (Spy Network, Royal Cartographers)"],
 	"trade": ["Trade", "Tr", KEY_T, "Trade board, Market swaps, offers and the Exchange"],
 	"place_trade": ["Place Trade", "Pl", KEY_K, "Post an offer on the trade board (needs a Market)"],
 	"diplomacy": ["Diplomacy", "Di", KEY_D, "Relations, gifts and alliances"],
-	"new_army": ["New Army", "Ne", KEY_N, "Form an army from the garrison"],
+	"new_army": ["New Army", "Ne", KEY_N, "Form another army from the garrison (needs Military Intelligence)"],
 	"defend_walls": ["Defend Walls", "De", KEY_W, "Man the walls (wall bonus)"],
 	"raid": ["Raid", "Ra", KEY_R, "Loot the outskirts, optionally burn fields"],
 	"capture": ["Capture", "Ca", KEY_C, "Siege the town and take it"],
@@ -44,7 +45,7 @@ const ACTIONS := {
 	"halt": ["Halt", "Ha", KEY_H, "Stop and block the road here"],
 	"return": ["Return", "Re", KEY_B, "March back home"],
 	"retreat": ["Retreat", "Re", KEY_X, "Fast run home (pulls out of a battle)"],
-	"split": ["Split", "Sp", KEY_S, "Split some units into a new army"],
+	"split": ["Split", "Sp", KEY_S, "Split some units into a new army (needs Military Intelligence)"],
 	"merge": ["Merge", "Me", KEY_M, "Merge into an army standing here"],
 	"burn_fields": ["Burn Fields", "Bu", KEY_4, "Toggle: raids set looted fields on fire"],
 	"fight_to_last": ["Fight to the Last", "Fi", KEY_5, "Toggle: never retreat on its own (normally at 25%)"],
@@ -54,8 +55,8 @@ const ACTIONS := {
 
 ## Button set per selection kind, in grid order (5 x 3 = 15 max).
 const SETS := {
-	"none": ["build", "train", "research", "trade", "place_trade", "diplomacy", "new_army"],
-	"own_town": ["train", "research", "trade", "place_trade", "diplomacy", "new_army", "defend_walls", "upgrade", "info"],
+	"none": ["build", "research", "trade", "place_trade", "diplomacy"],
+	"own_town": ["build_population", "upgrade"],
 	"plot": ["build", "info"],
 	"enemy_town": ["raid", "capture", "alliance", "trade", "gift", "intel"],
 	"fort": ["capture", "intel"],
@@ -65,9 +66,11 @@ const SETS := {
 	"enemy_army": ["intel", "intercept"],
 }
 
-## Extra buttons a building adds after Upgrade / Info.
+## Extra buttons a building adds after Upgrade / Info. Military buildings
+## train their own units and can organise the army (New Army once Military
+## Intelligence is researched).
 const BUILDING_SPECIALS := {
-	"barracks": ["train"], "archery_range": ["train"], "siege_workshop": ["train"],
+	"barracks": ["train", "new_army"], "archery_range": ["train", "new_army"], "siege_workshop": ["train", "new_army"],
 	"market": ["trade", "place_trade"], "embassy": ["diplomacy"], "watchtower": ["intel", "research"], "blacksmith": ["research"],
 }
 
@@ -174,6 +177,38 @@ static func glyph(id: String) -> String:
 
 
 # --- Context helpers ----------------------------------------------------------
+
+## The military building a selection trains at ("barracks", ...), else "".
+## Only a selected Barracks / Archery Range / Siege Workshop trains (#144).
+static func train_building(sel: Dictionary) -> String:
+	if sel.get("kind", "") != "building":
+		return ""
+	var t: Town = Game.town(String(sel.get("site", "")))
+	if t == null:
+		return ""
+	var b: String = t.building_of(String(sel.get("target", "")))
+	return b if (Defs.mil("training_buildings") as Array).has(b) else ""
+
+
+## The army Space / the Army button selects: early game the one formed army.
+## With several (after Military Intelligence) it cycles: the army after
+## `current_id` in age order, wrapping; the oldest when nothing is picked.
+## Unnamed walkers / garrison sends are only used when no formed army exists.
+static func primary_army(current_id: int = -1) -> Army:
+	var formed: Array[Army] = []
+	var loose: Array[Army] = []
+	for a: Army in Game.armies_of(Game.PLAYER_TOWN):
+		if a.name != "":
+			formed.append(a)
+		elif a.reinforce_target < 0:
+			loose.append(a)
+	var pool: Array[Army] = formed if not formed.is_empty() else loose
+	if pool.is_empty():
+		return null
+	for i: int in pool.size():
+		if pool[i].id == current_id:
+			return pool[(i + 1) % pool.size()]
+	return pool[0]
 
 static func _town(sel: Dictionary) -> Town:
 	var t: Town = Game.site(sel.get("site", ""))
@@ -284,10 +319,16 @@ static func disabled_reason(sel: Dictionary, id: String) -> String:
 		"train":
 			if me == null:
 				return "No town"
-			for b: String in (Defs.mil("training_buildings") as Array):
-				if me.level(b) >= 1:
-					return ""
-			return "Needs Barracks 1"
+			var tb: String = train_building(sel)
+			if tb == "":
+				return "Train at a Barracks, Archery Range or Siege Workshop"
+			if t == null or t.level(tb) < 1:
+				return "Needs %s 1" % String(Defs.building(tb).get("name", tb))
+		"build_population":
+			var r: String = Game.population_block_reason(String(sel.get("site", "")))
+			if r == "Not enough resources":
+				return short_text(t, Game.population_cost())
+			return r
 		"trade":
 			if me == null:
 				return "No town"
@@ -301,10 +342,13 @@ static func disabled_reason(sel: Dictionary, id: String) -> String:
 			if Game.trade_offers_of(Game.PLAYER_TOWN).size() >= TradeBoard.max_offers_per_owner(Game.trader_level(Game.PLAYER_TOWN)):
 				return "You already have offers up"
 		"new_army":
+			var cap_why: String = Game.army_cap_reason(Game.player_town_id())
+			if cap_why == Game.NEEDS_MILITARY_INTEL:
+				return cap_why
 			if me == null or me.unit_count() == 0:
 				return "No units in the garrison"
-			if Game.armies_of_town(Game.player_town_id()).size() >= Game.army_cap(Game.player_town_id()):
-				return "Army cap reached (%d)" % Game.army_cap(Game.player_town_id())
+			if cap_why != "":
+				return cap_why
 		"raid", "capture":
 			if a != null:
 				return _order_reason(a, id)
@@ -348,10 +392,12 @@ static func disabled_reason(sel: Dictionary, id: String) -> String:
 				return "Halt first (on the march)"
 			if a.state == Army.State.RAIDING:
 				return "Can't split while raiding"
+			if not Game.multi_army_unlocked(a.origin):
+				return Game.NEEDS_MILITARY_INTEL
 			if a.size() < 2:
 				return "Needs 2+ units"
-			if Game.armies_of_town(a.origin).size() >= Game.army_cap(a.origin):
-				return "Army cap reached (%d)" % Game.army_cap(a.origin)
+			if Game.army_cap_reason(a.origin) != "":
+				return Game.army_cap_reason(a.origin)
 		"merge":
 			if a == null:
 				return "No army selected"
@@ -409,6 +455,8 @@ static func cost_of(sel: Dictionary, id: String) -> Dictionary:
 			if t.target_level(target) >= int(t.def_of(target)["max_level"]):
 				return {}
 			return {"cost": t.upgrade_cost(target), "time": t.upgrade_time(target)}
+		"build_population":
+			return {"cost": Game.population_cost(), "time": 0.0}
 		"repair":
 			var target: String = sel.get("target", "")
 			if Town.is_plot_target(target):
@@ -499,6 +547,9 @@ static func run(sel: Dictionary, id: String) -> String:
 			# Map-first building (issue #139): an empty plot opens its filtered
 			# build grid; anywhere else Build enters build mode on the map.
 			return "modal:build" if sel.get("kind", "") == "plot" else "build_mode"
+		"build_population":
+			if not Game.build_population(String(sel["site"])):
+				return "blocked"
 		"train", "research", "diplomacy", "info":
 			return "modal:" + id
 		"trade":

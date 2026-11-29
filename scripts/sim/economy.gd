@@ -92,11 +92,12 @@ static func wages_unpaid(town: Town) -> bool:
 	return float(town.stock.get("gold", 0.0)) <= 0.0 and gold_upkeep(town) > 0.0
 
 
-## Flat Town Hall taxes, silver per minute.
+## Flat Town Hall taxes plus the citizens bought with Build Population, silver per minute.
 static func taxes(town: Town) -> float:
 	if town.is_fort:
 		return 0.0
-	return float(Defs.effect_at("town_hall", "taxes_silver_per_min", town.level("town_hall"), 0.0))
+	var per_pop: float = float((Defs.econ("population") as Dictionary).get("taxes_silver_per_min", 0.0))
+	return float(Defs.effect_at("town_hall", "taxes_silver_per_min", town.level("town_hall"), 0.0)) + per_pop * town.population
 
 
 ## Net change per minute for every resource (grain minus grain upkeep, gold

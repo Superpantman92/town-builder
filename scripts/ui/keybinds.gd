@@ -7,6 +7,7 @@ extends RefCounted
 const GLOBAL := {
 	"focus_selection": "Centre on the selection (else home)",
 	"focus_home": "Reset the zoom and centre on your capital",
+	"select_army": "Select your army and centre on it (again: next army)",
 	"focus_latest_battle": "Jump to the latest battle",
 	"toggle_pause": "Pause / resume",
 	"speed_1": "Speed 1x", "speed_2": "Speed 2x", "speed_3": "Speed 4x",

@@ -320,10 +320,17 @@ func request_demolish(town_id: String, index: int) -> bool:
 
 ## Queue training. `spawn_to` is "garrison" or a formed army id; "" uses the
 ## town's last-used destination (auto-creating the first army when none exists).
-func request_training(town_id: String, unit_id: String, count: int, spawn_to: String = "") -> bool:
+## `at_building` (the Train screen opened from a military building) refuses
+## any unit that building does not train. Until Military Intelligence a
+## player batch always joins the one army: "garrison" falls back to it.
+func request_training(town_id: String, unit_id: String, count: int, spawn_to: String = "", at_building: String = "") -> bool:
 	var t: Town = town(town_id)
 	if t == null:
 		return false
+	if at_building != "" and Military.training_building(unit_id) != at_building:
+		return false
+	if spawn_to == "garrison" and not multi_army_unlocked(town_id):
+		spawn_to = ""
 	var dest: String = spawn_to if spawn_to != "" else default_spawn_to(town_id)
 	if not Military.queue_training(t, unit_id, count, dest):
 		return false
@@ -348,6 +355,36 @@ func request_research(town_id: String, line: String) -> bool:
 	if not ok:
 		return false
 	resources_changed.emit(town_id)
+	return true
+
+
+## Build Population (town centre, issue #144): data/economy.json "population".
+func population_cost() -> Dictionary:
+	return {"grain": float((Defs.econ("population") as Dictionary)["grain_cost"])}
+
+
+func population_block_reason(town_id: String) -> String:
+	var t: Town = town(town_id)
+	if t == null or t.is_fort:
+		return "No town"
+	if t.population >= int((Defs.econ("population") as Dictionary)["max"]):
+		return "Population full (%d)" % t.population
+	if not t.can_afford(population_cost()):
+		return "Not enough resources"
+	return ""
+
+
+## Spends grain and adds one citizen to the town. False when blocked.
+func build_population(town_id: String) -> bool:
+	if population_block_reason(town_id) != "":
+		return false
+	var t: Town = town(town_id)
+	var cost: Dictionary = population_cost()
+	t.stock["grain"] = float(t.stock["grain"]) - float(cost["grain"])
+	t.population += 1
+	resources_changed.emit(town_id)
+	if t.owner == PLAYER_TOWN:
+		log_event("%s grows: population %d" % [t.display_name, t.population])
 	return true
 
 
@@ -1403,11 +1440,46 @@ func break_alliance(a: String, b: String) -> void:
 const ORDINALS: Array[String] = ["1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th"]
 
 
+## Research that unlocks more than one formed army per player town (issue #144).
+const MILITARY_INTEL := "military_intelligence"
+const NEEDS_MILITARY_INTEL := "Needs Military Intelligence"
+
+
+## True once the town's owner may field more than one formed army. AI lords
+## are not gated; the player needs Military Intelligence (any held town).
+func multi_army_unlocked(town_id: String) -> bool:
+	var t: Town = town(town_id)
+	if t == null or t.owner != PLAYER_TOWN:
+		return true
+	return has_military_intel(PLAYER_TOWN)
+
+
+func has_military_intel(owner: String) -> bool:
+	for id: String in town_order:
+		var tt: Town = towns[id]
+		if tt.owner == owner and Intel.has_research(tt, MILITARY_INTEL):
+			return true
+	return false
+
+
+## "Needs Military Intelligence" when the town already has its one army and
+## the research is locked, else the cap text when full, else "".
+func army_cap_reason(town_id: String) -> String:
+	if armies_of_town(town_id).size() < army_cap(town_id):
+		return ""
+	if not multi_army_unlocked(town_id):
+		return NEEDS_MILITARY_INTEL
+	return "Army cap reached (%d)" % army_cap(town_id)
+
+
 ## Army cap of a town: 2, +1 per Barracks level from L3 upward, max 4.
+## A player town without Military Intelligence fields exactly one army.
 func army_cap(town_id: String) -> int:
 	var t: Town = town(town_id)
 	if t == null:
 		return 0
+	if not multi_army_unlocked(town_id):
+		return 1
 	var base: int = int(Defs.mil("army_cap_base"))
 	var from: int = int(Defs.mil("army_cap_barracks_from"))
 	var extra: int = maxi(0, t.level("barracks") - from + 1)
@@ -1441,7 +1513,7 @@ func default_spawn_to(town_id: String) -> String:
 	var t: Town = town(town_id)
 	if t == null:
 		return ""
-	if t.train_spawn_to == "garrison":
+	if t.train_spawn_to == "garrison" and multi_army_unlocked(town_id):
 		return "garrison"
 	if t.train_spawn_to != "" and _spawn_army(t, t.train_spawn_to) != null:
 		return t.train_spawn_to
@@ -1676,9 +1748,7 @@ func create_block_reason(town_id: String, p_units: Dictionary) -> String:
 		n += c
 	if n <= 0:
 		return "Pick some units"
-	if armies_of_town(town_id).size() >= army_cap(town_id):
-		return "Army cap reached (%d)" % army_cap(town_id)
-	return ""
+	return army_cap_reason(town_id)
 
 
 ## New Army: takes units from the garrison and forms up in the town square.

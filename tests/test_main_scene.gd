@@ -122,7 +122,8 @@ func test_train_modal_trains_and_cancels() -> void:
 	Game.paused = true
 	var ui: Control = main.ui
 	Game.player_town().set_level("barracks", 1)
-	ui.select(ActionCatalog.sel_site("player"))
+	# Training lives on the Barracks, not the town centre (#144).
+	ui.select(ActionCatalog.sel_building("player", Town.plot_target(Game.player_town().plots_of("barracks")[0])))
 	(ui.buttons["train"] as ActionButton).pressed.emit()
 	assert_true(ui.modal.visible)
 	assert_eq(ui.modal.current(), "train")

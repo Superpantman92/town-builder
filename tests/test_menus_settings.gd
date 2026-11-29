@@ -69,10 +69,10 @@ func test_settings_reach_the_match() -> void:
 	assert_true(main.camera_rig.edge_pan)
 	var ui: Control = main.ui
 	ui.select(ActionCatalog.sel_site("player"))
-	var b: ActionButton = ui.buttons["train"]
+	var b: ActionButton = ui.buttons["upgrade"]
 	Settings.set_option("show_hotkeys", false)
 	assert_false(b._key.visible, "hotkey pill hidden")
-	assert_true(b.tooltip_text.contains("(E)") or b.bbcode.contains("E"), "tooltip still shows the key")
+	assert_true(b.tooltip_text.contains("(U)") or b.bbcode.contains("U"), "tooltip still shows the key")
 	Settings.set_option("show_hotkeys", true)
 	assert_true(b._key.visible)
 
