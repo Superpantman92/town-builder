@@ -109,9 +109,45 @@ func test_burned_plot_uses_the_fire_fallback() -> void:
 	var field: Node3D = _field("farm", true)
 	assert_true(ModelLibrary.has_model("bld_farm"))
 	assert_null(_model_child(field))
-	assert_eq((field.get("_flames") as Array).size(), 6, "Burned plots keep their fire")
-	var pad: MeshInstance3D = field.get_child(0)
-	assert_eq((pad.material_override as StandardMaterial3D).albedo_color, Color(0.15, 0.13, 0.12))
+	var fire: PlotFire = field.get("fire")
+	assert_not_null(fire, "Burned plots keep their fire")
+	assert_eq(fire.stage, "blaze", "a fresh burn blazes")
+	for p: CPUParticles3D in [fire.flames, fire.smoke, fire.embers]:
+		assert_true(p.emitting)
+		assert_lte(p.amount, 20, "web-safe particle counts")
+	assert_gt(field.get_child_count(), 3, "charred remains of the field")
+
+
+func test_fire_settles_into_a_smoulder() -> void:
+	var parent := Node3D.new()
+	add_child_autofree(parent)
+	var fire := PlotFire.new()
+	fire.age = PlotFire.BLAZE_SECONDS - 0.05
+	parent.add_child(fire)
+	assert_eq(fire.stage, "blaze")
+	var blaze_flames: int = fire.flames.amount
+	var blaze_smoke: int = fire.smoke.amount
+	fire._process(0.1)
+	assert_eq(fire.stage, "smoulder")
+	assert_lt(fire.flames.amount, blaze_flames, "lower flames")
+	assert_gt(fire.smoke.amount, blaze_smoke, "more smoke")
+	var old := PlotFire.new()
+	old.age = 600.0
+	parent.add_child(old)
+	assert_eq(old.stage, "smoulder", "a rebuilt old burn keeps smouldering")
+
+
+func test_fire_lights_are_capped() -> void:
+	var parent := Node3D.new()
+	add_child_autofree(parent)
+	var lit: int = 0
+	for i: int in PlotFire.MAX_LIGHTS + 4:
+		var f := PlotFire.new()
+		parent.add_child(f)
+		if f.light != null:
+			lit += 1
+			assert_false(f.light.shadow_enabled)
+	assert_lte(lit, PlotFire.MAX_LIGHTS, "many burning fields never add many lights")
 
 
 func test_missing_production_model_uses_primitives() -> void:

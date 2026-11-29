@@ -21,6 +21,10 @@ const GATE_MODEL_HEIGHT := 2.8
 
 @export var town_id: String = "player"
 
+## "town:plot" -> msec when the plot was first seen burned, so a rebuild (any
+## build finishing) keeps a fire in its stage instead of re-igniting it.
+static var burn_seen: Dictionary = {}
+
 var _content: Node3D
 
 
@@ -237,7 +241,7 @@ func _build_inner(town: Town) -> void:
 			_build_plot(town, i)
 
 
-func _place_building(id: String, lv: int, pos: Vector3, rot: float, color: Color) -> void:
+func _place_building(id: String, lv: int, pos: Vector3, rot: float, color: Color) -> Node3D:
 	var b: Node3D = BUILDING_SCENE.instantiate()
 	b.set("building_id", id)
 	b.set("level", lv)
@@ -245,6 +249,7 @@ func _place_building(id: String, lv: int, pos: Vector3, rot: float, color: Color
 	b.position = pos
 	b.rotation.y = rot
 	_content.add_child(b)
+	return b
 
 
 func _build_fields(town: Town) -> void:
@@ -261,6 +266,14 @@ func _build_plot(town: Town, i: int) -> void:
 	var pos: Vector3 = plot_pos(town, i)
 	var b: String = plot["building"]
 	var lv: int = int(plot["level"])
+	var key: String = "%s:%d" % [town_id, i]
+	var age: float = 0.0
+	if bool(plot["burned"]):
+		if not burn_seen.has(key):
+			burn_seen[key] = Time.get_ticks_msec()
+		age = (Time.get_ticks_msec() - int(burn_seen[key])) / 1000.0
+	else:
+		burn_seen.erase(key)
 	if b == "" or lv <= 0:
 		MeshKit.box(_content, Vector3(2.8, 0.1, 2.4) if bool(plot["inside"]) else Vector3(6.5, 0.1, 6.5), pos + Vector3(0, 0.08, 0), PAD_COLOR if b == "" else Palette.TIMBER, a)
 		return
@@ -269,10 +282,29 @@ func _build_plot(town: Town, i: int) -> void:
 		f.set("field_type", b)
 		f.set("level", lv)
 		f.set("burned", bool(plot["burned"]))
+		f.set("burn_age", age)
 		f.position = pos
 		f.rotation.y = a
 		_content.add_child(f)
 		return
-	if not bool(plot["inside"]):
-		MeshKit.box(_content, Vector3(6.5, 0.1, 6.5), pos + Vector3(0, 0.05, 0), Color(0.15, 0.13, 0.12) if bool(plot["burned"]) else Palette.SOIL, a)
-	_place_building(b, lv, pos, a, Color(0.2, 0.2, 0.2) if bool(plot["burned"]) else town.color)
+	if not bool(plot["inside"]) and not bool(plot["burned"]):
+		MeshKit.box(_content, Vector3(6.5, 0.1, 6.5), pos + Vector3(0, 0.05, 0), Palette.SOIL, a)
+	var node: Node3D = _place_building(b, lv, pos, a, Color(0.2, 0.2, 0.2) if bool(plot["burned"]) else town.color)
+	if bool(plot["burned"]):
+		char_building(node)
+		var fire := PlotFire.new()
+		fire.name = "Fire"
+		fire.size = 6.5 if not bool(plot["inside"]) else 3.2
+		fire.age = age
+		fire.position = pos
+		fire.rotation.y = a
+		_content.add_child(fire)
+
+
+## Burnt look for a building: every mesh gets a soot-black, matte material.
+static func char_building(node: Node) -> void:
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.11, 0.09, 0.08)
+	mat.roughness = 1.0
+	for c: Node in node.find_children("*", "MeshInstance3D", true, false):
+		(c as MeshInstance3D).material_override = mat

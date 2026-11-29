@@ -1,17 +1,21 @@
 extends Node3D
 ## One outer field plot. Shows its type (forest patch, quarry, mine,
-## wheat field) and gets busier as its level rises. Burned plots go black.
+## wheat field) and gets busier as its level rises. Burned plots show charred
+## remains of their field under a PlotFire (blaze, then smoulder).
 
 @export var field_type: String = "farm"
 @export var level: int = 1
 @export var burned: bool = false
+## Seconds since it burned (TownVisual keeps it across rebuilds).
+@export var burn_age: float = 0.0
+
+var fire: PlotFire
 
 const SIZE := 7.0
 
 
 func _ready() -> void:
 	if burned:
-		MeshKit.box(self, Vector3(SIZE, 0.12, SIZE), Vector3(0, 0.06, 0), Color(0.15, 0.13, 0.12))
 		_build_fire()
 		return
 	var model_id: String = "bld_" + field_type
@@ -64,26 +68,50 @@ func _build_primitives() -> void:
 				MeshKit.box(self, Vector3(1.2, 1.0, 1.0), Vector3(2.8, 0.5, 2.8), Palette.TIMBER)
 
 
-var _flames: Array[MeshInstance3D] = []
-
-
-## Burned plot: flickering placeholder fire (output 0 until repaired).
+## Burned plot: charred remains of the field and a living fire on top
+## (output 0 until repaired; repair rebuilds the plot without it).
 func _build_fire() -> void:
+	fire = PlotFire.new()
+	fire.name = "Fire"
+	fire.size = SIZE
+	fire.age = burn_age
+	add_child(fire)
+	_build_charred()
+
+
+const CHAR := Color(0.07, 0.06, 0.055)
+const CHAR_WOOD := Color(0.16, 0.11, 0.08)
+const SOOT_STONE := Color(0.27, 0.26, 0.25)
+
+
+## What is left of the field: blackened stumps and fallen trunks, soot-stained
+## stones, a collapsed mine frame, or rows of burnt stubble.
+func _build_charred() -> void:
 	var rng := RandomNumberGenerator.new()
-	rng.seed = hash(field_type) + 7
-	for i: int in 6:
-		var p := Vector3(rng.randf_range(-2.5, 2.5), 0, rng.randf_range(-2.5, 2.5))
-		var f: MeshInstance3D = MeshKit.cone(self, 0.6, 1.6, p + Vector3(0, 0.8, 0), Color(1.0, 0.45 + 0.1 * (i % 3), 0.1))
-		var m: StandardMaterial3D = MeshKit.material(Color(1.0, 0.5, 0.1))
-		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		f.material_override = m
-		_flames.append(f)
-
-
-func _process(_delta: float) -> void:
-	if _flames.is_empty():
-		return
-	var t: float = Time.get_ticks_msec() / 1000.0
-	for i: int in _flames.size():
-		var k: float = 0.75 + 0.35 * sin(t * 9.0 + float(i) * 1.7)
-		_flames[i].scale = Vector3(1.0, k, 1.0)
+	rng.seed = hash(field_type) + level
+	match field_type:
+		"woodcutter":
+			for i: int in 3 + mini(level, 4):
+				var p := Vector3(rng.randf_range(-2.8, 2.8), 0, rng.randf_range(-2.8, 2.8))
+				var h: float = rng.randf_range(0.4, 1.3)
+				MeshKit.cylinder(self, 0.2, h, p + Vector3(0, h / 2.0, 0), CHAR_WOOD, 5, 0.12)
+			for i: int in 3:
+				var log: MeshInstance3D = MeshKit.cylinder(self, 0.16, 2.2, Vector3(rng.randf_range(-2, 2), 0.2, rng.randf_range(-2, 2)), CHAR, 5)
+				log.rotation = Vector3(PI / 2.0, rng.randf() * TAU, 0)
+		"quarry":
+			MeshKit.box(self, Vector3(4.5, 0.18, 4.5), Vector3(0, 0.15, 0), Color(0.12, 0.11, 0.1))
+			for i: int in 2 + level:
+				var sz: float = rng.randf_range(0.6, 1.1)
+				MeshKit.box(self, Vector3(sz, sz, sz), Vector3(rng.randf_range(-3, 3), sz / 2.0, rng.randf_range(-3, 3)), SOOT_STONE, rng.randf())
+			MeshKit.box(self, Vector3(1.6, 0.2, 0.5), Vector3(2.3, 0.15, 2.6), CHAR, 0.4)
+		"iron_mine":
+			MeshKit.box(self, Vector3(4.0, 2.3 + 0.1 * level, 3.0), Vector3(0, 1.15, -1.5), Color(0.17, 0.16, 0.16))
+			MeshKit.box(self, Vector3(1.4, 1.6, 0.2), Vector3(0, 0.8, 0.05), Color(0.02, 0.02, 0.02))
+			# The timber lintel came down.
+			MeshKit.box(self, Vector3(1.8, 0.22, 0.3), Vector3(0.3, 0.2, 0.9), CHAR_WOOD, 0.5)
+			MeshKit.box(self, Vector3(0.22, 1.2, 0.22), Vector3(-0.8, 0.5, 0.3), CHAR_WOOD).rotation.z = 0.5
+		"farm":
+			for i: int in 5:
+				MeshKit.box(self, Vector3(SIZE - 0.6, 0.08, 0.45), Vector3(0, 0.13, -2.6 + i * 1.3), Color(0.2, 0.14, 0.07) if i % 2 == 0 else CHAR)
+			if level >= 3:
+				MeshKit.box(self, Vector3(1.2, 0.5, 1.0), Vector3(2.8, 0.25, 2.8), CHAR_WOOD, 0.2)
