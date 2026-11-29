@@ -10,6 +10,11 @@ extends Node3D
 @onready var army_panel: PanelContainer = $UI/ArmyPanel
 @onready var armies: Node3D = $Armies
 
+const BATTLE_SCENE := preload("res://scenes/battle/battle.tscn")
+
+## The open Battle view, or null.
+var battle: Node3D
+
 
 func _ready() -> void:
 	town_panel.hide()
@@ -19,7 +24,82 @@ func _ready() -> void:
 	hud.town_button_pressed.connect(toggle_town_panel)
 	town_panel.send_army_requested.connect(open_send_dialog)
 	site_info.send_army_requested.connect(open_send_dialog)
+	Game.interactive_battles = true
+	Game.battle_started.connect(_on_battle_started)
+	var skirmish := Button.new()
+	skirmish.name = "SkirmishButton"
+	skirmish.text = "Skirmish (F8)"
+	skirmish.focus_mode = Control.FOCUS_NONE
+	skirmish.anchor_top = 1.0
+	skirmish.anchor_bottom = 1.0
+	skirmish.offset_left = 8.0
+	skirmish.offset_top = -40.0
+	skirmish.offset_bottom = -8.0
+	skirmish.offset_right = 130.0
+	skirmish.pressed.connect(open_skirmish)
+	$UI.add_child(skirmish)
 	focus_player()
+
+
+func _exit_tree() -> void:
+	Game.interactive_battles = false
+	if Game.battle_started.is_connected(_on_battle_started):
+		Game.battle_started.disconnect(_on_battle_started)
+
+
+## Opens the Battle view over the (hidden) world map.
+func _open_battle_view() -> Node3D:
+	if battle != null:
+		return battle
+	battle = BATTLE_SCENE.instantiate()
+	add_child(battle)
+	battle.closed.connect(close_battle)
+	world.visible = false
+	armies.visible = false
+	$UI.visible = false
+	return battle
+
+
+func close_battle() -> void:
+	if battle == null:
+		return
+	if not battle.ended and battle.from_game:
+		battle.skip()
+	battle.queue_free()
+	battle = null
+	world.visible = true
+	armies.visible = true
+	$UI.visible = true
+	(camera_rig.get_node("Camera3D") as Camera3D).current = true
+	if not Game.pending_battle.is_empty():
+		Game.finish_battle()
+
+
+## F8 / debug button: pick two armies and watch them fight.
+func open_skirmish() -> void:
+	if battle != null:
+		return
+	var was_paused: bool = Game.paused
+	Game.paused = true
+	_open_battle_view().open_skirmish()
+	battle.closed.connect(func() -> void: Game.paused = was_paused if Game.pending_battle.is_empty() else true)
+
+
+func _on_battle_started(b: Dictionary) -> void:
+	if battle != null:
+		close_battle()
+	var a: Army = b["army"]
+	var home: Town = Game.town(a.origin)
+	var dest: Town = Game.site(b["site_id"])
+	_open_battle_view().start(b["sim"], b["title"], _side_color(home.owner, home.color), _side_color(dest.owner, dest.color), true)
+
+
+static func _side_color(owner: String, c: Color) -> Color:
+	if owner == "player":
+		return Color(0.2, 0.4, 0.85)
+	if owner == "neutral":
+		return Color(0.62, 0.32, 0.18)
+	return c
 
 
 func focus_player() -> void:
@@ -51,6 +131,11 @@ func open_site(site_id: String) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and (event as InputEventKey).keycode == KEY_F8:
+		open_skirmish()
+		return
+	if battle != null:
+		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		match (event as InputEventKey).keycode:
 			KEY_H, KEY_SPACE:

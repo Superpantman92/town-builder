@@ -16,6 +16,10 @@ signal army_arrived(army: Army)
 signal army_removed(army_id: int)
 signal battle_resolved(army: Army, site_id: String, result: BattleResult)
 signal site_captured(site_id: String, new_owner: String)
+## A battle involving the player is ready to be watched (phase 3). The world
+## pauses until `finish_battle` applies the result. Keys: "sim", "army",
+## "site_id", "title".
+signal battle_started(battle: Dictionary)
 
 const SPEEDS: Array[float] = [1.0, 2.0, 4.0]
 const PLAYER_TOWN := "player"
@@ -34,6 +38,11 @@ var paused: bool = false
 var rng := RandomNumberGenerator.new()
 ## Most recent event log lines, oldest first.
 var events: Array[String] = []
+## Set by the main scene: player battles open the Battle view instead of
+## resolving instantly. Tests and AI-only battles stay instant.
+var interactive_battles: bool = false
+## The battle being watched, or {}.
+var pending_battle: Dictionary = {}
 
 
 func _ready() -> void:
@@ -47,6 +56,7 @@ func new_game(seed_value: int = -1) -> void:
 		rng.randomize()
 	clock = 0.0
 	events.clear()
+	pending_battle = {}
 	towns.clear()
 	town_order.clear()
 	roads = RoadGraph.from_dict(Defs.map)
@@ -272,11 +282,45 @@ func _on_arrival(a: Army) -> void:
 
 
 func _battle(a: Army, home: Town, dest: Town) -> void:
-	var defender_owner: String = dest.owner
-	var involves_player: bool = a.owner == "player" or defender_owner == "player"
-	var result: BattleResult = BattleResolver.resolve(a.units, home, dest.units.duplicate(), dest, {
+	var involves_player: bool = a.owner == "player" or dest.owner == "player"
+	var sim: BattleSim = BattleResolver.build(a.units, home, dest.units.duplicate(), dest, {
 		"mode": a.mode, "hold_at_town": true, "rng": rng,
 	})
+	if interactive_battles and involves_player and pending_battle.is_empty():
+		armies.erase(a)
+		pending_battle = {
+			"sim": sim, "army": a, "site_id": dest.id, "kind": "site",
+			"title": "%s %s: %s vs %s" % [a.mode_name(), dest.display_name, owner_name(a.owner), owner_name(dest.owner)],
+		}
+		paused = true
+		battle_started.emit(pending_battle)
+		return
+	_apply_site_battle(a, home, dest, sim.run_to_end())
+
+
+## Applies the watched battle (the view calls this when the sim ends, or on
+## Skip after running it to the end). Returns the summary for the end screen.
+func finish_battle() -> Dictionary:
+	if pending_battle.is_empty():
+		return {}
+	var b: Dictionary = pending_battle
+	var sim: BattleSim = b["sim"]
+	var result: BattleResult = sim.run_to_end()
+	var summary: Dictionary = {}
+	if String(b.get("kind", "site")) == "site":
+		var a: Army = b["army"]
+		armies.append(a)
+		summary = _apply_site_battle(a, town(a.origin), site(b["site_id"]), result)
+	pending_battle = {}
+	paused = false
+	return summary
+
+
+## Applies a site battle result; returns {"loot", "burned", "captured"}.
+func _apply_site_battle(a: Army, home: Town, dest: Town, result: BattleResult) -> Dictionary:
+	var summary: Dictionary = {"loot": {}, "burned": 0, "captured": false}
+	var defender_owner: String = dest.owner
+	var involves_player: bool = a.owner == "player" or defender_owner == "player"
 	Town.add_units(dest.units, result.defender_losses, -1)
 	Town.add_units(home.away, result.attacker_losses, -1)
 	a.units = result.attacker_survivors.duplicate()
@@ -288,6 +332,7 @@ func _battle(a: Army, home: Town, dest: Town) -> void:
 		if dest.is_fort:
 			update_production_bonuses()
 		site_captured.emit(dest.id, a.owner)
+		summary["captured"] = true
 		if involves_player:
 			log_event("%s captured by %s" % [dest.display_name, owner_name(a.owner)])
 		_remove_army(a)
@@ -295,11 +340,13 @@ func _battle(a: Army, home: Town, dest: Town) -> void:
 		var text: String = "%s on %s won" % [verb, dest.display_name]
 		if a.mode == Army.Mode.RAID:
 			a.loot = War.take_loot(dest, Army.total_carry(a.units))
+			summary["loot"] = a.loot.duplicate()
 			text = "Raid on %s: %s" % [dest.display_name, _loot_text(a.loot, "looted ")]
 			if a.loot.is_empty():
 				text = "Raid on %s: nothing to loot" % dest.display_name
 			if a.burn_fields and not dest.is_fort:
 				var burned: Array[int] = War.burn_fields(dest, int(Defs.mil("raid_burn_fields")))
+				summary["burned"] = burned.size()
 				if not burned.is_empty():
 					text += ", burned %d field%s" % [burned.size(), "" if burned.size() == 1 else "s"]
 		else:
@@ -316,6 +363,7 @@ func _battle(a: Army, home: Town, dest: Town) -> void:
 		else:
 			_remove_army(a)
 	resources_changed.emit(dest.id)
+	return summary
 
 
 static func _loot_text(loot: Dictionary, prefix: String) -> String:
