@@ -299,3 +299,13 @@ func test_reinforcements_walking_to_a_raiding_army_pay_nothing() -> void:
 	var after_launch: int = int(p.stock["gold"])
 	Game._spawn_walker(p, a, {"bowman": 1})
 	assert_eq(int(p.stock["gold"]), after_launch, "a walking reinforcement is free")
+
+
+func test_gold_does_not_consume_carry_capacity() -> void:
+	var a: Army = _army("player", {"footman": 4})
+	var full: float = Army.total_carry(a.units)
+	assert_almost_eq(a.carry_left(), full, 0.001)
+	a.loot = {"gold": 500.0, "wood": full}
+	assert_almost_eq(a.carry_left(), 0.0, 0.001, "resources fill the carry")
+	a.loot = {"gold": 500.0}
+	assert_almost_eq(a.carry_left(), full, 0.001, "silver ignores carry")

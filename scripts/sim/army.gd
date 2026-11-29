@@ -296,10 +296,12 @@ func distance_to_node(node: String) -> float:
 	return INF
 
 
-## Free carry left for more loot.
+## Free carry left for more loot. Silver/gold ignores carry (Market v2).
 func carry_left() -> float:
 	var used: float = 0.0
 	for r: String in loot:
+		if r == "gold":
+			continue
 		used += float(loot[r])
 	return maxf(total_carry(units) - used, 0.0)
 
