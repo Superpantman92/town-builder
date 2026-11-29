@@ -96,3 +96,125 @@ static func describe(r: Dictionary, attacker_name: String = "", include_attacker
 			u.append("%d %s" % [int(r["units"][id]), Defs.unit(id).get("name", id)])
 		parts.append(", ".join(u))
 	return " · ".join(parts)
+
+
+# --- L4 / L5 research at the Watchtower (E3b) ------------------------------
+
+static func is_research(line: String) -> bool:
+	return (config()["research"] as Dictionary).has(line)
+
+
+static func research_def(line: String) -> Dictionary:
+	return (config()["research"] as Dictionary).get(line, {})
+
+
+static func has_research(town: Town, line: String) -> bool:
+	return int(town.research.get(line, 0)) >= 1
+
+
+static func research_cost(line: String) -> Dictionary:
+	var out: Dictionary = {}
+	var cost: Dictionary = research_def(line).get("cost", {})
+	for r: String in cost:
+		out[r] = float(cost[r])
+	return out
+
+
+static func research_time(line: String) -> float:
+	return float(research_def(line).get("time_s", 0.0))
+
+
+static func research_block_reason(town: Town, line: String) -> String:
+	if not is_research(line):
+		return "Unknown research"
+	var d: Dictionary = research_def(line)
+	if has_research(town, line):
+		return "Researched"
+	for r: Dictionary in town.research_queue:
+		if r["line"] == line:
+			return "Researching"
+	var need_wt: int = int(d["needs_watchtower"])
+	if town.level("watchtower") < need_wt:
+		return "Needs Watchtower %d" % need_wt
+	var needs: String = String(d.get("needs", ""))
+	if needs != "" and not has_research(town, needs):
+		return "Needs %s" % String(research_def(needs)["name"])
+	if not town.research_queue.is_empty():
+		return "Research busy"
+	if not town.can_afford(research_cost(line)):
+		return "Not enough resources"
+	return ""
+
+
+## Queues the research in the town's research slot (shared with the Blacksmith).
+static func start_research(town: Town, line: String) -> bool:
+	if research_block_reason(town, line) != "":
+		return false
+	var cost: Dictionary = research_cost(line)
+	for r: String in cost:
+		town.stock[r] = float(town.stock[r]) - float(cost[r])
+	var t: float = research_time(line)
+	town.research_queue.append({"line": line, "to_tier": 1, "time_total": t, "time_left": t, "cost": cost})
+	return true
+
+
+## Intel level one town provides: its Watchtower level, raised by finished
+## research while the Watchtower still stands at the level it needs.
+static func town_level(town: Town) -> int:
+	var best: int = town.level("watchtower")
+	for line: String in (config()["research"] as Dictionary):
+		var d: Dictionary = research_def(line)
+		if has_research(town, line) and town.level("watchtower") >= int(d["needs_watchtower"]):
+			var needs: String = String(d.get("needs", ""))
+			if needs == "" or has_research(town, needs):
+				best = maxi(best, int(d["level"]))
+	return best
+
+
+## Stock rounded to the nearest stock_estimate_step (an estimate, not exact).
+static func estimate_stock(amount: float) -> int:
+	var step: float = float(config()["stock_estimate_step"])
+	return int(roundf(amount / step) * step)
+
+
+## L4 inspect of a town or fort: Town Hall and wall levels, the buildings on
+## its plots, an estimate of its stock and its exact garrison.
+static func inspect(t: Town) -> Dictionary:
+	var buildings: Array[Dictionary] = []
+	for i: int in t.plots.size():
+		var p: Dictionary = t.plots[i]
+		if String(p["building"]) == "":
+			continue
+		buildings.append({"id": String(p["building"]), "name": String(Defs.buildings.get(p["building"], {}).get("name", p["building"])),
+			"level": int(p["level"]), "burned": bool(p.get("burned", false)), "inside": bool(p.get("inside", true))})
+	var stock: Dictionary = {}
+	for r: String in Defs.RESOURCE_IDS:
+		stock[r] = estimate_stock(float(t.stock.get(r, 0.0)))
+	return {"town": t.id, "name": t.display_name, "owner": t.owner, "fort": t.is_fort,
+		"town_hall": t.level("town_hall"), "wall": t.level("wall"), "buildings": buildings,
+		"stock_estimate": stock, "garrison": t.units.duplicate()}
+
+
+## Multi-line text of an inspect dictionary for the Info / advisor panels.
+static func inspect_lines(d: Dictionary) -> Array[String]:
+	var lines: Array[String] = []
+	if d.is_empty():
+		return lines
+	if bool(d.get("fort", false)):
+		lines.append("Wall L%d" % int(d["wall"]))
+	else:
+		lines.append("Town Hall L%d · Wall L%d" % [int(d["town_hall"]), int(d["wall"])])
+		var b: PackedStringArray = []
+		for e: Dictionary in d["buildings"]:
+			b.append("%s L%d%s" % [e["name"], int(e["level"]), " (burned)" if bool(e["burned"]) else ""])
+		lines.append("Buildings: " + (", ".join(b) if not b.is_empty() else "none"))
+		var s: PackedStringArray = []
+		for r: String in d["stock_estimate"]:
+			s.append("~%d %s" % [int(d["stock_estimate"][r]), r])
+		lines.append("Stock (estimate): " + ", ".join(s))
+	var g: PackedStringArray = []
+	for u: String in d["garrison"]:
+		if int(d["garrison"][u]) > 0:
+			g.append("%d %s" % [int(d["garrison"][u]), Defs.unit(u).get("name", u)])
+	lines.append("Garrison: " + (", ".join(g) if not g.is_empty() else "empty"))
+	return lines

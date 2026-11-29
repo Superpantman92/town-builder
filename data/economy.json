@@ -23,8 +23,17 @@
 	],
 	"intel": {
 		"base_road_hops": 1,
-		"territory_road_hops": [0, 2, 3],
+		"territory_road_hops": [0, 2, 3, 3, 3],
 		"map_wide_level": 3,
+		"inspect_level": 4,
+		"live_level": 5,
+		"live_report_interval_s": 300.0,
+		"stock_estimate_step": 25.0,
+		"research": {
+			"spy_network": {"name": "Spy Network", "level": 4, "needs_watchtower": 3, "needs": "", "cost": {"wood": 60, "stone": 60, "iron": 30}, "time_s": 90.0},
+			"royal_cartographers": {"name": "Royal Cartographers", "level": 5, "needs_watchtower": 3, "needs": "spy_network", "cost": {"wood": 100, "stone": 100, "iron": 50}, "time_s": 150.0}
+		},
+		"ai_estimate": {"unknown_town_footmen": 4.0, "unknown_wall_level": 0, "band_ratio_mid": [0.5, 1.0, 1.8, 3.0], "top_band_mult": 1.5},
 		"warning_eta_skew": [0.5, 1.5],
 		"warning_size_ratios": [0.75, 1.33, 2.5],
 		"report_interval_s": 600.0,

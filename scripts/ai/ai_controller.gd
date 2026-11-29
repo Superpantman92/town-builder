@@ -256,9 +256,78 @@ static func power(p_units: Dictionary) -> float:
 	return p
 
 
-## Estimated defence of a site: garrison power x wall bonus.
+## True defence of a site: garrison power x wall bonus. Only fair when the
+## AI can see it (see known_defence).
 static func defence(site: Town) -> float:
-	return power(site.units) * (1.0 + float(Defs.mil("wall_defence_bonus_per_level")) * site.level("wall"))
+	return power(site.units) * wall_mult(site.level("wall"))
+
+
+static func wall_mult(level: int) -> float:
+	return 1.0 + float(Defs.mil("wall_defence_bonus_per_level")) * level
+
+
+# --- Intel (E3 section 8): each AI acts on its own intel level --------------
+
+static func _estimate_cfg() -> Dictionary:
+	return Intel.config()["ai_estimate"]
+
+
+## Defence of `site` as this AI knows it. At the inspect level (Spy Network)
+## it is exact; below that it is estimated from the AI's own advisor report
+## (exact L3 score, L2 band, nothing at L0-L1) and an assumed wall. Neutral
+## forts use their published starting garrison and wall (data/map.json).
+func known_defence(s: Town) -> float:
+	var level: int = Game.intel_level(owner)
+	if level >= int(Intel.config()["inspect_level"]):
+		return defence(s)
+	if s.owner == "neutral":
+		for f: Dictionary in Defs.map.get("forts", []):
+			if String(f["id"]) == s.id:
+				return power(f["garrison"]) * wall_mult(int(f["wall"]))
+	return estimated_garrison_power(s) * wall_mult(int(_estimate_cfg()["unknown_wall_level"]))
+
+
+## Garrison power guess for a rival site from the AI's latest report.
+func estimated_garrison_power(s: Town) -> float:
+	var footman: float = power({"footman": 1})
+	var value: float = -1.0
+	var report: Dictionary = Game.ai_reports.get(owner, {})
+	for row: Dictionary in (report.get("military", {}) as Dictionary).get("rows", []):
+		if String(row.get("owner", "")) != s.owner:
+			continue
+		if row.has("score"):
+			value = float(row["score"])
+		elif row.has("band"):
+			value = _band_value(String(row["band"]))
+	if value < 0.0:
+		return float(_estimate_cfg()["unknown_town_footmen"]) * footman
+	var held: int = maxi(Game.towns_held(s.owner) + _forts_held(s.owner), 1)
+	var footman_value: float = AdvisorReport._unit_value({"footman": 1})
+	return value / float(held) / maxf(footman_value, 1.0) * footman
+
+
+## Middle of a military band (data/economy.json intel.military_bands).
+static func _band_value(band: String) -> float:
+	var bounds: Array = Intel.config()["military_bands"]
+	var i: int = AdvisorReport.BANDS.find(band)
+	if i < 0:
+		return -1.0
+	var lo: float = 0.0 if i == 0 else float(bounds[i - 1])
+	var hi: float = float(bounds[i]) if i < bounds.size() else float(bounds.back()) * float(_estimate_cfg()["top_band_mult"])
+	return (lo + hi) / 2.0
+
+
+static func _forts_held(p_owner: String) -> int:
+	var n: int = 0
+	for f: String in Game.forts:
+		if (Game.forts[f] as Town).owner == p_owner:
+			n += 1
+	return n
+
+
+## True only when the AI's intel shows the site's garrison is empty.
+func known_empty(s: Town) -> bool:
+	return Game.intel_level(owner) >= int(Intel.config()["inspect_level"]) and s.unit_count() == 0
 
 
 ## Forms an army from the garrison and gives it an order through the same
@@ -318,9 +387,9 @@ func rank_targets(t: Town, force: Dictionary) -> Array[Dictionary]:
 			continue
 		if s.owner == Game.PLAYER_TOWN and Game.clock < float(Defs.ai["player_grace_period"]):
 			continue
-		if s.is_fort and not bool(personality.get("prefers_forts", false)) and own < defence(s) * 2.5:
+		var def: float = known_defence(s)
+		if s.is_fort and not bool(personality.get("prefers_forts", false)) and own < def * 2.5:
 			continue
-		var def: float = defence(s)
 		var ratio: float = own / maxf(def, 1.0) if def > 0.0 else 99.0
 		out.append({"id": id, "ratio": ratio, "defence": def, "fort": s.is_fort})
 	if bool(personality.get("target_weakest", false)):
@@ -342,26 +411,58 @@ func choose_mode(ratio: float, has_siege: bool, target_empty: bool, is_fort: boo
 	return -1
 
 
-func attack(t: Town) -> String:
-	if _has_army_out():
-		return ""
-	var force: Dictionary = strike_force(t)
+## Attacks it would launch now, best first: {"mode", "target"}.
+func attack_plans(t: Town, force: Dictionary) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
 	if Town.count_units(force) < int(Defs.ai["min_army"]):
-		return ""
+		return out
 	var has_siege: bool = false
 	for u: String in SIEGE:
 		if int(force.get(u, 0)) > 0:
 			has_siege = true
 	for c: Dictionary in rank_targets(t, force):
 		var s: Town = Game.site(c["id"])
-		var mode: int = choose_mode(float(c["ratio"]), has_siege, s.unit_count() == 0, bool(c["fort"]))
-		if mode < 0:
-			continue
-		var a: Army = order_army(t, force, Army.Order.ATTACK if mode == Army.Mode.CAPTURE else Army.Order.RAID, c["id"])
+		var mode: int = choose_mode(float(c["ratio"]), has_siege, known_empty(s), bool(c["fort"]))
+		if mode >= 0:
+			out.append({"mode": mode, "target": String(c["id"])})
+	return out
+
+
+func attack(t: Town) -> String:
+	if _has_army_out():
+		return ""
+	var force: Dictionary = strike_force(t)
+	for plan: Dictionary in attack_plans(t, force):
+		var mode: int = int(plan["mode"])
+		var a: Army = order_army(t, force, Army.Order.ATTACK if mode == Army.Mode.CAPTURE else Army.Order.RAID, plan["target"])
 		if a != null:
 			a.burn_fields = mode == Army.Mode.RAID and bool(personality.get("burn", false))
-			return "%s:%s" % [Army.MODE_NAMES[mode], c["id"]]
+			return "%s:%s" % [Army.MODE_NAMES[mode], plan["target"]]
 	return ""
+
+
+## L5 intent line for advisor reports ("The Warlord plans to raid Greywatch"),
+## or "" when it has no plan.
+func intent_text() -> String:
+	var who: String = Game.owner_name(owner)
+	for a: Army in Game.armies:
+		if a.owner == owner and (a.mode == Army.Mode.RAID or a.mode == Army.Mode.CAPTURE):
+			var dest: Town = Game.site(a.order_target if a.order_target != "" else a.target)
+			if dest != null:
+				return "%s is marching to %s %s" % [who, _verb(a.mode), dest.display_name]
+	var t: Town = home()
+	if t == null:
+		return ""
+	var plans: Array[Dictionary] = attack_plans(t, strike_force(t))
+	if not plans.is_empty():
+		return "%s plans to %s %s" % [who, _verb(int(plans[0]["mode"])), Game.site(plans[0]["target"]).display_name]
+	if not t.training.is_empty():
+		return "%s is massing troops at %s" % [who, t.display_name]
+	return ""
+
+
+static func _verb(mode: int) -> String:
+	return "capture" if mode == Army.Mode.CAPTURE else "raid"
 
 
 # --- 4) Warnings ---------------------------------------------------------
@@ -378,9 +479,11 @@ func defend(t: Town) -> String:
 		var mine: Town = Game.town(String(r.get("town", t.id)))
 		if mine == null or mine.owner != owner:
 			continue
-		var estimate: float = power(r["units"]) if r.has("units") else a.size() * power({"footman": 1})
+		var estimate: float = attacker_estimate(a, r, mine)
 		var ahead: Array[String] = a.nodes_ahead()
-		if power(mine.units) >= estimate and not ahead.is_empty() and mine.unit_count() > 0:
+		# It cannot meet what it cannot see (fog): hold the walls instead.
+		if estimate >= 0.0 and Game.army_visible(a, owner) and power(mine.units) >= estimate \
+				and not ahead.is_empty() and mine.unit_count() > 0:
 			var meet: Army = order_army(mine, mine.units.duplicate(), Army.Order.HALT, ahead[ahead.size() - 1])
 			if meet != null:
 				meet.intercept_army = a.id
@@ -388,6 +491,22 @@ func defend(t: Town) -> String:
 				continue
 		answer = "hold"
 	return answer
+
+
+## Attacker power as this AI's warning shows it: exact units at L4, the size
+## band x its garrison at L2-L3, the sighted column size x a footman when the
+## army is in sight, else -1 (unknown).
+func attacker_estimate(a: Army, r: Dictionary, mine: Town) -> float:
+	var footman: float = power({"footman": 1})
+	if r.has("units"):
+		return power(r["units"])
+	if r.has("band"):
+		var mids: Array = _estimate_cfg()["band_ratio_mid"]
+		var i: int = Intel.BANDS.find(String(r["band"]))
+		return float(mids[maxi(i, 0)]) * maxi(mine.unit_count(), 1) * footman
+	if Game.army_visible(a, owner):
+		return a.size() * footman
+	return -1.0
 
 
 # --- 5) Trade and diplomacy ----------------------------------------------

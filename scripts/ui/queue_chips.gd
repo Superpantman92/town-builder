@@ -38,7 +38,7 @@ static func entries() -> Array[Dictionary]:
 				"cancel": Game.cancel_training.bind(t.id, b, i), "tip": "Cancel the batch (refunds what is not trained yet)"})
 	for i: int in t.research_queue.size():
 		var r: Dictionary = t.research_queue[i]
-		out.append({"icon": "research", "text": "%s %d %s" % [Defs.research["names"][r["line"]], int(r["to_tier"]), Game.format_clock(ceilf(float(r["time_left"])))],
+		out.append({"icon": "research", "text": "%s %d %s" % [Military.research_name(r["line"]), int(r["to_tier"]), Game.format_clock(ceilf(float(r["time_left"])))],
 			"progress": 1.0 - float(r["time_left"]) / maxf(float(r["time_total"]), 0.001),
 			"cancel": Game.cancel_research.bind(t.id, i), "tip": "Cancel and refund the research"})
 	return out

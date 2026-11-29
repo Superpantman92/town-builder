@@ -457,6 +457,9 @@ func _refresh_armies_list() -> void:
 # --- Selection --------------------------------------------------------------
 
 func select(sel: Dictionary) -> void:
+	# Clicking one of your towns (or its buildings) makes it the managed town.
+	if sel.get("kind", "") in ["own_town", "building", "plot"]:
+		Game.select_player_town(String(sel.get("site", "")))
 	selection = sel
 	cancel_target()
 	var ids: Array[String] = ActionCatalog.actions_for(sel)
@@ -510,6 +513,14 @@ func refresh() -> void:
 			and not Game.army_visible(Game.army(int(selection["army"])), Game.PLAYER_TOWN):
 		deselect()
 		return
+	# A selected own town that has fallen (or a stale capital summary) resets
+	# to the town the player still manages.
+	if selection.get("kind", "") in ["none", "own_town", "building", "plot"]:
+		var held: Town = Game.town(String(selection.get("site", "")))
+		if held == null or held.owner != Game.PLAYER_TOWN or (selection.get("kind", "") == "none" and held.id != Game.player_town_id()):
+			if Game.player_town() != null and Game.player_town().owner == Game.PLAYER_TOWN:
+				deselect()
+				return
 	var p: Dictionary = InfoText.portrait(selection)
 	_portrait_title.text = String(p["title"])
 	_portrait_sub.text = String(p["subtitle"])

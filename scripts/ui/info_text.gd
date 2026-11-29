@@ -17,13 +17,14 @@ static func portrait(sel: Dictionary) -> Dictionary:
 	var lines: Array[String] = []
 	match kind:
 		"none", "own_town":
-			var t: Town = Game.site(sel.get("site", Game.PLAYER_TOWN))
+			var t: Town = Game.player_town() if kind == "none" else Game.site(sel.get("site", Game.player_town_id()))
 			if t == null:
 				t = Game.player_town()
 			if t == null:
 				return out
 			out["title"] = t.display_name
-			out["subtitle"] = "Your capital" if kind == "none" else "Your town · Town Hall L%d" % t.level("town_hall")
+			var managed: String = "Your capital" if t.id == Game.PLAYER_TOWN else "Your managed town"
+			out["subtitle"] = managed if kind == "none" else "Your town · Town Hall L%d" % t.level("town_hall")
 			out["owner"] = t.owner
 			out["color"] = t.color
 			lines.append("Wall L%d · Garrison %d · Plots %d/%d" % [t.level("wall"), t.unit_count(), t.plots_used(), t.plot_cap()])
@@ -110,12 +111,29 @@ static func portrait(sel: Dictionary) -> Dictionary:
 	return out
 
 
+## L4 (Spy Network) inspect of an enemy town or fort for the Info / View Intel
+## tab, or a hint line when the player's intel is too low.
+static func inspect_lines(site_id: String) -> Array[String]:
+	var lines: Array[String] = []
+	var d: Dictionary = Game.inspect_town(site_id)
+	if d.is_empty():
+		if Game.site(site_id) != null and Game.site(site_id).owner != Game.PLAYER_TOWN:
+			lines.append("Research Spy Network at a Watchtower L3 to inspect this town")
+		return lines
+	lines.append("")
+	lines.append("[b]Spy Network report[/b]")
+	lines.append_array(Intel.inspect_lines(d))
+	return lines
+
+
 ## Info / View Intel tab body (BBCode).
 static func describe(sel: Dictionary) -> String:
 	var p: Dictionary = portrait(sel)
 	var lines: PackedStringArray = ["[b]%s[/b]" % p["title"], String(p["subtitle"])]
 	for l: String in p["lines"]:
 		lines.append(l)
+	if sel.get("kind", "") in ["enemy_town", "fort"]:
+		lines.append_array(inspect_lines(String(sel.get("site", ""))))
 	if sel.get("kind", "") == "building" or sel.get("kind", "") == "plot":
 		var t: Town = Game.town(sel["site"])
 		lines.append("")

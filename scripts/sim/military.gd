@@ -219,6 +219,13 @@ static func advance_training(town: Town, dt: float) -> Array[Dictionary]:
 
 # --- Blacksmith research --------------------------------------------------
 
+## Display name of a Blacksmith line or a Watchtower intel research.
+static func research_name(line: String) -> String:
+	if Intel.is_research(line):
+		return String(Intel.research_def(line)["name"])
+	return String(Defs.research["names"].get(line, line))
+
+
 static func tier(town: Town, line: String) -> int:
 	if line == "tools":
 		var lo: int = 3
