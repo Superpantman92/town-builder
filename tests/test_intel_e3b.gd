@@ -300,3 +300,22 @@ func test_town_list_and_advisor_panel_show_e3b_data() -> void:
 	assert_true(all.contains("Spy Network"), all)
 	assert_true(all.contains("Stock (estimate)"), all)
 	assert_true(all.contains("Intent"), all)
+
+
+func test_research_tab_opens_from_a_watchtower_l3() -> void:
+	var t: Town = Game.player_town()
+	var sel: Dictionary = ActionCatalog.sel_site("player")
+	assert_ne(ActionCatalog.disabled_reason(sel, "research"), "")
+	t.set_level("watchtower", 3)
+	assert_eq(ActionCatalog.disabled_reason(sel, "research"), "")
+	var tab: MilitaryTab = MilitaryTab.new()
+	tab.section = "research"
+	add_child_autofree(tab)
+	tab.refresh()
+	_rich(t)
+	tab.refresh()
+	var row: Dictionary = tab.get("_research_rows")["spy_network"]
+	assert_false((row["button"] as Button).disabled)
+	(row["button"] as Button).pressed.emit()
+	assert_eq(t.research_queue.size(), 1)
+	assert_eq(String(t.research_queue[0]["line"]), "spy_network")
