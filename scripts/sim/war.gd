@@ -19,7 +19,7 @@ static func take_loot(town: Town, carry: float) -> Dictionary:
 	var gold: float = floorf(minf(float(town.stock.get("gold", 0.0)) * float(Defs.mil("raid_gold_share")), left))
 	if gold > 0.0:
 		loot["gold"] = gold
-		town.stock["gold"] = float(town.stock["gold"]) - gold
+		town.stock["gold"] = int(town.stock["gold"]) - int(gold)
 		left -= gold
 	var share: float = lootable_share(town)
 	var avail: Dictionary = {}

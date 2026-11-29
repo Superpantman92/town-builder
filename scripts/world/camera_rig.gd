@@ -13,6 +13,7 @@ extends Node3D
 @export var edge_pan: bool = true
 
 var distance: float = 110.0
+const DEFAULT_DISTANCE := 110.0
 var _dragging: bool = false
 ## Edge-scroll waits for a real mouse move over the view. Before the pointer
 ## enters the canvas (web) the reported position is (0, 0), which would drag
@@ -38,6 +39,13 @@ const PAN_KEYS: Array[int] = [KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT]
 
 
 func _process(delta: float) -> void:
+	# Do not pan the world behind a modal, while paused, or while a SpinBox /
+	# LineEdit has keyboard focus (arrow keys belong to that control).
+	if Game.paused:
+		return
+	var focus: Control = get_viewport().gui_get_focus_owner()
+	if focus != null and focus.is_visible_in_tree():
+		return
 	var move := Vector2.ZERO
 	if Input.is_key_pressed(KEY_UP):
 		move.y -= 1
@@ -86,6 +94,12 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func zoom(step: float) -> void:
 	distance = clampf(distance * (1.0 + step), min_distance, max_distance)
+	_apply()
+
+
+## Home / camera reset: back to the default zoom (focus is set by main).
+func reset_distance() -> void:
+	distance = DEFAULT_DISTANCE
 	_apply()
 
 

@@ -6,6 +6,7 @@ extends RefCounted
 
 const GLOBAL := {
 	"focus_selection": "Centre on the selection (else home)",
+	"focus_home": "Reset the zoom and centre on your capital",
 	"focus_latest_battle": "Jump to the latest battle",
 	"toggle_pause": "Pause / resume",
 	"speed_1": "Speed 1x", "speed_2": "Speed 2x", "speed_3": "Speed 4x",
@@ -14,7 +15,7 @@ const GLOBAL := {
 const CAMERA: Array = [
 	["Arrows", "Pan the camera"], ["Screen edge", "Pan the camera (Settings: edge scroll)"],
 	["Middle drag", "Pan the camera"], ["Wheel", "Zoom"],
-	["Left click", "Select (fills the command panel)"], ["Right click", "Shortcut for a visible button"],
+	["Left click", "Select (fills the command panel)"], ["Right click", "Army shortcut: Attack a rival, Defend Walls at home, or Halt on a road"],
 ]
 
 

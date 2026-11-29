@@ -73,7 +73,7 @@ func test_leaderboards_reveal_only_the_fields_for_each_level() -> void:
 
 func test_power_includes_output_stock_and_units_away_once() -> void:
 	var player: Town = Game.player_town()
-	player.stock = {"wood": 20.0, "iron": 10.0, "gold": 5.0}
+	player.stock = {"wood": 20.0, "iron": 10.0, "gold": 50.0}
 	player.set_level("town_hall", 2)
 	player.set_level("woodcutter", 1)
 	player.units = {"footman": 3, "bowman": 2}

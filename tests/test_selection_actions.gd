@@ -109,7 +109,9 @@ func test_disabled_reasons() -> void:
 	var field: Dictionary = _sel_of("farm")
 	assert_eq(ActionCatalog.disabled_reason(field, "upgrade"), "")
 	assert_eq(ActionCatalog.disabled_reason(ActionCatalog.sel_site("player"), "trade"), "", "Trade opens from Town Hall 1")
-	assert_eq(ActionCatalog.disabled_reason(ActionCatalog.sel_site("player"), "place_trade"), "", "Place Trade opens from Town Hall 1")
+	assert_eq(ActionCatalog.disabled_reason(ActionCatalog.sel_site("player"), "place_trade"), "Build a Market", "Place Trade needs a Market")
+	t.set_level("market", 1)
+	assert_eq(ActionCatalog.disabled_reason(ActionCatalog.sel_site("player"), "place_trade"), "", "Market L1 unlocks Place Trade")
 	for r: String in Defs.RESOURCE_IDS:
 		t.stock[r] = 0.0
 	var reason: String = ActionCatalog.disabled_reason(field, "upgrade")
@@ -128,6 +130,15 @@ func test_disabled_reasons() -> void:
 	assert_eq(ActionCatalog.disabled_reason(baron, "intel"), "Needs Watchtower 1")
 	assert_ne(ActionCatalog.disabled_reason(baron, "alliance"), "", "alliance needs an Embassy slot and gold")
 	assert_string_starts_with(ActionCatalog.disabled_reason(baron, "gift"), "Short")
+
+
+func test_outcome_band_uses_the_data_wall_bonus() -> void:
+	Game.player_town().units = {"footman": 10}
+	Game.town("baron").units = {"footman": 10}
+	Game.town("baron").set_level("wall", 1)
+	# Equal power with Wall L1 (+10%): 1 / 1.1 = 0.91, i.e. Even. The old
+	# hardcoded 25% would have made this Risky (1 / 1.25 = 0.8).
+	assert_eq(ActionCatalog.outcome_band({"footman": 10}, "baron"), "Even")
 
 
 func test_army_reasons() -> void:
@@ -152,6 +163,7 @@ func test_run_actions() -> void:
 	assert_eq(ActionCatalog.run(ActionCatalog.sel_site("player"), "train"), "blocked", "no Barracks yet")
 	t.set_level("barracks", 1)
 	assert_eq(ActionCatalog.run(ActionCatalog.sel_site("player"), "train"), "modal:train")
+	t.set_level("market", 1)
 	assert_eq(ActionCatalog.run(ActionCatalog.sel_site("player"), "place_trade"), "panel:place_trade")
 	t.units = {"footman": 10}
 	assert_eq(ActionCatalog.run(ActionCatalog.sel_site("baron"), "raid"), "picker:raid")

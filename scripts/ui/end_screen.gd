@@ -29,6 +29,7 @@ func _ready() -> void:
 	again.text = "Play again"
 	again.pressed.connect(func() -> void:
 		Game.new_game(-1, Game.difficulty)
+		Game.paused = false
 		get_tree().change_scene_to_file(MAIN_SCENE))
 	row.add_child(again)
 	var menu := Button.new()
