@@ -223,7 +223,7 @@ This section supersedes the raid and trade numbers above where they differ. All 
 
 ### D. Raid reward %
 - Per owner (player or AI faction), `reward` starts at 100%.
-- Each raid suffered (one per raiding army arriving at one of that owner's towns, i.e. one per town visit) adds an event. In the rolling **300s** window: `reward = max(20, 100 - 20 x raids_suffered_in_last_300s)`. Old events age out automatically and the reward recovers.
+- Each raid suffered (one per raiding army arriving at one of that owner's towns, i.e. one per town visit) adds an event. In the rolling **300s** window: `reward = max(20, 100 - 20 x raids_suffered_in_last_300s)`. Old events age out automatically and the reward recovers. The arriving raid uses the reward evaluated just before its own event is recorded, so the first raid earns 100% and later visits in the window earn less; this keeps `raid_preview` honest.
 - Resource and gold loot are multiplied by `reward / 100` when each tile is looted. A multi-town raid drops the reward once per town visited, not once per tile.
 - `Game.raid_reward_pct(owner)` and `Game.raid_preview(from_town, target_town, units, tiles)` are public. The preview returns `{reward_pct, expected_loot (resources + gold), send_cost_silver}`. The enemy town info text shows the reward %, and the raid picker shows expected loot vs the silver cost.
 

@@ -2803,10 +2803,11 @@ func _begin_raid(a: Army) -> void:
 	a.state = Army.State.RAIDING
 	# The army has arrived: its incoming-attack warning is done (GDD 15).
 	warnings.erase(a.id)
-	# One raid suffered per army arriving at one town, applied before this
-	# visit's first tile loots (the reduced reward is what this raid earns).
-	_note_raid_suffered(t.owner)
+	# The reward is evaluated as the army arrives; the arrival is then recorded
+	# as a raid suffered, so this visit earns the current reward and later
+	# visits (within 300s) earn the reduced one. This keeps the preview honest.
 	var reward: int = raid_reward_pct(t.owner)
+	_note_raid_suffered(t.owner)
 	var cfg: Dictionary = Defs.econ("raid_gold")
 	var per_tile: float = float(cfg.get("share_per_tile", 0.08))
 	var cap_tiles: int = int(cfg.get("max_tiles_per_visit", 3))

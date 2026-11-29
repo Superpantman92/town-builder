@@ -93,13 +93,14 @@ func test_gold_theft_is_eight_percent_scaled_by_reward_and_capped_at_three_tiles
 		targets.append({"town_id": "baron", "plot": raidable[i]})
 	var a: Army = _send_at_door("player", targets, {"footman": 10})
 	_step_until(func() -> bool: return a.order == Army.Order.RETURN or not Game.armies.has(a), 300.0)
-	# First raid: reward drops to 80 before the first tile, so the per-visit
-	# cap is floor(1000 x 8% x 3 x 80%) = 192.
-	# 8% of the *current* treasury per tile x 80% reward, 3 tiles:
-	# floor(1000 x 0.08 x 0.8) + floor(936 x 0.064) + floor(877 x 0.064) = 179.
-	assert_eq(int(a.loot.get("gold", 0)), 179, "8% per tile scaled by the 80% reward")
-	assert_eq(int(baron.stock["gold"]), 821, "never negative, taken from the current treasury")
-	assert_lte(int(a.loot.get("gold", 0)), 192, "never more than three tiles' worth")
+	# The first raid earns the current 100% reward; its arrival then records
+	# the raid suffered (reward becomes 80 for later visits).
+	# 8% of the current treasury per tile: floor(1000 x 0.08) + floor(920 x 0.08)
+	# + floor(847 x 0.08) = 80 + 73 + 67 = 220.
+	assert_eq(int(a.loot.get("gold", 0)), 220, "8% per tile at the 100% reward")
+	assert_eq(int(baron.stock["gold"]), 780, "never negative, taken from the current treasury")
+	assert_lte(int(a.loot.get("gold", 0)), 240, "never more than three tiles' worth")
+	assert_eq(Game.raid_reward_pct("baron"), 80, "the arrival drops the reward for later raids")
 
 
 func test_gold_theft_is_zero_when_the_defender_is_broke() -> void:
