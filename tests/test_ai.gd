@@ -79,7 +79,7 @@ func test_ai_meets_weaker_attacker_on_road() -> void:
 	assert_eq(ai.defend(Game.town("baron")), "meet")
 	var found: bool = false
 	for x: Army in Game.armies:
-		if x.mode == Army.Mode.INTERCEPT and x.intercept_army == a.id:
+		if x.order == Army.Order.HALT and x.intercept_army == a.id and x.owner == "baron":
 			found = true
 	assert_true(found)
 
@@ -92,14 +92,23 @@ func test_fast_forward_match_runs_and_ais_send_armies() -> void:
 	var cb := func(a: Army) -> void:
 		if a.owner != "player":
 			sent.append(a.id)
+	var ocb := func(a: Army, _t: String) -> void:
+		if a.owner != "player" and a.name != "" and (a.order == Army.Order.RAID or a.order == Army.Order.ATTACK):
+			_ordered.append(a.id)
+	Game.attack_warned.connect(ocb)
 	Game.army_sent.connect(cb)
 	var before: int = _total_levels()
 	for i: int in 1200:
 		Game.step(1.0)
 	Game.army_sent.disconnect(cb)
+	Game.attack_warned.disconnect(ocb)
 	assert_gt(sent.size(), 0, "AIs sent at least one army")
+	assert_gt(_ordered.size(), 0, "AI armies march on the shared order API")
 	assert_gt(_total_levels(), before + 15, "AIs built")
 	gut.p("AI armies sent in 20 min: %d, events: %d" % [sent.size(), Game.events.size()])
+
+
+var _ordered: Array = []
 
 
 func _total_levels() -> int:
