@@ -94,7 +94,7 @@ Data lives in `data/*.json`; these are the values picked where the sections abov
 - Population counts inner building levels only (2 pop each) plus 1 per unit; outer fields cost no pop. Houses can always be upgraded even at the pop cap. Start pop: 6 levels x 2 + 6 footmen = 18 / 40.
 - Houses is one building whose level is the house count; the start "2 Houses" is Houses at level 2.
 - Inner workshop output per level is the average of its two fields, capped at their sum (so L2 already matches the fields while both are equal; higher levels help when one field lags or is burned).
-- Attack interval where the GDD gives none: melee 1.0 s, bows 2.0 s, catapult 6.0 s, siege engine 4.0 s. Melee range 1.2 m, spears 2.0 m.
+- Attack interval where the GDD gives none: melee 1.0 s, bows 1.5 s, catapult 4.0 s, siege engine 4.0 s (phase 3 values). Melee range 1.2 m, spears 2.0 m.
 - Owner colours: player blue, Baron purple, Warlord red, Merchant gold. Town names: Ashford (player), Greywatch (Baron), Redmoor (Warlord), Goldhaven (Merchant). Forts: Westmarch, Eastmarch.
 
 ## 13. Prototype numbers added in phase 2
@@ -102,8 +102,22 @@ Data lives in `data/units.json` (`trained_at`, `military`, `research`).
 - Training: one queue per Barracks / Archery Range / Siege Workshop, up to 5 batches, batch size 1–50. Batches run in order; units join the garrison one at a time. Cost is paid on queue; cancel refunds the untrained share. Train time = units.json time x (1 - 5% per building level above the requirement). Queued units reserve 1 pop each; units out marching still cost pop and grain upkeep.
 - Blacksmith research: Weapons (+10% damage/tier), Armour (+2/tier), Tools (sets Axes, Picks and Ploughs to that tier). Tier N needs Blacksmith N. Cost 150 wood / 100 stone / 200 iron / 20 gold x 1.8^(N-1); time 60 s x 1.5^(N-1). One research at a time.
 - Marching: army speed = slowest unit (m/s) x 0.32 map scale, so Ashford to Westmarch Fort (73 m of road) takes about 46 s and to Greywatch (144 m) about 90 s with footmen.
-- Placeholder battle resolver (phase 3 replaces it): power = sum of count x hp x average damage (Blacksmith tiers included), defenders holding at a town x (1 + 10% per wall level), each side x random 0.9–1.1. Higher power wins; the loser is wiped out and the winner keeps sqrt(1 - loser/winner) of each unit type. A capture against Wall L3+ without a Siege Engine always fails.
+- Placeholder battle resolver (replaced in phase 3, see section 14): power = sum of count x hp x average damage (Blacksmith tiers included), defenders holding at a town x (1 + 10% per wall level), each side x random 0.9–1.1. Higher power wins; the loser is wiped out and the winner keeps sqrt(1 - loser/winner) of each unit type. A capture against Wall L3+ without a Siege Engine always fails.
 - Raid loot: up to 25% of the treasury gold is taken first, then wood/stone/iron/grain in proportion to what is lootable (stock minus the 15% Hideout share when a Hideout is built), all within total carry. Burn toggle burns the 2 highest-level unburned fields.
 - Capture: attacker wins with >= 10 survivors; survivors become the garrison, every building and field drops 1 level (not below its minimum), stock is halved, build/training/research queues are cleared. Fewer than 10 survivors walk home.
 - Forts: 8 footmen, 6 spearmen, 6 bowmen, Wall L2. Each fort held gives every town of that owner +10% production.
 - Repair of a burned field: 50% of its last upgrade cost, instant.
+
+## 14. Prototype numbers added in phase 3 (battles)
+Data lives in `data/units.json` (`military`). Code: `scripts/battle/battle_sim.gd` (`BattleSim`).
+- Every battle is a `BattleSim`: individual soldiers on a flat plane, fixed 0.1 s ticks, seeded so the same seed gives the same battle. Off-screen (AI vs AI) battles run it to the end instantly through `BattleResolver.resolve`; battles with the player open the Battle view, which plays the same sim.
+- At most 80 soldiers per side; bigger armies are scaled (each soldier stands for several units, survivors are scaled back).
+- Formation: melee front, spears second, ranged behind, siege at the back, 16 per row, 1.4 m apart. Road armies start 30 m apart.
+- Soldiers re-pick the nearest valid enemy every 0.5 s, walk at unit speed until in range (melee reach = range + 0.8 m body width), then attack on their interval. Spears are braced (first strike); other melee lose 0.3 x interval when they first engage a spear.
+- Damage = uniform roll in [min, max] x Blacksmith weapon bonus x (2 for spears vs siege) - armour x (1 - pierce), min 1. Arbalest pierce 50%.
+- Projectiles fly at 32 m/s (arrows), 42 m/s (bolts), 20 m/s (stones). Hit chance = accuracy; a miss lands 1-4 m from the target in a random direction and hits the nearest soldier within 0.7 m of the landing point, friend or foe. Catapult stones hit every soldier within 3 m for 60 - armour, or 150 to the gate.
+- Contexts: a town or fort without a wall is fought in the open (ROAD). With a wall: CAPTURE -> TOWN_HOLD / FORT, RAID -> RAID. Wall 44 m wide with a 5 m gate; gate HP = 40% of wall HP (section 3). Ranged defenders stand on the wall (+25% range, half ranged damage taken, +10%/wall level armour and accuracy, accuracy capped at 95%); other defenders wait inside and come out once the gate breaks. Attacker melee hack the gate for 25% of their roll while the wall is below L3; catapults do 150 per hit below L3; at L3+ only the Siege Engine (300 per hit) can break it, catapults just chip it.
+- RAID with a wall: raiders plunder for 30 s outside; only wall archers and raider archers shoot; then the raiders leave with loot (they win the raid if any survive).
+- Ends when a side is dead, when the attackers can no longer breach and no defender can hurt them, or at 180 s (the defender holds). Routing is not modelled yet.
+- Battle view: the world map pauses while a player battle is open; it resumes on Continue. Speed 1x / 2x / 4x and Skip. F8 or the "Skirmish (F8)" button opens the Skirmish test with preset armies and battlefields.
+- Road meetings: two hostile armies on the same road edge within 4 m fight a ROAD battle there. The waiting (intercepting) or homeward army defends. The winner keeps its mission (an interceptor goes home), the loser's survivors go home. A pair of armies only fights once. `Game.intercept(army_id, from_town, node_id, units)` sends a defending army to wait at a road node until that army is met or turns back.

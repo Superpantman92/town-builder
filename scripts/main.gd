@@ -90,8 +90,9 @@ func _on_battle_started(b: Dictionary) -> void:
 		close_battle()
 	var a: Army = b["army"]
 	var home: Town = Game.town(a.origin)
-	var dest: Town = Game.site(b["site_id"])
-	_open_battle_view().start(b["sim"], b["title"], _side_color(home.owner, home.color), _side_color(dest.owner, dest.color), true)
+	var dest: Town = Game.site(b["site_id"]) if b.has("site_id") else Game.town((b["defender_army"] as Army).origin)
+	var def_owner: String = dest.owner if b.has("site_id") else (b["defender_army"] as Army).owner
+	_open_battle_view().start(b["sim"], b["title"], _side_color(home.owner, home.color), _side_color(def_owner, dest.color), true)
 
 
 static func _side_color(owner: String, c: Color) -> Color:

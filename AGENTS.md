@@ -29,9 +29,11 @@ Architecture rules:
 | --- | --- |
 | `data/` | JSON definitions: `resources.json`, `buildings.json`, `units.json`, `map.json`. |
 | `scenes/main.tscn` | Main scene: 3D world map, camera, HUD, Town panel. |
+| `scenes/battle/battle.tscn` | Battle view (player battles and the F8 Skirmish test). |
 | `scenes/art/` | Placeholder low-poly visuals, one small scene each (town, fort, exchange, buildings, fields, trees, armies). |
 | `scripts/core/` | Autoloads that are not game rules, such as `defs.gd` (`Defs`). |
-| `scripts/sim/` | Pure game logic: `town.gd`, `economy.gd`, `road_graph.gd`, `military.gd` (training, Blacksmith, combatant stats), `army.gd`, `war.gd` (loot, burn, capture), `battle_resolver.gd` + `battle_result.gd` (placeholder until phase 3), and the `Game` autoload `game_state.gd`. |
+| `scripts/sim/` | Pure game logic: `town.gd`, `economy.gd`, `road_graph.gd`, `military.gd` (training, Blacksmith, combatant stats), `army.gd`, `war.gd` (loot, burn, capture), `battle_resolver.gd` (runs a `BattleSim` instantly) + `battle_result.gd`, and the `Game` autoload `game_state.gd`. |
+| `scripts/battle/` | Phase 3 battles: `battle_sim.gd` (`BattleSim`, deterministic soldier simulation), the Battle view (`battle_view.gd`, `scenes/battle/battle.tscn`), MultiMesh soldiers, wall and siege visuals. |
 | `scripts/world/` | Scripts for the 3D map: camera, map builder, town/fort visuals. |
 | `scripts/ui/` | HUD, Town panel (incl. Military tab), Send army dialog, army panel, event log. |
 | `docs/GDD.md` | Game design document, source of truth for names and numbers. |

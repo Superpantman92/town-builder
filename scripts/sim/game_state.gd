@@ -20,6 +20,8 @@ signal site_captured(site_id: String, new_owner: String)
 ## pauses until `finish_battle` applies the result. Keys: "sim", "army",
 ## "site_id", "title".
 signal battle_started(battle: Dictionary)
+## Two hostile armies met on a road and fought where they met.
+signal road_battle_resolved(attacker: Army, defender: Army, result: BattleResult)
 
 const SPEEDS: Array[float] = [1.0, 2.0, 4.0]
 const PLAYER_TOWN := "player"
@@ -43,6 +45,8 @@ var events: Array[String] = []
 var interactive_battles: bool = false
 ## The battle being watched, or {}.
 var pending_battle: Dictionary = {}
+## "id|id" of army pairs that already fought on the road (no rematches).
+var _met: Dictionary = {}
 
 
 func _ready() -> void:
@@ -57,6 +61,7 @@ func new_game(seed_value: int = -1) -> void:
 	clock = 0.0
 	events.clear()
 	pending_battle = {}
+	_met.clear()
 	towns.clear()
 	town_order.clear()
 	roads = RoadGraph.from_dict(Defs.map)
@@ -241,6 +246,109 @@ func step(dt: float) -> void:
 	for a: Army in armies.duplicate():
 		if a.advance(dt):
 			_on_arrival(a)
+	_check_meetings()
+
+
+## Sends a defending army from `from_town` to wait at road node `node_id` so
+## the incoming army `army_id` runs into it there (phase 4 "meet on road").
+func intercept(army_id: int, from_town: String, node_id: String, p_units: Dictionary) -> Army:
+	var t: Town = town(from_town)
+	if t == null or not roads.nodes.has(node_id) or army(army_id) == null:
+		return null
+	var picked: Dictionary = {}
+	for u: String in p_units:
+		var c: int = int(p_units[u])
+		if c < 0 or c > int(t.units.get(u, 0)):
+			return null
+		if c > 0:
+			picked[u] = c
+	if picked.is_empty() or roads.shortest_path(from_town, node_id).is_empty():
+		return null
+	Town.add_units(t.units, picked, -1)
+	Town.add_units(t.away, picked)
+	var a := Army.create(_next_army_id, t.owner, from_town, node_id, Army.Mode.INTERCEPT, picked, roads)
+	_next_army_id += 1
+	a.intercept_army = army_id
+	armies.append(a)
+	army_sent.emit(a)
+	resources_changed.emit(from_town)
+	if t.owner == "player":
+		log_event("Intercept: %d units to %s" % [a.size(), roads.nodes[node_id].get("name", node_id)])
+	return a
+
+
+static func _pair_key(a: Army, b: Army) -> String:
+	return "%d|%d" % [mini(a.id, b.id), maxi(a.id, b.id)]
+
+
+func hostile(a: Army, b: Army) -> bool:
+	return a.owner != b.owner and not (a.mode == Army.Mode.RETURN and b.mode == Army.Mode.RETURN)
+
+
+## Hostile armies on the same road edge within road_meet_distance fight a
+## ROAD battle where they meet.
+func _check_meetings() -> void:
+	var reach: float = float(Defs.mil("road_meet_distance"))
+	var list: Array[Army] = armies.duplicate()
+	for i: int in list.size():
+		for j: int in range(i + 1, list.size()):
+			var a: Army = list[i]
+			var b: Army = list[j]
+			if not armies.has(a) or not armies.has(b) or not hostile(a, b) or _met.has(_pair_key(a, b)):
+				continue
+			if a.size() <= 0 or b.size() <= 0:
+				continue
+			if a.position(roads).distance_to(b.position(roads)) > reach or not Army.share_edge(a, b):
+				continue
+			_met[_pair_key(a, b)] = true
+			# The waiting / homeward army defends; otherwise the older army attacks.
+			var att: Army = a
+			var def: Army = b
+			if a.mode == Army.Mode.INTERCEPT or (a.mode == Army.Mode.RETURN and b.mode != Army.Mode.INTERCEPT):
+				att = b
+				def = a
+			_road_battle(att, def)
+
+
+func _road_battle(att: Army, def: Army) -> void:
+	var sim: BattleSim = BattleResolver.build(att.units, town(att.origin), def.units, town(def.origin), {
+		"battle_context": BattleSim.Context.ROAD, "rng": rng,
+	})
+	if interactive_battles and (att.owner == "player" or def.owner == "player") and pending_battle.is_empty():
+		pending_battle = {
+			"sim": sim, "army": att, "defender_army": def, "kind": "road",
+			"title": "Road battle: %s vs %s" % [owner_name(att.owner), owner_name(def.owner)],
+		}
+		paused = true
+		battle_started.emit(pending_battle)
+		return
+	_apply_road_battle(att, def, sim.run_to_end())
+
+
+## Winner keeps its mission (an interceptor goes home), loser's survivors go home.
+func _apply_road_battle(att: Army, def: Army, result: BattleResult) -> Dictionary:
+	var involves_player: bool = att.owner == "player" or def.owner == "player"
+	for pair: Array in [[att, result.attacker_losses, result.attacker_survivors], [def, result.defender_losses, result.defender_survivors]]:
+		var army_obj: Army = pair[0]
+		var home: Town = town(army_obj.origin)
+		if home != null:
+			Town.add_units(home.away, pair[1], -1)
+		army_obj.units = (pair[2] as Dictionary).duplicate()
+		army_obj.speed = Army.march_speed(army_obj.units)
+	var winner: Army = att if result.attacker_won else def
+	var loser: Army = def if result.attacker_won else att
+	road_battle_resolved.emit(att, def, result)
+	if involves_player:
+		log_event("Road battle: %s beat %s (lost %d vs %d)" % [owner_name(winner.owner), owner_name(loser.owner),
+			Town.count_units(result.attacker_losses if winner == att else result.defender_losses),
+			Town.count_units(result.defender_losses if winner == att else result.attacker_losses)])
+	for army_obj: Army in [winner, loser]:
+		if army_obj.size() <= 0:
+			_remove_army(army_obj)
+		elif army_obj == loser or army_obj.mode == Army.Mode.INTERCEPT:
+			if army_obj.mode != Army.Mode.RETURN:
+				army_obj.turn_home()
+	return {"loot": {}, "burned": 0, "captured": false}
 
 
 func _remove_army(a: Army) -> void:
@@ -249,6 +357,12 @@ func _remove_army(a: Army) -> void:
 
 
 func _on_arrival(a: Army) -> void:
+	if a.mode == Army.Mode.INTERCEPT:
+		# Waits at the node until the incoming army is met or turns back.
+		var incoming: Army = army(a.intercept_army)
+		if incoming == null or incoming.mode == Army.Mode.RETURN:
+			a.turn_home()
+		return
 	army_arrived.emit(a)
 	var home: Town = town(a.origin)
 	var dest: Town = site(a.target)
@@ -311,6 +425,8 @@ func finish_battle() -> Dictionary:
 		var a: Army = b["army"]
 		armies.append(a)
 		summary = _apply_site_battle(a, town(a.origin), site(b["site_id"]), result)
+	else:
+		summary = _apply_road_battle(b["army"], b["defender_army"], result)
 	pending_battle = {}
 	paused = false
 	return summary
