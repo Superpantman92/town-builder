@@ -194,6 +194,40 @@ func test_capture_transfers_ownership_with_penalty() -> void:
 	assert_eq(Game.armies.size(), 0)
 
 
+func test_capture_clears_old_owner_away_and_resets_production() -> void:
+	var t: Town = Game.player_town()
+	t.units = {"trained_footman": 40}
+	var baron: Town = Game.town("baron")
+	# A Hard-AI town with stale away units and a stale fort bonus.
+	baron.away = {"footman": 7}
+	baron.production_mult = 1.25
+	baron.production_bonus = 0.77
+	var a: Army = Game.send_army("player", "baron", {"trained_footman": 40}, Army.Mode.CAPTURE)
+	Game.step(a.eta() + 0.1)
+	var t0: float = Game.clock
+	while baron.owner != "player" and Game.clock - t0 < 900.0:
+		Game.step(0.1)
+	assert_eq(baron.owner, "player")
+	assert_true(baron.away.is_empty(), "old-owner away units cleared")
+	assert_almost_eq(baron.production_mult, 1.0, 0.0001, "player capture resets the Hard-AI multiplier")
+	var forts: int = 0
+	for f: String in Game.forts:
+		if (Game.forts[f] as Town).owner == "player":
+			forts += 1
+	assert_almost_eq(baron.production_bonus, float(Defs.mil("fort_production_bonus")) * forts, 0.0001,
+		"fort production bonus recomputed on every capture")
+	var expected_upkeep: float = 0.0
+	for u: String in baron.units:
+		expected_upkeep += float(Defs.unit(u).get("upkeep", 0)) * int(baron.units[u])
+	assert_almost_eq(Economy.upkeep(baron), expected_upkeep, 0.001, "no old away units in upkeep")
+	var expected_pop: int = 0
+	for b: String in baron.levels:
+		expected_pop += int(baron.levels[b])
+	expected_pop *= int(Defs.econ("pop_per_building_level"))
+	expected_pop += Town.count_units(baron.units) * int(Defs.econ("pop_per_unit"))
+	assert_eq(Economy.population(baron), expected_pop, "no old away units in population")
+
+
 func test_capture_with_too_few_survivors_walks_home() -> void:
 	var t: Town = Game.player_town()
 	t.units = {"trained_footman": 8}
