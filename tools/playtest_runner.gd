@@ -28,6 +28,10 @@ var map_style: String = MapGen.CLASSIC
 ## Issue #217 (--hash-trace): step in fixed Game.TICK ticks and print the
 ## state hash every 10 s of sim time (also kept in the run's "hashes").
 var hash_trace: bool = false
+## Challenge 1: "" = data/ai.json planner.mode, else legacy / utility.
+var planner_mode: String = ""
+## Challenge 1 (--ai-trace): print goal / score lines from every planner tick.
+var ai_trace: bool = false
 
 var _role_cache: Dictionary = {}
 ## Autoloads are looked up at call time: a --script main loop compiles global
@@ -59,6 +63,7 @@ func run(count: int = 6, minutes: float = 30.0) -> Dictionary:
 			"player_mode": _mode(),
 			"difficulty": difficulty,
 			"map_style": map_style,
+			"planner": planner_mode if planner_mode != "" else "config",
 		},
 		"aggregate": {},
 		"human": {},
@@ -135,6 +140,8 @@ func _run_seed(seed_value: int, minutes: float) -> Dictionary:
 	# Issue #164: run the match arc (crowns, events, rivalry) like the real game.
 	_g().arc_enabled = match_arc
 	_g().time_limit_min = time_limit_min
+	_g().planner_mode_override = planner_mode
+	_g().ai_trace = ai_trace
 	_g().new_game(seed_value, difficulty, 3, map_style)
 	_g().paused = true
 	_g().ai_enabled = true
@@ -186,6 +193,7 @@ func _run_seed(seed_value: int, minutes: float) -> Dictionary:
 	_cur["human"] = _human_summary(bot)
 	_g().ai_enabled = false
 	_g().arc_enabled = false
+	_g().ai_trace = false
 	_g().paused = false
 	_g().match_over = false
 	return _cur
