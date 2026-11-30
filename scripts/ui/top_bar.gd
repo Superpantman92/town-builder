@@ -3,11 +3,8 @@ extends PanelContainer
 ## red when negative, amber above 90% of cap), day and clock with pause and
 ## speed in the centre, and Armies / Diplomacy / Log / Menu on the right.
 ##
-## Market v3: hovering or clicking a resource chip opens a small sell popover
-## (ask slider, drawn price-trend sparkline, reserve, List surplus, current
-## rate); hovering or clicking the Gold chip opens the buy popover (one row per
-## resource with the cheapest ask, Buy at market, amount, bid slider / any
-## price and Buy). Both close on mouse-leave (grace delay) or Esc.
+## Resource chips open the sell popover on click. The Gold chip opens the
+## buy popover on hover or click.
 
 signal armies_pressed
 signal diplomacy_pressed
@@ -16,7 +13,7 @@ signal menu_pressed
 
 const SHOWN: Array[String] = ["wood", "stone", "iron", "grain", "gold"]
 const CoinStacks := preload("res://scripts/ui/coin_stacks.gd")
-const PriceTrend := preload("res://scripts/ui/price_trend_icon.gd")
+const SELL_WIDTH := 250.0
 ## Grace after the pointer leaves a chip/popover before it closes, so moving
 ## from the chip onto the popover does not flicker it shut.
 const POP_GRACE := 0.35
@@ -38,17 +35,20 @@ var _speed_buttons: Dictionary = {}
 var _timer: float = 0.0
 
 # --- Market v3 popovers -----------------------------------------------------
+var _popover_host: Control
 var _sell_pop: PanelContainer
 var _sell_res: String = "wood"
+var _sell_controls: VBoxContainer
+var _sell_gate: Label
 var _sell_title: Label
-var _sell_label: Label
-var _sell_slider: HSlider
-var _sell_indicator: Label
-var _sell_arrow: PriceTrendIcon
-var _sell_reserve: SpinBox
+var _sell_ratio: int
+var _sell_price: Label
+var _sell_minus: Button
+var _sell_plus: Button
+var _sell_amount: SpinBox
 var _sell_market: Label
-var _sell_status: Label
-var _sell_reserve_touched: bool = false
+var _sell_submit: Button
+var _sell_quick: Array[Button] = []
 var _buy_pop: PanelContainer
 var _buy_rows: Dictionary = {}
 var _buy_status: Label
@@ -114,9 +114,10 @@ func _ready() -> void:
 		elif r == "gold":
 			cell.tooltip_text = "Gold: hover or click to buy resources from the order book"
 		else:
-			cell.tooltip_text = "Hover or click to set your %s sell price" % r
-		cell.mouse_entered.connect(_hover_chip.bind(r))
-		cell.mouse_exited.connect(_start_pop_grace)
+			cell.tooltip_text = "Click to sell %s at the Market" % r
+		if r == "gold":
+			cell.mouse_entered.connect(_hover_buy)
+			cell.mouse_exited.connect(_start_pop_grace)
 		cell.gui_input.connect(func(e: InputEvent) -> void: _chip_input(e, r))
 		var top := HBoxContainer.new()
 		top.add_theme_constant_override("separation", 3)
@@ -235,6 +236,11 @@ func _ready() -> void:
 	Game.player_town_changed.connect(func(_id: String) -> void: refresh())
 	Game.speed_changed.connect(func(_s: float) -> void: _refresh_speed())
 	Settings.changed.connect(_refresh_speed)
+	# A plain host keeps both popovers out of the bar's container layout.
+	_popover_host = Control.new()
+	_popover_host.name = "ResourcePopovers"
+	_popover_host.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_popover_host)
 	_build_sell_pop()
 	_build_buy_pop()
 	refresh()
@@ -242,32 +248,22 @@ func _ready() -> void:
 	fit_row.call_deferred()
 
 
-## Opens the per-resource sell popover. `pinned` is set by a click; hover
-## still opens it but the mouse-leave grace closes it again.
-func _open_sell(resource: String, pinned: bool = false) -> void:
-	if _sell_pop == null or not Game.campaign.allows("market"):
+func _open_sell(resource: String) -> void:
+	if not Game.campaign.allows("market") or not OrderBook.RESOURCES.has(resource):
 		return
 	_sell_res = resource
-	_sell_reserve_touched = false
-	if _buy_pop != null:
-		_buy_pop.hide()
-	var ask: Dictionary = Game.ask_of(Game.PLAYER_TOWN, resource)
-	if ask.is_empty():
-		return
-	_sell_title.text = "%s sell price" % resource.capitalize()
-	_sell_slider.set_value_no_signal(float(ask["ratio"]))
-	_sell_reserve.set_value_no_signal(float(ask["reserve"]))
-	_sell_status.text = ""
+	var town: Town = Game.player_town()
+	if town != null and town.level("market") >= 1:
+		_sell_ratio = int(Game.ask_of(town.id, resource)["ratio"])
+	_sell_title.text = resource.capitalize()
+	_sell_amount.set_value_no_signal(0.0)
 	_refresh_sell_pop()
-	_present_popover(_sell_pop, _chip_cells.get(resource) as Control, 268.0, pinned)
+	_present_popover(_sell_pop, _chip_cells[resource], SELL_WIDTH, true)
 
 
-## Hover opens the matching popover.
-func _hover_chip(resource: String) -> void:
-	if resource == "gold":
+func _hover_buy() -> void:
+	if not _pop_pinned:
 		_open_buy()
-	else:
-		_open_sell(resource)
 
 
 ## Shows one popover at a time and remembers the chip it hangs from.
@@ -304,7 +300,7 @@ func close_popovers() -> bool:
 ## Keeps a hovered popover open while the pointer is over the chip or card;
 ## otherwise a small grace delay lets the pointer cross the gap.
 func _tick_popover_grace(delta: float) -> void:
-	if _active_pop == null or not _active_pop.visible:
+	if _active_pop == null or _pop_pinned or not _active_pop.visible:
 		return
 	var mouse: Vector2 = get_global_mouse_position()
 	var over: bool = _active_pop.get_global_rect().has_point(mouse)
@@ -318,168 +314,159 @@ func _tick_popover_grace(delta: float) -> void:
 		close_popovers()
 
 
-func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.echo \
-			and (event as InputEventKey).keycode == KEY_ESCAPE and close_popovers():
+func _input(event: InputEvent) -> void:
+	if _active_pop == null or not _active_pop.is_visible_in_tree() or not event.is_pressed():
+		return
+	if event is InputEventKey and event.keycode == KEY_ESCAPE and not event.echo:
+		close_popovers()
 		get_viewport().set_input_as_handled()
+		return
+	var click: InputEventMouseButton = event as InputEventMouseButton
+	if click != null and click.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_MIDDLE]:
+		if not _active_pop.get_global_rect().has_point(click.position) \
+				and not _pop_anchor.get_global_rect().has_point(click.position):
+			close_popovers()
 
 
 func handle_key(keycode: int) -> bool:
 	return close_popovers() if keycode == KEY_ESCAPE else false
 
 
-func _refresh_sell_pop() -> void:
-	if _sell_pop == null or not _sell_pop.visible:
+func _refresh_sell_pop(reset: bool = false) -> void:
+	var town: Town = Game.player_town()
+	var can_trade: bool = town != null and town.level("market") >= 1
+	var changed: bool = _sell_controls.visible != can_trade
+	_sell_controls.visible = can_trade
+	_sell_gate.visible = not can_trade
+	if changed and _active_pop == _sell_pop:
+		_place_popover(_sell_pop, _pop_anchor, SELL_WIDTH)
+	if not can_trade:
 		return
-	var t: Town = Game.player_town()
-	if t == null:
-		return
-	var ask: Dictionary = Game.ask_of(t.id, _sell_res)
-	if ask.is_empty():
-		return
-	var ratio: int = int(ask["ratio"])
-	_sell_label.text = "%d %s = 1g" % [ratio, _sell_res]
-	_sell_reserve.set_value_no_signal(float(ask["reserve"]))
-	_sell_arrow.set_ratio(ratio)
-	var color: Color = _sell_arrow.color
-	var note: String
-	if ratio <= 2:
-		note = "near 1:1 · dear: earn more per unit, slower sales"
-	elif ratio == 3:
-		note = "3:1 · middle: a steady sale"
-	else:
-		note = "near 5:1 · cheap: sells fast"
-	_sell_indicator.text = "Stock market: %s" % note
-	_sell_indicator.add_theme_color_override("font_color", color)
-	var rate: Dictionary = Game.market_rate(_sell_res)
-	if int(rate["ratio"]) > 0:
-		_sell_market.text = "Market %d:1 · %s · %d available" % [
-			int(rate["ratio"]), String(rate["seller_name"]), int(rate["available"])]
-	else:
-		_sell_market.text = "No ask has stock; the Bank sells at %.1fg/unit" % Bank.fallback_sell_gold_per_unit()
-	_sell_market.tooltip_text = "Reserve %d, stock %d, %d above reserve" % [
-		int(ask["reserve"]), int(ask["stock"]), int(ask["available"])]
+	var surplus: int = _sell_surplus(town)
+	if _sell_amount.max_value != surplus:
+		_sell_amount.max_value = surplus
+	_sell_amount.tooltip_text = "%d units above the Market reserve" % surplus
+	if reset or changed:
+		_sell_ratio = int(Game.ask_of(town.id, _sell_res)["ratio"])
+		_sell_title.text = _sell_res.capitalize()
+		_sell_amount.set_value_no_signal(mini(1, surplus))
+	for quick: Button in _sell_quick:
+		quick.disabled = surplus == 0
+	_refresh_sell_price()
+	_sell_submit.disabled = surplus == 0
+	var ratio: int = int(Game.market_rate(_sell_res)["ratio"])
+	_sell_market.text = "Market rate · %d:1" % ratio if ratio > 0 else "No market rate"
 
 
-func _on_sell_ratio_changed(value: float) -> void:
-	var t: Town = Game.player_town()
-	if t == null:
+func _sell_surplus(town: Town) -> int:
+	var reserve: int = Game.list_reserve(town, _sell_res)
+	var keep: float = Bank.surplus_reserve(town, _sell_res) if reserve < 0 else float(reserve)
+	return maxi(0, floori(float(town.stock[_sell_res]) - keep))
+
+
+func _step_sell_price(step: int) -> void:
+	_sell_ratio = OrderBook.clamp_ratio(_sell_ratio + step)
+	_refresh_sell_price()
+
+
+func _refresh_sell_price() -> void:
+	_sell_price.text = "%d:1" % _sell_ratio
+	_sell_price.tooltip_text = "%d %s per gold" % [_sell_ratio, _sell_res]
+	_sell_minus.disabled = _sell_ratio <= OrderBook.ratio_min()
+	_sell_plus.disabled = _sell_ratio >= OrderBook.ratio_max()
+
+
+func _quick_sell_amount(share: float) -> void:
+	var town: Town = Game.player_town()
+	if town == null or town.level("market") < 1:
 		return
-	var reserve: int = int(_sell_reserve.value) if _sell_reserve_touched else -1
-	Game.set_ask(t.id, _sell_res, int(value), reserve)
 	_refresh_sell_pop()
+	var surplus: int = _sell_surplus(town)
+	_sell_amount.value = mini(surplus, maxi(1, floori(surplus * share)))
 
 
-func _on_sell_reserve_changed(_value: float) -> void:
-	_sell_reserve_touched = true
-	_on_sell_ratio_changed(float(_sell_slider.value))
-
-
-func _on_list_surplus() -> void:
-	var t: Town = Game.player_town()
-	if t == null:
+func _sell_selected_amount() -> void:
+	var town: Town = Game.player_town()
+	if town == null or town.level("market") < 1 or not Game.campaign.allows("market"):
 		return
-	var listed: int = Game.list_surplus(t.id, _sell_res)
-	_sell_reserve_touched = false
-	if listed > 0:
-		var ask: Dictionary = Game.ask_of(t.id, _sell_res)
-		_sell_slider.set_value_no_signal(float(ask["ratio"]))
-		_sell_reserve.set_value_no_signal(float(ask["reserve"]))
-		_sell_status.text = "Listed %s surplus at %d:1" % [_sell_res, int(ask["ratio"])]
-	else:
-		_sell_status.text = "No %s above the reserve to list" % _sell_res
-	_refresh_sell_pop()
+	if _sell_amount.get_line_edit().has_focus():
+		_sell_amount.apply()
+	var amount: int = mini(int(_sell_amount.value), _sell_surplus(town))
+	if amount < 1:
+		_refresh_sell_pop()
+		return
+	var reserve: int = floori(float(town.stock[_sell_res])) - amount
+	# List surplus applies its own suggested price and reserve. Set the
+	# player's chosen terms last so exactly the selected amount is available.
+	if Game.list_surplus(town.id, _sell_res) > 0:
+		Game.set_ask(town.id, _sell_res, _sell_ratio, reserve)
+		close_popovers()
 
 
 func _build_sell_pop() -> void:
 	_sell_pop = PanelContainer.new()
 	_sell_pop.name = "SellPopover"
-	_sell_pop.custom_minimum_size.x = 250.0
-	_sell_pop.z_index = 50
-	_sell_pop.visible = false
+	_sell_pop.custom_minimum_size.x = SELL_WIDTH
+	_sell_pop.hide()
 	var sb := UiTheme.panel_box()
 	sb.set_content_margin_all(10)
 	_sell_pop.add_theme_stylebox_override("panel", sb)
-	add_child(_sell_pop)
-	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 4)
-	_sell_pop.add_child(col)
-	var head := HBoxContainer.new()
-	col.add_child(head)
+	_popover_host.add_child(_sell_pop)
+	_sell_gate = Label.new()
+	_sell_gate.text = "Build a Market to trade"
+	_sell_gate.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_sell_pop.add_child(_sell_gate)
+	_sell_controls = VBoxContainer.new()
+	_sell_controls.name = "SellControls"
+	_sell_controls.add_theme_constant_override("separation", 6)
+	_sell_pop.add_child(_sell_controls)
 	_sell_title = Label.new()
 	_sell_title.theme_type_variation = "Heading"
 	_sell_title.add_theme_font_size_override("font_size", 15)
-	_sell_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	head.add_child(_sell_title)
-	var close := Button.new()
-	close.name = "CloseSell"
-	UiTheme.set_button_icon(close, "close", 12)
-	close.focus_mode = Control.FOCUS_NONE
-	close.custom_minimum_size = Vector2(24, 22)
-	close.pressed.connect(close_popovers)
-	head.add_child(close)
-	_sell_label = Label.new()
-	_sell_label.add_theme_font_size_override("font_size", 12)
-	_sell_label.add_theme_color_override("font_color", UiTheme.GOLD)
-	col.add_child(_sell_label)
-	_sell_slider = HSlider.new()
-	_sell_slider.name = "SellRatio"
-	_sell_slider.min_value = 1
-	_sell_slider.max_value = 5
-	_sell_slider.step = 1
-	_sell_slider.value = 3
-	_sell_slider.custom_minimum_size.y = 20
-	_sell_slider.value_changed.connect(_on_sell_ratio_changed)
-	col.add_child(_sell_slider)
-	var indicator_row := HBoxContainer.new()
-	indicator_row.add_theme_constant_override("separation", 5)
-	col.add_child(indicator_row)
-	# Drawn sparkline replaces the old ▲/●/▼ text glyph (green rising near
-	# 1:1, amber at 3:1, red falling near 5:1).
-	_sell_arrow = PriceTrend.new()
-	_sell_arrow.name = "SellArrow"
-	_sell_arrow.tooltip_text = "Your sell price: near 1:1 is dear (green, slower sales), near 5:1 is cheap (red, sells fast)"
-	indicator_row.add_child(_sell_arrow)
-	_sell_indicator = Label.new()
-	_sell_indicator.name = "SellIndicator"
-	_sell_indicator.add_theme_font_size_override("font_size", 11)
-	indicator_row.add_child(_sell_indicator)
-	var reserve_row := HBoxContainer.new()
-	reserve_row.add_theme_constant_override("separation", 5)
-	col.add_child(reserve_row)
-	var rl := Label.new()
-	rl.text = "Your reserve"
-	rl.add_theme_font_size_override("font_size", 11)
-	rl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	reserve_row.add_child(rl)
-	_sell_reserve = SpinBox.new()
-	_sell_reserve.name = "Reserve"
-	_sell_reserve.min_value = 0
-	_sell_reserve.max_value = 100000
-	_sell_reserve.step = 1
-	_sell_reserve.custom_minimum_size = Vector2(90, 24)
-	_sell_reserve.value_changed.connect(_on_sell_reserve_changed)
-	reserve_row.add_child(_sell_reserve)
+	_sell_controls.add_child(_sell_title)
+	var price_row := HBoxContainer.new()
+	_sell_controls.add_child(price_row)
+	_sell_minus = _text_button(price_row, "LowerSellRatio", "−", "One fewer unit per gold")
+	_sell_minus.pressed.connect(_step_sell_price.bind(-1))
+	_sell_price = Label.new()
+	_sell_price.name = "SellPrice"
+	_sell_price.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_sell_price.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_sell_price.add_theme_color_override("font_color", UiTheme.GOLD_LIGHT)
+	_sell_price.mouse_filter = Control.MOUSE_FILTER_PASS
+	price_row.add_child(_sell_price)
+	_sell_plus = _text_button(price_row, "RaiseSellRatio", "+", "One more unit per gold")
+	_sell_plus.pressed.connect(_step_sell_price.bind(1))
 	_sell_market = Label.new()
 	_sell_market.name = "MarketRate"
-	_sell_market.add_theme_font_size_override("font_size", 10)
-	_sell_market.add_theme_color_override("font_color", Color(UiTheme.TEXT, 0.7))
-	_sell_market.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	col.add_child(_sell_market)
-	var list := Button.new()
-	list.name = "ListSurplus"
-	list.text = "List surplus"
-	list.theme_type_variation = "BarButton"
-	list.focus_mode = Control.FOCUS_NONE
-	list.tooltip_text = "Set your ask for this resource from the surplus (does not sell)"
-	list.pressed.connect(_on_list_surplus)
-	col.add_child(list)
-	_sell_status = Label.new()
-	_sell_status.name = "SellStatus"
-	_sell_status.add_theme_font_size_override("font_size", 10)
-	_sell_status.add_theme_color_override("font_color", UiTheme.GREEN)
-	_sell_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	col.add_child(_sell_status)
+	_sell_market.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_sell_market.add_theme_font_size_override("font_size", 11)
+	_sell_market.add_theme_color_override("font_color", UiTheme.MUTED)
+	_sell_controls.add_child(_sell_market)
+	var amount_row := HBoxContainer.new()
+	_sell_controls.add_child(amount_row)
+	var amount_label := Label.new()
+	amount_label.text = "Amount"
+	amount_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	amount_row.add_child(amount_label)
+	_sell_amount = SpinBox.new()
+	_sell_amount.name = "SellAmount"
+	_sell_amount.step = 1
+	_sell_amount.custom_minimum_size.x = 94
+	amount_row.add_child(_sell_amount)
+	var quick_row := HBoxContainer.new()
+	_sell_controls.add_child(quick_row)
+	var labels: Array[String] = ["25%", "50%", "All surplus"]
+	var shares: Array[float] = [0.25, 0.5, 1.0]
+	for i: int in labels.size():
+		var quick: Button = _text_button(quick_row, "QuickSell%d" % roundi(shares[i] * 100), labels[i], "")
+		quick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		quick.add_theme_font_size_override("font_size", 11)
+		quick.pressed.connect(_quick_sell_amount.bind(shares[i]))
+		_sell_quick.append(quick)
+	_sell_submit = _text_button(_sell_controls, "Sell", "Sell", "List this amount on the Market")
+	_sell_submit.theme_type_variation = "GoldButton"
+	_sell_submit.pressed.connect(_sell_selected_amount)
 
 
 ## Opens the Gold buy popover.
@@ -499,7 +486,7 @@ func _build_buy_pop() -> void:
 	var sb := UiTheme.panel_box()
 	sb.set_content_margin_all(10)
 	_buy_pop.add_theme_stylebox_override("panel", sb)
-	add_child(_buy_pop)
+	_popover_host.add_child(_buy_pop)
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 4)
 	_buy_pop.add_child(col)
@@ -676,7 +663,7 @@ func _set_buy_status(text: String, success: bool) -> void:
 	_buy_status.add_theme_color_override("font_color", UiTheme.GREEN if success else UiTheme.RED)
 
 
-## Hover/click helper: a left click opens the matching popover.
+## A left click toggles the popover for this resource.
 func _chip_input(event: InputEvent, resource: String) -> void:
 	if event is InputEventMouseButton and (event as InputEventMouseButton).pressed \
 			and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
@@ -689,18 +676,17 @@ func _chip_input(event: InputEvent, resource: String) -> void:
 			if _sell_pop != null and _sell_pop.visible and _pop_pinned and _sell_res == resource:
 				close_popovers()
 			else:
-				_open_sell(resource, true)
+				_open_sell(resource)
 
 
 ## Places a popover under the given chip, clamped to the viewport.
 func _place_popover(pop: PanelContainer, anchor: Control, width: float) -> void:
-	pop.size = Vector2(width, maxf(pop.get_combined_minimum_size().y, 40.0))
-	var base: Vector2 = get_global_rect().position
-	var a: Rect2 = anchor.get_global_rect() if anchor != null else Rect2(base, Vector2(60, 20))
-	var vp: Vector2 = get_viewport_rect().size
-	var x: float = clampf(a.position.x - base.x, 6.0, maxf(6.0, vp.x - width - 6.0))
-	pop.position = Vector2(x, size.y + 4.0)
-
+	var minimum: Vector2 = pop.get_combined_minimum_size()
+	pop.size = Vector2(maxf(width, minimum.x), minimum.y)
+	var vp: Rect2 = get_viewport_rect()
+	var x: float = clampf(anchor.get_global_rect().position.x, vp.position.x + 6.0,
+		maxf(vp.position.x + 6.0, vp.end.x - pop.size.x - 6.0))
+	pop.global_position = Vector2(x, get_global_rect().end.y + 4.0)
 
 ## Lay the row out at full width, or scale it down to fit a narrow bar.
 func fit_row() -> void:
@@ -716,7 +702,9 @@ func fit_row() -> void:
 	var s: float = minf(1.0, avail.x / maxf(need, 1.0))
 	row.scale = Vector2(s, s)
 	row.size = Vector2(avail.x / s, avail.y / s)
-	row.position = Vector2(0, 0)
+	row.position = Vector2.ZERO
+	if _active_pop != null:
+		_place_popover(_active_pop, _pop_anchor, SELL_WIDTH if _active_pop == _sell_pop else 430.0)
 
 
 func _chip_icon(r: String) -> TextureRect:
@@ -765,6 +753,9 @@ func _process(delta: float) -> void:
 	if _timer >= 0.25:
 		_timer = 0.0
 		refresh()
+		if not Game.campaign.allows("market"):
+			close_popovers()
+			return
 		if _sell_pop.visible:
 			_refresh_sell_pop()
 		if _buy_pop.visible:

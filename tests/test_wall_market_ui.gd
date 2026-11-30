@@ -82,36 +82,94 @@ func test_trade_success_toast_is_green_and_errors_stay_red() -> void:
 	assert_ne(status.get_theme_color("font_color"), UiTheme.GREEN)
 
 
-func test_sell_ratio_changes_the_sparkline_colour_and_trend() -> void:
+func test_sell_popover_lists_the_selected_amount_at_the_chosen_price() -> void:
 	var top: Control = preload("res://scripts/ui/top_bar.gd").new()
 	add_child_autofree(top)
 	await wait_process_frames(1)
-	Game.player_town().stock["wood"] = 400.0
+	var town: Town = Game.player_town()
+	town.set_level("market", 1)
+	town.stock["wood"] = 400.0
+	var initial: Dictionary = Game.ask_of(town.id, "wood")
+	var bar_size: Vector2 = top.size
 	top.call("_open_sell", "wood")
-	var slider: HSlider = top.find_child("SellRatio", true, false)
-	var arrow: PriceTrendIcon = top.find_child("SellArrow", true, false)
-	var indicator: Label = top.find_child("SellIndicator", true, false)
-	assert_eq(arrow.ratio, 3)
-	assert_eq(arrow.color, UiTheme.AMBER, "3:1 is amber")
-	slider.value = 1.0
-	assert_eq(arrow.ratio, 1)
-	assert_eq(arrow.color, UiTheme.GREEN, "1:1 is green")
-	assert_true(arrow.is_rising(), "dear means the trend rises")
-	assert_string_contains(indicator.text, "dear")
-	slider.value = 5.0
-	assert_eq(arrow.ratio, 5)
-	assert_eq(arrow.color, UiTheme.RED, "5:1 is red")
-	assert_true(arrow.is_falling(), "cheap means the trend falls")
-	assert_string_contains(indicator.text, "cheap")
-	# Colour interpolates through the range, not just the three stops.
-	assert_ne(PriceTrendIcon.color_for_ratio(2.0), UiTheme.GREEN)
-	assert_ne(PriceTrendIcon.color_for_ratio(4.0), UiTheme.RED)
+	await wait_process_frames(2)
+	var popover: PanelContainer = top.find_child("SellPopover", true, false)
+	var lower: Button = popover.find_child("LowerSellRatio", true, false)
+	var raise: Button = popover.find_child("RaiseSellRatio", true, false)
+	var price: Label = popover.find_child("SellPrice", true, false)
+	var amount: SpinBox = popover.find_child("SellAmount", true, false)
+	assert_eq(top.size, bar_size)
+	assert_between(popover.size.x, 220.0, 260.0)
+	assert_gt(popover.get_global_rect().position.y, top.get_global_rect().end.y)
+	assert_eq(price.text, "3:1")
+	for i: int in 6:
+		lower.pressed.emit()
+	assert_eq(price.text, "1:1")
+	assert_true(lower.disabled)
+	for i: int in 6:
+		raise.pressed.emit()
+	assert_eq(price.text, "5:1")
+	assert_true(raise.disabled)
+	var surplus: int = int(amount.max_value)
+	for share: int in [25, 50, 100]:
+		var quick: Button = popover.find_child("QuickSell%d" % share, true, false)
+		quick.pressed.emit()
+		assert_eq(int(amount.value), floori(surplus * share / 100.0))
+	assert_eq(Game.ask_of(town.id, "wood"), initial, "editing is local until Sell")
+	amount.value = 34
+	(popover.find_child("Sell", true, false) as Button).pressed.emit()
+	var ask: Dictionary = Game.ask_of(town.id, "wood")
+	assert_eq(int(ask["ratio"]), 5)
+	assert_eq(int(ask["reserve"]), 366)
+	assert_eq(int(ask["available"]), 34)
+	assert_eq(town.stock["wood"], 400.0, "listing creates a standing ask")
+	assert_false(popover.visible)
 
+
+func test_sell_popover_requires_a_market_and_dismisses_on_click_outside_or_escape() -> void:
+	var top: Control = preload("res://scripts/ui/top_bar.gd").new()
+	add_child_autofree(top)
+	await wait_process_frames(1)
+	var town: Town = Game.player_town()
+	town.set_level("market", 0)
+	var popover: PanelContainer = top.find_child("SellPopover", true, false)
+	var controls: Control = popover.find_child("SellControls", true, false)
 	var esc := InputEventKey.new()
 	esc.keycode = KEY_ESCAPE
 	esc.pressed = true
-	top.call("_unhandled_input", esc)
-	assert_false((top.get("_sell_pop") as PanelContainer).visible, "Esc closes the popover")
+	for resource: String in OrderBook.RESOURCES:
+		top.call("_open_sell", resource)
+		assert_true(popover.visible)
+		assert_false(controls.is_visible_in_tree())
+		assert_eq((popover.get_child(0) as Label).text, "Build a Market to trade")
+		top.call("_input", esc)
+		assert_false(popover.visible)
+	top.call("_open_sell", "grain")
+	town.set_level("market", 1)
+	top.call("_refresh_sell_pop")
+	assert_true(controls.is_visible_in_tree())
+	assert_eq((controls.get_child(0) as Label).text, "Grain")
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	click.position = Vector2(4, 400)
+	top.call("_input", click)
+	assert_false(popover.visible)
+
+
+func test_campaign_market_lock_keeps_resource_popovers_closed() -> void:
+	for mission: Dictionary in Campaign.missions():
+		if not (mission["features"] as Array).has("market"):
+			Game.campaign.mission_id = mission["id"]
+			break
+	assert_false(Game.campaign.allows("market"))
+	var top: Control = preload("res://scripts/ui/top_bar.gd").new()
+	add_child_autofree(top)
+	top.call("_open_sell", "grain")
+	top.call("_open_buy")
+	assert_false((top.find_child("SellPopover", true, false) as Control).visible)
+	assert_false((top.find_child("BuyPopover", true, false) as Control).visible)
+	Game.campaign.mission_id = ""
 
 
 func test_buy_at_market_uses_the_cheapest_ask_and_spends_its_gold() -> void:
@@ -127,7 +185,12 @@ func test_buy_at_market_uses_the_cheapest_ask_and_spends_its_gold() -> void:
 	var top: Control = preload("res://scripts/ui/top_bar.gd").new()
 	add_child_autofree(top)
 	await wait_process_frames(1)
+	var bar_size: Vector2 = top.size
 	top.call("_open_buy")
+	await wait_process_frames(2)
+	var popover: Control = top.find_child("BuyPopover", true, false)
+	assert_eq(top.size, bar_size)
+	assert_gt(popover.get_global_rect().position.y, top.get_global_rect().end.y)
 	var rows: Dictionary = top.get("_buy_rows")
 	var market: Button = rows["wood"]["market"]
 	assert_string_contains(market.text, "Buy at market")
