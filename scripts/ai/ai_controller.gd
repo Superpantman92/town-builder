@@ -172,20 +172,25 @@ func _saving_for_town_hall(t: Town) -> bool:
 		return false
 	if producers(t) < max_producers(t):
 		return false
-	if t.level("town_hall") >= 2 and not _has_gold_building(t):
+	# Wait for a gold building only while one can actually be built; a town
+	# whose plots are full must still save for TH3 instead of spending forever.
+	if t.level("town_hall") >= 2 and not _has_gold_building(t) and _gold_building(t) != "":
 		return false
 	return true
 
 
-## After Town Hall 3 the AI builds a Siege Workshop then finishes Military 3
-## (crossbows), saving stock instead of spending it on more producer upgrades.
+## After Town Hall 3 the AI builds a Siege Workshop then finishes Military 3,
+## saving stock instead of spending it on more producer upgrades. Military 2
+## (crossbows) comes first: without it the late army has no armoured answer.
 ## This is what makes a late-game capture possible at all.
 static func _saving_for_late_military(t: Town) -> bool:
 	if t.level("town_hall") < 3:
 		return false
-	if t.level("military") < 3:
+	if t.level("military") < 2:
 		return true
-	return t.count_of("siege_workshop") == 0
+	if t.count_of("siege_workshop") == 0:
+		return true
+	return t.level("military") < 3
 
 
 ## True once the town has any of the gold-producing economic buildings.
@@ -279,8 +284,14 @@ func spend_build(t: Town) -> String:
 	if opening_done(t) and t.can_upgrade("town_hall"):
 		if Game.request_upgrade(t.id, "town_hall"):
 			return "town_hall"
-	# Late game: Siege Workshop then Military 3 before any other build.
+	# Late game: Military 2 (crossbows), Siege Workshop, then Military 3
+	# before any other build.
 	if t.level("town_hall") >= 3:
+		if t.level("military") < 2:
+			var early_mil: String = build_target(t, "military")
+			if early_mil.begins_with("plot:") and Game.request_upgrade(t.id, early_mil):
+				return "military"
+			return ""
 		if t.count_of("siege_workshop") == 0:
 			var siege_target: String = build_target(t, "siege_workshop")
 			if siege_target.begins_with("new:") and Game.request_build(t.id, int(siege_target.substr(4)), "siege_workshop"):
@@ -308,6 +319,12 @@ func spend_build(t: Town) -> String:
 		if gold_target.begins_with("new:") and Game.request_build(t.id, int(gold_target.substr(4)), gold_building):
 			return gold_building
 		return ""
+	# Crossbows before the Town Hall saving gate: Military 2 is the armoured
+	# answer the late army needs, and it is cheap enough not to delay TH3.
+	if t.level("town_hall") >= 2 and t.level("military") < 2:
+		var crossbow_mil: String = build_target(t, "military")
+		if crossbow_mil.begins_with("plot:") and Game.request_upgrade(t.id, crossbow_mil):
+			return "military"
 	# Stockpiling for the Town Hall: no wall, market or other luxury now.
 	if _saving_for_town_hall(t):
 		return ""
@@ -393,7 +410,7 @@ func spend_train(t: Town) -> String:
 		if _can_train(t, "catapult", 1) and Game.request_training(t.id, "catapult", 1):
 			return "catapult"
 		return ""
-	if t.level("military") >= 3 and _fielded(t, "crossbowman") < 4:
+	if t.level("military") >= 2 and _fielded(t, "crossbowman") < 2:
 		if _can_train(t, "crossbowman", 1) and Game.request_training(t.id, "crossbowman", 1):
 			return "crossbowman"
 		return ""

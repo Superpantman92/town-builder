@@ -73,7 +73,9 @@ func ensure_town(town_id: String) -> void:
 
 
 ## Default reserve: max(50, 25% of the storage cap); grain also keeps two
-## minutes of the town's current upkeep.
+## minutes of the town's current upkeep. This is the player's rule and the
+## AI's buy target; AI grain *asks* use `ai_grain_reserve` instead (below) so
+## their granaries can actually sell to each other.
 static func default_reserve(t: Town, resource: String) -> int:
 	if t == null:
 		return 0
@@ -88,6 +90,19 @@ static func default_reserve(t: Town, resource: String) -> int:
 	return int(floorf(reserve))
 
 
+## AI-only grain ask buffer. The player's 2-minute reserve plus the 25% cap
+## kept almost every AI granary dry (163 dry of 266 sampled grain asks in
+## Round 3), so an AI town now lists grain above this smaller buffer. Buyers
+## keep the `default_reserve` target, so surplus and demand meet on the book.
+static func ai_grain_reserve(t: Town) -> int:
+	if t == null:
+		return 0
+	var cfg: Dictionary = config()
+	var reserve: float = float(cfg.get("ai_grain_reserve", 30.0))
+	reserve = maxf(reserve, ceilf(Economy.upkeep(t) * float(cfg.get("ai_grain_reserve_upkeep_minutes", 0.75))))
+	return int(floorf(reserve))
+
+
 ## A sensible ask for a town's current surplus: a big pile is sold cheaply
 ## (4:1 or 5:1), a shortage is priced high (1:1 or 2:1), else 3:1. `reserve`
 ## overrides the default reserve (AI towns use their smaller buffer so the
@@ -96,7 +111,13 @@ static func suggested_ratio(t: Town, resource: String, reserve: int = -1) -> int
 	if t == null:
 		return default_ratio()
 	var cfg: Dictionary = config()
-	var keep: float = float(reserve) if reserve >= 0 else float(default_reserve(t, resource))
+	var keep: float
+	if reserve >= 0:
+		keep = float(reserve)
+	elif resource == "grain" and t.owner != Game.PLAYER_TOWN:
+		keep = float(ai_grain_reserve(t))
+	else:
+		keep = float(default_reserve(t, resource))
 	var surplus: float = maxf(0.0, float(t.stock.get(resource, 0.0)) - keep)
 	if surplus >= float(cfg.get("ai_big_surplus", 200.0)):
 		return 5
@@ -137,6 +158,8 @@ func ask_of(town_id: String, resource: String) -> Dictionary:
 		return {}
 	var auto_reserve: int = default_reserve(t, resource)
 	var explicit: int = int(row.get("reserve", -1))
+	if resource == "grain" and t.owner != Game.PLAYER_TOWN and explicit < 0:
+		auto_reserve = ai_grain_reserve(t)
 	var reserve: int = explicit if explicit >= 0 else auto_reserve
 	var stock: float = float(t.stock.get(resource, 0.0))
 	return {

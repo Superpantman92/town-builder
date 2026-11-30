@@ -35,7 +35,7 @@
 		"cavalry": {"archer": 1.5, "crossbow": 1.4, "slinger": 1.5, "siege": 1.5, "spear": 0.6}
 	},
 	"_pierce_comment": "Extra armour pierce share by role (the higher of this and the unit flag wins).",
-	"role_armour_pierce": {"crossbow": 0.35},
+	"role_armour_pierce": {"crossbow": 0.4},
 	"_structure_comment": "Gate / wall damage multiplier by role.",
 	"structure_mult": {"siege": 1.2, "ram": 1.0},
 	"_wall_comment": "Counters from wall-top shooters are damped: mult = 1 + (mult - 1) x wall_counter_share (the wall bonus already favours them).",

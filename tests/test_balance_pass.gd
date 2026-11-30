@@ -122,8 +122,8 @@ func test_twenty_unit_army_eats_at_least_twelve_grain_per_minute() -> void:
 func test_town_hall_2_and_3_costs_and_times() -> void:
 	assert_eq(Town.level_cost("town_hall", 2), {"wood": 120.0, "stone": 80.0, "iron": 35.0, "gold": 8.0})
 	assert_eq(Town.level_time("town_hall", 2), 45.0)
-	assert_eq(Town.level_cost("town_hall", 3), {"wood": 140.0, "stone": 105.0, "iron": 40.0, "gold": 6.0})
-	assert_eq(Town.level_time("town_hall", 3), 90.0)
+	assert_eq(Town.level_cost("town_hall", 3), {"wood": 120.0, "stone": 90.0, "iron": 35.0, "gold": 6.0})
+	assert_eq(Town.level_time("town_hall", 3), 75.0)
 
 
 func test_l2_and_l3_costs_and_times_follow_the_multipliers() -> void:
@@ -137,7 +137,7 @@ func test_l2_and_l3_costs_and_times_follow_the_multipliers() -> void:
 		"stonemason": [{"wood": 180.0, "stone": 135.0, "iron": 45.0, "gold": 5.0}, 90.0],
 		"foundry": [{"wood": 180.0, "stone": 135.0, "iron": 45.0, "gold": 5.0}, 90.0],
 		"mill": [{"wood": 180.0, "stone": 135.0, "iron": 45.0, "gold": 5.0}, 90.0],
-		"military": [{"wood": 80.0, "stone": 80.0, "iron": 20.0, "gold": 2.0}, 45.0],
+		"military": [{"wood": 50.0, "stone": 50.0, "iron": 10.0, "gold": 2.0}, 40.0],
 		"siege_workshop": [{"wood": 300.0, "stone": 220.0, "iron": 100.0, "gold": 3.0}, 60.0],
 		"blacksmith": [{"wood": 225.0, "stone": 225.0, "iron": 90.0, "gold": 5.0}, 90.0],
 		"market": [{"wood": 180.0, "stone": 113.0, "iron": 23.0, "gold": 5.0}, 67.5],
@@ -175,7 +175,7 @@ func test_l2_and_l3_costs_and_times_follow_the_multipliers() -> void:
 
 
 func test_raid_downtime_still_follows_the_town_hall_build_time() -> void:
-	for case: Array in [[1, 45.0], [2, 90.0], [3, 90.0]]:
+	for case: Array in [[1, 45.0], [2, 75.0], [3, 75.0]]:
 		town.set_level("town_hall", int(case[0]))
 		var total: float = float(case[1])
 		assert_almost_eq(Economy.raid_downtime_s(town), total, 0.001, "TH%d" % int(case[0]))

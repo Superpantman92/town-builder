@@ -27,10 +27,9 @@ func test_requirements_gate_units() -> void:
 	assert_eq(Military.requirement_reason(town, "trained_footman"), "Needs Military 2")
 	assert_eq(Military.requirement_reason(town, "bowman"), "")
 	assert_eq(Military.requirement_reason(town, "skilled_bowman"), "Needs Military 2")
+	assert_eq(Military.requirement_reason(town, "crossbowman"), "Needs Military 2")
 	town.set_level("military", 2)
 	assert_eq(Military.requirement_reason(town, "skilled_bowman"), "")
-	assert_eq(Military.requirement_reason(town, "crossbowman"), "Needs Military 3")
-	town.set_level("military", 3)
 	assert_eq(Military.requirement_reason(town, "crossbowman"), "")
 	assert_eq(Military.requirement_reason(town, "skilled_arbalest"), "Needs Military 4")
 	assert_eq(Military.requirement_reason(town, "catapult"), "Needs Siege Workshop 1")
@@ -106,7 +105,7 @@ func test_halved_train_times_live_in_data() -> void:
 	var expected: Dictionary = {
 		"footman": 4.0, "spearman": 4.0, "slinger": 4.0, "bowman": 5.0,
 		"trained_footman": 8.0, "trained_spearman": 8.0,
-		"crossbowman": 7.0, "skilled_bowman": 9.0,
+		"crossbowman": 6.0, "skilled_bowman": 9.0,
 		"skilled_arbalest": 13.0, "catapult": 8.0, "siege_engine": 20.0,
 	}
 	for u: String in expected:

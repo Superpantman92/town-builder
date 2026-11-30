@@ -133,7 +133,7 @@ func test_army_label_shows_captured_gold() -> void:
 	assert_false(ArmyVisual.label_text(a).contains("+"), "no gold, no suffix")
 
 
-func test_smoulder_blocks_repair_for_108s_then_the_72s_repair_runs() -> void:
+func test_smoulder_blocks_repair_for_27s_then_the_18s_repair_runs() -> void:
 	var t: Town = Town.create_start("x", "X", "baron", Color.RED)
 	t.set_level("iron_mine", 3)
 	var plot: int = t.plots_of("iron_mine")[0]
@@ -160,7 +160,7 @@ func test_smoulder_blocks_repair_for_108s_then_the_72s_repair_runs() -> void:
 
 
 func test_total_downtime_follows_the_next_town_hall_build_time() -> void:
-	for case: Array in [[1, 45.0], [2, 90.0], [3, 90.0]]:
+	for case: Array in [[1, 45.0], [2, 75.0], [3, 75.0]]:
 		var t: Town = Town.create_start("x", "X", "baron", Color.RED)
 		t.set_level("town_hall", int(case[0]))
 		t.set_level("farm", 1)
@@ -198,10 +198,10 @@ func test_reburn_resets_the_smoulder_timer_using_the_current_value() -> void:
 	var plot: int = t.plots_of("farm")[0]
 	Game.clock = 50.0
 	t.burn_plot(plot)
-	Game.clock = 100.0
-	assert_almost_eq(t.smoulder_left(plot), 4.0, 0.001, "TH2 smoulders 54s from the burn at 50s")
+	Game.clock = 91.0
+	assert_almost_eq(t.smoulder_left(plot), 4.0, 0.001, "TH2 smoulders 45s from the burn at 50s")
 	t.burn_plot(plot)
-	assert_almost_eq(t.smoulder_left(plot), 54.0, 0.001, "re-burning resets the full current smoulder")
+	assert_almost_eq(t.smoulder_left(plot), 45.0, 0.001, "re-burning resets the full current smoulder")
 
 
 func test_raid_and_capture_signals_fire_once_on_launch() -> void:

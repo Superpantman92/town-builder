@@ -70,12 +70,19 @@ func test_reserves_default_and_explicit_are_respected() -> void:
 	# Automatic reserve again.
 	Game.set_ask("player", "wood", 3, -1)
 	assert_eq(int(Game.ask_of("player", "wood")["reserve"]), 125)
-	# Grain also keeps two minutes of upkeep.
+	# Grain: the player keeps two minutes of upkeep; AI towns use the smaller
+	# Round-4 buffer so their granaries can actually trade with each other.
 	var g: Town = _give("merchant", "grain", 2000.0)
-	g.units = {"footman": 3000}
-	var expected: int = maxi(125, int(ceili(Economy.upkeep(g) * 2.0)))
-	assert_eq(int(Game.ask_of("merchant", "grain")["reserve"]), expected)
-	assert_true(expected > 125, "the upkeep reserve raises the grain reserve")
+	g.units = {"footman": 300}
+	var p: Town = _give("player", "grain", 2000.0)
+	p.units = {"footman": 300}
+	var player_expected: int = maxi(125, int(ceili(Economy.upkeep(p) * 2.0)))
+	var ai_expected: int = maxi(30, int(ceili(Economy.upkeep(g) * 0.75)))
+	assert_eq(int(Game.ask_of("player", "grain")["reserve"]), player_expected, "player reserve unchanged")
+	assert_eq(int(Game.ask_of("merchant", "grain")["reserve"]), ai_expected, "AI grain buffer")
+	assert_eq(OrderBook.default_reserve(g, "grain"), player_expected, "AI buyers still target the full reserve")
+	assert_true(ai_expected < player_expected, "AI sells grain above a smaller reserve")
+	assert_true(player_expected > 125, "the upkeep reserve raises the player grain reserve")
 
 
 func test_buy_fills_from_the_cheapest_sellers_with_whole_gold_rounding() -> void:

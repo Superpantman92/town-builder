@@ -155,12 +155,12 @@
 			"damage_min": 18,
 			"damage_max": 24,
 			"range": 18.0,
-			"accuracy": 0.7,
-			"attack_interval": 2.5,
+			"accuracy": 0.72,
+			"attack_interval": 2.4,
 			"speed": 4.5,
 			"carry": 3,
 			"requires": {
-				"military": 3
+				"military": 2
 			},
 			"class": "ranged",
 			"flags": {},

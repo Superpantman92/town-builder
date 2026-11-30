@@ -159,7 +159,7 @@ func test_town_hall_2_and_3_windows() -> void:
 	_upgrade_with_grain_sales(Town.plot_target(town.plots_of("iron_mine")[0]))
 	assert_eq(town.level("iron_mine"), 2, "the Iron Mine is upgraded to feed TH3")
 
-	# TH3 needs 140W 105S 40I + 6g (data/economy.json). Market v3 has no Bank
+	# TH3 needs 120W 90S 35I + 6g (data/economy.json). Market v3 has no Bank
 	# buy, so the gold comes from TH taxes and the poor 1g-per-8-units Bank
 	# fallback on real surplus only (never dipping into the TH3 resource stock).
 	var th3_cost: Dictionary = Town.level_cost("town_hall", 3)
@@ -183,8 +183,8 @@ func test_town_hall_2_and_3_windows() -> void:
 			Bank.sell(town, "iron", iron_surplus, clock)
 	var th3_start: float = _wait_affordable("town_hall")
 	assert_true(town.start_upgrade("town_hall"))
-	_run_to(clock + 90.0)
+	_run_to(clock + 75.0)
 	var th3_done: float = clock
 	gut.p("TH3 start %.2f min, done %.2f min" % [th3_start / 60.0, th3_done / 60.0])
-	assert_between(th3_done, 16.0 * 60.0, 24.0 * 60.0, "TH3 lands inside the 16-24 minute window")
+	assert_between(th3_done, 15.0 * 60.0, 24.0 * 60.0, "TH3 lands inside the 15-24 minute window")
 	assert_eq(town.plot_cap(), 16)
