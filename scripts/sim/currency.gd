@@ -1,59 +1,46 @@
 class_name Currency
 extends RefCounted
-## Gold / silver display and rounding (docs/REDESIGN_ECONOMY_SLOTS.md
-## sections 11 and 13). The treasury is two balances (whole gold coins plus
-## 0..100 silver coins) managed by Treasury; 10 silver = 1 gold. Display omits
-## a zero remainder ("30g", "5s", "0s") and keeps the sign on debt.
+## Gold-only display and rounding (docs/REDESIGN_ECONOMY_SLOTS.md sections 11,
+## 13 and 15). Gold is the only currency; the treasury is the whole-gold
+## balance in stock["gold"]. Currency.format takes whole gold. Per-minute
+## rates and market prices may be fractional gold, so prices use
+## format_price and the treasury keeps a fractional remainder.
 
-const DEFAULT_SILVER_PER_GOLD := 10
-
-
-static func silver_per_gold() -> int:
-	var market: Variant = Defs.economy.get("market", {})
-	if market is Dictionary:
-		return maxi(1, int((market as Dictionary).get("silver_per_gold", DEFAULT_SILVER_PER_GOLD)))
-	return DEFAULT_SILVER_PER_GOLD
-
-
-## 25 -> "2g 5s", 300 -> "30g", 5 -> "5s", 0 -> "0s", -25 -> "-2g 5s".
-static func format(silver: int) -> String:
-	var negative: bool = silver < 0
-	var value: int = absi(silver)
-	var per_gold: int = silver_per_gold()
-	var gold: int = value / per_gold
-	var rest: int = value % per_gold
-	var out: String = ""
-	if gold > 0 and rest > 0:
-		out = "%dg %ds" % [gold, rest]
-	elif gold > 0:
-		out = "%dg" % gold
-	else:
-		out = "%ds" % rest
-	return ("-" if negative else "") + out
-
-
-## Rounds a silver amount half-up (the documented rule for fees and bonuses).
+## Rounds half up (the documented rule for costs and bonuses).
 static func round_half_up(amount: float) -> int:
 	if amount < 0.0:
 		return -int(floorf(-amount + 0.5))
 	return int(floorf(amount + 0.5))
 
 
-## Formats a possibly fractional silver amount at whole-silver precision.
+## 0 -> "0g", 5 -> "5g", -25 -> "-25g".
+static func format(gold: int) -> String:
+	return "%dg" % gold
+
+
+## Formats a possibly fractional gold amount at whole-gold precision.
 static func format_amount(amount: float) -> String:
 	return format(round_half_up(amount))
 
 
-## "10 wood" for a resource, "5g" for the treasury (never "5 gold").
+## A market price per unit, e.g. 1.0 -> "1g", 0.45 -> "0.45g", 1.3 -> "1.3g".
+static func format_price(amount: float) -> String:
+	if absf(amount - roundf(amount)) < 0.0001:
+		return format(roundi(amount))
+	var text: String = ("%.2f" % absf(amount)).trim_suffix("0").trim_suffix(".")
+	return ("-" if amount < 0.0 else "") + text + "g"
+
+
+## "10 wood" for a resource, "5g" for gold (never "5 gold").
 static func amount_text(resource: String, amount: float) -> String:
 	if resource == "gold":
 		return format(round_half_up(amount))
 	return "%d %s" % [round_half_up(amount), resource]
 
 
-## Net rate per minute with a sign, e.g. "+1g", "-10s". Empty when it rounds to 0.
-static func format_rate(silver_per_min: float) -> String:
-	var whole: int = round_half_up(absf(silver_per_min))
+## Net rate per minute with a sign, e.g. "+1g", "-2g". Empty when it rounds to 0.
+static func format_rate(gold_per_min: float) -> String:
+	var whole: int = round_half_up(absf(gold_per_min))
 	if whole == 0:
 		return ""
-	return ("+" if silver_per_min > 0.0 else "-") + format(whole)
+	return ("+" if gold_per_min > 0.0 else "-") + format(whole)

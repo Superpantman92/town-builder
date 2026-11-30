@@ -229,7 +229,10 @@ func _refresh_overview(t: Town) -> void:
 		if key == "town_hall":
 			sel = {"kind": "own_town", "site": town_id, "target": "", "army": -1}
 		var shown: String = ActionCatalog.disabled_reason(sel, "upgrade")
-		btn.text = ("Build" if lv == 0 else "Upgrade") if reason == "" else shown
+		if key == "wall":
+			btn.text = "Upgrade Wall" if reason == "" else shown
+		else:
+			btn.text = ("Build" if lv == 0 else "Upgrade") if reason == "" else shown
 		btn.tooltip_text = ActionCatalog.tooltip_text(sel, "upgrade")
 		if reason == "Burned":
 			var i: int = Town.plot_index(key)
@@ -296,5 +299,8 @@ static func effect_text(t: Town, target: String) -> String:
 			return "Plots %d/%d · Storage %d · Taxes %s/min" % [t.plots_used(), t.plot_cap(), int(Economy.storage_cap(t)), Currency.format(Currency.round_half_up(Economy.taxes(t)))]
 		"wall":
 			var hp: Array = d["effects"]["hp"]
-			return "HP %d. %s" % [int(hp[clampi(lv, 0, hp.size() - 1)]), d["description"]]
+			var bonus: float = Military.wall_defence_bonus(lv)
+			return "HP %d · defender +%d%% · archer damage +%d%%/level. %s" % [
+				int(hp[clampi(lv, 0, hp.size() - 1)]), roundi(bonus * 100.0),
+				roundi(float(Defs.econ("wall_archer_damage_per_level")) * 100.0), d["description"]]
 	return String(d["description"])

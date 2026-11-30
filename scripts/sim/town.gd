@@ -35,7 +35,7 @@ var pending_refunds: Dictionary = {}
 ## "units": resource units}]. Both buy and sell units count toward
 ## Market.exchange_volume_per_min(level).
 var exchange_volume_events: Array[Dictionary] = []
-## Trade bonuses paid in the rolling 60s cap window: [{"at", "silver"}].
+## Trade bonuses paid in the rolling 60s cap window: [{"at", "gold"}].
 var trade_bonus_events: Array[Dictionary] = []
 ## Last L3 Bulk Sell timestamp (game seconds).
 var bulk_sell_at: float = -10000.0
@@ -44,8 +44,8 @@ var tools: Dictionary = {"axes": 0, "picks": 0, "ploughs": 0}
 var desertion_timer: float = 0.0
 ## Seconds of unpaid gold wages since the treasury last had gold.
 var gold_unpaid_timer: float = 0.0
-## Fractional silver per minute not yet credited to / charged from the
-## integer treasury (Economy.tick). Keeps tax and wage rates smooth.
+## Fractional gold per minute not yet credited to / charged from the
+## integer treasury (Economy.tick). Keeps tax, income and wage rates smooth.
 var gold_remainder: float = 0.0
 ## Lifetime counters, used by balance tests.
 var grain_desertions: int = 0
@@ -85,10 +85,7 @@ static func create_start(p_id: String, p_name: String, p_owner: String, p_color:
 	t.is_capital = p_capital
 	var start: Dictionary = Defs.start
 	for r: String in Defs.RESOURCE_IDS:
-		t.stock[r] = int(start["stock"].get(r, 0)) if r == "gold" else float(start["stock"].get(r, 0))
-	# Two coin balances: whole gold plus 0..100 silver (section 11).
-	t.stock["gold"] = maxi(0, int(start["stock"].get("gold", 0)))
-	t.stock["silver"] = clampi(int(start["stock"].get("silver", 0)), 0, Treasury.silver_cap())
+		t.stock[r] = maxi(0, int(start["stock"].get(r, 0))) if r == "gold" else float(start["stock"].get(r, 0))
 	t._init_plots()
 	for b: String in ["town_hall", "wall"]:
 		t.levels[b] = int(Defs.building(b).get("start_level", 0))
@@ -285,7 +282,6 @@ static func create_fort(p_id: String, p_name: String, garrison: Dictionary, wall
 	t.is_fort = true
 	for r: String in Defs.RESOURCE_IDS:
 		t.stock[r] = 0 if r == "gold" else 0.0
-	t.stock["silver"] = 0
 	t._init_plots()
 	t.levels["town_hall"] = 0
 	t.levels["wall"] = wall_level
@@ -384,9 +380,6 @@ func credit(resource: String, amount: float) -> void:
 	if amount <= 0.0:
 		return
 	if resource == "gold":
-		Treasury.add(self, Currency.round_half_up(float(amount) * float(Treasury.silver_per_gold())))
-		return
-	if resource == "silver":
 		Treasury.add(self, Currency.round_half_up(float(amount)))
 		return
 	var cap: float = Economy.cap(self, resource)
@@ -453,7 +446,7 @@ func trade_bonus_used(now: float) -> int:
 	_prune_trade_bonus(now)
 	var used: int = 0
 	for e: Dictionary in trade_bonus_events:
-		used += int(e.get("silver", 0))
+		used += int(e.get("gold", 0))
 	return used
 
 
@@ -461,22 +454,21 @@ func trade_bonus_left(now: float) -> int:
 	return maxi(0, trade_bonus_cap() - trade_bonus_used(now))
 
 
-## Credits a trade bonus up to the rolling cap. Returns the whole silver paid
+## Credits a trade bonus up to the rolling cap. Returns the whole gold paid
 ## and whether any part of `raw` was capped away.
 func credit_trade_bonus(raw: int, now: float) -> Dictionary:
 	var amount: int = maxi(raw, 0)
 	if amount <= 0:
-		return {"silver": 0, "capped": false}
+		return {"gold": 0, "capped": false}
 	var left: int = trade_bonus_left(now)
 	var paid: int = mini(amount, left)
 	if paid > 0:
 		Treasury.add(self, paid)
-		trade_bonus_events.append({"at": now, "silver": paid})
-	return {"silver": paid, "capped": paid < amount}
+		trade_bonus_events.append({"at": now, "gold": paid})
+	return {"gold": paid, "capped": paid < amount}
 
 
-## Deducts resources and currency. Currency goes through Treasury, so silver
-## is spent first and gold coins break only when needed.
+## Deducts resources and gold. Gold goes through Treasury.
 func _pay(cost: Dictionary) -> void:
 	for r: String in cost:
 		if is_currency(r):
@@ -485,24 +477,14 @@ func _pay(cost: Dictionary) -> void:
 	Treasury.pay_cost(self, cost)
 
 
-## True for the two coin keys (not resources).
+## True for the gold key (not a resource).
 static func is_currency(key: String) -> bool:
-	return key == "gold" or key == "silver"
+	return key == "gold"
 
 
-## Whole gold coins.
+## Whole gold in the treasury.
 func gold() -> int:
 	return Treasury.gold(self)
-
-
-## Silver coins (0..100).
-func silver() -> int:
-	return Treasury.silver(self)
-
-
-## Whole treasury in silver value (10 silver = 1 gold).
-func total_silver_value() -> int:
-	return Treasury.total_silver(self)
 
 
 ## Town Hall level a building needs to reach level `lv`: the level itself
@@ -510,8 +492,12 @@ func total_silver_value() -> int:
 static func town_hall_needed(building_id: String, lv: int) -> int:
 	if building_id == "town_hall":
 		return 0
-	var need: int = lv
 	var per: Array = Defs.building(building_id).get("town_hall_for_level", [])
+	if building_id == "wall":
+		# The Wall is bought from the town centre: its own gates are explicit
+		# (L1/L2 TH1, L3 TH2, L4/L5 TH3), not the generic "L2 needs TH2" rule.
+		return int(per[lv - 1]) if lv >= 1 and lv <= per.size() else 0
+	var need: int = lv
 	if lv >= 1 and lv <= per.size():
 		need = maxi(need, int(per[lv - 1]))
 	return need

@@ -84,22 +84,22 @@ func test_swap_ratios() -> void:
 
 func test_exchange_pricing_and_clamp() -> void:
 	var ex := Exchange.new(Game.market)
-	assert_almost_eq(ex.mid_price("wood"), 10.0, 0.001, "market base in silver")
-	assert_almost_eq(ex.mid_price("iron"), 20.0, 0.001)
+	assert_almost_eq(ex.mid_price("wood"), 1.0, 0.001, "market base in gold")
+	assert_almost_eq(ex.mid_price("iron"), 2.0, 0.001)
 	assert_gt(ex.buy_price("wood"), ex.sell_price("wood"))
-	assert_eq(ex.buy_cost("wood", 1.0), 13, "the Bank sells at 130% of the 10s mid")
-	assert_eq(ex.sell_gain("wood", 1.0), 9, "5% spread rounds the sell down")
+	assert_eq(ex.buy_cost("wood", 1.0), 2, "the Bank sells at 130% of the 1g mid, rounded up")
+	assert_eq(ex.sell_gain("wood", 10.0), 9, "5% spread rounds the 10g total down")
 	var t: Town = Game.player_town()
 	t.set_level("market", 1)
-	var gold: int = Treasury.total_silver(t)
+	var gold: int = Treasury.gold(t)
 	assert_true(ex.sell(t, "wood", 20.0))
-	assert_eq(Treasury.total_silver(t), gold + 180, "20 wood x 9s")
+	assert_eq(Treasury.gold(t), gold + 19, "20 wood x 0.975g floors to 19g")
 	var mid: float = ex.mid_price("wood")
 	assert_true(ex.buy(t, "wood", 1))
 	assert_gt(ex.mid_price("wood"), mid, "a buy nudges the shared market up")
-	ex.market.prices["wood"] = 15.0
+	ex.market.prices["wood"] = 1.5
 	ex.drift(600.0)
-	assert_lt(ex.mid_price("wood"), 15.0, "mean reversion pulls a shifted price back toward base")
+	assert_lt(ex.mid_price("wood"), 1.5, "mean reversion pulls a shifted price back toward base")
 
 
 func test_relation_changes_and_alliance_threshold() -> void:

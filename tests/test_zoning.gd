@@ -26,7 +26,6 @@ func _rich_cleared() -> Town:
 	for r: String in ["wood", "stone", "iron", "grain"]:
 		t.stock[r] = 5000.0
 	t.stock["gold"] = 500
-	t.stock["silver"] = 0
 	t.queue.clear()
 	return t
 

@@ -1,7 +1,7 @@
 class_name Market
 extends RefCounted
-## One shared market price per produced resource, in silver per unit
-## (docs/REDESIGN_ECONOMY_SLOTS.md section 11). Base prices, the clamp band,
+## One shared market price per produced resource, in gold per unit
+## (docs/REDESIGN_ECONOMY_SLOTS.md section 11/15). Base prices, the clamp band,
 ## trade nudges and mean reversion all live in data/economy.json -> "market".
 ##
 ## Prices are floats internally so small trades can move them, then clamped to
@@ -61,10 +61,6 @@ static func base_price(resource: String) -> float:
 	return float(base_prices().get(resource, 0.0))
 
 
-static func silver_per_gold() -> int:
-	return maxi(1, int(config().get("silver_per_gold", 10)))
-
-
 static func clamp_min() -> float:
 	return maxf(0.01, float(config().get("clamp_min", 0.7)))
 
@@ -92,11 +88,11 @@ static func taker_bonus_share(level: int) -> float:
 	return float(arr[clampi(level, 1, arr.size()) - 1])
 
 
-## Rolling trade-bonus cap in silver for a Market level (L1 40s, L2 80s, L3 150s).
+## Rolling trade-bonus cap in whole gold for a Market level (L1 4g, L2 8g, L3 15g).
 static func trade_bonus_cap(level: int) -> int:
 	if level < 1:
 		return 0
-	var arr: Array = trade_rewards().get("cap_silver_by_level", [40, 80, 150])
+	var arr: Array = trade_rewards().get("cap_gold_by_level", [4, 8, 15])
 	return int(arr[clampi(level, 1, arr.size()) - 1])
 
 
@@ -128,21 +124,21 @@ static func bulk_sell_config() -> Dictionary:
 	return (config().get("bulk_sell", {}) as Dictionary)
 
 
-## Current market mid in silver per unit.
+## Current market mid in gold per unit.
 func price(resource: String) -> float:
 	if not prices.has(resource):
 		prices[resource] = base_price(resource)
 	return float(prices[resource])
 
 
-## Market value of `amount` units in silver.
+## Market value of `amount` units in gold.
 func value(resource: String, amount: float) -> float:
 	return price(resource) * maxf(0.0, amount)
 
 
-## The integer silver shown to the player (prices are never raw numbers in UI).
+## The price shown to the player, e.g. "1g" or "0.45g".
 func price_text(resource: String) -> String:
-	return Currency.format_amount(price(resource))
+	return Currency.format_price(price(resource))
 
 
 ## A trade moved `units` of a produced resource. Buying (direction +1) lifts the

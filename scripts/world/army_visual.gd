@@ -162,7 +162,7 @@ func sync(a: Army) -> void:
 	_label.text = label_text(a, warned)
 
 
-## Captured gold in the army's loot, as "+12g 5s" ("" when it carries none).
+## Captured gold in the army's loot, as "+12g" ("" when it carries none).
 static func loot_suffix(a: Army) -> String:
 	var carried: int = int(a.loot.get("gold", 0))
 	return "+%s" % Currency.format(carried) if carried > 0 else ""

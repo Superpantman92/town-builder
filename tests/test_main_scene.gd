@@ -233,7 +233,7 @@ func test_offer_strip_click_buys_one_lot() -> void:
 	var chimes: int = Sfx.trades
 	tile.pressed.emit()
 	assert_almost_eq(float(p.stock["wood"]), wood_before + float(offer["give_per_lot"]), 0.001)
-	assert_almost_eq(int(p.stock["gold"]), int(gold_before) - int(offer["want_per_lot"]) + TradeBoard.taker_bonus_silver(offer, 1), 0.001, "ask minus the taker bonus")
+	assert_almost_eq(int(p.stock["gold"]), int(gold_before) - int(offer["want_per_lot"]) + TradeBoard.taker_bonus_gold(offer, 1), 0.001, "ask minus the taker bonus")
 	assert_eq(int(offer["lots_left"]), 4, "one lot ticked off")
 	assert_eq(Sfx.trades, chimes + 1, "trade chime")
 	Game.paused = false

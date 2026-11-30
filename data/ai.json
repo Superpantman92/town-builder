@@ -26,12 +26,13 @@
 			6,
 			8
 		],
-		"gold_reserve_min": 120.0,
+		"gold_reserve_min": 12.0,
 		"gold_wage_reserve_minutes": 3.0,
-		"gold_low": 150.0,
-		"ai_bank_buy_reserve": 150.0,
+		"gold_low": 15.0,
+		"ai_bank_buy_reserve": 15.0,
 		"ai_bank_buy_max": 20.0,
-		"grain_sell_reserve_minutes": 2.0
+		"grain_sell_reserve_minutes": 2.0,
+		"ai_bank_reserve": 40.0
 	},
 	"personalities": {
 		"baron": {
@@ -168,9 +169,9 @@
 			"ai_stock_share": 0.25,
 			"ai_min_stock": 10,
 			"ai_want_ratio": 0.75,
-			"board_cap": 14,
-			"expiry_s": 90.0,
-			"ai_gold_low": 150.0
+			"board_cap": 30,
+			"ai_gold_low": 15.0,
+			"ai_stale_s": 300.0
 		}
 	}
 }

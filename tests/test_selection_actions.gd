@@ -106,9 +106,9 @@ func test_demolish_action() -> void:
 func test_disabled_reasons() -> void:
 	var t: Town = Game.player_town()
 	t.set_level("town_hall", 2)
-	t.stock["wood"] = 100.0
-	t.stock["stone"] = 100.0
-	t.stock["iron"] = 100.0
+	t.stock["wood"] = 200.0
+	t.stock["stone"] = 200.0
+	t.stock["iron"] = 200.0
 	var field: Dictionary = _sel_of("farm")
 	assert_eq(ActionCatalog.disabled_reason(field, "upgrade"), "")
 	assert_eq(ActionCatalog.disabled_reason(ActionCatalog.sel_site("player"), "trade"), "", "Trade opens from Town Hall 1")
@@ -139,9 +139,9 @@ func test_outcome_band_uses_the_data_wall_bonus() -> void:
 	Game.player_town().units = {"footman": 10}
 	Game.town("baron").units = {"footman": 10}
 	Game.town("baron").set_level("wall", 1)
-	# Equal power with Wall L1 (+10%): 1 / 1.1 = 0.91, i.e. Even. The old
-	# hardcoded 25% would have made this Risky (1 / 1.25 = 0.8).
-	assert_eq(ActionCatalog.outcome_band({"footman": 10}, "baron"), "Even")
+	# Equal power with the data Wall L1 (+15%): 1 / 1.15 = 0.87, i.e. Risky.
+	# The old +10% scalar gave 0.91 (Even), so this proves the new data is used.
+	assert_eq(ActionCatalog.outcome_band({"footman": 10}, "baron"), "Risky")
 
 
 func test_army_reasons() -> void:

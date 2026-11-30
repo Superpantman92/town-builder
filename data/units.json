@@ -255,7 +255,6 @@
 		"capture_min_units": 10,
 		"fort_production_bonus": 0.1,
 		"battle_random": 0.1,
-		"wall_defence_bonus_per_level": 0.1,
 		"capture_needs_siege_engine_wall_level": 3,
 		"battle_tick": 0.1,
 		"battle_time_limit": 180.0,

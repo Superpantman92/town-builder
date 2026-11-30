@@ -197,7 +197,7 @@ func _refresh_targets() -> void:
 		for r: String in Defs.RESOURCE_IDS:
 			if float(loot.get(r, 0.0)) > 0.0:
 				loot_parts.append(Currency.amount_text(r, float(loot[r])))
-		var cost: int = int(pv.get("send_cost_silver", 0))
+		var cost: int = int(pv.get("send_cost_gold", 0))
 		_deal.text = "Reward %d%% · cost %s · expected loot %s" % [int(pv.get("reward_pct", 100)),
 			Currency.format(cost), ", ".join(loot_parts) if not loot_parts.is_empty() else "nothing"]
 	_send.disabled = picked < 0 or (kind == "raid" and targets.is_empty())

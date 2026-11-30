@@ -47,12 +47,12 @@ static func swap(t: Town, give: String, want: String, amount: float) -> bool:
 		return false
 	var gain: float = amount / swap_ratio(t)
 	if give == "gold":
-		if not Treasury.pay(t, Currency.round_half_up(amount)):
+		if not Treasury.pay(t, ceili(amount)):
 			return false
 	else:
 		t.stock[give] = float(t.stock[give]) - amount
 	if want == "gold":
-		Treasury.add(t, Currency.round_half_up(gain))
+		Treasury.add(t, maxi(0, int(floorf(gain + 0.000001))))
 	else:
 		t.stock[want] = float(t.stock[want]) + gain
 	return true
@@ -122,8 +122,8 @@ static func execute(a: Town, give: String, give_amt: float, b: Town, want: Strin
 	return true
 
 
-## Coin-aware stock helper: "gold" is silver value, resources are units.
+## Gold-aware stock helper: "gold" is whole gold, resources are units.
 static func _amount(t: Town, resource: String) -> float:
 	if resource == "gold":
-		return float(Treasury.total_silver(t))
+		return float(Treasury.gold(t))
 	return float(t.stock.get(resource, 0.0))

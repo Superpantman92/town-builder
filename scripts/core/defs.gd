@@ -149,8 +149,8 @@ func validate_units() -> Array[String]:
 				if not (u["cost"] as Dictionary).has(r):
 					problems.append("%s cost missing %s" % [id, r])
 			var cost: Dictionary = u["cost"]
-			if not cost.has("gold") and not cost.has("silver"):
-				problems.append("%s cost missing gold or silver" % id)
+			if not cost.has("gold"):
+				problems.append("%s cost missing gold" % id)
 		if u.get("damage_min", 0) > u.get("damage_max", 0):
 			problems.append("%s damage_min > damage_max" % id)
 		for b: String in (u.get("requires", {}) as Dictionary):

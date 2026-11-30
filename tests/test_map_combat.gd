@@ -151,7 +151,7 @@ func test_undefended_raid_loots_burns_and_carries_home() -> void:
 	assert_lt(float(t.stock["wood"]) + float(t.stock["grain"]), 120.0)
 	assert_eq(a.order, Army.Order.RETURN, "raiders return on their own")
 	_step_until(func() -> bool: return a.order == Army.Order.NONE, 400.0)
-	assert_gt(float(Game.player_town().stock["gold"]), gold_before - float(Game.send_cost_silver(a.units, Army.Mode.RAID)),
+	assert_gt(float(Game.player_town().stock["gold"]), gold_before - float(Game.send_cost_gold(a.units, Army.Mode.RAID)),
 		"stolen silver and loot banked at home, net of the send cost")
 	assert_true(float(Game.player_town().stock["wood"]) >= wood_before)
 

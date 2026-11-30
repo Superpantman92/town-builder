@@ -98,36 +98,36 @@ func test_return_merges_units_and_loot() -> void:
 
 func test_raid_loot_respects_carry_and_gold_share() -> void:
 	var t: Town = Town.create_start("x", "X", "baron", Color.RED)
-	t.stock = {"wood": 100.0, "stone": 100.0, "iron": 100.0, "grain": 100.0, "gold": 40, "silver": 0}
+	t.stock = {"wood": 100.0, "stone": 100.0, "iron": 100.0, "grain": 100.0, "gold": 40}
 	var loot: Dictionary = War.take_loot(t, 240.0)
-	assert_eq(float(loot["gold"]), 100.0)
+	assert_eq(float(loot["gold"]), 10.0)
 	var total: float = 0.0
 	for r: String in loot:
 		total += float(loot[r])
 	assert_true(total <= 240.0)
-	assert_eq(float(loot["wood"]), 35.0)
-	assert_eq(float(t.stock["wood"]), 65.0)
-	assert_eq(Treasury.total_silver(t), 300, "the rest of the treasury")
+	assert_eq(float(loot["wood"]), 57.0)
+	assert_eq(float(t.stock["wood"]), 43.0)
+	assert_eq(Treasury.gold(t), 30, "the rest of the treasury")
 
 
 func test_raid_gold_capped_at_25_percent_with_huge_carry() -> void:
 	var t: Town = Town.create_start("x", "X", "baron", Color.RED)
-	t.stock = {"wood": 100.0, "stone": 0.0, "iron": 0.0, "grain": 0.0, "gold": 100, "silver": 0}
+	t.stock = {"wood": 100.0, "stone": 0.0, "iron": 0.0, "grain": 0.0, "gold": 100}
 	var loot: Dictionary = War.take_loot(t, 100000.0)
-	assert_eq(float(loot["gold"]), 250.0)
+	assert_eq(float(loot["gold"]), 25.0)
 	assert_eq(float(loot["wood"]), 100.0)
 
 
 func test_storehouse_level_1_is_not_a_hideout() -> void:
 	var t: Town = Town.create_start("x", "X", "baron", Color.RED)
-	t.stock = {"wood": 100.0, "stone": 0.0, "iron": 0.0, "grain": 0.0, "gold": 0, "silver": 0}
+	t.stock = {"wood": 100.0, "stone": 0.0, "iron": 0.0, "grain": 0.0, "gold": 0}
 	t.set_level("storehouse", 1)
 	assert_eq(float(War.take_loot(t, 100000.0)["wood"]), 100.0)
 
 
 func test_hideout_protects_15_percent() -> void:
 	var t: Town = Town.create_start("x", "X", "baron", Color.RED)
-	t.stock = {"wood": 100.0, "stone": 0.0, "iron": 0.0, "grain": 0.0, "gold": 0, "silver": 0}
+	t.stock = {"wood": 100.0, "stone": 0.0, "iron": 0.0, "grain": 0.0, "gold": 0}
 	t.set_level("storehouse", 2)
 	var loot: Dictionary = War.take_loot(t, 100000.0)
 	assert_eq(float(loot["wood"]), 85.0)
@@ -150,7 +150,7 @@ func test_burn_hits_outside_buildings_only_and_repair_costs_half() -> void:
 	assert_eq(float(Economy.production(t)["grain"]), 0.0)
 	assert_eq(t.level("iron_mine"), 0, "a burned building does not count")
 	# Last upgrade of an Iron Mine L3: 240/192/80 -> half, resources only.
-	assert_eq(t.repair_cost(mine), {"wood": 120.0, "stone": 96.0, "iron": 40.0})
+	assert_eq(t.repair_cost(mine), {"wood": 192.0, "stone": 154.0, "iron": 64.0})
 	assert_almost_eq(t.repair_time(mine), 144.0, 0.001, "TH3: 40% of the 360s max TH build time")
 	for r: String in Defs.RESOURCE_IDS:
 		t.stock[r] = 5000 if r == "gold" else 500.0

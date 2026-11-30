@@ -6,7 +6,7 @@ extends RefCounted
 ## Nothing produces until its building exists and the Town Hall itself
 ## produces nothing. Production and economic buildings make their output by
 ## level, +25% on an outside plot, 0 while burned. The only flat income is
-## the Town Hall's taxes (0 / 10 / 20 silver per minute; 10 silver = 1 gold).
+## the Town Hall's taxes (0 / 1 / 2 gold per minute).
 
 const PRODUCED: Array[String] = ["wood", "stone", "iron", "grain"]
 const TOOL_FOR: Dictionary = {"wood": "axes", "stone": "picks", "iron": "picks", "grain": "ploughs"}
@@ -89,14 +89,14 @@ static func gold_upkeep(town: Town) -> float:
 ## True while gold is at 0 and at least one unit is owed wages. These units
 ## fight at reduced damage and no new units train until gold comes in.
 static func wages_unpaid(town: Town) -> bool:
-	return Treasury.total_silver(town) <= 0 and gold_upkeep(town) > 0.0
+	return Treasury.gold(town) <= 0 and gold_upkeep(town) > 0.0
 
 
-## Flat Town Hall taxes, silver per minute.
+## Flat Town Hall taxes, gold per minute.
 static func taxes(town: Town) -> float:
 	if town.is_fort:
 		return 0.0
-	return float(Defs.effect_at("town_hall", "taxes_silver_per_min", town.level("town_hall"), 0.0))
+	return float(Defs.effect_at("town_hall", "taxes_gold_per_min", town.level("town_hall"), 0.0))
 
 
 ## Net change per minute for every resource (grain minus grain upkeep, gold
@@ -200,12 +200,11 @@ static func tick(town: Town, dt: float, rng: RandomNumberGenerator) -> Array[Str
 	return deserted
 
 
-## The treasury holds whole coins only (whole gold + 0..100 silver). Fractional
-## income accrues on the town and is credited once it crosses 1s of silver
-## value; a fractional charge likewise waits for the next whole silver. If the
-## treasury is empty the unpaid remainder is dropped (wages are already handled
-## by wages_unpaid / desertion). Each whole credit/debit goes through Treasury,
-## so the silver cap and 10s -> 1g conversion always apply.
+## The treasury holds whole gold only. Fractional income accrues on the town
+## and is credited once it crosses 1g; a fractional charge likewise waits for
+## the next whole gold. If the treasury is empty the unpaid remainder is
+## dropped (wages are already handled by wages_unpaid / desertion). Each whole
+## credit/debit goes through Treasury.
 static func _tick_treasury(town: Town, delta: float) -> void:
 	town.gold_remainder += delta
 	var whole: int = 0
@@ -265,7 +264,7 @@ static func _desert_one(town: Town, wage_only: bool) -> String:
 		if wage_only and float(d.get("gold_upkeep", 0.0)) <= 0.0:
 			continue
 		var cost: Dictionary = d.get("cost", {})
-		var value: float = float(Treasury.cost_silver(cost))
+		var value: float = float(Treasury.cost_gold(cost))
 		for r: String in ["wood", "stone", "iron", "grain"]:
 			value += float(cost.get(r, 0.0))
 		if value < pick_value:

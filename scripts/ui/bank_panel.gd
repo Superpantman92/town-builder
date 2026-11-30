@@ -2,9 +2,10 @@ extends PanelContainer
 ## Bank panel (docs/REDESIGN_ECONOMY_SLOTS.md section 13). The Bank is the
 ## town-centre service unlocked by Market L1. It BUYS wood / stone / iron /
 ## grain from you at 45% of the market mid and SELLS every one of them back at
-## 130% (rounded up), paid in silver/gold. Both directions share the Exchange
-## volume cap. The price board shows both prices, your stock and the one-click
-## sell / buy buttons; both surplus buttons keep the reserve rule.
+## 130% (whole total rounded up), paid in gold. Both directions share the
+## Exchange volume cap. The price board shows both prices, your stock and the
+## one-click sell / buy buttons; both surplus buttons keep the reserve rule and
+## every quick-sell amount yields at least 1g.
 
 var _prices: Dictionary = {}
 var _buy_prices: Dictionary = {}
@@ -33,7 +34,7 @@ func _ready() -> void:
 	head.add_child(title)
 	var hint := Label.new()
 	hint.name = "Hint"
-	hint.text = "We buy at 45% of market; we sell at 130% (rounded up). Market L1 unlocks it and the Exchange volume cap applies."
+	hint.text = "We buy at 45% of market; we sell at 130% (whole total rounded up). Market L1 unlocks it and the Exchange volume cap applies."
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hint.add_theme_font_size_override("font_size", 11)
@@ -124,7 +125,7 @@ func _build_board(outer: VBoxContainer) -> void:
 		sell_group.add_theme_constant_override("separation", 2)
 		row.add_child(sell_group)
 		var sell_row: Array[Button] = []
-		for amount: int in [1, 5, 10, -1, -2]:
+		for amount: int in [5, 10, 25, -1, -2]:
 			var b := Button.new()
 			b.name = "Sell_%s_%s" % [r, "all" if amount == -2 else ("max" if amount < 0 else str(amount))]
 			b.text = "All" if amount == -2 else ("Max" if amount < 0 else str(amount))
@@ -237,20 +238,25 @@ func refresh() -> void:
 		var have: float = float(t.stock.get(r, 0.0)) if t != null else 0.0
 		(_stock[r] as Label).text = "%d" % int(have)
 		if level >= 1:
-			(_prices[r] as Label).text = Currency.format(Game.bank_sell_price(r))
-			(_buy_prices[r] as Label).text = Currency.format(Game.bank_buy_price(r))
+			(_prices[r] as Label).text = Currency.format_price(Game.bank_sell_price(r))
+			(_buy_prices[r] as Label).text = Currency.format_price(Game.bank_buy_price(r))
 		else:
 			(_prices[r] as Label).text = "-"
 			(_buy_prices[r] as Label).text = "-"
 		var max_now: float = Game.bank_max_sell(t.id, r) if t != null else 0.0
 		var max_buy: float = Game.bank_max_buy(t.id, r) if t != null else 0.0
 		var sell_buttons: Array = _sell_buttons[r]
+		var amounts: Array[int] = [5, 10, 25]
 		for i: int in sell_buttons.size():
 			var b: Button = sell_buttons[i]
+			var amount: float = float(amounts[i]) if i < amounts.size() else (have if i == 4 else max_now)
+			var yields: bool = t != null and Game.bank_gain(t.id, r, amount) >= 1
 			if i == 4:
-				b.disabled = level < 1 or have < 1.0
+				b.disabled = level < 1 or have < 1.0 or not yields
+			elif i == 3:
+				b.disabled = level < 1 or max_now < 1.0 or not yields
 			else:
-				b.disabled = level < 1 or have < 1.0 or max_now < 1.0
+				b.disabled = level < 1 or have < amount or not yields
 		for b: Button in _buy_buttons[r]:
 			b.disabled = level < 1 or max_buy < 1.0
 		if t != null and Game.bank_surplus_amount(t.id, r) >= 1.0:

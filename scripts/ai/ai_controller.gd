@@ -77,6 +77,8 @@ func _econ(key: String, fallback: float) -> float:
 
 
 func fix_deficit(t: Town) -> String:
+	if _saving_for_repair(t):
+		return ""
 	var grain_net: float = float(Economy.net_rates(t)["grain"])
 	var res: String = "grain" if grain_net <= _econ("grain_upgrade_threshold", 0.1) else Trade.deficit(t)
 	if res == "":
@@ -133,6 +135,19 @@ func _missing_resource(t: Town) -> String:
 	return ""
 
 
+## True while a burned farm (or other plot) still needs a repair that the
+## town cannot pay for. The AI stops discretionary building so the wood and
+## stone pile up for the repair instead of being spent elsewhere.
+func _saving_for_repair(t: Town) -> bool:
+	for i: int in t.plots.size():
+		if not bool(t.plots[i]["burned"]):
+			continue
+		var reason: String = t.repair_block_reason(i)
+		if reason == "Not enough resources" or reason.begins_with("Still smouldering") or reason == "Build queue full":
+			return true
+	return false
+
+
 ## Repairs burned plots when it can pay.
 func repair_burned(t: Town) -> String:
 	for i: int in t.plots.size():
@@ -163,6 +178,8 @@ func _weighted_pick(weights: Dictionary, ok: Callable) -> String:
 ## Picks a building from the personality's weights that it can build (on a
 ## free plot) or upgrade now, and queues it. Returns the building id or "".
 func spend_build(t: Town) -> String:
+	if _saving_for_repair(t):
+		return ""
 	# Opening (data/ai.json "opening"): the first missing one is built before
 	# anything else, saving up for it when short.
 	for b: String in (Defs.ai.get("opening", []) as Array):
@@ -178,6 +195,11 @@ func spend_build(t: Town) -> String:
 		var barracks_target: String = build_target(t, "barracks")
 		if barracks_target.begins_with("new:") and Game.request_build(t.id, int(barracks_target.substr(4)), "barracks"):
 			return "barracks"
+	# Under sustained raiding the Wall comes first: every level is a large
+	# defender bonus (data/economy.json wall.effects.defender_bonus).
+	if Game.raids_suffered_recent(owner) >= 2 and t.can_upgrade("wall"):
+		if Game.request_upgrade(t.id, "wall"):
+			return "wall"
 	# Plots full: the Town Hall comes first; other spending must leave its cost.
 	var th_cost: Dictionary = {}
 	if t.plots_used() >= t.plot_cap() and t.upgrade_block_reason("town_hall") not in ["Max level", "Unknown building"]:
@@ -204,7 +226,7 @@ static func _leaves(t: Town, cost: Dictionary, keep: Dictionary) -> bool:
 	for r: String in ["wood", "stone", "iron", "grain"]:
 		if float(t.stock.get(r, 0.0)) - float(cost.get(r, 0.0)) < float(keep.get(r, 0.0)):
 			return false
-	if Treasury.total_silver(t) - Treasury.cost_silver(cost) < Treasury.cost_silver(keep):
+	if Treasury.gold(t) - Treasury.cost_gold(cost) < Treasury.cost_gold(keep):
 		return false
 	return true
 
@@ -235,8 +257,8 @@ func _gold_reserve(t: Town) -> float:
 func _can_train(t: Town, u: String, count: int) -> bool:
 	if not Defs.units.has(u) or Military.train_block_reason(t, u, count) != "":
 		return false
-	var coin_cost: int = Treasury.cost_silver(Military.batch_cost(u, count))
-	return float(Treasury.total_silver(t) - coin_cost) >= _gold_reserve(t)
+	var coin_cost: int = Treasury.cost_gold(Military.batch_cost(u, count))
+	return float(Treasury.gold(t) - coin_cost) >= _gold_reserve(t)
 
 
 ## Trains the largest affordable batch while grain stays net positive and a
@@ -277,7 +299,7 @@ static func defence(site: Town) -> float:
 
 
 static func wall_mult(level: int) -> float:
-	return 1.0 + float(Defs.mil("wall_defence_bonus_per_level")) * level
+	return 1.0 + Military.wall_defence_bonus(level)
 
 
 # --- Intel (E3 section 8): each AI acts on its own intel level --------------
@@ -413,7 +435,7 @@ func rank_targets(t: Town, force: Dictionary) -> Array[Dictionary]:
 		var send_cost: int = 0
 		if not s.is_fort:
 			var pv: Dictionary = Game.raid_preview(t.id, id, force)
-			send_cost = int(pv.get("send_cost_silver", 0))
+			send_cost = int(pv.get("send_cost_gold", 0))
 			for r: String in (pv.get("expected_loot", {}) as Dictionary):
 				var amt: float = float(pv["expected_loot"][r])
 				raid_value += amt if r == "gold" else Game.market.value(r, amt)

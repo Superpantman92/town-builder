@@ -63,8 +63,10 @@ func test_ai_opening_fills_the_plots_then_saves_for_the_town_hall() -> void:
 		assert_gte(t.count_of(b), 1, b)
 	assert_eq(t.plots_used(), 7)
 	assert_eq(ai.spend_build(t), "", "plots 7/7: saving for Town Hall 2")
-	for r: String in Defs.RESOURCE_IDS:
-		t.stock[r] = 300.0
+	t.stock["wood"] = 400.0
+	t.stock["stone"] = 400.0
+	t.stock["iron"] = 400.0
+	t.stock["gold"] = 300
 	assert_eq(ai.spend_build(t), "town_hall")
 
 

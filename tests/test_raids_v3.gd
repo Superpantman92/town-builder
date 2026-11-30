@@ -13,7 +13,7 @@ func before_each() -> void:
 	for id: String in Game.town_order:
 		var t: Town = Game.towns[id]
 		t.units = {}
-		t.stock = {"wood": 200.0, "stone": 200.0, "iron": 200.0, "grain": 200.0, "gold": 100, "silver": 0}
+		t.stock = {"wood": 200.0, "stone": 200.0, "iron": 200.0, "grain": 200.0, "gold": 100}
 	Game.player_town().units = {"footman": 80}
 
 
@@ -47,12 +47,12 @@ func test_per_tile_payout_is_base_plus_eight_percent_of_the_treasury() -> void:
 	var baron: Town = Game.town("baron")
 	var plot: int = _field("baron", "woodcutter")
 	var preview: Dictionary = Game.raid_preview("player", "baron", {"footman": 10}, [plot])
-	assert_eq(int((preview["expected_loot"] as Dictionary).get("gold", 0)), 120)
+	assert_eq(int((preview["expected_loot"] as Dictionary).get("gold", 0)), 12)
 	var a: Army = _send_at_door("player", [{"town_id": "baron", "plot": plot}], {"footman": 10})
 	_step_until(func() -> bool: return bool(baron.plots[plot]["burned"]), 300.0)
-	# 40s created base + 8% of 1000s = 120s; the defender pays 80 and keeps 920.
-	assert_eq(int(a.loot.get("gold", 0)), 120, "the tile pays 40s + 8% of the treasury")
-	assert_eq(Treasury.total_silver(baron), 920, "the defender share is taken from the defender")
+	# 4g created base + 8% of 100g = 12g; the defender pays 8 and keeps 92.
+	assert_eq(int(a.loot.get("gold", 0)), 12, "the tile pays 4g + 8% of the treasury")
+	assert_eq(Treasury.gold(baron), 92, "the defender share is taken from the defender")
 
 
 func test_payout_scales_with_the_reward_and_never_goes_below_the_floor() -> void:
@@ -63,9 +63,9 @@ func test_payout_scales_with_the_reward_and_never_goes_below_the_floor() -> void
 	assert_eq(Game.raid_reward_pct("warlord"), 20)
 	var a: Army = _send_at_door("player", [{"town_id": "warlord", "plot": plot}], {"footman": 10})
 	_step_until(func() -> bool: return bool(warlord.plots[plot]["burned"]), 300.0)
-	# floor((40 + floor(1000 x 0.08)) x 0.20) = floor(120 x 0.2) = 24.
-	assert_eq(int(a.loot.get("gold", 0)), 24, "the whole payout is scaled by the reward")
-	assert_eq(Treasury.total_silver(warlord), 984, "the defender share is reward-scaled too")
+	# floor((4 + floor(100 x 0.08)) x 0.20) = floor(12 x 0.2) = 2.
+	assert_eq(int(a.loot.get("gold", 0)), 2, "the whole payout is scaled by the reward")
+	assert_eq(Treasury.gold(warlord), 99, "the reward-scaled defender share is 1g")
 
 
 func test_continuous_raid_burns_every_unburned_tile_then_goes_home() -> void:
@@ -105,22 +105,22 @@ func test_recall_mid_raid_returns_and_banks_the_captured_gold() -> void:
 	_step_until(func() -> bool: return int(a.loot.get("gold", 0)) > 0, 300.0)
 	assert_true(a.state == Army.State.RAIDING, "still out in the outskirts")
 	var carried: int = int(a.loot.get("gold", 0))
-	var at_recall: int = Treasury.total_silver(Game.player_town())
+	var at_recall: int = Treasury.gold(Game.player_town())
 	assert_true(Game.recall_army(a.id), "a raiding army is always recallable")
 	assert_eq(a.order, Army.Order.RETURN)
-	assert_eq(Treasury.total_silver(Game.player_town()), at_recall, "loot is not banked on recall")
+	assert_eq(Treasury.gold(Game.player_town()), at_recall, "loot is not banked on recall")
 	_step_until(func() -> bool: return not Game.armies.has(a), 400.0)
 	assert_false(Game.armies.has(a), "the recalled army got home")
-	assert_eq(Treasury.total_silver(Game.player_town()), at_recall + carried, "the loot is banked on arrival")
+	assert_eq(Treasury.gold(Game.player_town()), at_recall + carried, "the loot is banked on arrival")
 
 
 func test_gold_is_lost_when_the_army_is_destroyed_not_banked() -> void:
 	var player: Town = Game.player_town()
-	var before: int = Treasury.total_silver(player)
+	var before: int = Treasury.gold(player)
 	var a: Army = Game.create_army("player", {"footman": 4})
 	a.loot = {"gold": 125}
 	Game._remove_army(a)
-	assert_eq(Treasury.total_silver(player), before, "destroyed armies never bank their loot")
+	assert_eq(Treasury.gold(player), before, "destroyed armies never bank their loot")
 	assert_false(Game.armies.has(a))
 
 
@@ -128,7 +128,7 @@ func test_army_label_shows_captured_gold() -> void:
 	var a: Army = Game.create_army("player", {"footman": 5})
 	a.loot = {"gold": 125}
 	var text: String = ArmyVisual.label_text(a)
-	assert_string_contains(text, "+12g 5s", "the label shows the captured gold")
+	assert_string_contains(text, "+125g", "the label shows the captured gold")
 	a.loot = {}
 	assert_false(ArmyVisual.label_text(a).contains("+"), "no gold, no suffix")
 
@@ -235,4 +235,4 @@ func test_tile_raided_signal_carries_the_town_plot_and_gold() -> void:
 	var params: Array = get_signal_parameters(Game, "tile_raided", 0)
 	assert_eq(String(params[0]), "baron")
 	assert_eq(int(params[1]), plot)
-	assert_eq(int(params[2]), int(a.loot.get("gold", 0)), "the signal carries the tile's silver payout")
+	assert_eq(int(params[2]), int(a.loot.get("gold", 0)), "the signal carries the tile's gold payout")

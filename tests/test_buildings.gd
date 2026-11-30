@@ -39,9 +39,8 @@ func test_start_state() -> void:
 	assert_eq(town.plot_cap(), 7)
 	for r: String in ["wood", "stone", "iron", "grain"]:
 		assert_eq(float(town.stock[r]), 50.0, r)
-	assert_eq(Treasury.total_silver(town), 300, "300 silver value, split into 20g + 100s")
-	assert_eq(town.gold(), 20)
-	assert_eq(town.silver(), 100)
+	assert_eq(Treasury.gold(town), 30, "the opening treasury is 30g")
+	assert_eq(town.gold(), 30)
 	assert_eq(town.units, {"footman": 4})
 
 
@@ -73,22 +72,22 @@ func test_level_costs_and_times_match_spec() -> void:
 	assert_eq(Town.level_cost("farm", 1), {"wood": 15.0, "stone": 10.0})
 	assert_eq(Town.level_cost("iron_mine", 1), {"wood": 20.0, "stone": 15.0})
 	for b: String in ["woodcutter", "quarry", "iron_mine", "farm"]:
-		assert_eq(Town.level_cost(b, 2), {"wood": 90.0, "stone": 60.0, "iron": 15.0}, b)
-		assert_eq(Town.level_cost(b, 3), {"wood": 240.0, "stone": 192.0, "iron": 80.0}, b)
+		assert_eq(Town.level_cost(b, 2), {"wood": 135.0, "stone": 90.0, "iron": 23.0, "gold": 5.0}, b)
+		assert_eq(Town.level_cost(b, 3), {"wood": 384.0, "stone": 307.0, "iron": 128.0, "gold": 15.0}, b)
 		assert_eq([Town.level_time(b, 1), Town.level_time(b, 2), Town.level_time(b, 3)], [20.0, 67.5, 153.0], b)
 	for b: String in ["sawmill", "stonemason", "foundry", "mill"]:
 		assert_eq(Town.level_cost(b, 1), {"wood": 30.0, "stone": 25.0, "iron": 5.0}, b)
-		assert_eq(Town.level_cost(b, 2), {"wood": 120.0, "stone": 90.0, "iron": 30.0}, b)
-		assert_eq(Town.level_cost(b, 3), {"wood": 288.0, "stone": 240.0, "iron": 96.0}, b)
+		assert_eq(Town.level_cost(b, 2), {"wood": 180.0, "stone": 135.0, "iron": 45.0, "gold": 5.0}, b)
+		assert_eq(Town.level_cost(b, 3), {"wood": 461.0, "stone": 384.0, "iron": 154.0, "gold": 15.0}, b)
 		assert_eq([Town.level_time(b, 1), Town.level_time(b, 2), Town.level_time(b, 3)], [30.0, 90.0, 204.0], b)
-	assert_eq(Town.level_cost("town_hall", 2), {"wood": 192.0, "stone": 144.0, "iron": 64.0})
+	assert_eq(Town.level_cost("town_hall", 2), {"wood": 384.0, "stone": 288.0, "iron": 128.0, "gold": 30.0})
 	assert_eq(Town.level_time("town_hall", 2), 180.0)
-	assert_eq(Town.level_cost("town_hall", 3), {"wood": 512.0, "stone": 416.0, "iron": 144.0})
+	assert_eq(Town.level_cost("town_hall", 3), {"wood": 1024.0, "stone": 832.0, "iron": 288.0, "gold": 80.0})
 	assert_eq(Town.level_time("town_hall", 3), 360.0)
 	assert_eq(Town.level_cost("barracks", 1), {"wood": 10.0, "stone": 30.0}, "tuned from 30/30 so section 9 plays out")
 	assert_eq(Town.level_cost("siege_workshop", 1), {"wood": 120.0, "stone": 100.0, "iron": 50.0})
-	assert_eq(Town.level_cost("wall", 3), {"stone": 800.0, "iron": 240.0})
-	assert_eq(Town.level_cost("storehouse", 2), {"wood": 105.0, "stone": 75.0, "iron": 15.0})
+	assert_eq(Town.level_cost("wall", 3), {"stone": 500.0, "gold": 25.0})
+	assert_eq(Town.level_cost("storehouse", 2), {"wood": 158.0, "stone": 113.0, "iron": 23.0, "gold": 5.0})
 
 
 func test_plot_cap_blocks_the_eighth_building() -> void:
@@ -113,7 +112,7 @@ func test_no_building_above_the_town_hall() -> void:
 	var target: String = Town.plot_target(_out(0))
 	assert_eq(town.upgrade_block_reason(target), "Needs Town Hall 2")
 	assert_eq(town.upgrade_block_reason("wall"), "")
-	town.set_level("wall", 1)
+	town.set_level("wall", 2)
 	assert_eq(town.upgrade_block_reason("wall"), "Needs Town Hall 2")
 	town.set_level("town_hall", 2)
 	assert_eq(town.upgrade_block_reason(target), "")
@@ -203,13 +202,13 @@ func test_demolish_refunds_half_wood_and_stone_and_frees_the_plot() -> void:
 	_finish_queue()
 	town.start_upgrade(Town.plot_target(p))
 	_finish_queue()
-	# Invested 15+90 wood, 10+60 stone, 15 iron; half is floored.
-	assert_eq(town.demolish_refund(p), {"wood": 52.0, "stone": 35.0})
+	# Invested 15+135 wood, 10+90 stone, 23 iron; half is floored.
+	assert_eq(town.demolish_refund(p), {"wood": 75.0, "stone": 50.0})
 	for r: String in Defs.RESOURCE_IDS:
 		town.stock[r] = 0.0
 	assert_true(town.demolish(p))
-	assert_eq(float(town.stock["wood"]), 52.0)
-	assert_eq(float(town.stock["stone"]), 35.0)
+	assert_eq(float(town.stock["wood"]), 75.0)
+	assert_eq(float(town.stock["stone"]), 50.0)
 	assert_eq(float(town.stock["iron"]), 0.0)
 	assert_eq(town.plots[p]["building"], "")
 	assert_eq(town.plots_used(), 0)

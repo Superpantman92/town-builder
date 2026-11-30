@@ -76,8 +76,8 @@ static func raidable_plots(town: Town) -> Array[int]:
 
 ## What raiding plot `index` would take now (no carry limit): its share of
 ## the stock of its resource (by level among raidable plots of that resource,
-## Hideout share protected), scaled by the owner's raid reward %. Silver is
-## stolen separately by Game (8% per tile, ignored by carry).
+## Hideout share protected), scaled by the owner's raid reward %. Gold is
+## stolen separately by Game (4g base + 8% per tile, ignored by carry).
 static func field_share(town: Town, index: int, reward_mult: float = 1.0) -> Dictionary:
 	var res: String = field_resource(town, index)
 	var out: Dictionary = {}

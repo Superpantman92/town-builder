@@ -189,7 +189,6 @@ static func inspect(t: Town) -> Dictionary:
 	var stock: Dictionary = {}
 	for r: String in Defs.RESOURCE_IDS:
 		stock[r] = estimate_stock(float(t.stock.get(r, 0.0)))
-	stock["silver"] = estimate_stock(float(t.stock.get("silver", 0.0)))
 	return {"town": t.id, "name": t.display_name, "owner": t.owner, "fort": t.is_fort,
 		"town_hall": t.level("town_hall"), "wall": t.level("wall"), "buildings": buildings,
 		"stock_estimate": stock, "garrison": t.units.duplicate()}

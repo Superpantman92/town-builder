@@ -1,10 +1,11 @@
 class_name Exchange
 extends RefCounted
 ## The Lumbria Exchange (GDD section 7): buy / sell produced resources for the
-## shared Market price in silver (docs/REDESIGN_ECONOMY_SLOTS.md section 11).
+## shared Market price in gold (docs/REDESIGN_ECONOMY_SLOTS.md section 11/15).
 ## Buy = mid x (1 + spread/2) rounded up; sell = mid x (1 - spread/2) rounded
-## down, so the player always pays a little above and receives a little below
-## the mid. Buying lifts the market price and selling lowers it.
+## down on the whole total, so the player always pays a little above and
+## receives a little below the mid. Buying lifts the market price and selling
+## lowers it.
 
 var market: Market
 
@@ -14,14 +15,14 @@ func _init(p_market: Market = null) -> void:
 
 
 static func base_prices() -> Dictionary:
-	# Produced resources at their market base, plus gold at its silver value
-	# so trade-ratio fairness can compare a resource lot with a gold ask.
+	# Produced resources at their market base, plus gold at 1g per unit so
+	# trade-ratio fairness can compare a resource lot with a gold ask.
 	var out: Dictionary = Market.base_prices().duplicate()
-	out["gold"] = float(Market.silver_per_gold())
+	out["gold"] = 1.0
 	return out
 
 
-## Current market mid in silver per unit.
+## Current market mid in gold per unit.
 func mid_price(resource: String) -> float:
 	return market.price(resource)
 
@@ -30,22 +31,21 @@ func mid_price(resource: String) -> float:
 ## the shared market mid (docs/REDESIGN_ECONOMY_SLOTS.md section 13). These
 ## helpers stay so old callers and the plan screen keep working.
 func buy_price(resource: String, _level: int = 1) -> float:
-	return float(Bank.buy_price(resource))
+	return Bank.buy_price(resource)
 
 
 func sell_price(resource: String, level: int = 1) -> float:
 	return mid_price(resource) * (1.0 - Market.exchange_spread_for(level) / 2.0)
 
 
-## Whole silver a buy costs at the Bank's marked-up price.
+## Whole gold a buy costs at the Bank's marked-up price.
 func buy_cost(resource: String, amount: float, level: int = 1) -> int:
-	return Bank.buy_cost(resource, amount, level)
+	return Bank.buy_cost(resource, amount)
 
 
-## Whole silver a sell pays: the displayed per-unit sell price rounds down.
+## Whole gold a sell pays: floor of the whole-total sell value.
 func sell_gain(resource: String, amount: float, level: int = 1) -> int:
-	var unit: int = maxi(0, int(floorf(sell_price(resource, level) + 0.000001)))
-	return maxi(0, int(floorf(float(unit) * maxf(0.0, amount) + 0.000001)))
+	return maxi(0, int(floorf(sell_price(resource, level) * maxf(0.0, amount) + 0.000001)))
 
 
 ## Town buys `amount` of `resource` from the Bank. Fills only what fits in the
@@ -124,7 +124,7 @@ func bulk_sell(t: Town, resource: String, amount: float, now: float = -1.0) -> b
 		return false
 	if bool(Market.bulk_sell_config().get("count_volume", true)) and not t.spend_exchange_volume(amount, at):
 		return false
-	var gain: int = Currency.round_half_up(mid_price(resource) * amount)
+	var gain: int = maxi(0, int(floorf(mid_price(resource) * amount + 0.000001)))
 	t.stock[resource] = float(t.stock[resource]) - amount
 	Treasury.add(t, gain)
 	t.bulk_sell_at = at

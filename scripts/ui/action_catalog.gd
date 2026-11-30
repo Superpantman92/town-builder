@@ -199,7 +199,7 @@ static func short_text(t: Town, cost: Dictionary) -> String:
 		var gap: float = float(cost.get(r, 0.0)) - float(t.stock.get(r, 0.0))
 		if gap > 0.0:
 			parts.append("%d %s" % [ceili(gap), r])
-	var coin_gap: int = Treasury.cost_silver(cost) - Treasury.total_silver(t)
+	var coin_gap: int = Treasury.cost_gold(cost) - Treasury.gold(t)
 	if coin_gap > 0:
 		parts.append(Currency.format(coin_gap))
 	if parts.is_empty():
@@ -475,7 +475,7 @@ static func tooltip_bbcode(sel: Dictionary, id: String) -> String:
 				continue
 			var ok: bool = t != null and float(t.stock.get(r, 0.0)) >= n
 			parts.append("[color=%s]%s %d[/color]" % ["#7bd88f" if ok else "#ff6b5e", UiTheme.icon_bb(r), int(n)])
-		var coin: int = Treasury.cost_silver(c["cost"] as Dictionary)
+		var coin: int = Treasury.cost_gold(c["cost"] as Dictionary)
 		if coin > 0:
 			var coin_ok: bool = t != null and Treasury.can_pay(t, coin)
 			parts.append("[color=%s]%s[/color]" % ["#7bd88f" if coin_ok else "#ff6b5e", Currency.format(coin)])
@@ -603,7 +603,7 @@ static func outcome_band(p_units: Dictionary, target: String) -> String:
 	if dest == null:
 		return "Even"
 	var mine: float = power(p_units, Game.player_town())
-	var theirs: float = power(dest.units, dest) * (1.0 + float(Defs.mil("wall_defence_bonus_per_level")) * dest.level("wall"))
+	var theirs: float = power(dest.units, dest) * (1.0 + Military.wall_defence_bonus(dest.level("wall")))
 	for d: Army in Game.stationed_defenders(target, Game.PLAYER_TOWN, false):
 		theirs += power(d.units, Game.town(d.origin))
 	if theirs <= 0.0:

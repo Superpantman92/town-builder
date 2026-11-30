@@ -1,11 +1,15 @@
 class_name Bank
 extends RefCounted
-## The town-centre Bank (docs/REDESIGN_ECONOMY_SLOTS.md section 13). It is
-## unlocked by Market L1 and is the BUY side the Exchange has always had:
-## the Bank stands ready to buy wood / stone / iron / grain at a POOR rate,
-## 45% of the shared market mid, paid in silver/gold coins. It still counts
+## The town-centre Bank (docs/REDESIGN_ECONOMY_SLOTS.md sections 13 and 15).
+## It is unlocked by Market L1 and is the BUY side the Exchange has always
+## had: the Bank stands ready to buy wood / stone / iron / grain at a POOR
+## rate, 45% of the shared market mid, paid in whole gold. It still counts
 ## against the Exchange's rolling volume cap, so it IS the cheap sell side.
 ## It also posts the occasional discounted resource offer (section 12 J).
+##
+## Per-unit prices are fractional gold for display; every actual payment is a
+## whole-gold TOTAL: sell proceeds floor(total x 45%), purchases ceil(total x
+## 130%).
 
 const RESOURCES: Array[String] = ["wood", "stone", "iron", "grain"]
 
@@ -22,41 +26,47 @@ static func unlocked(t: Town) -> bool:
 	return t != null and t.level("market") >= 1
 
 
-## Whole silver the Bank pays per unit of `resource` now. 45% of the market
-## mid, floored: wood at 10s pays 4s, iron at 20s pays 9s. This is the
-## Bank's BUY-FROM-YOU price (the "We buy at" column).
-static func price(resource: String, _level: int = 1) -> int:
+## Gold per unit the Bank pays when it BUYS from you: 45% of the market mid.
+## This is a display price; the payment is floored on the whole total.
+static func sell_price(resource: String) -> float:
 	var share: float = float(config().get("buy_share", 0.45))
-	return maxi(0, int(floorf(Game.market.price(resource) * share + 0.000001)))
+	return maxf(0.0, Game.market.price(resource) * share)
 
 
-## Explicit alias for the Bank's BUY-FROM-YOU price (45% of market).
-static func sell_price(resource: String, level: int = 1) -> int:
-	return price(resource, level)
+## Alias of sell_price kept for old callers/tests.
+static func price(resource: String) -> float:
+	return sell_price(resource)
 
 
-## Whole silver one unit costs when the Bank SELLS it to a town: 130% of the
-## current market mid (data: market.bank.buy_markup), rounded up. This is the
-## Bank's "We sell at" price and the one buy price in the whole game.
-static func buy_price(resource: String, _level: int = 1) -> int:
+## Gold per unit one unit costs when the Bank SELLS to you: 130% of the market
+## mid. The payment is ceiled on the whole total.
+static func buy_price(resource: String) -> float:
+	if not RESOURCES.has(resource):
+		return 0.0
+	var markup: float = float(config().get("buy_markup", 1.3))
+	return maxf(0.0, Game.market.price(resource) * markup)
+
+
+## Whole gold the Bank pays for `amount` units: floor(total x 45%).
+static func sell_gain(resource: String, amount: float) -> int:
+	var total: float = Game.market.price(resource) * maxf(0.0, amount)
+	return maxi(0, int(floorf(total * float(config().get("buy_share", 0.45)) + 0.000001)))
+
+
+## Whole gold a purchase of `amount` costs: ceil(total x 130%).
+static func buy_cost(resource: String, amount: float) -> int:
 	if not RESOURCES.has(resource):
 		return 0
-	var markup: float = float(config().get("buy_markup", 1.3))
-	return maxi(1, int(ceili(Game.market.price(resource) * markup - 0.000001)))
+	var total: float = Game.market.price(resource) * maxf(0.0, amount) * float(config().get("buy_markup", 1.3))
+	return maxi(1, int(ceili(total - 0.000001))) if amount > 0.0 else 0
 
 
-## Silver a purchase of `amount` costs at the current standing price.
-static func buy_cost(resource: String, amount: float, level: int = 1) -> int:
-	var unit: int = buy_price(resource, level)
-	return maxi(0, int(ceili(float(unit) * maxf(0.0, amount) - 0.000001)))
+static func price_text(resource: String) -> String:
+	return Currency.format_price(sell_price(resource))
 
 
-static func price_text(resource: String, level: int = 1) -> String:
-	return Currency.format(price(resource, level))
-
-
-static func buy_price_text(resource: String, level: int = 1) -> String:
-	return Currency.format(buy_price(resource, level))
+static func buy_price_text(resource: String) -> String:
+	return Currency.format_price(buy_price(resource))
 
 
 ## Free room for `resource`, or INF when the store is unbounded.
@@ -78,17 +88,20 @@ static func max_buy(t: Town, resource: String, now: float = -1.0) -> float:
 	var fit: float = floorf(minf(room(t, resource), t.exchange_volume_left(at)))
 	if fit < 1.0:
 		return 0.0
-	var unit: int = buy_price(resource, t.level("market"))
-	if unit <= 0:
+	var unit: float = buy_price(resource)
+	if unit <= 0.0:
 		return 0.0
-	var affordable: float = floorf(float(Treasury.total_silver(t)) / float(unit))
+	var affordable: float = floorf(float(Treasury.gold(t)) / unit)
+	while affordable > 0.0 and buy_cost(resource, affordable) > Treasury.gold(t):
+		affordable -= 1.0
+	while affordable + 1.0 <= fit and buy_cost(resource, affordable + 1.0) <= Treasury.gold(t):
+		affordable += 1.0
 	return floorf(minf(fit, affordable))
 
 
-
-## Silver the Bank pays for `amount` units at the current standing price.
-static func gain(resource: String, amount: float, level: int = 1) -> int:
-	return maxi(0, int(floorf(float(price(resource, level)) * maxf(0.0, amount) + 0.000001)))
+## Whole gold the Bank pays for `amount` units at the current standing price.
+static func gain(resource: String, amount: float) -> int:
+	return sell_gain(resource, amount)
 
 
 ## Most the town can sell in one go: its stock, bounded by the Exchange
@@ -144,13 +157,13 @@ static func block_reason(t: Town, resource: String, amount: float, now: float = 
 	return ""
 
 
-## Sells to the Bank. Returns true when the goods moved and the silver was
-## credited through Treasury (cap/auto-conversion applies).
+## Sells to the Bank. Returns true when the goods moved and the whole-gold
+## proceeds (floored) were credited through Treasury.
 static func sell(t: Town, resource: String, amount: float, now: float = -1.0) -> bool:
 	var at: float = Game.clock if now < 0.0 else now
 	if block_reason(t, resource, amount, at) != "":
 		return false
-	var earned: int = gain(resource, amount, t.level("market"))
+	var earned: int = sell_gain(resource, amount)
 	if not t.spend_exchange_volume(amount, at):
 		return false
 	t.stock[resource] = float(t.stock[resource]) - amount
@@ -172,13 +185,13 @@ static func buy_block_reason(t: Town, resource: String, amount: float, now: floa
 		return "Can't trade that"
 	if amount <= 0.0:
 		return "Choose an amount"
-	if buy_price(resource, t.level("market")) <= 0:
+	if buy_price(resource) <= 0.0:
 		return "No price for %s" % resource.capitalize()
 	var room_now: float = room(t, resource)
 	if room_now <= 0.0:
 		return "Storage full for %s" % resource.capitalize()
 	var filled: float = minf(amount, room_now)
-	var cost: int = buy_cost(resource, filled, t.level("market"))
+	var cost: int = buy_cost(resource, filled)
 	if not Treasury.can_pay(t, cost):
 		return "Not enough money (need %s)" % Currency.format(cost)
 	var at: float = Game.clock if now < 0.0 else now
@@ -187,9 +200,9 @@ static func buy_block_reason(t: Town, resource: String, amount: float, now: floa
 	return ""
 
 
-## Buys from the Bank at 130% of the market mid, rounded up, paid through
-## Treasury (silver first, then whole gold). Fills only the free room and
-## shares the Exchange volume cap with the sell side.
+## Buys from the Bank at 130% of the market mid (whole-total ceil), paid
+## through Treasury. Fills only the free room and shares the Exchange volume
+## cap with the sell side.
 static func buy(t: Town, resource: String, amount: float, now: float = -1.0) -> bool:
 	var at: float = Game.clock if now < 0.0 else now
 	if buy_block_reason(t, resource, amount, at) != "":
@@ -197,7 +210,7 @@ static func buy(t: Town, resource: String, amount: float, now: float = -1.0) -> 
 	var filled: float = minf(maxf(amount, 0.0), room(t, resource))
 	if filled < 1.0:
 		return false
-	var cost: int = buy_cost(resource, filled, t.level("market"))
+	var cost: int = buy_cost(resource, filled)
 	if not Treasury.pay(t, cost):
 		return false
 	if not t.spend_exchange_volume(filled, at):
@@ -231,7 +244,7 @@ static func offer_ready(now: float = -1.0) -> bool:
 	return at + 0.000001 >= float(cfg.get("first_at_s", 120.0))
 
 
-## One discounted resource-for-silver offer, or {} when there is none.
+## One discounted resource-for-gold offer, or {} when there is none.
 ## 20 units in 5-unit lots at 70% of the market mid; a town may take 10 units.
 static func make_offer(id: int, now: float) -> Dictionary:
 	var cfg: Dictionary = offer_config()
@@ -249,6 +262,7 @@ static func make_offer(id: int, now: float) -> Dictionary:
 		"bank": true,
 		"give": resource,
 		"want": "gold",
+		"accepts": [{"res": "gold", "per_lot": per_lot}],
 		"give_per_lot": lot,
 		"want_per_lot": per_lot,
 		"lot_size": lot,

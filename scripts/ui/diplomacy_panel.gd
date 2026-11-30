@@ -111,7 +111,7 @@ func _ready() -> void:
 		var a: float = _ex_amt.value
 		var reason: String = Game.exchange_block_reason(Game.PLAYER_TOWN, r, a, true)
 		_say(reason == "" and Game.exchange_trade(Game.PLAYER_TOWN, r, a, true), "Bought", reason if reason != "" else "Can't buy"))
-	_btn(ex, "Sell", "Sell at the market price in silver (spread falls with Market level)", func() -> void:
+	_btn(ex, "Sell", "Sell at the market price in gold (spread falls with Market level)", func() -> void:
 		var r: String = RES[_ex_res.selected]
 		var a: float = _ex_amt.value
 		var reason: String = Game.exchange_block_reason(Game.PLAYER_TOWN, r, a, false)

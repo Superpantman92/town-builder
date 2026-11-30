@@ -16,7 +16,7 @@ static func lootable_share(town: Town) -> float:
 static func take_loot(town: Town, carry: float) -> Dictionary:
 	var loot: Dictionary = {}
 	var left: float = maxf(carry, 0.0)
-	var gold: float = floorf(minf(float(Treasury.total_silver(town)) * float(Defs.mil("raid_gold_share")), left))
+	var gold: float = floorf(minf(float(Treasury.gold(town)) * float(Defs.mil("raid_gold_share")), left))
 	if gold > 0.0:
 		var taken: int = Treasury.take(town, int(gold))
 		if taken > 0:
@@ -92,7 +92,5 @@ static func apply_capture(town: Town, new_owner: String, new_color: Color, garri
 	for r: String in town.stock:
 		if r == "gold":
 			town.stock[r] = int(town.stock[r]) / 2
-		elif r == "silver":
-			town.stock[r] = clampi(int(town.stock[r]) / 2, 0, Treasury.silver_cap())
 		else:
 			town.stock[r] = floorf(float(town.stock[r]) / 2.0)

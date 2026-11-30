@@ -15,7 +15,6 @@ func before_each() -> void:
 	for r: String in Defs.RESOURCE_IDS:
 		town.stock[r] = 10000.0
 	town.stock["gold"] = 1000
-	town.stock["silver"] = 0
 
 
 func after_each() -> void:
@@ -40,7 +39,7 @@ func _put(building: String, lv: int, inside: bool) -> int:
 func test_slinger_cost_train_time_and_combat_stats() -> void:
 	var d: Dictionary = Defs.unit("slinger")
 	assert_false(d.is_empty(), "slinger is in data/units.json")
-	assert_eq(Treasury.cost_silver(d["cost"]), 30, "30s")
+	assert_eq(Treasury.cost_gold(d["cost"]), 3, "3g")
 	assert_eq(int(d["cost"]["stone"]), 3, "3 stone")
 	assert_eq(float(d["train_time"]), 4.0, "4 s")
 	assert_almost_eq(float(d["upkeep"]), 0.6, 0.001, "0.6 grain/min")
@@ -96,7 +95,6 @@ func test_a_formed_army_away_eats_its_home_towns_grain() -> void:
 	for r: String in Defs.RESOURCE_IDS:
 		t.stock[r] = 100.0
 	t.stock["gold"] = 0
-	t.stock["silver"] = 0
 	var a: Army = Game.create_army("player", {"footman": 10})
 	assert_not_null(a)
 	assert_eq(int(t.away.get("footman", 0)), 10, "the field army is on the home town's away books")
@@ -122,51 +120,51 @@ func test_twenty_unit_army_eats_at_least_twelve_grain_per_minute() -> void:
 # --- 3) Upgrades -----------------------------------------------------------
 
 func test_town_hall_2_and_3_costs_and_times() -> void:
-	assert_eq(Town.level_cost("town_hall", 2), {"wood": 192.0, "stone": 144.0, "iron": 64.0})
+	assert_eq(Town.level_cost("town_hall", 2), {"wood": 384.0, "stone": 288.0, "iron": 128.0, "gold": 30.0})
 	assert_eq(Town.level_time("town_hall", 2), 180.0)
-	assert_eq(Town.level_cost("town_hall", 3), {"wood": 512.0, "stone": 416.0, "iron": 144.0})
+	assert_eq(Town.level_cost("town_hall", 3), {"wood": 1024.0, "stone": 832.0, "iron": 288.0, "gold": 80.0})
 	assert_eq(Town.level_time("town_hall", 3), 360.0)
 
 
 func test_l2_and_l3_costs_and_times_follow_the_multipliers() -> void:
 	var expected_l2: Dictionary = {
-		"wall": [{"wood": 60.0, "stone": 300.0, "iron": 60.0}, 90.0],
-		"woodcutter": [{"wood": 90.0, "stone": 60.0, "iron": 15.0}, 67.5],
-		"quarry": [{"wood": 90.0, "stone": 60.0, "iron": 15.0}, 67.5],
-		"iron_mine": [{"wood": 90.0, "stone": 60.0, "iron": 15.0}, 67.5],
-		"farm": [{"wood": 90.0, "stone": 60.0, "iron": 15.0}, 67.5],
-		"sawmill": [{"wood": 120.0, "stone": 90.0, "iron": 30.0}, 90.0],
-		"stonemason": [{"wood": 120.0, "stone": 90.0, "iron": 30.0}, 90.0],
-		"foundry": [{"wood": 120.0, "stone": 90.0, "iron": 30.0}, 90.0],
-		"mill": [{"wood": 120.0, "stone": 90.0, "iron": 30.0}, 90.0],
-		"barracks": [{"wood": 120.0, "stone": 120.0, "iron": 30.0}, 90.0],
-		"archery_range": [{"wood": 135.0, "stone": 90.0, "iron": 38.0}, 90.0],
-		"siege_workshop": [{"wood": 375.0, "stone": 300.0, "iron": 150.0}, 90.0],
-		"blacksmith": [{"wood": 150.0, "stone": 150.0, "iron": 60.0}, 90.0],
-		"market": [{"wood": 120.0, "stone": 75.0, "iron": 15.0}, 67.5],
-		"embassy": [{"wood": 240.0, "stone": 240.0, "iron": 60.0}, 90.0],
-		"watchtower": [{"wood": 180.0, "stone": 240.0, "iron": 90.0}, 90.0],
-		"storehouse": [{"wood": 105.0, "stone": 75.0, "iron": 15.0}, 90.0],
+		"wall": [{"stone": 200.0, "gold": 10.0}, 60.0],
+		"woodcutter": [{"wood": 135.0, "stone": 90.0, "iron": 23.0, "gold": 5.0}, 67.5],
+		"quarry": [{"wood": 135.0, "stone": 90.0, "iron": 23.0, "gold": 5.0}, 67.5],
+		"iron_mine": [{"wood": 135.0, "stone": 90.0, "iron": 23.0, "gold": 5.0}, 67.5],
+		"farm": [{"wood": 135.0, "stone": 90.0, "iron": 23.0, "gold": 5.0}, 67.5],
+		"sawmill": [{"wood": 180.0, "stone": 135.0, "iron": 45.0, "gold": 5.0}, 90.0],
+		"stonemason": [{"wood": 180.0, "stone": 135.0, "iron": 45.0, "gold": 5.0}, 90.0],
+		"foundry": [{"wood": 180.0, "stone": 135.0, "iron": 45.0, "gold": 5.0}, 90.0],
+		"mill": [{"wood": 180.0, "stone": 135.0, "iron": 45.0, "gold": 5.0}, 90.0],
+		"barracks": [{"wood": 180.0, "stone": 180.0, "iron": 45.0, "gold": 5.0}, 90.0],
+		"archery_range": [{"wood": 203.0, "stone": 135.0, "iron": 57.0, "gold": 5.0}, 90.0],
+		"siege_workshop": [{"wood": 563.0, "stone": 450.0, "iron": 225.0, "gold": 5.0}, 90.0],
+		"blacksmith": [{"wood": 225.0, "stone": 225.0, "iron": 90.0, "gold": 5.0}, 90.0],
+		"market": [{"wood": 180.0, "stone": 113.0, "iron": 23.0, "gold": 5.0}, 67.5],
+		"embassy": [{"wood": 360.0, "stone": 360.0, "iron": 90.0, "gold": 5.0}, 90.0],
+		"watchtower": [{"wood": 270.0, "stone": 360.0, "iron": 135.0, "gold": 5.0}, 90.0],
+		"storehouse": [{"wood": 158.0, "stone": 113.0, "iron": 23.0, "gold": 5.0}, 90.0],
 	}
 	for b: String in expected_l2:
 		assert_eq(Town.level_cost(b, 2), expected_l2[b][0], b + " L2 cost")
 		assert_almost_eq(Town.level_time(b, 2), float(expected_l2[b][1]), 0.001, b + " L2 time")
 	var expected_l3: Dictionary = {
-		"wall": [{"stone": 800.0, "iron": 240.0}, 204.0],
-		"woodcutter": [{"wood": 240.0, "stone": 192.0, "iron": 80.0}, 153.0],
-		"quarry": [{"wood": 240.0, "stone": 192.0, "iron": 80.0}, 153.0],
-		"iron_mine": [{"wood": 240.0, "stone": 192.0, "iron": 80.0}, 153.0],
-		"farm": [{"wood": 240.0, "stone": 192.0, "iron": 80.0}, 153.0],
-		"sawmill": [{"wood": 288.0, "stone": 240.0, "iron": 96.0}, 204.0],
-		"stonemason": [{"wood": 288.0, "stone": 240.0, "iron": 96.0}, 204.0],
-		"foundry": [{"wood": 288.0, "stone": 240.0, "iron": 96.0}, 204.0],
-		"mill": [{"wood": 288.0, "stone": 240.0, "iron": 96.0}, 204.0],
-		"barracks": [{"wood": 320.0, "stone": 320.0, "iron": 128.0}, 204.0],
-		"archery_range": [{"wood": 320.0, "stone": 240.0, "iron": 128.0}, 204.0],
-		"blacksmith": [{"wood": 352.0, "stone": 352.0, "iron": 192.0}, 204.0],
-		"market": [{"wood": 256.0, "stone": 192.0, "iron": 24.0}, 153.0],
-		"watchtower": [{"wood": 400.0, "stone": 480.0, "iron": 224.0}, 204.0],
-		"storehouse": [{"wood": 240.0, "stone": 192.0, "iron": 64.0}, 204.0],
+		"wall": [{"stone": 500.0, "gold": 25.0}, 120.0],
+		"woodcutter": [{"wood": 384.0, "stone": 307.0, "iron": 128.0, "gold": 15.0}, 153.0],
+		"quarry": [{"wood": 384.0, "stone": 307.0, "iron": 128.0, "gold": 15.0}, 153.0],
+		"iron_mine": [{"wood": 384.0, "stone": 307.0, "iron": 128.0, "gold": 15.0}, 153.0],
+		"farm": [{"wood": 384.0, "stone": 307.0, "iron": 128.0, "gold": 15.0}, 153.0],
+		"sawmill": [{"wood": 461.0, "stone": 384.0, "iron": 154.0, "gold": 15.0}, 204.0],
+		"stonemason": [{"wood": 461.0, "stone": 384.0, "iron": 154.0, "gold": 15.0}, 204.0],
+		"foundry": [{"wood": 461.0, "stone": 384.0, "iron": 154.0, "gold": 15.0}, 204.0],
+		"mill": [{"wood": 461.0, "stone": 384.0, "iron": 154.0, "gold": 15.0}, 204.0],
+		"barracks": [{"wood": 512.0, "stone": 512.0, "iron": 205.0, "gold": 15.0}, 204.0],
+		"archery_range": [{"wood": 512.0, "stone": 384.0, "iron": 205.0, "gold": 15.0}, 204.0],
+		"blacksmith": [{"wood": 563.0, "stone": 563.0, "iron": 307.0, "gold": 15.0}, 204.0],
+		"market": [{"wood": 410.0, "stone": 307.0, "iron": 38.0, "gold": 15.0}, 153.0],
+		"watchtower": [{"wood": 640.0, "stone": 768.0, "iron": 358.0, "gold": 15.0}, 204.0],
+		"storehouse": [{"wood": 384.0, "stone": 307.0, "iron": 102.0, "gold": 15.0}, 204.0],
 	}
 	for b: String in expected_l3:
 		assert_eq(Town.level_cost(b, 3), expected_l3[b][0], b + " L3 cost")
@@ -238,14 +236,14 @@ func test_town_layout_places_all_twenty_plots_on_their_rings() -> void:
 
 func test_cheap_unit_cost_table() -> void:
 	var expected: Dictionary = {
-		"footman": [70, {"stone": 0.0, "iron": 3.0, "wood": 0.0}],
-		"spearman": [70, {"stone": 0.0, "iron": 2.0, "wood": 2.0}],
-		"bowman": [50, {"stone": 0.0, "iron": 0.0, "wood": 3.0}],
-		"slinger": [30, {"stone": 3.0, "iron": 0.0, "wood": 0.0}],
+		"footman": [7, {"stone": 0.0, "iron": 3.0, "wood": 0.0}],
+		"spearman": [7, {"stone": 0.0, "iron": 2.0, "wood": 2.0}],
+		"bowman": [5, {"stone": 0.0, "iron": 0.0, "wood": 3.0}],
+		"slinger": [3, {"stone": 3.0, "iron": 0.0, "wood": 0.0}],
 	}
 	for u: String in expected:
 		var d: Dictionary = Defs.unit(u)
-		assert_eq(Treasury.cost_silver(d["cost"]), int(expected[u][0]), u + " silver")
+		assert_eq(Treasury.cost_gold(d["cost"]), int(expected[u][0]), u + " gold")
 		for r: String in (expected[u][1] as Dictionary):
 			assert_eq(float(d["cost"][r]), float(expected[u][1][r]), "%s %s" % [u, r])
 
@@ -269,17 +267,17 @@ func test_trained_skilled_and_siege_costs_are_125_percent_in_gold() -> void:
 
 func test_income_values_are_back_to_10_20_40_and_10_20() -> void:
 	for b: String in ["sawmill", "stonemason", "foundry", "mill"]:
-		assert_eq(float(Economy.base_output(b, 1)["gold"]), 10.0, b + " L1")
-		assert_eq(float(Economy.base_output(b, 2)["gold"]), 20.0, b + " L2")
-		assert_eq(float(Economy.base_output(b, 3)["gold"]), 40.0, b + " L3")
-	for pair: Array in [[1, 0.0], [2, 10.0], [3, 20.0]]:
+		assert_eq(float(Economy.base_output(b, 1)["gold"]), 1.0, b + " L1")
+		assert_eq(float(Economy.base_output(b, 2)["gold"]), 2.0, b + " L2")
+		assert_eq(float(Economy.base_output(b, 3)["gold"]), 4.0, b + " L3")
+	for pair: Array in [[1, 0.0], [2, 1.0], [3, 2.0]]:
 		town.set_level("town_hall", int(pair[0]))
 		assert_almost_eq(Economy.taxes(town), float(pair[1]), 0.001, "TH%d" % int(pair[0]))
 	var market: Dictionary = Defs.econ("market")
 	assert_almost_eq(float((market["bank"] as Dictionary)["buy_share"]), 0.45, 0.001, "Bank sell stays 45%")
-	assert_eq((market["trade_rewards"] as Dictionary)["cap_silver_by_level"], [40.0, 80.0, 150.0] as Array)
+	assert_eq((market["trade_rewards"] as Dictionary)["cap_gold_by_level"], [4.0, 8.0, 15.0] as Array)
 	var payout: Dictionary = Defs.econ("raid_tile_payout")
-	assert_eq(float(payout["base_silver"]), 40.0, "raid tile base 40s")
+	assert_eq(float(payout["base_gold"]), 4.0, "raid tile base 4g")
 	assert_almost_eq(float(payout["defender_share"]), 0.08, 0.001, "8% of the treasury")
 
 
@@ -292,7 +290,7 @@ func test_ai_grain_rich_town_posts_a_grain_offer_and_keeps_a_reserve() -> void:
 	var t: Town = Game.town("merchant")
 	t.set_level("market", 1)
 	t.units = {}
-	t.stock = {"wood": 300.0, "stone": 300.0, "iron": 300.0, "grain": 300.0, "gold": 200, "silver": 0}
+	t.stock = {"wood": 500.0, "stone": 500.0, "iron": 500.0, "grain": 500.0, "gold": 200}
 	var offer: Dictionary = Game.ai_post_trade("merchant", true)
 	assert_false(offer.is_empty(), "full stores still post grain for gold")
 	assert_eq(String(offer["give"]), "grain")
@@ -300,8 +298,7 @@ func test_ai_grain_rich_town_posts_a_grain_offer_and_keeps_a_reserve() -> void:
 	# A big army raises the reserve; the same town must not offer its feed.
 	Game.trade_offers.clear()
 	t.units = {"footman": 100}
-	t.stock["grain"] = 60.0
-	t.stock["wood"] = 300.0
+	t.stock = {"wood": 500.0, "stone": 500.0, "iron": 500.0, "grain": 60.0, "gold": 200}
 	var guarded: Dictionary = Game.ai_post_trade("merchant", true)
 	if not guarded.is_empty():
 		assert_ne(String(guarded["give"]), "grain", "never offer below 2 minutes of upkeep")

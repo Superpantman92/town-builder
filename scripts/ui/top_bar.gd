@@ -18,7 +18,6 @@ var row: HBoxContainer
 var compact: bool = false
 var _plots: Label
 var _gold_label: Label
-var _silver_label: Label
 var _net_label: Label
 var _sell_grain: Button
 var _clock: Label
@@ -83,7 +82,7 @@ func _ready() -> void:
 			price.mouse_filter = Control.MOUSE_FILTER_PASS
 			price.add_theme_font_size_override("font_size", 9)
 			price.add_theme_color_override("font_color", Color(UiTheme.TEXT, 0.65))
-			price.tooltip_text = "Market price per %s in silver (10 silver = 1 gold)" % r
+			price.tooltip_text = "Market price per %s in gold" % r
 			cell.add_child(price)
 			prices[r] = price
 		left.add_child(cell)
@@ -98,7 +97,7 @@ func _ready() -> void:
 	_sell_grain.tooltip_text = "Sell surplus grain to the Bank, keeping max(50, 25% of storage) and 2 minutes of upkeep"
 	_sell_grain.pressed.connect(_sell_surplus_grain)
 	left.add_child(_sell_grain)
-	# Two coin balances: whole gold and the 0..100 silver stack, plus the net rate.
+	# Gold is the only currency; the net rate sits next to the balance.
 	var gold_cell := HBoxContainer.new()
 	gold_cell.name = "GoldCell"
 	gold_cell.add_theme_constant_override("separation", 3)
@@ -109,27 +108,16 @@ func _ready() -> void:
 	_gold_label.name = "Gold"
 	_gold_label.add_theme_font_size_override("font_size", 13)
 	_gold_label.mouse_filter = Control.MOUSE_FILTER_PASS
-	_gold_label.tooltip_text = "Gold coins (10 silver = 1 gold). Gold is unbounded."
+	_gold_label.tooltip_text = "Gold. The only currency; unbounded."
 	gold_cell.add_child(_gold_label)
-	var silver_cell := HBoxContainer.new()
-	silver_cell.name = "SilverCell"
-	silver_cell.add_theme_constant_override("separation", 3)
-	silver_cell.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	left.add_child(silver_cell)
-	_coin_icon(silver_cell, "silver")
-	_silver_label = Label.new()
-	_silver_label.name = "Silver"
-	_silver_label.add_theme_font_size_override("font_size", 13)
-	_silver_label.mouse_filter = Control.MOUSE_FILTER_PASS
-	_silver_label.tooltip_text = "Silver coins (0..100). Above 100 the excess auto-converts 10s -> 1g."
-	silver_cell.add_child(_silver_label)
+	chips["gold"] = _gold_label
 	_net_label = Label.new()
 	_net_label.name = "NetRate"
 	_net_label.add_theme_font_size_override("font_size", 10)
 	_net_label.add_theme_color_override("font_color", Color(UiTheme.TEXT, 0.7))
 	_net_label.mouse_filter = Control.MOUSE_FILTER_PASS
-	_net_label.tooltip_text = "Net treasury change per minute, in silver value."
-	silver_cell.add_child(_net_label)
+	_net_label.tooltip_text = "Net gold change per minute."
+	gold_cell.add_child(_net_label)
 	left.add_child(_chip_icon("build"))
 	_plots = Label.new()
 	_plots.name = "Plots"
@@ -201,8 +189,6 @@ func fit_row() -> void:
 func _coin_icon(parent: Control, coin: String) -> void:
 	var ic := _chip_icon("gold")
 	ic.name = "Icon_" + coin
-	if coin == "silver":
-		ic.modulate = Color(0.82, 0.86, 0.92)
 	parent.add_child(ic)
 
 
@@ -257,9 +243,7 @@ func refresh() -> void:
 		return
 	var net: Dictionary = Economy.net_rates(t)
 	var gold: int = Treasury.gold(t)
-	var silver: int = Treasury.silver(t)
 	_gold_label.text = "Gold %d" % gold
-	_silver_label.text = "Silver %d" % silver
 	var coin_rate: float = float(net.get("gold", 0.0))
 	var rate_text: String = Currency.format_rate(coin_rate)
 	_net_label.text = rate_text

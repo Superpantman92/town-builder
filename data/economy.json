@@ -1,5 +1,5 @@
 {
-	"_comment": "Phase E1 economy (docs/REDESIGN_ECONOMY_SLOTS.md sections 1-9, 14) with Phase E2 unit costs and the gold/silver market. The treasury is stock['gold'] whole gold coins plus stock['silver'] 0..100 silver (10 silver = 1 gold); market prices are silver per unit. Rates are per minute at 1x. Costs/times per level: levels[0] is L1. Balance pass: 8 inside + 12 outside plots, TH caps 7/11/15, TH2/TH3 cost x1.6 and time x2, L2 x1.5/1.5 and L3 x1.6/1.7, economic silver 10/20/40, taxes 10/20.",
+	"_comment": "Phase E1 economy (docs/REDESIGN_ECONOMY_SLOTS.md sections 1-9, 14, 15) with the gold-only balance pass 2. Gold is the only currency and stock['gold'] is whole gold; per-minute rates and per-unit market prices may be fractional gold. Costs are whole gold (round half up, min 1g where non-zero). Balance pass 2: TH2/TH3 costs x2 and gold, building L2 x1.5 / L3 x1.6 and gold, Wall 1-5, Market offer caps 25/250/1000, no normal offer expiry.",
 	"plots": {
 		"inside": 8,
 		"outside": 12
@@ -107,21 +107,18 @@
 			"stone": 50,
 			"iron": 50,
 			"grain": 50,
-			"gold": 20,
-			"silver": 100
+			"gold": 30
 		},
 		"units": {
 			"footman": 4
 		}
 	},
 	"market": {
-		"silver_per_gold": 10,
-		"silver_cap": 100,
 		"base_prices": {
-			"wood": 10,
-			"stone": 10,
-			"iron": 20,
-			"grain": 10
+			"wood": 1.0,
+			"stone": 1.0,
+			"iron": 2.0,
+			"grain": 1.0
 		},
 		"clamp_min": 0.7,
 		"clamp_max": 1.5,
@@ -130,14 +127,14 @@
 		"mean_reversion_per_min": 0.1,
 		"trader": {
 			"max_offer_by_level": [
-				30,
-				80,
-				200
+				25,
+				250,
+				1000
 			],
 			"max_offers_per_owner_by_level": [
 				3,
-				5,
-				7
+				4,
+				5
 			],
 			"steps_by_level": [
 				[
@@ -162,13 +159,7 @@
 				100,
 				250
 			],
-			"exchange_volume_window_s": 60.0,
-			"expiry_s_by_level": [
-				90.0,
-				120.0,
-				150.0
-			],
-			"expiry_s": 90.0
+			"exchange_volume_window_s": 60.0
 		},
 		"exchange_spread_by_level": [
 			0.05,
@@ -187,12 +178,12 @@
 				0.13,
 				0.16
 			],
-			"cap_silver_by_level": [
-				40,
-				80,
-				150
-			],
-			"window_s": 60.0
+			"window_s": 60.0,
+			"cap_gold_by_level": [
+				4,
+				8,
+				15
+			]
 		},
 		"bulk_sell": {
 			"level": 3,
@@ -233,17 +224,19 @@
 				},
 				{
 					"cost": {
-						"wood": 192,
-						"stone": 144,
-						"iron": 64
+						"wood": 384,
+						"stone": 288,
+						"iron": 128,
+						"gold": 30
 					},
 					"time": 180
 				},
 				{
 					"cost": {
-						"wood": 512,
-						"stone": 416,
-						"iron": 144
+						"wood": 1024,
+						"stone": 832,
+						"iron": 288,
+						"gold": 80
 					},
 					"time": 360
 				}
@@ -255,8 +248,8 @@
 					15
 				],
 				"storage_cap": [
-					300,
-					800,
+					500,
+					1200,
 					2000
 				],
 				"build_queue_slots": [
@@ -264,10 +257,10 @@
 					2,
 					3
 				],
-				"taxes_silver_per_min": [
+				"taxes_gold_per_min": [
 					0,
-					10,
-					20
+					1,
+					2
 				]
 			},
 			"description": "Sets the plot cap, storage cap, taxes and the highest level any building can reach."
@@ -278,30 +271,43 @@
 			"name": "Wall",
 			"kind": "defence",
 			"uses_plot": false,
-			"max_level": 3,
+			"max_level": 5,
 			"start_level": 0,
 			"levels": [
 				{
 					"cost": {
-						"wood": 20,
-						"stone": 60
+						"stone": 60,
+						"gold": 2
 					},
 					"time": 30
 				},
 				{
 					"cost": {
-						"wood": 60,
-						"stone": 300,
-						"iron": 60
+						"stone": 200,
+						"gold": 10
 					},
-					"time": 90.0
+					"time": 60
 				},
 				{
 					"cost": {
-						"stone": 800,
-						"iron": 240
+						"stone": 500,
+						"gold": 25
 					},
-					"time": 204.0
+					"time": 120
+				},
+				{
+					"cost": {
+						"stone": 900,
+						"gold": 50
+					},
+					"time": 180
+				},
+				{
+					"cost": {
+						"stone": 1500,
+						"gold": 80
+					},
+					"time": 240
 				}
 			],
 			"effects": {
@@ -309,11 +315,26 @@
 					0,
 					1500,
 					3000,
-					5000
+					5000,
+					7000,
+					9000
 				],
-				"defender_bonus_per_level": 0.1
+				"defender_bonus": [
+					0.15,
+					0.3,
+					0.5,
+					0.75,
+					1.0
+				]
 			},
-			"description": "Defends the town. Defenders get +10% armour and accuracy per level."
+			"description": "Defends the town from the town centre (no plot). Levels 1-5 cost stone and gold and give +15%/+30%/+50%/+75%/+100% defender armour and accuracy.",
+			"town_hall_for_level": [
+				1,
+				1,
+				2,
+				3,
+				3
+			]
 		},
 		{
 			"id": "woodcutter",
@@ -333,17 +354,19 @@
 				},
 				{
 					"cost": {
-						"wood": 90,
-						"stone": 60,
-						"iron": 15
+						"wood": 135,
+						"stone": 90,
+						"iron": 23,
+						"gold": 5
 					},
 					"time": 67.5
 				},
 				{
 					"cost": {
-						"wood": 240,
-						"stone": 192,
-						"iron": 80
+						"wood": 384,
+						"stone": 307,
+						"iron": 128,
+						"gold": 15
 					},
 					"time": 153.0
 				}
@@ -375,17 +398,19 @@
 				},
 				{
 					"cost": {
-						"wood": 90,
-						"stone": 60,
-						"iron": 15
+						"wood": 135,
+						"stone": 90,
+						"iron": 23,
+						"gold": 5
 					},
 					"time": 67.5
 				},
 				{
 					"cost": {
-						"wood": 240,
-						"stone": 192,
-						"iron": 80
+						"wood": 384,
+						"stone": 307,
+						"iron": 128,
+						"gold": 15
 					},
 					"time": 153.0
 				}
@@ -417,17 +442,19 @@
 				},
 				{
 					"cost": {
-						"wood": 90,
-						"stone": 60,
-						"iron": 15
+						"wood": 135,
+						"stone": 90,
+						"iron": 23,
+						"gold": 5
 					},
 					"time": 67.5
 				},
 				{
 					"cost": {
-						"wood": 240,
-						"stone": 192,
-						"iron": 80
+						"wood": 384,
+						"stone": 307,
+						"iron": 128,
+						"gold": 15
 					},
 					"time": 153.0
 				}
@@ -459,17 +486,19 @@
 				},
 				{
 					"cost": {
-						"wood": 90,
-						"stone": 60,
-						"iron": 15
+						"wood": 135,
+						"stone": 90,
+						"iron": 23,
+						"gold": 5
 					},
 					"time": 67.5
 				},
 				{
 					"cost": {
-						"wood": 240,
-						"stone": 192,
-						"iron": 80
+						"wood": 384,
+						"stone": 307,
+						"iron": 128,
+						"gold": 15
 					},
 					"time": 153.0
 				}
@@ -502,17 +531,19 @@
 				},
 				{
 					"cost": {
-						"wood": 120,
-						"stone": 90,
-						"iron": 30
+						"wood": 180,
+						"stone": 135,
+						"iron": 45,
+						"gold": 5
 					},
 					"time": 90.0
 				},
 				{
 					"cost": {
-						"wood": 288,
-						"stone": 240,
-						"iron": 96
+						"wood": 461,
+						"stone": 384,
+						"iron": 154,
+						"gold": 15
 					},
 					"time": 204.0
 				}
@@ -524,12 +555,12 @@
 					6
 				],
 				"gold": [
-					10,
-					20,
-					40
+					1,
+					2,
+					4
 				]
 			},
-			"description": "Economic: wood 2/4/6 plus 10/20/40 silver (about 1g/2g/4g) per min."
+			"description": "Economic: wood 2/4/6 plus 1/2/4 gold per min."
 		},
 		{
 			"id": "stonemason",
@@ -550,17 +581,19 @@
 				},
 				{
 					"cost": {
-						"wood": 120,
-						"stone": 90,
-						"iron": 30
+						"wood": 180,
+						"stone": 135,
+						"iron": 45,
+						"gold": 5
 					},
 					"time": 90.0
 				},
 				{
 					"cost": {
-						"wood": 288,
-						"stone": 240,
-						"iron": 96
+						"wood": 461,
+						"stone": 384,
+						"iron": 154,
+						"gold": 15
 					},
 					"time": 204.0
 				}
@@ -572,12 +605,12 @@
 					6
 				],
 				"gold": [
-					10,
-					20,
-					40
+					1,
+					2,
+					4
 				]
 			},
-			"description": "Economic: stone 2/4/6 plus 10/20/40 silver (about 1g/2g/4g) per min."
+			"description": "Economic: stone 2/4/6 plus 1/2/4 gold per min."
 		},
 		{
 			"id": "foundry",
@@ -598,17 +631,19 @@
 				},
 				{
 					"cost": {
-						"wood": 120,
-						"stone": 90,
-						"iron": 30
+						"wood": 180,
+						"stone": 135,
+						"iron": 45,
+						"gold": 5
 					},
 					"time": 90.0
 				},
 				{
 					"cost": {
-						"wood": 288,
-						"stone": 240,
-						"iron": 96
+						"wood": 461,
+						"stone": 384,
+						"iron": 154,
+						"gold": 15
 					},
 					"time": 204.0
 				}
@@ -620,12 +655,12 @@
 					4
 				],
 				"gold": [
-					10,
-					20,
-					40
+					1,
+					2,
+					4
 				]
 			},
-			"description": "Economic: iron 1/2/4 plus 10/20/40 silver (about 1g/2g/4g) per min."
+			"description": "Economic: iron 1/2/4 plus 1/2/4 gold per min."
 		},
 		{
 			"id": "mill",
@@ -646,17 +681,19 @@
 				},
 				{
 					"cost": {
-						"wood": 120,
-						"stone": 90,
-						"iron": 30
+						"wood": 180,
+						"stone": 135,
+						"iron": 45,
+						"gold": 5
 					},
 					"time": 90.0
 				},
 				{
 					"cost": {
-						"wood": 288,
-						"stone": 240,
-						"iron": 96
+						"wood": 461,
+						"stone": 384,
+						"iron": 154,
+						"gold": 15
 					},
 					"time": 204.0
 				}
@@ -668,12 +705,12 @@
 					6
 				],
 				"gold": [
-					10,
-					20,
-					40
+					1,
+					2,
+					4
 				]
 			},
-			"description": "Economic: grain 2/4/6 plus 10/20/40 silver (about 1g/2g/4g) per min."
+			"description": "Economic: grain 2/4/6 plus 1/2/4 gold per min."
 		},
 		{
 			"id": "barracks",
@@ -692,17 +729,19 @@
 				},
 				{
 					"cost": {
-						"wood": 120,
-						"stone": 120,
-						"iron": 30
+						"wood": 180,
+						"stone": 180,
+						"iron": 45,
+						"gold": 5
 					},
 					"time": 90.0
 				},
 				{
 					"cost": {
-						"wood": 320,
-						"stone": 320,
-						"iron": 128
+						"wood": 512,
+						"stone": 512,
+						"iron": 205,
+						"gold": 15
 					},
 					"time": 204.0
 				}
@@ -738,17 +777,19 @@
 				},
 				{
 					"cost": {
-						"wood": 135,
-						"stone": 90,
-						"iron": 38
+						"wood": 203,
+						"stone": 135,
+						"iron": 57,
+						"gold": 5
 					},
 					"time": 90.0
 				},
 				{
 					"cost": {
-						"wood": 320,
-						"stone": 240,
-						"iron": 128
+						"wood": 512,
+						"stone": 384,
+						"iron": 205,
+						"gold": 15
 					},
 					"time": 204.0
 				}
@@ -780,9 +821,10 @@
 				},
 				{
 					"cost": {
-						"wood": 375,
-						"stone": 300,
-						"iron": 150
+						"wood": 563,
+						"stone": 450,
+						"iron": 225,
+						"gold": 5
 					},
 					"time": 90.0
 				}
@@ -817,17 +859,19 @@
 				},
 				{
 					"cost": {
-						"wood": 150,
-						"stone": 150,
-						"iron": 60
+						"wood": 225,
+						"stone": 225,
+						"iron": 90,
+						"gold": 5
 					},
 					"time": 90.0
 				},
 				{
 					"cost": {
-						"wood": 352,
-						"stone": 352,
-						"iron": 192
+						"wood": 563,
+						"stone": 563,
+						"iron": 307,
+						"gold": 15
 					},
 					"time": 204.0
 				}
@@ -856,17 +900,19 @@
 				},
 				{
 					"cost": {
-						"wood": 120,
-						"stone": 75,
-						"iron": 15
+						"wood": 180,
+						"stone": 113,
+						"iron": 23,
+						"gold": 5
 					},
 					"time": 67.5
 				},
 				{
 					"cost": {
-						"wood": 256,
-						"stone": 192,
-						"iron": 24
+						"wood": 410,
+						"stone": 307,
+						"iron": 38,
+						"gold": 15
 					},
 					"time": 153.0
 				}
@@ -895,9 +941,10 @@
 				},
 				{
 					"cost": {
-						"wood": 240,
-						"stone": 240,
-						"iron": 60
+						"wood": 360,
+						"stone": 360,
+						"iron": 90,
+						"gold": 5
 					},
 					"time": 90.0
 				}
@@ -932,17 +979,19 @@
 				},
 				{
 					"cost": {
-						"wood": 180,
-						"stone": 240,
-						"iron": 90
+						"wood": 270,
+						"stone": 360,
+						"iron": 135,
+						"gold": 5
 					},
 					"time": 90.0
 				},
 				{
 					"cost": {
-						"wood": 400,
-						"stone": 480,
-						"iron": 224
+						"wood": 640,
+						"stone": 768,
+						"iron": 358,
+						"gold": 15
 					},
 					"time": 204.0
 				}
@@ -966,17 +1015,19 @@
 				},
 				{
 					"cost": {
-						"wood": 105,
-						"stone": 75,
-						"iron": 15
+						"wood": 158,
+						"stone": 113,
+						"iron": 23,
+						"gold": 5
 					},
 					"time": 90.0
 				},
 				{
 					"cost": {
-						"wood": 240,
-						"stone": 192,
-						"iron": 64
+						"wood": 384,
+						"stone": 307,
+						"iron": 102,
+						"gold": 15
 					},
 					"time": 204.0
 				}
@@ -998,11 +1049,11 @@
 	"units": {
 		"footman": {
 			"cost": {
+				"gold": 7,
 				"wood": 0,
 				"stone": 0,
 				"iron": 3,
-				"grain": 0,
-				"silver": 70
+				"grain": 0
 			},
 			"upkeep": 0.6,
 			"gold_upkeep": 0.0,
@@ -1010,11 +1061,11 @@
 		},
 		"spearman": {
 			"cost": {
+				"gold": 7,
 				"wood": 2,
 				"stone": 0,
 				"iron": 2,
-				"grain": 0,
-				"silver": 70
+				"grain": 0
 			},
 			"upkeep": 0.6,
 			"gold_upkeep": 0.0,
@@ -1022,11 +1073,11 @@
 		},
 		"bowman": {
 			"cost": {
+				"gold": 5,
 				"wood": 3,
 				"stone": 0,
 				"iron": 0,
-				"grain": 0,
-				"silver": 50
+				"grain": 0
 			},
 			"upkeep": 0.6,
 			"gold_upkeep": 0.0,
@@ -1034,11 +1085,11 @@
 		},
 		"slinger": {
 			"cost": {
+				"gold": 3,
 				"wood": 0,
 				"stone": 3,
 				"iron": 0,
-				"grain": 0,
-				"silver": 30
+				"grain": 0
 			},
 			"upkeep": 0.6,
 			"gold_upkeep": 0.0,
@@ -1046,11 +1097,11 @@
 		},
 		"trained_footman": {
 			"cost": {
+				"gold": 25,
 				"wood": 2,
 				"stone": 0,
 				"iron": 8,
-				"grain": 0,
-				"gold": 25
+				"grain": 0
 			},
 			"upkeep": 1.2,
 			"gold_upkeep": 1.0,
@@ -1058,11 +1109,11 @@
 		},
 		"trained_spearman": {
 			"cost": {
+				"gold": 25,
 				"wood": 2,
 				"stone": 0,
 				"iron": 9,
-				"grain": 0,
-				"gold": 25
+				"grain": 0
 			},
 			"upkeep": 1.2,
 			"gold_upkeep": 1.0,
@@ -1070,11 +1121,11 @@
 		},
 		"crossbowman": {
 			"cost": {
+				"gold": 30,
 				"wood": 5,
 				"stone": 0,
 				"iron": 10,
-				"grain": 0,
-				"gold": 30
+				"grain": 0
 			},
 			"upkeep": 1.2,
 			"gold_upkeep": 1.5,
@@ -1082,11 +1133,11 @@
 		},
 		"skilled_bowman": {
 			"cost": {
+				"gold": 28,
 				"wood": 8,
 				"stone": 0,
 				"iron": 4,
-				"grain": 0,
-				"gold": 28
+				"grain": 0
 			},
 			"upkeep": 1.2,
 			"gold_upkeep": 1.5,
@@ -1094,11 +1145,11 @@
 		},
 		"skilled_arbalest": {
 			"cost": {
+				"gold": 56,
 				"wood": 10,
 				"stone": 0,
 				"iron": 14,
-				"grain": 0,
-				"gold": 56
+				"grain": 0
 			},
 			"upkeep": 1.5,
 			"gold_upkeep": 3.0,
@@ -1106,11 +1157,11 @@
 		},
 		"catapult": {
 			"cost": {
+				"gold": 63,
 				"wood": 15,
 				"stone": 15,
 				"iron": 10,
-				"grain": 0,
-				"gold": 63
+				"grain": 0
 			},
 			"upkeep": 2.0,
 			"gold_upkeep": 3.0,
@@ -1118,11 +1169,11 @@
 		},
 		"siege_engine": {
 			"cost": {
+				"gold": 125,
 				"wood": 30,
 				"stone": 25,
 				"iron": 30,
-				"grain": 0,
-				"gold": 125
+				"grain": 0
 			},
 			"upkeep": 3.0,
 			"gold_upkeep": 6.0,
@@ -1131,7 +1182,7 @@
 	},
 	"raid_max_targets": 5,
 	"raid_tile_payout": {
-		"base_silver": 40,
+		"base_gold": 4,
 		"defender_share": 0.08
 	},
 	"raid_downtime": {
@@ -1148,10 +1199,10 @@
 	"army_send_cost": {
 		"raid": {
 			"base": {
-				"silver": 20
+				"gold": 2
 			},
 			"per_unit": {
-				"silver": 2
+				"gold": 0.2
 			}
 		},
 		"capture": {
@@ -1159,7 +1210,7 @@
 				"gold": 15
 			},
 			"per_unit": {
-				"silver": 5
+				"gold": 0.5
 			}
 		}
 	},
