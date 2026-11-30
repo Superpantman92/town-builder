@@ -200,6 +200,7 @@ static func restore(game: Object, snap: Dictionary, version: int = VERSION) -> S
 		var tl := TownMood.new()
 		tl.reset(int(game.get("match_seed")))
 		game.set("town_life", tl)
+		game.set("_life_acc", 0.0)
 	for o: Object in dec._objs:
 		if o != null and o.has_method("_after_load"):
 			o.call("_after_load")

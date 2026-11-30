@@ -8,14 +8,14 @@ extends RefCounted
 ## per think, through Game.toggle_edict like the player).
 
 
-## Situation of `owner`: average / lowest mood, strikes, gold, grain trend, war.
+## Situation of `owner`: average / lowest mood, strikes, gold, grain reserves, war.
 static func situation(game: Node, owner: String) -> Dictionary:
 	var tl: TownMood = game.town_life
 	var n: int = 0
 	var total: float = 0.0
 	var low: float = 100.0
 	var strikes: int = 0
-	var grain_net: float = 0.0
+	var grain_eta_s: float = INF
 	for id: String in game.town_order:
 		var t: Town = game.towns[id]
 		if t.owner != owner or t.is_fort:
@@ -26,7 +26,7 @@ static func situation(game: Node, owner: String) -> Dictionary:
 		low = minf(low, m)
 		if tl.striking(id):
 			strikes += 1
-		grain_net += float(Economy.net_rates(t).get("grain", 0.0))
+		grain_eta_s = minf(grain_eta_s, AdvisorTips.grain_eta_s(t))
 	var war: bool = false
 	for o: String in game.lords():
 		if o != owner and game.towns_held(o) > 0 and game.at_war(owner, o):
@@ -37,7 +37,7 @@ static func situation(game: Node, owner: String) -> Dictionary:
 		if String(c.get("owner", "")) == owner:
 			caravans += 1
 	return {"towns": n, "avg": total / maxf(1.0, float(n)), "low": low if n > 0 else 60.0,
-		"strikes": strikes, "grain_net": grain_net, "war": war, "caravans": caravans,
+		"strikes": strikes, "grain_eta_s": grain_eta_s, "war": war, "caravans": caravans,
 		"gold": float(home.stock.get("gold", 0)) if home != null else 0.0,
 		"market": home.level("market") if home != null else 0,
 		"rep": tl.rep(owner)}
@@ -50,7 +50,8 @@ static func score(edict: String, s: Dictionary) -> float:
 	var gold: float = float(s["gold"])
 	match edict:
 		"harvest_tithe":
-			return (0.7 if float(s["grain_net"]) < 2.0 else 0.2) + (0.3 if avg >= 60.0 else 0.0) \
+			var low_grain: bool = float(s["grain_eta_s"]) <= TownMood.num("ai", "grain_reserve_s", 150.0)
+			return (1.0 if low_grain else 0.2) + (0.3 if avg >= 60.0 else 0.0) \
 				- (1.2 if low < 45.0 else 0.0)
 		"conscription":
 			return (1.0 if bool(s["war"]) else -0.3) - (1.0 if low < 40.0 else 0.0)
@@ -77,6 +78,14 @@ static func score(edict: String, s: Dictionary) -> float:
 
 
 ## One edict decision for `owner`. Returns the edict toggled ("" for none).
+static func think_if_due(game: Node, owner: String) -> String:
+	var tl: TownMood = game.town_life
+	if game.clock < float(tl.next_think.get(owner, TownMood.num("ai", "first_think_s", 60.0))):
+		return ""
+	tl.next_think[owner] = game.clock + TownMood.num("ai", "think_every_s", 45.0)
+	return think(game, owner, owner if owner in ["baron", "warlord", "merchant"] else "player")
+
+
 static func think(game: Node, owner: String, personality: String) -> String:
 	var tl: TownMood = game.town_life
 	var s: Dictionary = situation(game, owner)

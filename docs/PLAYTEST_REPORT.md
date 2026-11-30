@@ -1287,3 +1287,51 @@ Harness: `./tools/playtest.sh --seeds 12 --minutes 45` on Classic, Normal, seed 
 
 ### Round 9 PM adjustment after merging caravans (#203)
 With caravans on main, round-9 settings gave human-like Normal 3/12 (seeds 1000-1011). Normal `ai_income` 0.88 → 0.82: 6/12 (seeds 1000-1011) and 7/12 (seeds 2000-2011) = 54%, inside the 35-55% target. Easy stays 9/12.
+
+# Town life (issue #209)
+
+Classic, Normal, 12 seeds × 45 minutes per mode and seed set. Set A is 1000–1011 and set B is 2000–2011. The baseline is `main` at `8dea92c`.
+
+```sh
+./tools/playtest.sh --seed 1000 --seeds 12 --minutes 45 --difficulty normal
+./tools/playtest.sh --seed 1000 --seeds 12 --minutes 45 --difficulty normal --player human_like
+```
+
+Repeat both commands with `--seed 2000` for set B.
+
+| Mode | Set | Build | Wins (Baron / Merchant / Player / Warlord) | Battles per match | Joint ops won / executed | Market fills | Caravans ambushed |
+| --- | --- | --- | --- | ---: | ---: | ---: | ---: |
+| AI-vs-AI | A | Baseline | 2 / 5 / 3 / 2 | 4.6 | 7 / 10 | 1232 | 6.6% |
+| AI-vs-AI | A | Town life | 3 / 1 / 3 / 5 | 4.8 | 4 / 5 | 999 | 7.1% |
+| AI-vs-AI | B | Baseline | 2 / 3 / 5 / 2 | 5.8 | 5 / 9 | 1058 | 7.9% |
+| AI-vs-AI | B | Town life | 6 / 2 / 1 / 3 | 5.2 | 3 / 8 | 1024 | 7.1% |
+| Human-like | A | Baseline | 1 / 1 / 6 / 4 | 3.7 | 8 / 11 | 1400 | 5.9% |
+| Human-like | A | Town life | 1 / 3 / 5 / 3 | 3.4 | 4 / 8 | 1301 | 6.3% |
+| Human-like | B | Baseline | 2 / 1 / 7 / 2 | 4.1 | 6 / 12 | 1165 | 8.0% |
+| Human-like | B | Town life | 4 / 1 / 6 / 1 | 4.2 | 8 / 11 | 1192 | 9.2% |
+
+Human-like Normal won **11/24 (45.8%)**, down from **13/24 (54.2%)** at baseline. Each seed set landed within the 35–55% target. The Warlord won **8/24** AI-vs-AI matches, up from **4/24**. Ambush rates stayed within 5–15%. Market fills across both seed sets fell 11.7% in AI-vs-AI and 2.8% in human-like games, with zero bank fallback fills and zero citizen starvation in all four after-batches.
+
+Joint-op success stayed within the round-9 40–65% range across each mode (**54%** AI-vs-AI and **63%** human-like). Frequency fell below one per match, from **0.79 to 0.54** in AI-vs-AI and **0.96 to 0.79** in human-like games.
+
+| Mode | Set | Mood samples [0,25) / [25,50) / [50,75) / [75,100] | Strikes | Mood-triggered revolts | Matches with edicts | Edicts enacted |
+| --- | --- | --- | ---: | ---: | ---: | ---: |
+| AI-vs-AI | A | 10 / 267 / 3987 / 0 | 1 | 0 | 12/12 | 104 |
+| AI-vs-AI | B | 0 / 358 / 3946 / 0 | 0 | 0 | 12/12 | 116 |
+| Human-like | A | 0 / 300 / 3988 / 0 | 0 | 0 | 12/12 | 94 |
+| Human-like | B | 0 / 240 / 3984 / 0 | 0 | 0 | 12/12 | 108 |
+
+The harness samples each held town's mood every 30 simulated seconds. The baseline predates town mood. The existing scripted late-game Peasant Revolt crisis occurred 16 times in baseline runs and 18 times in the town-life runs. The zero mood-triggered revolts meet the target of at most one per three matches. A regression test exercises prolonged low mood through strike and revolt.
+
+| Edict | AI-vs-AI enactments | Human-like games, all lords |
+| --- | ---: | ---: |
+| Harvest Tithe | 14 | 11 |
+| Conscription | 101 | 91 |
+| Market Charter | 24 | 24 |
+| Festival | 2 | 5 |
+| Martial Law | 1 | 0 |
+| Open Roads | 24 | 24 |
+| Poor Relief | 18 | 16 |
+| Forced Labour | 36 | 31 |
+
+The human-like bot spent **52** actions on policies across its 24 matches, including **37** enactments. The first pass treated slow grain income as a reason to proclaim Harvest Tithe, leading to **129** proclamations across the two set-A modes and **7/12** Normal wins for the human-like bot. Using a local grain reserve warning at 150 seconds reduced set-A Tithe enactments to **13** and brought the win rate into range. This also restored the seeded AI march regression check.

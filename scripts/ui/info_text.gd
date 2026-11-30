@@ -57,15 +57,14 @@ static func portrait(sel: Dictionary) -> Dictionary:
 				return out
 			out["title"] = t.display_name
 			var managed: String = "Your capital" if t.id == Game.PLAYER_TOWN else "Your managed town"
-			out["subtitle"] = managed if kind == "none" else "Your town · Town Hall L%d" % t.level("town_hall")
+			var status: String = managed if kind == "none" else "Town Hall L%d" % t.level("town_hall")
+			out["subtitle"] = "%s · Mood %d" % [status, roundi(Game.town_mood(t.id))]
 			out["owner"] = t.owner
 			out["color"] = Palette.lord(t.owner, t.color)
 			lines.append("Wall L%d · Garrison %d · Plots %d/%d" % [t.level("wall"), t.unit_count(), t.plots_used(), t.plot_cap()])
 			lines.append("Armies %d/%d · Build queue %d/%d" % [Game.armies_of_town(t.id).size(), Game.army_cap(t.id), t.queue.size(), t.queue_slots()])
 			var pr: Dictionary = population_readout(t)
 			lines.append("%s · %s" % [pr["pop_text"], pr["food_text"]])
-			# Issue #209: mood and its top 3 reasons.
-			lines.append(EdictsPanel.mood_line(t.id))
 			if not t.queue.is_empty():
 				var q: Dictionary = t.queue[0]
 				out["bar"] = 1.0 - float(q["time_left"]) / maxf(float(q["time_total"]), 0.001)
@@ -184,6 +183,8 @@ static func describe(sel: Dictionary) -> String:
 	var lines: PackedStringArray = ["[b]%s[/b]" % p["title"], String(p["subtitle"])]
 	for l: String in p["lines"]:
 		lines.append(l)
+	if sel.get("kind", "") == "own_town":
+		lines.append(EdictsPanel.mood_line(String(sel.get("site", Game.player_town_id()))))
 	if sel.get("kind", "") in ["enemy_town", "fort"]:
 		lines.append_array(inspect_lines(String(sel.get("site", ""))))
 	if sel.get("kind", "") == "building" or sel.get("kind", "") == "plot":

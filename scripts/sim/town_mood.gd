@@ -13,7 +13,7 @@ extends RefCounted
 ##
 ## Game (scripts/sim/game_state.gd, "Issue #209" section) feeds the per-town
 ## context, pays costs and applies the effects. Tuning: data/edicts.json,
-## GDD section 41.
+## GDD section 44.
 
 const PATH := "res://data/edicts.json"
 

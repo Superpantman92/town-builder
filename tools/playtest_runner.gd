@@ -715,6 +715,7 @@ func _run_summary() -> Dictionary:
 		"builds": _cur["builds"],
 		"arc": _arc_summary(),
 		"trade_roads": _trade_roads_summary(),
+		"town_life": (_g().town_life.stats as Dictionary).duplicate(true),
 	}
 	var owners: Array[String] = _g().lords()
 	var most_towns: int = 0
@@ -1034,6 +1035,10 @@ func _aggregate() -> Dictionary:
 		"crown_winners": {}, "crown_reasons": {}, "events": {}, "coalitions": 0, "oaths": 0,
 		"mercenaries": 0, "bandit_raids": 0, "diplomacy": {},
 		"route_usage": _blank_route_usage(),
+		"town_life": {
+			"strikes": 0, "revolts": 0, "matches_with_edicts": 0,
+			"mood_buckets": {}, "enacted": {}, "by_edict": {},
+		},
 	}
 	var runs: Array = _report["runs"]
 	var n: int = runs.size()
@@ -1042,6 +1047,13 @@ func _aggregate() -> Dictionary:
 	var th3_sum: float = 0.0
 	for run: Dictionary in runs:
 		var s: Dictionary = run["summary"]
+		var life: Dictionary = s["town_life"]
+		var life_total: Dictionary = agg["town_life"]
+		_add_counts(life_total, life)
+		for key: String in ["mood_buckets", "enacted", "by_edict"]:
+			_add_counts(life_total[key], life[key])
+		if not (life["enacted"] as Dictionary).is_empty():
+			life_total["matches_with_edicts"] += 1
 		var sum: float = float(s["duration_s"])
 		agg["match_length_avg_s"] = float(agg["match_length_avg_s"]) + sum
 		if bool(s["match_over"]):
@@ -1218,6 +1230,10 @@ static func markdown(report: Dictionary) -> String:
 		_json_inline(agg["crown_winners"]), _json_inline(agg["crown_reasons"]), _crowns_runs(report["runs"])])
 	lines.append("World events: %s. Bandit raids: %d. Mercenaries hired: %d. Coalitions: %d. Vengeance oaths: %d." % [
 		_json_inline(agg["events"]), int(agg["bandit_raids"]), int(agg["mercenaries"]), int(agg["coalitions"]), int(agg["oaths"])])
+	var life: Dictionary = agg["town_life"]
+	lines.append("Town life: mood samples %s. Strikes %d, mood-triggered revolts %d. Edicts enacted in %d/%d matches, by lord %s and by edict %s." % [
+		_json_inline(life["mood_buckets"]), int(life["strikes"]), int(life["revolts"]),
+		int(life["matches_with_edicts"]), int(agg["runs"]), _json_inline(life["enacted"]), _json_inline(life["by_edict"])])
 	var dip: Dictionary = agg.get("diplomacy", {})
 	lines.append("Diplomacy: pacts %d, alliances %d, betrayals %d, tributes %d (%d gold), trade deals %d, joint attacks %d, ceasefires %d, defence joins %d, voided %d, lord messages %d." % [
 		int(dip.get("pacts", 0)), int(dip.get("alliances", 0)), int(dip.get("betrayals", 0)), int(dip.get("tributes", 0)),

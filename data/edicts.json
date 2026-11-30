@@ -1,5 +1,5 @@
 {
-	"_comment": "Issue #209: town mood, edicts and realm reputation. Read via TownLife.cfg(). GDD section 41.",
+	"_comment": "Issue #209: town mood, edicts and realm reputation. Read via TownMood.cfg(). GDD section 44.",
 	"mood": {
 		"_comment": "Each town's mood (0-100) drifts toward a target built from the factors below at drift_per_min points per minute.",
 		"start": 60.0,
@@ -15,6 +15,7 @@
 		"defeat": -6.0,
 		"defeat_max": -24.0,
 		"defeat_decay_s": 240.0,
+		"capture_cap": 40.0,
 		"burned_plot": -3.0,
 		"burned_max": -15.0,
 		"plague": -15.0,
@@ -52,15 +53,12 @@
 		"answered_aid": 4.0,
 		"sacked_town": -8.0,
 		"revolt": -10.0,
-		"festival": 4.0,
 		"just_crowns": 1,
-		"tyrant_crowns": -1,
-		"chancellor_min": -40.0
+		"tyrant_crowns": -1
 	},
 	"rules": {
 		"max_active": 3,
-		"min_active_s": 60.0,
-		"_comment": "Unlock: edicts open at unlock_s on the match clock."
+		"min_active_s": 60.0
 	},
 	"edicts": {
 		"harvest_tithe": {
@@ -84,7 +82,7 @@
 		},
 		"market_charter": {
 			"name": "Market Charter",
-			"text": "Market swaps cost one less resource per unit. Gold income -20%. Mood +3.",
+			"text": "Market swaps cost one less resource per unit. Gold production -20%. Mood +3.",
 			"cost": {"gold": 10},
 			"mood": 3.0,
 			"mult": {"gold": -0.20},
@@ -94,7 +92,7 @@
 		},
 		"festival": {
 			"name": "Festival",
-			"text": "Costs gold and grain for a burst of mood (+20) in every town for 2 minutes. Long cooldown.",
+			"text": "Mood rises by 10 now and its target rises by 20 for 2 minutes. Long cooldown.",
 			"cost": {"gold": 15, "grain": 30},
 			"mood": 20.0,
 			"duration_s": 120.0,
@@ -116,7 +114,7 @@
 		},
 		"open_roads": {
 			"name": "Open Roads",
-			"text": "Caravans move 25% faster and pay +10% gold. Ambush risk on your caravans +60%. Mood +2.",
+			"text": "Caravans move 25% faster. Gold production +10%. Road ambush risk on your caravans +60%. Mood +2.",
 			"cost": {},
 			"mood": 2.0,
 			"mult": {"gold": 0.10},
@@ -148,6 +146,7 @@
 		"_comment": "AI lords re-think edicts every think_every_s. Personality preferences add to each edict's situational score; scores above enact_at are enacted, active edicts below drop_at are revoked.",
 		"think_every_s": 45.0,
 		"first_think_s": 60.0,
+		"grain_reserve_s": 150.0,
 		"enact_at": 1.0,
 		"drop_at": 0.2,
 		"personality": {

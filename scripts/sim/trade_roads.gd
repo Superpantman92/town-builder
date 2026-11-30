@@ -224,6 +224,10 @@ func _edge_time(a: String, b: String) -> float:
 	return Game.roads.edge_length(a, b) / maxf(0.05, speed)
 
 
+func _caravan_speed_mult(c: Dictionary) -> float:
+	return 1.0 + Game.town_life.edict_value(String(c["owner"]), "caravan_speed")
+
+
 ## Ambush chance when a caravan of `owner` (bought from `seller_owner`) enters
 ## edge a-b. Returns {"p", "by"} (the most dangerous lord).
 func edge_risk(owner: String, seller_owner: String, a: String, b: String, escort: int = 0) -> Dictionary:
@@ -519,8 +523,7 @@ func _expire_embargoes() -> void:
 func _advance(c: Dictionary, dt: float) -> bool:
 	var path: Array = c["path"]
 	var left: float = dt
-	var speed_base: float = num("caravan_speed", 2.4) \
-		* (1.0 + Game.town_life.edict_value(String(c.get("owner", "")), "caravan_speed"))
+	var speed_base: float = num("caravan_speed", 2.4) * _caravan_speed_mult(c)
 	while left > 0.0:
 		var i: int = int(c["edge"])
 		if i >= path.size() - 1:
@@ -566,7 +569,7 @@ func eta(c: Dictionary) -> float:
 	if i < path.size() - 1:
 		total -= maxf(0.0, float(c["into"])) / (num("caravan_speed", 2.4)
 			* float(route_cfg(_route_type(String(path[i]), String(path[i + 1]))).get("speed", 1.0)))
-	return maxf(0.0, total)
+	return maxf(0.0, total / _caravan_speed_mult(c))
 
 
 func caravan(id: int) -> Dictionary:

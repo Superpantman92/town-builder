@@ -62,15 +62,13 @@ func test_low_mood_strikes_then_revolts_and_martial_law_stops_it() -> void:
 	var tm := TownMood.new()
 	tm.reset()
 	tm.set_mood("x", 5.0)
-	var events: Array[String] = []
-	for i: int in 400:
-		var ev: String = tm.step_town("x", "player", {"hungry": true, "plague": true, "famine": true, "burned": 6}, 1.0, float(i))
-		if ev != "":
-			events.append(ev)
-		if ev == "revolt":
-			break
-	assert_eq(events[0], "strike")
-	assert_true(events.has("revolt"))
+	var provoked: Dictionary = {"hungry": true, "plague": true, "famine": true, "burned": 6}
+	var strike_after: float = TownMood.num("unrest", "strike_after_s", 60.0)
+	var revolt_after: float = TownMood.num("unrest", "revolt_after_s", 120.0)
+	assert_eq(tm.step_town("x", "player", provoked, strike_after - 1.0, strike_after - 1.0), "")
+	assert_eq(tm.step_town("x", "player", provoked, 1.0, strike_after), "strike")
+	assert_eq(tm.step_town("x", "player", provoked, revolt_after - 1.0, strike_after + revolt_after - 1.0), "")
+	assert_eq(tm.step_town("x", "player", provoked, 1.0, strike_after + revolt_after), "revolt")
 	assert_eq(int(tm.stats["revolts"]), 1)
 	assert_eq(tm.mood("x"), TownMood.num("unrest", "after_revolt_mood", 45.0), "a revolt vents the anger")
 	var tm2 := TownMood.new()
@@ -158,17 +156,21 @@ func test_betrayal_lowers_reputation_and_tyrants_cannot_be_chancellor() -> void:
 	var t: Dictionary = Game.treaties.make("pact", "baron", "warlord", {}, Game.clock)
 	assert_true(Game.break_treaty("baron", int(t["id"])))
 	assert_lt(Game.reputation_of("baron"), 0.0)
-	Game.town_life.add_rep("baron", -80.0)
+	Game.town_life.add_rep("baron", TownMood.num("reputation", "tyrant_at", -40.0) - Game.reputation_of("baron"))
 	assert_eq(Game.town_life.standing("baron"), "tyrant")
 	assert_eq(Game.title_claim_reason("baron", "chancellor"), "A tyrant cannot be Chancellor")
+	assert_eq(Game.title_contest_reason("baron", "chancellor"), "A tyrant cannot be Chancellor")
 	assert_eq(Game.town_life.crowns_of("baron"), -1)
 	Game.town_life.add_rep("merchant", 80.0)
 	assert_eq(Game.town_life.crowns_of("merchant"), 1)
 
 
 func test_martial_law_costs_a_crown() -> void:
-	Game.town_life.enact("warlord", "martial_law", 0.0)
-	assert_eq(Game.town_life.crowns_of("warlord"), -1 if Game.town_life.standing("warlord") != "just" else 0)
+	Game._arc_check_crowns()
+	var before: int = Game.crowns_of("warlord")
+	assert_true(Game.toggle_edict("warlord", "martial_law"))
+	Game._arc_check_crowns()
+	assert_eq(Game.crowns_of("warlord"), before - 1)
 
 
 func test_reputation_moves_diplomacy_judgement() -> void:
@@ -181,6 +183,8 @@ func test_reputation_moves_diplomacy_judgement() -> void:
 	var s_tyrant: float = float(DiploJudge.evaluate("pact", {}, tyrant)["score"])
 	assert_gt(s_just, s_tyrant)
 	assert_eq(String(DiploJudge.evaluate("alliance", {}, tyrant)["reason"]), "Distrusts a tyrant")
+	Game.town_life.add_rep("warlord", -80.0)
+	assert_eq(Game.diplo_context("baron", "warlord", "pact", {})["reputation"], -80.0)
 
 
 func test_revolt_raises_rebels_at_that_town() -> void:
@@ -218,25 +222,65 @@ func test_ai_lords_use_edicts_over_a_match_stretch() -> void:
 	assert_gt(enacted.size(), 0, "AI lords proclaim edicts")
 
 
+func test_ai_uses_harvest_tithe_when_grain_reserves_are_running_out() -> void:
+	var t: Town = _home()
+	t.units = {"footman": 30}
+	t.stock["grain"] = 1000.0
+	assert_eq(EdictAi.think(Game, t.owner, "player"), "")
+	t.stock["grain"] = 1.0
+	assert_eq(EdictAi.think(Game, t.owner, "player"), "harvest_tithe")
+
+
+func test_human_like_player_uses_one_action_to_proclaim_a_festival() -> void:
+	var bot := HumanLikePlayer.new(Game.PLAYER_TOWN, Game.PLAYER_TOWN)
+	Game.ai[Game.PLAYER_TOWN] = bot
+	Game.clock = TownMood.num("ai", "first_think_s", 60.0)
+	var t: Town = _home()
+	Treasury.add(t, 100)
+	t.stock["grain"] = 200.0
+	Game.town_life.set_mood(t.id, 30.0)
+	Game._life_ai_step()
+	assert_false(Game.town_life.is_active(bot.owner, "festival"), "the AI lord scheduler leaves the bot's edicts to it")
+	bot.tokens = 0.0
+	bot.think()
+	assert_false(Game.town_life.is_active(bot.owner, "festival"))
+	bot.tokens = 1.0
+	bot.think()
+	assert_true(Game.town_life.is_active(bot.owner, "festival"))
+	assert_eq(bot.actions_by_kind.get("edict"), 1)
+	assert_eq(bot.tokens, 0.0)
+
+
 func test_save_load_keeps_edicts_moods_and_reputation() -> void:
 	var t: Town = _home()
-	Game.town_life.enact(Game.PLAYER_TOWN, "open_roads", 0.0)
+	assert_true(Game.toggle_edict(Game.PLAYER_TOWN, "open_roads"))
 	Game.town_life.set_mood(t.id, 33.0)
 	Game.town_life.add_rep("baron", -25.0)
-	var snap: Dictionary = SaveGame.snapshot(Game)
+	Game.town_life.unrest[t.id] = {"state": "strike", "low_s": 60.0, "revolt_s": 3.0}
+	Game.town_life.next_think["baron"] = 45.0
+	var snap: Dictionary = bytes_to_var(var_to_bytes(SaveGame.snapshot(Game)))
 	Game.new_game(1, "normal")
 	assert_eq(SaveGame.restore(Game, snap), "")
 	assert_true(Game.town_life.is_active(Game.PLAYER_TOWN, "open_roads"))
+	assert_gt(Game.town_life.cooldown_left(Game.PLAYER_TOWN, "open_roads", Game.clock), 0.0)
 	assert_almost_eq(Game.town_mood(t.id), 33.0, 0.01)
 	assert_almost_eq(Game.reputation_of("baron"), -25.0, 0.01)
+	assert_eq(Game.town_life.unrest[t.id]["revolt_s"], 3.0)
+	assert_eq(Game.town_life.next_think["baron"], 45.0)
+	assert_almost_eq(float(Game.player_town().life_mult["wood"]), Game.town_life.production_mult(t.id, Game.PLAYER_TOWN, "wood"), 0.001)
 
 
 func test_old_save_gets_a_fresh_town_mood() -> void:
 	var snap: Dictionary = SaveGame.snapshot(Game)
 	(snap["root"] as Dictionary).erase("town_life")
+	(snap["root"] as Dictionary).erase("_life_acc")
 	Game.town_life.enact(Game.PLAYER_TOWN, "open_roads", 0.0)
+	Game._life_acc = 0.75
 	assert_eq(SaveGame.restore(Game, snap, 6), "")
 	assert_false(Game.town_life.is_active(Game.PLAYER_TOWN, "open_roads"), "a version 6 save starts with no edicts")
+	assert_eq(Game.town_mood(Game.PLAYER_TOWN), TownMood.num("mood", "start", 60.0))
+	assert_eq(Game.reputation_of(Game.PLAYER_TOWN), 0.0)
+	assert_eq(Game._life_acc, 0.0)
 	assert_eq(SaveGame.VERSION, 7)
 
 
