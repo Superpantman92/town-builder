@@ -303,6 +303,9 @@ func test_build_queue_and_trade_rows_fit_at_presentation_sizes() -> void:
 
 
 func test_build_grid_pages_show_complete_cards_at_narrow_size() -> void:
+	var text_scale: float = Settings.text_scale
+	Settings.text_scale = Settings.TEXT_SCALE_MAX
+	Settings._accessibility.refresh()
 	var main: Node3D = _match(Vector2i(853, 480))
 	var tab: BuildTab = main.ui.modal.build_tab
 	var town: Town = Game.player_town()
@@ -325,6 +328,9 @@ func test_build_grid_pages_show_complete_cards_at_narrow_size() -> void:
 				assert_false(seen.has(id))
 				seen[id] = true
 				assert_true(tab.get_global_rect().encloses(card.get_global_rect()), "%s fully visible" % id)
+				var title: Label = tab._rows[id]["title"]
+				assert_gte(title.size.x, title.get_minimum_size().x, "%s shows the whole name" % id)
+				_assert_disjoint(title, tab._rows[id]["badge"])
 				if tab._pager.visible:
 					_assert_disjoint(card, tab._pager)
 		if tab._next.disabled:
@@ -332,6 +338,8 @@ func test_build_grid_pages_show_complete_cards_at_narrow_size() -> void:
 		tab._next.pressed.emit()
 		await wait_process_frames(3)
 	assert_eq(seen.size(), tab._rows.size())
+	Settings.text_scale = text_scale
+	Settings._accessibility.refresh()
 
 
 func test_sell_popover_leaves_notifications_and_attack_banner_clear() -> void:

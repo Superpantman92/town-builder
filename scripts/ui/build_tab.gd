@@ -176,7 +176,6 @@ func _make_card(key: String) -> Control:
 	title.name = "Title"
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.add_theme_font_size_override("font_size", 14)
-	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	head.add_child(title)
 	var badge_frame := PanelContainer.new()
 	badge_frame.name = "LevelBadge"
