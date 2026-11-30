@@ -6,26 +6,57 @@ extends Node3D
 @export var field_type: String = "farm"
 @export var level: int = 1
 @export var burned: bool = false
+@export var producing: bool = false
 ## Seconds since it burned (TownVisual keeps it across rebuilds).
 @export var burn_age: float = 0.0
 
 var fire: PlotFire
+var _crop_rows: Array[MeshInstance3D] = []
+var _wind_time: float = 0.0
+static var _wind_material: ShaderMaterial
 
+const BUILDING_VISUAL := preload("res://scripts/world/building_visual.gd")
+const CROP_WIND := preload("res://scripts/world/crop_wind.gdshader")
 const SIZE := 7.0
 
 
 func _ready() -> void:
+	set_process(false)
 	if burned:
 		_build_fire()
 		return
-	var model_id: String = "bld_" + field_type
+	var model_id: String = BUILDING_VISUAL.model_for_level(field_type, level)
 	if ModelLibrary.has_model(model_id):
-		add_child(ModelLibrary.instance(model_id))
+		var model: Node3D = ModelLibrary.instance(model_id)
+		model.scale.y = 1.0 + 0.1 * (level - 1)
+		add_child(model)
+		if producing:
+			TownParticles.chimney_on_model(self, model)
+		if field_type == "farm" and DisplayServer.get_name() != "headless":
+			_add_crop_wind(model)
 	else:
 		_build_primitives()
+		set_process(not _crop_rows.is_empty() and DisplayServer.get_name() != "headless")
 	# The plots have fixed footprints. Posts mark the level on either art path.
 	for i: int in mini(level, 10):
 		MeshKit.box(self, Vector3(0.18, 0.6, 0.18), Vector3(-SIZE / 2.0 + 0.3 + i * 0.7, 0.3, SIZE / 2.0 + 0.3), Palette.WOOD_DARK)
+
+
+func _add_crop_wind(model: Node3D) -> void:
+	var crops: MeshInstance3D = model.find_child("Crops", true, false) as MeshInstance3D
+	if crops == null:
+		return
+	if _wind_material == null:
+		_wind_material = ShaderMaterial.new()
+		_wind_material.shader = CROP_WIND
+	crops.material_override = _wind_material
+	crops.custom_aabb = crops.get_aabb().grow(0.24)
+
+
+func _process(delta: float) -> void:
+	_wind_time += delta
+	for i: int in _crop_rows.size():
+		_crop_rows[i].rotation.x = sin(_wind_time * 2.3 + i * 0.76) * 0.16
 
 
 func _build_primitives() -> void:
@@ -50,6 +81,13 @@ func _build_primitives() -> void:
 				MeshKit.cylinder(self, 0.15, 0.8, p + Vector3(0, 0.4, 0), Palette.TIMBER, 5)
 				MeshKit.cone(self, 0.9, 2.2, p + Vector3(0, 1.8, 0), Palette.PINE)
 			MeshKit.box(self, Vector3(1.6, 0.5, 0.6), Vector3(2.5, 0.35, 2.8), Palette.TIMBER)
+			var shelter := Vector3(1.8, 0, 1.8)
+			MeshKit.box(self, Vector3(1.5, 1.3, 1.3), shelter + Vector3.UP * 0.65, Palette.TIMBER)
+			MeshKit.roof(self, Vector3(1.7, 0.68, 1.5), shelter + Vector3.UP * 1.62, Palette.ROOF_TILE)
+			var outlet: Vector3 = shelter + Vector3(0.47, 2.18, -0.35)
+			MeshKit.box(self, Vector3(0.31, 0.76, 0.31), outlet - Vector3.UP * 0.39, Palette.STONE_DARK)
+			if producing:
+				TownParticles.chimney(self, outlet)
 		"quarry":
 			MeshKit.box(self, Vector3(4.5, 0.2, 4.5), Vector3(0, 0.15, 0), Palette.STONE_DARK)
 			for i: int in count:
@@ -63,7 +101,8 @@ func _build_primitives() -> void:
 				MeshKit.box(self, Vector3(0.5, 0.4, 0.5), Vector3(-2.5 + i * 0.9, 0.3, 2.6), Color(0.5, 0.35, 0.3))
 		"farm":
 			for i: int in 5:
-				MeshKit.box(self, Vector3(SIZE - 0.6, 0.25 + 0.04 * level, 0.5), Vector3(0, 0.2, -2.6 + i * 1.3), Color(0.84, 0.68, 0.25))
+				_crop_rows.append(MeshKit.box(self, Vector3(SIZE - 0.6, 0.25 + 0.04 * level, 0.5),
+					Vector3(0, 0.2, -2.6 + i * 1.3), Color(0.84, 0.68, 0.25)))
 			if level >= 3:
 				MeshKit.box(self, Vector3(1.2, 1.0, 1.0), Vector3(2.8, 0.5, 2.8), Palette.TIMBER)
 

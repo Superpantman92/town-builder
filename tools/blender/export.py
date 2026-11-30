@@ -38,6 +38,15 @@ MODELS = {
     "wall_segment": defenses.wall_segment,
     "wall_tower": defenses.wall_tower,
     "wall_gate": defenses.wall_gate,
+    "wall_segment_t1": defenses.wall_segment_t1,
+    "wall_tower_t1": defenses.wall_tower_t1,
+    "wall_gate_t1": defenses.wall_gate_t1,
+    "wall_segment_t2": defenses.wall_segment_t2,
+    "wall_tower_t2": defenses.wall_tower_t2,
+    "wall_gate_t2": defenses.wall_gate_t2,
+    "wall_segment_t3": defenses.wall_segment_t3,
+    "wall_tower_t3": defenses.wall_tower_t3,
+    "wall_gate_t3": defenses.wall_gate_t3,
     "wall_gate_broken": defenses.wall_gate_broken,
     "wall_breach": defenses.wall_breach,
     "unit_footman": units.footman,
@@ -60,6 +69,21 @@ def palette_material():
     return material
 
 
+def prepare_mesh(model, material):
+    obj = model.mesh_object(material)
+    bpy.context.view_layer.objects.active = obj
+    obj.select_set(True)
+    # Pack non-overlapping UV islands for future texture work.
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.uv.smart_project(island_margin=0.004)
+    bpy.ops.object.mode_set(mode="OBJECT")
+    obj.select_set(False)
+
+    obj.data.calc_loop_triangles()
+    return obj
+
+
 def export(asset_id, output, material):
     model = Model(asset_id)
     MODELS[asset_id](model)
@@ -69,22 +93,16 @@ def export(asset_id, output, material):
         for point in model.vertices:
             point.x *= -1
             point.y *= -1
-    obj = model.mesh_object(material)
-    bpy.context.view_layer.objects.active = obj
-    obj.select_set(True)
-    # Pack non-overlapping UV islands for future texture work.
-    bpy.ops.object.mode_set(mode="EDIT")
-    bpy.ops.mesh.select_all(action="SELECT")
-    bpy.ops.uv.smart_project(island_margin=0.004)
-    bpy.ops.object.mode_set(mode="OBJECT")
-
-    if model.flag_top:
-        marker = bpy.data.objects.new("FlagTop", None)
-        bpy.context.collection.objects.link(marker)
-        marker.location = model.flag_top
-        marker.select_set(True)
-    obj.data.calc_loop_triangles()
-    triangles = len(obj.data.loop_triangles)
+    meshes = [prepare_mesh(model, material), *(prepare_mesh(detail, material) for detail in model.details)]
+    for obj in meshes:
+        obj.select_set(True)
+    for name, position in (("FlagTop", model.flag_top), ("ChimneyTop", model.chimney_top)):
+        if position is not None:
+            marker = bpy.data.objects.new(name, None)
+            bpy.context.collection.objects.link(marker)
+            marker.location = position
+            marker.select_set(True)
+    triangles = sum(len(obj.data.loop_triangles) for obj in meshes)
     limit = 750 if is_army_model else 4999
     if asset_id.startswith("wall_"):
         limit = 1200
@@ -103,7 +121,8 @@ def export(asset_id, output, material):
     print(f"{asset_id}: {triangles:,} triangles", flush=True)
     for node in list(bpy.context.selected_objects):
         bpy.data.objects.remove(node, do_unlink=True)
-    bpy.data.meshes.remove(bpy.data.meshes[asset_id])
+    for part in (model, *model.details):
+        bpy.data.meshes.remove(bpy.data.meshes[part.name])
 
 
 def main():
