@@ -9895,6 +9895,7 @@ func hostage_block_reason(holder: String, id: int) -> String:
 
 ## The holder executes a hostage. Under a live treaty this breaks it.
 func execute_hostage(holder: String, id: int) -> bool:
+	var _cmd_guard: RefCounted = _record_command("execute_hostage", [holder, id])
 	if hostage_block_reason(holder, id) != "":
 		return false
 	var h: Dictionary = accords.hostage(id)
@@ -9908,6 +9909,7 @@ func execute_hostage(holder: String, id: int) -> bool:
 
 ## The holder sends a hostage home (the treaty stays, without its guarantee).
 func release_hostage(holder: String, id: int) -> bool:
+	var _cmd_guard: RefCounted = _record_command("release_hostage", [holder, id])
 	if hostage_block_reason(holder, id) != "":
 		return false
 	_hostage_fate(accords.hostage(id), false)
@@ -10044,6 +10046,7 @@ func independence_block_reason(o: String, how: String) -> String:
 
 
 func buy_independence(o: String) -> bool:
+	var _cmd_guard: RefCounted = _record_command("buy_independence", [o])
 	if independence_block_reason(o, "buy") != "":
 		return false
 	var liege: String = accords.liege_of(o)
@@ -10058,6 +10061,7 @@ func buy_independence(o: String) -> bool:
 
 ## The vassal rises against its liege: free, with a war on its hands.
 func declare_independence(o: String) -> bool:
+	var _cmd_guard: RefCounted = _record_command("declare_independence", [o])
 	if independence_block_reason(o, "rebel") != "":
 		return false
 	_free_vassal(o, "rebellion")
@@ -10092,6 +10096,7 @@ func _accepts_fealty_demand(to: String, from: String) -> bool:
 ## Demands fealty. An AI (or the bot player) answers now; a human player
 ## gets a proposal card. {"accepted", "reason"} (+ "pending").
 func demand_fealty(from: String, to: String) -> Dictionary:
+	var _cmd_guard: RefCounted = _record_command("demand_fealty", [from, to])
 	var block: String = fealty_block_reason(from, to)
 	if block != "":
 		return {"accepted": false, "reason": block}
