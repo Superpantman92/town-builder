@@ -1474,7 +1474,10 @@ static func list_reserve(_t: Town, resource: String) -> int:
 ## AI asks are refreshed every 30s; `force` skips the gate.
 func ai_set_asks(town_id: String, force: bool = false) -> int:
 	var t: Town = town(town_id)
-	if t == null or t.owner == PLAYER_TOWN:
+	# Issue #187: an AI-run player town (AI-vs-AI playtest) lists its surplus
+	# with the player's List surplus reserve; a human player's asks stay theirs.
+	var player: bool = t != null and t.owner == PLAYER_TOWN
+	if t == null or (player and not _player_run_by_plain_ai()):
 		return 0
 	if not force:
 		var next: float = float(_ai_ask_at.get(town_id, 0.0))
@@ -1488,6 +1491,8 @@ func ai_set_asks(town_id: String, force: bool = false) -> int:
 		# into a famine; the other resources use the AI's smaller buffer,
 		# which keeps the order book liquid while the player rules stay put.
 		var reserve: int = ask_reserve if r != "grain" else -1
+		if player:
+			reserve = list_reserve(t, r)
 		order_book.set_ask(town_id, r, OrderBook.suggested_ratio(t, r, reserve), reserve)
 		count += 1
 	return count
