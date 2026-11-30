@@ -47,6 +47,15 @@ func _init(p_text: String = "", p_font_size: int = 40, p_color: Color = Color.WH
 		font.get_height(font_size)) + Vector2.ONE * outline_size * 2.0
 
 
+## Issue #209: changes the text and the cached glyph size used by layout.
+func set_label_text(p_text: String) -> void:
+	if p_text == text:
+		return
+	text = p_text
+	_glyph_size = Vector2(font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x,
+		font.get_height(font_size)) + Vector2.ONE * outline_size * 2.0
+
+
 ## Issue #177: on-screen size multiplier for a camera distance, so names grow
 ## a little at strategic zoom (data/atmosphere.json "map").
 static func scale_for(distance: float) -> float:

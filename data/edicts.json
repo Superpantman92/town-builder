@@ -1,0 +1,159 @@
+{
+	"_comment": "Issue #209: town mood, edicts and realm reputation. Read via TownMood.cfg(). GDD section 44.",
+	"mood": {
+		"_comment": "Each town's mood (0-100) drifts toward a target built from the factors below at drift_per_min points per minute.",
+		"start": 60.0,
+		"base": 55.0,
+		"drift_per_min": 6.0,
+		"fed": 6.0,
+		"hungry": -25.0,
+		"market_fare": 8.0,
+		"market_fare_level": 1,
+		"tax_per_gold": -4.0,
+		"crowded_share": 0.8,
+		"crowded": -10.0,
+		"defeat": -6.0,
+		"defeat_max": -24.0,
+		"defeat_decay_s": 240.0,
+		"capture_cap": 40.0,
+		"burned_plot": -3.0,
+		"burned_max": -15.0,
+		"plague": -15.0,
+		"famine": -12.0,
+		"crisis_home": -10.0,
+		"just": 6.0,
+		"tyrant": -6.0,
+		"high_at": 70.0,
+		"low_at": 35.0,
+		"high_production": 0.10,
+		"high_train": 0.15,
+		"low_production": -0.10,
+		"low_train": -0.10
+	},
+	"unrest": {
+		"_comment": "Below strike_at for strike_after_s a town strikes (production x strike_production). Below revolt_at for revolt_after_s while striking it revolts: the late-game Peasant revolt crisis rises there (or a local rebel band if a crisis is running). Afterwards mood resets to after_revolt_mood.",
+		"strike_at": 25.0,
+		"strike_after_s": 60.0,
+		"calm_at": 35.0,
+		"strike_production": 0.6,
+		"revolt_at": 15.0,
+		"revolt_after_s": 120.0,
+		"after_revolt_mood": 45.0,
+		"rebels": {"footman": 4, "spearman": 2},
+		"rebels_per_citizen": 0.05
+	},
+	"reputation": {
+		"_comment": "Realm-wide Just (+100) <-> Tyrant (-100) per lord. Edicts move it each minute; events move it once. Above just_at a lord is Just (+1 crown, mood bonus); below tyrant_at a Tyrant (-1 crown, mood malus, cannot claim the Chancellor title).",
+		"start": 0.0,
+		"just_at": 40.0,
+		"tyrant_at": -40.0,
+		"drift_to_zero_per_min": 0.5,
+		"betrayal": -20.0,
+		"ignored_aid": -6.0,
+		"answered_aid": 4.0,
+		"sacked_town": -8.0,
+		"revolt": -10.0,
+		"just_crowns": 1,
+		"tyrant_crowns": -1
+	},
+	"rules": {
+		"max_active": 3,
+		"min_active_s": 60.0
+	},
+	"edicts": {
+		"harvest_tithe": {
+			"name": "Harvest Tithe",
+			"text": "+25% grain in every town. Mood -8.",
+			"cost": {},
+			"mood": -8.0,
+			"mult": {"grain": 0.25},
+			"rep_per_min": -0.6,
+			"cooldown_s": 180.0
+		},
+		"conscription": {
+			"name": "Conscription",
+			"text": "Recruits train 35% faster. Production -10%, mood -5.",
+			"cost": {},
+			"mood": -5.0,
+			"train": 0.35,
+			"mult": {"all": -0.10},
+			"rep_per_min": -0.3,
+			"cooldown_s": 180.0
+		},
+		"market_charter": {
+			"name": "Market Charter",
+			"text": "Market swaps cost one less resource per unit. Gold production -20%. Mood +3.",
+			"cost": {"gold": 10},
+			"mood": 3.0,
+			"mult": {"gold": -0.20},
+			"swap_ratio": -1.0,
+			"rep_per_min": 0.2,
+			"cooldown_s": 180.0
+		},
+		"festival": {
+			"name": "Festival",
+			"text": "Mood rises by 10 now and its target rises by 20 for 2 minutes. Long cooldown.",
+			"cost": {"gold": 15, "grain": 30},
+			"mood": 20.0,
+			"duration_s": 120.0,
+			"rep_once": 4.0,
+			"cooldown_s": 480.0,
+			"pushes_mood": 10.0
+		},
+		"martial_law": {
+			"name": "Martial Law",
+			"text": "No strikes or revolts. Mood drifts at 40% speed, -1 crown while active, reputation falls.",
+			"cost": {},
+			"mood": -4.0,
+			"no_unrest": true,
+			"drift_mult": 0.4,
+			"crowns": -1,
+			"rep_once": -6.0,
+			"rep_per_min": -1.2,
+			"cooldown_s": 300.0
+		},
+		"open_roads": {
+			"name": "Open Roads",
+			"text": "Caravans move 25% faster. Gold production +10%. Road ambush risk on your caravans +60%. Mood +2.",
+			"cost": {},
+			"mood": 2.0,
+			"mult": {"gold": 0.10},
+			"caravan_speed": 0.25,
+			"ambush": 0.6,
+			"rep_per_min": 0.1,
+			"cooldown_s": 180.0
+		},
+		"poor_relief": {
+			"name": "Poor Relief",
+			"text": "Pay 1 gold per town per minute: mood +10, reputation rises.",
+			"cost": {},
+			"mood": 10.0,
+			"gold_per_town_min": 1.0,
+			"rep_per_min": 1.0,
+			"cooldown_s": 180.0
+		},
+		"forced_labour": {
+			"name": "Forced Labour",
+			"text": "+15% wood, stone and iron. Mood -12, reputation falls fast.",
+			"cost": {},
+			"mood": -12.0,
+			"mult": {"wood": 0.15, "stone": 0.15, "iron": 0.15},
+			"rep_per_min": -1.5,
+			"cooldown_s": 240.0
+		}
+	},
+	"ai": {
+		"_comment": "AI lords re-think edicts every think_every_s. Personality preferences add to each edict's situational score; scores above enact_at are enacted, active edicts below drop_at are revoked.",
+		"think_every_s": 45.0,
+		"first_think_s": 60.0,
+		"grain_reserve_s": 150.0,
+		"enact_at": 1.0,
+		"drop_at": 0.2,
+		"personality": {
+			"baron": {"poor_relief": 0.8, "festival": 0.4, "harvest_tithe": 0.3, "martial_law": -0.5, "forced_labour": -0.6},
+			"warlord": {"conscription": 1.0, "forced_labour": 0.5, "martial_law": 0.4, "poor_relief": -0.4},
+			"merchant": {"market_charter": 0.9, "open_roads": 0.9, "festival": 0.3, "conscription": -0.5},
+			"player": {"harvest_tithe": 0.3, "festival": 0.3}
+		}
+	}
+}

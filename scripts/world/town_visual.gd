@@ -18,6 +18,9 @@ const WALL_HEIGHTS: Array[float] = [1.8, 2.4, 3.4, 3.9]
 
 @export var town_id: String = "player"
 
+## Issue #209: the name label and the mood band it shows.
+var _name_label: SiteLabel
+var _mood_band: String = ""
 var _content: Node3D
 var _walls: Node3D
 var _gatehouse: Node3D
@@ -92,6 +95,9 @@ func rebuild() -> void:
 	var label := SiteLabel.new(_town.display_name, 44 if capital else 36, _lord_color().lightened(0.35), priority)
 	label.position = Vector3(0, 14, 0)
 	_content.add_child(label)
+	_name_label = label
+	_mood_band = ""
+	_sync_mood_label()
 	_life = TownLife.new()
 	_life.name = "TownLife"
 	_content.add_child(_life)
@@ -107,7 +113,21 @@ func _on_build_started(id: String, _target: String) -> void:
 		_sync_construction()
 
 
+## Issue #209: the town name carries its mood band ("Oakford (content)").
+func _sync_mood_label() -> void:
+	if _name_label == null or _town == null or not is_instance_valid(_name_label):
+		return
+	var band: String = Game.town_life.band(_town.id) if not _town.is_fort else ""
+	if band == _mood_band and _name_label.text != "":
+		return
+	_mood_band = band
+	var suffix: String = {"content": " (content)", "uneasy": " (uneasy)", "strike": " (ON STRIKE)", "": ""}.get(band, "")
+	_name_label.set_label_text(_town.display_name + suffix)
+
+
 func _on_resources_changed(id: String) -> void:
+	if id == town_id:
+		_sync_mood_label()
 	# Cancelling a job emits resources_changed without a build or plot signal.
 	if id == town_id and _town != null and _town.queue.size() != _queued_count:
 		_sync_construction()

@@ -627,7 +627,7 @@ The 30/45/60-minute AI harness drove round 3; the full before/after tables and r
 
 ## 30. Save / Load, live battle panel, UX clarity (issue #170)
 
-- **Save / Load** (`SaveGame`, `scripts/sim/save_game.gd`): the whole match is saved as an object graph of every script variable reachable from `Game` (towns, forts, armies, engagements with every BattleSim soldier / projectile / morale value, commanders, AI controllers, order book, trade board, crowns, world events, rivalry, intel reports, clock, difficulty, all RNG seeds + states). Battles are saved exactly, so a loaded match replays the same ticks. Files: `user://saves/` (IndexedDB on the web), binary `store_var`, header `{magic, version 2, info}`. Version 1 saves load as Classic. Unsupported versions or invalid magic load as "Incompatible save" and leave the match untouched.
+- **Save / Load** (`SaveGame`, `scripts/sim/save_game.gd`): the whole match is saved as an object graph of every script variable reachable from `Game` (towns, forts, armies, engagements with every BattleSim soldier / projectile / morale value, commanders, AI controllers, order book, trade board, crowns, world events, rivalry, intel reports, clock, difficulty, all RNG seeds + states). Battles are saved exactly, so a loaded match replays the same ticks. Files are stored with binary `store_var` in `user://saves/` (IndexedDB on the web), with header `{magic, version, info}`. Version 1 saves load as Classic. Version 7 adds town life (see §44). Unsupported versions or invalid magic load as "Incompatible save" and leave the match untouched.
 - Slots: **3 manual** (pause menu Save / Load) + **2 autosaves** in rotation (oldest overwritten), every **120 s** of unpaused real time and on window focus-out / browser tab hidden (> 5 s since the last). Main menu: **Continue** (newest save of any slot) and **Load**, shown only when a readable save exists.
 - **Live battle panel**: click a battle on the map (inside the 40 m engagement ring), its minimap X, or press **.**. Shows both sides (commander + level, stance, veterancy rank), terrain, gate / capture %, live counts per unit type with health and morale bars, the last **6** COUNTER! / shield-wall / volley lines (repeats within **3 s** merge as "x3"), and a projected outcome bar = share of remaining fighting power (Σ hp × mean damage / interval × stance dealt).
 - **Mid-battle commands** (your armies): stance, **Retreat**, **Commit reserves** (nearest idle army within **140** map units: Attack for an enemy siege, Defend Walls for your own, Halt at the nearest road point for a road battle), **Focus target** (melee treat enemy ranged / siege as **0.4×** as far when choosing a target). Tuning: `data/tactics.json`.
@@ -913,3 +913,49 @@ Tuning lives in `data/trade_roads.json` (read via `TradeRoads.cfg()`); the rules
 - **Royal titles.** The Marshal, Treasurer and Chancellor use distinct crests next to lord standings, on town markers and in the minimap legend. A crest and animated notice announce a claim or contest for 3.5 s. Votes also get a result notice.
 - **Campaign.** Each new mission opens with its briefing over an 8 s fly-through of the mission terrain. A 6 s victory pan frames the towns and forts held by the player with the closing narration. The player can skip either shot with the on-screen button or Escape. Skip Story and Reduce Motion bypass these camera sequences, and loaded missions resume at the map.
 - **Photo.** Open *Photo* in the pause menu to fly the camera with WASD, Q/E and right-drag, or use the on-screen movement buttons and drag on touch devices. Scroll dollies along the view. The time-of-day slider previews lighting without advancing the match. The camera hides the HUD and map markings, and the PNG capture also hides the photo controls. It downloads in the browser and saves to Pictures on desktop, with the game's user folder as a fallback. Depth of field is available in Forward+ and Mobile. The shipping GL Compatibility renderer displays the control as unavailable.
+
+## 45. Town life, realm edicts and reputation (issue #209)
+
+### Town mood and unrest
+
+Each held town starts at **60 mood** on a **0–100** scale and drifts up to **6 points per minute** toward its target. Forts are excluded. The target starts at **55** and adds the following effects.
+
+| Factor | Target change |
+| --- | ---: |
+| Well-fed citizens | +6 |
+| Hunger | −25 |
+| Market L1 or higher while fed | +8 |
+| Town Hall taxes | −4 per gold/minute |
+| Housing at 80% or more of population cap | −10 |
+| Realm defeats in the past 240 seconds | −6 each, up to −24 |
+| Burned fields | −3 each, up to −15 |
+| Plague in town / realm famine / local revolt or invasion | −15 / −12 / −10 |
+| Just / Tyrant lord | +6 / −6 |
+| Active edicts | See below |
+
+The Market represents a second food source alongside grain. The Edicts & Mood panel and own-town info show up to three factors ranked by absolute effect. Town labels and the minimap's Mood mode show the current mood band. A sack caps the captured town's mood at **40** and clears its unrest timer.
+
+At **70+**, production rises **10%** and recruits train **15%** faster. Below **35**, both slow **10%**. After **60 seconds below 25**, a strike sets production to **60%** of the usual rate before edict modifiers and ends when mood reaches **35**. During a strike, mood below **15** contributes toward a **120-second** revolt timer. Time at or above 15 drains the timer. A revolt resets mood to **45** and triggers the Peasant Revolt crisis at that town when available. A local rebel raid with **4 Footmen and 2 Spearmen**, scaled by **5% per citizen**, is the fallback. AI lord feed messages announce strikes and revolts.
+
+### Realm edicts
+
+Edicts apply to all of the lord's towns. A realm can maintain **3** at once. A standing edict can be revoked after **60 seconds**. It can be enacted again once both its enactment cooldown and half that cooldown after revocation have elapsed. Festival ends on its own. Costs come from the realm's home town.
+
+| Edict | Benefit | Cost and trade-off | Cooldown |
+| --- | --- | --- | ---: |
+| Harvest Tithe | Grain production +25% | Mood target −8, reputation −0.6/min | 180 s |
+| Conscription | Recruit speed +35% | Production −10%, mood target −5, reputation −0.3/min | 180 s |
+| Market Charter | Quick swaps spend one less resource per unit, to a minimum of one | 10 gold to enact, gold production −20%, mood target +3, reputation +0.2/min | 180 s |
+| Festival | Mood +10 immediately and target +20 for 120 s | 15 gold and 30 grain to enact, reputation +4 | 480 s |
+| Martial Law | Clears and prevents unrest | Mood target −4, drift at 40% of normal, −1 crown, reputation −6 on enactment and −1.2/min | 300 s |
+| Open Roads | Caravan speed +25%, gold production +10% | Road ambush risk +60%, mood target +2, reputation +0.1/min | 180 s |
+| Poor Relief | Mood target +10, reputation +1/min | 1 gold per held town per minute, lapses if unpaid | 180 s |
+| Forced Labour | Wood, stone and iron production +15% | Mood target −12, reputation −1.5/min | 240 s |
+
+AI lords review policies from **60 seconds** into the match and every **45 seconds** afterward. They score town mood, war, gold, markets and caravans alongside the personality preferences in `data/edicts.json`. Harvest Tithe gets a higher score when any town will run out of grain within **150 seconds** at its current rate. A score of **1.0** or more can trigger enactment. An active policy below **0.2** can be revoked. The Baron favours relief and festivals, the Warlord leans toward conscription and martial law, and the Merchant prefers market and road policies. The human-like bot uses the same checks during its own turns and spends one action per policy change.
+
+### Reputation and saves
+
+Reputation starts at **0** and ranges from **−100 to +100**. Betrayal costs **20**, ignored aid **6**, sacking another lord's town **8**, and a revolt **10**. Answering aid earns **4**. Without a net edict reputation effect, reputation drifts toward zero at up to **0.5 points per minute**. At **+40 or above** the lord is Just and gains **1 crown**. At **−40 or below** the lord is a Tyrant, loses **1 crown**, and cannot claim or challenge for Chancellor. Diplomacy weighs the proposing lord's reputation, scaled to **−1 to +1** and multiplied by weight **1.2** and the receiving lord's justice preference (**1.5** Baron, **0.5** Warlord, **1.0** Merchant).
+
+Save version **7** preserves mood, factors, unrest timers, defeats, active edicts, cooldowns, AI decision timers, reputation and town-life counters. Versions **1–6** remain readable and start this system with mood **60**, neutral reputation, and empty edicts and unrest. Town production, recruitment and swap modifiers are rebuilt on load.

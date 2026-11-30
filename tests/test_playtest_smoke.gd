@@ -48,6 +48,14 @@ func test_playtest_report_has_expected_keys() -> void:
 		assert_true((summary["arc"]["diplomacy"] as Dictionary).has(key), "diplomacy summary has %s" % key)
 	assert_true((report["aggregate"] as Dictionary).has("diplomacy"), "aggregate has diplomacy")
 	assert_string_contains(PlaytestRunner.markdown(report), "Diplomacy: pacts")
+	var life: Dictionary = summary["town_life"]
+	var life_total: Dictionary = report["aggregate"]["town_life"]
+	assert_eq(life_total["matches_with_edicts"], 1)
+	assert_gt((life["by_edict"] as Dictionary).size(), 0)
+	for key: String in ["strikes", "revolts", "mood_buckets", "enacted", "by_edict"]:
+		assert_eq(life_total[key], life[key], "aggregate matches the one run's %s" % key)
+	assert_eq((life["mood_buckets"] as Dictionary).values().reduce(func(a: int, b: int) -> int: return a + b), 24)
+	assert_string_contains(PlaytestRunner.markdown(report), "Edicts enacted in 1/1 matches")
 	for key: String in ["trades", "bank_fills", "by_resource"]:
 		assert_true((summary["market"] as Dictionary).has(key), "market summary has %s" % key)
 

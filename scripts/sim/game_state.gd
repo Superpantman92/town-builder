@@ -1063,7 +1063,7 @@ func _step_world(dt: float) -> void:
 					log_event("Repair complete: %s" % name)
 				else:
 					log_event("%s L%d complete" % [name, int(entry["to_level"])])
-		for done: Dictionary in Military.advance_training(t, dt):
+		for done: Dictionary in Military.advance_training(t, dt * t.life_train):
 			_assign_trained(t, String(done["unit"]), int(done["count"]), String(done.get("spawn_to", "")))
 			training_finished.emit(id, done["unit"], int(done["count"]))
 			if t.owner == PLAYER_TOWN:
@@ -1082,6 +1082,7 @@ func _step_world(dt: float) -> void:
 				_schedule_live_reports(clock)
 		resources_changed.emit(id)
 	_assign_step()
+	_life_step(dt)
 	_step_trade_maintenance()
 	trade_roads.step(dt)
 	if ai_enabled and campaign.allows("diplomacy"):
@@ -4493,6 +4494,7 @@ func _arc_reset() -> void:
 	_arc_danger_warned.clear()
 	_diplo_reset()
 	_late_reset()
+	_life_reset()
 	crowns.rescore(lords(), _arc_sites())
 	crowns.sample(0.0, true)
 	if not trade_completed.is_connected(_arc_on_trade):
@@ -4575,6 +4577,8 @@ func _arc_units_by_owner() -> Dictionary:
 func _arc_check_crowns() -> void:
 	var order: Array[String] = lords()
 	var sites: Array[Town] = _arc_sites()
+	for o: String in order:
+		crowns.penalties[o] = treaties.oath_penalty(o, clock) - ops.honour(o, clock) - town_life.crowns_of(o)
 	_late_crowns()
 	for m: Dictionary in crowns.claim_milestones(order, sites, _arc_units_by_owner()):
 		log_event("%s claims the %s milestone (+crown)" % [owner_name(String(m["owner"])), String(m["name"])])
@@ -4659,6 +4663,7 @@ func _arc_classic_end(won: bool) -> void:
 func _arc_battle(winner: String, loser: String, place: String = "") -> void:
 	crowns.note_battle(winner)
 	late_game.note_battle(winner, loser)
+	town_life.note_defeat(loser, clock)
 	_arc_hurt(loser, winner, "battle", place)
 	_diplo_battle(winner, loser, place)
 
@@ -4668,6 +4673,7 @@ func _arc_captured(site_id: String, old_owner: String, new_owner: String) -> voi
 	_arc_hurt(old_owner, new_owner, "capture", s.display_name if s != null else site_id)
 	if arc_enabled:
 		_late_captured(site_id, old_owner, new_owner)
+	_life_captured(site_id, old_owner, new_owner)
 
 
 func _arc_raided(victim: String, raider: String, place: String) -> void:
@@ -5148,6 +5154,8 @@ func _after_load() -> void:
 	# Issue #191 migration: older saves may hold loose player units.
 	for id: String in town_order:
 		assign_loose_units(towns[id])
+	for id: String in _life_real_towns():
+		_life_apply(towns[id])
 
 
 # --- Issue #170: live battle panel and mid-battle commands ---
@@ -5517,6 +5525,7 @@ func diplo_context(me: String, from: String, kind: String, terms: Dictionary) ->
 		"from_near_victory": near_victory(from),
 		"crowns_lead": crowns_of(from) - crowns_of(me),
 		"at_war": at_war(me, from),
+		"reputation": town_life.rep(from),
 	}
 	match kind:
 		"tribute":
@@ -5697,6 +5706,7 @@ func break_treaty(by: String, treaty_id: int) -> bool:
 	if kind == "alliance":
 		diplomacy.break_alliance(by, victim)
 	treaties.record_betrayal(by, victim, kind, clock)
+	_life_rep(by, "betrayal")
 	if late_game.has_title(by, "chancellor"):
 		late_game.strip("chancellor", clock)
 		_late_say("title_lost", by, "%s broke their word and loses the Chancellor's seal" % _them_name(by).capitalize())
@@ -5752,8 +5762,6 @@ func _diplo_step(dt: float) -> void:
 				_flow_tribute(t, dt)
 			"trade_deal":
 				_flow_trade(t, dt)
-	for o: String in lords():
-		crowns.penalties[o] = treaties.oath_penalty(o, clock) - ops.honour(o, clock)
 	_ops_step()
 	if ai_enabled:
 		_diplo_ai_step()
@@ -6251,11 +6259,20 @@ func _late_army_cap_bonus(owner: String) -> int:
 
 # --- Titles ---
 
+func _title_reputation_reason(owner: String, title: String) -> String:
+	if title == "chancellor" and town_life.standing(owner) == "tyrant":
+		return "A tyrant cannot be Chancellor"
+	return ""
+
+
 func title_claim_reason(owner: String, title: String) -> String:
 	if not arc_enabled:
 		return "Titles are part of the match arc"
 	if towns_held(owner) == 0:
 		return "No town"
+	var reputation_reason: String = _title_reputation_reason(owner, title)
+	if reputation_reason != "":
+		return reputation_reason
 	return late_game.claim_block_reason(owner, title, crowns.current, clock)
 
 
@@ -6275,6 +6292,9 @@ func title_contest_reason(owner: String, title: String) -> String:
 		return "Titles are part of the match arc"
 	if towns_held(owner) == 0:
 		return "No town"
+	var reputation_reason: String = _title_reputation_reason(owner, title)
+	if reputation_reason != "":
+		return reputation_reason
 	return late_game.contest_block_reason(owner, title, crowns.current, clock)
 
 
@@ -6365,7 +6385,8 @@ func _late_crisis_step(dt: float) -> void:
 
 
 ## Starts an endgame crisis now (also used by tests). Returns the entry or {}.
-func start_crisis(kind: String) -> Dictionary:
+## `town_id` (issue #209): a revolt rises in that town instead of the largest.
+func start_crisis(kind: String, town_id: String = "") -> Dictionary:
 	var d: Dictionary = LateGame.crisis_def(kind)
 	if d.is_empty() or not late_game.crisis.is_empty():
 		return {}
@@ -6381,10 +6402,13 @@ func start_crisis(kind: String) -> Dictionary:
 			text = text % _them_name(lead)
 			var title: String = late_game.title_of(lead)
 			var rival: String = _late_runner_up(lead)
-			if title != "" and rival != "" and late_game.contest_of(title).is_empty():
+			if title != "" and rival != "" and late_game.contest_of(title).is_empty() \
+					and _title_reputation_reason(rival, title) == "":
 				late_game.open_contest(title, rival, clock)
 		"revolt":
-			var t: Town = _late_largest_town(true)
+			var t: Town = town(town_id) if town_id != "" else _late_largest_town(true)
+			if town_id != "" and t != null and has_wonder(t.owner, "cathedral"):
+				return {}
 			if t == null:
 				return {}
 			var units: Dictionary = {}
@@ -6397,7 +6421,7 @@ func start_crisis(kind: String) -> Dictionary:
 			a.name = "Peasant rebels"
 			c = late_game.start_crisis(kind, clock, t.owner, t.id)
 			c["army"] = a.id
-			text = text % t.display_name
+			text = text % t.display_name if town_id == "" else "Peasants of %s rise in revolt against their lord!" % t.display_name
 		"invasion":
 			var t: Town = _late_largest_town(false, lead)
 			if t == null:
@@ -7426,10 +7450,12 @@ func _note_aid_answer(by: String, to: String, answer: String) -> void:
 	match answer:
 		"army":
 			ops.bump("aid_army")
+			_life_rep(by, "answered_aid")
 		"gold", "grain":
 			ops.bump("aid_gold")
 		"ignore":
 			ops.bump("aid_ignored")
+			_life_rep(by, "ignored_aid")
 		_:
 			ops.bump("aid_refused")
 	var rel: int = int(AllianceOps.c("aid", "answer_relation", 10)) if answer in ["army", "gold", "grain"] \
@@ -7990,3 +8016,258 @@ func caravan_text(c: Dictionary) -> String:
 		seller.display_name if seller != null else String(c["seller"]),
 		buyer.display_name if buyer != null else String(c["buyer"]),
 		roundi(trade_roads.eta(c)), String(c.get("pref", "safe")), esc_text]
+
+
+# --- Issue #209: town mood, edicts and realm reputation ----------------------
+# Bookkeeping lives in TownMood (scripts/sim/town_mood.gd); this section builds
+# each town's mood context, pays edict costs, applies effects to Town and
+# announces strikes and revolts. Tuning: data/edicts.json, GDD section 44.
+
+## Edicts, moods or reputation changed (Edicts tab / town card refresh).
+signal town_life_changed
+## {"t", "kind" ("strike" / "calm" / "revolt" / "edict"), "owner", "town", "text"}.
+signal town_life_event(event: Dictionary)
+
+var town_life := TownMood.new()
+var _life_acc: float = 0.0
+## Seconds between mood updates (moods drift slowly; no need to run per tick).
+const LIFE_EVERY_S := 1.0
+
+
+func _life_reset() -> void:
+	town_life = TownMood.new()
+	town_life.reset(match_seed)
+	_life_acc = 0.0
+	for id: String in town_order:
+		var t: Town = towns[id]
+		t.life_mult = {}
+		t.life_train = 1.0
+		t.life_swap = 0.0
+
+
+func _life_real_towns() -> Array[String]:
+	var out: Array[String] = []
+	for id: String in town_order:
+		var t: Town = towns[id]
+		if not t.is_fort and _late_real(t.owner):
+			out.append(id)
+	return out
+
+
+## Mood inputs for a town (see TownMood.target).
+func life_context(t: Town) -> Dictionary:
+	var burned: int = 0
+	for p: Dictionary in t.plots:
+		if bool(p.get("burned", false)):
+			burned += 1
+	var plague: Dictionary = world_events.of_kind("plague") if world_events != null else {}
+	var crisis: Dictionary = late_game.crisis if late_game != null else {}
+	var pop_max: float = maxf(1.0, float((Defs.econ("population") as Dictionary).get("max", 50)))
+	var fed: bool = Economy.food_share(t) >= 1.0
+	return {
+		"fed": fed,
+		"hungry": not fed,
+		"market": t.level("market"),
+		"taxes": Economy.taxes(t),
+		"crowd": float(t.population) / pop_max,
+		"burned": burned,
+		"plague": not plague.is_empty() and String(plague.get("town", "")) == t.id,
+		"famine": String(crisis.get("kind", "")) == "famine",
+		"crisis_home": String(crisis.get("kind", "")) in ["revolt", "invasion"] and String(crisis.get("town", "")) == t.id,
+	}
+
+
+func _life_step(dt: float) -> void:
+	_life_acc += dt
+	if _life_acc < LIFE_EVERY_S:
+		return
+	var step_s: float = _life_acc
+	_life_acc = 0.0
+	for pair: Array in town_life.expire(clock):
+		if String(pair[0]) == PLAYER_TOWN:
+			log_event("The %s is over" % String(TownMood.edict_def(String(pair[1])).get("name", pair[1])))
+		town_life_changed.emit()
+	_life_upkeep(step_s)
+	town_life.step_rep(lords(), step_s)
+	var ids: Array[String] = _life_real_towns()
+	for id: String in ids:
+		var t: Town = towns[id]
+		var ev: String = town_life.step_town(id, t.owner, life_context(t), step_s, clock)
+		_life_apply(t)
+		if ev != "":
+			_life_event(t, ev)
+	town_life.sample(ids, step_s)
+	if ai_enabled:
+		_life_ai_step()
+
+
+## Copies the TownMood multipliers onto the Town for Economy / Military / Trade.
+func _life_apply(t: Town) -> void:
+	var m: Dictionary = {}
+	for r: String in Defs.RESOURCE_IDS:
+		m[r] = town_life.production_mult(t.id, t.owner, r)
+	t.life_mult = m
+	t.life_train = town_life.train_mult(t.id, t.owner)
+	t.life_swap = town_life.edict_value(t.owner, "swap_ratio")
+
+
+## Running gold costs (Poor Relief) per held town; unpaid edicts lapse.
+func _life_upkeep(dt: float) -> void:
+	for o: String in lords():
+		for e: String in town_life.active_of(o):
+			var per: float = float(TownMood.edict_def(e).get("gold_per_town_min", 0.0))
+			if per <= 0.0:
+				continue
+			var home: Town = _late_home(o)
+			if home == null:
+				continue
+			var key: String = "life_upkeep_" + o
+			var owed: float = float(late_game.acc.get(key, 0.0)) + per * float(towns_held(o)) * dt / 60.0
+			var whole: int = int(floorf(owed))
+			if whole > 0:
+				if int(home.stock.get("gold", 0)) < whole:
+					town_life.revoke(o, e, clock)
+					if o == PLAYER_TOWN:
+						log_event("%s lapsed: the treasury is empty" % String(TownMood.edict_def(e).get("name", e)))
+					town_life_changed.emit()
+					owed = 0.0
+				else:
+					Treasury.take(home, whole)
+					owed -= float(whole)
+			late_game.acc[key] = owed
+
+
+func _life_event(t: Town, ev: String) -> void:
+	var text: String = ""
+	match ev:
+		"strike":
+			text = "Workers strike in %s: the people are unhappy (mood %d)" % [t.display_name, roundi(town_life.mood(t.id))]
+		"calm":
+			text = "The strike in %s is over" % t.display_name
+		"revolt":
+			text = "%s rises in revolt against %s!" % [t.display_name, _them_name(t.owner)]
+			_life_revolt(t)
+	if t.owner == PLAYER_TOWN:
+		log_event(text)
+	elif ev != "calm":
+		_life_feed(t.owner, "unrest", text)
+	town_life_event.emit({"t": clock, "kind": ev, "owner": t.owner, "town": t.id, "text": text})
+	town_life_changed.emit()
+
+
+## A line in the lord feed: unrest in an AI town, told by its own lord.
+func _life_feed(owner: String, kind: String, text: String) -> void:
+	if owner == "" or owner == "neutral" or owner == "bandits" or not arc_enabled:
+		return
+	var m: Dictionary = voice.speak(owner, kind, clock, text)
+	if not m.is_empty():
+		lord_message.emit(m)
+
+
+## Revolt: the late-game Peasant revolt rises in this town (or a local rebel
+## band when another crisis is running). The lord's reputation suffers.
+func _life_revolt(t: Town) -> void:
+	_life_rep(t.owner, "revolt")
+	if late_game.crisis.is_empty() and not LateGame.crisis_def("revolt").is_empty():
+		if not start_crisis("revolt", t.id).is_empty():
+			return
+	var units: Dictionary = {}
+	var rebels: Dictionary = TownMood.rule("unrest", "rebels", {})
+	var grow: float = 1.0 + TownMood.num("unrest", "rebels_per_citizen", 0.05) * float(t.population)
+	for u: String in rebels:
+		units[u] = maxi(1, roundi(float(rebels[u]) * grow))
+	var a: Army = _spawn_bandits(t.id, {"units": units})
+	if a != null:
+		a.name = "Peasant rebels"
+
+
+func _life_rep(owner: String, why: String) -> void:
+	town_life.add_rep(owner, TownMood.num("reputation", why, 0.0))
+	town_life_changed.emit()
+
+
+func _life_captured(site_id: String, old_owner: String, new_owner: String) -> void:
+	var s: Town = site(site_id)
+	if s == null or s.is_fort:
+		return
+	town_life.forget_town(site_id)
+	if _late_real(old_owner) and _late_real(new_owner):
+		town_life.set_mood(site_id, minf(town_life.mood(site_id), TownMood.num("mood", "capture_cap", 40.0)))
+		_life_rep(new_owner, "sacked_town")
+	_life_apply(s)
+
+
+func town_mood(town_id: String) -> float:
+	return town_life.mood(town_id)
+
+
+func reputation_of(owner: String) -> float:
+	return town_life.rep(owner)
+
+
+## What an edict costs `owner` now ({} when free).
+func edict_cost(edict: String) -> Dictionary:
+	return TownMood.edict_def(edict).get("cost", {})
+
+
+## "" when `owner` may enact or revoke `edict` now, else a short UI reason.
+func edict_block_reason(owner: String, edict: String) -> String:
+	if towns_held(owner) == 0:
+		return "No town"
+	var afford: String = ""
+	if not town_life.is_active(owner, edict):
+		var home: Town = _late_home(owner)
+		var cost: Dictionary = edict_cost(edict)
+		for r: String in cost:
+			var have: float = float(home.stock.get(r, 0)) if home != null else 0.0
+			if have < float(cost[r]):
+				afford = "Needs %d %s" % [int(cost[r]), r]
+				break
+	return town_life.block_reason(owner, edict, clock, afford)
+
+
+## Enacts (or, when active, revokes) `edict` for `owner`. Returns true on success.
+func toggle_edict(owner: String, edict: String) -> bool:
+	if edict_block_reason(owner, edict) != "":
+		return false
+	var d: Dictionary = TownMood.edict_def(edict)
+	var ename: String = String(d.get("name", edict))
+	if town_life.is_active(owner, edict):
+		town_life.revoke(owner, edict, clock)
+		if owner == PLAYER_TOWN:
+			log_event("Edict revoked: %s" % ename)
+	else:
+		var home: Town = _late_home(owner)
+		var cost: Dictionary = edict_cost(edict)
+		for r: String in cost:
+			if r == "gold":
+				Treasury.take(home, int(cost[r]))
+			else:
+				home.stock[r] = float(home.stock.get(r, 0.0)) - float(cost[r])
+		town_life.enact(owner, edict, clock)
+		var push: float = float(d.get("pushes_mood", 0.0))
+		if push != 0.0:
+			for id: String in town_order:
+				if (towns[id] as Town).owner == owner:
+					town_life.set_mood(id, town_life.mood(id) + push)
+		if owner == PLAYER_TOWN:
+			log_event("Edict proclaimed: %s" % ename)
+		elif owner_name(owner) != "":
+			_life_feed(owner, "edict", "By my decree: %s." % ename)
+		town_life_event.emit({"t": clock, "kind": "edict", "owner": owner, "town": "", "text": ename})
+		resources_changed.emit(home.id)
+	for id: String in town_order:
+		if (towns[id] as Town).owner == owner:
+			_life_apply(towns[id])
+	town_life_changed.emit()
+	return true
+
+
+## The human-like bot makes its own edict decisions through its action budget.
+func _life_ai_step() -> void:
+	for o: String in lords():
+		if not _is_ai_lord(o) or towns_held(o) == 0:
+			continue
+		if o == PLAYER_TOWN and ai.get(PLAYER_TOWN) is HumanLikePlayer:
+			continue
+		EdictAi.think_if_due(self, o)

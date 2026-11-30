@@ -227,6 +227,7 @@ func think() -> void:
 	last = {}
 	recall_idle()
 	_goals(t)
+	_step("edict", func() -> String: return EdictAi.think_if_due(Game, owner))
 	_step("repair", func() -> String: return repair_burned(t))
 	_step("list", func() -> String: return _list_surplus(t))
 	# A market visit: buy what is short and post a trade-board offer. It does

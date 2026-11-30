@@ -17,6 +17,8 @@ var event_panel: PanelContainer
 var event_label: Label
 var hire_button: Button
 var realm_button: Button
+## Issue #209: opens the Edicts & Mood panel.
+var edicts_button: Button
 var _danger_left: float = 0.0
 var _refresh_left: float = 0.0
 
@@ -62,6 +64,15 @@ func _ready() -> void:
 	realm_button.tooltip_text = "Wonders & Titles: every lord's wonders, the royal titles and the endgame crisis"
 	realm_button.pressed.connect(func() -> void: get_tree().call_group("realm_panel", "open_panel"))
 	realm_button.size_flags_horizontal = Control.SIZE_SHRINK_END
+	edicts_button = Button.new()
+	edicts_button.name = "EdictsButton"
+	edicts_button.text = "Edicts"
+	edicts_button.theme_type_variation = "TextLink"
+	edicts_button.focus_mode = Control.FOCUS_NONE
+	edicts_button.add_theme_font_size_override("font_size", 12)
+	edicts_button.tooltip_text = "Edicts & Mood: your policies, each town's mood and every lord's reputation"
+	edicts_button.pressed.connect(func() -> void: get_tree().call_group("edicts_panel", "open_panel"))
+	edicts_button.size_flags_horizontal = Control.SIZE_SHRINK_END
 	clock_label = Label.new()
 	clock_label.name = "TimeLeft"
 	clock_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -77,6 +88,7 @@ func _ready() -> void:
 	standings.add_theme_font_size_override("normal_font_size", 13)
 	row.add_child(standings)
 	row.add_child(realm_button)
+	row.add_child(edicts_button)
 	danger = Label.new()
 	danger.name = "Danger"
 	danger.add_theme_font_size_override("font_size", 13)

@@ -142,6 +142,10 @@ func _ready() -> void:
 	var realm := RealmPanel.new()
 	realm.theme = UiTheme.get_theme()
 	$UI.add_child(realm)
+	# Issue #209: Edicts & Mood panel.
+	var edicts := EdictsPanel.new()
+	edicts.theme = UiTheme.get_theme()
+	$UI.add_child(edicts)
 	title_ceremony = TitleCeremony.new()
 	$UI.add_child(title_ceremony)
 	arc_hud = preload("res://scripts/ui/arc_hud.gd").new()

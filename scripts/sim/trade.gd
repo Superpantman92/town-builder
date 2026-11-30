@@ -7,9 +7,11 @@ extends RefCounted
 
 ## How many of `give` you hand over per 1 received at a Market swap.
 static func swap_ratio(t: Town) -> float:
+	var base: float = float(Defs.trade("swap_ratio"))
 	if t.level("market") >= int(Defs.trade("swap_ratio_top_level")):
-		return float(Defs.trade("swap_ratio_top"))
-	return float(Defs.trade("swap_ratio"))
+		base = float(Defs.trade("swap_ratio_top"))
+	# Issue #209: Market Charter lowers the ratio (never below 1:1).
+	return maxf(1.0, base + t.life_swap)
 
 
 static func merchants(t: Town) -> int:

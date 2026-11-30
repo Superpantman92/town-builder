@@ -51,6 +51,9 @@ func test_fill_ships_a_caravan_and_delivers_on_arrival() -> void:
 	assert_eq(String(c["path"][0]), "merchant")
 	assert_eq(String(c["path"][(c["path"] as Array).size() - 1]), "player")
 	assert_gt(Game.trade_roads.eta(c), 10.0, "a caravan takes time")
+	var eta: float = Game.trade_roads.eta(c)
+	assert_true(Game.toggle_edict("player", "open_roads"))
+	assert_almost_eq(Game.trade_roads.eta(c), eta / 1.25, 0.001, "Open Roads speeds caravans already in transit")
 	_run(Game.trade_roads.eta(c) + 10.0)
 	assert_eq(Game.trade_roads.caravans.size(), 0)
 	assert_almost_eq(float(player.stock["wood"]), 50.0, 0.001, "delivered on arrival")
@@ -252,7 +255,7 @@ func test_old_save_gets_fresh_trade_roads() -> void:
 	Game.declare_embargo("warlord", "baron")
 	assert_eq(SaveGame.restore(Game, snap, 5), "")
 	assert_false(Game.trade_roads.embargoed("warlord", "baron"), "a version 5 save has no embargoes")
-	assert_eq(SaveGame.VERSION, 6)
+	assert_eq(SaveGame.VERSION, 7)
 
 
 func test_caravan_layer_and_minimap_show_caravans() -> void:

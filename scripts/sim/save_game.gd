@@ -27,7 +27,9 @@ const MAGIC := "LUMBRIA_SAVE"
 ## Version 5 (issue #195) adds the late game (wonders, titles, crises).
 ## Version 6 (issue #202) adds the trade roads (caravans, embargoes); older
 ## saves get a fresh `trade_roads` (no caravans on the road).
-const VERSION := 6
+## Version 7 (issue #209) adds town mood, edicts and reputation; older saves
+## get a fresh `town_life` (every town at the starting mood, no edicts).
+const VERSION := 7
 const DIR := "user://saves"
 const MANUAL_SLOTS := 3
 const AUTOSAVE_SLOTS := 2
@@ -194,6 +196,11 @@ static func restore(game: Object, snap: Dictionary, version: int = VERSION) -> S
 		var tr := TradeRoads.new()
 		tr.reset(int(game.get("match_seed")))
 		game.set("trade_roads", tr)
+	if not root.has("town_life"):
+		var tl := TownMood.new()
+		tl.reset(int(game.get("match_seed")))
+		game.set("town_life", tl)
+		game.set("_life_acc", 0.0)
 	for o: Object in dec._objs:
 		if o != null and o.has_method("_after_load"):
 			o.call("_after_load")
@@ -370,7 +377,7 @@ static func read_header(slot: String) -> Dictionary:
 		return {"error": "Could not read the save"}
 	var h: Variant = f.get_var()
 	if typeof(h) != TYPE_DICTIONARY or String((h as Dictionary).get("magic", "")) != MAGIC \
-			or int((h as Dictionary).get("version", -1)) not in [1, 2, 3, 4, 5, VERSION]:
+			or int((h as Dictionary).get("version", -1)) not in [1, 2, 3, 4, 5, 6, VERSION]:
 		return {"error": INCOMPATIBLE}
 	return h
 
