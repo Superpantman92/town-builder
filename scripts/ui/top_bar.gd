@@ -109,7 +109,9 @@ func _ready() -> void:
 		if touch:
 			cell.custom_minimum_size = Vector2(TouchMap.CONTROL_TARGET, 32)
 		_chip_cells[r] = cell
-		if r == "gold":
+		if not Game.campaign.allows("market"):
+			cell.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		elif r == "gold":
 			cell.tooltip_text = "Gold: hover or click to buy resources from the order book"
 		else:
 			cell.tooltip_text = "Hover or click to set your %s sell price" % r
@@ -142,6 +144,7 @@ func _ready() -> void:
 			price.add_theme_color_override("font_color", Color(UiTheme.TEXT, 0.65))
 			price.tooltip_text = "Current order-book rate for %s (N units for 1g)" % r
 			cell.add_child(price)
+			price.visible = Game.campaign.allows("market")
 			prices[r] = price
 		left.add_child(cell)
 	# One-click grain sale without opening the Bank (PR #141).
@@ -155,6 +158,7 @@ func _ready() -> void:
 	_sell_grain.tooltip_text = "Sell surplus grain to the Bank at 1g per 8 units, keeping max(50, 25% of storage) and 2 minutes of upkeep"
 	_sell_grain.pressed.connect(_sell_surplus_grain)
 	left.add_child(_sell_grain)
+	_sell_grain.visible = Game.campaign.allows("market")
 	left.add_child(_chip_icon("build"))
 	_plots = Label.new()
 	_plots.name = "Plots"
@@ -218,10 +222,12 @@ func _ready() -> void:
 	nav.add_child(right)
 	right.add_theme_constant_override("separation", 4)
 	# Mockup: plain text links split by thin gold rules.
-	_link(right, "ArmiesButton", "Armies", "Your armies: click one to select it").pressed.connect(func() -> void: armies_pressed.emit())
-	_rule(right)
-	_link(right, "DiplomacyButton", "Diplomacy", "Relations, gifts and alliances (D with your town selected)").pressed.connect(func() -> void: diplomacy_pressed.emit())
-	_rule(right)
+	if Game.campaign.allows("military"):
+		_link(right, "ArmiesButton", "Armies", "Your armies: click one to select it").pressed.connect(func() -> void: armies_pressed.emit())
+		_rule(right)
+	if Game.campaign.allows("diplomacy"):
+		_link(right, "DiplomacyButton", "Diplomacy", "Relations, gifts and alliances (D with your town selected)").pressed.connect(func() -> void: diplomacy_pressed.emit())
+		_rule(right)
 	_link(right, "LogButton", "Log", "Full event log").pressed.connect(func() -> void: log_pressed.emit())
 	_rule(right)
 	_link(right, "MenuButton", "Menu", "Pause menu (Esc with nothing selected)").pressed.connect(func() -> void: menu_pressed.emit())
@@ -238,7 +244,7 @@ func _ready() -> void:
 ## Opens the per-resource sell popover. `pinned` is set by a click; hover
 ## still opens it but the mouse-leave grace closes it again.
 func _open_sell(resource: String, pinned: bool = false) -> void:
-	if _sell_pop == null:
+	if _sell_pop == null or not Game.campaign.allows("market"):
 		return
 	_sell_res = resource
 	_sell_reserve_touched = false
@@ -477,7 +483,7 @@ func _build_sell_pop() -> void:
 
 ## Opens the Gold buy popover.
 func _open_buy(pinned: bool = false) -> void:
-	if _buy_pop == null:
+	if _buy_pop == null or not Game.campaign.allows("market"):
 		return
 	_refresh_buy_pop()
 	_present_popover(_buy_pop, _chip_cells.get("gold") as Control, 430.0, pinned)

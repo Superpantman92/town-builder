@@ -40,6 +40,7 @@ var commanders: Dictionary = {}
 var terrain: Dictionary = {}
 ## Issue #167: Easy / Normal / Hard multipliers (data/difficulty.json, read via `Difficulty`).
 var difficulty: Dictionary = {}
+var campaign: Dictionary = {}
 var building_order: Array[String] = []
 var unit_order: Array[String] = []
 
@@ -81,6 +82,7 @@ func reload() -> void:
 	commanders = load_json(COMMANDERS_PATH)
 	terrain = load_json(TERRAIN_PATH)
 	difficulty = load_json(DIFFICULTY_PATH)
+	campaign = load_json("res://data/campaign.json")
 
 
 static func load_json(path: String) -> Dictionary:

@@ -140,15 +140,30 @@ static func actions_for(sel: Dictionary) -> Array[String]:
 		var t: Town = Game.town(sel["site"])
 		var b: String = t.building_of(target) if t != null else target
 		for extra: String in BUILDING_SPECIALS.get(b, []):
-			out.append(extra)
+			if Game.campaign.allows(feature_for(extra)):
+				out.append(extra)
 		if t != null and t.is_burned(target):
 			out.append("repair")
 		if Town.is_plot_target(target):
 			out.append("demolish")
 		return out
 	for id: String in SETS.get(kind, []):
-		out.append(id)
+		if Game.campaign.allows(feature_for(id)):
+			out.append(id)
 	return out
+
+
+static func feature_for(action: String) -> String:
+	if action.begins_with("stance_"):
+		return "stances"
+	match action:
+		"bank", "trade", "place_trade":
+			return "market"
+		"alliance", "gift", "diplomacy":
+			return "diplomacy"
+		"research", "train", "new_army", "capture", "raid", "intel", "intercept":
+			return "military"
+	return "economy"
 
 
 ## Every keycode bound to an action, keycode -> action id.
@@ -288,6 +303,8 @@ static func co_located_army(a: Army) -> Army:
 
 ## "" when the action can run, otherwise the red reason for its tooltip.
 static func disabled_reason(sel: Dictionary, id: String) -> String:
+	if not Game.campaign.allows(feature_for(id)):
+		return "%s unlocks in a later mission" % label(id)
 	var t: Town = _town(sel)
 	var me: Town = Game.player_town()
 	var a: Army = _army(sel)

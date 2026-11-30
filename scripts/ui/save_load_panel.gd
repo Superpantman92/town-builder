@@ -50,6 +50,9 @@ static func slot_summary(slot: String) -> String:
 	if h.has("error"):
 		return String(h["error"])
 	var info: Dictionary = h["info"]
+	var mission: Dictionary = Campaign.mission(String(info.get("mission", "")))
+	if not mission.is_empty():
+		return "%s · %s · Campaign" % [String(mission["name"]), Game.format_clock(float(info.get("clock", 0.0)))]
 	var held: int = int(info.get("towns", 0))
 	var style: String = String(info.get("map_style", MapGen.CLASSIC))
 	var map_label: String = style.capitalize()

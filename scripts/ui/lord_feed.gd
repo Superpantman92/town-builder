@@ -147,13 +147,15 @@ func refresh() -> void:
 	_joint_label.visible = not jl.is_empty()
 	var shown: Array[Dictionary] = []
 	for m: Dictionary in Game.voice.feed:
+		if String(m["kind"]).begins_with("campaign_") and Game.campaign.story_skipped:
+			continue
 		if Game.clock - float(m["t"]) <= SHOW_S:
 			shown.append(m)
 	while shown.size() > MAX_LINES:
 		shown.pop_front()
 	var key: String = ""
 	for m: Dictionary in shown:
-		key += "%d:%s|" % [int(float(m["t"]) * 10.0), String(m["owner"])]
+		key += "%d:%s:%s|" % [int(float(m["t"]) * 10.0), String(m["owner"]), String(m["kind"])]
 	if key == _shown_lines:
 		return
 	_shown_lines = key
@@ -168,8 +170,12 @@ func _line_row(m: Dictionary) -> Control:
 	var panel := PanelContainer.new()
 	panel.theme_type_variation = "Card"
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var column := VBoxContainer.new()
+	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_child(column)
 	var row := HBoxContainer.new()
-	panel.add_child(row)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_child(row)
 	var owner: String = String(m["owner"])
 	var crest: TextureRect = _crest(row, 22)
 	crest.modulate = _color(owner)
@@ -182,4 +188,14 @@ func _line_row(m: Dictionary) -> Control:
 	l.add_theme_font_size_override("normal_font_size", UiTheme.SMALL_TEXT)
 	l.text = "[color=#%s][b]%s:[/b][/color] %s" % [_color(owner).to_html(false), Game.owner_name(owner), String(m["text"])]
 	row.add_child(l)
+	if String(m["kind"]).begins_with("campaign_"):
+		var skip := Button.new()
+		skip.name = "SkipStory"
+		skip.text = "Skip story"
+		skip.theme_type_variation = "TextLink"
+		skip.size_flags_horizontal = Control.SIZE_SHRINK_END
+		skip.pressed.connect(func() -> void:
+			Game.campaign.story_skipped = true
+			refresh())
+		column.add_child(skip)
 	return panel

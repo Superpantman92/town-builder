@@ -192,7 +192,9 @@ func _fill_side(index: int, side: Dictionary) -> void:
 		var line: HBoxContainer = box.get_child(child_index)
 		var portrait: TextureRect = line.get_child(0)
 		var label: Label = line.get_child(1)
-		var bits: PackedStringArray = [String(army["name"]), String(army["stance_name"])]
+		var bits: PackedStringArray = [String(army["name"])]
+		if Game.campaign.allows("stances"):
+			bits.append(String(army["stance_name"]))
 		var commander_name: String = army["commander"]
 		portrait.visible = commander_name != "" and portrait.texture != null
 		if commander_name != "":
@@ -285,7 +287,8 @@ func _army_commands(a: Dictionary) -> Control:
 	l.add_theme_font_size_override("font_size", 11)
 	row.add_child(l)
 	var done: bool = bool(a["retreating"])
-	for st: String in Combat.stance_ids():
+	var stances: Array[String] = Combat.stance_ids() if Game.campaign.allows("stances") else []
+	for st: String in stances:
 		var b := _cmd_button("Stance_" + st, Combat.stance_name(st), "", set_stance.bind(id, st))
 		b.toggle_mode = true
 		b.button_pressed = String(a["stance"]) == st
