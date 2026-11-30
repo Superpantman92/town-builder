@@ -456,9 +456,9 @@ Date: follow-up #8 on `deepseek/raids-market`, after balance pass 2. This sectio
 - `Game.trade_completed(offer_id, seller_town_id, taker_town_id, seller_bonus, taker_bonus)` fires for manual lots and Bank matches.
 
 ### 16 G. UI (minimal, functional)
-- **Top bar resource chips:** hover/click opens a small sell popover with a 1..5 slider (`N wood = 1g`), a stock-market arrow (green `▲` at 1-2, grey `●` at 3, red `▼` at 4-5), the reserve, **List surplus** and the current market rate/seller/available.
-- **Gold chip:** hover/click opens the buy popover, one row per resource with the cheapest ask, seller and available, amount spin + 1/5/10/25 quick buttons, bid slider 1..5, **Any price** (allows the Bank fallback) and Buy. Results toast.
-- **Trade strip:** a header shows current buy prices, then posted trades as `You GIVE` / `You GET` / who / bonus, with **Take 1** and **Take all**. Completing a player trade plays `Sfx.trade()` and shows `Trade complete! +Ng`.
+- **Top bar resource chips:** hover/click opens a small sell popover with a 1..5 slider (`N wood = 1g`), a drawn mini sparkline instead of a text arrow (green rising near 1:1 = dear, you earn more per unit but sell slower; amber at 3:1; red falling near 5:1 = cheap, sells fast; the colour interpolates across the range), the reserve, **List surplus** and the current market rate/seller/available. The popover closes on mouse-leave (small grace delay) or Esc.
+- **Gold chip:** hover/click opens the buy popover, one row per resource with the cheapest ask, seller and available, **Buy at market** (one click at that best ask, with the ratio on the button), amount spin + 1/5/10/25 quick buttons, bid slider 1..5, **Any price** (allows the Bank fallback) and Buy. Results toast.
+- **Trade strip:** a header shows current buy prices, then posted trades as `You GIVE` / `You GET` / who / bonus, with **Take 1** and **Take all**. Completing a player trade plays `Sfx.trade()` and shows `Trade complete! +Ng` or `Took N lots` in green/gold with a short coin sparkle; errors stay red.
 - **Place Trade panel:** resource-for-resource only; give resource + amount, accepted resource(s) + amount per lot; validates Market level, caps, slots and storage. Gold is not offered in either picker.
 
 ### 16 H. Data, tuning and tests

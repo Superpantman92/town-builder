@@ -139,6 +139,18 @@ func _make_card(key: String) -> Control:
 	text.add_child(title)
 	text.add_child(info)
 	text.add_child(cost)
+	var progress: ProgressBar = null
+	if key == "wall":
+		# The town-centre wall row shows its build progress in place.
+		progress = ProgressBar.new()
+		progress.name = "Progress"
+		progress.min_value = 0.0
+		progress.max_value = 1.0
+		progress.show_percentage = false
+		progress.custom_minimum_size = Vector2(0, 5)
+		progress.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		progress.visible = false
+		text.add_child(progress)
 	var button := Button.new()
 	button.name = "Action"
 	button.theme_type_variation = "GoldButton"
@@ -147,7 +159,8 @@ func _make_card(key: String) -> Control:
 	button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	button.pressed.connect(_on_pressed.bind(key))
 	text.add_child(button)
-	_rows[key] = {"card": card, "title": title, "info": info, "cost": cost, "button": button}
+	_rows[key] = {"card": card, "title": title, "info": info, "cost": cost, "button": button,
+		"progress": progress, "bar": progress}
 	return card
 
 
@@ -170,7 +183,13 @@ func _on_pressed(key: String) -> void:
 	if Town.is_plot_target(key) and t.building_of(key) == "":
 		show_plot(Town.plot_index(key))
 		return
-	var ok: bool = Game.request_repair(town_id, Town.plot_index(key)) if t.is_burned(key) else Game.request_upgrade(town_id, key)
+	var ok: bool
+	if key == "wall":
+		# Exactly the same action as selecting the Wall and pressing Upgrade.
+		var sel: Dictionary = {"kind": "building", "site": town_id, "target": "wall", "army": -1}
+		ok = ActionCatalog.run(sel, "upgrade") == ""
+	else:
+		ok = Game.request_repair(town_id, Town.plot_index(key)) if t.is_burned(key) else Game.request_upgrade(town_id, key)
 	if ok:
 		PurchaseFeedback.play(self, origin)
 	else:
@@ -263,6 +282,13 @@ func _refresh_overview(t: Town) -> void:
 		else:
 			btn.text = "Build" if lv == 0 else "Upgrade"
 		btn.tooltip_text = ActionCatalog.tooltip_text(sel, "upgrade")
+		if key == "wall":
+			var bar: ProgressBar = row.get("progress") as ProgressBar
+			var queued: bool = is_queued(t, key)
+			if bar != null:
+				bar.visible = queued
+				bar.value = queue_progress(t, key)
+				bar.tooltip_text = "Wall upgrading" if queued else ""
 		if reason == "Burned":
 			var i: int = Town.plot_index(key)
 			var repair: Dictionary = t.repair_cost(i)
@@ -272,6 +298,23 @@ func _refresh_overview(t: Town) -> void:
 			var detail: String = "Repair: %s  |  %s" % [cost_text(repair), Game.format_clock(t.repair_time(i))]
 			btn.tooltip_text = UiTheme.action_tooltip(r, detail)
 			(row["cost"] as Label).text = detail
+
+
+## True while a build or upgrade for `target` is in the queue.
+static func is_queued(t: Town, target: String) -> bool:
+	for entry: Dictionary in t.queue:
+		if String(entry.get("target", "")) == target and not bool(entry.get("repair", false)):
+			return true
+	return false
+
+
+## 0..1 progress of a queued upgrade on `target`, or 0 when not queued.
+static func queue_progress(t: Town, target: String) -> float:
+	for entry: Dictionary in t.queue:
+		if String(entry.get("target", "")) != target or bool(entry.get("repair", false)):
+			continue
+		return clampf(1.0 - float(entry.get("time_left", 0.0)) / maxf(float(entry.get("time_total", 1.0)), 0.001), 0.0, 1.0)
+	return 0.0
 
 
 ## Plot buildings allowed on a plot on that side, in data order.
