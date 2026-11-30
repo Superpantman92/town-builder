@@ -1273,3 +1273,17 @@ Baron 15 / 8, Merchant 15 / 14. Tolls: 0 in both (see below).
 1. Let the human-like bot set an escort and use embargoes, so the comparison is fair.
 2. Make tolls matter: pacts could also share a fee on direct trades between partners, or larger maps will route more caravans through third lands.
 3. Consider letting armies on *Defend* orders escort a road (protect caravans that pass them) for a more physical counter to raids.
+
+# Round 9 (issue #204): Normal win rate, Warlord, joint-op frequency, caravans
+
+Harness: `./tools/playtest.sh --seeds 12 --minutes 45` on Classic, Normal, seed sets A (1000-1011) and B (2000-2011), AI-vs-AI and
+`--player human_like` (24 matches per row; four 12-seed jobs in parallel take about 70 s).
+
+## Cycles
+
+| Cycle | Change | Human-like Normal wins (A / B) | AI-vs-AI winners (B/M/P/W) | Human-like winners (B/M/P/W) | AI-vs-AI joint (won / executed) | Human-like joint (won / executed) |
+| --- | --- | ---: | --- | --- | ---: | ---: |
+| 0 baseline | main @ b1ad2eb | 3 / 6 | 7 / 7 / 8 / 2 | 7 / 4 / 9 / 4 | 6 / 7 (0.29 per match) | 3 / 9 (0.38 per match) |
+
+### Round 9 PM adjustment after merging caravans (#203)
+With caravans on main, round-9 settings gave human-like Normal 3/12 (seeds 1000-1011). Normal `ai_income` 0.88 → 0.82: 6/12 (seeds 1000-1011) and 7/12 (seeds 2000-2011) = 54%, inside the 35-55% target. Easy stays 9/12.

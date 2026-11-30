@@ -3920,6 +3920,7 @@ func _step_raid(a: Army, dt: float) -> void:
 		got["gold"] = int(gold)
 	a.add_loot(got)
 	t.burn_plot(f, clock)
+	_ops_note_raid(a, t)
 	fields_changed.emit(t.id)
 	resources_changed.emit(t.id)
 	tile_raided.emit(t.id, f, gold)
@@ -6738,7 +6739,7 @@ func joint_block_reason(from: String, to: String, target: String) -> String:
 
 
 ## Strength (0 = no army) of what `owner` could send against `target`.
-func _op_ratio(owner: String, target: String, a: Army) -> float:
+func _op_ratio(owner: String, target: String, a: Army, raid: bool = false) -> float:
 	var s: Town = site(target)
 	var pow_me: float = AiController.power(a.units) if a != null else AiController.power(_op_spare_units(owner))
 	if pow_me <= 0.0 or s == null:
@@ -6746,7 +6747,9 @@ func _op_ratio(owner: String, target: String, a: Army) -> float:
 	# Round 8: wall-2 forts with their archers beat combined legs at even
 	# power, so allies judge a fort's defence x fort_defence_mult.
 	var fort_k: float = AllianceOps.c("joint_ops", "fort_defence_mult", 1.0) if s.is_fort else 1.0
-	return pow_me / maxf(_site_defence(s) * fort_k + 1.0, 1.0)
+	# Round 9: a joint raid meets the garrison in the fields, not the walls.
+	var def: float = _site_defence(s) / AiController.wall_mult(s.level("wall")) if raid else _site_defence(s) * fort_k
+	return pow_me / maxf(def + 1.0, 1.0)
 
 
 func _op_spare_units(owner: String) -> Dictionary:
@@ -6799,12 +6802,12 @@ func _op_army_ok(a: Army) -> bool:
 		and a.mode != Army.Mode.RETURN
 
 
-func _joint_ctx(me: String, from: String, target: String, a: Army, theirs: Army = null) -> Dictionary:
+func _joint_ctx(me: String, from: String, target: String, a: Army, theirs: Army = null, raid: bool = false) -> Dictionary:
 	var s: Town = site(target)
 	var tgt_owner: String = s.owner if s != null else ""
-	var own: float = _op_ratio(me, target, a)
+	var own: float = _op_ratio(me, target, a, raid)
 	# Round 8: an ally judges the strength of both legs together.
-	var both: float = own + (_op_ratio(from, target, theirs) if theirs != null and own > 0.0 else 0.0)
+	var both: float = own + (_op_ratio(from, target, theirs, raid) if theirs != null and own > 0.0 else 0.0)
 	return {"relation": diplomacy.relation(me, from), "grudge": rivalry.grudge(me, tgt_owner),
 		"target_is_leader": tgt_owner == crown_leader(), "target_near_victory": near_victory(tgt_owner),
 		"ratio": both, "betrayed_me": treaties.betrayals_by(from, me),
@@ -6816,7 +6819,10 @@ func _joint_ctx(me: String, from: String, target: String, a: Army, theirs: Army 
 ## `to`. `at_clock` < 0 = now; else the launch clock (seconds). `army_id` is
 ## the proposer's army (-1 = its biggest free army). AI allies answer at once:
 ## {"accepted", "reason", "op"}; the human player gets a card: {"pending"}.
-func propose_joint_attack(from: String, to: String, target: String, at_clock: float = -1.0, army_id: int = -1) -> Dictionary:
+## Round 9: `mode` "raid" makes it a joint raid (both legs raid the fields).
+func propose_joint_attack(from: String, to: String, target: String, at_clock: float = -1.0, army_id: int = -1,
+		mode: String = "attack") -> Dictionary:
+	var raid: bool = mode == "raid"
 	var block: String = joint_block_reason(from, to, target)
 	if block != "":
 		return {"accepted": false, "reason": block}
@@ -6834,16 +6840,16 @@ func propose_joint_attack(from: String, to: String, target: String, at_clock: fl
 	var launch: float = maxf(clock, at_clock)
 	if _is_human(to):
 		ops.bump("joint_to_player")
-		var text: String = "%s asks you to attack %s together%s" % [owner_name(from), site(target).display_name,
+		var text: String = "%s asks you to %s %s together%s" % [owner_name(from), "raid" if raid else "attack", site(target).display_name,
 			"" if launch <= clock + 1.0 else " at %s" % format_clock(launch)]
-		var p: Dictionary = treaties.add_proposal("joint_op", from, to, {"target": target, "launch_at": launch, "army": mine.id}, clock, text)
-		_lord_say(from, "propose", {"deal": "a joint attack on %s" % site(target).display_name}, true)
+		var p: Dictionary = treaties.add_proposal("joint_op", from, to, {"target": target, "launch_at": launch, "army": mine.id, "mode": mode}, clock, text)
+		_lord_say(from, "propose", {"deal": "a joint %s on %s" % ["raid" if raid else "attack", site(target).display_name]}, true)
 		log_event(text)
 		proposal_received.emit(p)
 		treaties_changed.emit()
 		return {"accepted": false, "pending": p, "reason": "Waiting for your answer"}
 	var theirs: Army = _op_army(to, -1, not _is_human(to))
-	var v: Dictionary = AllianceOps.judge_joint(_joint_ctx(to, from, target, theirs, mine))
+	var v: Dictionary = AllianceOps.judge_joint(_joint_ctx(to, from, target, theirs, mine, raid))
 	if theirs == null:
 		v = {"accept": false, "reason": "I have no army to spare"}
 	elif _joint_cost_reason(theirs) != "":
@@ -6859,7 +6865,7 @@ func propose_joint_attack(from: String, to: String, target: String, at_clock: fl
 		if not _is_human(from) and mine.disband_on_return and mine.location() == mine.origin:
 			disband_army(mine.id)
 		return {"accepted": false, "reason": String(v["reason"])}
-	var o: Dictionary = _start_joint_op(from, to, target, launch, mine, theirs)
+	var o: Dictionary = _start_joint_op(from, to, target, launch, mine, theirs, mode)
 	if o.is_empty():
 		return {"accepted": false, "reason": "No road to the target"}
 	if from == PLAYER_TOWN:
@@ -6890,7 +6896,8 @@ func _travel(a: Army, to_node: String) -> float:
 
 ## Plans the op: staging node per leg (the last road node before the target)
 ## and departures offset so both legs arrive at the same time.
-func _start_joint_op(a_owner: String, b_owner: String, target: String, launch: float, aa: Army, ab: Army) -> Dictionary:
+func _start_joint_op(a_owner: String, b_owner: String, target: String, launch: float, aa: Army, ab: Army,
+		mode: String = "attack") -> Dictionary:
 	var legs: Dictionary = {}
 	for pair: Array in [[a_owner, aa], [b_owner, ab]]:
 		var ar: Army = pair[1]
@@ -6907,7 +6914,8 @@ func _start_joint_op(a_owner: String, b_owner: String, target: String, launch: f
 		legs[k]["depart"] = float(sch["depart"][k])
 	var s: Town = site(target)
 	var o: Dictionary = {"id": ops.next_id(), "a": a_owner, "b": b_owner, "target": target, "target_owner": s.owner,
-		"launch_at": launch, "arrive_at": float(sch["arrive_at"]), "state": "planned", "created": clock, "won": false, "legs": legs}
+		"launch_at": launch, "arrive_at": float(sch["arrive_at"]), "state": "planned", "created": clock, "won": false, "legs": legs,
+		"mode": mode}
 	ops.ops.append(o)
 	ops.bump("joint_accepted")
 	if a_owner == PLAYER_TOWN or b_owner == PLAYER_TOWN:
@@ -7031,8 +7039,9 @@ func _ops_step() -> void:
 					and clock + _travel(ar, String(o["target"])) >= float(o["arrive_at"]))
 				if due and ar.engagement_id < 0:
 					march_cost_mult = AllianceOps.c("joint_ops", "march_cost_mult", 0.5)
-					var why: String = order_block_reason(ar.id, Army.Order.ATTACK, String(o["target"]))
-					var went: bool = why == "" and issue_order(ar.id, Army.Order.ATTACK, String(o["target"]))
+					var leg_order: int = Army.Order.RAID if String(o.get("mode", "attack")) == "raid" else Army.Order.ATTACK
+					var why: String = order_block_reason(ar.id, leg_order, String(o["target"]))
+					var went: bool = why == "" and issue_order(ar.id, leg_order, String(o["target"]))
 					march_cost_mult = 1.0
 					if went:
 						leg["departed"] = true
@@ -7066,8 +7075,11 @@ func _ops_step() -> void:
 			# Round 8 fix: reaching the ring is not the end of the attack. A leg
 			# is done once it has fought and turned home (or is gone); until
 			# then the op stays open so the siege it starts is credited.
-			if not AllianceOps.leg_done(ar.mode == Army.Mode.RETURN, ar.engagement_id >= 0,
-					ar.state == Army.State.IDLE or ar.state == Army.State.HALTED or ar.state == Army.State.DEPLOYED):
+			var standing: bool = ar.state == Army.State.IDLE or ar.state == Army.State.HALTED or ar.state == Army.State.DEPLOYED
+			# Round 9: a joint-raid leg is busy until it turns home with its loot.
+			if String(o.get("mode", "attack")) == "raid" and ar.mode == Army.Mode.RAID:
+				standing = false
+			if not AllianceOps.leg_done(ar.mode == Army.Mode.RETURN, ar.engagement_id >= 0, standing):
 				all_arrived = false
 		if not AllianceOps.is_open(o):
 			continue
@@ -7109,6 +7121,13 @@ func _ops_note_siege(e: Engagement, attacker_won: bool, captured: bool) -> void:
 			o["siege_won"] = true
 		if captured:
 			o["captured"] = true
+
+
+## Round 9: a joint-raid leg burned a field at the target.
+func _ops_note_raid(a: Army, t: Town) -> void:
+	var o: Dictionary = ops.op_of_army(a.id)
+	if not o.is_empty() and String(o.get("mode", "attack")) == "raid" and String(o["target"]) == t.id:
+		o["raided"] = int(o.get("raided", 0)) + 1
 
 
 func _engaged_ids(e: Engagement) -> Array[int]:
@@ -7175,7 +7194,8 @@ func _answer_joint_card(p: Dictionary, answer: String) -> Dictionary:
 		block = "%s has no army left" % owner_name(from)
 	if block != "":
 		return {"ok": false, "text": block}
-	var o: Dictionary = _start_joint_op(from, PLAYER_TOWN, target, maxf(clock, float(terms.get("launch_at", clock))), ally_army, mine)
+	var o: Dictionary = _start_joint_op(from, PLAYER_TOWN, target, maxf(clock, float(terms.get("launch_at", clock))), ally_army, mine,
+		String(terms.get("mode", "attack")))
 	if o.is_empty():
 		return {"ok": false, "text": "No road to the target"}
 	_lord_say(from, "thanks", {}, true)
@@ -7196,30 +7216,62 @@ func _ai_joint_step() -> void:
 		for ally: String in diplomacy.allies_of(me):
 			if ops.has_open_between(me, ally) or towns_held(ally) == 0:
 				continue
-			var target: String = _joint_site(me, ally)
-			if target == "" or joint_block_reason(me, ally, target) != "":
-				continue
 			# Only ask when the ally looks able to come.
 			if not _is_human(ally) and _op_army(ally) == null and _op_spare_units(ally).is_empty():
 				continue
-			# Round 8: and when both legs together can break the target.
-			if _joint_strength(me, ally, target) < AllianceOps.c("joint_ops", "propose_ratio", 0.0):
-				ops.bump("skip:too weak")
+			var plan: Dictionary = joint_plan(me, ally)
+			if plan.is_empty():
 				continue
-			propose_joint_attack(me, ally, target)
+			propose_joint_attack(me, ally, String(plan["target"]), -1.0, -1, String(plan["mode"]))
 			break
 
 
 ## Round 8: the power both allies could bring (a free army or a garrison
 ## share each) over the defence of `target`.
-func _joint_strength(a: String, b: String, target: String) -> float:
-	return _op_ratio(a, target, _op_army(a)) + _op_ratio(b, target, _op_army(b))
+func _joint_strength(a: String, b: String, target: String, raid: bool = false) -> float:
+	return _op_ratio(a, target, _op_army(a), raid) + _op_ratio(b, target, _op_army(b), raid)
 
 
-## The site two allies would best attack together: a site of the crown
-## leader / worst grudge. Round 8: the weakest-held one (defence x wall,
-## plus a distance term), not simply the closest.
-func _joint_site(a: String, b: String) -> String:
+## Round 9: what allies `a` and `b` would do together now: {"target", "mode"}
+## ("attack" when both legs can break the best site, else "raid" on the
+## rival lord's nearest town when they can beat its garrison in the
+## fields), or {} (counted as skip:too weak).
+func joint_plan(a: String, b: String) -> Dictionary:
+	var target: String = _joint_site(a, b)
+	if target != "" and joint_block_reason(a, b, target) == "" \
+			and _joint_strength(a, b, target) >= AllianceOps.c("joint_ops", "propose_ratio", 0.0):
+		return {"target": target, "mode": "attack"}
+	if AllianceOps.c("joint_ops", "raids", 0.0) > 0.0:
+		var rt: String = _joint_raid_site(a, b)
+		if rt != "" and joint_block_reason(a, b, rt) == "" \
+				and _joint_strength(a, b, rt, true) >= AllianceOps.c("joint_ops", "raid_propose_ratio", 1.0):
+			return {"target": rt, "mode": "raid"}
+	if target != "":
+		ops.bump("skip:too weak")
+	return {}
+
+
+## Round 9: the rival lord's town closest to `a` (a joint raid target).
+func _joint_raid_site(a: String, b: String) -> String:
+	var lord: String = _joint_lord(a, b)
+	var home: Town = _first_town_of(a)
+	if lord == "" or home == null:
+		return ""
+	var best: String = ""
+	var best_d: float = INF
+	for s: Town in _arc_sites():
+		if s.owner != lord or s.is_fort:
+			continue
+		var d: float = roads.path_length(roads.shortest_path(home.id, s.id))
+		if d < best_d:
+			best_d = d
+			best = s.id
+	return best
+
+
+## The lord two allies would turn on together: the crown leader / worst
+## grudge, else any lord at war with both ("" = none).
+func _joint_lord(a: String, b: String) -> String:
 	var lord: String = _joint_target(a, b)
 	if lord == "" or diplomacy.allied(lord, a) or diplomacy.allied(lord, b) or at_peace(a, lord) or at_peace(b, lord):
 		lord = ""
@@ -7227,6 +7279,14 @@ func _joint_site(a: String, b: String) -> String:
 			if o != a and o != b and towns_held(o) > 0 and not at_peace(a, o) and not at_peace(b, o):
 				lord = o
 				break
+	return lord
+
+
+## The site two allies would best attack together: a site of the crown
+## leader / worst grudge. Round 8: the weakest-held one (defence x wall,
+## plus a distance term), not simply the closest.
+func _joint_site(a: String, b: String) -> String:
+	var lord: String = _joint_lord(a, b)
 	if lord == "":
 		return ""
 	var home: Town = _first_town_of(a)

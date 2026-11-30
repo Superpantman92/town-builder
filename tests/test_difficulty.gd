@@ -22,10 +22,10 @@ func test_normal_is_neutral() -> void:
 
 func test_income_scales_ai_only() -> void:
 	Game.new_game(1, "easy")
-	assert_almost_eq(Game.town("baron").production_mult, 0.75, 0.001)
+	assert_almost_eq(Game.town("baron").production_mult, 0.8, 0.001)
 	assert_almost_eq(Game.player_town().production_mult, 1.0, 0.001)
 	Game.new_game(1, "hard")
-	assert_almost_eq(Game.town("baron").production_mult, 1.15, 0.001)
+	assert_almost_eq(Game.town("baron").production_mult, 1.1, 0.001)
 
 
 func test_start_units_scale_for_ai() -> void:

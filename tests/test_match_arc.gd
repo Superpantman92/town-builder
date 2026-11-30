@@ -285,3 +285,19 @@ func test_main_scene_has_crown_strip_and_arc_on() -> void:
 	assert_not_null(hud.find_child("CrownStrip", true, false))
 	assert_string_contains(String((hud.find_child("Standings", true, false) as Label).text), "You 3")
 	Game.paused = true
+
+
+## Round 9 (issue #204): a crown tie goes to whoever reached the count first,
+## not to the lord listed first (that gave the player and Baron every tie).
+func test_crown_tie_goes_to_who_reached_it_first() -> void:
+	var c: Crowns = Crowns.new()
+	var order: Array[String] = ["player", "baron", "warlord"]
+	c.current = {"player": 3, "baron": 3, "warlord": 3}
+	assert_eq(c.leader(order), "player", "untouched ties keep the lord order")
+	c.current["warlord"] = 9
+	c._step += 1
+	c.reached["warlord"] = c._step
+	c.current["player"] = 9
+	c._step += 1
+	c.reached["player"] = c._step
+	assert_eq(c.leader(order), "warlord", "the Warlord got to 9 first")
