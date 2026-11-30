@@ -2,8 +2,8 @@ class_name ArmyCards
 extends VBoxContainer
 ## Issue #191: easy army management. One card per formed army of the player:
 ## drag a unit stack onto another card (mouse or touch), or pick a count on
-## the slider and "Move to army ▾"; Split half / Split off the picked count;
-## "Merge into ▾"; and a "Rally" toggle (new recruits join the rally army,
+## the slider and "Move to army"; Split half / Split off the picked count;
+## "Merge into"; and a "Rally" toggle (new recruits join the rally army,
 ## else the home army). Armies away from home only trade troops with armies
 ## standing at the same place (Game.transfer_block_reason).
 
@@ -106,7 +106,7 @@ func _card(a: Army) -> Control:
 	merge.name = "MergeInto"
 	merge.focus_mode = Control.FOCUS_NONE
 	merge.tooltip_text = "Merge this army into another standing at the same place"
-	merge.add_item("Merge into ▾")
+	merge.add_item("Merge into")
 	for p: Army in partners:
 		merge.add_item(p.name)
 	merge.disabled = partners.is_empty()
@@ -151,7 +151,7 @@ func _stack_row(a: Army, u: String, partners: Array[Army]) -> Control:
 	to.name = "MoveTo"
 	to.focus_mode = Control.FOCUS_NONE
 	to.tooltip_text = "Move the picked count to another army at the same place"
-	to.add_item("Move to army ▾")
+	to.add_item("Move to army")
 	for p: Army in partners:
 		to.add_item(p.name)
 	to.disabled = partners.is_empty()

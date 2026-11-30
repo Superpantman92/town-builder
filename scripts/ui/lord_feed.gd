@@ -130,7 +130,7 @@ func refresh() -> void:
 		if int(p["id"]) != _shown_proposal:
 			_shown_proposal = int(p["id"])
 			_answer_text.hide()
-			var kind: String = String(p["kind"])
+			var kind: String = String(p.get("kind", ""))
 			_card_title.text = ("%s begs for aid" if kind == "aid" else "%s: attack together?" if kind == "joint_op"
 				else "%s proposes") % Game.owner_name(from)
 			_counter_btn.visible = kind not in ["aid", "joint_op"]
