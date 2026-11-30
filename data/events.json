@@ -18,7 +18,7 @@
 			"text": "Winter sets in: marches slow and armies eat more grain."}
 	},
 	"quiet": {
-		"_comment": "Issue #187 quiet spells (QuietSpell, GDD section 26): after after_s with nothing meaningful for the player, one player-focused happening fires (never the same kind twice in a row, then cooldown_s).",
+		"_comment": "Issue #187 quiet spells (QuietSpell, GDD section 34): after after_s with nothing meaningful for the player, one player-focused happening fires (never the same kind twice in a row, then cooldown_s).",
 		"enabled": true,
 		"first_at_s": 120,
 		"after_s": 150,

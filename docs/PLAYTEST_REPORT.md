@@ -954,7 +954,7 @@ the player now count as events.
 | 3 | reserve 40, goal 2 g/unit, build goal 8 g, Easy `ai_income` 0.75 | 7/12 | 5/12 | 0/12 | 1.88 / 1.55 | 19.7 / 17.6 | 0.00 / 0.00 / 0.00 | 0 |
 | 4 | Envoy proposes only to the player | 7/12 (B 7) | 2/12 (B 1) | 0/12 (B 0) | 1.96 / 1.55 | 21.2 / 20.8 | 0.00 / 0.00 / 0.00 | 0 |
 | 5 | reserve back to 30, Hard `ai_income` 1.15, no quiet spells for a plain-AI player town | 9/12 (B 9) | 4/12 (B 4) | 2/12 (B 2) | 2.08 / 1.67 (B 1.79 / 1.58) | 25.8 / 18.7 (B 15.8 / 21.0) | 0.00 / 0.00 / 0.00 | 0 |
-| 7 final | Cycle 6 code (AI-run player town lists surplus), 24 seeds | 9/12 + 9/12 | 4/12 + 4/12 | 2/12 + 2/12 | 2.08 / 1.67 and 1.79 / 1.58 | 25.8 / 18.7 and 15.8 / 21.0 | 0.00 / 0.04 / 0.00 | 0 |
+| 7 final | Cycle 6 code (AI-run player town lists surplus), 24 seeds | 9/12 + 9/12 | 4/12 + 4/12 | 2/12 + 2/12 | 2.08 / 1.67 and 1.79 / 1.58 | 25.8 / 18.7 and 15.8 / 21.0 | 0.00 / 0.00 / 0.00 | 0 |
 
 Final detail (A + B seeds, 24 matches each):
 
@@ -989,14 +989,14 @@ or end on crowns. The winners now include the player-AI but lean towards the Mer
 | Player gold at 20 min within ~25% of the median AI (Normal) | +19% (+25% A, +13% B): met |
 | Units trained within ~30% of the AI lords (Normal) | +5% over 24 seeds (A +38%, B -25%): met on average |
 | One capture rarely eliminates the player before 25 min | 0 of 72 final matches, 1 of 360 over the round; earliest final loss at 35 min. No last-stand rule needed (GDD §34) |
-| Boring stretches ≤ 1 per match | 0.00–0.04 (was 3.5–4.0); the longest quiet stretch averages 2.8 min (was 7–11) |
+| Boring stretches ≤ 1 per match | 0.00 (was 3.5–4.0); the longest quiet stretch averages 2.8 min (was 7–11) |
 | AI-vs-AI: attackers 40–60%, 4–7 battles, spread winners, few early endings | 46–48%, 6.6 battles, 4 different winners; Baron is weak (1/24) |
 
 ## What we learned
 
 - **Player gold was a listing problem, not an income problem.** The player's List surplus kept a 50-unit (or 25%-of-cap) reserve and the AI's asks kept 30, so lords
   sold several times more. With the same buffer the player trains as many units as a lord. Raising it to 40 overshot the other way.
-- **Quiet stretches need player-focused content, not more war.** About 40% of quiet-spell happenings are advisor goals (the bot meets about a third of them),
+- **Quiet stretches need player-focused content, not more war.** About 30% of quiet-spell happenings are advisor goals (the bot meets about a third of them),
   and the rest are split between caravans, envoys and small bandit probes. That alone removed every 4-minute gap. Probes never come in the grace period.
 - **Quiet spells must not run for the plain-AI player town.** The AI-vs-AI harness drives the player town with `AiController`. Caravans and goals made it stronger, and the
   Warlord then won 8 of 12. Skipping quiet spells for a plain AI (the human-like stand-in keeps them) brought the AI-vs-AI baseline back exactly.
