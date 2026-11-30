@@ -5970,6 +5970,7 @@ func _aid_on_warned(a: Army, town_id: String) -> void:
 		if ally == PLAYER_TOWN:
 			ops.bump("ally_attack_alerts")
 			log_event("Your ally %s is under attack at %s!" % [owner_name(t.owner), t.display_name])
+			_lord_say(t.owner, "plea", {"place": t.display_name}, true)
 			ally_under_attack.emit(t.owner, town_id, a.id)
 		if t.owner != PLAYER_TOWN and ai_enabled:
 			request_aid(t.owner, ally, town_id, a.id)

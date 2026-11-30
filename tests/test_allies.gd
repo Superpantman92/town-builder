@@ -228,3 +228,44 @@ func test_old_save_loose_units_migrate_into_armies() -> void:
 	assert_eq(Game.unassigned_units(), 0, "migration assigns loose units")
 	assert_false(Game.ops.stats.is_empty(), "fresh joint-op state")
 	assert_eq(SaveGame.VERSION, 3)
+
+
+# --- UI ---
+
+func test_army_cards_drag_move_split_and_rally() -> void:
+	var t: Town = Game.player_town()
+	t.set_level("military", 3)
+	t.research[Game.MILITARY_INTEL] = 1
+	Game.step(0.1)
+	var home: Army = Game.home_army(t.id)
+	var other: Army = Game.split_half(home.id)
+	assert_not_null(other)
+	var cards := ArmyCards.new()
+	add_child_autofree(cards)
+	cards.rebuild()
+	var card: Control = cards.get_node("Card%d" % home.id)
+	assert_not_null(card)
+	var u: String = String(home.units.keys()[0])
+	var drop: Dictionary = {"kind": "army_stack", "army": home.id, "unit": u, "count": 1}
+	var target: ArmyCards.DropCard = cards.get_node("Card%d" % other.id)
+	assert_true(target._can_drop_data(Vector2.ZERO, drop), "a stack can be dropped on a co-located army")
+	var before: int = other.size()
+	target._drop_data(Vector2.ZERO, drop)
+	assert_eq(other.size(), before + 1, "drag and drop moved one unit")
+	assert_true(cards.move(other.id, home.id, u, 1), "Move to army")
+	cards.rebuild()
+	var rally: CheckButton = cards.get_node("Card%d" % other.id).find_child("Rally", true, false)
+	rally.button_pressed = true
+	assert_eq(t.rally_army, other.id, "rally toggle")
+	assert_eq(Game.unassigned_units(), 0)
+
+
+func test_diplomacy_panel_offers_joint_attack_and_aid_for_allies() -> void:
+	_ally("player", "merchant")
+	var panel: Control = preload("res://scripts/ui/diplomacy_panel.gd").new()
+	add_child_autofree(panel)
+	panel.call("refresh")
+	var row: Control = panel.find_child("AllyOps_merchant", true, false)
+	assert_not_null(row)
+	assert_true(row.visible, "allied lords get a joint attack / aid row")
+	assert_false(panel.find_child("AllyOps_baron", true, false).visible)

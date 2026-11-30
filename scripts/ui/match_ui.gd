@@ -44,6 +44,7 @@ var form: PanelContainer
 var log_panel: PanelContainer
 var advisor_panel: ScreenPanel
 var armies_popup: PanelContainer
+var army_cards: ArmyCards
 var menu_popup: Control
 var trade_strip: Control
 var place_trade_panel: Control
@@ -460,9 +461,18 @@ func _open_advisor(report: Dictionary) -> void:
 
 
 func _build_armies_popup() -> void:
-	armies_popup = _popup("ArmiesPopup", 320, 220)
+	armies_popup = _popup("ArmiesPopup", 480, 420)
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	armies_popup.add_child(scroll)
+	var col := VBoxContainer.new()
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(col)
 	_armies_list = VBoxContainer.new()
-	armies_popup.add_child(_armies_list)
+	col.add_child(_armies_list)
+	# Issue #191: drag stacks between army cards, Move to / Split / Merge / Rally.
+	army_cards = ArmyCards.new()
+	col.add_child(army_cards)
 
 
 func _build_advisor() -> void:
@@ -523,6 +533,7 @@ func _toggle(p: Control) -> void:
 		_refresh_log()
 	elif p == armies_popup:
 		_refresh_armies_list()
+		army_cards.mark_dirty()
 
 
 func _refresh_armies_list() -> void:

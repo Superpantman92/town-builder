@@ -93,6 +93,7 @@ func _ready() -> void:
 		target.item_selected.connect(func(_i: int) -> void: refresh())
 		_rows[o] = {"bar": bar, "status": st, "gift": gift, "propose": prop, "break": brk,
 			"deal": deal, "target": target, "send": send, "treaties": tlabel, "break_treaty": tbreak}
+		_build_ops_row(col, o)
 	col = trade_box
 	var board := HBoxContainer.new()
 	col.add_child(board)
@@ -229,6 +230,7 @@ func refresh() -> void:
 			parts.append("%s %ds" % [Treaties.kind_name(String(tr["kind"])), maxi(0, int(float(tr["until"]) - Game.clock))])
 		(row["treaties"] as Label).text = ", ".join(parts)
 		(row["break_treaty"] as Button).disabled = parts.is_empty()
+		_refresh_ops_row(o)
 
 
 func _gift(o: String) -> void:
@@ -293,3 +295,110 @@ func _spin(parent: Control, v: float) -> SpinBox:
 	s.value = v
 	parent.add_child(s)
 	return s
+
+
+# --- Issue #191: joint attacks and aid with an ally ---
+
+## Launch delays offered for a joint attack (seconds; 0 = now).
+const JOINT_DELAYS: Array[int] = [0, 60, 120, 180, 300]
+var _ops_rows: Dictionary = {}
+
+
+func _build_ops_row(col: Control, o: String) -> void:
+	var r := HBoxContainer.new()
+	r.name = "AllyOps_%s" % o
+	col.add_child(r)
+	r.add_child(_lbl("Together:"))
+	var site := OptionButton.new()
+	site.focus_mode = Control.FOCUS_NONE
+	site.tooltip_text = "Target of the joint attack"
+	r.add_child(site)
+	var when := OptionButton.new()
+	when.focus_mode = Control.FOCUS_NONE
+	when.tooltip_text = "When both armies hit the target (launch now or at a later minute)"
+	for d: int in JOINT_DELAYS:
+		when.add_item("Now" if d == 0 else "In %d min" % (d / 60))
+	r.add_child(when)
+	var go := _btn(r, "Joint attack", "Both armies arrive together; the faster one waits at a staging node", func() -> void: _joint(o))
+	var aid := _btn(r, "Ask aid", "Ask this ally for an army, gold or grain while you are attacked", func() -> void: _aid(o))
+	var info := Label.new()
+	info.add_theme_font_size_override("font_size", 11)
+	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	r.add_child(info)
+	var off := _btn(r, "Call off", "Back out of the joint attack: your ally's trust falls", func() -> void: _call_off(o))
+	_ops_rows[o] = {"row": r, "site": site, "when": when, "go": go, "aid": aid, "info": info, "off": off, "sites": []}
+
+
+## Enemy sites the player and ally `o` could attack together.
+func _joint_sites(o: String) -> Array[String]:
+	var out: Array[String] = []
+	for id: String in Game.town_order:
+		if Game.joint_block_reason(Game.PLAYER_TOWN, o, id) == "" or (Game.ops.has_open_between(Game.PLAYER_TOWN, o) \
+				and Game.site(id).owner != Game.PLAYER_TOWN and Game.site(id).owner != o):
+			out.append(id)
+	for id: String in Game.forts:
+		if Game.joint_block_reason(Game.PLAYER_TOWN, o, id) == "":
+			out.append(id)
+	return out
+
+
+func _refresh_ops_row(o: String) -> void:
+	if not _ops_rows.has(o):
+		return
+	var r: Dictionary = _ops_rows[o]
+	var allied: bool = Game.diplomacy.allied(Game.PLAYER_TOWN, o)
+	(r["row"] as Control).visible = allied
+	if not allied:
+		return
+	var sites: Array[String] = _joint_sites(o)
+	var ob: OptionButton = r["site"]
+	if sites != (r["sites"] as Array):
+		var keep: String = String((r["sites"] as Array)[ob.selected]) if ob.selected >= 0 and ob.selected < (r["sites"] as Array).size() else ""
+		ob.clear()
+		for id: String in sites:
+			ob.add_item(Game.site(id).display_name)
+		r["sites"] = sites
+		if sites.has(keep):
+			ob.select(sites.find(keep))
+	var target: String = String(sites[ob.selected]) if ob.selected >= 0 and ob.selected < sites.size() else ""
+	var reason: String = Game.joint_block_reason(Game.PLAYER_TOWN, o, target) if target != "" else "No target"
+	(r["go"] as Button).disabled = reason != ""
+	(r["go"] as Button).tooltip_text = reason if reason != "" else "Both armies arrive together; the faster one waits at a staging node"
+	var aid_reason: String = Game.aid_block_reason(Game.PLAYER_TOWN, o)
+	(r["aid"] as Button).disabled = aid_reason != ""
+	(r["aid"] as Button).tooltip_text = aid_reason if aid_reason != "" else "Ask for an army, gold or grain"
+	var op: Dictionary = _op_with(o)
+	(r["off"] as Button).visible = not op.is_empty()
+	(r["info"] as Label).text = "" if op.is_empty() else "%s in %s" % [Game._op_place(op), Game.format_clock(Game.joint_countdown(op))]
+
+
+func _op_with(o: String) -> Dictionary:
+	for op: Dictionary in Game.player_joint_ops():
+		if String(op["a"]) == o or String(op["b"]) == o:
+			return op
+	return {}
+
+
+func _joint(o: String) -> void:
+	var r: Dictionary = _ops_rows[o]
+	var sites: Array = r["sites"]
+	var i: int = (r["site"] as OptionButton).selected
+	if i < 0 or i >= sites.size():
+		return
+	var delay: int = JOINT_DELAYS[maxi((r["when"] as OptionButton).selected, 0)]
+	var res: Dictionary = Game.propose_joint_attack(Game.PLAYER_TOWN, o, String(sites[i]), Game.clock + float(delay))
+	_say(bool(res.get("accepted", false)), "%s agrees: %s" % [Game.owner_name(o), String(res.get("reason", ""))],
+		"%s refuses: %s" % [Game.owner_name(o), String(res.get("reason", ""))])
+
+
+func _aid(o: String) -> void:
+	var res: Dictionary = Game.request_aid(Game.PLAYER_TOWN, o)
+	var ans: String = String(res.get("answer", "refuse"))
+	_say(ans != "refuse", "%s sends %s (%s)" % [Game.owner_name(o), "an army" if ans == "army" else ans, String(res.get("reason", ""))],
+		"%s: %s" % [Game.owner_name(o), String(res.get("reason", ""))])
+
+
+func _call_off(o: String) -> void:
+	var op: Dictionary = _op_with(o)
+	if not op.is_empty():
+		_say(Game.cancel_joint_attack(Game.PLAYER_TOWN, int(op["id"])), "Joint attack called off (trust falls)", "Can't call it off")
