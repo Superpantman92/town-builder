@@ -255,7 +255,7 @@ func test_old_save_gets_fresh_trade_roads() -> void:
 	Game.declare_embargo("warlord", "baron")
 	assert_eq(SaveGame.restore(Game, snap, 5), "")
 	assert_false(Game.trade_roads.embargoed("warlord", "baron"), "a version 5 save has no embargoes")
-	assert_eq(SaveGame.VERSION, 7)
+	assert_eq(SaveGame.VERSION, 8)
 
 
 func test_caravan_layer_and_minimap_show_caravans() -> void:

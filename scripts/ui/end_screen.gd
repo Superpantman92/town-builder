@@ -12,6 +12,11 @@ var _stats: Label
 var chart: Control
 var summary: Dictionary = {}
 var continue_button: Button
+## Issue #214: the chronicle scroll page and its buttons.
+var scroll: ChronicleScroll
+var chronicle_button: Button
+var copy_button: Button
+var _stats_page: Array[Control] = []
 
 
 class CrownChart extends Control:
@@ -76,6 +81,10 @@ func _ready() -> void:
 	_stats.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_stats.custom_minimum_size.x = 520
 	col.add_child(_stats)
+	_stats_page = [head, chart, _stats]
+	scroll = ChronicleScroll.new()
+	scroll.visible = false
+	col.add_child(scroll)
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 8)
@@ -97,6 +106,18 @@ func _ready() -> void:
 		Game.continue_watching()
 		hide())
 	row.add_child(continue_button)
+	chronicle_button = Button.new()
+	chronicle_button.name = "ChronicleButton"
+	chronicle_button.text = "Chronicle"
+	chronicle_button.tooltip_text = "Read the chronicle of this match: its great moments and heroes"
+	chronicle_button.pressed.connect(func() -> void: show_page(not scroll.visible))
+	row.add_child(chronicle_button)
+	copy_button = Button.new()
+	copy_button.name = "CopyChronicle"
+	copy_button.text = "Copy chronicle"
+	copy_button.tooltip_text = "Copy the chronicle as text to share"
+	copy_button.pressed.connect(copy_chronicle)
+	row.add_child(copy_button)
 	var menu := Button.new()
 	menu.name = "MainMenu"
 	menu.text = "Main menu"
@@ -122,9 +143,28 @@ func show_result(won: bool) -> void:
 	chart.set("target", Crowns.target())
 	chart.queue_redraw()
 	_stats.text = stats_text(summary)
+	copy_button.text = "Copy chronicle"
+	scroll.show_chronicle(Game.chronicle, Game.realm_fate())
+	show_page(true)
 	# Watching on only makes sense while some lord still plays.
 	continue_button.visible = Game.arc_enabled
 	show()
+
+
+## Shows the chronicle scroll (true) or the stats page (false).
+func show_page(chronicle: bool) -> void:
+	scroll.visible = chronicle
+	for c: Control in _stats_page:
+		c.visible = not chronicle
+	chronicle_button.text = "Match stats" if chronicle else "Chronicle"
+
+
+## Copies the chronicle text to the clipboard. Returns the text.
+func copy_chronicle() -> String:
+	var text: String = Game.chronicle_text()
+	DisplayServer.clipboard_set(text)
+	copy_button.text = "Copied!"
+	return text
 
 
 static func stats_text(s: Dictionary) -> String:
