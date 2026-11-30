@@ -44,7 +44,7 @@ def footman(model):
     model.profile(inset, -0.359, -0.331, CLOTH)
     model.box((0.39, -0.367, 0.94), (0.08, 0.039, 0.40), TRIM)
     model.box((0.39, -0.367, 0.97), (0.40, 0.039, 0.08), TRIM)
-    model.profile([(-0.47, 1.04), (-0.31, 1.04), (-0.38, 1.59), (-0.46, 1.48)],
+    model.profile([(-0.51, 1.03), (-0.34, 1.08), (-0.48, 1.62), (-0.64, 1.77), (-0.67, 1.56)],
                   -0.29, -0.22, STEEL)
     model.box((-0.399, -0.256, 1.04), (0.24, 0.081, 0.068), TRIM)
     model.box((-0.364, -0.274, 0.87), (0.09, 0.10, 0.07), LEATHER)
@@ -52,24 +52,37 @@ def footman(model):
 
 def spearman(model):
     soldier(model, CLOTH, True)
-    model.cylinder((-0.37, -0.28, 1.15), 0.035, 1.88, LEATHER, 5)
-    model.profile([(-0.41, 2.02), (-0.33, 2.02), (-0.265, 2.15),
-                   (-0.37, 2.42), (-0.475, 2.15)], -0.31, -0.25, STEEL)
-    model.box((-0.37, -0.28, 2.04), (0.115, 0.095, 0.084), CHAIN)
-    for radius, depth, y, colour in ((0.235, 0.085, -0.28, CHAIN),
-                                     (0.201, 0.041, -0.334, CLOTH),
-                                     (0.078, 0.036, -0.366, STEEL)):
-        model.cylinder((0.39, y, 0.89), radius, depth, colour, 9, axis=(0, 1, 0))
+    model.beam((-0.14, -0.28, 0.11), (-0.69, -0.28, 2.08), 0.072, LEATHER)
+    model.profile([(-0.73, 2.05), (-0.65, 2.03), (-0.62, 2.18),
+                   (-0.79, 2.46), (-0.83, 2.18)], -0.322, -0.24, STEEL)
+    model.box((-0.68, -0.28, 2.03), (0.115, 0.095, 0.084), CHAIN)
+    for radius, depth, y, colour in ((0.304, 0.090, -0.28, CHAIN),
+                                     (0.260, 0.041, -0.334, CLOTH),
+                                     (0.095, 0.065, -0.366, STEEL)):
+        model.cylinder((0.38, y, 0.91), radius, depth, colour, 10, axis=(0, 1, 0))
+
+
+def slinger(model):
+    soldier(model, (0.90, 0.88, 0.82), False)
+    model.box((0.29, 0.10, 0.59), (0.24, 0.26, 0.28), LEATHER, 0.035)
+    model.box((0.29, 0.10, 0.73), (0.23, 0.27, 0.065), TRIM)
+    model.cylinder((0.31, 0.15, 0.79), 0.051, 0.071, CHAIN, 5, top=0.035)
+    # Two cords reach from the throwing hand to a loaded leather cradle.
+    hand = (-0.37, -0.29, 0.95)
+    model.beam(hand, (-0.73, -0.33, 1.38), 0.047, LEATHER)
+    model.beam(hand, (-0.92, -0.33, 1.26), 0.047, TRIM)
+    model.beam((-0.92, -0.33, 1.26), (-0.73, -0.33, 1.38), 0.093, LEATHER)
+    model.cylinder((-0.81, -0.33, 1.37), 0.075, 0.085, CHAIN, 6, top=0.050)
 
 
 def bowman(model):
     soldier(model, CLOTH, False)
     bow = [
-        (-0.39, -0.30, 0.25), (-0.51, -0.30, 0.43), (-0.58, -0.30, 0.69),
-        (-0.57, -0.30, 0.95), (-0.54, -0.30, 1.20), (-0.39, -0.30, 1.54),
+        (-0.41, -0.30, 0.18), (-0.65, -0.30, 0.40), (-0.75, -0.30, 0.67),
+        (-0.76, -0.30, 0.95), (-0.65, -0.30, 1.27), (-0.41, -0.30, 1.60),
     ]
     for start, end in zip(bow, bow[1:]):
-        model.beam(start, end, 0.057, TRIM)
+        model.beam(start, end, 0.073, TRIM)
     model.beam(bow[0], bow[-1], 0.020, CHAIN)
     model.beam((-0.64, -0.30, 0.94), (0.19, -0.30, 0.94), 0.027, TRIM)
     model.cylinder((0.15, 0.232, 0.96), 0.105, 0.56, LEATHER, 7)

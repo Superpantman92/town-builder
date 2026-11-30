@@ -14,6 +14,7 @@ const STRATEGIC_DISTANCE := 150.0
 const BANNER_MODEL_HEIGHT := 3.2
 ## Strategic token size (issue #144: a big, readable, clickable banner).
 const TOKEN_SCALE := 1.6
+const MODEL_TURN := Basis(Vector3.UP, PI)
 ## Click radius (map units) around an army: close up / zoomed out.
 const PICK_RADIUS := 7.0
 const STRATEGIC_PICK_RADIUS := 16.0
@@ -31,6 +32,10 @@ var _token: Node3D
 var _bar_fill: MeshInstance3D
 var _selected_ring: MeshInstance3D
 var _units_key: String = ""
+var _figures: Array[Node3D] = []
+var _last_world_position: Vector3
+var _has_world_position: bool = false
+var _animate: bool = DisplayServer.get_name() != "headless"
 var selected: bool = false
 
 
@@ -79,7 +84,9 @@ static func column_slots(count: int) -> Array[Vector2]:
 
 func _rebuild(a: Army) -> void:
 	for c: Node in _column.get_children():
+		_column.remove_child(c)
 		c.queue_free()
+	_figures.clear()
 	var kinds: Array[String] = figure_kinds(a.units)
 	var slots: Array[Vector2] = column_slots(kinds.size())
 	_column.add_child(_make_banner(BANNER_MODEL_HEIGHT))
@@ -91,6 +98,16 @@ func _rebuild(a: Army) -> void:
 		fig.rotation.y = PI
 		_apply_owner_colour(fig)
 		_column.add_child(fig)
+		_figures.append(fig)
+
+
+func _animate_column(a: Army) -> void:
+	var moving: bool = a.state == Army.State.MARCHING
+	for i: int in _figures.size():
+		var figure: Node3D = _figures[i]
+		var pose: Transform3D = UnitAnimator.gait(Game.clock, i * 0.67 + a.id * 0.39, moving)
+		figure.position.y = pose.origin.y
+		figure.quaternion = (pose.basis * MODEL_TURN).get_rotation_quaternion()
 
 
 ## Unit type per drawn figure (at most MAX_FIGURES). Issue #150: every type
@@ -183,14 +200,17 @@ func sync(a: Army) -> void:
 	if key != _units_key:
 		_units_key = key
 		_rebuild(a)
-	var prev: Vector3 = position
 	position = a.position(Game.roads)
-	var d: Vector3 = position - prev
-	if d.length() > 0.001:
+	var d: Vector3 = position - _last_world_position
+	if _has_world_position and d.length_squared() > 0.000001:
 		rotation.y = atan2(d.x, d.z)
+	_last_world_position = position
+	_has_world_position = true
 	var strategic: bool = is_strategic()
 	_column.visible = not strategic
 	_token.visible = strategic
+	if _animate and not strategic and a.engagement_id < 0:
+		_animate_column(a)
 	var s: float = a.strength()
 	var own: bool = a.owner == Game.PLAYER_TOWN
 	_bar_fill.visible = own
