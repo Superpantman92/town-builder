@@ -5,7 +5,9 @@ var town: Town
 
 
 func before_each() -> void:
+	# Legacy garrison rules (issue #191 always-assigned troops are in test_allies.gd).
 	Game.new_game(7)
+	Game.allow_loose_units = true
 	Game.paused = true
 	Game.ai_enabled = false
 	# Multi-army rules: Military Intelligence unlocks more than one army (#144).
@@ -176,3 +178,7 @@ func test_train_panel_spawn_selector_appears_only_with_two_armies() -> void:
 	assert_true(tab.train("footman", 1))
 	assert_eq(String(_last_batch()["spawn_to"]), "garrison")
 	assert_eq(str(b.id), str(Game.armies_of_town("player")[1].id))
+
+
+func after_each() -> void:
+	Game.allow_loose_units = false

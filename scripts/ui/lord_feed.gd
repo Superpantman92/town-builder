@@ -17,6 +17,9 @@ var _lines: VBoxContainer
 var _answer_text: Label
 var _shown_proposal: int = -1
 var _shown_lines: String = ""
+## Issue #191: shared joint-attack countdown under the card.
+var _joint_label: Label
+var _counter_btn: Button
 
 
 func _ready() -> void:
@@ -58,6 +61,14 @@ func _ready() -> void:
 		b.pressed.connect(func() -> void: answer_current(answer))
 		row.add_child(b)
 	card.hide()
+	_counter_btn = row.get_node("Counter")
+	_joint_label = Label.new()
+	_joint_label.name = "JointCountdown"
+	_joint_label.add_theme_color_override("font_color", UiTheme.GOLD)
+	_joint_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+	_joint_label.add_theme_constant_override("outline_size", 4)
+	_joint_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_joint_label)
 	_answer_text = Label.new()
 	_answer_text.add_theme_font_size_override("font_size", UiTheme.CAPTION_TEXT)
 	_answer_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -119,12 +130,21 @@ func refresh() -> void:
 		if int(p["id"]) != _shown_proposal:
 			_shown_proposal = int(p["id"])
 			_answer_text.hide()
-			_card_title.text = "%s proposes" % Game.owner_name(from)
+			var kind: String = String(p.get("kind", ""))
+			_card_title.text = ("%s begs for aid" if kind == "aid" else "%s: attack together?" if kind == "joint_op"
+				else "%s proposes") % Game.owner_name(from)
+			_counter_btn.visible = kind not in ["aid", "joint_op"]
 			_card_title.add_theme_color_override("font_color", _color(from))
 			_card_crest.modulate = _color(from)
 			var text: String = String(p["text"])
 			_card_text.text = text.left(1).to_upper() + text.substr(1)
 		_card_deadline.text = "Answer within %ds" % maxi(0, ceili(float(p["expires"]) - Game.clock))
+	var jl: PackedStringArray = []
+	for o: Dictionary in Game.player_joint_ops():
+		var ally: String = String(o["b"]) if String(o["a"]) == Game.PLAYER_TOWN else String(o["a"])
+		jl.append("Joint attack with %s on %s: %s" % [Game.owner_name(ally), Game._op_place(o), Game.format_clock(Game.joint_countdown(o))])
+	_joint_label.text = "\n".join(jl)
+	_joint_label.visible = not jl.is_empty()
 	var shown: Array[Dictionary] = []
 	for m: Dictionary in Game.voice.feed:
 		if Game.clock - float(m["t"]) <= SHOW_S:

@@ -20,8 +20,11 @@ extends RefCounted
 ## migration needed for older saves.
 
 const MAGIC := "LUMBRIA_SAVE"
-## Version 2 adds seeded maps. Version 3 expands the Classic road network.
-const VERSION := 3
+## Version 2 adds seeded maps. Version 1 matches migrate to Classic.
+## Version 3 (issue #190) expands the Classic road network.
+## Version 4 (issue #191) adds joint ops / aid (`Game.ops`) and always-assigned
+## troops; older saves get a fresh `ops` and their loose units move into armies.
+const VERSION := 4
 const DIR := "user://saves"
 const MANUAL_SLOTS := 3
 const AUTOSAVE_SLOTS := 2
@@ -30,7 +33,7 @@ const AUTOSAVE_INTERVAL_S := 120.0
 const INCOMPATIBLE := "Incompatible save (made by another version of the game)"
 
 ## Game variables that are per-session, not match state.
-const SKIP_GAME_VARS: Array[String] = ["SPEEDS", "paused", "stress_test", "loaded_from_save"]
+const SKIP_GAME_VARS: Array[String] = ["SPEEDS", "paused", "stress_test", "loaded_from_save", "allow_loose_units", "march_cost_mult"]
 
 const _REF := "\u0001ref"
 const _ARR := "\u0001arr"
@@ -166,6 +169,11 @@ static func restore(game: Object, snap: Dictionary, version: int = VERSION) -> S
 		root["map_style"] = MapGen.CLASSIC
 		root["map_size"] = MapGen.NORMAL
 		root["map_data"] = MapGen.generate(0)
+	if not root.has("ops"):
+		root = root.duplicate()
+		var fresh := AllianceOps.new()
+		fresh.reset()
+		game.set("ops", fresh)
 	for n: String in root:
 		game.set(n, dec._dec(root[n]))
 	if not root.has("scouted_tracks"):
@@ -344,7 +352,7 @@ static func read_header(slot: String) -> Dictionary:
 		return {"error": "Could not read the save"}
 	var h: Variant = f.get_var()
 	if typeof(h) != TYPE_DICTIONARY or String((h as Dictionary).get("magic", "")) != MAGIC \
-			or int((h as Dictionary).get("version", -1)) not in [1, 2, VERSION]:
+			or int((h as Dictionary).get("version", -1)) not in [1, 2, 3, VERSION]:
 		return {"error": INCOMPATIBLE}
 	return h
 

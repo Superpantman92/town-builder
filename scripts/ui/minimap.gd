@@ -74,6 +74,7 @@ func _ready() -> void:
 	_notice_label.position = Vector2(4, 2)
 	add_child(_notice_label)
 	Game.attack_warned.connect(_on_attack_warned)
+	Game.ally_under_attack.connect(_on_ally_attacked)
 	Game.army_removed.connect(_forget_army)
 	Game.match_started.connect(clear_alerts)
 
@@ -379,6 +380,31 @@ func _draw_parties() -> void:
 	for id: String in threatened:
 		var tp: Vector2 = world_to_map(Game.roads.position_of(id))
 		draw_arc(tp, 9.0 + 4.0 * pulse, 0, TAU, 24, Color(UiTheme.RED, 0.9 - 0.5 * pulse), 2.0)
+	_draw_joint_ops(pulse)
+
+
+## Issue #191: both armies of the player's joint attacks (gold rings, shown
+## through the fog: the plan is shared) and a gold ring on the target.
+func _draw_joint_ops(pulse: float) -> void:
+	for o: Dictionary in Game.player_joint_ops():
+		var tp: Vector2 = world_to_map(Game.roads.position_of(String(o["target"])))
+		draw_arc(tp, 8.0 + 3.0 * pulse, 0, TAU, 24, Color(UiTheme.GOLD, 0.95), 2.0)
+		for k: String in o["legs"]:
+			var a: Army = Game.army(int(o["legs"][k]["army"]))
+			if a == null:
+				continue
+			var p: Vector2 = world_to_map(army_world_pos(a))
+			draw_arc(p, PARTY_R + 3.0, 0, TAU, 16, Color(UiTheme.GOLD, 0.9), 1.5)
+			if a.owner != Game.PLAYER_TOWN:
+				_draw_marker(p, marker_shape(a), owner_color(a.owner).lightened(0.25), PARTY_R)
+			draw_line(p, tp, Color(UiTheme.GOLD, 0.35), 1.0)
+
+
+## Issue #191: an ally under attack pings its town.
+func _on_ally_attacked(_ally: String, town_id: String, _attacker_id: int) -> void:
+	if Game.roads != null and Game.roads.nodes.has(town_id):
+		pings.append({"pos": Game.roads.position_of(town_id), "age": 0.0, "color": UiTheme.GOLD})
+		queue_redraw()
 
 
 func _draw_marker(p: Vector2, shape: String, c: Color, r: float) -> void:
