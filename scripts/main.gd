@@ -333,7 +333,7 @@ func _process(delta: float) -> void:
 
 
 
-## Both sidebars scroll when event cards or trade controls need more space.
+## The left rail holds match notifications and guidance.
 func _overlay_rail(rail_name: String) -> ScrollContainer:
 	var rail := ScrollContainer.new()
 	rail.name = rail_name
@@ -360,6 +360,7 @@ func layout_overlays() -> Rect2:
 	banner.mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_DISABLED if modals else Control.MOUSE_BEHAVIOR_INHERITED
 	var gap: float = UiTheme.GAP
 	var top: float = ui.top_bar.get_global_rect().end.y + gap
+	var sell_popover: Rect2 = ui.top_bar.sell_popover_rect()
 	var bottom: float = ui.panel.get_global_rect().position.y - gap
 	var left_bottom: float = bottom
 	var right_bottom: float = bottom
@@ -372,8 +373,8 @@ func layout_overlays() -> Rect2:
 	var width_left: float = clampf(view.x - 620.0, 184.0, 304.0)
 	var width_right: float = maxf(UiTheme.STRIP_W, arc_hud.get_combined_minimum_size().x)
 	var right_x: float = view.x - width_right - gap
-	arc_hud.position = Vector2(right_x, top)
 	arc_hud.size = Vector2(width_right, 0.0)
+	arc_hud.position = _clear_sell_popover(Rect2(Vector2(right_x, top), arc_hud.size), sell_popover)
 	var build_height: float = ui.build_button.get_combined_minimum_size().y
 	var build_width: float = maxf(136.0, ui.minimap.size.x)
 	ui.build_button.position = Vector2(view.x - build_width - gap, maxf(top, right_bottom - build_height))
@@ -386,10 +387,11 @@ func layout_overlays() -> Rect2:
 			continue
 		var width: float = minf(600.0 if notice == ui.build_bar else 440.0, center_width)
 		notice.size = Vector2(width, 0.0)
-		notice.position = Vector2(center_left + (center_width - width) / 2.0, maxf(top, bottom - notice.size.y))
+		var at := Vector2(center_left + (center_width - width) / 2.0, maxf(top, bottom - notice.size.y))
+		notice.position = _clear_sell_popover(Rect2(at, notice.size), sell_popover)
 		bottom = notice.position.y - gap
 	var want := Vector2(minf(520.0, center_width), banner.get_combined_minimum_size().y)
-	var banner_rect: Rect2 = OverlayLayout.banner_rect(view, want, top, center_left - gap, right_x, [])
+	var banner_rect: Rect2 = OverlayLayout.banner_rect(view, want, top, center_left - gap, right_x, [sell_popover])
 	banner.responses_fit(banner_rect.size.x)
 	banner.position = banner_rect.position
 	banner.size = Vector2(banner_rect.size.x, 0.0)
@@ -398,28 +400,39 @@ func layout_overlays() -> Rect2:
 	if title_ceremony.visible:
 		var ceremony_width: float = minf(440.0, maxf(center_width, minf(view.x - 2.0 * gap, 320.0)))
 		title_ceremony.size = Vector2(ceremony_width, 0.0)
-		title_ceremony.position = Vector2((view.x - ceremony_width) * 0.5, below_banner)
+		var at := Vector2((view.x - ceremony_width) * 0.5, below_banner)
+		title_ceremony.position = _clear_sell_popover(Rect2(at, title_ceremony.size), sell_popover)
 	var left_top: float = top
 	if combat_alert.visible:
 		var needs_room: bool = ui.battle_panel.visible and bottom - below_banner < 200.0
 		combat_alert.fit_width(width_left if needs_room else center_width)
 		var flash: Vector2 = combat_alert.size
 		if needs_room:
-			combat_alert.position = Vector2(gap, top)
-			left_top += flash.y + gap
+			combat_alert.position = _clear_sell_popover(Rect2(Vector2(gap, top), flash), sell_popover)
+			left_top = combat_alert.position.y + flash.y + gap
 		else:
-			combat_alert.position.x = clampf((view.x - flash.x) / 2.0, center_left,
+			var x: float = clampf((view.x - flash.x) / 2.0, center_left,
 				maxf(center_left, center_left + center_width - flash.x))
-			combat_alert.position.y = below_banner if ui.battle_panel.visible else clampf(
+			var y: float = below_banner if ui.battle_panel.visible else clampf(
 				(view.y - flash.y) / 2.0, below_banner, maxf(below_banner, bottom - flash.y))
+			combat_alert.position = _clear_sell_popover(Rect2(Vector2(x, y), flash), sell_popover)
 			below_banner = combat_alert.position.y + flash.y + gap
-	_left_rail.position = Vector2(gap, left_top)
-	_left_rail.size = Vector2(width_left, clampf(_left_cards.get_combined_minimum_size().y, 0.0, maxf(left_bottom - left_top, 0.0)))
+	var left_lane := Rect2(gap, left_top, width_left, maxf(0.0, left_bottom - left_top))
+	_left_rail.position = _clear_sell_popover(left_lane, sell_popover)
+	_left_rail.size = Vector2(width_left,
+		minf(_left_cards.get_combined_minimum_size().y, maxf(0.0, left_bottom - _left_rail.position.y)))
 	if ui.battle_panel.visible:
 		var battle_width: float = minf(420.0, center_width)
-		ui.battle_panel.fit_map_band(Rect2(center_left + center_width - battle_width, below_banner,
-			battle_width, maxf(0.0, bottom - below_banner)))
+		var battle_x: float = center_left + center_width - battle_width
+		var battle_lane := Rect2(battle_x, below_banner, battle_width, maxf(0.0, bottom - below_banner))
+		battle_lane.position = _clear_sell_popover(battle_lane, sell_popover)
+		battle_lane.size.y = maxf(0.0, bottom - battle_lane.position.y)
+		ui.battle_panel.fit_map_band(battle_lane)
 	return r
+
+
+func _clear_sell_popover(area: Rect2, popover: Rect2) -> Vector2:
+	return Vector2(area.position.x, popover.end.y + UiTheme.GAP) if area.intersects(popover) else area.position
 
 
 ## Space: select your army and centre the camera on it (issue #144). Early

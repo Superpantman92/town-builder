@@ -279,6 +279,12 @@ func _present_popover(pop: PanelContainer, anchor: Control, width: float, pinned
 	_place_popover(pop, anchor, width)
 
 
+func sell_popover_rect() -> Rect2:
+	if _sell_pop != null and _sell_pop.is_visible_in_tree():
+		return _sell_pop.get_global_rect()
+	return Rect2()
+
+
 func _start_pop_grace() -> void:
 	_pop_grace = POP_GRACE
 

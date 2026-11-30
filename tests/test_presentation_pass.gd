@@ -334,6 +334,32 @@ func test_build_grid_pages_show_complete_cards_at_narrow_size() -> void:
 	assert_eq(seen.size(), tab._rows.size())
 
 
+func test_sell_popover_leaves_notifications_and_attack_banner_clear() -> void:
+	var main: Node3D = _match(Vector2i(1280, 720))
+	var top: Control = main.ui.top_bar
+	Game.player_town().set_level("market", 1)
+	main.ui.toasts.push("Training complete")
+	await wait_process_frames(3)
+	var starting_y: float = main._left_rail.position.y
+	top.call("_open_sell", "wood")
+	await wait_process_frames(2)
+	var sell: Rect2 = top.sell_popover_rect()
+	assert_gt(main._left_rail.position.y, starting_y)
+	assert_false(sell.intersects(main._left_rail.get_global_rect()))
+	top.close_popovers()
+	await wait_process_frames(2)
+	assert_eq(main._left_rail.position.y, starting_y)
+
+	Game.town("merchant").units["footman"] = 5
+	assert_not_null(Game.send_army("merchant", "player", {"footman": 3}, Army.Mode.RAID))
+	await wait_process_frames(2)
+	assert_true(main.banner.visible)
+	assert_true(top.get_global_rect().end.y < main.banner.get_global_rect().end.y)
+	top.call("_open_sell", "grain")
+	await wait_process_frames(2)
+	assert_false(top.sell_popover_rect().intersects(main.banner.get_global_rect()))
+
+
 func _assert_fits(control: Control) -> void:
 	assert_true(control.get_viewport_rect().grow(1.0).encloses(control.get_global_rect()),
 		"%s fits in %s" % [control.name, control.get_viewport_rect().size])
