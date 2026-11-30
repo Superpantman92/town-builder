@@ -1,6 +1,6 @@
 extends GutTest
 ## Bank v3 (owner 22:07, docs/REDESIGN_ECONOMY_SLOTS.md sections 12 J / 13):
-## the +25% silver income, the poor 45% Bank rate, sell surplus / sell all,
+## the 10/20/40 silver income, the poor 45% Bank rate, sell surplus / sell all,
 ## both-party trade bonuses, and the single occasional discounted Bank offer.
 
 func before_each() -> void:
@@ -18,16 +18,17 @@ func after_each() -> void:
 	Game.paused = false
 
 
-func test_income_is_25_percent_higher() -> void:
+func test_income_is_back_to_the_documented_10_20_40() -> void:
 	for b: String in ["sawmill", "stonemason", "foundry", "mill"]:
 		var o: Dictionary = Economy.base_output(b, 1)
-		assert_eq(int(o["gold"]), 12, b + " L1 silver")
-		assert_eq(int(Economy.base_output(b, 3)["gold"]), 50, b + " L3 silver")
+		assert_eq(int(o["gold"]), 10, b + " L1 silver")
+		assert_eq(int(Economy.base_output(b, 2)["gold"]), 20, b + " L2 silver")
+		assert_eq(int(Economy.base_output(b, 3)["gold"]), 40, b + " L3 silver")
 	var t: Town = Game.player_town()
 	t.set_level("town_hall", 2)
-	assert_almost_eq(Economy.taxes(t), 12.0, 0.001, "TH2 taxes 12s/min")
+	assert_almost_eq(Economy.taxes(t), 10.0, 0.001, "TH2 taxes 10s/min")
 	t.set_level("town_hall", 3)
-	assert_almost_eq(Economy.taxes(t), 25.0, 0.001, "TH3 taxes 25s/min")
+	assert_almost_eq(Economy.taxes(t), 20.0, 0.001, "TH3 taxes 20s/min")
 
 
 func test_bank_buys_at_45_percent_of_market() -> void:

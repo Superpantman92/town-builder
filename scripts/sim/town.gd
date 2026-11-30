@@ -4,7 +4,7 @@ extends RefCounted
 ## sections 1-4). Scene-independent so it can be unit-tested and driven by
 ## the AI. Economy math lives in Economy; numbers in data/economy.json.
 ##
-## A town has 6 inside and 10 outside plots (inside first). Data drives which
+## A town has 8 inside and 12 outside plots (inside first). Data drives which
 ## building may go where: every economy.json building has a "zone" ("outside"
 ## raw production, "inside" everything else); the Town Hall and Wall skip
 ## plots and the Bank is a Market-L1 town-centre service with no plot.
@@ -18,7 +18,7 @@ var is_capital: bool = true
 var stock: Dictionary = {}
 ## Levels of the buildings without a plot: "town_hall" and "wall".
 var levels: Dictionary = {}
-## 16 plots: {"building": id or "" (empty), "level": int (0 = under
+## 20 plots: {"building": id or "" (empty), "level": int (0 = under
 ## construction), "burned": bool, "inside": bool}. Inside plots come first.
 var plots: Array[Dictionary] = []
 ## Entries: {"target": "town_hall" / "wall" / "plot:N", "building": id,
@@ -234,6 +234,15 @@ func plots_used() -> int:
 
 func plot_cap() -> int:
 	return mini(int(Defs.effect_at("town_hall", "plot_cap", level("town_hall"), 0)), plots.size())
+
+
+## Inside plot indices (empty or built).
+func inside_plots() -> Array[int]:
+	var out: Array[int] = []
+	for i: int in plots.size():
+		if bool(plots[i]["inside"]):
+			out.append(i)
+	return out
 
 
 ## Outside plot indices (empty or built).
@@ -509,7 +518,7 @@ static func town_hall_needed(building_id: String, lv: int) -> int:
 
 
 ## "" when `building_id` can be built on empty plot `index`, else a short
-## reason for the UI ("Plots 5/5", "Needs Town Hall 2", ...).
+## reason for the UI ("Plots 7/7", "Needs Town Hall 2", ...).
 func build_block_reason(index: int, building_id: String) -> String:
 	var d: Dictionary = Defs.building(building_id)
 	if d.is_empty() or not uses_plot(building_id):

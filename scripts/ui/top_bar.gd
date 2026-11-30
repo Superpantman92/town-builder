@@ -134,7 +134,7 @@ func _ready() -> void:
 	_plots = Label.new()
 	_plots.name = "Plots"
 	_plots.mouse_filter = Control.MOUSE_FILTER_PASS
-	_plots.tooltip_text = "Plots used / buildable (Town Hall 1: 5, 2: 9, 3: 13). 6 inside the walls, 10 outside."
+	_plots.tooltip_text = "Plots used / buildable (Town Hall 1: 7, 2: 11, 3: 15). 8 inside the walls, 12 outside."
 	left.add_child(_plots)
 	var mid := HBoxContainer.new()
 	mid.name = "Clock"

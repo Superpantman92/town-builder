@@ -102,7 +102,7 @@ func test_old_exchange_buy_path_uses_the_same_bank_price() -> void:
 func test_sell_surplus_grain_keeps_the_reserve_and_two_minutes_of_upkeep() -> void:
 	var t: Town = _player()
 	t.set_level("market", 3)
-	t.units = {"footman": 300}
+	t.units = {"footman": 100}
 	t.stock["grain"] = 300.0
 	# max(50, 25% of the 300 cap = 75, 2 minutes x 60 grain/min = 120) = 120.
 	assert_eq(Bank.surplus_reserve(t, "grain"), 120.0)

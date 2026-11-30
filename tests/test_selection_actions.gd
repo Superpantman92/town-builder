@@ -88,9 +88,10 @@ func test_plot_build_reasons() -> void:
 	var sel: Dictionary = ActionCatalog.sel_building("player", Town.plot_target(t.outside_plots()[0]))
 	assert_eq(ActionCatalog.disabled_reason(sel, "build"), "")
 	assert_eq(ActionCatalog.run(sel, "build"), "modal:build")
-	for b: String in ["woodcutter", "quarry", "farm", "iron_mine", "barracks"]:
+	for b: String in ["woodcutter", "quarry", "farm", "iron_mine", "barracks", "sawmill", "storehouse"]:
 		t.set_level(b, 1)
-	assert_eq(ActionCatalog.disabled_reason(sel, "build"), "Plots 5/5")
+	assert_eq(t.plots_used(), 7)
+	assert_eq(ActionCatalog.disabled_reason(sel, "build"), "Plots 7/7")
 
 
 func test_demolish_action() -> void:
@@ -106,6 +107,8 @@ func test_disabled_reasons() -> void:
 	var t: Town = Game.player_town()
 	t.set_level("town_hall", 2)
 	t.stock["wood"] = 100.0
+	t.stock["stone"] = 100.0
+	t.stock["iron"] = 100.0
 	var field: Dictionary = _sel_of("farm")
 	assert_eq(ActionCatalog.disabled_reason(field, "upgrade"), "")
 	assert_eq(ActionCatalog.disabled_reason(ActionCatalog.sel_site("player"), "trade"), "", "Trade opens from Town Hall 1")

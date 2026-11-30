@@ -133,7 +133,7 @@ func test_army_label_shows_captured_gold() -> void:
 	assert_false(ArmyVisual.label_text(a).contains("+"), "no gold, no suffix")
 
 
-func test_smoulder_blocks_repair_for_54s_then_the_36s_repair_runs() -> void:
+func test_smoulder_blocks_repair_for_108s_then_the_72s_repair_runs() -> void:
 	var t: Town = Town.create_start("x", "X", "baron", Color.RED)
 	t.set_level("iron_mine", 3)
 	var plot: int = t.plots_of("iron_mine")[0]
@@ -142,17 +142,17 @@ func test_smoulder_blocks_repair_for_54s_then_the_36s_repair_runs() -> void:
 	t.stock["iron"] = 500.0
 	Game.clock = 100.0
 	assert_true(t.burn_plot(plot))
-	assert_almost_eq(t.tile_downtime_left(plot), 90.0, 0.001, "TH1: 54s smoulder + 36s repair")
+	assert_almost_eq(t.tile_downtime_left(plot), 180.0, 0.001, "TH1: 108s smoulder + 72s repair")
 	assert_string_contains(t.repair_block_reason(plot), "Still smouldering")
-	Game.clock = 153.9
+	Game.clock = 207.9
 	assert_string_contains(t.repair_block_reason(plot), "Still smouldering")
 	assert_false(t.repair_plot(plot), "repair cannot start while smouldering")
-	Game.clock = 154.1
-	assert_eq(t.repair_block_reason(plot), "", "54s later repair may start")
-	assert_almost_eq(t.repair_time(plot), 36.0, 0.001, "the rest of the 90s TH1 downtime")
+	Game.clock = 208.1
+	assert_eq(t.repair_block_reason(plot), "", "108s later repair may start")
+	assert_almost_eq(t.repair_time(plot), 72.0, 0.001, "the rest of the 180s TH1 downtime")
 	assert_true(t.repair_plot(plot))
-	assert_almost_eq(t.tile_downtime_left(plot), 36.0, 0.001, "then the 36s repair runs")
-	t.advance_queue(35.9)
+	assert_almost_eq(t.tile_downtime_left(plot), 72.0, 0.001, "then the 72s repair runs")
+	t.advance_queue(71.9)
 	assert_true(bool(t.plots[plot]["burned"]))
 	t.advance_queue(0.2)
 	assert_false(bool(t.plots[plot]["burned"]), "back online after the full downtime")
@@ -160,7 +160,7 @@ func test_smoulder_blocks_repair_for_54s_then_the_36s_repair_runs() -> void:
 
 
 func test_total_downtime_follows_the_next_town_hall_build_time() -> void:
-	for case: Array in [[1, 90.0], [2, 180.0], [3, 180.0]]:
+	for case: Array in [[1, 180.0], [2, 360.0], [3, 360.0]]:
 		var t: Town = Town.create_start("x", "X", "baron", Color.RED)
 		t.set_level("town_hall", int(case[0]))
 		t.set_level("farm", 1)
@@ -199,9 +199,9 @@ func test_reburn_resets_the_smoulder_timer_using_the_current_value() -> void:
 	Game.clock = 50.0
 	t.burn_plot(plot)
 	Game.clock = 100.0
-	assert_almost_eq(t.smoulder_left(plot), 58.0, 0.001, "TH2 smoulders 108s")
+	assert_almost_eq(t.smoulder_left(plot), 166.0, 0.001, "TH2 smoulders 216s from the burn at 50s")
 	t.burn_plot(plot)
-	assert_almost_eq(t.smoulder_left(plot), 108.0, 0.001, "re-burning resets the full current smoulder")
+	assert_almost_eq(t.smoulder_left(plot), 216.0, 0.001, "re-burning resets the full current smoulder")
 
 
 func test_raid_and_capture_signals_fire_once_on_launch() -> void:

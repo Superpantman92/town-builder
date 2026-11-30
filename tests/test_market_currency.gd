@@ -37,15 +37,15 @@ func test_start_treasury_is_300_silver_as_20g_plus_100s() -> void:
 	assert_eq(Currency.format(240), "24g")
 
 
-func test_four_footmen_cost_240_silver_plus_8_iron() -> void:
+func test_four_footmen_cost_280_silver_plus_12_iron() -> void:
 	var t: Town = Town.create_start("x", "X", "player", Color.BLUE)
 	t.set_level("barracks", 1)
 	var batch: Dictionary = Military.batch_cost("footman", 4)
-	assert_eq(int(batch["silver"]), 240, "cheap units are priced in silver")
-	assert_eq(int(batch["iron"]), 8)
+	assert_eq(int(batch["silver"]), 280, "cheap units are priced in silver")
+	assert_eq(int(batch["iron"]), 12)
 	assert_eq(Military.train_block_reason(t, "footman", 4), "", "the 300s opening covers four")
 	assert_true(Military.queue_training(t, "footman", 4))
-	assert_eq(Treasury.total_silver(t), 60, "paid 100s then broke 14g")
+	assert_eq(Treasury.total_silver(t), 20, "paid 100s then broke 18g")
 
 
 func test_trade_board_seller_and_taker_bonuses() -> void:
@@ -134,29 +134,30 @@ func test_iron_is_twice_wood_and_the_band_matches_the_doc() -> void:
 
 
 func test_treasury_holds_whole_silver_and_keeps_a_fraction() -> void:
-	# TH2 taxes are 12s/min and one crossbowman draws 1.5s/min: net 10.5s.
+	# TH2 taxes are 10s/min and one crossbowman draws 1.5s/min: net 8.5s.
 	town.set_level("town_hall", 2)
 	town.units = {"crossbowman": 1}
 	town.stock["grain"] = 300.0
 	Economy.tick(town, 60.0, Game.rng)
-	assert_eq(Treasury.total_silver(town), 310, "10 whole silver credited")
+	assert_eq(Treasury.total_silver(town), 308, "8 whole silver credited")
 	assert_almost_eq(town.gold_remainder, 0.5, 0.001, "half a silver carried")
 	Economy.tick(town, 60.0, Game.rng)
-	assert_eq(Treasury.total_silver(town), 321, "the carried half crosses with the next minute")
+	assert_eq(Treasury.total_silver(town), 317, "the carried half crosses with the next minute")
 
 
 func test_unit_costs_and_wages_match_the_silver_table() -> void:
 	var expected: Dictionary = {
-		"footman": [60, 0.0],
-		"spearman": [60, 0.0],
-		"bowman": [60, 0.0],
-		"trained_footman": [200, 1.0],
-		"trained_spearman": [200, 1.0],
-		"crossbowman": [240, 1.5],
-		"skilled_bowman": [220, 1.5],
-		"skilled_arbalest": [450, 3.0],
-		"catapult": [500, 3.0],
-		"siege_engine": [1000, 6.0],
+		"footman": [70, 0.0],
+		"spearman": [70, 0.0],
+		"slinger": [30, 0.0],
+		"bowman": [50, 0.0],
+		"trained_footman": [250, 1.0],
+		"trained_spearman": [250, 1.0],
+		"crossbowman": [300, 1.5],
+		"skilled_bowman": [280, 1.5],
+		"skilled_arbalest": [560, 3.0],
+		"catapult": [630, 3.0],
+		"siege_engine": [1250, 6.0],
 	}
 	for u: String in expected:
 		var d: Dictionary = Defs.unit(u)
@@ -166,7 +167,7 @@ func test_unit_costs_and_wages_match_the_silver_table() -> void:
 	# Early units are silver-priced, the trained/skilled/siege tiers are gold.
 	assert_true(Defs.unit("footman")["cost"].has("silver"))
 	assert_true(Defs.unit("trained_footman")["cost"].has("gold"))
-	assert_eq(int(Defs.unit("trained_footman")["cost"]["gold"]), 20, "200s as 20 whole gold")
+	assert_eq(int(Defs.unit("trained_footman")["cost"]["gold"]), 25, "250s as 25 whole gold")
 
 
 func test_top_bar_and_trade_tile_show_market_values() -> void:

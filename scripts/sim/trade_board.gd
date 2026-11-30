@@ -423,12 +423,18 @@ static func ai_offer(t: Town) -> Dictionary:
 	if Treasury.total_silver(t) < int(config().get("ai_gold_low", 150.0)):
 		# Gold is the unit currency now: sell a surplus for gold when short.
 		want = "gold"
-		give = _surplus(t, want)
+		give = _sale_surplus(t, want)
 	else:
 		want = Trade.deficit(t)
 		if want == "":
-			return {}
-		give = _surplus(t, want)
+			# Full stores: a grain-rich town still posts grain for gold, so
+			# the army owners can buy it. Keep the army's feed reserve.
+			if not _can_sell_grain(t):
+				return {}
+			want = "gold"
+			give = "grain"
+		else:
+			give = _sale_surplus(t, want)
 	if give == "":
 		return {}
 	var ratio: Vector2i = _fairest_ratio(give, want)
@@ -437,8 +443,10 @@ static func ai_offer(t: Town) -> Dictionary:
 	var level: int = trader_level(t)
 	var ls: int = lot_size(level)
 	var give_per_lot: int = ratio.x * ls
-	var reserve: int = int(config().get("ai_min_stock", 10))
-	var spendable: float = float(t.stock.get(give, 0.0)) - float(reserve)
+	var reserve: float = float(config().get("ai_min_stock", 10))
+	if give == "grain":
+		reserve = _grain_sell_reserve(t)
+	var spendable: float = float(t.stock.get(give, 0.0)) - reserve
 	if spendable < float(give_per_lot):
 		return {}
 	var share: float = float(config().get("ai_stock_share", 0.25))
@@ -453,11 +461,27 @@ static func ai_offer(t: Town) -> Dictionary:
 	return terms
 
 
-static func _surplus(t: Town, not_this: String) -> String:
+## Grain kept for the army before an AI offers any: at least the configured
+## minutes of grain upkeep (data/ai.json economy.grain_sell_reserve_minutes).
+static func _grain_sell_reserve(t: Town) -> float:
+	var minutes: float = float((Defs.ai.get("economy", {}) as Dictionary).get("grain_sell_reserve_minutes", 2.0))
+	return maxf(float(config().get("ai_min_stock", 10)), ceilf(Economy.upkeep(t) * maxf(minutes, 0.0)))
+
+
+static func _can_sell_grain(t: Town) -> bool:
+	var lot: float = float(lot_size(trader_level(t)))
+	return float(t.stock.get("grain", 0.0)) - _grain_sell_reserve(t) >= lot
+
+
+## Highest produced resource this town may sell, never dipping into the
+## army's grain reserve.
+static func _sale_surplus(t: Town, not_this: String) -> String:
 	var best: String = ""
 	var best_v: float = 0.0
 	for r: String in Economy.PRODUCED:
 		if r == not_this:
+			continue
+		if r == "grain" and not _can_sell_grain(t):
 			continue
 		if float(t.stock.get(r, 0.0)) > best_v:
 			best_v = float(t.stock[r])

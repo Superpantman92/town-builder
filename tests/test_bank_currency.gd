@@ -127,10 +127,10 @@ func test_top_bar_shows_gold_silver_and_net_rate() -> void:
 	assert_eq(Game.silver_of("player"), 100)
 	assert_eq(Game.total_silver_value_of("player"), 300)
 	assert_not_null(ui.top_bar.find_child("NetRate", true, false), "net rate label")
-	# TH2 taxes make the rate visible as +1g 2s/min.
+	# TH2 taxes make the rate visible as +1g/min.
 	Game.player_town().set_level("town_hall", 2)
 	ui.top_bar.call("refresh")
-	assert_eq((ui.top_bar.find_child("NetRate", true, false) as Label).text, "+1g 2s")
+	assert_eq((ui.top_bar.find_child("NetRate", true, false) as Label).text, "+1g")
 
 
 func test_new_game_resets_balances_and_migration_accepts_old_saves() -> void:
@@ -167,7 +167,7 @@ func test_bank_panel_lists_prices_and_sell_one_five_ten_max() -> void:
 func test_data_prices_early_in_silver_and_late_in_gold() -> void:
 	assert_true(Defs.unit("footman")["cost"].has("silver"), "early unit in silver")
 	assert_true(Defs.unit("trained_footman")["cost"].has("gold"), "trained unit in whole gold")
-	assert_eq(int(Defs.unit("trained_footman")["cost"]["gold"]), 20, "200s of old purchasing power")
+	assert_eq(int(Defs.unit("trained_footman")["cost"]["gold"]), 25, "the balance pass 25g price")
 	assert_eq(Game.send_cost_silver({"footman": 5}, Army.Mode.RAID), 30, "RAID stays early silver")
 	assert_eq(Game.send_cost_silver({"trained_footman": 10}, Army.Mode.CAPTURE), 200,
 		"CAPTURE is 15g base + 5s per unit, the same 200s")

@@ -353,10 +353,10 @@ func test_market_l1_is_cheap_and_builds_in_10s_at_town_hall_1() -> void:
 	assert_eq(t.level("market"), 1)
 	assert_eq(Town.town_hall_needed("market", 2), 2, "L2 still needs TH2")
 	assert_eq(Town.town_hall_needed("market", 3), 3, "L3 still needs TH3")
-	assert_eq(Town.level_cost("market", 2), {"wood": 80.0, "stone": 50.0, "iron": 10.0})
-	assert_eq(Town.level_time("market", 2), 45.0)
-	assert_eq(Town.level_cost("market", 3), {"wood": 160.0, "stone": 120.0, "iron": 15.0})
-	assert_eq(Town.level_time("market", 3), 90.0)
+	assert_eq(Town.level_cost("market", 2), {"wood": 120.0, "stone": 75.0, "iron": 15.0})
+	assert_eq(Town.level_time("market", 2), 67.5)
+	assert_eq(Town.level_cost("market", 3), {"wood": 256.0, "stone": 192.0, "iron": 24.0})
+	assert_eq(Town.level_time("market", 3), 153.0)
 
 
 func test_no_market_blocks_place_take_swap_and_exchange() -> void:

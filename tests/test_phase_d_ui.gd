@@ -31,7 +31,7 @@ func test_layout_hooks() -> void:
 	var plots: Label = ui.top_bar.find_child("Plots", true, false)
 	assert_not_null(plots, "plots counter in the top bar")
 	ui.top_bar.call("refresh")
-	assert_eq(plots.text, "Plots 0/5")
+	assert_eq(plots.text, "Plots 0/7")
 	ui.select(ActionCatalog.sel_site("player"))
 	assert_eq(ui.grid.get_child_count(), 11, "town grid: Train..Info plus Bank")
 	assert_eq(ui.grid.columns, 5, "two rows of five")
@@ -230,14 +230,15 @@ func test_plot_opens_the_build_grid_with_reasons() -> void:
 	assert_false(tab._rows.has("town_hall"), "no plot for the Town Hall")
 	assert_false(tab._rows.has("barracks"), "military buildings are inside only")
 	assert_false(tab._rows.has("sawmill"), "economic buildings are inside only")
-	assert_string_contains(tab._header.text, "Plots 0/5")
+	assert_string_contains(tab._header.text, "Plots 0/7")
 	assert_eq((tab._rows["woodcutter"]["button"] as Button).text, "Build")
 	(tab._rows["woodcutter"]["button"] as Button).pressed.emit()
 	assert_eq(t.plots[plot]["building"], "woodcutter", "one click builds on that plot")
 	assert_eq(tab.plot_index, -1, "back to the town overview")
-	for b: String in ["quarry", "farm", "iron_mine", "barracks"]:
+	for b: String in ["quarry", "farm", "iron_mine", "barracks", "sawmill", "stonemason"]:
 		t.set_level(b, 1)
+	assert_eq(t.plots_used(), 7)
 	tab.show_plot(t.free_plot(true))
 	assert_true(tab._rows.has("storehouse"), "the inside grid lists economic / military buildings")
-	assert_eq((tab._rows["storehouse"]["button"] as Button).text, "Plots 5/5")
+	assert_eq((tab._rows["storehouse"]["button"] as Button).text, "Plots 7/7")
 	Game.paused = false

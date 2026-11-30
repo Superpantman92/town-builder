@@ -239,10 +239,10 @@ func test_repair_time_is_the_remaining_share_of_the_town_hall_downtime() -> void
 	var t: Town = Town.create_start("x", "X", "baron", Color.RED)
 	t.set_level("iron_mine", 3)
 	var plot: int = t.plots_of("iron_mine")[0]
-	assert_eq(Town.level_time("iron_mine", 3), 90.0)
-	assert_almost_eq(t.repair_time(plot), 36.0, 0.001, "TH1: 40% of the 90s TH2 build time")
+	assert_eq(Town.level_time("iron_mine", 3), 153.0)
+	assert_almost_eq(t.repair_time(plot), 72.0, 0.001, "TH1: 40% of the 180s TH2 build time")
 	t.set_level("town_hall", 2)
-	assert_almost_eq(t.repair_time(plot), 72.0, 0.001, "TH2: 40% of the 180s TH3 build time")
+	assert_almost_eq(t.repair_time(plot), 144.0, 0.001, "TH2: 40% of the 360s TH3 build time")
 	var downtime: Dictionary = Defs.econ("raid_downtime")
 	assert_eq(String(downtime.get("match", "")), "town_hall_next_level")
 	assert_eq(float(downtime.get("mult", 0.0)), 1.0)

@@ -3,7 +3,7 @@ extends ScrollContainer
 ## Build tab of the sub-screen modal. Two views (docs/REDESIGN_ECONOMY_SLOTS.md):
 ## - Plot build grid (`plot_index` >= 0 on an empty plot): one card per
 ##   building that can go on a plot, with output, L1 cost and time and a
-##   Build button that shows its block reason ("Plots 5/5", "Needs Town Hall 2").
+##   Build button that shows its block reason ("Plots 7/7", "Needs Town Hall 2").
 ## - Town overview (otherwise): Town Hall, Wall and every plot with level,
 ##   effect, next cost and Upgrade / Repair, or "Build here" on empty plots.
 

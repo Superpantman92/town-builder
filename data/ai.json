@@ -18,8 +18,8 @@
 	],
 	"economy": {
 		"grain_upgrade_threshold": 0.1,
-		"grain_train_threshold": 0.3,
-		"batch_grain_divisor": 0.2,
+		"grain_train_threshold": 0.6,
+		"batch_grain_divisor": 0.6,
 		"military_plot_reserve": 1,
 		"max_producers_by_town_hall": [
 			4,
@@ -30,7 +30,8 @@
 		"gold_wage_reserve_minutes": 3.0,
 		"gold_low": 150.0,
 		"ai_bank_buy_reserve": 150.0,
-		"ai_bank_buy_max": 10.0
+		"ai_bank_buy_max": 20.0,
+		"grain_sell_reserve_minutes": 2.0
 	},
 	"personalities": {
 		"baron": {
@@ -56,7 +57,8 @@
 				"spearman": 2,
 				"bowman": 3,
 				"footman": 1,
-				"catapult": 0.5
+				"catapult": 0.5,
+				"slinger": 3
 			}
 		},
 		"warlord": {
@@ -82,7 +84,8 @@
 				"footman": 4,
 				"spearman": 2,
 				"bowman": 1,
-				"catapult": 1
+				"catapult": 1,
+				"slinger": 3
 			}
 		},
 		"merchant": {
@@ -107,7 +110,8 @@
 				"footman": 2,
 				"spearman": 2,
 				"bowman": 2,
-				"catapult": 0.5
+				"catapult": 0.5,
+				"slinger": 2
 			}
 		}
 	},

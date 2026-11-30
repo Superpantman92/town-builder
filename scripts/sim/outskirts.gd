@@ -1,6 +1,6 @@
 class_name Outskirts
 extends RefCounted
-## The outskirts ring outside a town's walls with its 10 outside plots
+## The outskirts ring outside a town's walls with its 12 outside plots
 ## (docs/REDESIGN_ARMIES_UI.md 1.5): field positions on the map, which
 ## fields raiders go for, and what one looted field yields. Pure logic.
 

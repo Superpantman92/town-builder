@@ -5,6 +5,7 @@
 		"unit_trained_footman": "res://assets/models/unit_trained_footman.glb",
 		"unit_spearman": "res://assets/models/unit_spearman.glb",
 		"unit_bowman": "res://assets/models/unit_bowman.glb",
+		"unit_slinger": "res://assets/models/unit_bowman.glb",
 		"unit_catapult": "res://assets/models/unit_catapult.glb",
 		"unit_siege_engine": "res://assets/models/unit_siege_engine.glb",
 		"army_banner": "res://assets/models/army_banner.glb",

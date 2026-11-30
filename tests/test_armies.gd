@@ -48,7 +48,7 @@ func test_send_army_removes_units_and_ticks() -> void:
 	assert_eq(int(Game.player_town().units["footman"]), 2)
 	assert_eq(int(Game.player_town().away["footman"]), 4)
 	# Away units still cost pop and upkeep.
-	assert_almost_eq(Economy.upkeep(Game.player_town()), 1.2, 0.001)
+	assert_almost_eq(Economy.upkeep(Game.player_town()), 3.6, 0.001)
 	Game.step(10.0)
 	assert_gt(a.progress(), 0.0)
 	assert_null(Game.send_army("player", "baron", {"footman": 3}, Army.Mode.RAID))
@@ -149,17 +149,17 @@ func test_burn_hits_outside_buildings_only_and_repair_costs_half() -> void:
 	assert_eq(float(Economy.production(t)["iron"]), 0.0, "burned: produces nothing")
 	assert_eq(float(Economy.production(t)["grain"]), 0.0)
 	assert_eq(t.level("iron_mine"), 0, "a burned building does not count")
-	# Last upgrade of an Iron Mine L3: 150/120/50 -> half, resources only.
-	assert_eq(t.repair_cost(mine), {"wood": 75.0, "stone": 60.0, "iron": 25.0})
-	assert_almost_eq(t.repair_time(mine), 72.0, 0.001, "TH3: 40% of the max TH build time")
+	# Last upgrade of an Iron Mine L3: 240/192/80 -> half, resources only.
+	assert_eq(t.repair_cost(mine), {"wood": 120.0, "stone": 96.0, "iron": 40.0})
+	assert_almost_eq(t.repair_time(mine), 144.0, 0.001, "TH3: 40% of the 360s max TH build time")
 	for r: String in Defs.RESOURCE_IDS:
 		t.stock[r] = 5000 if r == "gold" else 500.0
-	Game.clock += 180.0
+	Game.clock += 216.1
 	assert_true(t.repair_plot(mine))
 	assert_eq(int(t.stock["gold"]), 5000, "repairs never cost gold")
 	assert_false(t.repair_plot(mine), "already repairing")
 	assert_eq(t.upgrade_block_reason(Town.plot_target(mine)), "Repairing")
-	t.advance_queue(71.9)
+	t.advance_queue(143.9)
 	assert_true(bool(t.plots[mine]["burned"]))
 	t.advance_queue(0.2)
 	assert_false(bool(t.plots[mine]["burned"]))

@@ -80,8 +80,8 @@ func test_power_includes_output_stock_and_units_away_once() -> void:
 	var army: Army = Game.create_army("player", {"footman": 1, "bowman": 2})
 	assert_not_null(army)
 	var snapshot: Dictionary = AdvisorReport.snapshot(0.0, ["player"], [player], Game.armies, Game.engagements, Game.diplomacy)
-	assert_eq(snapshot["economy"]["player"], 18.2, "12.5 wood + 1.2 tax + (20 wood + 10 iron × 2 + 5 gold) / 10")
-	assert_eq(snapshot["military"]["player"], 46.0, "3 Footmen at 10 and 2 Bowmen at 8")
+	assert_eq(snapshot["economy"]["player"], 18.0, "12.5 wood + 1.0 tax + (20 wood + 10 iron × 2 + 5 gold) / 10")
+	assert_eq(snapshot["military"]["player"], 55.0, "3 Footmen at 13 and 2 Bowmen at 8")
 
 
 func test_report_uses_five_minute_old_scores_and_alliances() -> void:

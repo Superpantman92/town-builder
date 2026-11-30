@@ -23,27 +23,6 @@
 			"trained_at": "barracks"
 		},
 		{
-			"id": "trained_footman",
-			"name": "Trained Footman",
-			"hp": 140,
-			"armour": 4,
-			"damage_min": 14,
-			"damage_max": 18,
-			"range": 1.2,
-			"accuracy": 1.0,
-			"attack_interval": 1.0,
-			"speed": 5,
-			"carry": 5,
-			"requires": {
-				"barracks": 2
-			},
-			"class": "infantry",
-			"flags": {
-				"melee": true
-			},
-			"trained_at": "barracks"
-		},
-		{
 			"id": "spearman",
 			"name": "Spearman",
 			"hp": 110,
@@ -63,6 +42,48 @@
 				"melee": true,
 				"strikes_first": true,
 				"vs_siege_mult": 2.0
+			},
+			"trained_at": "barracks"
+		},
+		{
+			"id": "slinger",
+			"name": "Slinger",
+			"hp": 70,
+			"armour": 0,
+			"damage_min": 6,
+			"damage_max": 8,
+			"range": 16.0,
+			"accuracy": 0.5,
+			"attack_interval": 1.5,
+			"speed": 6,
+			"carry": 2,
+			"requires": {
+				"barracks": 1
+			},
+			"class": "ranged",
+			"flags": {
+				"archer": true
+			},
+			"trained_at": "barracks"
+		},
+		{
+			"id": "trained_footman",
+			"name": "Trained Footman",
+			"hp": 140,
+			"armour": 4,
+			"damage_min": 14,
+			"damage_max": 18,
+			"range": 1.2,
+			"accuracy": 1.0,
+			"attack_interval": 1.0,
+			"speed": 5,
+			"carry": 5,
+			"requires": {
+				"barracks": 2
+			},
+			"class": "infantry",
+			"flags": {
+				"melee": true
 			},
 			"trained_at": "barracks"
 		},

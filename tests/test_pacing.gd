@@ -63,7 +63,7 @@ func _wait_affordable(building: String) -> float:
 func test_first_five_minutes() -> void:
 	# 0:00: 50 of each, 300 silver (30g), 4 footmen, TH1 with 0/5 plots.
 	assert_eq(town.plots_used(), 0)
-	assert_eq(town.plot_cap(), 5)
+	assert_eq(town.plot_cap(), 7)
 	assert_eq(town.units, {"footman": 4})
 	assert_eq(Treasury.total_silver(town), 300)
 	assert_eq(town.gold(), 20)
@@ -90,16 +90,18 @@ func test_first_five_minutes() -> void:
 	_run_to(200.0)
 	for r: String in Economy.PRODUCED:
 		assert_gt(float(Economy.production(town)[r]), 0.0, r)
-	# ~4:30: Barracks. Plots are now 5/5.
+	# ~4:30: Barracks. Plots are 5/7, so there is room for one more building.
 	_run_to(270.0)
 	_build("barracks")
 	assert_eq(town.plots_used(), 5)
-	assert_eq(town.build_block_reason(town.free_plot(), "storehouse"), "Plots 5/5", "the next choice needs TH2 or a demolish")
+	assert_eq(town.plot_cap(), 7)
+	assert_true(town.plots_used() < town.plot_cap(), "TH1 now leaves two plots free")
+	assert_eq(town.plot_cap(), 7)
 	# By 5:00: the Barracks stands and 3-4 cheap units are affordable.
 	_run_to(300.0)
 	assert_eq(town.level("barracks"), 1)
 	assert_eq(Military.requirement_reason(town, "footman"), "")
-	assert_eq(Military.train_block_reason(town, "footman", 4), "", "four 60s (6g) footmen cost 240s and fit the opening")
+	assert_eq(Military.train_block_reason(town, "footman", 4), "", "four 70s (7g) footmen cost 280s and fit the opening")
 	assert_true(Military.queue_training(town, "footman", 4))
 	# Four 4 s Footmen train in parallel, so they are all in by ~5:05.
 	_run_to(305.0)
@@ -108,9 +110,9 @@ func test_first_five_minutes() -> void:
 	assert_eq(town.units.get("footman", 0), 8, "nobody deserted: grain stayed positive")
 
 
-## A sensible order: finish the opening, buy four cheap units, upgrade TH2,
-## add two Woodcutters + one Quarry + a Sawmill (gold income), upgrade a
-## Woodcutter and the Quarry, then TH3. Checks section 9's windows.
+## A sensible order: finish the opening, buy four cheap units, add a second
+## Woodcutter, upgrade TH2, fill the 11 plots with L1 producers and a Sawmill,
+## then save for TH3. Checks section 9's windows.
 func test_town_hall_2_and_3_windows() -> void:
 	_build("woodcutter")
 	_build("quarry")
@@ -122,40 +124,40 @@ func test_town_hall_2_and_3_windows() -> void:
 	_build("barracks")
 	_run_to(300.0)
 	assert_true(Military.queue_training(town, "footman", 4))
+	# One more L1 Woodcutter around 11:00 uses the extra TH1 plot and pulls
+	# TH2 into the 15-19 minute window.
+	_run_to(660.0)
+	_build("woodcutter")
+	_finish_queue()
 
 	var th2_start: float = _wait_affordable("town_hall")
 	assert_true(town.start_upgrade("town_hall"))
-	_run_to(clock + 90.0)
+	_run_to(clock + 180.0)
 	assert_eq(town.level("town_hall"), 2, "TH2 finished")
 	var th2_done: float = clock
 	gut.p("TH2 start %.2f min, done %.2f min" % [th2_start / 60.0, th2_done / 60.0])
-	assert_between(th2_start, 12.0 * 60.0, 15.0 * 60.0, "TH2 starts inside the 12-15 minute window")
-	assert_between(th2_done, 12.0 * 60.0, 15.0 * 60.0, "TH2 lands inside the 12-15 minute window")
+	assert_between(th2_start, 15.0 * 60.0, 19.0 * 60.0, "TH2 starts inside the 15-19 minute window")
+	assert_between(th2_done, 15.0 * 60.0, 19.0 * 60.0, "TH2 lands inside the 15-19 minute window")
 
-	# Four new plots: two Woodcutters, one Quarry, one Sawmill (gold income).
-	_build_when_ready("woodcutter")
-	_finish_queue()
-	_build_when_ready("woodcutter")
-	_finish_queue()
-	_build_when_ready("quarry")
-	_finish_queue()
+	# Five new plots: two Woodcutters, two Quarries and a Sawmill. Wood and
+	# stone stay balanced and the Sawmill adds the first sustained silver.
+	for i: int in 2:
+		_build_when_ready("woodcutter")
+		_finish_queue()
+	for i: int in 2:
+		_build_when_ready("quarry")
+		_finish_queue()
 	_build_when_ready("sawmill")
 	_finish_queue()
-	assert_eq(town.plots_used(), 9, "TH2 fills its 9 plots")
+	assert_eq(town.plots_used(), 11, "the TH2 build order fills all 11 plots")
 	assert_gt(float(Economy.production(town)["gold"]), 0.0, "the Sawmill brings gold income")
 
-	# Upgrade one Woodcutter and the Quarry, then save for TH3.
-	var wc: String = Town.plot_target(town.plots_of("woodcutter")[0])
-	var q: String = Town.plot_target(town.plots_of("quarry")[0])
-	_upgrade_when_ready(wc)
-	_finish_queue()
-	_upgrade_when_ready(q)
-	_finish_queue()
-
+	# The L1 producers pay back much faster than a L2 upgrade under the new
+	# multipliers, so save straight for TH3 instead of upgrading first.
 	var th3_start: float = _wait_affordable("town_hall")
 	assert_true(town.start_upgrade("town_hall"))
-	_run_to(clock + 180.0)
+	_run_to(clock + 360.0)
 	var th3_done: float = clock
 	gut.p("TH3 start %.2f min, done %.2f min" % [th3_start / 60.0, th3_done / 60.0])
-	assert_between(th3_done, 28.0 * 60.0, 32.0 * 60.0, "TH3 lands inside the 28-32 minute window")
-	assert_eq(town.plot_cap(), 13)
+	assert_between(th3_done, 33.0 * 60.0, 40.0 * 60.0, "TH3 lands inside the 33-40 minute window")
+	assert_eq(town.plot_cap(), 15)
