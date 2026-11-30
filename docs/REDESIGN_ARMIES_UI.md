@@ -7,7 +7,7 @@
 - Trained units join the army chosen in the Train panel ("Spawn to"), or the town's only / default army; Garrison keeps them in the square. A recruit for a marching / raiding / besieging army walks the roads as an unnamed reinforcement and merges on arrival.
 - ARMY = named group (banner, units, position, order, strength). Default names "1st Army", "2nd Army"...
 - New Army: per-unit-type sliders, then Confirm. Forms up in the square. Split: pick units into a new army. Merge: drop an army onto a co-located army.
-- Army cap: 2, +1 per Barracks level from 3 upward (max 4). Idle garrison auto-defends the walls if attacked.
+- Army cap: 2, +1 per Military level from 3 upward (max 4). Idle garrison auto-defends the walls if attacked.
 ### 1.2 Orders (state machine, the AI uses the same orders)
 - ATTACK X (capture): march, siege the walls, breach, hold the Town Hall 60s.
 - RAID X: march to the outskirts, loot and burn every raided field, return home with the loot automatically.
@@ -84,7 +84,7 @@
 - Pause menu: the same, plus Restart and Quit to title.
 - Win and lose screens with stats: towns held, battles won, resources looted, time.
 ### 2.7 Model drop-in (art pass on the user's PC)
-- ModelLibrary autoload backed by data/models.json. Maps ids to res://assets/models/*.glb, with the current primitive as fallback. Example ids: unit_footman, bld_barracks_l1, wall_segment, wall_gate, wall_gate_broken, wall_breach, field_wheat.
+- ModelLibrary autoload backed by data/models.json. Maps ids to res://assets/models/*.glb, with the current primitive as fallback. Example ids: unit_footman, bld_military, wall_segment, wall_gate, wall_gate_broken, wall_breach, field_wheat.
 - Model conventions: 1 unit = 1 m, humans about 1.8 m. Units have their origin at the feet and face -Z, with optional animations idle, walk, attack, die. Buildings have their origin at the footprint centre.
 - A missing model falls back to the primitive.
 
@@ -93,7 +93,7 @@ Run in order (all touch main.tscn). Claude Opus with extended thinking for every
 Every phase must have: GUT tests green, the web export runs, no console errors, a preview link.
 
 ### PHASE A: Armies and orders on the map (no new combat)
-Scope: army entity, garrison, create/split/merge; army cap (2, +1 per Barracks level from L3, max 4); order state machine for all 7 orders, road marching in a 2-abreast column, recall lock at 75%, auto-return after a raid; path preview with ETA, strategic LOD banner tokens, order icons on banners; minimal roster rail and command bar (placeholder style fine) plus the right-click Attack/Raid radial; AI moved onto the same order API; ModelLibrary autoload with primitive fallback.
+Scope: army entity, garrison, create/split/merge; army cap (2, +1 per Military level from L3, max 4); order state machine for all 7 orders, road marching in a 2-abreast column, recall lock at 75%, auto-return after a raid; path preview with ETA, strategic LOD banner tokens, order icons on banners; minimal roster rail and command bar (placeholder style fine) plus the right-click Attack/Raid radial; AI moved onto the same order API; ModelLibrary autoload with primitive fallback.
 Acceptance: (1) the player forms 2 armies from the garrison, one raids and one defends the outskirts, and both march the roads with correct ETAs; (2) recall is refused past 75%; (3) the AI sends armies through the same orders; (4) GUT covers order transitions, the cap, split/merge and the ETA maths; (5) pointing a model id at a dummy .glb works with no code changes.
 
 ### PHASE B1: Real-time map combat on roads and outskirts

@@ -53,7 +53,7 @@ func _open(t: Town) -> void:
 func test_ai_opening_fills_the_plots_then_saves_for_the_town_hall() -> void:
 	var t: Town = Game.town("baron")
 	for r: String in Defs.RESOURCE_IDS:
-		t.stock[r] = 120.0
+		t.stock[r] = 200.0
 	var ai: AiController = Game.ai["baron"]
 	for i: int in 20:
 		ai.fix_deficit(t)
@@ -85,8 +85,8 @@ func test_mode_by_ratio() -> void:
 	assert_eq(ai.choose_mode(2.0, false, false, false), Army.Mode.RAID)
 	assert_eq(ai.choose_mode(2.0, true, false, false), Army.Mode.CAPTURE)
 	var baron: AiController = Game.ai["baron"]
-	assert_eq(baron.choose_mode(2.0, false, false, false), -1, "Baron needs > 2.5")
-	assert_eq(baron.choose_mode(3.0, false, false, false), Army.Mode.RAID)
+	assert_eq(baron.choose_mode(1.7, false, false, false), -1, "Baron needs > 1.8")
+	assert_eq(baron.choose_mode(1.9, false, false, false), Army.Mode.RAID)
 
 
 func test_grace_period_protects_player() -> void:
@@ -190,7 +190,7 @@ func test_build_target_obeys_zoning() -> void:
 		var target: String = AiController.build_target(t, b)
 		assert_true(target.begins_with("new:"), b)
 		assert_false(bool(t.plots[int(target.substr(4))]["inside"]), "%s goes outside" % b)
-	for b: String in ["sawmill", "stonemason", "foundry", "mill", "market", "barracks"]:
+	for b: String in ["sawmill", "stonemason", "foundry", "mill", "market", "military"]:
 		var target: String = AiController.build_target(t, b)
 		assert_true(target.begins_with("new:"), b)
 		assert_true(bool(t.plots[int(target.substr(4))]["inside"]), "%s goes inside" % b)

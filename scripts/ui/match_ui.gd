@@ -297,7 +297,7 @@ func _build_queue_bar(parent: Control) -> void:
 	_queue_progress.show_percentage = false
 	_queue_progress.custom_minimum_size.y = 8
 	col.add_child(_queue_progress)
-	# Training is only at a Barracks / Archery Range / Siege Workshop (#144):
+	# Training is only at the Military / Siege Workshop (#144, #158):
 	# this button selects your army instead, like Space.
 	var open_b := Button.new()
 	open_b.name = "SelectArmy"
@@ -813,6 +813,9 @@ func hover_target(site_id: String) -> void:
 	_hint_label.text = "%s %s · ETA %s · %s. Esc to cancel" % ["Raid" if pending == "raid" else "Attack",
 		Game.site(site_id).display_name if Game.site(site_id) != null else site_id,
 		Game.format_clock(float(pv["eta"])), ActionCatalog.outcome_band(a.units, site_id)]
+	if String(pv.get("terrain_text", "")) != "":
+		# Combat v3 (issue #161): where the fight would be.
+		_hint_label.text += " · " + String(pv["terrain_text"])
 
 
 func _show_current_route() -> void:

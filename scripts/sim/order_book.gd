@@ -16,6 +16,10 @@ extends RefCounted
 
 const RESOURCES: Array[String] = ["wood", "stone", "iron", "grain"]
 
+## One fill on the standing-ask book (also the Bank fallback, with seller "").
+## Playtest telemetry (tools/playtest_runner.gd) and the UI can listen to it.
+signal trade_filled(buyer_id: String, seller_id: String, resource: String, units: int, gold: int, bank: bool)
+
 ## "town_id|resource" -> {town_id, resource, ratio, reserve, updated_at}.
 ## reserve == -1 means the automatic max(50, 25% cap, grain upkeep) reserve.
 var asks: Dictionary = {}
@@ -294,6 +298,7 @@ func buy(buyer_id: String, resource: String, amount: float, max_ratio_bid: int) 
 		(result["fills"] as Array).append(fill)
 		result["bought"] = int(result["bought"]) + qty
 		result["gold_spent"] = int(result["gold_spent"]) + cost
+		trade_filled.emit(buyer_id, seller_id, resource, qty, cost, false)
 		if buyer.owner == Game.PLAYER_TOWN:
 			Game.log_event("Bank matched: bought %d %s from %s for %s" % [
 				qty, resource, seller.display_name, Currency.format(cost)])
@@ -324,6 +329,7 @@ func buy(buyer_id: String, resource: String, amount: float, max_ratio_bid: int) 
 				(result["fills"] as Array).append(fill)
 				result["bought"] = int(result["bought"]) + qty
 				result["gold_spent"] = int(result["gold_spent"]) + cost
+				trade_filled.emit(buyer_id, "", resource, qty, cost, true)
 				if buyer.owner == Game.PLAYER_TOWN:
 					Game.log_event("Bank sold: bought %d %s for %s" % [qty, resource, Currency.format(cost)])
 	Game.resources_changed.emit(buyer_id)

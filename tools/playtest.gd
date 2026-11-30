@@ -1,0 +1,100 @@
+extends SceneTree
+## CLI for the headless AI-vs-AI playtest harness.
+##
+##   godot --headless --script res://tools/playtest.gd -- --seeds 6 --minutes 30
+##   ./tools/playtest.sh --seeds 6 --minutes 30
+##
+## Writes user://playtest/playtest_<time>.json (and latest.json) and prints a
+## markdown table. The simulation logic lives in tools/playtest_runner.gd.
+
+
+var _pending: bool = true
+var _seeds: int = 6
+var _minutes: float = 30.0
+var _seed_base: int = 1000
+var _player_ai: bool = true
+var _difficulty: String = "normal"
+
+
+func _initialize() -> void:
+	var args: PackedStringArray = OS.get_cmdline_user_args()
+	var i: int = 0
+	while i < args.size():
+		var arg: String = args[i]
+		var value: String = ""
+		if arg.contains("="):
+			value = arg.substr(arg.find("=") + 1)
+			arg = arg.substr(0, arg.find("="))
+		if arg in ["--seeds", "-s"]:
+			if value == "" and i + 1 < args.size():
+				i += 1
+				value = args[i]
+			_seeds = maxi(1, int(value))
+		elif arg in ["--minutes", "-m"]:
+			if value == "" and i + 1 < args.size():
+				i += 1
+				value = args[i]
+			_minutes = maxf(1.0, float(value))
+		elif arg in ["--seed-base", "--seed"]:
+			if value == "" and i + 1 < args.size():
+				i += 1
+				value = args[i]
+			_seed_base = int(value)
+		elif arg == "--player-idle":
+			_player_ai = false
+		elif arg == "--difficulty":
+			if value == "" and i + 1 < args.size():
+				i += 1
+				value = args[i]
+			_difficulty = value
+		i += 1
+
+
+func _process(_delta: float) -> bool:
+	if not _pending:
+		return false
+	_pending = false
+	_run()
+	return false
+
+
+func _run() -> void:
+	var seeds: int = _seeds
+	var minutes: float = _minutes
+	var seed_base: int = _seed_base
+	var player_ai: bool = _player_ai
+	var difficulty: String = _difficulty
+	# Load at run time: dependencies compiled before the autoloads are
+	# registered in --script mode cannot resolve the Game / Defs names.
+	var runner_script: GDScript = load("res://tools/playtest_runner.gd")
+	var runner: RefCounted = runner_script.new()
+	runner.seed_base = seed_base
+	runner.player_ai = player_ai
+	runner.difficulty = difficulty
+	print("Playtest: %d seed(s) x %.0f min, player AI: %s" % [seeds, minutes, player_ai])
+	var started: int = Time.get_ticks_msec()
+	var report: Dictionary = runner.run(seeds, minutes)
+	runner.shutdown()
+	var elapsed: float = float(Time.get_ticks_msec() - started) / 1000.0
+
+	var dir_path: String = "user://playtest"
+	DirAccess.make_dir_recursive_absolute(dir_path)
+	var stamp: String = Time.get_datetime_string_from_system().replace(":", "-")
+	var path: String = "%s/playtest_%s.json" % [dir_path, stamp]
+	var file: FileAccess = FileAccess.open(path, FileAccess.WRITE)
+	if file == null:
+		push_error("Could not write %s (error %d)" % [path, FileAccess.get_open_error()])
+	else:
+		file.store_string(JSON.stringify(report, "\t"))
+		file.close()
+		var latest: FileAccess = FileAccess.open("%s/latest.json" % dir_path, FileAccess.WRITE)
+		if latest != null:
+			latest.store_string(JSON.stringify(report, "\t"))
+			latest.close()
+
+	print("")
+	print(runner_script.markdown(report))
+	print("")
+	print("JSON: %s" % ProjectSettings.globalize_path(path))
+	print("Wall time: %.1fs" % elapsed)
+	quit(0)

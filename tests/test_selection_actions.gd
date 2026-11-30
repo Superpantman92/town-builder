@@ -26,7 +26,7 @@ func test_selection_kinds() -> void:
 	assert_eq(ActionCatalog.sel_site("fort_west")["kind"], "fort")
 	assert_eq(ActionCatalog.sel_site("exchange")["kind"], "exchange")
 	assert_eq(ActionCatalog.sel_site("")["kind"], "none")
-	assert_eq(_sel_of("barracks")["kind"], "building")
+	assert_eq(_sel_of("military")["kind"], "building")
 	assert_eq(ActionCatalog.sel_building("player", "wall")["kind"], "building")
 	assert_eq(ActionCatalog.sel_building("player", "town_hall")["kind"], "own_town")
 	assert_eq(ActionCatalog.sel_building("player", "plot:5")["kind"], "plot")
@@ -47,8 +47,8 @@ func test_button_sets_per_selection() -> void:
 	assert_eq(_ids(ActionCatalog.sel_site("baron")),
 		["raid", "capture", "alliance", "trade", "gift", "intel"] as Array[String])
 	assert_eq(_ids(ActionCatalog.sel_site("fort_east")), ["capture", "intel"] as Array[String])
-	var b: Array[String] = _ids(_sel_of("barracks"))
-	assert_eq(b, ["upgrade", "info", "train", "new_army", "demolish"] as Array[String], "Barracks: Train, New Army, Demolish")
+	var b: Array[String] = _ids(_sel_of("military"))
+	assert_eq(b, ["upgrade", "info", "train", "research", "new_army", "demolish"] as Array[String], "Military: Train, Research, New Army, Demolish")
 	for pair: Array in [["market", "trade"], ["market", "bank"], ["embassy", "diplomacy"], ["watchtower", "intel"], ["blacksmith", "research"]]:
 		assert_true(_ids(_sel_of(pair[0])).has(pair[1]), "%s: %s" % pair)
 	assert_true(_ids(_sel_of("market")).has("place_trade"), "Market: Place Trade")
@@ -90,7 +90,7 @@ func test_plot_build_reasons() -> void:
 	var sel: Dictionary = ActionCatalog.sel_building("player", Town.plot_target(t.outside_plots()[0]))
 	assert_eq(ActionCatalog.disabled_reason(sel, "build"), "")
 	assert_eq(ActionCatalog.run(sel, "build"), "modal:build")
-	for b: String in ["woodcutter", "quarry", "farm", "iron_mine", "barracks", "sawmill", "storehouse"]:
+	for b: String in ["woodcutter", "quarry", "farm", "iron_mine", "military", "sawmill", "storehouse"]:
 		t.set_level(b, 1)
 	assert_eq(t.plots_used(), 7)
 	assert_eq(ActionCatalog.disabled_reason(sel, "build"), "Plots 7/7")
@@ -130,7 +130,7 @@ func test_disabled_reasons() -> void:
 	assert_eq(ActionCatalog.disabled_reason(baron, "raid"), "No army available")
 	assert_eq(ActionCatalog.disabled_reason(ActionCatalog.sel_site("player"), "new_army"), "No units in the garrison")
 	t.set_level("blacksmith", 0)
-	assert_eq(ActionCatalog.disabled_reason(ActionCatalog.sel_site("player"), "research"), "Needs Blacksmith 1 or Watchtower 2")
+	assert_eq(ActionCatalog.disabled_reason(ActionCatalog.sel_site("player"), "research"), "Needs Blacksmith 1, Watchtower 2 or Military 2")
 	t.set_level("watchtower", 0)
 	assert_eq(ActionCatalog.disabled_reason(baron, "intel"), "Needs Watchtower 1")
 	assert_ne(ActionCatalog.disabled_reason(baron, "alliance"), "", "alliance needs an Embassy slot and gold")
@@ -169,9 +169,9 @@ func test_run_actions() -> void:
 	assert_eq(t.queue.size(), 1, "Upgrade queues the build (1 click)")
 	assert_eq(ActionCatalog.run(ActionCatalog.sel_site("player"), "train"), "blocked", "no Train at the town centre")
 	assert_eq(ActionCatalog.run(ActionCatalog.sel_none(), "train"), "blocked", "no Train on the empty HUD")
-	t.set_level("barracks", 1)
+	t.set_level("military", 1)
 	assert_eq(ActionCatalog.run(ActionCatalog.sel_site("player"), "train"), "blocked", "still not at the town centre")
-	assert_eq(ActionCatalog.run(_sel_of("barracks"), "train"), "modal:train", "the Barracks trains")
+	assert_eq(ActionCatalog.run(_sel_of("military"), "train"), "modal:train", "the Military trains")
 	t.set_level("market", 1)
 	assert_eq(ActionCatalog.run(ActionCatalog.sel_none(), "place_trade"), "panel:place_trade")
 	t.units = {"footman": 10}

@@ -54,7 +54,7 @@ static func requirement_reason(town: Town, unit_id: String) -> String:
 
 
 ## Seconds for one unit: train_time x the building's `train_time_mult` at
-## its level (Barracks L3: -25%).
+## its level (Military L3: -25%).
 static func unit_train_time(town: Town, unit_id: String) -> float:
 	var u: Dictionary = Defs.unit(unit_id)
 	var b: String = training_building(unit_id)

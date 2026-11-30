@@ -180,7 +180,7 @@ func test_massing_intent_line() -> void:
 	var b: Town = Game.town("baron")
 	b.units = {}
 	_rich(b)
-	b.set_level("barracks", 1)
+	b.set_level("military", 1)
 	assert_true(Game.request_training("baron", "footman", 2, "garrison"))
 	assert_true(ai.intent_text().contains("massing"), ai.intent_text())
 

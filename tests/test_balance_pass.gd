@@ -43,18 +43,18 @@ func test_slinger_cost_train_time_and_combat_stats() -> void:
 	assert_eq(int(d["cost"]["stone"]), 3, "3 stone")
 	assert_eq(float(d["train_time"]), 4.0, "4 s")
 	assert_almost_eq(float(d["upkeep"]), 0.6, 0.001, "0.6 grain/min")
-	assert_eq(int(d["requires"]["barracks"]), 1, "Barracks L1")
+	assert_eq(int(d["requires"]["military"]), 1, "Military L1")
 	assert_eq(String(d["class"]), "ranged", "an archer type")
-	assert_eq(String(Military.training_building("slinger")), "barracks")
+	assert_eq(String(Military.training_building("slinger")), "military")
 	var b: Dictionary = Defs.unit("bowman")
-	assert_eq(int(d["hp"]), int(b["hp"]), "same HP as the Bowman")
+	assert_eq(int(d["hp"]), int(b["hp"]) - 10, "10 HP lighter than the Bowman")
 	var d_avg: float = (float(d["damage_min"]) + float(d["damage_max"])) / 2.0
 	var b_avg: float = (float(b["damage_min"]) + float(b["damage_max"])) / 2.0
-	assert_almost_eq(d_avg, b_avg * 0.7, 0.5, "about 70% of the Bowman's attack")
+	assert_almost_eq(d_avg, b_avg * 0.6, 0.5, "about 60% of the Bowman's attack")
 	assert_almost_eq(float(d["range"]), float(b["range"]) * 0.8, 0.01, "80% of its range")
 	assert_eq(Defs.unit_order.size(), 11)
 	assert_has(Defs.unit_order, "slinger")
-	assert_has(Military.units_for("barracks"), "slinger")
+	assert_has(Military.units_for("military"), "slinger")
 	assert_ne(ModelLibrary.path_for("unit_slinger"), "", "the model id is mapped")
 
 
@@ -137,8 +137,7 @@ func test_l2_and_l3_costs_and_times_follow_the_multipliers() -> void:
 		"stonemason": [{"wood": 180.0, "stone": 135.0, "iron": 45.0, "gold": 5.0}, 90.0],
 		"foundry": [{"wood": 180.0, "stone": 135.0, "iron": 45.0, "gold": 5.0}, 90.0],
 		"mill": [{"wood": 180.0, "stone": 135.0, "iron": 45.0, "gold": 5.0}, 90.0],
-		"barracks": [{"wood": 180.0, "stone": 180.0, "iron": 45.0, "gold": 5.0}, 90.0],
-		"archery_range": [{"wood": 203.0, "stone": 135.0, "iron": 57.0, "gold": 5.0}, 90.0],
+		"military": [{"wood": 180.0, "stone": 180.0, "iron": 45.0, "gold": 5.0}, 90.0],
 		"siege_workshop": [{"wood": 563.0, "stone": 450.0, "iron": 225.0, "gold": 5.0}, 90.0],
 		"blacksmith": [{"wood": 225.0, "stone": 225.0, "iron": 90.0, "gold": 5.0}, 90.0],
 		"market": [{"wood": 180.0, "stone": 113.0, "iron": 23.0, "gold": 5.0}, 67.5],
@@ -159,8 +158,7 @@ func test_l2_and_l3_costs_and_times_follow_the_multipliers() -> void:
 		"stonemason": [{"wood": 461.0, "stone": 384.0, "iron": 154.0, "gold": 15.0}, 204.0],
 		"foundry": [{"wood": 461.0, "stone": 384.0, "iron": 154.0, "gold": 15.0}, 204.0],
 		"mill": [{"wood": 461.0, "stone": 384.0, "iron": 154.0, "gold": 15.0}, 204.0],
-		"barracks": [{"wood": 512.0, "stone": 512.0, "iron": 205.0, "gold": 15.0}, 204.0],
-		"archery_range": [{"wood": 512.0, "stone": 384.0, "iron": 205.0, "gold": 15.0}, 204.0],
+		"military": [{"wood": 512.0, "stone": 512.0, "iron": 205.0, "gold": 15.0}, 204.0],
 		"blacksmith": [{"wood": 563.0, "stone": 563.0, "iron": 307.0, "gold": 15.0}, 204.0],
 		"market": [{"wood": 410.0, "stone": 307.0, "iron": 38.0, "gold": 15.0}, 153.0],
 		"watchtower": [{"wood": 640.0, "stone": 768.0, "iron": 358.0, "gold": 15.0}, 204.0],
@@ -172,8 +170,8 @@ func test_l2_and_l3_costs_and_times_follow_the_multipliers() -> void:
 	# L1 stays playable and unchanged.
 	assert_eq(Town.level_cost("woodcutter", 1), {"wood": 15.0, "stone": 10.0})
 	assert_eq(Town.level_time("woodcutter", 1), 20.0)
-	assert_eq(Town.level_cost("barracks", 1), {"wood": 10.0, "stone": 30.0})
-	assert_eq(Town.level_time("barracks", 1), 30.0)
+	assert_eq(Town.level_cost("military", 1), {"wood": 10.0, "stone": 30.0})
+	assert_eq(Town.level_time("military", 1), 30.0)
 
 
 func test_raid_downtime_still_follows_the_town_hall_build_time() -> void:
@@ -202,9 +200,9 @@ func test_the_extra_plots_exist_and_are_zoned() -> void:
 	# its own zone.
 	for i: int in town.inside_plots():
 		assert_false(town.plot_allows_building(i, "woodcutter"), "inside %d is not a field" % i)
-		assert_true(town.plot_allows_building(i, "barracks"), "inside %d takes a building" % i)
+		assert_true(town.plot_allows_building(i, "military"), "inside %d takes a building" % i)
 	for i: int in town.outside_plots():
-		assert_false(town.plot_allows_building(i, "barracks"), "outside %d is not a building plot" % i)
+		assert_false(town.plot_allows_building(i, "military"), "outside %d is not a building plot" % i)
 		assert_true(town.plot_allows_building(i, "farm"), "outside %d takes a field" % i)
 	for i: int in [6, 7]:
 		assert_true(bool(town.plots[i]["inside"]), "extra plot %d is inside" % i)

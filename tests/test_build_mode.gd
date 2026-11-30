@@ -104,7 +104,7 @@ func test_markers_distinguish_zones_and_the_cap() -> void:
 		(hl.markers[i_out]["mat"] as StandardMaterial3D).albedo_color.to_html(false), "inside and outside look different")
 	assert_eq(hl.markers[i_in]["state"], "open")
 	# Fill to the cap: the rest lock and the taken plots lose their marker.
-	for b: String in ["woodcutter", "quarry", "farm", "iron_mine", "barracks", "sawmill", "market"]:
+	for b: String in ["woodcutter", "quarry", "farm", "iron_mine", "military", "sawmill", "market"]:
 		t.set_level(b, 1)
 	hl.rebuild()
 	assert_eq(hl.markers.size(), t.plots.size() - 7)
@@ -124,7 +124,7 @@ func test_tooltip_explains_the_plot() -> void:
 	t.set_level("farm", 2)
 	var farm: int = t.plots_of("farm")[0]
 	assert_string_contains(load("res://scripts/ui/match_ui.gd").plot_tip_text(t, farm), "Farm")
-	for b: String in ["woodcutter", "quarry", "iron_mine", "barracks", "sawmill", "market"]:
+	for b: String in ["woodcutter", "quarry", "iron_mine", "military", "sawmill", "market"]:
 		t.set_level(b, 1)
 	assert_string_contains(load("res://scripts/ui/match_ui.gd").plot_tip_text(t, _outside_free(t)), "Locked")
 
@@ -161,7 +161,7 @@ func test_picking_plots_opens_a_filtered_grid() -> void:
 	assert_true(ui.build_mode, "Esc closes the grid first, build mode stays")
 	assert_eq(ui.pick_plot(_inside_free(t)), "grid")
 	assert_false(tab._rows.has("woodcutter"))
-	assert_true(tab._rows.has("barracks"))
+	assert_true(tab._rows.has("military"))
 	assert_true(tab._rows.has("sawmill"))
 
 

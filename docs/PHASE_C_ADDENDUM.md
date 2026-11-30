@@ -13,7 +13,7 @@ Context: the user played B1 and said the UI is the main issue. He wants proper b
 
 ## C2. What each click does (no hidden actions)
 - Left-click anything on the map selects it and fills the bottom panel. Right-click only repeats a visible button, as a shortcut. Clicking empty ground clears the selection and shows the capital's summary.
-- Own building: Upgrade (U), Info (I), plus its special actions (Barracks: Train buttons; Market: Trade and Place Trade; Embassy: Diplomacy; Watchtower: Intel), and Repair if burned.
+- Own building: Upgrade (U), Info (I), plus its special actions (Military: Train and Research buttons; Market: Trade and Place Trade; Embassy: Diplomacy; Watchtower: Intel), and Repair if burned.
 - Empty plot: Build, which opens the grid of buildable buildings.
 - Own town: Train, Build, Research, Trade, Place Trade, Diplomacy, New Army, Defend Walls (all garrison).
 - Enemy or neutral town: Raid (R), Capture (C), Offer Alliance (L), Trade (T), Send Gift (G), View Intel (V). Raid and Capture first open an army picker (your armies or the garrison, with ETA and outcome band), then Send. That's 3 clicks counting the confirm.
@@ -34,7 +34,7 @@ Context: the user played B1 and said the UI is the main issue. He wants proper b
 - Hover: fill #2E3848, gold border #E2B54A, 1px lift with shadow, tooltip after 300ms.
 - Pressed: fill #1A2029, no lift.
 - Active or toggled on: gold fill at 20% plus gold border.
-- Disabled: 40% opacity, greyscale icon, never hidden. The tooltip leads with the reason in red ("Needs Barracks L3", "Short 40 iron", "No army available", "Recall locked (past 75%)").
+- Disabled: 40% opacity, greyscale icon, never hidden. The tooltip leads with the reason in red ("Needs Military L3", "Short 40 iron", "No army available", "Recall locked (past 75%)").
 - Tooltip (max width 280px): bold title with hotkey; one-line description; cost row with icons (green if affordable, red if not); time row; reason line when disabled.
 - Audio: soft click on press, dull thunk on a disabled press.
 - Every button has an icon and a tooltip. Placeholder flat SVG glyphs are fine, swappable later.

@@ -45,7 +45,8 @@ func test_roles_and_slinger_entry() -> void:
 	assert_eq(Combat.role_of("skilled_arbalest"), "crossbow")
 	assert_eq(Combat.role_of("siege_engine"), "ram")
 	assert_eq(Combat.role_of("slinger"), "slinger", "listed before the unit exists (PR #141)")
-	assert_gt(Combat.counter("slinger", "infantry"), 1.2, "slingers punish footmen")
+	assert_gte(Combat.counter("slinger", "infantry"), 1.0, "slingers still chip footmen")
+	assert_lt(Combat.counter("slinger", "infantry"), Combat.counter("infantry", "slinger"), "but footmen now win the trade")
 	assert_lt(Combat.counter("slinger", "cavalry"), 0.8, "weak vs charging units")
 	assert_lt(Combat.counter("slinger", "archer"), 0.8, "outranged by archers")
 
@@ -70,10 +71,10 @@ func test_counter_matrix_applies_to_melee() -> void:
 	var foot: BattleSim.Soldier = sim.add_soldier("footman", 0, Vector2.ZERO)
 	var bow: BattleSim.Soldier = sim.add_soldier("bowman", 1, Vector2(0, 1))
 	var spear: BattleSim.Soldier = sim.add_soldier("spearman", 1, Vector2(0, 1))
-	# Footman 10-14 (avg 12) x1.4 vs a bowman (armour 0).
-	assert_almost_eq(_avg_strike(sim, foot, bow), 12.0 * Combat.counter("infantry", "archer"), 0.8)
-	# x1.25 vs a spearman (armour 3).
-	assert_almost_eq(_avg_strike(sim, foot, spear), 12.0 * Combat.counter("infantry", "spear") - 3.0, 0.8)
+	# Footman 11-15 (avg 13) x1.4 vs a bowman (armour 0).
+	assert_almost_eq(_avg_strike(sim, foot, bow), 13.0 * Combat.counter("infantry", "archer"), 0.8)
+	# x1.05 vs a spearman (armour 3).
+	assert_almost_eq(_avg_strike(sim, foot, spear), 13.0 * Combat.counter("infantry", "spear") - 3.0, 0.8)
 
 
 func test_crossbows_pierce_armour() -> void:

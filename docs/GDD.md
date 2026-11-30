@@ -24,20 +24,19 @@ Cost = base x 1.6^level; build time = 12 s x 1.5^level. One build queue (+1 at T
 - Houses L1–10: +20 pop cap/level; each building level costs 2 pop.
 - Warehouse & Granary L1–10: cap 80 x 1.4^level. Hideout (Warehouse L3+) protects 15% of stock from raids.
 - Wall L0–5: HP 0/1500/3000/5000/7500/10000; defenders +10%/level armour and ranged accuracy; L3+ only Siege Engine can breach.
-- Barracks L1–5: footmen, spearmen; trained variants at L3.
-- Archery Range L1–5: bowman L1, crossbowman L2, skilled bowman L3, arbalest L4.
-- Siege Workshop L1–3: catapult L1, siege engine L3; needs TH3.
+- Military L1–4 (replaces the Barracks and Archery Range, §24): footman, spearman, slinger, bowman L1; trained footman/spearman, skilled bowman L2; crossbowman L3; skilled arbalest L4.
+- Siege Workshop L1–2: catapult L1, siege engine L2; needs the Town Hall at its max level (TH3).
 - Blacksmith L1–3: Weapons (+10% dmg/tier), Armour (+2/tier), Tools.
 - Watchtower L0–4: intel (sec 6).
 - Market L1–3: L1 unlocks the trade board, Market swaps and the Exchange; L2 adds price trends and larger limits, L3 adds Bulk Sell. Buildable at Town Hall 1 (L1 15 wood + 10 stone, 10s).
 - Embassy L1–3: alliances, 1/2/2 ally slots.
 
 ## 4. Units (cost W/S/I/G + gold, upkeep grain/min, HP, armour, damage, range, accuracy, speed m/s, carry, train time, req)
-- Footman 4/2/3/1 +0g, 0.1, 100, 2, 10–14, melee, -, 5, 4, 20s, Barracks 1
+- Footman 4/2/3/1 +0g, 0.1, 100, 2, 11–15, melee, -, 5, 4, 20s, Barracks 1
 - Trained Footman 6/3/6/2 +1g, 0.1, 140, 4, 14–18, melee, -, 5, 5, 30s, Barracks 3
-- Spearman 5/1/4/1 +0g, 0.1, 110, 3, 9–13 reach 2 m, strikes first, x2 vs siege, 5, 3, 22s, Barracks 1
+- Spearman 5/1/4/1 +0g, 0.1, 110, 3, 10–14 reach 2 m, strikes first, x2 vs siege, 5, 3, 22s, Barracks 1
 - Trained Spearman 7/2/7/2 +1g, 0.1, 150, 5, 13–17 reach 2 m, x2 vs siege, 5, 4, 32s, Barracks 3
-- Bowman 6/0/2/1 +0g, 0.1, 70, 0, 8–12, 20 m, 55%, 6, 2, 20s, Range 1
+- Bowman 6/0/2/1 +0g, 0.1, 75, 0, 8–12, 20 m, 58%, 6, 2, 20s, Range 1
 - Skilled Bowman 8/0/4/2 +1g, 0.1, 80, 1, 10–14, 24 m, 70%, 6, 3, 30s, Range 3
 - Crossbowman 5/1/7/2 +1g, 0.1, 90, 3, 18–24 every 2.5 s, 18 m, 70%, 4.5, 3, 30s, Range 2 + Blacksmith 2
 - Skilled Arbalest 7/2/11/2 +2g, 0.2, 110, 4, 26–34 every 3 s ignores 50% armour, 22 m, 80%, 4, 3, 40s, Range 4
@@ -48,7 +47,7 @@ Combat: damage = uniform roll - armour (min 1). Real projectiles; a miss deviate
 ## 5. Marches, raids, captures
 Road graph: 4 towns (one per quadrant), 2 neutral forts at crossroads, central Lumbria Exchange (neutral market). Army speed = slowest unit; ETA = path length / speed.
 Send: pick units + mode RAID or CAPTURE. Recall allowed until 75% of path covered.
-Armies (redesign Phase A): trained units wait in the GARRISON; New Army takes units from it into a named army ("1st Army"...) that forms up in the town square. Army cap per town 2, +1 per Barracks level from L3 (L3 = 3, L4+ = 4, max 4). Orders: ATTACK, RAID (auto RETURN with loot), DEFEND OUTSKIRTS (outskirts defenders fight arrivals first, no wall bonus), DEFEND WALLS (joins the garrison behind the walls; idle armies in the square do too), RETURN, HALT (holds on the road, defends in road meetings), RETREAT (x1.2 march speed). No order change once an ATTACK/RAID march passes 75%. Marching column 2 abreast, 1.5 m spacing.
+Armies (redesign Phase A): trained units wait in the GARRISON; New Army takes units from it into a named army ("1st Army"...) that forms up in the town square. Army cap per town 2, +1 per Military level from L3 (L3 = 3, L4 = 4, max 4). Orders: ATTACK, RAID (auto RETURN with loot), DEFEND OUTSKIRTS (outskirts defenders fight arrivals first, no wall bonus), DEFEND WALLS (joins the garrison behind the walls; idle armies in the square do too), RETURN, HALT (holds on the road, defends in road meetings), RETREAT (x1.2 march speed). No order change once an ATTACK/RAID march passes 75%. Marching column 2 abreast, 1.5 m spacing.
 Defender on warning: MEET ON ROAD (pick intercept node, no walls; win = outskirts safe) or HOLD AT TOWN (wall bonus, outskirts exposed; a raid never assaults walls; raiders plunder fields while wall archers shoot those in range).
 Raid result (attacker wins or town holds inside): loot stock up to total carry (not the 15% Hideout share), steal 8% of the current treasury per raided tile (max 3 tiles per town visit; silver ignores carry, never negative), scaled by the owner's raid reward %. EVERY successfully raided outer tile (8 s without being driven off) burns, even when its stock is empty; burned = 0 output until repaired at 50% of the last upgrade cost. Repair downtime equals the defender's next Town Hall build time, split 60% smoulder + 40% repair (TH1 54s + 36s, TH2/TH3 108s + 72s). Survivors walk home with loot.
 Capture: breach gate/wall, defeat garrison, hold Town Hall square with >=10 units for 60 s (banner raise; defender may counterattack). Success: town is yours, every building -1 level, stock halved.
@@ -78,7 +77,7 @@ Propose at Embassy for 10 gold; slots 1/2/2 by Embassy level. AI relations -100.
 - The Baron (blue): turtle builder; rushes walls + Watchtower, trades a lot, attacks only with overwhelming odds.
 - The Warlord (red): early raider; targets weakest/least-defended town, burns fields, rarely allies.
 - The Merchant (gold): trade economy; allies easily, mixed armies, goes after neutral forts.
-Loop every 15 s: 1) fix biggest economic deficit, keep grain surplus positive; 2) spend on personality priorities; 3) target by power ratio (own army / target's estimated defence): raid if > 1.2 or target outskirts undefended; capture if > 1.8 and has siege; 4) when warned: meet on road if own army >= attacker estimate, else hold at town.
+Loop every 15 s: 1) fix biggest economic deficit, keep grain surplus positive; 2) spend on personality priorities; 3) target by power ratio (own army / target's estimated defence): raid if > 1.05 or target outskirts undefended; capture if > 1.7 and has siege; 4) when warned: meet on road if own army >= attacker estimate, else hold at town.
 Difficulty multiplies AI production 0.8 / 1.0 / 1.25. No AI attacks the player in the first 5 minutes.
 (Note: player's team is blue in art; give the Baron a different colour in-game if it clashes, e.g. purple/green.)
 
@@ -147,7 +146,7 @@ Data lives in `data/ai.json` (AI, diplomacy, trade) and `data/units.json` (`mili
 - Warnings: every RAID / CAPTURE sent at a town raises a warning (red banner, event log line, red pulsing marker under the army). Forts are not warned. A warning ends when the army arrives, is beaten or turns home.
 - Intel and army visibility now follow the Phase E3a rules in section 20.
 - Meet on road: the banner offers all or half of the threatened town's garrison and an intercept node from the attacker's remaining path (nearest to the town first). Uses `Game.intercept`. Hold at town is the default.
-- AI loop every 15 s game time: defend (meet on road if own garrison power >= attacker estimate; estimate by its own intel level, see section 20), fix the lowest-stock resource field (grain first when grain net <= +0.1/min), one weighted build pick, one weighted train batch (only while grain net >= +0.3/min, batch 1–5, sized grain_net / 0.2), then attack. Power = sum count x hp x average damage; defence = garrison power x (1 + 10% per wall level), as far as its intel shows it (section 20). Strike force = army_share of the garrison (Baron 0.5, Warlord 0.8, Merchant 0.6), at least 6 units, one army out at a time. Raid if ratio > max(1.2, personality attack ratio) or its intel (L4+) shows the target has no garrison; capture if ratio > 1.8 (and > the personality ratio) and it has siege (forts are only captured). Personality attack ratios: Baron 2.5, Warlord 1.2, Merchant 1.5. Warlord targets the lowest defence and burns fields; the Merchant goes after forts. No AI target is the player before 300 s.
+- AI loop every 15 s game time: defend (meet on road if own garrison power >= attacker estimate; estimate by its own intel level, see section 20), fix the lowest-stock resource field (grain first when grain net <= +0.1/min), one weighted build pick, one weighted train batch (only while grain net >= +0.3/min, batch 1–5, sized grain_net / 0.2), then attack. Power = sum count x hp x average damage; defence = garrison power x (1 + 10% per wall level), as far as its intel shows it (section 20). Strike force = army_share of the garrison (Baron 0.7, Warlord 0.9, Merchant 0.7), at least 5 units, one army out at a time. Raid if ratio > max(1.05, personality attack ratio) or its intel (L4+) shows the target has no garrison; capture if ratio > 1.7 (and > the personality ratio) and it has siege (forts are only captured). Personality attack ratios: Baron 1.8, Warlord 1.1, Merchant 1.3. Warlord targets the lowest defence and burns fields; the Merchant goes after forts. No AI target is the player before 300 s.
 - Difficulty multiplies AI production: Easy 0.8, Normal 1.0, Hard 1.25 (`Town.production_mult`).
 - AI diplomacy: relations between AIs drift by sign(sum of their ally biases) each loop (Baron +10, Warlord -20, Merchant +25); two positive-bias AIs ally at >= +30. AI rivals post fair-ish board offers from surplus for their deficit (chance `ai_offer_chance` per loop) and buy one lot from a player offer when they want it (`ai_buy_chance`). The old pop-up 150-for-120 AI offer is retired; the trade board replaces it.
 - Market: 2 merchants per level x 50 carry caps a direct offer. Prototype: trades are delivered instantly (no walking carts yet). A Market is needed for direct offers. AI accepts a direct offer when relations >= 0, it keeps 5 spare of what it gives, the offer is fair (give value >= 0.8 x want value at Exchange base prices), and it needs what it gets (its deficit or it has less of it). A fair trade gives +5 relation. Fixed swap 3:1 (2:1 at Market L3). The trade board (section 7) is the primary path; its offers use escrow.
@@ -332,7 +331,7 @@ All values live in `data/economy.json` (buildings, levels, outputs, plots, raid/
 
 - **Plots:** 6 inside + 10 outside per town; zoned: raw production (Woodcutter, Quarry, Iron Mine, Farm) outside only, economic and civic buildings inside the walls only; Town Hall and Wall use none.
   Buildable plots TH1/2/3: 5/9/13 (top bar "Plots 4/5"). A plot under construction counts as used.
-- **Level cap:** no building above the Town Hall's level. Siege Workshop L1 needs TH2 (L2 needs TH3);
+- **Level cap:** no building above the Town Hall's level. Siege Workshop needs the Town Hall at its max level (TH3, §24);
   Embassy needs TH2. All buildings except producers are unique (one per town).
 - **Outputs/min** (L1/L2/L3, +25% on an outside plot, 0 while burned or under construction):
   Woodcutter wood 6/12/20, Quarry stone 6/12/20, Iron Mine iron 4/8/14, Farm grain 8/16/26.
@@ -342,7 +341,7 @@ All values live in `data/economy.json` (buildings, levels, outputs, plots, raid/
   Quarry 20/5, Farm 15/10, Iron Mine 20/15; L2 60/40/10, L3 150/120/40/30; 20 / 45 / 90 s.
   Economic 30/25/5, 80/60/20, 180/150/50/40; 30 / 60 / 120 s. Other buildings and the Wall use
   30 / 60 / 120 s (not in the spec). TH2 200/150/40 in 90 s, TH3 500/400/120/100 in 180 s.
-  **Tuned:** Barracks L1 is **10/30** (spec 30/30) so the section 9 order is affordable at 4:30.
+  **Tuned:** Military (was Barracks) L1 is **10/30** (spec 30/30) so the section 9 order is affordable at 4:30.
 - **Build queue:** 2 parallel builds at TH1/TH2, 3 at TH3 (needed for the 0:00 Woodcutter + Quarry).
 - **Demolish:** free and instant, refunds 50% of the wood and stone of all its levels, frees the plot.
   Blocked while the plot has a queued build (cancel first; cancelling a new build frees the plot).
@@ -354,12 +353,12 @@ All values live in `data/economy.json` (buildings, levels, outputs, plots, raid/
   (`raid_burn_time_s`); the default target list is the 3 richest, an explicit order can list up to 5 plots across towns. Burned buildings produce / work at level 0 until repaired.
   Repair: 50% of the current level's cost, resources only, uses a queue slot. Downtime = the defender's next Town Hall build time (TH1 90s, TH2/TH3 180s), split 60% smoulder + 40% repair.
 - **Capture:** every building -1 level, down to L1 (a Wall at 0 stays 0); unfinished buildings are lost.
-- **Units:** only the building gates changed: Barracks L2 Trained Footman/Spearman, Archery Range L2
-  Crossbowman and Skilled Bowman, L3 Skilled Arbalest, Siege Workshop L2 Siege Engine; Barracks L3
-  -25% train time (`train_time_mult`) and +1 army cap. Start garrison 4 footmen. Costs/upkeep are E2.
+- **Units:** gates per §24: Military L2 Trained Footman/Spearman and Skilled Bowman, L3
+  Crossbowman, L4 Skilled Arbalest, Siege Workshop L2 Siege Engine; Military L3
+  -25% train time (`train_time_mult`) and +1 army cap, L4 +1 more. Start garrison 4 footmen. Costs/upkeep are E2.
 - **Market:** Quick Swap 3:1, 2:1 at Market L3 (`ai.json` `trade.swap_ratio*`).
 - **Speeds:** 1x / 2x / 4x on keys 1 / 2 / 3. AI grace period 6:00 (`player_grace_period` 360).
-- **AI:** opening Woodcutter, Quarry, Farm, Iron Mine, Barracks (`ai.json` `opening`); then
+- **AI:** opening Woodcutter, Quarry, Market, Farm, Military (`ai.json` `opening`); then
   production buildings up to `max_producers_by_town_hall` [4, 6, 8] on outside plots; with plots
   full it saves for the next Town Hall; repairs burned plots; personality weights pick the rest.
 - **Pacing note:** the first five minutes play out (tests/test_pacing.gd). With 5 TH1 plots and one
@@ -459,9 +458,9 @@ report with the intel level available when it arrived.
 
 ## 22. Army UX pass: one early-game army (issue #144)
 
-- **One army early.** A player town fields one formed army until **Military Intelligence** is researched (Watchtower 2; 80 wood, 80 stone, 40 iron; 2:00; `data/economy.json` `intel.research.military_intelligence`). While locked the army cap is 1: New Army and Split say "Needs Military Intelligence", the Train screen hides Spawn to, and a "garrison" spawn falls back to the army. Afterwards the normal cap (2, +1 per Barracks level from L3, max 4) applies. AI lords are not gated.
+- **One army early.** A player town fields one formed army until **Military Intelligence** is researched (at the Military L2, §24; 80 wood, 80 stone, 40 iron; 2:00; `data/economy.json` `intel.research.military_intelligence`). While locked the army cap is 1: New Army and Split say "Needs Military Intelligence", the Train screen hides Spawn to, and a "garrison" spawn falls back to the army. Afterwards the normal cap (2, +1 per Military level from L3, max 4) applies. AI lords are not gated.
 - **Recruits join the army.** Every finished recruit joins the one army: at once when it stands in town, otherwise as an unnamed walking reinforcement that merges on arrival. The first recruits form the army when none exists.
-- **Training only at military buildings.** Barracks trains footmen, Archery Range archers, Siege Workshop siege. The town centre and the empty HUD have no Train; `Game.request_training(..., at_building)` refuses any other building's unit.
+- **Training only at military buildings.** The Military trains every ground unit, the Siege Workshop siege. The town centre and the empty HUD have no Train; `Game.request_training(..., at_building)` refuses any other building's unit.
 - **Town centre** has only Build Population (hotkey 6) and Upgrade. One citizen costs 25 grain and a town holds at most 50 (`data/economy.json` `population`). Citizens are a workforce: each adds +2% (`bonus_per_pop`) to wood, stone, iron and grain production, on top of the fort bonus, and eats 2 grain per minute (`grain_upkeep_per_min`). So 10 citizens give +20% and eat 20 grain/min, and 50 give +100% and eat 100 grain/min (roughly three Farm L3s, before armies eat). A big workforce needs serious farming or grain bought from farmers. You can feed a big workforce, or farm surplus grain and sell it. Units eat first. With the granary empty, citizens get only the grain left over, the bonus falls to that share (solved so grain in equals grain eaten), and while the shortage lasts one citizen starves every 120 s (`starve_interval_s`). Unit desertion only counts unit upkeep, so citizens never make it worse. The top bar shows population, the applied bonus and food in vs needed (amber when short, red with no food).
 - **Selecting the army.** Space (or the HUD Army button) selects your army and centres on it; with several armies it cycles. Period (.) jumps to the latest battle. Your army is clickable within 7 map units close up and 16 zoomed out (others 60% of that); the strategic token is 1.6x larger and a selected army shows a pulsing gold plate and a gold label. Selecting never issues an order, so Return / Retreat stay on the panel for a raiding army.
 
@@ -469,11 +468,11 @@ report with the intel level available when it arrived.
 Data lives in `data/combat.json`, read through `Combat` (`scripts/sim/combat.gd`). Unit stats stay in `units.json`. Every live fight (road, outskirts, siege, raid) is a `BattleSim`, so all of this applies everywhere.
 - **Roles** by unit id: footmen = infantry, spearmen = spear, bowmen = archer, crossbow / arbalest = crossbow, slinger = slinger (listed before the unit ships), catapult = siege, Siege Engine = ram. An unlisted unit gets a role from its class and flags (`ranged` with interval >= 2.5 s = crossbow, `vs_siege_mult` = spear, class `cavalry` = cavalry).
 - **Counter matrix** (attacker role vs defender role, damage x before armour; missing pairs x1.0):
-  - infantry: x1.4 vs archers, x1.3 vs crossbows, x1.45 vs slingers, x1.3 vs siege crews, x1.25 vs spears.
-  - spear: x1.6 vs cavalry, x0.85 vs infantry. Spearmen keep the `units.json` x2 vs siege and their first strike.
+  - infantry: x1.4 vs archers, x1.3 vs crossbows, x1.45 vs slingers, x1.3 vs siege crews, x1.05 vs spears.
+  - spear: x1.6 vs cavalry, x1.05 vs infantry. Spearmen keep the `units.json` x2 vs siege and their first strike.
   - archer: x1.3 vs infantry, x1.15 vs spears, x0.75 vs cavalry, x0.8 vs siege, x0.6 vs the ram.
   - crossbow: x1.3 vs infantry and spears, x1.15 vs cavalry, and ignores 35% of armour (`role_armour_pierce`; the Arbalest keeps its 50%).
-  - slinger: x1.35 vs infantry, x1.25 vs spears, x0.7 vs archers, x0.75 vs crossbows, x0.6 vs cavalry and the ram.
+  - slinger: x1.1 vs infantry, x1.0 vs spears, x0.7 vs archers, x0.75 vs crossbows, x0.6 vs cavalry and the ram.
   - siege (catapult): x0.6 vs every troop type, x1.25 vs enemy siege, and x1.2 structure damage (`structure_mult`).
   - cavalry (for later units): x1.5 vs archers / slingers / siege, x1.4 vs crossbows, x0.6 vs spears.
   - Wall-top shooters get half the counter bonus or penalty (`wall_counter_share` 0.5), since the wall already favours them.
@@ -483,7 +482,7 @@ Data lives in `data/combat.json`, read through `Combat` (`scripts/sim/combat.gd`
   - Balanced: no modifiers. Retreats at 25%.
   - Shield Wall (defensive): x0.9 dealt, x0.85 melee and x0.65 ranged damage taken, 20% slower in battle and 10% slower on the march, never chases routed enemies, retreats at 20%.
   - Skirmish: ranged soldiers step back from closing melee between shots (up to 7 s each, 90% speed), loose 15% faster, take x1.1 melee damage, retreat at 35%.
-- **AI stances** (`Combat.choose_stance`): Shield Wall when its power ratio is below 0.9, Skirmish when 60%+ of the army is ranged, Aggressive above 1.8 (raids on weak towns), else Balanced. Set on launch and when it meets an attacker on the road.
+- **AI stances** (`Combat.choose_stance`): Shield Wall when its power ratio is below 1.0, Skirmish when 60%+ of the army is ranged, Aggressive above 1.5 (raids on weak towns), else Balanced. Set on launch and when it meets an attacker on the road.
 - **Hit signals.** `BattleSim.hit_landed` / `soldier_fell` -> `Engagement.combat_hit` / `combat_casualty` (with engagement id and world position) -> `Game.combat_hit(engagement_id, attacker_army, defender_army, unit_type, damage, was_counter, tag, world_pos)` / `Game.combat_casualty`. Tags: `counter` (x1.2 or more), `shield_wall`, `volley`, `resisted` (x0.8 or less). VFX can listen to these without touching the sim.
 - **Callouts** (`scripts/world/combat_callouts.gd`): a pool of 28 billboard labels over near fights you can see. COUNTER! amber, SHIELD WALL blue, VOLLEY green, RESISTED grey, plain damage white. At most one tagged callout per 0.12 s and one plain number per 0.35 s per fight, and only hits of 6+ damage get a plain number.
 - **Battle reports** (`BattleReport.build`, a pure function): for every battle you fought in or could see through intel. Each report has the attacker and defender, the place, stances, units before and after per type, losses, up to 3 counter lines that decided it ("Your Spearmen shredded their Short-range Catapults (3 killed)"; a counter needs x1.2 and 40 damage), free volley hits when there were 10 or more, loot, whether the site was captured, and a one-line verdict: Decisive victory (2:1 losses), Pyrrhic victory, Crushing defeat, and so on. A report toast opens the report panel. The last 20 reports are listed from the Military tab ("Battle Reports"), in `Game.battle_reports`.
@@ -507,3 +506,30 @@ Data lives in `data/combat.json`, read through `Combat` (`scripts/sim/combat.gd`
   attenuate beyond the default 110 m zoom and fall to zero 105 m from the camera's focus.
   Double-click a battle marker to frame it at 85 m over 450 ms. Reduce motion
   disables shake and makes that camera move immediate.
+
+## 24. Military building (issue #158)
+
+- **One Military building** (`military`, model `bld_military`) replaces the Barracks and the Archery Range. Inside plot, unique, max level 4. Costs W/S/I/G and time (Barracks curve plus a new L4): L1 10/30 in 30 s, L2 180/180/45 + 5g in 90 s, L3 512/512/205 + 15g in 204 s, **L4 900/900/400 + 30g in 300 s**. Town Hall needed per level 1/2/3/3 (`town_hall_for_level`), so L4 is reachable at TH3.
+- **Unlocks:** L1 Footman, Spearman, Slinger, Bowman; L2 Trained Footman, Trained Spearman, Skilled Bowman and the Military Intelligence research; L3 Crossbowman, -25% train time and +1 army cap; L4 Skilled Arbalest and +1 army cap (`army_cap_military_from` 3: cap 2/2/3/4).
+- **One shared training queue** for every ground unit (`Military.queue_of(town, "military")`, 30 batches). Parallel slots **8/14/20/26** by level (was 5/10/15 per building on two buildings) so a mixed army trains about as fast as before.
+- **Train screen:** units grouped Infantry / Ranged, each card shows cost, train time and a Combat v2 counter hint (`Combat.counter_hint`, e.g. Footman "Strong vs slingers, archers · weak vs ..."); the tooltip adds the role.
+- **Military Intelligence** is researched at the Military L2 (`intel.research.military_intelligence.at` = `military`, `needs_level` 2). The Military has a Research button. Spy Network and Royal Cartographers stay at the Watchtower.
+- **Siege Workshop** needs the Town Hall at its max level for every level (`needs_max_town_hall`; tooltip "Needs Town Hall 3"). The AI goes through the same build check.
+- **AI build weights:** Baron military 4, Warlord 6, Merchant 3 (the old Barracks + Archery Range weights summed). The opening ends with the Military.
+
+## 25. Combat v3: commanders, veterancy, terrain, morale cascades (issue #161)
+Tuning lives in `data/commanders.json` (commanders, veterancy, morale, callouts) and `data/terrain.json` (terrain types and the map's terrain). Logic: `Commander` (`scripts/sim/commander.gd`), `Terrain` (`scripts/sim/terrain.gd`), hooks in `BattleSim`, `Engagement` and `Game`.
+- **Commanders.** A formed army can have one named commander ("Sir Aldric", "Dame Isolde the Bold"; titles match the name set), with 1 trait (a second one 35% of the time; Reckless and Shieldbearer never come together). A town's first commander is free and joins its first army. More are hired at the Military (needs a Military; 40g, then +20g per hire after the second; roster cap 6). A new army takes a reserve commander first. AI lords always get a free commander (up to the cap) and auto-pick their traits. Disbanding or merging an army returns its commander to the reserve, or hands it to the merged army if that army has none. In the Military tab the **Commanders** list shows a badge, name, level, XP, traits, status and an army picker for each commander, then a Hire button. Fallen commanders are listed in grey.
+- **Traits** (x = multiplier): Shieldbearer (Shield Wall takes x0.85 damage, 15% rout-shock resist), Hawkeye (ranged x1.12 range, x1.08 accuracy, volleys x1.1), Raider (march x1.1, raid gold x1.2), Siegewright (gate / wall damage x1.35), Iron Will (retreats 8 points of strength later, halves rout shocks), Reckless (while Aggressive: deals x1.12, takes x1.1), Drillmaster (veterancy and XP x1.5), Stalwart (soldier hp x1.06).
+- **XP and levels.** One battle gives 20 XP, +25 for a win, +1.5 per enemy unit killed (max +40), times Drillmaster. Levels 2/3/4/5 need 60/150/280/450 XP in total. Max level 5. Each level above 1 adds +2% damage to the army. At level 3 the commander learns one more trait: the player picks one of 3 in the Commanders list, and the AI picks at random.
+- **Wounds and deaths.** The commander rides with a bodyguard: the army's rearmost melee soldier, with x1.5 hp. If the bodyguard falls, the commander is killed 50% of the time and wounded otherwise, and the army takes a +0.2 morale shock. An army that is wiped out loses its commander: killed 75% of the time, otherwise wounded and sent back to the reserve. A beaten army's commander is wounded 25% of the time. A wounded commander sits out 180 s, and the army marches and fights without the commander's traits. Battle reports and the event log say what happened ("Sir Aldric fell at Greywatch").
+- **Veterancy** (per army): +1 point for a battle won, +0.5 for a battle survived, times Drillmaster. An army only gains when it killed at least 1 enemy unit. Max 6 points. Ranks: Green 0, Seasoned 1, Veteran 2.5, Elite 4.5, for +0/5/10/15% damage and hp. A split keeps the veterancy. Merges, walking reinforcements and recruits take the headcount-weighted average (recruits count as Green). The army panel shows the rank, `^` chevrons appear on the banner label, and the strategic token gets 1-3 gold bars.
+- **Terrain.** Each road node and edge has a type; unlisted ones are open field. A road battle uses the defender's node when it stands within 4 m of one (for example a halted interceptor), otherwise the edge it is on. Outskirts battles use the town's node. Sieges are fought at the wall and ignore terrain.
+  - Forest: ranged accuracy x0.7 and no Skirmish kiting.
+  - Hill: the defender deals x1.15 damage and its archers get x1.15 range.
+  - River ford: a 6 m crossing. At most 10 attacking melee soldiers can be in contact at once (the defenders on the far bank get 15), and attackers deal x0.95 damage.
+  - Bridge: a 4 m crossing. At most 6 attacking melee soldiers can be in contact (the defenders get 9).
+  - Map: hills at wp_w and wp_e and on baron–wp_n and wp_ne–fort_east. Fords at wp_s_in and wp_n_in and on the roads to them. A bridge at the Exchange and on the Exchange roads. Forest at wp_nw and wp_se and on the roads near the capitals.
+  - `Game.preview_order` returns `terrain`, `route_terrain` and `terrain_text`. The attack hint and the intercept picker show it. `best_intercept_node` picks a hill, ford or bridge in reach before the first reachable spot.
+- **Morale cascades** (all live map fights): a *group* is one unit type of one army. A group with at least 3 soldiers routs when its alive share falls to 30% + its army's shock, but only while its side still has another group standing. Wall defenders and Fight-to-the-last armies never rout. Routed soldiers turn and run, take free hits for 3 s and then leave the field alive. Every friendly army with a standing group within 14 m takes a +0.12 shock. Iron Will or Shieldbearer cut that shock by their resist (gone once the commander falls), and Shield Wall cuts it by a further 35%. Shock is capped at 0.45. Half of an army's shock is added to its retreat strength. Each rout shows a "ROUT!" callout and the routed soldiers turn pale as they run. When a commander falls, the fight shows COMMANDER FALLS! or COMMANDER WOUNDED.
+- **Battle reports** add the terrain, each side's commander (level, traits, fate), the side's veterancy and its routed groups, plus a "Commanders" section with falls, wounds, level-ups and trait picks.

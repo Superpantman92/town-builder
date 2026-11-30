@@ -298,7 +298,7 @@ func test_build_training_and_trade_sounds_follow_results() -> void:
 	var train_tab: MilitaryTab = ui.modal.train_tab
 	assert_false(train_tab.train("footman", 1))
 	assert_eq(Sfx.errors, errors + 2, "a rejected train request plays the error cue")
-	town.set_level("barracks", 1)
+	town.set_level("military", 1)
 	assert_true(train_tab.train("footman", 1))
 	assert_eq(Sfx.confirms, confirms + 1, "the accepted recruit order is confirmed")
 	assert_eq(Sfx.units_trained, recruits)

@@ -10,14 +10,13 @@ func before_each() -> void:
 		town.stock[r] = 300.0
 	# A large whole-gold treasury for the training tests.
 	town.stock["gold"] = 300
-	town.set_level("barracks", 1)
+	town.set_level("military", 1)
 
 
 func test_every_unit_has_a_training_building() -> void:
 	for u: String in Defs.unit_order:
 		assert_true((Defs.mil("training_buildings") as Array).has(Military.training_building(u)), u)
-	assert_eq(Military.units_for("barracks").size(), 5)
-	assert_eq(Military.units_for("archery_range").size(), 4)
+	assert_eq(Military.units_for("military").size(), 9, "every ground unit trains at the Military")
 	assert_eq(Military.units_for("siege_workshop").size(), 2)
 
 
@@ -25,19 +24,20 @@ func test_requirements_gate_units() -> void:
 	assert_eq(Military.requirement_reason(town, "footman"), "")
 	assert_eq(Military.requirement_reason(town, "spearman"), "")
 	assert_eq(Military.requirement_reason(town, "slinger"), "")
-	assert_eq(Military.requirement_reason(town, "trained_footman"), "Needs Barracks 2")
-	assert_eq(Military.requirement_reason(town, "bowman"), "Needs Archery Range 1")
-	town.set_level("archery_range", 1)
-	assert_eq(Military.requirement_reason(town, "crossbowman"), "Needs Archery Range 2")
-	town.set_level("archery_range", 2)
-	assert_eq(Military.requirement_reason(town, "crossbowman"), "")
+	assert_eq(Military.requirement_reason(town, "trained_footman"), "Needs Military 2")
+	assert_eq(Military.requirement_reason(town, "bowman"), "")
+	assert_eq(Military.requirement_reason(town, "skilled_bowman"), "Needs Military 2")
+	town.set_level("military", 2)
 	assert_eq(Military.requirement_reason(town, "skilled_bowman"), "")
-	assert_eq(Military.requirement_reason(town, "skilled_arbalest"), "Needs Archery Range 3")
+	assert_eq(Military.requirement_reason(town, "crossbowman"), "Needs Military 3")
+	town.set_level("military", 3)
+	assert_eq(Military.requirement_reason(town, "crossbowman"), "")
+	assert_eq(Military.requirement_reason(town, "skilled_arbalest"), "Needs Military 4")
 	assert_eq(Military.requirement_reason(town, "catapult"), "Needs Siege Workshop 1")
 	town.set_level("siege_workshop", 1)
 	assert_eq(Military.requirement_reason(town, "catapult"), "")
 	assert_eq(Military.requirement_reason(town, "siege_engine"), "Needs Siege Workshop 2")
-	town.set_level("archery_range", 0)
+	town.set_level("military", 0)
 	assert_false(Military.queue_training(town, "bowman", 1))
 	assert_false(Military.queue_training(town, "trained_footman", 1))
 
@@ -47,20 +47,20 @@ func test_cost_deducted_on_queue_and_refunded_on_cancel() -> void:
 	assert_almost_eq(float(Treasury.gold(town)), 300.0 - 21.0, 0.01)
 	assert_almost_eq(float(town.stock["iron"]), 300.0 - 9.0, 0.01)
 	assert_almost_eq(float(town.stock["wood"]), 300.0, 0.01, "cheap soldiers cost no wood")
-	assert_true(Military.cancel_training(town, "barracks", 0))
+	assert_true(Military.cancel_training(town, "military", 0))
 	assert_almost_eq(float(Treasury.gold(town)), 300.0, 0.01)
 	assert_almost_eq(float(town.stock["iron"]), 300.0, 0.01)
-	assert_eq(Military.queue_of(town, "barracks").size(), 0)
+	assert_eq(Military.queue_of(town, "military").size(), 0)
 
 
 func test_cancel_refunds_only_untrained_part() -> void:
-	# L1 has 5 parallel slots, so 5 of these 6 train at once and the 6th waits.
-	Military.queue_training(town, "footman", 6)
+	# Military L1 has 8 parallel slots, so 8 of these 9 train at once and the 9th waits.
+	Military.queue_training(town, "footman", 9)
 	Military.advance_training(town, 4.01)
-	assert_eq(int(town.units["footman"]), 9, "five of six footmen trained in parallel")
-	Military.cancel_training(town, "barracks", 0)
-	assert_almost_eq(float(Treasury.gold(town)), 300.0 - 35.0, 0.01, "the one waiting unit's 7g refunded")
-	assert_almost_eq(float(town.stock["iron"]), 300.0 - 15.0, 0.01)
+	assert_eq(int(town.units["footman"]), 12, "eight of nine footmen trained in parallel")
+	Military.cancel_training(town, "military", 0)
+	assert_almost_eq(float(Treasury.gold(town)), 300.0 - 56.0, 0.01, "the one waiting unit's 7g refunded")
+	assert_almost_eq(float(town.stock["iron"]), 300.0 - 24.0, 0.01)
 
 
 func test_queue_completes_in_train_time() -> void:
@@ -72,27 +72,27 @@ func test_queue_completes_in_train_time() -> void:
 	assert_eq(done.size(), 1)
 	assert_eq(int(done[0]["count"]), 2)
 	assert_eq(String(done[0]["spawn_to"]), "")
-	assert_true(Military.queue_of(town, "barracks").is_empty())
+	assert_true(Military.queue_of(town, "military").is_empty())
 
 
 func test_one_unit_batches_can_fill_l2_and_l3_slots() -> void:
 	# The old 5-batch cap blocked L2/L3 (10/15 slots) when training as 1-unit
 	# batches. The waiting-list cap is now 30, so those slots can all run.
-	town.set_level("barracks", 2)
+	town.set_level("military", 2)
 	for i: int in 10:
 		assert_true(Military.queue_training(town, "footman", 1), "L2 accepts 10 one-unit batches")
 	Military.advance_training(town, 4.1)
 	# Start garrison is 4 footmen; 10 trained in one 4 s window.
 	assert_eq(int(town.units["footman"]), 14, "all 10 L2 slots ran at once")
-	assert_true(Military.queue_of(town, "barracks").is_empty())
+	assert_true(Military.queue_of(town, "military").is_empty())
 	town.units["footman"] = 4
-	town.set_level("barracks", 3)
+	town.set_level("military", 3)
 	for i: int in 15:
 		assert_true(Military.queue_training(town, "footman", 1), "L3 accepts 15 one-unit batches")
-	# Barracks L3 train_time_mult is 0.75, so a footman is 3 s.
+	# Military L3 train_time_mult is 0.75, so a footman is 3 s.
 	Military.advance_training(town, 3.1)
 	assert_eq(int(town.units["footman"]), 19, "all 15 L3 slots ran at once")
-	assert_true(Military.queue_of(town, "barracks").is_empty())
+	assert_true(Military.queue_of(town, "military").is_empty())
 	assert_eq(Military.train_block_reason(town, "footman", 1), "", "cap 30 is not yet full")
 
 
@@ -114,41 +114,41 @@ func test_halved_train_times_live_in_data() -> void:
 
 
 func test_parallel_slots_are_data_driven_by_building_level() -> void:
-	assert_eq(Military.train_slots(town, "barracks"), 5, "Barracks L1")
-	town.set_level("barracks", 2)
-	assert_eq(Military.train_slots(town, "barracks"), 10, "Barracks L2")
-	town.set_level("barracks", 3)
-	assert_eq(Military.train_slots(town, "barracks"), 15, "Barracks L3")
-	town.set_level("archery_range", 2)
-	assert_eq(Military.train_slots(town, "archery_range"), 10)
+	assert_eq(Military.train_slots(town, "military"), 8, "Military L1")
+	town.set_level("military", 2)
+	assert_eq(Military.train_slots(town, "military"), 14, "Military L2")
+	town.set_level("military", 3)
+	assert_eq(Military.train_slots(town, "military"), 20, "Military L3")
+	town.set_level("military", 4)
+	assert_eq(Military.train_slots(town, "military"), 26, "Military L4")
 	town.set_level("siege_workshop", 2)
 	assert_eq(Military.train_slots(town, "siege_workshop"), 10)
-	assert_eq(Military.train_slots(town, "barracks"), 15, "building queues do not share slots")
+	assert_eq(Military.train_slots(town, "military"), 26, "building queues do not share slots")
 
 
 func test_sixth_unit_waits_for_a_free_slot() -> void:
-	Military.queue_training(town, "footman", 6)
+	Military.queue_training(town, "footman", 9)
 	Military.advance_training(town, 4.01)
-	assert_eq(int(town.units["footman"]), 9, "5 slots at L1")
-	var q: Array = Military.queue_of(town, "barracks")
+	assert_eq(int(town.units["footman"]), 12, "8 slots at Military L1")
+	var q: Array = Military.queue_of(town, "military")
 	assert_eq(q.size(), 1)
 	assert_eq(int(q[0]["count"]), 1, "the extra unit waits")
 	Military.advance_training(town, 4.01)
-	assert_eq(int(town.units["footman"]), 10, "the waiting unit starts when a slot frees")
-	assert_true(Military.queue_of(town, "barracks").is_empty())
+	assert_eq(int(town.units["footman"]), 13, "the waiting unit starts when a slot frees")
+	assert_true(Military.queue_of(town, "military").is_empty())
 
 
 func test_higher_building_level_trains_faster() -> void:
 	assert_almost_eq(Military.unit_train_time(town, "footman"), 4.0, 0.001)
-	town.set_level("barracks", 3)
-	assert_almost_eq(Military.unit_train_time(town, "footman"), 3.0, 0.001, "Barracks L3: -25%")
+	town.set_level("military", 3)
+	assert_almost_eq(Military.unit_train_time(town, "footman"), 3.0, 0.001, "Military L3: -25%")
 	assert_almost_eq(Military.unit_train_time(town, "trained_footman"), 6.0, 0.001)
 
 
-func test_no_barracks_no_training() -> void:
-	town.set_level("barracks", 0)
-	assert_eq(Military.train_block_reason(town, "footman", 1), "Needs Barracks 1")
-	town.set_level("barracks", 1)
+func test_no_military_no_training() -> void:
+	town.set_level("military", 0)
+	assert_eq(Military.train_block_reason(town, "footman", 1), "Needs Military 1")
+	town.set_level("military", 1)
 	assert_eq(Military.train_block_reason(town, "footman", 40), "", "no population cap any more")
 
 
@@ -207,21 +207,21 @@ func test_tools_research_sets_tool_tiers() -> void:
 	assert_almost_eq(Economy.tool_multiplier(town, "wood"), 1.15, 0.001)
 
 
-func test_burned_barracks_cannot_train() -> void:
-	var i: int = town.plots_of("barracks")[0]
+func test_burned_military_cannot_train() -> void:
+	var i: int = town.plots_of("military")[0]
 	town.plots[i]["burned"] = true
-	assert_eq(Military.train_block_reason(town, "footman", 1), "Needs Barracks 1")
+	assert_eq(Military.train_block_reason(town, "footman", 1), "Needs Military 1")
 
 
 func test_upgrades_change_effective_stats() -> void:
 	var base: Dictionary = Military.combatant_stats("footman", town)
 	assert_almost_eq(float(base["hp"]), 100.0, 0.001)
 	assert_almost_eq(float(base["armour"]), 2.0, 0.001)
-	assert_almost_eq(float(base["damage_avg"]), 12.0, 0.001)
+	assert_almost_eq(float(base["damage_avg"]), 13.0, 0.001)
 	town.research["weapons"] = 2
 	town.research["armour"] = 3
 	var up: Dictionary = Military.combatant_stats("footman", town)
-	assert_almost_eq(float(up["damage_min"]), 12.0, 0.001)
-	assert_almost_eq(float(up["damage_max"]), 16.8, 0.001)
+	assert_almost_eq(float(up["damage_min"]), 13.2, 0.001)
+	assert_almost_eq(float(up["damage_max"]), 18.0, 0.001)
 	assert_almost_eq(float(up["armour"]), 8.0, 0.001)
 	assert_almost_eq(float(up["speed"]), 5.0, 0.001)

@@ -7,12 +7,14 @@ extends ScrollContainer
 const QUEUE_ROWS := 5
 
 var section: String = "all"
-## Training building the Train screen was opened from ("barracks", ...). Only
+## Training building the Train screen was opened from ("military", ...). Only
 ## its units are shown and queued (issue #144); "" shows every building.
 var building_filter: String = ""
 ## building id -> VBoxContainer with its heading, unit rows and queue rows.
 var _sections: Dictionary = {}
 var _army_label: Label
+## Combat v3 (issue #161): the player's commanders.
+var _commanders: CommandersList
 var train_box: VBoxContainer
 var research_box: VBoxContainer
 
@@ -69,6 +71,8 @@ func _ready() -> void:
 	reports.tooltip_text = "Your last battles: units before and after, stances, the counters that decided them"
 	reports.pressed.connect(func() -> void: get_tree().call_group("battle_reports", "open_list"))
 	list.add_child(reports)
+	_commanders = CommandersList.new()
+	list.add_child(_commanders)
 	_spawn_row = HBoxContainer.new()
 	_spawn_row.name = "SpawnTo"
 	_spawn_label = Label.new()
@@ -102,8 +106,16 @@ func _ready() -> void:
 		head.text = Defs.building(b)["name"]
 		head.add_theme_font_size_override("font_size", 16)
 		list.add_child(head)
-		for u: String in Military.units_for(b):
-			list.add_child(_make_unit_row(u))
+		for group: Array in unit_groups(b):
+			if String(group[0]) != "":
+				var sub := Label.new()
+				sub.name = "Group_" + String(group[0])
+				sub.text = String(group[0])
+				sub.add_theme_color_override("font_color", UiTheme.GOLD)
+				sub.add_theme_font_size_override("font_size", 13)
+				list.add_child(sub)
+			for u: String in (group[1] as Array):
+				list.add_child(_make_unit_row(u))
 		var rows: Array = []
 		for i: int in QUEUE_ROWS:
 			var box := HBoxContainer.new()
@@ -145,28 +157,68 @@ func _ready() -> void:
 		row.add_child(button)
 		list.add_child(row)
 		_research_rows[line] = {"label": l, "button": button}
-	var wt := Label.new()
-	wt.text = "Watchtower intel"
-	wt.add_theme_font_size_override("font_size", 16)
-	list.add_child(wt)
-	for line: String in (Intel.config()["research"] as Dictionary):
-		var row := HBoxContainer.new()
-		var l := Label.new()
-		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		l.add_theme_font_size_override("font_size", 12)
-		row.add_child(l)
-		var button := Button.new()
-		button.theme_type_variation = "GoldButton"
-		button.custom_minimum_size = Vector2(130, 0)
-		button.focus_mode = Control.FOCUS_NONE
-		button.pressed.connect(_on_research.bind(line))
-		row.add_child(button)
-		list.add_child(row)
-		_research_rows[line] = {"label": l, "button": button}
+	var research_heads: Array = [["military", "Military research"], ["watchtower", "Watchtower intel"]]
+	for head_def: Array in research_heads:
+		var lines: Array[String] = Intel.research_at(String(head_def[0]))
+		if lines.is_empty():
+			continue
+		var wt := Label.new()
+		wt.name = "ResearchHead_" + String(head_def[0])
+		wt.text = String(head_def[1])
+		wt.add_theme_font_size_override("font_size", 16)
+		list.add_child(wt)
+		for line: String in lines:
+			_add_intel_research_row(list, line)
 	_research_progress = Label.new()
 	_research_progress.add_theme_font_size_override("font_size", 12)
 	list.add_child(_research_progress)
+
+
+func _add_intel_research_row(list: VBoxContainer, line: String) -> void:
+	var row := HBoxContainer.new()
+	var l := Label.new()
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.add_theme_font_size_override("font_size", 12)
+	row.add_child(l)
+	var button := Button.new()
+	button.theme_type_variation = "GoldButton"
+	button.custom_minimum_size = Vector2(130, 0)
+	button.focus_mode = Control.FOCUS_NONE
+	button.pressed.connect(_on_research.bind(line))
+	row.add_child(button)
+	list.add_child(row)
+	_research_rows[line] = {"label": l, "button": button}
+
+
+## Unit rows of a training building grouped by class, in data order:
+## [["Infantry", [ids]], ["Ranged", [ids]], ...]. A building with one class
+## gets one group with an empty title (no sub-heading).
+static func unit_groups(building_id: String) -> Array:
+	var order: Array[String] = ["infantry", "ranged", "siege"]
+	var by_class: Dictionary = {}
+	for u: String in Military.units_for(building_id):
+		var klass: String = Intel.unit_class(u)
+		if not by_class.has(klass):
+			by_class[klass] = []
+		(by_class[klass] as Array).append(u)
+	var out: Array = []
+	for klass: String in order:
+		if by_class.has(klass):
+			out.append([klass.capitalize() if by_class.size() > 1 else "", by_class[klass]])
+	return out
+
+
+## One-line card text: "Footman  (3)  10W/20S/1g · 0:12 · Strong vs archers,
+## slingers · weak vs spearmen" (cost, train time, Combat v2 counters).
+static func unit_card_text(t: Town, u: String) -> String:
+	var d: Dictionary = Defs.unit(u)
+	var text: String = "%s  (%d)  %s · %s" % [d["name"], owned_count(t, u), cost_short(Military.batch_cost(u, 1)),
+		Game.format_clock(Military.unit_train_time(t, u))]
+	var hint: String = Combat.counter_hint(u)
+	if hint != "":
+		text += "\n" + hint
+	return text
 
 
 func _make_unit_row(u: String) -> Control:
@@ -325,17 +377,17 @@ func refresh() -> void:
 	_garrison.text = "Garrison: %s" % units_text(t.units)
 	_away.text = "Out marching: %s" % units_text(t.away)
 	_army_label.text = army_line(town_id)
+	_commanders.refresh()
 	for b: String in _sections:
 		(_sections[b] as Control).visible = building_filter == "" or b == building_filter
 	_refresh_spawn(t)
 	for u: String in _unit_rows:
 		var row: Dictionary = _unit_rows[u]
-		var d: Dictionary = Defs.unit(u)
 		var req: String = Military.requirement_reason(t, u)
 		var most: int = max_affordable(u)
 		# Issue #150: recruits join the army, so show every one this town owns
 		# (garrison + out with its armies), not just the garrison (always 0).
-		(row["label"] as Label).text = "%s  (%d)  %s each" % [d["name"], owned_count(t, u), cost_short(Military.batch_cost(u, 1))]
+		(row["label"] as Label).text = unit_card_text(t, u)
 		(row["label"] as Label).tooltip_text = unit_tooltip(t, u)
 		(row["label"] as Label).modulate = Color(1, 1, 1, 0.5) if req != "" else Color.WHITE
 		var reason: String = Military.train_block_reason(t, u, 1)
@@ -389,7 +441,8 @@ func refresh() -> void:
 		var row: Dictionary = _research_rows[line]
 		if Intel.is_research(line):
 			var d: Dictionary = Intel.research_def(line)
-			var tag: String = "intel L%d" % int(d["level"]) if int(d["level"]) > 0 else "Watchtower %d" % int(d["needs_watchtower"])
+			var at_name: String = String(Defs.building(Intel.research_building(line)).get("name", ""))
+			var tag: String = "intel L%d" % int(d["level"]) if int(d["level"]) > 0 else "%s %d" % [at_name, Intel.research_needs_level(line)]
 			(row["label"] as Label).text = "%s (%s)%s  |  %s, %s" % [d["name"], tag,
 				" · done" if Intel.has_research(t, line) else "", cost_short(Intel.research_cost(line)),
 				Game.format_clock(Intel.research_time(line))]
@@ -451,9 +504,18 @@ static func army_line(p_town_id: String) -> String:
 		return "No army yet: your first recruits form it."
 	var parts: PackedStringArray = []
 	for a: Army in formed:
-		parts.append("%s · %d units · %s · %s" % [a.name, a.size(), Army.STATE_NAMES[a.state], Combat.stance_name(a.stance)])
+		parts.append("%s · %d units · %s · %s%s" % [a.name, a.size(), Army.STATE_NAMES[a.state], Combat.stance_name(a.stance), army_v3_tail(a)])
 	var tail: String = " New recruits join it wherever it is." if formed.size() == 1 else ""
 	return "Your army: " + "; ".join(parts) + "." + tail
+
+
+## Combat v3: " · Sir Aldric · Seasoned ^" (commander and veterancy).
+static func army_v3_tail(a: Army) -> String:
+	var tail: String = ""
+	if a.commander != null:
+		tail += " · " + a.commander.name + (" (wounded)" if not a.commander.is_ready() else "")
+	tail += " · %s %s" % [a.veterancy_name(), Commander.chevrons(a.veterancy)]
+	return tail.strip_edges()
 
 
 static func units_text(d: Dictionary) -> String:
@@ -489,6 +551,8 @@ static func unit_tooltip(t: Town, u: String) -> String:
 			(" + %s/min" % Currency.format_amount(float(s["gold_upkeep"]))) if float(s["gold_upkeep"]) > 0.0 else ""],
 		"Cost %s  Time %s" % [cost_short(Military.batch_cost(u, 1)), Game.format_clock(Military.unit_train_time(t, u))],
 	]
+	var hint: String = Combat.counter_hint(u, 3)
+	lines.append("Role: %s%s" % [Combat.role_name(Combat.role_of(u)), (" · " + hint) if hint != "" else ""])
 	var req: String = Military.requirement_reason(t, u)
 	if req != "":
 		lines.append("Locked: %s" % req)

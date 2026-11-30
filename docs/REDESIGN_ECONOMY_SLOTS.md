@@ -37,8 +37,7 @@ Costs (wood/stone/iron) and build times:
 
 ## 3. Other buildings
 All use a plot except the Wall. L2 needs TH2 and L3 needs TH3 (the Wall has its own gates in section 15). Costs are W/S/I, plus **5g at L2 and 15g at L3**; the Wall costs stone + gold. L1 is unchanged; L2 and L3 resources are the previous pass x1.5 / x1.6 again (section 14.2).
-- **Barracks:** L1 10/30 unlocks Footman, Spearman and Slinger. L2 180/180/45 +5g unlocks the Trained versions. L3 512/512/205 +15g gives -25% train time and +1 army cap.
-- **Archery Range:** L1 40/20 unlocks Bowman. L2 203/135/57 +5g unlocks Crossbowman and Skilled Bowman. L3 512/384/205 +15g unlocks Skilled Arbalest.
+- **Military** (issue #158: replaces the Barracks and the Archery Range; GDD §24): L1 10/30 unlocks Footman, Spearman, Slinger and Bowman. L2 180/180/45 +5g unlocks Trained Footman, Trained Spearman, Skilled Bowman and the Military Intelligence research. L3 512/512/205 +15g unlocks Crossbowman, -25% train time and +1 army cap. L4 900/900/400 +30g (TH3) unlocks Skilled Arbalest and +1 army cap.
 - **Siege Workshop** (needs TH2): L1 120/100/50 unlocks the Catapult. L2 (TH3) 563/450/225 +5g unlocks the Siege Engine. Maximum level is 2.
 - **Blacksmith:** weapons, armour and tools research tiers 1-3, one tier per Blacksmith level. L1 40/40/10, L2 225/225/90 +5g, L3 563/563/307 +15g.
 - **Market:** L1 unlocks the trade board, Quick Swap and the Exchange; L2 adds price trends and larger limits, L3 adds Bulk Sell. L1 15/10 (10s), L2 180/113/23 +5g (67.5s, TH2), L3 410/307/38 +15g (153s, TH3).
@@ -62,21 +61,21 @@ Gold is the only currency. Every unit cost is stated in **whole gold** plus reso
 
 | Unit | Cost | Upkeep (per min) | Train | Requires |
 |---|---|---|---|---|
-| Footman | **7g** + 3 iron | 0.6 grain | 4s | Barracks 1 |
-| Spearman | **7g** + 2 wood + 2 iron | 0.6 grain | 4s | Barracks 1 |
-| Slinger | **3g** + 3 stone | 0.6 grain | 4s | Barracks 1 |
-| Bowman | **5g** + 3 wood | 0.6 grain | 5s | Archery Range 1 |
-| Trained Footman | 25g + 8 iron + 2 wood | 1.2 grain + 1g | 8s | Barracks 2 |
-| Trained Spearman | 25g + 9 iron + 2 wood | 1.2 grain + 1g | 8s | Barracks 2 |
-| Crossbowman | 30g + 10 iron + 5 wood | 1.2 grain + 1.5g | 9s | Archery Range 2 |
-| Skilled Bowman | 28g + 8 wood + 4 iron | 1.2 grain + 1.5g | 9s | Archery Range 2 |
-| Skilled Arbalest | 56g + 14 iron + 10 wood | 1.5 grain + 3g | 13s | Archery Range 3 |
+| Footman | **7g** + 3 iron | 0.6 grain | 4s | Military 1 |
+| Spearman | **7g** + 2 wood + 2 iron | 0.6 grain | 4s | Military 1 |
+| Slinger | **3g** + 3 stone | 0.6 grain | 4s | Military 1 |
+| Bowman | **5g** + 3 wood | 0.6 grain | 5s | Military 1 |
+| Trained Footman | 25g + 8 iron + 2 wood | 1.2 grain + 1g | 8s | Military 2 |
+| Trained Spearman | 25g + 9 iron + 2 wood | 1.2 grain + 1g | 8s | Military 2 |
+| Crossbowman | 30g + 10 iron + 5 wood | 1.2 grain + 1.5g | 9s | Military 3 |
+| Skilled Bowman | 28g + 8 wood + 4 iron | 1.2 grain + 1.5g | 9s | Military 2 |
+| Skilled Arbalest | 56g + 14 iron + 10 wood | 1.5 grain + 3g | 13s | Military 4 |
 | Catapult | 63g + 15 wood + 15 stone + 10 iron | 2 grain + 3g | 20s | Siege Workshop 1 |
 | Siege Engine | 125g + 30 wood + 25 stone + 30 iron | 3 grain + 6g | 30s | Siege Workshop 2 |
 
 The **Slinger** is the cheap early ranged unit: HP 70, damage 6-8, range 16 m, accuracy 50%, 1.5 s attack interval, speed 6, carry 2. It is `class: "ranged"` (an archer type for wall / outskirts fire) and reuses the Bowman model tinted for its owner.
 
-Every training building has parallel slots by level: Barracks and Archery Range 5 / 10 / 15, Siege Workshop 5 / 10 (data in each building's `effects.train_slots`). Each unit runs its own timer; queued units beyond the slot cap wait and start as soon as a slot frees. Finished units join the army chosen in the Train panel (or Garrison) as described in `docs/REDESIGN_ARMIES_UI.md`.
+Every training building has parallel slots by level: Military 8 / 14 / 20 / 26 (one shared queue for every ground unit), Siege Workshop 5 / 10 (data in each building's `effects.train_slots`). Each unit runs its own timer; queued units beyond the slot cap wait and start as soon as a slot frees. Finished units join the army chosen in the Train panel (or Garrison) as described in `docs/REDESIGN_ARMIES_UI.md`.
 
 Grain upkeep is charged per unit per minute for the **garrison and every army in the field**: units away from home stay on their home town's `away` books, so `Economy.upkeep(town)` and `Economy.tick` make them eat the home town's grain. A 20-unit cheap army costs 12 grain/min (20 x 0.6); a mixed army costs more. This is deliberate: grain producers can sell the surplus to army owners for gold on the trade board / at the Bank.
 
@@ -250,7 +249,7 @@ Repair time comes from the same derived downtime as the smoulder (section 12 L),
 
 ### H. Placement
 - **Outside: raw production only** (Woodcutter, Quarry, Iron Mine, Farm). Block reason: `Raw production only outside the walls`.
-- **Inside: everything except those four** (economic buildings, Market, Barracks, Archery Range, Siege Workshop, Blacksmith, Embassy, Watchtower, Storehouse). Block reason: `Production goes outside the walls`.
+- **Inside: everything except those four** (economic buildings, Market, Military, Siege Workshop, Blacksmith, Embassy, Watchtower, Storehouse). Block reason: `Production goes outside the walls`.
 - Every building declares `"zone": "outside"` or `"zone": "inside"`; the Town Hall and Wall skip plots. Enforced by `Town.zone_of`, `Town.can_place`, `Town.build_block_reason`, `Game.request_build`, the AI build planner and the Build tab.
 
 ### I. AI
@@ -336,7 +335,7 @@ The TH1 storage cap is raised to **500** and TH2 to **1200** so the 384/288/1024
 - The town visual and `Outskirts.field_position` spread plots by ring count.
 
 ### 14.4 Slinger
-**3g + 3 stone**, **4s** train, **Barracks L1**, **0.6 grain/min**. Stats are 70% of the Bowman's attack (6-8 vs 8-12), 80% of its range (16 m vs 20 m), same 70 HP; `class: "ranged"` so it counts for wall / outskirts archer fire.
+**3g + 3 stone**, **4s** train, **Military L1**, **0.6 grain/min**. Stats are 70% of the Bowman's attack (6-8 vs 8-12), 80% of its range (16 m vs 20 m), same 70 HP; `class: "ranged"` so it counts for wall / outskirts archer fire.
 
 ### 14.5 Unit costs and income
 | Unit | Old silver | New gold |

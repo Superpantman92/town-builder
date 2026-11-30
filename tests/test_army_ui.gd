@@ -20,10 +20,10 @@ func test_new_army_form_then_raid_in_two_clicks() -> void:
 	Game.paused = true
 	Game.ai_enabled = false
 	Game.town("player").units = {"footman": 10, "bowman": 4}
-	Game.player_town().set_level("barracks", 1)
+	Game.player_town().set_level("military", 1)
 	var ui: Control = main.ui
 	# New Army lives on the military buildings (#144); the first one needs no research.
-	ui.select(ActionCatalog.sel_building("player", Town.plot_target(Game.player_town().plots_of("barracks")[0])))
+	ui.select(ActionCatalog.sel_building("player", Town.plot_target(Game.player_town().plots_of("military")[0])))
 	(ui.buttons["new_army"] as ActionButton).pressed.emit()
 	assert_true(ui.form.visible)
 	ui.form.set_value("footman", 6)

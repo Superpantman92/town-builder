@@ -16,7 +16,7 @@ func before_each() -> void:
 	town.training.clear()
 	for r: String in Defs.RESOURCE_IDS:
 		town.stock[r] = 10000.0
-	town.set_level("barracks", 1)
+	town.set_level("military", 1)
 	Game.armies.clear()
 	Game.warnings.clear()
 
@@ -30,7 +30,7 @@ func _form(n: int) -> Army:
 
 
 func _last_batch() -> Dictionary:
-	return Military.queue_of(town, "barracks").back()
+	return Military.queue_of(town, "military").back()
 
 
 func _step_for(seconds: float) -> void:

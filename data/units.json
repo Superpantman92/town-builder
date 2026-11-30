@@ -6,36 +6,36 @@
 			"name": "Footman",
 			"hp": 100,
 			"armour": 2,
-			"damage_min": 10,
-			"damage_max": 14,
+			"damage_min": 11,
+			"damage_max": 15,
 			"range": 1.2,
 			"accuracy": 1.0,
 			"attack_interval": 1.0,
 			"speed": 5,
 			"carry": 4,
 			"requires": {
-				"barracks": 1
+				"military": 1
 			},
 			"class": "infantry",
 			"flags": {
 				"melee": true
 			},
-			"trained_at": "barracks"
+			"trained_at": "military"
 		},
 		{
 			"id": "spearman",
 			"name": "Spearman",
 			"hp": 110,
 			"armour": 3,
-			"damage_min": 9,
-			"damage_max": 13,
+			"damage_min": 10,
+			"damage_max": 14,
 			"range": 2.0,
 			"accuracy": 1.0,
 			"attack_interval": 1.0,
 			"speed": 5,
 			"carry": 3,
 			"requires": {
-				"barracks": 1
+				"military": 1
 			},
 			"class": "infantry",
 			"flags": {
@@ -43,28 +43,28 @@
 				"strikes_first": true,
 				"vs_siege_mult": 2.0
 			},
-			"trained_at": "barracks"
+			"trained_at": "military"
 		},
 		{
 			"id": "slinger",
 			"name": "Slinger",
-			"hp": 70,
+			"hp": 65,
 			"armour": 0,
-			"damage_min": 6,
-			"damage_max": 8,
+			"damage_min": 5,
+			"damage_max": 7,
 			"range": 16.0,
-			"accuracy": 0.5,
-			"attack_interval": 1.5,
+			"accuracy": 0.48,
+			"attack_interval": 1.6,
 			"speed": 6,
 			"carry": 2,
 			"requires": {
-				"barracks": 1
+				"military": 1
 			},
 			"class": "ranged",
 			"flags": {
 				"archer": true
 			},
-			"trained_at": "barracks"
+			"trained_at": "military"
 		},
 		{
 			"id": "trained_footman",
@@ -79,13 +79,13 @@
 			"speed": 5,
 			"carry": 5,
 			"requires": {
-				"barracks": 2
+				"military": 2
 			},
 			"class": "infantry",
 			"flags": {
 				"melee": true
 			},
-			"trained_at": "barracks"
+			"trained_at": "military"
 		},
 		{
 			"id": "trained_spearman",
@@ -100,33 +100,33 @@
 			"speed": 5,
 			"carry": 4,
 			"requires": {
-				"barracks": 2
+				"military": 2
 			},
 			"class": "infantry",
 			"flags": {
 				"melee": true,
 				"vs_siege_mult": 2.0
 			},
-			"trained_at": "barracks"
+			"trained_at": "military"
 		},
 		{
 			"id": "bowman",
 			"name": "Bowman",
-			"hp": 70,
+			"hp": 75,
 			"armour": 0,
 			"damage_min": 8,
 			"damage_max": 12,
 			"range": 20.0,
-			"accuracy": 0.55,
+			"accuracy": 0.58,
 			"attack_interval": 1.5,
 			"speed": 6,
 			"carry": 2,
 			"requires": {
-				"archery_range": 1
+				"military": 1
 			},
 			"class": "ranged",
 			"flags": {},
-			"trained_at": "archery_range"
+			"trained_at": "military"
 		},
 		{
 			"id": "skilled_bowman",
@@ -141,11 +141,11 @@
 			"speed": 6,
 			"carry": 3,
 			"requires": {
-				"archery_range": 2
+				"military": 2
 			},
 			"class": "ranged",
 			"flags": {},
-			"trained_at": "archery_range"
+			"trained_at": "military"
 		},
 		{
 			"id": "crossbowman",
@@ -160,11 +160,11 @@
 			"speed": 4.5,
 			"carry": 3,
 			"requires": {
-				"archery_range": 2
+				"military": 3
 			},
 			"class": "ranged",
 			"flags": {},
-			"trained_at": "archery_range"
+			"trained_at": "military"
 		},
 		{
 			"id": "skilled_arbalest",
@@ -179,13 +179,13 @@
 			"speed": 4,
 			"carry": 3,
 			"requires": {
-				"archery_range": 3
+				"military": 4
 			},
 			"class": "ranged",
 			"flags": {
 				"armour_pierce": 0.5
 			},
-			"trained_at": "archery_range"
+			"trained_at": "military"
 		},
 		{
 			"id": "catapult",
@@ -236,8 +236,7 @@
 	],
 	"military": {
 		"training_buildings": [
-			"barracks",
-			"archery_range",
+			"military",
 			"siege_workshop"
 		],
 		"max_batches_per_queue": 30,
@@ -245,7 +244,7 @@
 		"march_speed_scale": 0.32,
 		"recall_max_progress": 0.75,
 		"army_cap_base": 2,
-		"army_cap_barracks_from": 3,
+		"army_cap_military_from": 3,
 		"army_cap_max": 4,
 		"retreat_speed_mult": 1.2,
 		"column_spacing": 1.5,

@@ -99,16 +99,16 @@ func test_first_five_minutes() -> void:
 	_run_to(200.0)
 	for r: String in Economy.PRODUCED:
 		assert_gt(float(Economy.production(town)[r]), 0.0, r)
-	# ~4:30: Barracks. Plots are 5/7, so there is room for one more building.
+	# ~4:30: Military. Plots are 5/7, so there is room for one more building.
 	_run_to(270.0)
-	_build("barracks")
+	_build("military")
 	assert_eq(town.plots_used(), 5)
 	assert_eq(town.plot_cap(), 7)
 	assert_true(town.plots_used() < town.plot_cap(), "TH1 now leaves two plots free")
 	assert_eq(town.plot_cap(), 7)
-	# By 5:00: the Barracks stands and 3-4 cheap units are affordable.
+	# By 5:00: the Military stands and 3-4 cheap units are affordable.
 	_run_to(300.0)
-	assert_eq(town.level("barracks"), 1)
+	assert_eq(town.level("military"), 1)
 	assert_eq(Military.requirement_reason(town, "footman"), "")
 	assert_eq(Military.train_block_reason(town, "footman", 4), "", "four 7g footmen cost 28g and fit the opening")
 	assert_true(Military.queue_training(town, "footman", 4))
