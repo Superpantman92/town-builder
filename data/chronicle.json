@@ -1,0 +1,97 @@
+{
+	"_comment": "Issue #214: the living chronicle. Drama scores, named heroes, grievances and the end-of-match scroll. Read via Chronicle.cfg(). GDD section 46.",
+	"keep": 60,
+	"scroll_top": 8,
+	"player_bonus": 15,
+	"caravan_min_gold": 150,
+	"first_bonus": 10,
+	"drama_buckets": [20, 40, 60, 80],
+	"moments": {
+		"_comment": "kind -> base drama score (0-100) and lord-voice lines. {a} = the actor lord, {b} = the other lord, {place}, {hero}, {n}, {gold}, {thing}.",
+		"first_blood": {"drama": 45, "lines": [
+			"First blood at {place}: {a} draws it from {b}, and the realm will not forget who struck first.",
+			"At {place} the first swords are wet. {a} over {b}; the long quarrel begins."]},
+		"betrayal": {"drama": 70, "lines": [
+			"{a} breaks faith with {b}: the {thing} is torn and every lord takes note.",
+			"Oathbreaker! {a} turns on {b} and the ink of the {thing} is still wet."]},
+		"joint_broken": {"drama": 55, "lines": [
+			"{a} abandons the joint attack on {place}, leaving {b} to march alone.",
+			"The joint attack at {place} breaks: {a} turns away and {b} counts the cost."]},
+		"wonder_built": {"drama": 65, "lines": [
+			"{a} finishes the {thing}; the bells ring in every town of the realm.",
+			"The {thing} stands complete. Long after these wars, they will remember {a} for it."]},
+		"wonder_taken": {"drama": 60, "lines": [
+			"{a} seizes the {thing} from {b}, and the stones change their banner."]},
+		"title_claimed": {"drama": 40, "lines": [
+			"{a} takes up the title of {thing}."]},
+		"title_stolen": {"drama": 60, "lines": [
+			"{a} snatches the title of {thing} from {b}. The seal is warm from the old hand.",
+			"The {thing} changes hands: {b} out, {a} in, and no one smiles."]},
+		"town_captured": {"drama": 50, "lines": [
+			"{place} falls to {a}. {b}'s banner comes down from the hall.",
+			"The gates of {place} open for {a}; {b} has lost a town."]},
+		"siege_broken": {"drama": 55, "lines": [
+			"The siege of {place} is broken. {a} holds the walls and {b} limps home.",
+			"{b} came to {place} for a prize and found only {a}'s steel on the walls."]},
+		"relief": {"drama": 75, "lines": [
+			"A relief army reaches {place} in the nick of time: {a}'s siege is broken.",
+			"Horns on the ridge! Relief rides into {place} and {a}'s siege lines break."]},
+		"caravan_lost": {"drama": 35, "lines": [
+			"{b} seizes {a}'s caravan near {place}: {gold} gold gone to the ditch.",
+			"A caravan fortune of {gold} gold is lost near {place}; {b} grows fat on {a}'s trade."]},
+		"revolt": {"drama": 55, "lines": [
+			"The people of {place} rise against {a}. Pitchforks where the tax-men stood.",
+			"Revolt in {place}! {a}'s own townsfolk bar the gates."]},
+		"comeback": {"drama": 85, "lines": [
+			"From one last town, {a} rises again: {n} towns now fly the banner.",
+			"They wrote {a} off when only one town remained. Now {a} holds {n}."]},
+		"last_town": {"drama": 50, "lines": [
+			"{a} is down to a single town. The realm waits for the last blow."]},
+		"lord_falls": {"drama": 80, "lines": [
+			"The house of {a} falls. {b} takes its last town and its name passes into the chronicle."]},
+		"hero_named": {"drama": 40, "lines": [
+			"Songs begin of {hero}, {deed}.",
+			"The camp fires speak of {hero}, {deed}."]},
+		"hero_fell": {"drama": 70, "lines": [
+			"{hero} falls at {place}. {a} mourns a legend.",
+			"At {place} {hero} meets the end: no more songs, only the ballad."]},
+		"company_named": {"drama": 30, "lines": [
+			"{a}'s {army} have seen enough battles to earn a name: {hero}."]},
+		"crisis": {"drama": 45, "lines": [
+			"Crisis strikes the realm: {thing}."]},
+		"match_end": {"drama": 100, "lines": [
+			"{a} {thing}, and the chronicle closes on {place}."]}
+	},
+	"heroes": {
+		"_comment": "Commander epithets, checked after every battle in order; the first earned wins. hold = defensive wins at one place, outnumbered = a win at ratio enemy/own >= outnumbered_ratio.",
+		"outnumbered_ratio": 1.6,
+		"epithets": [
+			{"id": "unbroken", "epithet": "the Unbroken", "need": {"hold": 3}, "deed": "who held {place} against {n} assaults"},
+			{"id": "giantslayer", "epithet": "the Giant-Slayer", "need": {"outnumbered": 1}, "deed": "who beat a host twice the size at {place}"},
+			{"id": "conqueror", "epithet": "the Conqueror", "need": {"captures": 2}, "deed": "who took {n} towns"},
+			{"id": "red", "epithet": "the Red", "need": {"kills": 120}, "deed": "with {n} foes slain"},
+			{"id": "bold", "epithet": "the Bold", "need": {"wins": 5}, "deed": "victor of {n} battles"},
+			{"id": "scarred", "epithet": "the Scarred", "need": {"wounds": 2, "wins": 2}, "deed": "wounded {n} times and still in the saddle"}
+		],
+		"company": {
+			"_comment": "An army whose veterancy rank reaches min_rank earns a company name from its home town.",
+			"min_rank": 3,
+			"names": ["Old Guard of {town}", "{town} Greycloaks", "Iron Company of {town}", "{town} Wolves", "Ravens of {town}", "{town} Lions"]
+		}
+	},
+	"grievances": {
+		"_comment": "Grievances an AI lord remembers per culprit (newest kept). Text fills {place}. memory_chance = share of threat / taunt / refuse lines that add a remembered grievance.",
+		"keep": 3,
+		"memory_chance": 0.6,
+		"kinds": {
+			"betrayal": "you broke our {thing}",
+			"joint_broken": "you broke our joint attack at {place}",
+			"town_captured": "you took {place} from us",
+			"caravan_lost": "you robbed our caravan near {place}",
+			"hero_fell": "you slew {hero} at {place}",
+			"title_stolen": "you stole the {thing} from us",
+			"wonder_taken": "you seized our {thing}"
+		},
+		"lead_ins": ["We have not forgotten that {g}.", "Remember: {g}.", "Did you think we forgot? {g}.", "{G}, and we keep the count."]
+	}
+}

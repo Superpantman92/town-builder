@@ -90,7 +90,7 @@ static func row_text(c: Commander) -> String:
 	var nxt: String = ""
 	if c.level < Commander.max_level():
 		nxt = " (XP %d/%d)" % [roundi(c.xp), roundi(Commander.xp_for_level(c.level + 1))]
-	return "%s · L%d%s · %s · %s" % [c.name, c.level, nxt, c.traits_text(), status_text(c)]
+	return "%s · L%d%s · %s · %s" % [c.hero_name(), c.level, nxt, c.traits_text(), status_text(c)]
 
 
 func _row(c: Commander) -> Control:

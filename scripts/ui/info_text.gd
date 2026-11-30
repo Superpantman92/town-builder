@@ -155,7 +155,7 @@ static func commander_lines(a: Army) -> Array[String]:
 	var c: Commander = a.commander
 	if c != null:
 		var st: String = "" if c.is_ready() else " · wounded %s" % Game.format_clock(ceilf(c.wounded_left))
-		out.append("[%s] %s · L%d · %s%s" % [c.initials(), c.name, c.level, c.traits_text(), st])
+		out.append("[%s] %s · L%d · %s%s" % [c.initials(), c.hero_name(), c.level, c.traits_text(), st])
 	elif a.owner == Game.PLAYER_TOWN and a.name != "":
 		out.append("No commander (hire one at the Military)")
 	out.append("Veterancy: %s %s" % [a.veterancy_name(), Commander.chevrons(a.veterancy)])
