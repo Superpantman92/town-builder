@@ -6715,7 +6715,10 @@ func _op_ratio(owner: String, target: String, a: Army) -> float:
 	var pow_me: float = AiController.power(a.units) if a != null else AiController.power(_op_spare_units(owner))
 	if pow_me <= 0.0 or s == null:
 		return 0.0
-	return pow_me / maxf(_site_defence(s) + 1.0, 1.0)
+	# Round 8: wall-2 forts with their archers beat combined legs at even
+	# power, so allies judge a fort's defence x fort_defence_mult.
+	var fort_k: float = AllianceOps.c("joint_ops", "fort_defence_mult", 1.0) if s.is_fort else 1.0
+	return pow_me / maxf(_site_defence(s) * fort_k + 1.0, 1.0)
 
 
 func _op_spare_units(owner: String) -> Dictionary:
@@ -6746,11 +6749,13 @@ func _op_army(owner: String, prefer_id: int = -1, form: bool = false) -> Army:
 	for a: Army in armies_of(owner):
 		if _op_army_ok(a) and (best == null or a.size() > best.size()):
 			best = a
-	if best != null:
+	var units: Dictionary = _op_spare_units(owner) if form else {}
+	# Round 8: an AI brings the stronger of its biggest free army and a
+	# garrison share (small leftover armies made joint legs of 3-4 units).
+	if best != null and (units.is_empty() or AiController.power(best.units) >= AiController.power(units)):
 		return best
 	if not form:
 		return null
-	var units: Dictionary = _op_spare_units(owner)
 	var t: Town = _first_town_of(owner)
 	if units.is_empty() or t == null:
 		return null
@@ -7202,7 +7207,8 @@ func _joint_site(a: String, b: String) -> String:
 	var per_m: float = AllianceOps.c("joint_ops", "target_distance_w", 0.0)
 	# Round 8: allies don't wipe a lord off the map (its last town) unless
 	# it threatens the crown; they go for its other sites, else a neutral fort.
-	var spare: bool = AllianceOps.c("joint_ops", "spare_last_town", 0.0) > 0.0 and not near_victory(lord)
+	var spare: bool = AllianceOps.c("joint_ops", "spare_last_town", 0.0) > 0.0 and not near_victory(lord) \
+		and crowns_of(lord) - maxi(crowns_of(a), crowns_of(b)) < int(AllianceOps.c("joint_ops", "last_town_lead", 99.0))
 	for pass_owner: String in [lord, "neutral"]:
 		for s: Town in _arc_sites():
 			if s.owner != pass_owner or (pass_owner == "neutral" and not s.is_fort):
