@@ -42,6 +42,7 @@ class Model:
         self.vertices = []
         self.faces = []
         self.colours = []
+        self.motion_weights = {}
         self.flag_top = None
         self.chimney_top = None
         self.details = []

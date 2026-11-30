@@ -20,11 +20,16 @@ var party_horn_stream: AudioStreamWAV
 var clash_stream: AudioStreamWAV
 var arrow_volley_stream: AudioStreamWAV
 var sling_whoosh_stream: AudioStreamWAV
+var counter_stream: AudioStreamWAV
+var shield_stream: AudioStreamWAV
+var fall_stream: AudioStreamWAV
+var commander_down_stream: AudioStreamWAV
 var battle_win_stream: AudioStreamWAV
 var battle_lose_stream: AudioStreamWAV
 var construction_complete_stream: AudioStreamWAV
 var construction_upgrade_stream: AudioStreamWAV
 var _players: Dictionary[AudioStreamWAV, AudioStreamPlayer] = {}
+var _impact_pitch: int = 0
 ## Counts, for tests.
 var clicks: int = 0
 var thunks: int = 0
@@ -77,6 +82,10 @@ func _ready() -> void:
 	clash_stream = _combat_burst(0.13, 1010.0, 830.0, 0.33, true)
 	arrow_volley_stream = _combat_burst(0.20, 2750.0, 1280.0, 0.18, false)
 	sling_whoosh_stream = _combat_burst(0.25, 440.0, 180.0, 0.26, false)
+	counter_stream = _combat_burst(0.18, 1730.0, 1020.0, 0.30, true)
+	shield_stream = _combat_burst(0.16, 530.0, 235.0, 0.30, true)
+	fall_stream = _combat_burst(0.15, 150.0, 70.0, 0.28, false)
+	commander_down_stream = _make_horn(98.0, 0.52)
 	battle_win_stream = _battle_sting([392.0, 523.25, 659.25, 783.99])
 	battle_lose_stream = _battle_sting([349.23, 293.66, 233.08, 174.61])
 	construction_complete_stream = chord([98.0, 147.0, 392.0], 0.24, 0.45, 19.0)
@@ -91,6 +100,7 @@ func _ready() -> void:
 			build_mode_on_stream, build_mode_off_stream, plot_pick_stream,
 			party_alert_stream, party_horn_stream,
 			clash_stream, arrow_volley_stream, sling_whoosh_stream, battle_win_stream, battle_lose_stream,
+			counter_stream, shield_stream, fall_stream, commander_down_stream,
 			construction_complete_stream, construction_upgrade_stream,
 			horn_stream, capture_warning_stream, raid_launch_stream, capture_launch_stream]:
 		var player := AudioStreamPlayer.new()
@@ -219,6 +229,13 @@ func sling_whoosh() -> void:
 	_play(sling_whoosh_stream)
 
 
+func combat_impact(stream: AudioStreamWAV) -> void:
+	const PITCHES: Array[float] = [1.0, 0.94, 1.06]
+	_players[stream].pitch_scale = PITCHES[_impact_pitch]
+	_impact_pitch = (_impact_pitch + 1) % PITCHES.size()
+	_play(stream)
+
+
 func battle_win() -> void:
 	battle_wins += 1
 	_play(battle_win_stream)
@@ -340,10 +357,9 @@ func capture_launch() -> void:
 	_play(capture_launch_stream)
 
 
-static func _make_horn() -> AudioStreamWAV:
-	# Harmonics of D3 with a breath-like attack and release.
-	var seconds: float = 0.9
-	var stream: AudioStreamWAV = chord([146.83, 293.66, 440.49, 587.32], seconds, 0.70, 1.0)
+static func _make_horn(root_hz: float = 146.83, seconds: float = 0.9) -> AudioStreamWAV:
+	# Harmonics with a breath-like attack and release.
+	var stream: AudioStreamWAV = chord([root_hz, root_hz * 2.0, root_hz * 3.0, root_hz * 4.0], seconds, 0.70, 1.0)
 	var samples: PackedByteArray = stream.data
 	for i: int in samples.size() / 2:
 		var t: float = float(i) / stream.mix_rate

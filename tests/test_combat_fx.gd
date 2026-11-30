@@ -2,9 +2,17 @@ extends GutTest
 
 const EngagementLayer := preload("res://scripts/world/engagement_layer.gd")
 const ArmyVisual := preload("res://scripts/world/army_visual.gd")
+const BuildingVisual := preload("res://scripts/world/building_visual.gd")
+
+var _saved_quality: Settings.GraphicsQuality
+var _saved_motion: bool
 
 
 func before_each() -> void:
+	_saved_quality = Settings.graphics_quality
+	_saved_motion = Settings.reduce_motion
+	Settings.graphics_quality = Settings.GraphicsQuality.HIGH
+	Settings.reduce_motion = false
 	Game.new_game(149)
 	Game.paused = true
 	Game.ai_enabled = false
@@ -14,6 +22,8 @@ func before_each() -> void:
 
 
 func after_each() -> void:
+	Settings.graphics_quality = _saved_quality
+	Settings.reduce_motion = _saved_motion
 	Game.paused = false
 
 
@@ -44,7 +54,9 @@ func _batch(fx: Node3D, label: String) -> MultiMesh:
 
 func test_combat_models_import_with_shared_palette_and_military_flag() -> void:
 	var palette: Material = preload("res://assets/models/lumbria_palette.tres")
-	for model_id: String in ["unit_slinger", "unit_spearman", "bld_military"]:
+	for model_id: String in ["unit_slinger", "unit_spearman", "unit_commander", "unit_catapult", "bld_military",
+			"bld_military_l2", "bld_military_l3", "bld_military_l4"]:
+		assert_eq(ModelLibrary.path_for(model_id), "res://assets/models/%s.glb" % model_id)
 		assert_true(ModelLibrary.has_model(model_id), model_id)
 		var model: Node3D = autofree(ModelLibrary.instance(model_id))
 		var meshes: Array[Node] = model.find_children("*", "MeshInstance3D", true, false)
@@ -55,8 +67,83 @@ func test_combat_models_import_with_shared_palette_and_military_flag() -> void:
 		assert_eq(mesh.get_surface_count(), 1)
 		assert_eq(mesh.surface_get_material(0), palette)
 		assert_almost_eq(mesh.get_aabb().position.y, 0.0, 0.01)
-		if model_id == "bld_military":
+		if model_id.begins_with("bld_military"):
 			assert_not_null(model.find_child("FlagTop", true, false))
+	for level: int in range(2, 5):
+		assert_eq(BuildingVisual.model_for_level("military", level), "bld_military_l%d" % level)
+
+
+func test_new_models_have_playable_fallbacks() -> void:
+	for id: String in ["slinger", "spearman", "commander", "catapult"]:
+		var model_id: String = "unit_" + id
+		var path: String = ModelLibrary.path_for(model_id)
+		ModelLibrary.set_model(model_id, "missing.glb")
+		assert_true(EngagementLayer.unit_mesh(id) is BoxMesh, "%s battle fallback" % id)
+		if id == "commander":
+			var visual := ArmyVisual.new()
+			add_child_autofree(visual)
+			visual.sync(_army("player", {"footman": 3}))
+			var marker: Node3D = visual.get_node("Column/Commander")
+			assert_eq(marker.get_meta("model_fallback"), model_id)
+			assert_gt(marker.get_child_count(), 0)
+		ModelLibrary.set_model(model_id, path)
+	var level4: String = ModelLibrary.path_for("bld_military_l4")
+	ModelLibrary.set_model("bld_military_l4", "missing.glb")
+	assert_eq(BuildingVisual.model_for_level("military", 4), "bld_military")
+	ModelLibrary.set_model("bld_military_l4", level4)
+
+
+func test_combat_tags_drive_distinct_pooled_impacts() -> void:
+	var layer: Node3D = _layer()
+	var e: Engagement = _fight({"footman": 2}, {"spearman": 2})
+	var fx: CombatFx = layer.get_node("CombatFx")
+	var at: Vector3 = e.center + Vector3.RIGHT * 2.0
+	assert_eq(CombatFx.impact_for_tag(""), CombatFx.Impact.HIT)
+	assert_eq(CombatFx.impact_for_tag("", true), CombatFx.Impact.COUNTER)
+	assert_eq(CombatFx.impact_for_tag("counter"), CombatFx.Impact.COUNTER)
+	assert_eq(CombatFx.impact_for_tag("volley"), CombatFx.Impact.VOLLEY)
+	assert_eq(CombatFx.impact_for_tag("shield_wall"), CombatFx.Impact.SHIELD)
+	assert_eq(CombatFx.impact_for_tag("resisted"), CombatFx.Impact.RESISTED)
+	var attacker: int = e.sides[0][0].id
+	var victim: int = e.sides[1][0].id
+	Game.combat_hit.emit(e.id, attacker, victim, "footman", 10.0, true, "counter", at)
+	Game.combat_hit.emit(e.id, attacker, victim, "bowman", 8.0, false, "volley", at)
+	Game.combat_hit.emit(e.id, attacker, victim, "footman", 3.0, false, "shield_wall", at)
+	Game.combat_hit.emit(e.id, attacker, victim, "bowman", 2.0, false, "resisted", at)
+	Game.combat_casualty.emit(e.id, attacker, victim, "footman", "spearman", at)
+	layer.sync()
+	assert_eq(_batch(fx, "Sparks").visible_instance_count, 8)
+	assert_eq(_batch(fx, "VolleyStreaks").visible_instance_count, 5)
+	assert_eq(_batch(fx, "ShieldFlashes").visible_instance_count, 7)
+	assert_eq(_batch(fx, "Dust").visible_instance_count, 5)
+	assert_eq(fx._sparks.slots[0].origin, at + Vector3.UP)
+	assert_almost_eq(fx._streaks.slots[0].velocity.normalized(), e.fwd, Vector3.ONE * 0.001)
+	assert_gt(fx._flashes.slots[0].tint.b, fx._flashes.slots[0].tint.r)
+	assert_almost_eq(fx._flashes.slots[5].tint.b, fx._flashes.slots[5].tint.r, 0.05)
+
+
+func test_graphics_presets_scale_impacts_and_projectiles_in_the_same_pools() -> void:
+	var layer: Node3D = _layer()
+	var e: Engagement = _fight({"bowman": 2}, {"footman": 2})
+	var fx: CombatFx = layer.get_node("CombatFx")
+	var arrow_batch: MultiMesh = _batch(fx, "Projectiles_arrow")
+	for i: int in CombatFx.PROJECTILE_CAP + 1:
+		e.sim.launch(e.sim.soldiers[0], e.sim.soldiers[2])
+	var counts: Array[int] = []
+	for quality: Settings.GraphicsQuality in [Settings.GraphicsQuality.LOW, Settings.GraphicsQuality.MEDIUM,
+			Settings.GraphicsQuality.HIGH]:
+		Settings.graphics_quality = quality
+		fx.clear_battle(e.id)
+		Game.combat_hit.emit(e.id, e.sides[0][0].id, e.sides[1][0].id, "bowman", 8.0, false, "volley", e.center)
+		layer.sync()
+		counts.append(_batch(fx, "VolleyStreaks").visible_instance_count)
+		assert_eq(arrow_batch.visible_instance_count, Settings.particle_count(CombatFx.PROJECTILE_CAP))
+		assert_eq(arrow_batch.instance_count, CombatFx.PROJECTILE_CAP)
+	assert_eq(counts, [2, 4, 5])
+	Settings.reduce_motion = true
+	layer.sync()
+	assert_eq(_batch(fx, "VolleyStreaks").visible_instance_count, 0)
+	assert_eq(arrow_batch.visible_instance_count, 0)
 
 
 func test_projectiles_arc_and_keep_fixed_scene_capacity() -> void:
@@ -98,7 +185,7 @@ func test_ranged_releases_trigger_their_own_cues_once() -> void:
 	e.deploy_left = 0.0
 	var bow: BattleSim.Soldier = e.sim.soldiers[0]
 	var sling: BattleSim.Soldier = e.sim.soldiers[1]
-	# The current roster has no slinger, so exercise its future launch as a stone.
+	# Keep the bowman's longer reach so both shooters release on the same tick.
 	sling.unit = "slinger"
 	sling.projectile = "stone"
 	for shooter: BattleSim.Soldier in [bow, sling]:
@@ -261,6 +348,90 @@ func test_particle_and_casualty_pools_stay_bounded() -> void:
 	assert_eq(fx.get_child_count(), starting_nodes)
 
 
+func test_tagged_bursts_cannot_overflow_the_new_pools() -> void:
+	var layer: Node3D = _layer()
+	var fx: CombatFx = layer.get_node("CombatFx")
+	var e: Engagement = _fight({"footman": 1}, {"spearman": 1})
+	var starting_nodes: int = fx.get_child_count()
+	for frame: int in 3:
+		for i: int in 60:
+			Game.combat_hit.emit(e.id, e.sides[0][0].id, e.sides[1][0].id, "bowman", 8.0, false, "volley", e.center)
+			Game.combat_hit.emit(e.id, e.sides[0][0].id, e.sides[1][0].id, "footman", 3.0, false, "shield_wall", e.center)
+		layer.sync()
+	assert_eq(_batch(fx, "VolleyStreaks").visible_instance_count, CombatFx.STREAK_CAP)
+	assert_eq(_batch(fx, "ShieldFlashes").visible_instance_count, CombatFx.FLASH_CAP)
+	assert_eq(fx.get_child_count(), starting_nodes)
+
+
+func test_commander_fall_removes_the_mount_and_drops_a_pooled_banner() -> void:
+	var layer: Node3D = _layer()
+	var e: Engagement = _fight({"footman": 3}, {"footman": 2})
+	layer.sync()
+	var marker: MultiMesh = _batch(layer.get_node("Engagement%d" % e.id), "Units_0_commander")
+	assert_eq(marker.visible_instance_count, 1)
+	var guard: BattleSim.Soldier
+	for s: BattleSim.Soldier in e.sim.soldiers:
+		if s.team == 0 and s.bodyguard:
+			guard = s
+			break
+	assert_not_null(guard)
+	if guard == null:
+		return
+	var fx: CombatFx = layer.get_node("CombatFx")
+	var banner: Node3D = fx.get_node("CommanderFlag0")
+	e.sim._hurt(guard, guard.hp + 1.0, "footman", 1, e.sides[1][0].id)
+	layer.sync()
+	assert_eq(marker.visible_instance_count, 0)
+	assert_true(banner.visible)
+	assert_almost_eq(banner.rotation.x, 0.0, 0.001)
+	layer.sync(CombatFx.FALL_TIME)
+	assert_almost_eq(banner.rotation.x, PI * 0.5, 0.001)
+	assert_gt(Sfx.commander_down_stream.data.size(), 0)
+	layer.sync(CombatFx.FLAG_LIFETIME)
+	assert_false(banner.visible)
+
+
+func test_live_rout_leaves_dust_after_soldiers_turn_and_run() -> void:
+	var layer: Node3D = _layer()
+	var e: Engagement = _fight({"footman": 4, "spearman": 3}, {"footman": 2})
+	var fx: CombatFx = layer.get_node("CombatFx")
+	e.sim.rout_group(BattleSim.group_key(0, e.sides[0][0].id, "footman"))
+	layer.sync()
+	assert_eq(_batch(fx, "Dust").visible_instance_count, 6, "the rout starts with a ground puff")
+	fx.clear_battle(e.id)
+	var running: bool = false
+	for frame: int in 13:
+		e.sim.step()
+		layer.sync(e.sim.tick)
+		if _batch(fx, "Dust").visible_instance_count > 0:
+			running = true
+	assert_true(running, "scattered fleeing soldiers leave a dust trail")
+	for s: BattleSim.Soldier in e.sim.soldiers:
+		s.target = null
+
+
+func test_restore_rebuilds_the_view_and_clears_transient_impacts() -> void:
+	var layer: Node3D = _layer()
+	var e: Engagement = _fight({"spearman": 2}, {"footman": 2})
+	layer.sync()
+	var fx: CombatFx = layer.get_node("CombatFx")
+	var original: Node3D = layer.get_node("Engagement%d" % e.id)
+	var snap: Dictionary = SaveGame.snapshot(Game)
+	Game.combat_hit.emit(e.id, e.sides[0][0].id, e.sides[1][0].id, "spearman", 10.0, true, "counter", e.center)
+	layer.sync()
+	assert_gt(_batch(fx, "Sparks").visible_instance_count, 0)
+	assert_eq(SaveGame.restore(Game, snap), "")
+	layer.sync()
+	assert_ne(layer.get_node("Engagement%d" % e.id), original)
+	assert_eq(_batch(fx, "Sparks").visible_instance_count, 0)
+	var restored: Engagement = Game.engagement(e.id)
+	restored.sim.strike(restored.sim.soldiers[0], restored.sim.soldiers[2])
+	layer.sync()
+	assert_gt(_batch(fx, "Sparks").visible_instance_count, 0, "restored combat feeds the effects again")
+	await wait_process_frames(2)
+	assert_false(is_instance_valid(original))
+
+
 func test_cues_have_samples_and_stay_silent_when_muted() -> void:
 	var master: int = AudioServer.get_bus_index("Master")
 	var was_muted: bool = AudioServer.is_bus_mute(master)
@@ -309,7 +480,14 @@ func test_army_column_poses_are_clock_driven_and_keep_the_figure_cap() -> void:
 	Game.step(0.17)
 	visual.sync(army)
 	assert_ne(figure.transform, idle)
-	assert_eq(visual.get_node("Column").get_child_count(), ArmyVisual.MAX_FIGURES + 1)
+	assert_eq(visual.get_node("Column").get_child_count(), ArmyVisual.MAX_FIGURES + 2)
+	assert_true(visual.get_node("Column/Commander").visible)
+	Settings.reduce_motion = true
+	visual.sync(army)
+	var steady: Transform3D = figure.transform
+	Game.step(0.17)
+	visual.sync(army)
+	assert_eq(figure.transform, steady)
 
 
 func test_combat_poses_differ_by_weapon() -> void:
@@ -328,3 +506,49 @@ func test_combat_poses_differ_by_weapon() -> void:
 	assert_lt(bow.origin.z, 0.0)
 	assert_gt(sling.origin.z, 0.0)
 	assert_lt(catapult.origin.z, bow.origin.z)
+
+
+func test_poses_choose_roles_stances_and_the_rout_turn() -> void:
+	var soldier := BattleSim.Soldier.new()
+	assert_eq(UnitAnimator.state_for(soldier), UnitAnimator.State.MELEE)
+	soldier.spear = true
+	assert_eq(UnitAnimator.state_for(soldier), UnitAnimator.State.SPEAR)
+	soldier.stance = "defensive"
+	var state: UnitAnimator.State = UnitAnimator.state_for(soldier)
+	assert_eq(state, UnitAnimator.State.BRACE)
+	assert_lt(UnitAnimator.equipment_motion("spearman", state, Vector2.ZERO).r, -1.0)
+	soldier.ranged = true
+	assert_eq(UnitAnimator.state_for(soldier), UnitAnimator.State.ARCHER)
+	soldier.role = "slinger"
+	assert_eq(UnitAnimator.state_for(soldier), UnitAnimator.State.SLINGER)
+	soldier.siege = true
+	assert_eq(UnitAnimator.state_for(soldier), UnitAnimator.State.CATAPULT)
+	soldier.moving = true
+	assert_eq(UnitAnimator.state_for(soldier), UnitAnimator.State.MARCH)
+	soldier.retreating = true
+	soldier.retreat_wait = float(Defs.mil("retreat_turn_time")) * 0.5
+	assert_eq(UnitAnimator.state_for(soldier), UnitAnimator.State.ROUT)
+	assert_almost_eq(UnitAnimator.facing(soldier, 0.0, true).dot(soldier.retreat_dir), 0.0, 0.001)
+	assert_eq(UnitAnimator.facing(soldier, 0.0, false), soldier.facing)
+
+
+func test_articulated_meshes_carry_the_weights_for_the_shared_shader() -> void:
+	for unit: String in ["slinger", "spearman", "bowman", "catapult"]:
+		var mesh: Mesh = EngagementLayer.unit_mesh(unit)
+		var weights: PackedVector2Array = mesh.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV2]
+		assert_true(weights.has(Vector2(0, 1)), "%s carries stationary vertices" % unit)
+		assert_true(weights.has(Vector2(1, 1)), "%s carries articulated vertices" % unit)
+	var layer: Node3D = _layer()
+	var e: Engagement = _fight({"spearman": 2}, {"footman": 2})
+	for soldier: BattleSim.Soldier in e.sim.soldiers:
+		if soldier.team == 0:
+			e.sim.set_stance(soldier, "defensive")
+	layer.sync()
+	var node: MultiMeshInstance3D = layer.get_node("Engagement%d/Units_0_spearman" % e.id)
+	assert_true(node.multimesh.use_custom_data)
+	assert_true(node.material_override is ShaderMaterial)
+	if DisplayServer.get_name() != "headless":
+		assert_almost_eq(node.multimesh.get_instance_custom_data(0).r, -1.05, 0.001)
+	Settings.reduce_motion = true
+	layer.sync()
+	assert_true(node.material_override is StandardMaterial3D)

@@ -175,22 +175,49 @@ def watchtower(model):
     flagpole(model, 0, 0, 5.96, 0.98)
 
 
-def military(model):
+def military(model, level=1):
     masonry_base(model, 0, 0, 6.35, 5.85, 0.18)
     model.box((0, 0, 0.16), (6.12, 5.60, 0.12), (0.58, 0.44, 0.28), 0.04)
     # A flagged barracks overlooks the open training yard.
-    cottage(model, 5.68, 1.90, 2.30, 0.91, y=1.67)
+    cottage(model, 5.68, 1.90, 2.30, 0.91, walls=ROCK if level >= 3 else PLASTER, y=1.67)
     door(model, 0, 0.69, 0.32, 0.94, 1.59)
     model.box((0, 0.42, 0.25), (1.34, 0.62, 0.22), STONE, 0.035)
     for x in (-1.98, 1.98):
         window(model, x, 0.67, 1.45, 0.77, 0.58)
     flagpole(model, 0, 1.67, 3.26)
-    # Low rails keep the front entrances and the firing lanes legible.
+    # Upgrades fortify the yard while keeping its front entrance open.
     for side in (-1, 1):
         x = side * 2.95
-        for y in (-2.65, -1.32, 0.02):
-            model.box((x, y, 0.53), (0.16, 0.16, 0.68), TIMBER, 0.03)
-        model.beam((x, -2.65, 0.59), (x, 0.02, 0.59), 0.11, WOOD_DARK)
+        if level == 1:
+            for y in (-2.65, -1.32, 0.02):
+                model.box((x, y, 0.53), (0.16, 0.16, 0.68), TIMBER, 0.03)
+            model.beam((x, -2.65, 0.59), (x, 0.02, 0.59), 0.11, WOOD_DARK)
+            continue
+        if level == 2:
+            for i in range(9):
+                height = 1.20 + 0.11 * (i % 2)
+                y = -2.64 + 0.33 * i
+                model.cylinder((x, y, 0.22 + height / 2), 0.17, height, model.tint(TIMBER), 5)
+                model.cylinder((x, y, height + 0.30), 0.17, 0.16, model.tint(TIMBER), 5, top=0.01)
+            model.beam((x, -2.68, 0.80), (x, 0.04, 0.80), 0.12, WOOD_DARK)
+        else:
+            height = 1.44 if level == 4 else 1.12
+            model.box((x, -1.35, 0.22 + height / 2), (0.40, 2.96, height), ROCK, 0.04)
+            model.box((x, -1.35, 0.22 + height), (0.49, 3.03, 0.12), STONE, 0.02)
+            for i in range(5):
+                model.box((x, -2.51 + i * 0.58, height + 0.36), (0.39, 0.30, 0.23), model.tint(STONE), 0.027)
+            if level == 4:
+                model.box((x, -2.24, 1.15), (0.98, 1.06, 1.87), STONE_DARK, 0.06)
+                model.box((x, -2.24, 2.08), (1.09, 1.17, 0.18), STONE, 0.04)
+        # Secondary banner poles and cloth are part of the upgraded mesh.
+        banner_base = 2.18 if level == 4 else 0.22
+        banner_x = x if level == 4 else x - 0.18 * side
+        model.cylinder((banner_x, -2.18, banner_base + 1.0), 0.048, 2.0, WOOD_DARK, 6)
+        model.cylinder((banner_x, -2.18, banner_base + 2.0), 0.085, 0.12, BRASS, 6, top=0.03)
+        model.box((banner_x, -2.19, banner_base + 1.71), (0.66, 0.075, 0.09), WOOD_DARK)
+        model.profile([(banner_x - 0.26, banner_base + 1.68), (banner_x - 0.26, banner_base + 1.11),
+                       (banner_x, banner_base + 1.01), (banner_x + 0.26, banner_base + 1.11),
+                       (banner_x + 0.26, banner_base + 1.68)], -2.24, -2.17, ROOF_TILE)
     for x in (0.96, 2.17):
         target_butt(model, x, 0.02, 0.22, front_leg_depth=0.22)
         for y in (-2.36, -2.10):
