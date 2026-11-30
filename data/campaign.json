@@ -85,14 +85,16 @@
       "time_limit_s": 480,
       "raid_times_s": [60, 150, 240],
       "raid_force": {"units": {"footman": 4, "spearman": 2, "bowman": 2}, "per_minute_growth": 0},
+      "raid_owner": "warlord",
+      "raid_name": "The Warlord's raid",
       "goals": [
         {"id": "stance", "type": "stance", "stance": "defensive", "target": 1, "text": "Set an army to Defensive stance"},
-        {"id": "raids", "type": "raids_survived", "target": 3, "text": "Survive all 3 bandit raids"}
+        {"id": "raids", "type": "raids_survived", "target": 3, "text": "Survive all 3 raids"}
       ],
       "bonus": [{"id": "counterattack", "type": "battle_wins", "target": 2, "text": "Win 2 battles"}],
       "story": {
-        "start": "Bandits are on the bank. Put an army in the outskirts and brace it in Defensive stance.",
-        "mid": "Keep a grain reserve and leave a few archers on the walls. More raiders are coming.",
+        "start": "The Warlord is testing the ford. Put an army in the outskirts and brace it in Defensive stance.",
+        "mid": "Keep a grain reserve and leave a few archers on the walls. Another raid is coming.",
         "victory": "Your watch held. I’ll tell my own captains what I saw.",
         "defeat": "The ford is lost for now. Rally what’s left and come back."
       }
@@ -110,15 +112,14 @@
       },
       "rival_start": {"merchant": {"buildings": {"embassy": 1, "market": 1, "farm": 1}}},
       "relations": {"merchant": 55},
-      "fort_start": {"fort_west": {"wall": 1, "garrison": {"footman": 5, "spearman": 4, "bowman": 3}}},
       "goals": [
-        {"id": "fort", "type": "forts", "target": 1, "text": "Hold a fort"},
+        {"id": "battles", "type": "battle_wins", "target": 2, "text": "Win 2 battles"},
         {"id": "alliance", "type": "alliance", "lord": "merchant", "target": 1, "text": "Have an active alliance with the Merchant"}
       ],
       "bonus": [{"id": "hall", "type": "building", "building": "town_hall", "target": 3, "text": "Reach Town Hall level 3"}],
       "story": {
         "start": "Goldhaven is ready to talk. We both have Embassies, and I can bring my council around.",
-        "mid": "We need ink on the treaty and boots inside a fort at the same time. An alliance can expire, so watch the days.",
+        "mid": "We need ink on the treaty and victories in the field at the same time. An alliance can expire, so watch the days.",
         "victory": "Our banners fly together. Take that news to the council of lords.",
         "defeat": "The ink’s still wet. We can write another treaty."
       }
@@ -136,10 +137,10 @@
       },
       "time_limit_s": 1800,
       "goals": [{"id": "crown", "type": "crowns", "target": 10, "text": "Earn 10 Crowns"}],
-      "bonus": [{"id": "forts", "type": "forts", "target": 2, "text": "Hold both forts"}],
+      "bonus": [{"id": "hall", "type": "building", "building": "town_hall", "target": 3, "text": "Reach Town Hall level 3"}],
       "story": {
         "start": "The council is gathering. It will recognise Ashford when you hold ten Crowns.",
-        "mid": "Forts, victories and a stronger town can all win you Crowns. Keep an eye on the other lords.",
+        "mid": "Victories and a stronger town can all win you Crowns. Keep an eye on the other lords.",
         "victory": "Ashford has its Crown. May the roads stay open under your rule.",
         "defeat": "The council has gone home. There will be another gathering."
       }

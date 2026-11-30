@@ -4,7 +4,7 @@ extends RefCounted
 ## meaningful happen for `after_s` (no battle, raid, capture, crown change,
 ## key build, proposal or world event touching them), Game sends one
 ## player-focused happening: an advisor goal with a gold reward, a merchant
-## caravan, a lord's envoy, or (after the grace period) a small bandit probe.
+## caravan, or a lord's envoy.
 ## This class keeps the timers, the seeded pick and the open goal; Game applies
 ## the effects. Tuning: data/events.json "quiet". GDD section 34.
 
@@ -58,7 +58,7 @@ func due(clock: float) -> bool:
 
 
 ## Weighted pick, never the same kind twice in a row. `allowed` filters kinds
-## Game cannot fire right now (probe in the grace period, goal already open).
+## Game cannot fire right now (goal already open, no lords left for an envoy).
 func pick(allowed: Callable) -> String:
 	var weights: Dictionary = cfg().get("kinds", {}) as Dictionary
 	var pool: Array[String] = []

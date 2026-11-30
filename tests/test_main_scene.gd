@@ -4,8 +4,13 @@ extends GutTest
 
 
 func before_each() -> void:
+	MapGen.set_forts_enabled(true)
 	Game.new_game(3)
 
+
+
+func after_each() -> void:
+	MapGen.set_forts_enabled(false)
 
 func _main() -> Node3D:
 	var main: Node3D = (load("res://scenes/main.tscn") as PackedScene).instantiate()

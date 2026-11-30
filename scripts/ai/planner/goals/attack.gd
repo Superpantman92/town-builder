@@ -1,7 +1,7 @@
 class_name AttackGoal
 extends AiGoal
-## Attack: the capture plan (a siege crew or a fort) is worth more than a
-## raid; the goal takes the best capture the intel supports.
+## Attack: the capture plan (a siege crew, or a fort when forts are enabled)
+## is worth more than a raid; the goal takes the best capture the intel supports.
 
 
 func _init() -> void:
@@ -37,8 +37,12 @@ func plan(state: Dictionary) -> Array[PlannerAction]:
 
 func _best_plan(state: Dictionary) -> Dictionary:
 	for plan: Dictionary in (state.get("attack_plans", []) as Array):
-		if int(plan.get("mode", -1)) == Army.Mode.CAPTURE:
-			return plan
+		if int(plan.get("mode", -1)) != Army.Mode.CAPTURE:
+			continue
+		var s: Town = Game.site(String(plan.get("target", "")))
+		if s != null and s.is_fort and not MapGen.forts_enabled():
+			continue
+		return plan
 	return {}
 
 

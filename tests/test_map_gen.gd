@@ -5,6 +5,7 @@ const SLOT := "map_gen_test"
 
 
 func after_each() -> void:
+	MapGen.set_forts_enabled(false)
 	SaveGame.delete_slot(SLOT)
 	Game.new_game(186, "normal", 3)
 	Game.loaded_from_save = false
@@ -13,11 +14,14 @@ func after_each() -> void:
 func test_presets_and_classic_layout() -> void:
 	assert_eq(MapGen.STYLES, ["classic", "riverlands", "highlands", "crossroads"])
 	assert_eq(MapGen.SIZES, ["small", "normal", "large"])
-	var classic: Dictionary = Defs.load_json("res://data/map.json")
-	assert_eq(MapGen.generate(42, MapGen.CLASSIC, "large", 1), classic)
+	var classic: Dictionary = MapGen.generate(42, MapGen.CLASSIC, "large", 1)
+	assert_eq((classic.get("forts", []) as Array).size(), 0)
+	for node: Dictionary in classic["nodes"]:
+		assert_ne(String(node.get("kind", "")), "fort")
 	assert_eq(MapGen.generate(87, MapGen.CLASSIC, "small", 2), classic)
 	Game.new_game(42, "normal", 1)
 	assert_eq(Game.map_data, classic)
+	assert_eq(Game.forts.size(), 0)
 	assert_eq(Game.ai.size(), 1)
 	assert_eq(Game.town_victory_target(), 3)
 	assert_eq(Terrain.of_edge("wp_w", "exchange", Game.roads), "bridge")
@@ -163,7 +167,7 @@ func test_v1_file_loads_as_classic_over_a_generated_map() -> void:
 	assert_eq(Game.match_seed, 811)
 	assert_eq(Game.map_style, MapGen.CLASSIC)
 	assert_eq(Game.map_size, MapGen.NORMAL)
-	assert_eq(Game.map_data, Defs.map)
+	assert_eq(Game.map_data, MapGen.generate(0, MapGen.CLASSIC))
 	assert_eq(Terrain.of_edge("wp_w", "exchange", Game.roads), "bridge")
 
 
@@ -304,3 +308,19 @@ func test_classic_river_roads_have_fords_or_bridges() -> void:
 		counts[type] = int(counts.get(type, 0)) + 1
 	assert_eq(counts["bridge"], 4)
 	assert_eq(counts["ford"], 4)
+
+
+func test_forts_can_be_reenabled() -> void:
+	MapGen.set_forts_enabled(true)
+	var classic: Dictionary = MapGen.generate(42, MapGen.CLASSIC)
+	assert_gt((classic["forts"] as Array).size(), 0)
+	var kinds: PackedStringArray = PackedStringArray()
+	for node: Dictionary in classic["nodes"]:
+		kinds.append(String(node.get("kind", "")))
+	assert_true("fort" in kinds)
+	Game.new_game(42, "normal", 3)
+	assert_gt(Game.forts.size(), 0)
+	MapGen.set_forts_enabled(false)
+	Game.new_game(42, "normal", 3)
+	assert_eq(Game.forts.size(), 0)
+

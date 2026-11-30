@@ -4,7 +4,7 @@ extends RefCounted
 
 const FEATURES: Array[String] = ["economy", "market", "military", "stances", "diplomacy", "crowns"]
 const GOAL_TYPES: Array[String] = ["building", "bank_sold", "trained", "road_posts", "stance",
-	"raids_survived", "battle_wins", "forts", "alliance", "crowns"]
+	"raids_survived", "battle_wins", "alliance", "crowns"]
 const CHECK_EVERY_S := 1.0
 
 var mission_id: String = ""

@@ -105,7 +105,7 @@ func _basics() -> void:
 		"Build a Watchtower to extend road visibility and improve attack warnings and advisor reports. Allies share sightings. Reopen reports from the log. The minimap remembers forest tracks charted by your armies, and map-wide intel reveals tracks across the realm.",
 		["building_watchtower", "route_track", "diplomacy"], "scouting advisor reports")
 	_add("winning", "Winning the match", "crest",
-		"The crown strip shows your standing and the target for this match. A standard match is a race to %d crowns. Towns, forts, upgrades, wins in battle, raids, milestones and late-game achievements can all contribute. You can also win through territory. Losing your last town ends your bid for the realm. The end screen recounts the decisive events in the match chronicle." % Crowns.target(),
+		"The crown strip shows your standing and the target for this match. A standard match is a race to %d crowns. Towns, upgrades, wins in battle, raids, milestones and late-game achievements can all contribute. You can also win through territory. Losing your last town ends your bid for the realm. The end screen recounts the decisive events in the match chronicle." % Crowns.target(),
 		["wonders", "titles", "crises", "campaign"], "crowns victory chronicle")
 	_add("edicts", "Town mood and realm edicts", "town_hall",
 		"Open Edicts & Mood to see how food, military events and local conditions affect your towns. Low mood can lead to unrest. Edicts make temporary changes to production, trade or defence and can affect your reputation with other lords.",
@@ -390,7 +390,7 @@ func _trade_roads() -> void:
 			_amount(TradeRoads.num("caravan_speed")), int(TradeRoads.num("units_per_caravan")), int(TradeRoads.num("max_caravans_per_fill"))],
 		["caravan_ambushes", "market", "routes", "embargoes", "trade_pacts"], "caravan road cart shipping cargo")
 	_add("caravan_ambushes", "Caravan ambushes and escorts", "intercept",
-		"Hostile lords and bandits can ambush caravans. If the escort loses, the cargo is lost and the buyer’s gold stays spent. In Diplomacy → Trade, choose how many soldiers escort your purchases. Safest routes avoid risk where possible. A trade pact protects caravans on a partner’s land.\n\nEscort limit: %d soldiers in transit. Minimum cargo value for an escort: %s gold. Each escort reduces the ambush chance by %s." % [
+		"Hostile lords can ambush caravans. If the escort loses, the cargo is lost and the buyer’s gold stays spent. In Diplomacy → Trade, choose how many soldiers escort your purchases. Safest routes avoid risk where possible. A trade pact protects caravans on a partner’s land.\n\nEscort limit: %d soldiers in transit. Minimum cargo value for an escort: %s gold. Each escort reduces the ambush chance by %s." % [
 			int(TradeRoads.sub("escort", "max_units")), _amount(TradeRoads.sub("escort", "min_cargo_gold")),
 			_percent(TradeRoads.sub("ambush", "escort_deterrence_per_unit"))],
 		["caravans", "routes", "trade_pacts", "embargoes"], "ambush raider stolen goods escort")

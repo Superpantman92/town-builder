@@ -1,5 +1,6 @@
 {
 	"classic_revision": 1,
+	"forts_enabled": false,
 	"towns": [
 		{"id": "player", "name": "Ashford", "owner": "player", "color": "#2f6fd6", "capital": true},
 		{"id": "baron", "name": "Greywatch", "owner": "baron", "color": "#8a3fb8", "capital": true},

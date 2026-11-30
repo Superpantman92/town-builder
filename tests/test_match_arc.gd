@@ -1,6 +1,6 @@
 extends GutTest
 ## Issue #164 match arc: crowns, victory conditions, time limit, world
-## events, bandits, rivalry / coalitions, end-of-match summary.
+## events, rivalry / coalitions, end-of-match summary.
 
 
 func before_each() -> void:
@@ -25,16 +25,16 @@ func test_start_crowns_one_capital_each() -> void:
 		assert_eq(Game.crowns_of(o), per_town, "%s starts with its capital's crowns" % o)
 
 
-func test_crown_sources_towns_forts_town_hall_battles() -> void:
+func test_crown_sources_towns_town_hall_battles() -> void:
 	var src: Dictionary = Crowns.cfg()["sources"]
 	var base: int = Game.crowns_of("player")
-	(Game.forts["fort_west"] as Town).owner = "player"
 	Game.player_town().set_level("town_hall", 5)
 	for i: int in int(src["battles_per_crown"]):
 		Game.crowns.note_battle("player")
 	Game._arc_check_crowns()
-	var expect: int = base + int(src["fort"]) + (src["town_hall_levels"] as Array).size() + 1
+	var expect: int = base + (src["town_hall_levels"] as Array).size() + 1
 	assert_eq(Game.crowns_of("player"), expect)
+	assert_eq(Game.forts.size(), 0)
 
 
 func test_milestone_first_claim_only() -> void:
@@ -49,8 +49,6 @@ func test_milestone_first_claim_only() -> void:
 func test_crown_target_victory_and_ai_win_is_defeat() -> void:
 	watch_signals(Game)
 	Game.crowns.battle_wins["warlord"] = 1000
-	for id: String in Game.forts:
-		(Game.forts[id] as Town).owner = "warlord"
 	Game.town("warlord").set_level("town_hall", 5)
 	Game.town("baron").owner = "warlord"
 	Game.town("merchant").owner = "warlord"
@@ -64,8 +62,6 @@ func test_crown_target_victory_and_ai_win_is_defeat() -> void:
 func test_player_crown_victory() -> void:
 	watch_signals(Game)
 	Game.crowns.battle_wins["player"] = 1000
-	for id: String in Game.forts:
-		(Game.forts[id] as Town).owner = "player"
 	Game.player_town().set_level("town_hall", 5)
 	Game.crowns.milestones = {"great_walls": "player", "grand_market": "player", "royal_treasury": "player", "great_host": "player"}
 	Game._arc_check_crowns()
@@ -88,7 +84,9 @@ func test_last_lord_standing() -> void:
 
 func test_time_limit_most_crowns_wins() -> void:
 	Game.time_limit_min = 30
-	(Game.forts["fort_east"] as Town).owner = "merchant"
+	Game.crowns.note_battle("merchant")
+	Game.town("merchant").set_level("town_hall", 5)
+	Game._arc_check_crowns()
 	Game.clock = 30.0 * 60.0 - 0.5
 	Game._arc_check_crowns()
 	assert_false(Game.match_over)
@@ -110,7 +108,6 @@ func test_unlimited_time_never_times_out() -> void:
 func test_crown_danger_warning() -> void:
 	watch_signals(Game)
 	Game.crowns.battle_wins["baron"] = 1000
-	(Game.forts["fort_west"] as Town).owner = "baron"
 	Game.town("merchant").owner = "baron"
 	Game.town("baron").set_level("town_hall", 5)
 	Game._arc_check_crowns()
@@ -185,31 +182,12 @@ func test_winter_slows_marches() -> void:
 	Game.armies.erase(a)
 
 
-func test_bandits_spawn_and_raid_weak_town() -> void:
-	Game.clock = 2000.0
-	var e: Dictionary = Game.start_world_event("bandits", "merchant")
-	assert_false(e.is_empty())
-	var a: Army = Game.army(int(e["army"]))
-	assert_not_null(a)
-	assert_eq(a.owner, "bandits")
-	assert_eq(a.order_target, "merchant")
-	assert_true(Game.warnings.has(a.id), "the target is warned")
-	var raided: bool = false
-	for i: int in 400:
-		Game.step(1.0)
-		if Game.army(a.id) == null or not a.raid.is_empty():
-			raided = raided or not a.raid.is_empty() or int(Game.arc_stats.get("bandit_raids", 0)) > 0
-			if Game.army(a.id) == null or raided:
-				break
-	assert_true(raided or Game.army(a.id) == null, "bandits reached the town (or fell on the way)")
-
-
-func test_bandits_target_weakest_town() -> void:
-	Game.clock = 2000.0
-	for id: String in Game.town_order:
-		(Game.towns[id] as Town).units = {"footman": 50}
-	Game.town("warlord").units = {}
-	assert_eq(Game._event_town("bandits"), "warlord")
+func test_bandit_world_event_is_removed() -> void:
+	assert_false(WorldEvents.kinds().has("bandits"))
+	assert_true(Game.start_world_event("bandits", "merchant").is_empty())
+	for a: Army in Game.armies:
+		assert_ne(a.owner, "bandits")
+	assert_eq(int(Game.arc_stats.get("bandit_raids", 0)), 0)
 
 
 func test_mercenaries_hire_gives_army_with_commander() -> void:

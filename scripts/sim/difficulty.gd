@@ -11,8 +11,8 @@ extends RefCounted
 ## - ai_min_army: scales ai.json min_army (smallest force it sends).
 ## - ai_think_interval: scales ai.json loop_interval (slower = less pressure).
 ## - ai_start_units: scales the AI towns' starting garrison.
-## - event_harshness: bandit warband size, plague speed, winter grain.
-## - player_grace_s: seconds no AI or bandit attacks the player; -1 keeps
+## - event_harshness: plague speed, winter grain, and scripted raid size.
+## - player_grace_s: seconds no AI army attacks the player; -1 keeps
 ##   ai.json player_grace_period.
 
 
@@ -52,7 +52,7 @@ static func ai_income(id: String = "") -> float:
 	return float((Defs.ai.get("difficulty", {}) as Dictionary).get(id, 1.0))
 
 
-## Seconds from the start during which no AI army or bandit warband targets the player.
+## Seconds from the start during which no AI army targets the player.
 static func player_grace_s(id: String = "") -> float:
 	if id == "":
 		id = Game.difficulty

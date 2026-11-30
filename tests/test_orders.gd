@@ -4,6 +4,7 @@ extends GutTest
 
 
 func before_each() -> void:
+	MapGen.set_forts_enabled(true)
 	Game.new_game(7)
 	Game.paused = true
 	Game.ai_enabled = false
@@ -11,6 +12,10 @@ func before_each() -> void:
 	Game.player_town().research[Game.MILITARY_INTEL] = 1
 	Game.town("player").units = {"footman": 20, "bowman": 10}
 
+
+
+func after_each() -> void:
+	MapGen.set_forts_enabled(false)
 
 func after_all() -> void:
 	Game.paused = false

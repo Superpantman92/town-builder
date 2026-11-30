@@ -39,22 +39,25 @@ func test_start_units_scale_for_ai() -> void:
 	assert_gte(Town.count_units(Game.town("baron").units), base)
 
 
-## Balance round 6 (issue #182): Easy's grace is 10 minutes.
-func test_easy_grace_covers_ten_minutes() -> void:
-	assert_gte(Difficulty.player_grace_s("easy"), 600.0)
-	assert_true(Difficulty.in_grace(599.0, "easy"))
-	assert_false(Difficulty.in_grace(601.0, "easy"))
-	assert_lt(Difficulty.player_grace_s("hard"), Difficulty.player_grace_s("easy"))
+## Easy grace lasts through Day 3 (a day is 600 s); Normal through Day 2.
+func test_easy_grace_covers_three_days() -> void:
+	assert_gte(Difficulty.player_grace_s("easy"), 1800.0)
+	assert_true(Difficulty.in_grace(1799.0, "easy"))
+	assert_false(Difficulty.in_grace(1801.0, "easy"))
+	assert_gte(Difficulty.player_grace_s("normal"), 1200.0)
+	assert_true(Difficulty.in_grace(1199.0, "normal"))
+	assert_false(Difficulty.in_grace(1201.0, "normal"))
+	assert_lt(Difficulty.player_grace_s("hard"), Difficulty.player_grace_s("normal"))
 
 
 func test_easy_ai_skips_player_during_grace() -> void:
 	Game.new_game(1, "easy")
-	Game.clock = 540.0
+	Game.clock = 1700.0
 	var ai: AiController = Game.ai["baron"]
 	var force: Dictionary = {"footman": 50}
 	for c: Dictionary in ai.rank_targets(Game.town("baron"), force):
 		assert_ne(Game.site(String(c["id"])).owner, Game.PLAYER_TOWN)
-	Game.clock = 640.0
+	Game.clock = 1820.0
 	var found: bool = false
 	for c: Dictionary in ai.rank_targets(Game.town("baron"), force):
 		if Game.site(String(c["id"])).owner == Game.PLAYER_TOWN:

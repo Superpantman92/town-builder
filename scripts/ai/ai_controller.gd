@@ -674,6 +674,9 @@ func rank_targets(t: Town, force: Dictionary) -> Array[Dictionary]:
 			continue
 		if s.owner == Game.PLAYER_TOWN and Difficulty.in_grace(Game.clock, Game.difficulty):
 			continue
+		# Fort capture plans are dropped while forts are disabled (data/map.json).
+		if s.is_fort and not MapGen.forts_enabled():
+			continue
 		var def: float = known_defence(s)
 		if s.is_fort and not bool(personality.get("prefers_forts", false)) and own < def * 2.5:
 			continue
@@ -699,6 +702,8 @@ func rank_targets(t: Town, force: Dictionary) -> Array[Dictionary]:
 ## Mode for a target at `ratio`, or -1 for no attack.
 func choose_mode(ratio: float, has_siege: bool, target_empty: bool, is_fort: bool) -> int:
 	var need: float = maxf(float(personality.get("attack_ratio", 1.2)), float(Defs.ai["raid_ratio"])) * _diff("ai_attack_ratio")
+	if is_fort and not MapGen.forts_enabled():
+		return -1
 	if ratio > float(Defs.ai["capture_ratio"]) and (has_siege or is_fort):
 		return Army.Mode.CAPTURE
 	if is_fort:

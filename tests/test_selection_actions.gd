@@ -4,9 +4,14 @@ extends GutTest
 
 
 func before_each() -> void:
+	MapGen.set_forts_enabled(true)
 	Game.new_game(3)
 	Game.ai_enabled = false
 
+
+
+func after_each() -> void:
+	MapGen.set_forts_enabled(false)
 
 func _ids(sel: Dictionary) -> Array[String]:
 	return ActionCatalog.actions_for(sel)
