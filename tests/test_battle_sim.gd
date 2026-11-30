@@ -32,8 +32,8 @@ func test_weapon_tier_bonus_raises_damage() -> void:
 	var t: Town = Town.create_start("a", "A", "player", Color.BLUE)
 	t.research["weapons"] = 2
 	var s: BattleSim.Soldier = _sim().add_soldier("footman", 0, Vector2.ZERO, t)
-	assert_almost_eq(s.dmin, 12.0, 0.001)
-	assert_almost_eq(s.dmax, 16.8, 0.001)
+	assert_almost_eq(s.dmin, 13.2, 0.001)
+	assert_almost_eq(s.dmax, 18.0, 0.001)
 
 
 func test_arbalest_ignores_half_armour() -> void:
@@ -91,10 +91,10 @@ func test_spears_double_damage_vs_siege() -> void:
 		cat.hp = 1e9
 		sim.strike(foot, cat)
 		by_foot += 1e9 - cat.hp
-	# Spear (9-13) x2 - 2 = 20 avg vs footman 12 x1.3 (combat.json counter,
-	# footmen run down siege crews) - 2 = 13.6 avg.
-	assert_almost_eq(by_spear / 200.0, 20.0, 1.0)
-	assert_almost_eq(by_foot / 200.0, 12.0 * Combat.counter("infantry", "siege") - 2.0, 1.0)
+	# Spear (10-14) x2 - 2 = 22 avg vs footman 13 x1.3 (combat.json counter,
+	# footmen run down siege crews) - 2 = 14.9 avg.
+	assert_almost_eq(by_spear / 200.0, 22.0, 1.0)
+	assert_almost_eq(by_foot / 200.0, 13.0 * Combat.counter("infantry", "siege") - 2.0, 1.0)
 
 
 func test_catapult_splash_hits_a_clump() -> void:
@@ -138,7 +138,7 @@ func test_wall_archers_get_range_and_accuracy() -> void:
 	var sim: BattleSim = _sim(BattleSim.Context.TOWN_HOLD, 3)
 	var s: BattleSim.Soldier = sim.add_soldier("bowman", 1, Vector2(0, 0.6), null, true)
 	assert_almost_eq(s.reach, 25.0, 0.001)
-	assert_almost_eq(s.accuracy, 0.55 * 1.5, 0.001, "Wall L3 gives +50%")
+	assert_almost_eq(s.accuracy, 0.58 * 1.5, 0.001, "Wall L3 gives +50%")
 	assert_almost_eq(sim.gate_max_hp, 5000.0 * 0.4, 0.001)
 
 

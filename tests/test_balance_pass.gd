@@ -47,10 +47,10 @@ func test_slinger_cost_train_time_and_combat_stats() -> void:
 	assert_eq(String(d["class"]), "ranged", "an archer type")
 	assert_eq(String(Military.training_building("slinger")), "barracks")
 	var b: Dictionary = Defs.unit("bowman")
-	assert_eq(int(d["hp"]), int(b["hp"]), "same HP as the Bowman")
+	assert_eq(int(d["hp"]), int(b["hp"]) - 10, "10 HP lighter than the Bowman")
 	var d_avg: float = (float(d["damage_min"]) + float(d["damage_max"])) / 2.0
 	var b_avg: float = (float(b["damage_min"]) + float(b["damage_max"])) / 2.0
-	assert_almost_eq(d_avg, b_avg * 0.7, 0.5, "about 70% of the Bowman's attack")
+	assert_almost_eq(d_avg, b_avg * 0.6, 0.5, "about 60% of the Bowman's attack")
 	assert_almost_eq(float(d["range"]), float(b["range"]) * 0.8, 0.01, "80% of its range")
 	assert_eq(Defs.unit_order.size(), 11)
 	assert_has(Defs.unit_order, "slinger")

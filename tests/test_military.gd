@@ -217,11 +217,11 @@ func test_upgrades_change_effective_stats() -> void:
 	var base: Dictionary = Military.combatant_stats("footman", town)
 	assert_almost_eq(float(base["hp"]), 100.0, 0.001)
 	assert_almost_eq(float(base["armour"]), 2.0, 0.001)
-	assert_almost_eq(float(base["damage_avg"]), 12.0, 0.001)
+	assert_almost_eq(float(base["damage_avg"]), 13.0, 0.001)
 	town.research["weapons"] = 2
 	town.research["armour"] = 3
 	var up: Dictionary = Military.combatant_stats("footman", town)
-	assert_almost_eq(float(up["damage_min"]), 12.0, 0.001)
-	assert_almost_eq(float(up["damage_max"]), 16.8, 0.001)
+	assert_almost_eq(float(up["damage_min"]), 13.2, 0.001)
+	assert_almost_eq(float(up["damage_max"]), 18.0, 0.001)
 	assert_almost_eq(float(up["armour"]), 8.0, 0.001)
 	assert_almost_eq(float(up["speed"]), 5.0, 0.001)

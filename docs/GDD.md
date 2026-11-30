@@ -33,11 +33,11 @@ Cost = base x 1.6^level; build time = 12 s x 1.5^level. One build queue (+1 at T
 - Embassy L1–3: alliances, 1/2/2 ally slots.
 
 ## 4. Units (cost W/S/I/G + gold, upkeep grain/min, HP, armour, damage, range, accuracy, speed m/s, carry, train time, req)
-- Footman 4/2/3/1 +0g, 0.1, 100, 2, 10–14, melee, -, 5, 4, 20s, Barracks 1
+- Footman 4/2/3/1 +0g, 0.1, 100, 2, 11–15, melee, -, 5, 4, 20s, Barracks 1
 - Trained Footman 6/3/6/2 +1g, 0.1, 140, 4, 14–18, melee, -, 5, 5, 30s, Barracks 3
-- Spearman 5/1/4/1 +0g, 0.1, 110, 3, 9–13 reach 2 m, strikes first, x2 vs siege, 5, 3, 22s, Barracks 1
+- Spearman 5/1/4/1 +0g, 0.1, 110, 3, 10–14 reach 2 m, strikes first, x2 vs siege, 5, 3, 22s, Barracks 1
 - Trained Spearman 7/2/7/2 +1g, 0.1, 150, 5, 13–17 reach 2 m, x2 vs siege, 5, 4, 32s, Barracks 3
-- Bowman 6/0/2/1 +0g, 0.1, 70, 0, 8–12, 20 m, 55%, 6, 2, 20s, Range 1
+- Bowman 6/0/2/1 +0g, 0.1, 75, 0, 8–12, 20 m, 58%, 6, 2, 20s, Range 1
 - Skilled Bowman 8/0/4/2 +1g, 0.1, 80, 1, 10–14, 24 m, 70%, 6, 3, 30s, Range 3
 - Crossbowman 5/1/7/2 +1g, 0.1, 90, 3, 18–24 every 2.5 s, 18 m, 70%, 4.5, 3, 30s, Range 2 + Blacksmith 2
 - Skilled Arbalest 7/2/11/2 +2g, 0.2, 110, 4, 26–34 every 3 s ignores 50% armour, 22 m, 80%, 4, 3, 40s, Range 4
@@ -78,7 +78,7 @@ Propose at Embassy for 10 gold; slots 1/2/2 by Embassy level. AI relations -100.
 - The Baron (blue): turtle builder; rushes walls + Watchtower, trades a lot, attacks only with overwhelming odds.
 - The Warlord (red): early raider; targets weakest/least-defended town, burns fields, rarely allies.
 - The Merchant (gold): trade economy; allies easily, mixed armies, goes after neutral forts.
-Loop every 15 s: 1) fix biggest economic deficit, keep grain surplus positive; 2) spend on personality priorities; 3) target by power ratio (own army / target's estimated defence): raid if > 1.2 or target outskirts undefended; capture if > 1.8 and has siege; 4) when warned: meet on road if own army >= attacker estimate, else hold at town.
+Loop every 15 s: 1) fix biggest economic deficit, keep grain surplus positive; 2) spend on personality priorities; 3) target by power ratio (own army / target's estimated defence): raid if > 1.05 or target outskirts undefended; capture if > 1.7 and has siege; 4) when warned: meet on road if own army >= attacker estimate, else hold at town.
 Difficulty multiplies AI production 0.8 / 1.0 / 1.25. No AI attacks the player in the first 5 minutes.
 (Note: player's team is blue in art; give the Baron a different colour in-game if it clashes, e.g. purple/green.)
 
@@ -147,7 +147,7 @@ Data lives in `data/ai.json` (AI, diplomacy, trade) and `data/units.json` (`mili
 - Warnings: every RAID / CAPTURE sent at a town raises a warning (red banner, event log line, red pulsing marker under the army). Forts are not warned. A warning ends when the army arrives, is beaten or turns home.
 - Intel and army visibility now follow the Phase E3a rules in section 20.
 - Meet on road: the banner offers all or half of the threatened town's garrison and an intercept node from the attacker's remaining path (nearest to the town first). Uses `Game.intercept`. Hold at town is the default.
-- AI loop every 15 s game time: defend (meet on road if own garrison power >= attacker estimate; estimate by its own intel level, see section 20), fix the lowest-stock resource field (grain first when grain net <= +0.1/min), one weighted build pick, one weighted train batch (only while grain net >= +0.3/min, batch 1–5, sized grain_net / 0.2), then attack. Power = sum count x hp x average damage; defence = garrison power x (1 + 10% per wall level), as far as its intel shows it (section 20). Strike force = army_share of the garrison (Baron 0.5, Warlord 0.8, Merchant 0.6), at least 6 units, one army out at a time. Raid if ratio > max(1.2, personality attack ratio) or its intel (L4+) shows the target has no garrison; capture if ratio > 1.8 (and > the personality ratio) and it has siege (forts are only captured). Personality attack ratios: Baron 2.5, Warlord 1.2, Merchant 1.5. Warlord targets the lowest defence and burns fields; the Merchant goes after forts. No AI target is the player before 300 s.
+- AI loop every 15 s game time: defend (meet on road if own garrison power >= attacker estimate; estimate by its own intel level, see section 20), fix the lowest-stock resource field (grain first when grain net <= +0.1/min), one weighted build pick, one weighted train batch (only while grain net >= +0.3/min, batch 1–5, sized grain_net / 0.2), then attack. Power = sum count x hp x average damage; defence = garrison power x (1 + 10% per wall level), as far as its intel shows it (section 20). Strike force = army_share of the garrison (Baron 0.7, Warlord 0.9, Merchant 0.7), at least 5 units, one army out at a time. Raid if ratio > max(1.05, personality attack ratio) or its intel (L4+) shows the target has no garrison; capture if ratio > 1.7 (and > the personality ratio) and it has siege (forts are only captured). Personality attack ratios: Baron 1.8, Warlord 1.1, Merchant 1.3. Warlord targets the lowest defence and burns fields; the Merchant goes after forts. No AI target is the player before 300 s.
 - Difficulty multiplies AI production: Easy 0.8, Normal 1.0, Hard 1.25 (`Town.production_mult`).
 - AI diplomacy: relations between AIs drift by sign(sum of their ally biases) each loop (Baron +10, Warlord -20, Merchant +25); two positive-bias AIs ally at >= +30. AI rivals post fair-ish board offers from surplus for their deficit (chance `ai_offer_chance` per loop) and buy one lot from a player offer when they want it (`ai_buy_chance`). The old pop-up 150-for-120 AI offer is retired; the trade board replaces it.
 - Market: 2 merchants per level x 50 carry caps a direct offer. Prototype: trades are delivered instantly (no walking carts yet). A Market is needed for direct offers. AI accepts a direct offer when relations >= 0, it keeps 5 spare of what it gives, the offer is fair (give value >= 0.8 x want value at Exchange base prices), and it needs what it gets (its deficit or it has less of it). A fair trade gives +5 relation. Fixed swap 3:1 (2:1 at Market L3). The trade board (section 7) is the primary path; its offers use escrow.
@@ -467,11 +467,11 @@ report with the intel level available when it arrived.
 Data lives in `data/combat.json`, read through `Combat` (`scripts/sim/combat.gd`). Unit stats stay in `units.json`. Every live fight (road, outskirts, siege, raid) is a `BattleSim`, so all of this applies everywhere.
 - **Roles** by unit id: footmen = infantry, spearmen = spear, bowmen = archer, crossbow / arbalest = crossbow, slinger = slinger (listed before the unit ships), catapult = siege, Siege Engine = ram. An unlisted unit gets a role from its class and flags (`ranged` with interval >= 2.5 s = crossbow, `vs_siege_mult` = spear, class `cavalry` = cavalry).
 - **Counter matrix** (attacker role vs defender role, damage x before armour; missing pairs x1.0):
-  - infantry: x1.4 vs archers, x1.3 vs crossbows, x1.45 vs slingers, x1.3 vs siege crews, x1.25 vs spears.
-  - spear: x1.6 vs cavalry, x0.85 vs infantry. Spearmen keep the `units.json` x2 vs siege and their first strike.
+  - infantry: x1.4 vs archers, x1.3 vs crossbows, x1.45 vs slingers, x1.3 vs siege crews, x1.05 vs spears.
+  - spear: x1.6 vs cavalry, x1.05 vs infantry. Spearmen keep the `units.json` x2 vs siege and their first strike.
   - archer: x1.3 vs infantry, x1.15 vs spears, x0.75 vs cavalry, x0.8 vs siege, x0.6 vs the ram.
   - crossbow: x1.3 vs infantry and spears, x1.15 vs cavalry, and ignores 35% of armour (`role_armour_pierce`; the Arbalest keeps its 50%).
-  - slinger: x1.35 vs infantry, x1.25 vs spears, x0.7 vs archers, x0.75 vs crossbows, x0.6 vs cavalry and the ram.
+  - slinger: x1.1 vs infantry, x1.0 vs spears, x0.7 vs archers, x0.75 vs crossbows, x0.6 vs cavalry and the ram.
   - siege (catapult): x0.6 vs every troop type, x1.25 vs enemy siege, and x1.2 structure damage (`structure_mult`).
   - cavalry (for later units): x1.5 vs archers / slingers / siege, x1.4 vs crossbows, x0.6 vs spears.
   - Wall-top shooters get half the counter bonus or penalty (`wall_counter_share` 0.5), since the wall already favours them.
@@ -481,7 +481,7 @@ Data lives in `data/combat.json`, read through `Combat` (`scripts/sim/combat.gd`
   - Balanced: no modifiers. Retreats at 25%.
   - Shield Wall (defensive): x0.9 dealt, x0.85 melee and x0.65 ranged damage taken, 20% slower in battle and 10% slower on the march, never chases routed enemies, retreats at 20%.
   - Skirmish: ranged soldiers step back from closing melee between shots (up to 7 s each, 90% speed), loose 15% faster, take x1.1 melee damage, retreat at 35%.
-- **AI stances** (`Combat.choose_stance`): Shield Wall when its power ratio is below 0.9, Skirmish when 60%+ of the army is ranged, Aggressive above 1.8 (raids on weak towns), else Balanced. Set on launch and when it meets an attacker on the road.
+- **AI stances** (`Combat.choose_stance`): Shield Wall when its power ratio is below 1.0, Skirmish when 60%+ of the army is ranged, Aggressive above 1.5 (raids on weak towns), else Balanced. Set on launch and when it meets an attacker on the road.
 - **Hit signals.** `BattleSim.hit_landed` / `soldier_fell` -> `Engagement.combat_hit` / `combat_casualty` (with engagement id and world position) -> `Game.combat_hit(engagement_id, attacker_army, defender_army, unit_type, damage, was_counter, tag, world_pos)` / `Game.combat_casualty`. Tags: `counter` (x1.2 or more), `shield_wall`, `volley`, `resisted` (x0.8 or less). VFX can listen to these without touching the sim.
 - **Callouts** (`scripts/world/combat_callouts.gd`): a pool of 28 billboard labels over near fights you can see. COUNTER! amber, SHIELD WALL blue, VOLLEY green, RESISTED grey, plain damage white. At most one tagged callout per 0.12 s and one plain number per 0.35 s per fight, and only hits of 6+ damage get a plain number.
 - **Battle reports** (`BattleReport.build`, a pure function): for every battle you fought in or could see through intel. Each report has the attacker and defender, the place, stances, units before and after per type, losses, up to 3 counter lines that decided it ("Your Spearmen shredded their Short-range Catapults (3 killed)"; a counter needs x1.2 and 40 damage), free volley hits when there were 10 or more, loot, whether the site was captured, and a one-line verdict: Decisive victory (2:1 losses), Pyrrhic victory, Crushing defeat, and so on. A report toast opens the report panel. The last 20 reports are listed from the Military tab ("Battle Reports"), in `Game.battle_reports`.
