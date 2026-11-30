@@ -4,7 +4,7 @@ from math import cos, sin, tau
 
 from geometry import (
     BRASS, CANVAS, IRON, PLASTER, ROCK, ROOF_ORANGE, ROOF_TILE, SHADOW,
-    STONE, STONE_DARK, TIMBER, WHEAT, WOOD_DARK, barrel, door, flagpole,
+    STONE, STONE_DARK, TIMBER, WHEAT, WOOD_DARK, barrel, chimney, door, flagpole,
     log, masonry_base, roof, shade, target_butt, window,
 )
 from production import woodpile
@@ -19,19 +19,6 @@ def cottage(model, width, depth, eave, rise, walls=PLASTER, tiles=ROOF_TILE, y=0
     for z in (0.43, eave - 0.16):
         model.box((0, y, z), (width + 0.14, depth + 0.14, 0.17), WOOD_DARK, 0.025)
     roof(model, 0, y, width + 0.46, depth + 0.53, eave, rise, tiles)
-
-
-def chimney(model, x, y, start, end, width, colour=STONE_DARK):
-    model.box((x, y, (start + end) / 2), (width, width, end - start), colour, 0.08)
-    for z in (end - 0.72, end - 0.24):
-        model.box((x, y, z), (width + 0.13, width + 0.13, 0.13), colour, 0.029)
-    # Separate rim blocks leave a dark recess visible from above.
-    model.box((x, y, end - 0.039), (width * 0.84, width * 0.84, 0.08), SHADOW)
-    for sign in (-1, 1):
-        model.box((x + sign * width / 2, y, end + 0.04),
-                  (0.15, width + 0.13, 0.15), STONE_DARK, 0.02)
-        model.box((x, y + sign * width / 2, end + 0.04),
-                  (width - 0.13, 0.15, 0.15), STONE_DARK, 0.02)
 
 
 def arch(model, x, y, base, width, height, colour):
@@ -69,6 +56,7 @@ def sawmill(model):
         x = (i - 5.5) * 0.275
         model.box((x, 1.21, 1.18), (0.264, 0.13, 1.82), model.tint(TIMBER))
     roof(model, 0, 0.16, 4.13, 3.30, 2.14, 0.90, ROOF_ORANGE)
+    chimney(model, 1.38, 0.86, 1.82, 3.36, 0.48)
     # Log feed, table and large toothed saw visible beneath the eave.
     for x in (-1.31, 0.14):
         for y in (-1.56, -0.67):
@@ -88,6 +76,7 @@ def sawmill(model):
 
 def stonemason(model):
     cottage(model, 3.26, 2.40, 2.12, 0.70, STONE, ROOF_TILE, y=0.32)
+    chimney(model, -1.02, 0.94, 1.82, 3.18, 0.48, STONE)
     arch(model, 0.31, -0.90, 0.29, 1.36, 1.52, shade(STONE, 1.16))
     for i in range(4):
         model.box((-1.21 + 0.07 * (i % 2), -0.89, 0.60 + i * 0.28),
@@ -130,6 +119,7 @@ def mill(model):
         model.cylinder((0, 0.15, 3.13 + i * 0.225), r, 0.29,
                        shade(ROOF_TILE, 0.95 + 0.04 * (i % 2)), 12, top=r - 0.26)
     model.cylinder((0, 0.15, 4.30), 0.13, 0.25, BRASS, 7, top=0.042)
+    chimney(model, 0.66, 0.79, 2.65, 3.78, 0.36, STONE)
     arch(model, 0, -1.15, 0.25, 0.67, 1.17, TIMBER)
     door(model, 0, -1.24, 0.27, 0.59, 0.90)
     # Four lattice sails, mounted to a hub and facing the town approach.

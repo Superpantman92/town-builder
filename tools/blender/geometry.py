@@ -43,6 +43,8 @@ class Model:
         self.faces = []
         self.colours = []
         self.flag_top = None
+        self.chimney_top = None
+        self.details = []
 
     def tint(self, colour, spread=0.10):
         return shade(colour, self.rng.uniform(1 - spread, 1 + spread))
@@ -135,6 +137,20 @@ class Model:
 def masonry_base(model, x, y, width, depth, height=0.32):
     model.box((x, y, height * 0.46), (width, depth, height * 0.92), STONE_DARK, 0.07)
     model.box((x, y, height * 0.90), (width + 0.12, depth + 0.12, height * 0.2), STONE, 0.035)
+
+
+def chimney(model, x, y, start, end, width, colour=STONE_DARK):
+    model.chimney_top = (x, y, end + 0.12)
+    model.box((x, y, (start + end) / 2), (width, width, end - start), colour, 0.08)
+    for z in (end - 0.72, end - 0.24):
+        model.box((x, y, z), (width + 0.13, width + 0.13, 0.13), colour, 0.029)
+    # Separate rim blocks leave a dark recess visible from above.
+    model.box((x, y, end - 0.039), (width * 0.84, width * 0.84, 0.08), SHADOW)
+    for sign in (-1, 1):
+        model.box((x + sign * width / 2, y, end + 0.04),
+                  (0.15, width + 0.13, 0.15), STONE_DARK, 0.02)
+        model.box((x, y + sign * width / 2, end + 0.04),
+                  (width - 0.13, 0.15, 0.15), STONE_DARK, 0.02)
 
 
 def roof(model, x, y, width, depth, eave, rise, colour, columns=7, rows=4):

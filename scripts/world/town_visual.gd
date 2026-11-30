@@ -1,68 +1,222 @@
 extends Node3D
-## Town visuals: wall ring (palisade at Wall 0), gatehouse, Town Hall,
-## the 8 inside plots and the 12 outside plots (docs/REDESIGN_ECONOMY_SLOTS.md).
-## Empty plots show a bare pad; production buildings show their field.
-## The gate faces local +Z. Rebuilds when one of its builds finishes, and
-## when a siege breaks the gate (ModelLibrary `wall_gate_broken`) or the wall
-## (`wall_breach` gap), each with a primitive fallback (docs 1.6, 2.7).
+## Tiered walls, the Town Hall, and the plots visible from the map.
+## Each site has its own visual so unrelated game events leave ongoing effects alone.
 
-const HOUSE_SCENE: PackedScene = preload("res://scenes/art/house.tscn")
 const BUILDING_SCENE: PackedScene = preload("res://scenes/art/building.tscn")
 const FIELD_SCENE: PackedScene = preload("res://scenes/art/field_plot.tscn")
+const HALL_POSITION := Vector3(0, 0, -1.5)
 const WALL_RADIUS := 19.0
 const BUILDING_RING := 13.5
-const HOUSE_RING := 7.0
 const FIELD_RING := 30.0
 const FIELD_IDS: Array[String] = ["woodcutter", "quarry", "iron_mine", "farm"]
 const PAD_COLOR := Color(0.5, 0.42, 0.3)
 const WALL_PANEL_SIZE := Vector3(5.0, 2.9, 1.2)
 const WALL_TOWER_SIZE := Vector3(2.4, 4.7, 2.4)
 const GATE_MODEL_HEIGHT := 2.8
+const WALL_HEIGHTS: Array[float] = [1.8, 2.4, 3.4, 3.9]
 
 @export var town_id: String = "player"
 
-## "town:plot" -> msec when the plot was first seen burned, so a rebuild (any
-## build finishing) keeps a fire in its stage instead of re-igniting it.
-static var burn_seen: Dictionary = {}
-
 var _content: Node3D
+var _walls: Node3D
+var _gatehouse: Node3D
+var _hall: Node3D
+var _construction: Node3D
+var _life: TownLife
+var _town: Town
+var _wall_level: int
+var _hall_level: int
+var _plots: Dictionary[int, Node3D] = {}
+var _shown_plots: Dictionary[int, Dictionary] = {}
+var _burn_seen: Dictionary[int, int] = {}
+var _scaffolds: Dictionary[String, ConstructionSite] = {}
+var _jobs: Dictionary[String, Dictionary] = {}
+var _queued_count: int = 0
 
 
 func _ready() -> void:
+	Game.build_started.connect(_on_build_started)
 	Game.build_finished.connect(_on_build_finished)
-	Game.fields_changed.connect(func(id: String) -> void:
-		if id == town_id:
-			rebuild())
-	Game.walls_changed.connect(func(id: String) -> void:
-		if id == town_id:
-			rebuild())
+	Game.fields_changed.connect(_on_fields_changed)
+	Game.walls_changed.connect(_on_walls_changed)
+	Game.resources_changed.connect(_on_resources_changed)
 	Game.site_captured.connect(func(id: String, _owner: String) -> void:
 		if id == town_id:
 			rebuild())
 	rebuild()
 
 
-func _on_build_finished(id: String, _target: String, _level: int) -> void:
-	if id == town_id:
-		rebuild()
-
-
 func rebuild() -> void:
-	if _content != null:
-		_content.hide()
-		_content.queue_free()
+	_retire(_content)
 	_content = Node3D.new()
 	_content.name = "Content"
 	add_child(_content)
-	var town: Town = Game.town(town_id)
-	if town == null:
+	_plots.clear()
+	_shown_plots.clear()
+	_scaffolds.clear()
+	_jobs.clear()
+	_town = Game.town(town_id)
+	set_process(false)
+	if _town == null:
 		return
-	_build_walls(town)
-	_build_inner(town)
-	_build_fields(town)
-	var label := SiteLabel.new(town.display_name, 44, town.color.lightened(0.35))
+	_walls = null
+	_hall = null
+	_build_walls(_town)
+	MeshKit.cylinder(_content, WALL_RADIUS - 0.5, 0.06, Vector3(0, 0.03, 0), Color(0.6, 0.52, 0.38), 8)
+	_build_hall()
+	for i: int in _town.plots.size():
+		_refresh_plot(i)
+	var label := SiteLabel.new(_town.display_name, 44, _town.color.lightened(0.35))
 	label.position = Vector3(0, 14, 0)
 	_content.add_child(label)
+	_life = TownLife.new()
+	_life.name = "TownLife"
+	_content.add_child(_life)
+	_refresh_life()
+	_construction = Node3D.new()
+	_construction.name = "Construction"
+	_content.add_child(_construction)
+	_sync_construction()
+
+
+func _on_build_started(id: String, _target: String) -> void:
+	if id == town_id and _town != null:
+		_sync_construction()
+
+
+func _on_resources_changed(id: String) -> void:
+	# Cancelling a job emits resources_changed without a build or plot signal.
+	if id == town_id and _town != null and _town.queue.size() != _queued_count:
+		_sync_construction()
+
+
+func _on_build_finished(id: String, target: String, level: int) -> void:
+	if id != town_id or _town == null:
+		return
+	var old_level: int = 0
+	var visual: Node3D
+	match target:
+		"town_hall":
+			old_level = _hall_level
+			if _owns_town() and _town.level(target) > old_level:
+				_build_hall()
+				visual = _hall
+		"wall":
+			old_level = _wall_level
+			if _town.level(target) > old_level:
+				_build_walls(_town)
+				visual = _gatehouse
+		_:
+			var index: int = Town.plot_index(target)
+			if Town.is_plot_target(target) and _plots.has(index):
+				old_level = int(_shown_plots[index]["level"])
+				if _refresh_plot(index):
+					visual = _plots[index]
+	_sync_construction()
+	_refresh_life()
+	if visual != null:
+		var upgraded: bool = old_level > 0 and level > old_level
+		ConstructionFinish.play(visual, _site_size(target), _town.color, upgraded)
+		if _owns_town():
+			Sfx.construction_finished(upgraded)
+
+
+func _on_fields_changed(id: String) -> void:
+	if id != town_id or _town == null:
+		return
+	var changed: bool = false
+	for index: int in _town.plots.size():
+		if _refresh_plot(index):
+			changed = true
+	if changed:
+		_refresh_life()
+
+
+func _on_walls_changed(id: String) -> void:
+	if id == town_id and _town != null:
+		_build_walls(_town)
+		_refresh_life()
+
+
+func _owns_town() -> bool:
+	return _town.owner == Game.PLAYER_TOWN
+
+
+func _sync_construction() -> void:
+	_queued_count = _town.queue.size()
+	_jobs.clear()
+	# Show one frame per plot. If multiple upgrades share a target, the first
+	# job drives the frame until it completes or is cancelled.
+	for entry: Dictionary in _town.queue:
+		var target: String = entry["target"]
+		var visible_target: bool = target == "wall" or (target == "town_hall" and _owns_town()) \
+			or (Town.is_plot_target(target) and _plots.has(Town.plot_index(target)))
+		if visible_target and not _jobs.has(target):
+			_jobs[target] = entry
+	for target: String in _scaffolds.keys():
+		if not _jobs.has(target):
+			_retire(_scaffolds[target])
+			_scaffolds.erase(target)
+	for target: String in _jobs:
+		var needs_base: bool = _town.target_level(target) == 0 and target != "wall"
+		var repair: bool = bool(_jobs[target].get("repair", false))
+		var scaffold: ConstructionSite = _scaffolds.get(target)
+		if scaffold != null and scaffold.foundation_needed == needs_base and scaffold.repair == repair:
+			continue
+		_retire(scaffold)
+		_scaffolds[target] = _create_scaffold(target, needs_base, repair)
+	set_process(not _jobs.is_empty())
+	_update_construction_progress()
+
+
+func _create_scaffold(target: String, needs_base: bool, repair: bool) -> ConstructionSite:
+	var scaffold := ConstructionSite.new()
+	scaffold.name = target.replace(":", "_")
+	scaffold.footprint = _site_size(target)
+	scaffold.foundation_needed = needs_base
+	scaffold.repair = repair
+	match target:
+		"town_hall":
+			scaffold.position = HALL_POSITION
+			scaffold.height = 7.8
+		"wall":
+			scaffold.position = Vector3(0, 0, WALL_RADIUS)
+			scaffold.height = WALL_HEIGHTS[clampi(_wall_level + 1, 0, WALL_HEIGHTS.size() - 1)] + 1.7
+		_:
+			var index: int = Town.plot_index(target)
+			scaffold.position = _plots[index].position
+			scaffold.rotation.y = _plots[index].rotation.y
+			if _town.plots[index]["building"] == "watchtower":
+				scaffold.height = 7.0
+	_construction.add_child(scaffold)
+	return scaffold
+
+
+func _site_size(target: String) -> Vector2:
+	match target:
+		"town_hall":
+			return Vector2(8.4, 6.4)
+		"wall":
+			return Vector2(7.6, 4.3)
+		_:
+			var index: int = Town.plot_index(target)
+			return Vector2(5.4, 4.6) if bool(_town.plots[index]["inside"]) else Vector2(7.4, 7.4)
+
+
+func _process(_delta: float) -> void:
+	_update_construction_progress()
+
+
+func _update_construction_progress() -> void:
+	for target: String in _jobs:
+		var job: Dictionary = _jobs[target]
+		var fraction: float = 1.0 - float(job["time_left"]) / maxf(float(job["time_total"]), 0.001)
+		_scaffolds[target].set_progress(clampf(fraction, 0.0, 1.0))
+
+
+static func _retire(node: Node3D) -> void:
+	if node != null:
+		node.free()
 
 
 ## Angle around the ring, skipping a gap centred on the gate (+Z).
@@ -75,8 +229,20 @@ static func ring_pos(angle: float, radius: float) -> Vector3:
 	return Vector3(sin(angle) * radius, 0, cos(angle) * radius)
 
 
+## Wall 0 and 1 share timber art. Defence tiers come from the actual Wall level.
+static func wall_model_id(part: String, wall_level: int) -> String:
+	return "wall_%s_t%d" % [part, clampi(wall_level, 1, 3)]
+
+
 func _build_walls(town: Town) -> void:
-	var wall_level: int = town.level("wall")
+	_retire(_walls)
+	_walls = Node3D.new()
+	_walls.name = "Walls"
+	_content.add_child(_walls)
+	_wall_level = town.level("wall")
+	var wall_level: int = _wall_level
+	var h: float = WALL_HEIGHTS[clampi(wall_level, 0, WALL_HEIGHTS.size() - 1)]
+	var timber: bool = wall_level <= 1
 	var sides: int = 8
 	var side_len: float = 2.0 * WALL_RADIUS * tan(PI / sides)
 	for i: int in sides:
@@ -84,88 +250,92 @@ func _build_walls(town: Town) -> void:
 		var a: float = TAU * i / sides
 		var mid: Vector3 = ring_pos(a, WALL_RADIUS)
 		var corner: Vector3 = ring_pos(a + PI / sides, WALL_RADIUS / cos(PI / sides))
-		if wall_level <= 0:
-			if i == 0:
-				for s: int in [-1, 1]:
-					MeshKit.box(_content, Vector3(side_len * 0.35, 1.8, 0.4), mid + Vector3(s * side_len * 0.32, 0.9, 0).rotated(Vector3.UP, a), Palette.TIMBER, a)
-			else:
-				MeshKit.box(_content, Vector3(side_len, 1.8, 0.4), mid + Vector3(0, 0.9, 0), Palette.TIMBER, a)
-			MeshKit.cylinder(_content, 0.35, 2.4, corner + Vector3(0, 1.2, 0), Palette.WOOD_DARK, 6)
-			continue
-		var h: float = 2.4 + 0.5 * wall_level
-		var tower_h: float = h + 1.8
 		if i == 0:
-			_build_gatehouse(mid, a, side_len, h, town.color, town.breach)
+			_build_gatehouse(mid, side_len, h, town.color, wall_level, town.breach)
 		else:
-			add_wall_span(_content, mid, a, Vector3(side_len, h, 1.2), 5)
-		add_wall_tower(_content, corner, a, Vector3(2.4, tower_h, 2.4), 0.5)
-		if i % 2 == 1:
-			MeshKit.banner(_content, corner + Vector3(0, tower_h + 0.5, 0), town.color, 2.5)
+			add_wall_span(_walls, mid, a, Vector3(side_len, h, 1.2), 5 if wall_level >= 3 else 0,
+				wall_model_id("segment", wall_level), timber)
+		var tower_h: float = h + (0.85 if timber else 1.8)
+		add_wall_tower(_walls, corner, a, Vector3(2.4, tower_h, 2.4), 0.5,
+			wall_model_id("tower", wall_level), timber)
+		if wall_level >= 3 and i % 2 == 1:
+			MeshKit.banner(_walls, corner + Vector3(0, (tower_h + 0.5) * 1.11, 0), town.color, 2.5)
 
 
-func _build_gatehouse(mid: Vector3, a: float, side_len: float, h: float, color: Color, breach: String = "") -> void:
-	var gh: float = h + 2.0
+func _build_gatehouse(mid: Vector3, side_len: float, h: float, color: Color, wall_level: int, breach: String) -> void:
+	_gatehouse = Node3D.new()
+	_gatehouse.name = "Gatehouse"
+	_gatehouse.position = mid
+	_walls.add_child(_gatehouse)
+	var timber: bool = wall_level <= 1
+	var gh: float = h + (1.15 if timber else 2.0)
+	var open_gate: bool = wall_level <= 0 and breach.is_empty()
 	for s: int in [-1, 1]:
 		var seg_len: float = side_len * 0.3
-		var off := Vector3(s * (side_len / 2.0 - seg_len / 2.0), 0, 0).rotated(Vector3.UP, a)
+		var off := Vector3(s * (side_len / 2.0 - seg_len / 2.0), 0, 0)
 		if breach == "wall" and s == -1:
-			# Breach: the segment beside the gate is a gap of rubble.
 			var gap: Node3D = ModelLibrary.instance("wall_breach", func() -> Node3D: return _breach_fallback(seg_len, h))
 			gap.name = "WallBreach"
-			gap.position = mid + off
-			gap.rotation.y = a
+			gap.position = off
 			if gap.has_meta("model_id"):
 				gap.scale = Vector3(seg_len / WALL_PANEL_SIZE.x, h / WALL_PANEL_SIZE.y, 1.0)
-			_content.add_child(gap)
+			_gatehouse.add_child(gap)
 			continue
-		add_wall_span(_content, mid + off, a, Vector3(seg_len, h, 1.2))
-		var t_off := Vector3(s * 2.4, 0, 0).rotated(Vector3.UP, a)
-		add_wall_tower(_content, mid + t_off, a, Vector3(2.2, gh, 2.6), 0.0)
-		MeshKit.banner(_content, mid + t_off + Vector3(0, gh, 0), color, 2.5)
-	MeshKit.box(_content, Vector3(2.8, 1.4, 2.4), mid + Vector3(0, gh - 0.7, 0), Palette.STONE_DARK, a)
-	var broken: bool = breach != ""
-	var door_h: float = gh - 1.4
-	var gate: Node3D = make_gate(broken, door_h)
-	gate.position = mid - Vector3(sin(a), 0, cos(a)) * 0.9
-	gate.rotation.y = a
-	_content.add_child(gate)
+		add_wall_span(_gatehouse, off, 0.0, Vector3(seg_len, h, 1.2), 2 if wall_level >= 3 else 0,
+			wall_model_id("segment", wall_level), timber)
+		var tower_base := Vector3(s * 2.4, 0, 0)
+		add_wall_tower(_gatehouse, tower_base, 0.0, Vector3(2.2, gh, 2.6), 0.0,
+			wall_model_id("tower", wall_level), timber)
+		if wall_level >= 3:
+			MeshKit.banner(_gatehouse, tower_base + Vector3(0, gh * 1.11, 0), color, 2.5)
+	var lintel: float = 0.35 if timber else 1.4
+	var door_h: float = gh - lintel
+	MeshKit.box(_gatehouse, Vector3(2.8, lintel, 2.4), Vector3(0, gh - lintel / 2.0, 0),
+		Palette.WOOD_DARK if timber else Palette.STONE_DARK)
+	if open_gate:
+		return
+	var gate: Node3D = make_gate(not breach.is_empty(), door_h, wall_model_id("gate", wall_level))
+	gate.position.z = -0.9
+	_gatehouse.add_child(gate)
 
 
 ## Fit whole panels to a run so crenellations and masonry keep their proportions.
-static func add_wall_span(parent: Node3D, mid: Vector3, angle: float, size: Vector3, fallback_merlons: int = 0) -> void:
-	if ModelLibrary.has_model("wall_segment"):
+static func add_wall_span(parent: Node3D, mid: Vector3, angle: float, size: Vector3, fallback_merlons: int = 0,
+		model_id: String = "wall_segment", timber: bool = false) -> void:
+	if ModelLibrary.has_model(model_id):
 		var count: int = maxi(1, roundi(size.x / WALL_PANEL_SIZE.x))
 		var width: float = size.x / count
 		for i: int in count:
-			var panel: Node3D = ModelLibrary.instance("wall_segment")
+			var panel: Node3D = ModelLibrary.instance(model_id)
 			var offset := Vector3(width * (i + 0.5) - size.x / 2.0, 0, 0)
 			panel.position = mid + offset.rotated(Vector3.UP, angle)
 			panel.rotation.y = angle
 			panel.scale = Vector3(width, size.y, size.z) / WALL_PANEL_SIZE
 			parent.add_child(panel)
 		return
-	MeshKit.box(parent, size, mid + Vector3(0, size.y / 2.0, 0), Palette.STONE, angle)
+	MeshKit.box(parent, size, mid + Vector3(0, size.y / 2.0, 0), Palette.TIMBER if timber else Palette.STONE, angle)
 	for i: int in fallback_merlons:
 		var offset := Vector3(size.x * ((i + 0.5) / fallback_merlons - 0.5), size.y + 0.3, 0)
 		MeshKit.box(parent, Vector3(0.9, 0.6, 1.3), mid + offset.rotated(Vector3.UP, angle), Palette.STONE_DARK, angle)
 
 
-static func add_wall_tower(parent: Node3D, base: Vector3, angle: float, size: Vector3, cap_height: float) -> void:
-	if ModelLibrary.has_model("wall_tower"):
-		var tower: Node3D = ModelLibrary.instance("wall_tower")
+static func add_wall_tower(parent: Node3D, base: Vector3, angle: float, size: Vector3, cap_height: float,
+		model_id: String = "wall_tower", timber: bool = false) -> void:
+	if ModelLibrary.has_model(model_id):
+		var tower: Node3D = ModelLibrary.instance(model_id)
 		tower.position = base
 		tower.rotation.y = angle
 		tower.scale = (size + Vector3(0, cap_height, 0)) / WALL_TOWER_SIZE
 		parent.add_child(tower)
 		return
-	MeshKit.box(parent, size, base + Vector3(0, size.y / 2.0, 0), Palette.STONE, angle)
+	MeshKit.box(parent, size, base + Vector3(0, size.y / 2.0, 0), Palette.TIMBER if timber else Palette.STONE, angle)
 	if cap_height > 0.0:
 		var cap := Vector3(size.x + 0.4, cap_height, size.z + 0.4)
 		MeshKit.box(parent, cap, base + Vector3(0, size.y + cap_height / 2.0, 0), Palette.STONE_DARK, angle)
 
 
-static func make_gate(broken: bool, door_h: float) -> Node3D:
-	var gate: Node3D = ModelLibrary.instance("wall_gate_broken" if broken else "wall_gate",
+static func make_gate(broken: bool, door_h: float, model_id: String = "wall_gate") -> Node3D:
+	var gate: Node3D = ModelLibrary.instance("wall_gate_broken" if broken else model_id,
 		func() -> Node3D: return _broken_gate_fallback(door_h) if broken else _gate_fallback(door_h))
 	gate.name = "GateBroken" if broken else "Gate"
 	if gate.has_meta("model_id"):
@@ -218,7 +388,7 @@ static func plot_angle(town: Town, index: int) -> float:
 ## the centre, "plot:N" for a plot, "wall" near the wall, or "" for nothing.
 static func target_at(town: Town, local: Vector3) -> String:
 	var p := Vector2(local.x, local.z)
-	if p.distance_to(Vector2(0, -1.5)) < 3.2:
+	if p.distance_to(Vector2(HALL_POSITION.x, HALL_POSITION.z)) < 3.2:
 		return "town_hall"
 	for i: int in town.plots.size():
 		var c: Vector3 = plot_pos(town, i)
@@ -230,75 +400,99 @@ static func target_at(town: Town, local: Vector3) -> String:
 	return ""
 
 
-func _build_inner(town: Town) -> void:
-	MeshKit.cylinder(_content, WALL_RADIUS - 0.5, 0.06, Vector3(0, 0.03, 0), Color(0.6, 0.52, 0.38), 8)
-	var owned: bool = town.owner == Game.PLAYER_TOWN
-	_place_building("town_hall", town.level("town_hall") if owned else 1, Vector3(0, 0, -1.5), 0.0, town.color)
-	if not owned:
-		return
-	for i: int in town.plots.size():
-		if bool(town.plots[i]["inside"]):
-			_build_plot(town, i)
+func _build_hall() -> void:
+	_retire(_hall)
+	_hall_level = _town.level("town_hall") if _owns_town() else 1
+	_hall = BUILDING_SCENE.instantiate()
+	_hall.name = "TownHall"
+	_hall.set("building_id", "town_hall")
+	_hall.set("level", _hall_level)
+	_hall.set("banner_color", _town.color)
+	_hall.position = HALL_POSITION
+	_content.add_child(_hall)
 
 
-func _place_building(id: String, lv: int, pos: Vector3, rot: float, color: Color) -> Node3D:
-	var b: Node3D = BUILDING_SCENE.instantiate()
-	b.set("building_id", id)
-	b.set("level", lv)
-	b.set("banner_color", color)
-	b.position = pos
-	b.rotation.y = rot
-	_content.add_child(b)
-	return b
+func _refresh_plot(index: int) -> bool:
+	var plot: Dictionary = _town.plots[index]
+	var inside: bool = bool(plot["inside"])
+	if inside and not _owns_town():
+		return false
+	if _shown_plots.get(index, {}) == plot:
+		return false
+	_shown_plots[index] = plot.duplicate()
+	_retire(_plots.get(index))
+	var building: String = plot["building"]
+	var level: int = int(plot["level"])
+	var burned: bool = bool(plot["burned"])
+	var use_building_scene: bool = level > 0 and not building.is_empty() and not FIELD_IDS.has(building)
+	var root: Node3D = BUILDING_SCENE.instantiate() if use_building_scene else Node3D.new()
+	if use_building_scene:
+		root.set("building_id", building)
+		root.set("level", level)
+		root.set("banner_color", Color(0.2, 0.2, 0.2) if burned else _town.color)
+		root.set("producing", not Economy.plot_output(_town, index).is_empty())
+	root.name = "Plot%d" % index
+	root.position = plot_pos(_town, index)
+	root.rotation.y = plot_angle(_town, index)
+	_plots[index] = root
+	_content.add_child(root)
+	_build_plot(root, index, plot, inside)
+	return true
 
 
-func _build_fields(town: Town) -> void:
-	for i: int in town.plots.size():
-		if not bool(town.plots[i]["inside"]):
-			_build_plot(town, i)
-
-
-## One plot: a pad when empty or under construction, a field for production
-## buildings, else the building on a pad (burned: dark pad and fire).
-func _build_plot(town: Town, i: int) -> void:
-	var plot: Dictionary = town.plots[i]
-	var a: float = plot_angle(town, i)
-	var pos: Vector3 = plot_pos(town, i)
-	var b: String = plot["building"]
-	var lv: int = int(plot["level"])
-	var key: String = "%s:%d" % [town_id, i]
+func _build_plot(root: Node3D, index: int, plot: Dictionary, inside: bool) -> void:
+	var building: String = plot["building"]
+	var level: int = int(plot["level"])
+	var burned: bool = bool(plot["burned"])
 	var age: float = 0.0
-	if bool(plot["burned"]):
-		if not burn_seen.has(key):
-			burn_seen[key] = Time.get_ticks_msec()
-		age = (Time.get_ticks_msec() - int(burn_seen[key])) / 1000.0
+	if burned:
+		if not _burn_seen.has(index):
+			_burn_seen[index] = Time.get_ticks_msec()
+		age = (Time.get_ticks_msec() - _burn_seen[index]) / 1000.0
+		ConstructionSite.add_rubble(root, 4.0 if inside else 7.0)
 	else:
-		burn_seen.erase(key)
-	if b == "" or lv <= 0:
-		MeshKit.box(_content, Vector3(2.8, 0.1, 2.4) if bool(plot["inside"]) else Vector3(6.5, 0.1, 6.5), pos + Vector3(0, 0.08, 0), PAD_COLOR if b == "" else Palette.TIMBER, a)
+		_burn_seen.erase(index)
+	if building.is_empty() or level <= 0:
+		var pad := Vector3(2.8, 0.1, 2.4) if inside else Vector3(6.5, 0.1, 6.5)
+		MeshKit.box(root, pad, Vector3(0, 0.08, 0), PAD_COLOR)
 		return
-	if FIELD_IDS.has(b):
-		var f: Node3D = FIELD_SCENE.instantiate()
-		f.set("field_type", b)
-		f.set("level", lv)
-		f.set("burned", bool(plot["burned"]))
-		f.set("burn_age", age)
-		f.position = pos
-		f.rotation.y = a
-		_content.add_child(f)
+	if FIELD_IDS.has(building):
+		var field: Node3D = FIELD_SCENE.instantiate()
+		field.set("field_type", building)
+		field.set("level", level)
+		field.set("burned", burned)
+		field.set("producing", not Economy.plot_output(_town, index).is_empty())
+		field.set("burn_age", age)
+		root.add_child(field)
 		return
-	if not bool(plot["inside"]) and not bool(plot["burned"]):
-		MeshKit.box(_content, Vector3(6.5, 0.1, 6.5), pos + Vector3(0, 0.05, 0), Palette.SOIL, a)
-	var node: Node3D = _place_building(b, lv, pos, a, Color(0.2, 0.2, 0.2) if bool(plot["burned"]) else town.color)
-	if bool(plot["burned"]):
-		char_building(node)
+	if not inside and not burned:
+		MeshKit.box(root, Vector3(6.5, 0.1, 6.5), Vector3(0, 0.05, 0), Palette.SOIL)
+	if burned:
+		char_building(root)
 		var fire := PlotFire.new()
 		fire.name = "Fire"
-		fire.size = 6.5 if not bool(plot["inside"]) else 3.2
+		fire.size = 3.2 if inside else 6.5
 		fire.age = age
-		fire.position = pos
-		fire.rotation.y = a
-		_content.add_child(fire)
+		root.add_child(fire)
+
+
+func _refresh_life() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	var indoor := PackedFloat32Array()
+	var field_angle: float = 0.88
+	var has_field: bool = false
+	# Prefer a productive destination. TownLife caps the pool independently of plot count.
+	for i: int in _plots:
+		var plot: Dictionary = _shown_plots[i]
+		if int(plot["level"]) <= 0 or bool(plot["burned"]):
+			continue
+		if bool(plot["inside"]):
+			indoor.append(atan2(_plots[i].position.x, _plots[i].position.z))
+		elif not has_field:
+			field_angle = atan2(_plots[i].position.x, _plots[i].position.z)
+			has_field = true
+	_life.configure(_town.color, indoor, field_angle, _wall_level == 0 and _town.breach.is_empty())
 
 
 ## Burnt look for a building: every mesh gets a soot-black, matte material.
