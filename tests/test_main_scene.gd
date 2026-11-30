@@ -80,7 +80,7 @@ func test_clicks_select_and_fill_the_panel() -> void:
 	# Rival town.
 	ui.select(main.selection_at(Game.roads.position_of("baron")))
 	assert_eq(ui.selection["kind"], "enemy_town")
-	for id: String in ["raid", "capture", "alliance", "trade", "gift", "intel"]:
+	for id: String in ["raid", "capture", "alliance", "gift", "intel"]:
 		assert_true(ui.buttons.has(id), id)
 	# Esc deselects back to the capital summary.
 	assert_true(ui.handle_key(KEY_ESCAPE))

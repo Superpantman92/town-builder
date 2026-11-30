@@ -207,7 +207,12 @@ func test_space_selects_and_focuses_the_army_and_return_stays_available() -> voi
 	main.armies.sync()
 	var v: Node3D = main.armies.visuals[a.id]
 	main.ui.deselect()
-	var sel: Dictionary = main.selection_at(v.position + Vector3(6.0, 0, 0))
+	# Offset away from the home town: plots and wall tiles win the click
+	# there (issue #232).
+	var away: Vector3 = v.position - Game.roads.position_of("player")
+	away.y = 0.0
+	away = away.normalized() if away.length() > 0.01 else Vector3.RIGHT
+	var sel: Dictionary = main.selection_at(v.position + away * 6.0)
 	assert_eq(int(sel.get("army", -1)), a.id, "6 units off is inside the click radius (was 4)")
 	Game.paused = false
 

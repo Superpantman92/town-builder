@@ -19,7 +19,10 @@ func _main() -> Node3D:
 
 ## Parks a player army's visual on `ground` so army_at() would pick it there.
 func _army_on(main: Node3D, ground: Vector3) -> Army:
-	var a: Army = Game.create_army("player", {"footman": 2})
+	var a: Army = ActionCatalog.primary_army()
+	if a == null:
+		Game.player_town().units = {"footman": 4}
+		a = Game.create_army("player", {"footman": 2})
 	main.armies.sync()
 	var v: Node3D = main.armies.visuals[a.id]
 	v.position = Vector3(ground.x, v.position.y, ground.z)
