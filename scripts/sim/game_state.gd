@@ -2174,7 +2174,7 @@ func army_cap_reason(town_id: String) -> String:
 	return "Army cap reached (%d)" % army_cap(town_id)
 
 
-## Army cap of a town: 2, +1 per Barracks level from L3 upward, max 4.
+## Army cap of a town: 2, +1 per Military level from L3 upward, max 4.
 ## A player town without Military Intelligence fields exactly one army.
 func army_cap(town_id: String) -> int:
 	var t: Town = town(town_id)
@@ -2183,8 +2183,8 @@ func army_cap(town_id: String) -> int:
 	if not multi_army_unlocked(town_id):
 		return 1
 	var base: int = int(Defs.mil("army_cap_base"))
-	var from: int = int(Defs.mil("army_cap_barracks_from"))
-	var extra: int = maxi(0, t.level("barracks") - from + 1)
+	var from: int = int(Defs.mil("army_cap_military_from"))
+	var extra: int = maxi(0, t.level("military") - from + 1)
 	return mini(base + extra, int(Defs.mil("army_cap_max")))
 
 

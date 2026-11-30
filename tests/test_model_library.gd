@@ -16,7 +16,7 @@ func _fallback() -> Node3D:
 
 
 func test_models_json_has_the_spec_ids() -> void:
-	for id: String in ["unit_footman", "bld_barracks_l1", "wall_segment", "wall_gate", "wall_gate_broken", "wall_breach", "field_wheat"]:
+	for id: String in ["unit_footman", "bld_military", "wall_segment", "wall_gate", "wall_gate_broken", "wall_breach", "field_wheat"]:
 		assert_true(ModelLibrary.path_for(id).begins_with("res://assets/models/"), id)
 		assert_true(ModelLibrary.path_for(id).ends_with(".glb"), id)
 
@@ -28,7 +28,7 @@ func test_every_unit_has_a_model_id() -> void:
 
 func test_defence_and_inner_plot_assets_are_imported() -> void:
 	for id: String in ["wall_segment", "wall_tower", "wall_gate", "wall_gate_broken", "wall_breach",
-			"bld_watchtower", "bld_barracks", "bld_archery_range", "bld_siege_workshop",
+			"bld_watchtower", "bld_military", "bld_siege_workshop",
 			"bld_blacksmith", "bld_market", "bld_embassy", "bld_storehouse", "field_wheat"]:
 		assert_true(ModelLibrary.has_model(id), id)
 

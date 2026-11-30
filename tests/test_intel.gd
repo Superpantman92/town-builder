@@ -226,7 +226,7 @@ func test_watchtower_costs_resources_at_each_level() -> void:
 func test_town_visual_keeps_inner_plots_private_until_capture() -> void:
 	var rival: Town = Game.town("baron")
 	rival.set_level("town_hall", 3)
-	rival.set_level("barracks", 1)
+	rival.set_level("military", 1)
 	var outside: Dictionary = rival.plots[rival.free_plot(false)]
 	outside["building"] = "market"
 	outside["level"] = 1
@@ -237,7 +237,7 @@ func test_town_visual_keeps_inner_plots_private_until_capture() -> void:
 	assert_eq(_visual_buildings(visual), {"town_hall": 1, "market": 1})
 	rival.owner = Game.PLAYER_TOWN
 	Game.site_captured.emit(rival.id, rival.owner)
-	assert_eq(_visual_buildings(visual), {"town_hall": 3, "barracks": 1, "market": 1})
+	assert_eq(_visual_buildings(visual), {"town_hall": 3, "military": 1, "market": 1})
 
 
 func _visual_buildings(town: Node3D) -> Dictionary:

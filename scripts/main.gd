@@ -159,7 +159,7 @@ func select_army() -> Army:
 	var current: int = int(ui.selection.get("army", -1)) if ui.selection.get("kind", "") == "own_army" else -1
 	var a: Army = ActionCatalog.primary_army(current)
 	if a == null:
-		Game.log_event("No army yet: train units at a Barracks, Archery Range or Siege Workshop")
+		Game.log_event("No army yet: train units at the Military or Siege Workshop")
 		return null
 	ui.select(ActionCatalog.sel_army(a.id))
 	camera_rig.focus(a.world_pos if a.off_road else a.position(Game.roads))

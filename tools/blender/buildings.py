@@ -175,36 +175,6 @@ def watchtower(model):
     flagpole(model, 0, 0, 5.96, 0.98)
 
 
-def barracks(model):
-    cottage(model, 4.38, 2.93, 2.19, 0.91, PLASTER, ROOF_TILE, y=0.17)
-    door(model, 0, -1.34, 0.31, 0.92, 1.55)
-    for x in (-1.46, 1.46):
-        window(model, x, -1.32, 1.32, 0.68, 0.58)
-        model.beam((x + 0.31, -1.33, 0.54), (x + 0.67, -1.33, 1.87), 0.095, WOOD_DARK)
-        model.beam((x - 0.31, -1.33, 0.54), (x - 0.67, -1.33, 1.87), 0.095, WOOD_DARK)
-    model.box((0, -1.58, 0.14), (1.31, 0.62, 0.28), STONE, 0.055)
-    roof(model, 0, -1.55, 1.52, 0.95, 1.99, 0.26, ROOF_TILE, columns=3, rows=2)
-    for x in (-0.67, 0.67):
-        model.box((x, -1.88, 1.10), (0.11, 0.11, 1.76), WOOD_DARK, 0.025)
-    flagpole(model, 0, 0.17, 3.13)
-
-
-def archery_range(model):
-    masonry_base(model, 0, 0, 4.37, 3.88, 0.20)
-    model.box((0, 0, 0.16), (4.10, 3.62, 0.12), (0.56, 0.43, 0.28), 0.04)
-    for x in (-1.69, 0, 1.69):
-        for y in (0.37, 1.55):
-            model.box((x, y, 1.08), (0.17, 0.16, 1.76), WOOD_DARK, 0.031)
-    roof(model, 0, 0.99, 4.04, 1.70, 2.02, 0.66, ROOF_ORANGE, columns=7, rows=3)
-    for x in (-1.07, 1.07):
-        target_butt(model, x, -0.51, 0.25)
-    for x in (-2.0, 2.0):
-        for y in (-1.67, -0.62, 0.42):
-            model.box((x, y, 0.57), (0.14, 0.15, 0.73), TIMBER, 0.025)
-        model.box((x, -0.63, 0.62), (0.14, 2.10, 0.12), WOOD_DARK)
-    barrel(model, 1.62, 1.29, 0.22)
-
-
 def military(model):
     masonry_base(model, 0, 0, 6.35, 5.85, 0.18)
     model.box((0, 0, 0.16), (6.12, 5.60, 0.12), (0.58, 0.44, 0.28), 0.04)

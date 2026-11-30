@@ -3,7 +3,7 @@ extends GutTest
 const EXPECTED_BUILDINGS: Array[String] = [
 	"town_hall", "wall", "woodcutter", "quarry", "iron_mine", "farm",
 	"sawmill", "stonemason", "foundry", "mill",
-	"barracks", "archery_range", "siege_workshop", "blacksmith", "market", "embassy",
+	"military", "siege_workshop", "blacksmith", "market", "embassy",
 	"watchtower", "storehouse",
 ]
 
@@ -57,7 +57,7 @@ func test_unit_stats_match_gdd() -> void:
 	assert_almost_eq(float(f["train_time"]), 4.0, 0.001)
 	var xbow: Dictionary = Defs.unit("crossbowman")
 	assert_eq(float(xbow["attack_interval"]), 2.5)
-	assert_eq(int(xbow["requires"]["archery_range"]), 2)
+	assert_eq(int(xbow["requires"]["military"]), 3)
 	assert_eq(Treasury.cost_gold(xbow["cost"]), 30, "30 whole gold")
 	assert_almost_eq(float(xbow["gold_upkeep"]), 1.5, 0.001)
 	var ram: Dictionary = Defs.unit("siege_engine")

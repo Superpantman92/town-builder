@@ -86,7 +86,7 @@ func fix_deficit(t: Town) -> String:
 		res = _missing_resource(t)
 	if res == "":
 		return ""
-	var reserve: int = int(_econ("military_plot_reserve", 1)) if t.count_of("barracks") == 0 else 0
+	var reserve: int = int(_econ("military_plot_reserve", 1)) if t.count_of("military") == 0 else 0
 	if opening_done(t) and t.plots_used() + reserve < t.plot_cap() and producers(t) < max_producers(t):
 		var plot: int = t.free_plot_for(FIELD_FOR[res])
 		if plot >= 0 and t.can_build(plot, FIELD_FOR[res]) and Game.request_build(t.id, plot, FIELD_FOR[res]):
@@ -190,12 +190,12 @@ func spend_build(t: Town) -> String:
 				return b
 			if t.plots_used() < t.plot_cap():
 				return ""
-	# Once the opening is done, get the Barracks up as soon as TH2 frees a
+	# Once the opening is done, get the Military up as soon as TH2 frees a
 	# plot: without it the AI can never form an army.
-	if opening_done(t) and t.count_of("barracks") == 0:
-		var barracks_target: String = build_target(t, "barracks")
-		if barracks_target.begins_with("new:") and Game.request_build(t.id, int(barracks_target.substr(4)), "barracks"):
-			return "barracks"
+	if opening_done(t) and t.count_of("military") == 0:
+		var military_target: String = build_target(t, "military")
+		if military_target.begins_with("new:") and Game.request_build(t.id, int(military_target.substr(4)), "military"):
+			return "military"
 	# Under sustained raiding the Wall comes first: every level is a large
 	# defender bonus (data/economy.json wall.effects.defender_bonus).
 	if Game.raids_suffered_recent(owner) >= 2 and t.can_upgrade("wall"):
@@ -275,11 +275,50 @@ func spend_train(t: Town) -> String:
 	if Game.raids_suffered_recent(owner) >= 2 and _can_train(t, "bowman", count):
 		if Game.request_training(t.id, "bowman", count):
 			return "bowman"
+	# Mixed armies (issue #158): every unit trains at the one Military, so
+	# while infantry or ranged is under `train_min_class_share` of what the
+	# town fields, the AI trains that class only, saving up for it when it
+	# is unlocked but not yet affordable (cheap slingers would win otherwise).
+	var short: String = short_class(t, _econ("train_min_class_share", 0.0))
+	var only_short: bool = short != "" and _class_unlocked(t, short)
 	for c: int in range(count, 0, -1):
 		var pick: String = _weighted_pick(personality["train"], func(u: String) -> bool:
-			return _can_train(t, u, c))
+			return (not only_short or Intel.unit_class(u) == short) and _can_train(t, u, c))
 		if pick != "" and Game.request_training(t.id, pick, c):
 			return pick
+	return ""
+
+
+## True when the personality trains some unit of `klass` this town has unlocked.
+func _class_unlocked(t: Town, klass: String) -> bool:
+	for u: String in (personality["train"] as Dictionary):
+		if float(personality["train"][u]) > 0.0 and Defs.units.has(u) and Intel.unit_class(u) == klass \
+				and Military.requirement_reason(t, u) == "":
+			return true
+	return false
+
+
+## "infantry" or "ranged" when that class is under `min_share` of the units
+## the town fields (garrison, out marching and in training), else "".
+static func short_class(t: Town, min_share: float) -> String:
+	if min_share <= 0.0:
+		return ""
+	var counts: Dictionary = {"infantry": 0, "ranged": 0, "siege": 0}
+	var total: int = 0
+	for src: Dictionary in [t.units, t.away]:
+		for u: String in src:
+			counts[Intel.unit_class(u)] = int(counts[Intel.unit_class(u)]) + int(src[u])
+			total += int(src[u])
+	for b: String in t.training:
+		for batch: Dictionary in t.training[b]:
+			var k: String = Intel.unit_class(String(batch["unit"]))
+			counts[k] = int(counts[k]) + int(batch["count"])
+			total += int(batch["count"])
+	if total <= 0:
+		return ""
+	for k: String in ["infantry", "ranged"]:
+		if float(counts[k]) / float(total) < min_share:
+			return k
 	return ""
 
 

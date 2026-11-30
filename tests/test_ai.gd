@@ -190,7 +190,7 @@ func test_build_target_obeys_zoning() -> void:
 		var target: String = AiController.build_target(t, b)
 		assert_true(target.begins_with("new:"), b)
 		assert_false(bool(t.plots[int(target.substr(4))]["inside"]), "%s goes outside" % b)
-	for b: String in ["sawmill", "stonemason", "foundry", "mill", "market", "barracks"]:
+	for b: String in ["sawmill", "stonemason", "foundry", "mill", "market", "military"]:
 		var target: String = AiController.build_target(t, b)
 		assert_true(target.begins_with("new:"), b)
 		assert_true(bool(t.plots[int(target.substr(4))]["inside"]), "%s goes inside" % b)
