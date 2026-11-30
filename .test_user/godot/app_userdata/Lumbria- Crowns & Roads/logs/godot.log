@@ -300,179 +300,179 @@ res://tests/test_army_ui.gd
         * [@MeshInstance3D@3118:<MeshInstance3D#671138980284>]
 * test_esc_cancels_target_mode_then_deselects
     85 Orphans
-        * [Act_retreat:<Button#761853382458>(action_button.gd)] + 4
-        * [Act_split:<Button#762323144524>(action_button.gd)] + 4
-        * [Act_merge:<Button#762792906589>(action_button.gd)] + 4
-        * [Act_fight_to_last:<Button#763262668652>(action_button.gd)] + 4
-        * [Act_disband:<Button#763732430716>(action_button.gd)] + 4
-        * [Act_attack:<Button#758565048252>(action_button.gd)] + 4
-        * [Act_raid:<Button#759034810312>(action_button.gd)] + 4
-        * [Act_defend_outskirts:<Button#759504572374>(action_button.gd)] + 4
-        * [Act_defend_walls:<Button#759974334498>(action_button.gd)] + 4
-        * [Act_halt:<Button#760444096562>(action_button.gd)] + 4
-        * [Act_recall:<Button#760913858623>(action_button.gd)] + 4
-        * [Act_return:<Button#761383620685>(action_button.gd)] + 4
-        * [Act_research:<Button#755394158142>(action_button.gd)] + 4
-        * [Act_trade:<Button#755612261962>(action_button.gd)] + 4
-        * [Act_place_trade:<Button#755830365847>(action_button.gd)] + 4
-        * [Act_diplomacy:<Button#756048469665>(action_button.gd)] + 4
-        * [Act_build:<Button#755176054782>(action_button.gd)] + 4
+        * [Act_retreat:<Button#761836605242>(action_button.gd)] + 4
+        * [Act_split:<Button#762306367308>(action_button.gd)] + 4
+        * [Act_merge:<Button#762776129373>(action_button.gd)] + 4
+        * [Act_fight_to_last:<Button#763245891436>(action_button.gd)] + 4
+        * [Act_disband:<Button#763715653500>(action_button.gd)] + 4
+        * [Act_attack:<Button#758548271036>(action_button.gd)] + 4
+        * [Act_raid:<Button#759018033096>(action_button.gd)] + 4
+        * [Act_defend_outskirts:<Button#759487795158>(action_button.gd)] + 4
+        * [Act_defend_walls:<Button#759957557282>(action_button.gd)] + 4
+        * [Act_halt:<Button#760427319346>(action_button.gd)] + 4
+        * [Act_recall:<Button#760897081407>(action_button.gd)] + 4
+        * [Act_return:<Button#761366843469>(action_button.gd)] + 4
+        * [Act_research:<Button#755377380926>(action_button.gd)] + 4
+        * [Act_trade:<Button#755595484746>(action_button.gd)] + 4
+        * [Act_place_trade:<Button#755813588631>(action_button.gd)] + 4
+        * [Act_diplomacy:<Button#756031692449>(action_button.gd)] + 4
+        * [Act_build:<Button#755159277566>(action_button.gd)] + 4
 * test_right_click_repeats_attack_on_enemies_only
     116 Orphans
-        * [Act_diplomacy:<Button#847836614163>(action_button.gd)] + 4
-        * [@MeshInstance3D@5842:<MeshInstance3D#856191668002>]
-        * [@MeshInstance3D@5843:<MeshInstance3D#856225222436>]
-        * [@MeshInstance3D@5844:<MeshInstance3D#856258776870>]
-        * [@MeshInstance3D@5845:<MeshInstance3D#856292331304>]
-        * [@MeshInstance3D@5846:<MeshInstance3D#856325885737>]
-        * [@MeshInstance3D@5847:<MeshInstance3D#856359440171>]
-        * [@MeshInstance3D@5851:<MeshInstance3D#856493657907>]
-        * [@MeshInstance3D@5848:<MeshInstance3D#856392994614>]
-        * [@MeshInstance3D@5849:<MeshInstance3D#856426549049>]
-        * [@MeshInstance3D@5850:<MeshInstance3D#856460103483>]
-        * [Act_research:<Button#847182303128>(action_button.gd)] + 4
-        * [Act_trade:<Button#847400406948>(action_button.gd)] + 4
-        * [Act_place_trade:<Button#847618510768>(action_button.gd)] + 4
-        * [@MeshInstance3D@5862:<MeshInstance3D#856862757160>]
-        * [@MeshInstance3D@5860:<MeshInstance3D#856795648297>]
-        * [@MeshInstance3D@5861:<MeshInstance3D#856829202730>]
-        * [@MeshInstance3D@5863:<MeshInstance3D#856896311596>]
-        * [@MeshInstance3D@5864:<MeshInstance3D#856929866030>]
-        * [@MeshInstance3D@5865:<MeshInstance3D#856963420464>]
-        * [@MeshInstance3D@5867:<MeshInstance3D#857030529330>]
-        * [@MeshInstance3D@5866:<MeshInstance3D#856996974899>]
-        * [@MeshInstance3D@5868:<MeshInstance3D#857064083766>]
-        * [@MeshInstance3D@5869:<MeshInstance3D#857097638200>]
-        * [@MeshInstance3D@5870:<MeshInstance3D#857131192635>]
-        * [@MeshInstance3D@5872:<MeshInstance3D#857198301501>]
-        * [@MeshInstance3D@5871:<MeshInstance3D#857164747070>]
-        * [@MeshInstance3D@5873:<MeshInstance3D#857231855935>]
-        * [@MeshInstance3D@5874:<MeshInstance3D#857265410371>]
-        * [@MeshInstance3D@5875:<MeshInstance3D#857298964805>]
-        * [@MeshInstance3D@5877:<MeshInstance3D#857366073671>]
-        * [@MeshInstance3D@5876:<MeshInstance3D#857332519240>]
-        * [@MeshInstance3D@5878:<MeshInstance3D#857399628105>]
-        * [@MeshInstance3D@5879:<MeshInstance3D#857433182541>]
-        * [@MeshInstance3D@5880:<MeshInstance3D#857466736975>]
-        * [@MeshInstance3D@5881:<MeshInstance3D#857500291409>]
-        * [@MeshInstance3D@5882:<MeshInstance3D#857533845843>]
-        * [@MeshInstance3D@5884:<MeshInstance3D#857600954712>]
-        * [@MeshInstance3D@5885:<MeshInstance3D#857634509145>]
-        * [@MeshInstance3D@5886:<MeshInstance3D#857668063579>]
-        * [@MeshInstance3D@5887:<MeshInstance3D#857701618013>]
-        * [@MeshInstance3D@5888:<MeshInstance3D#857735172447>]
-        * [@MeshInstance3D@5889:<MeshInstance3D#857768726881>]
-        * [@MeshInstance3D@5890:<MeshInstance3D#857802281315>]
-        * [@MeshInstance3D@5891:<MeshInstance3D#857835835749>]
-        * [@MeshInstance3D@5892:<MeshInstance3D#857869390183>]
-        * [@MeshInstance3D@5893:<MeshInstance3D#857902944617>]
-        * [@MeshInstance3D@5894:<MeshInstance3D#857936499051>]
-        * [@MeshInstance3D@5895:<MeshInstance3D#857970053485>]
-        * [@MeshInstance3D@5896:<MeshInstance3D#858003607919>]
-        * [@MeshInstance3D@5897:<MeshInstance3D#858037162353>]
-        * [@MeshInstance3D@5898:<MeshInstance3D#858070716787>]
-        * [@MeshInstance3D@5899:<MeshInstance3D#858104271220>]
-        * [@MeshInstance3D@5900:<MeshInstance3D#858137825655>]
-        * [@MeshInstance3D@5901:<MeshInstance3D#858171380089>]
-        * [@MeshInstance3D@5902:<MeshInstance3D#858204934523>]
-        * [@MeshInstance3D@5903:<MeshInstance3D#858238488957>]
-        * [@MeshInstance3D@5905:<MeshInstance3D#858305597823>]
-        * [@MeshInstance3D@5904:<MeshInstance3D#858272043392>]
-        * [@MeshInstance3D@5906:<MeshInstance3D#858339152257>]
-        * [@MeshInstance3D@5907:<MeshInstance3D#858372706693>]
-        * [@MeshInstance3D@5908:<MeshInstance3D#858406261128>]
-        * [@MeshInstance3D@5909:<MeshInstance3D#858439815562>]
-        * [@MeshInstance3D@5910:<MeshInstance3D#858473369996>]
-        * [@MeshInstance3D@5911:<MeshInstance3D#858506924430>]
-        * [@MeshInstance3D@5912:<MeshInstance3D#858540478865>]
-        * [@MeshInstance3D@5913:<MeshInstance3D#858574033299>]
-        * [@MeshInstance3D@5914:<MeshInstance3D#858607587733>]
-        * [@MeshInstance3D@5915:<MeshInstance3D#858641142170>]
-        * [@MeshInstance3D@5916:<MeshInstance3D#858674696604>]
-        * [@MeshInstance3D@5917:<MeshInstance3D#858708251038>]
-        * [@MeshInstance3D@5918:<MeshInstance3D#858741805472>]
-        * [@MeshInstance3D@5919:<MeshInstance3D#858775359905>]
-        * [@MeshInstance3D@5920:<MeshInstance3D#858808914340>]
-        * [@MeshInstance3D@5921:<MeshInstance3D#858842468774>]
-        * [@MeshInstance3D@5922:<MeshInstance3D#858876023208>]
-        * [@MeshInstance3D@5923:<MeshInstance3D#858909577643>]
-        * [@MeshInstance3D@5924:<MeshInstance3D#858943132077>]
-        * [@MeshInstance3D@5925:<MeshInstance3D#858976686511>]
-        * [@MeshInstance3D@5926:<MeshInstance3D#859010240945>]
-        * [@MeshInstance3D@5927:<MeshInstance3D#859043795379>]
-        * [@MeshInstance3D@5928:<MeshInstance3D#859077349814>]
-        * [@MeshInstance3D@5929:<MeshInstance3D#859110904248>]
-        * [@MeshInstance3D@5930:<MeshInstance3D#859144458682>]
-        * [@MeshInstance3D@5931:<MeshInstance3D#859178013116>]
-        * [@MeshInstance3D@5932:<MeshInstance3D#859211567550>]
-        * [@MeshInstance3D@5855:<MeshInstance3D#856627876301>]
-        * [@MeshInstance3D@5856:<MeshInstance3D#856661430737>]
-        * [@MeshInstance3D@5857:<MeshInstance3D#856694985170>]
-        * [@MeshInstance3D@5858:<MeshInstance3D#856728539603>]
-        * [@MeshInstance3D@5859:<MeshInstance3D#856762094045>]
-        * [@MeshInstance3D@5883:<MeshInstance3D#857567400577>]
-        * [Act_build:<Button#846964203199>(action_button.gd)] + 4
-        * [@MeshInstance3D@5853:<MeshInstance3D#856560770939>]
-        * [@MeshInstance3D@5852:<MeshInstance3D#856527216509>]
-        * [@MeshInstance3D@5854:<MeshInstance3D#856594325375>]
+        * [Act_diplomacy:<Button#847819836947>(action_button.gd)] + 4
+        * [@MeshInstance3D@5842:<MeshInstance3D#856174890787>]
+        * [@MeshInstance3D@5843:<MeshInstance3D#856208445221>]
+        * [@MeshInstance3D@5844:<MeshInstance3D#856241999655>]
+        * [@MeshInstance3D@5845:<MeshInstance3D#856275554090>]
+        * [@MeshInstance3D@5846:<MeshInstance3D#856309108524>]
+        * [@MeshInstance3D@5848:<MeshInstance3D#856376217389>]
+        * [@MeshInstance3D@5847:<MeshInstance3D#856342662958>]
+        * [@MeshInstance3D@5852:<MeshInstance3D#856510435122>]
+        * [@MeshInstance3D@5849:<MeshInstance3D#856409771828>]
+        * [@MeshInstance3D@5850:<MeshInstance3D#856443326261>]
+        * [@MeshInstance3D@5851:<MeshInstance3D#856476880696>]
+        * [Act_research:<Button#847165525912>(action_button.gd)] + 4
+        * [Act_trade:<Button#847383629732>(action_button.gd)] + 4
+        * [Act_place_trade:<Button#847601733552>(action_button.gd)] + 4
+        * [@MeshInstance3D@5861:<MeshInstance3D#856812425515>]
+        * [@MeshInstance3D@5862:<MeshInstance3D#856845979949>]
+        * [@MeshInstance3D@5863:<MeshInstance3D#856879534383>]
+        * [@MeshInstance3D@5864:<MeshInstance3D#856913088817>]
+        * [@MeshInstance3D@5866:<MeshInstance3D#856980197684>]
+        * [@MeshInstance3D@5865:<MeshInstance3D#856946643253>]
+        * [@MeshInstance3D@5867:<MeshInstance3D#857013752119>]
+        * [@MeshInstance3D@5868:<MeshInstance3D#857047306553>]
+        * [@MeshInstance3D@5869:<MeshInstance3D#857080860988>]
+        * [@MeshInstance3D@5870:<MeshInstance3D#857114415424>]
+        * [@MeshInstance3D@5871:<MeshInstance3D#857147969857>]
+        * [@MeshInstance3D@5872:<MeshInstance3D#857181524290>]
+        * [@MeshInstance3D@5873:<MeshInstance3D#857215078724>]
+        * [@MeshInstance3D@5874:<MeshInstance3D#857248633158>]
+        * [@MeshInstance3D@5875:<MeshInstance3D#857282187594>]
+        * [@MeshInstance3D@5876:<MeshInstance3D#857315742027>]
+        * [@MeshInstance3D@5877:<MeshInstance3D#857349296460>]
+        * [@MeshInstance3D@5878:<MeshInstance3D#857382850894>]
+        * [@MeshInstance3D@5879:<MeshInstance3D#857416405328>]
+        * [@MeshInstance3D@5880:<MeshInstance3D#857449959762>]
+        * [@MeshInstance3D@5882:<MeshInstance3D#857517068628>]
+        * [@MeshInstance3D@5883:<MeshInstance3D#857550623062>]
+        * [@MeshInstance3D@5884:<MeshInstance3D#857584177498>]
+        * [@MeshInstance3D@5885:<MeshInstance3D#857617731932>]
+        * [@MeshInstance3D@5886:<MeshInstance3D#857651286366>]
+        * [@MeshInstance3D@5887:<MeshInstance3D#857684840800>]
+        * [@MeshInstance3D@5888:<MeshInstance3D#857718395234>]
+        * [@MeshInstance3D@5889:<MeshInstance3D#857751949668>]
+        * [@MeshInstance3D@5890:<MeshInstance3D#857785504102>]
+        * [@MeshInstance3D@5891:<MeshInstance3D#857819058536>]
+        * [@MeshInstance3D@5892:<MeshInstance3D#857852612970>]
+        * [@MeshInstance3D@5893:<MeshInstance3D#857886167404>]
+        * [@MeshInstance3D@5894:<MeshInstance3D#857919721838>]
+        * [@MeshInstance3D@5895:<MeshInstance3D#857953276272>]
+        * [@MeshInstance3D@5896:<MeshInstance3D#857986830706>]
+        * [@MeshInstance3D@5897:<MeshInstance3D#858020385141>]
+        * [@MeshInstance3D@5898:<MeshInstance3D#858053939574>]
+        * [@MeshInstance3D@5899:<MeshInstance3D#858087494008>]
+        * [@MeshInstance3D@5900:<MeshInstance3D#858121048442>]
+        * [@MeshInstance3D@5901:<MeshInstance3D#858154602876>]
+        * [@MeshInstance3D@5902:<MeshInstance3D#858188157310>]
+        * [@MeshInstance3D@5903:<MeshInstance3D#858221711746>]
+        * [@MeshInstance3D@5904:<MeshInstance3D#858255266179>]
+        * [@MeshInstance3D@5905:<MeshInstance3D#858288820612>]
+        * [@MeshInstance3D@5906:<MeshInstance3D#858322375047>]
+        * [@MeshInstance3D@5907:<MeshInstance3D#858355929481>]
+        * [@MeshInstance3D@5908:<MeshInstance3D#858389483915>]
+        * [@MeshInstance3D@5909:<MeshInstance3D#858423038349>]
+        * [@MeshInstance3D@5910:<MeshInstance3D#858456592783>]
+        * [@MeshInstance3D@5911:<MeshInstance3D#858490147218>]
+        * [@MeshInstance3D@5912:<MeshInstance3D#858523701652>]
+        * [@MeshInstance3D@5913:<MeshInstance3D#858557256089>]
+        * [@MeshInstance3D@5914:<MeshInstance3D#858590810523>]
+        * [@MeshInstance3D@5915:<MeshInstance3D#858624364957>]
+        * [@MeshInstance3D@5916:<MeshInstance3D#858657919391>]
+        * [@MeshInstance3D@5917:<MeshInstance3D#858691473826>]
+        * [@MeshInstance3D@5918:<MeshInstance3D#858725028259>]
+        * [@MeshInstance3D@5919:<MeshInstance3D#858758582693>]
+        * [@MeshInstance3D@5920:<MeshInstance3D#858792137127>]
+        * [@MeshInstance3D@5921:<MeshInstance3D#858825691562>]
+        * [@MeshInstance3D@5922:<MeshInstance3D#858859245996>]
+        * [@MeshInstance3D@5923:<MeshInstance3D#858892800430>]
+        * [@MeshInstance3D@5924:<MeshInstance3D#858926354864>]
+        * [@MeshInstance3D@5925:<MeshInstance3D#858959909298>]
+        * [@MeshInstance3D@5926:<MeshInstance3D#858993463732>]
+        * [@MeshInstance3D@5927:<MeshInstance3D#859027018167>]
+        * [@MeshInstance3D@5928:<MeshInstance3D#859060572601>]
+        * [@MeshInstance3D@5929:<MeshInstance3D#859094127035>]
+        * [@MeshInstance3D@5930:<MeshInstance3D#859127681469>]
+        * [@MeshInstance3D@5931:<MeshInstance3D#859161235903>]
+        * [@MeshInstance3D@5932:<MeshInstance3D#859194790337>]
+        * [@MeshInstance3D@5855:<MeshInstance3D#856611099084>]
+        * [@MeshInstance3D@5856:<MeshInstance3D#856644653519>]
+        * [@MeshInstance3D@5857:<MeshInstance3D#856678207952>]
+        * [@MeshInstance3D@5858:<MeshInstance3D#856711762388>]
+        * [@MeshInstance3D@5881:<MeshInstance3D#857483514495>]
+        * [@MeshInstance3D@5859:<MeshInstance3D#856745320111>]
+        * [Act_build:<Button#846947425983>(action_button.gd)] + 4
+        * [@MeshInstance3D@5860:<MeshInstance3D#856778874644>]
+        * [@MeshInstance3D@5853:<MeshInstance3D#856543993724>]
+        * [@MeshInstance3D@5854:<MeshInstance3D#856577548197>]
 * test_picker_adds_raid_tiles_up_to_the_cap
     76 Orphans
-        * [Option0:<Button#948483132687>]
-        * [Option1:<Button#948533464341>]
-        * [@MeshInstance3D@7379:<MeshInstance3D#954422267363>]
-        * [@MeshInstance3D@7380:<MeshInstance3D#954455821797>]
-        * [@MeshInstance3D@7381:<MeshInstance3D#954489376230>]
-        * [@MeshInstance3D@7382:<MeshInstance3D#954522930666>]
-        * [@MeshInstance3D@7383:<MeshInstance3D#954556485099>]
-        * [@MeshInstance3D@7384:<MeshInstance3D#954590039532>]
-        * [@MeshInstance3D@7385:<MeshInstance3D#954623593968>]
-        * [@MeshInstance3D@7386:<MeshInstance3D#954657148401>]
-        * [@MeshInstance3D@7387:<MeshInstance3D#954690702834>]
-        * [@MeshInstance3D@7388:<MeshInstance3D#954724257270>]
-        * [@MeshInstance3D@7389:<MeshInstance3D#954757811703>]
-        * [@MeshInstance3D@7390:<MeshInstance3D#954791366136>]
-        * [@MeshInstance3D@7391:<MeshInstance3D#954824920572>]
-        * [@MeshInstance3D@7392:<MeshInstance3D#954858475005>]
-        * [@MeshInstance3D@7393:<MeshInstance3D#954892029438>]
-        * [@MeshInstance3D@7394:<MeshInstance3D#954925583874>]
-        * [@MeshInstance3D@7395:<MeshInstance3D#954959138307>]
-        * [@MeshInstance3D@7399:<MeshInstance3D#955093356042>]
-        * [@MeshInstance3D@7396:<MeshInstance3D#954992692748>]
-        * [@MeshInstance3D@7397:<MeshInstance3D#955026247182>]
-        * [@MeshInstance3D@7398:<MeshInstance3D#955059801616>]
-        * [Act_place_trade:<Button#945765223972>(action_button.gd)] + 4
-        * [Act_diplomacy:<Button#945983327789>(action_button.gd)] + 4
-        * [@MeshInstance3D@7421:<MeshInstance3D#955831554079>]
-        * [@MeshInstance3D@7416:<MeshInstance3D#955663782336>]
-        * [@MeshInstance3D@7417:<MeshInstance3D#955697336771>]
-        * [@MeshInstance3D@7418:<MeshInstance3D#955730891205>]
-        * [@MeshInstance3D@7419:<MeshInstance3D#955764445639>]
-        * [@MeshInstance3D@7420:<MeshInstance3D#955798000074>]
-        * [@MeshInstance3D@7403:<MeshInstance3D#955227574751>]
-        * [@MeshInstance3D@7404:<MeshInstance3D#955261129186>]
-        * [@MeshInstance3D@7405:<MeshInstance3D#955294683619>]
-        * [@MeshInstance3D@7406:<MeshInstance3D#955328238053>]
-        * [@MeshInstance3D@7407:<MeshInstance3D#955361792489>]
-        * [@MeshInstance3D@7408:<MeshInstance3D#955395346922>]
-        * [@MeshInstance3D@7409:<MeshInstance3D#955428901355>]
-        * [@MeshInstance3D@7410:<MeshInstance3D#955462455789>]
-        * [@MeshInstance3D@7412:<MeshInstance3D#955529564655>]
-        * [@MeshInstance3D@7411:<MeshInstance3D#955496010224>]
-        * [@MeshInstance3D@7413:<MeshInstance3D#955563119089>]
-        * [@MeshInstance3D@7415:<MeshInstance3D#955630227956>]
-        * [@MeshInstance3D@7414:<MeshInstance3D#955596673526>]
-        * [Act_build:<Button#945110916654>(action_button.gd)] + 4
-        * [Act_trade:<Button#945547124404>(action_button.gd)] + 4
-        * [Act_research:<Button#945329020918>(action_button.gd)] + 4
-        * [@MeshInstance3D@7402:<MeshInstance3D#955194024371>]
-        * [@MeshInstance3D@7401:<MeshInstance3D#955160469941>]
-        * [@MeshInstance3D@7400:<MeshInstance3D#955126915511>]
-        * [@MeshInstance3D@7422:<MeshInstance3D#955865113029>]
-        * [@MeshInstance3D@7423:<MeshInstance3D#955898667463>]
-        * [@MeshInstance3D@7424:<MeshInstance3D#955932221897>]
-        * [@MeshInstance3D@7425:<MeshInstance3D#955965776331>]
-        * [@MeshInstance3D@7426:<MeshInstance3D#955999330765>]
-        * [@MeshInstance3D@7427:<MeshInstance3D#956032885199>]
+        * [Option0:<Button#948449578258>]
+        * [Option1:<Button#948499909907>]
+        * [@MeshInstance3D@7380:<MeshInstance3D#954422267363>]
+        * [@MeshInstance3D@7379:<MeshInstance3D#954388712932>]
+        * [@MeshInstance3D@7381:<MeshInstance3D#954455821799>]
+        * [@MeshInstance3D@7383:<MeshInstance3D#954522930664>]
+        * [@MeshInstance3D@7382:<MeshInstance3D#954489376233>]
+        * [@MeshInstance3D@7384:<MeshInstance3D#954556485101>]
+        * [@MeshInstance3D@7385:<MeshInstance3D#954590039534>]
+        * [@MeshInstance3D@7386:<MeshInstance3D#954623593967>]
+        * [@MeshInstance3D@7387:<MeshInstance3D#954657148403>]
+        * [@MeshInstance3D@7388:<MeshInstance3D#954690702836>]
+        * [@MeshInstance3D@7389:<MeshInstance3D#954724257269>]
+        * [@MeshInstance3D@7390:<MeshInstance3D#954757811705>]
+        * [@MeshInstance3D@7391:<MeshInstance3D#954791366138>]
+        * [@MeshInstance3D@7392:<MeshInstance3D#954824920571>]
+        * [@MeshInstance3D@7393:<MeshInstance3D#954858475007>]
+        * [@MeshInstance3D@7394:<MeshInstance3D#954892029440>]
+        * [@MeshInstance3D@7395:<MeshInstance3D#954925583873>]
+        * [@MeshInstance3D@7396:<MeshInstance3D#954959138308>]
+        * [@MeshInstance3D@7397:<MeshInstance3D#954992692741>]
+        * [@MeshInstance3D@7401:<MeshInstance3D#955126910473>]
+        * [@MeshInstance3D@7398:<MeshInstance3D#955026247179>]
+        * [@MeshInstance3D@7399:<MeshInstance3D#955059801613>]
+        * [@MeshInstance3D@7400:<MeshInstance3D#955093356047>]
+        * [Act_place_trade:<Button#945748446755>(action_button.gd)] + 4
+        * [Act_diplomacy:<Button#945966550574>(action_button.gd)] + 4
+        * [@MeshInstance3D@7422:<MeshInstance3D#955831554079>]
+        * [@MeshInstance3D@7417:<MeshInstance3D#955663782336>]
+        * [@MeshInstance3D@7418:<MeshInstance3D#955697336771>]
+        * [@MeshInstance3D@7419:<MeshInstance3D#955730891205>]
+        * [@MeshInstance3D@7420:<MeshInstance3D#955764445639>]
+        * [@MeshInstance3D@7421:<MeshInstance3D#955798000074>]
+        * [@MeshInstance3D@7404:<MeshInstance3D#955227574750>]
+        * [@MeshInstance3D@7405:<MeshInstance3D#955261129184>]
+        * [@MeshInstance3D@7406:<MeshInstance3D#955294683617>]
+        * [@MeshInstance3D@7407:<MeshInstance3D#955328238052>]
+        * [@MeshInstance3D@7409:<MeshInstance3D#955395346918>]
+        * [@MeshInstance3D@7408:<MeshInstance3D#955361792487>]
+        * [@MeshInstance3D@7410:<MeshInstance3D#955428901352>]
+        * [@MeshInstance3D@7411:<MeshInstance3D#955462455788>]
+        * [@MeshInstance3D@7412:<MeshInstance3D#955496010222>]
+        * [@MeshInstance3D@7415:<MeshInstance3D#955596673522>]
+        * [@MeshInstance3D@7413:<MeshInstance3D#955529564659>]
+        * [@MeshInstance3D@7414:<MeshInstance3D#955563119093>]
+        * [@MeshInstance3D@7416:<MeshInstance3D#955630227959>]
+        * [Act_build:<Button#945094139437>(action_button.gd)] + 4
+        * [Act_trade:<Button#945530347187>(action_button.gd)] + 4
+        * [Act_research:<Button#945312243701>(action_button.gd)] + 4
+        * [@MeshInstance3D@7403:<MeshInstance3D#955194024372>]
+        * [@MeshInstance3D@7402:<MeshInstance3D#955160469942>]
+        * [@MeshInstance3D@7423:<MeshInstance3D#955865113029>]
+        * [@MeshInstance3D@7424:<MeshInstance3D#955898667463>]
+        * [@MeshInstance3D@7425:<MeshInstance3D#955932221897>]
+        * [@MeshInstance3D@7426:<MeshInstance3D#955965776331>]
+        * [@MeshInstance3D@7427:<MeshInstance3D#955999330765>]
 * test_column_two_abreast_banner_leading
 * test_army_visual_label_shows_order_icon
 6/6 passed.
@@ -523,124 +523,124 @@ res://tests/test_build_mode.gd
 * test_hud_button_enters_and_done_leaves
 * test_q_toggles_and_esc_cancels
     144 Orphans
-        * [Act_bank:<Button#1246312271062>(action_button.gd)] + 4
-        * [Plot0:<Node3D#1246731701486>] + 6
-        * [Act_build_population:<Button#1245624406514>(action_button.gd)] + 4
-        * [Plot1:<Node3D#1246983361021>] + 6
-        * [Plot2:<Node3D#1247235019277>] + 6
-        * [Plot3:<Node3D#1247486677533>] + 6
-        * [Plot4:<Node3D#1247738335791>] + 6
-        * [Plot5:<Node3D#1247989994049>] + 6
-        * [Plot6:<Node3D#1248241652302>] + 6
-        * [Act_upgrade:<Button#1245842510511>(action_button.gd)] + 4
-        * [Act_trade:<Button#1242772280010>(action_button.gd)] + 4
-        * [Act_research:<Button#1242554176215>(action_button.gd)] + 4
-        * [Act_build:<Button#1242336072419>(action_button.gd)] + 4
-        * [Act_diplomacy:<Button#1243208490978>(action_button.gd)] + 4
-        * [Act_place_trade:<Button#1242990387181>(action_button.gd)] + 4
-        * [Plot7:<Node3D#1248493314512>] + 6
-        * [Plot8:<Node3D#1248744972766>] + 3
-        * [Plot9:<Node3D#1248895967723>] + 3
-        * [Plot10:<Node3D#1249046962672>] + 3
-        * [Plot11:<Node3D#1249197957629>] + 3
-        * [Plot12:<Node3D#1249348952578>] + 3
-        * [Plot13:<Node3D#1249499947535>] + 3
-        * [Plot14:<Node3D#1249650942484>] + 3
-        * [Plot15:<Node3D#1249801937441>] + 3
-        * [Plot16:<Node3D#1249952932390>] + 3
-        * [Plot17:<Node3D#1250103927360>] + 3
-        * [Plot18:<Node3D#1250254922315>] + 3
-        * [Plot19:<Node3D#1250405917266>] + 3
+        * [Act_bank:<Button#1246261939413>(action_button.gd)] + 4
+        * [Plot0:<Node3D#1246681369837>] + 6
+        * [Act_build_population:<Button#1245574074870>(action_button.gd)] + 4
+        * [Plot1:<Node3D#1246933029375>] + 6
+        * [Plot2:<Node3D#1247184687625>] + 6
+        * [Plot3:<Node3D#1247436345883>] + 6
+        * [Plot4:<Node3D#1247688004139>] + 6
+        * [Plot5:<Node3D#1247939662397>] + 6
+        * [Plot6:<Node3D#1248191320650>] + 6
+        * [Act_upgrade:<Button#1245792178864>(action_button.gd)] + 4
+        * [Act_trade:<Button#1242721948361>(action_button.gd)] + 4
+        * [Act_research:<Button#1242503844565>(action_button.gd)] + 4
+        * [Act_build:<Button#1242285740769>(action_button.gd)] + 4
+        * [Act_diplomacy:<Button#1243158159328>(action_button.gd)] + 4
+        * [Act_place_trade:<Button#1242940055531>(action_button.gd)] + 4
+        * [Plot7:<Node3D#1248442982866>] + 6
+        * [Plot8:<Node3D#1248694641120>] + 3
+        * [Plot9:<Node3D#1248845636073>] + 3
+        * [Plot10:<Node3D#1248996631026>] + 3
+        * [Plot11:<Node3D#1249147625979>] + 3
+        * [Plot12:<Node3D#1249298620932>] + 3
+        * [Plot13:<Node3D#1249449615885>] + 3
+        * [Plot14:<Node3D#1249600610838>] + 3
+        * [Plot15:<Node3D#1249751605791>] + 3
+        * [Plot16:<Node3D#1249902600744>] + 3
+        * [Plot17:<Node3D#1250053595714>] + 3
+        * [Plot18:<Node3D#1250204590665>] + 3
+        * [Plot19:<Node3D#1250355585620>] + 3
 * test_camera_frames_the_town_and_comes_back
     --- Awaiting 0.6 seconds  ---
     --- Awaiting 0.6 seconds  ---
 * test_markers_distinguish_zones_and_the_cap
     104 Orphans
-        * [Plot8:<Node3D#1432858136194>] + 3
-        * [Plot15:<Node3D#1433915100808>] + 3
-        * [Plot10:<Node3D#1433160126096>] + 3
-        * [Plot12:<Node3D#1433462116005>] + 3
-        * [Plot11:<Node3D#1433311121068>] + 3
-        * [Plot13:<Node3D#1433613110961>] + 3
-        * [Plot14:<Node3D#1433764105910>] + 3
-        * [Plot5:<Node3D#1432103162197>] + 6
-        * [Plot3:<Node3D#1431599845991>] + 6
-        * [Plot4:<Node3D#1431851504249>] + 6
-        * [Plot6:<Node3D#1432354820755>] + 6
-        * [Plot7:<Node3D#1432606479014>] + 6
-        * [Plot19:<Node3D#1434519082202>] + 3
-        * [Plot18:<Node3D#1434368087290>] + 3
-        * [Plot16:<Node3D#1434066098944>] + 3
-        * [Plot17:<Node3D#1434217094760>] + 3
-        * [Plot9:<Node3D#1433009135715>] + 3
-        * [Plot2:<Node3D#1431348191381>] + 6
-        * [Plot1:<Node3D#1431096533154>] + 6
-        * [Plot0:<Node3D#1430844874932>] + 6
+        * [Plot8:<Node3D#1432807804543>] + 3
+        * [Plot15:<Node3D#1433864769158>] + 3
+        * [Plot10:<Node3D#1433109794445>] + 3
+        * [Plot12:<Node3D#1433411784357>] + 3
+        * [Plot11:<Node3D#1433260789417>] + 3
+        * [Plot14:<Node3D#1433713774253>] + 3
+        * [Plot13:<Node3D#1433562779313>] + 3
+        * [Plot3:<Node3D#1431549514342>] + 6
+        * [Plot4:<Node3D#1431801172599>] + 6
+        * [Plot5:<Node3D#1432052830843>] + 6
+        * [Plot6:<Node3D#1432304489105>] + 6
+        * [Plot7:<Node3D#1432556147364>] + 6
+        * [Plot19:<Node3D#1434468750553>] + 3
+        * [Plot18:<Node3D#1434317755641>] + 3
+        * [Plot17:<Node3D#1434166763110>] + 3
+        * [Plot16:<Node3D#1434015768169>] + 3
+        * [Plot9:<Node3D#1432958804063>] + 3
+        * [Plot2:<Node3D#1431297859737>] + 6
+        * [Plot1:<Node3D#1431046201507>] + 6
+        * [Plot0:<Node3D#1430794543286>] + 6
 * test_tooltip_explains_the_plot
 * test_hover_shows_the_tooltip_only_in_build_mode
 * test_picking_plots_opens_a_filtered_grid
     181 Orphans
-        * [Act_build:<Button#1607307629508>(action_button.gd)] + 4
-        * [Act_research:<Button#1607525733327>(action_button.gd)] + 4
-        * [Act_trade:<Button#1607743837183>(action_button.gd)] + 4
-        * [Act_place_trade:<Button#1607961941002>(action_button.gd)] + 4
-        * [Act_diplomacy:<Button#1608180044821>(action_button.gd)] + 4
-        * [town_hall:<PanelContainer#1557093422354>] + 5
-        * [wall:<PanelContainer#1557311526217>] + 5
-        * [plot_0:<PanelContainer#1557529630037>] + 5
-        * [plot_1:<PanelContainer#1557747733861>] + 5
-        * [plot_2:<PanelContainer#1557965837681>] + 5
-        * [plot_3:<PanelContainer#1558183941503>] + 5
-        * [plot_4:<PanelContainer#1558402045324>] + 5
-        * [plot_5:<PanelContainer#1558620149187>] + 5
-        * [plot_6:<PanelContainer#1558838253010>] + 5
-        * [plot_7:<PanelContainer#1559056356831>] + 5
-        * [plot_8:<PanelContainer#1559274460692>] + 5
-        * [plot_9:<PanelContainer#1559492564552>] + 5
-        * [plot_10:<PanelContainer#1559710668378>] + 5
-        * [plot_11:<PanelContainer#1559928772200>] + 5
-        * [plot_12:<PanelContainer#1560146876019>] + 5
-        * [plot_13:<PanelContainer#1560364979843>] + 5
-        * [plot_14:<PanelContainer#1560583083664>] + 5
-        * [plot_15:<PanelContainer#1560801187487>] + 5
-        * [plot_17:<PanelContainer#1561237395124>] + 5
-        * [plot_16:<PanelContainer#1561019291317>] + 5
-        * [plot_18:<PanelContainer#1561455498946>] + 5
-        * [plot_19:<PanelContainer#1561673602767>] + 5
-        * [woodcutter:<PanelContainer#1615008375017>] + 5
-        * [quarry:<PanelContainer#1615226478853>] + 5
-        * [iron_mine:<PanelContainer#1615444582675>] + 5
-        * [farm:<PanelContainer#1615662686502>] + 5
+        * [Act_build:<Button#1607274075075>(action_button.gd)] + 4
+        * [Act_research:<Button#1607492178894>(action_button.gd)] + 4
+        * [Act_trade:<Button#1607710282750>(action_button.gd)] + 4
+        * [Act_diplomacy:<Button#1608146490388>(action_button.gd)] + 4
+        * [Act_place_trade:<Button#1607928386713>(action_button.gd)] + 4
+        * [town_hall:<PanelContainer#1557059867921>] + 5
+        * [wall:<PanelContainer#1557277971784>] + 5
+        * [plot_0:<PanelContainer#1557496075604>] + 5
+        * [plot_1:<PanelContainer#1557714179428>] + 5
+        * [plot_2:<PanelContainer#1557932283248>] + 5
+        * [plot_3:<PanelContainer#1558150387070>] + 5
+        * [plot_4:<PanelContainer#1558368490891>] + 5
+        * [plot_5:<PanelContainer#1558586594754>] + 5
+        * [plot_6:<PanelContainer#1558804698577>] + 5
+        * [plot_7:<PanelContainer#1559022802398>] + 5
+        * [plot_8:<PanelContainer#1559240906259>] + 5
+        * [plot_9:<PanelContainer#1559459010119>] + 5
+        * [plot_10:<PanelContainer#1559677113945>] + 5
+        * [plot_11:<PanelContainer#1559895217767>] + 5
+        * [plot_12:<PanelContainer#1560113321586>] + 5
+        * [plot_13:<PanelContainer#1560331425410>] + 5
+        * [plot_14:<PanelContainer#1560549529231>] + 5
+        * [plot_15:<PanelContainer#1560767633054>] + 5
+        * [plot_17:<PanelContainer#1561203840691>] + 5
+        * [plot_16:<PanelContainer#1560985736884>] + 5
+        * [plot_18:<PanelContainer#1561421944513>] + 5
+        * [plot_19:<PanelContainer#1561640048334>] + 5
+        * [woodcutter:<PanelContainer#1614974820589>] + 5
+        * [quarry:<PanelContainer#1615192924420>] + 5
+        * [iron_mine:<PanelContainer#1615411028245>] + 5
+        * [farm:<PanelContainer#1615629132069>] + 5
 * test_placing_closes_the_grid_and_stays_in_build_mode
 * test_map_clicks_in_build_mode
     157 Orphans
-        * [Act_diplomacy:<Button#1808332231252>(action_button.gd)] + 4
-        * [plot_10:<PanelContainer#1759862855464>] + 5
-        * [plot_11:<PanelContainer#1760080959286>] + 5
-        * [plot_12:<PanelContainer#1760299063108>] + 5
-        * [plot_13:<PanelContainer#1760517166928>] + 5
-        * [plot_14:<PanelContainer#1760735270750>] + 5
-        * [plot_15:<PanelContainer#1760953374573>] + 5
-        * [plot_16:<PanelContainer#1761171478393>] + 5
-        * [plot_17:<PanelContainer#1761389582215>] + 5
-        * [plot_18:<PanelContainer#1761607686034>] + 5
-        * [plot_19:<PanelContainer#1761825789853>] + 5
-        * [Act_place_trade:<Button#1808114131418>(action_button.gd)] + 4
-        * [Act_trade:<Button#1807896027625>(action_button.gd)] + 4
-        * [Act_research:<Button#1807677923823>(action_button.gd)] + 4
-        * [Act_build:<Button#1807459820016>(action_button.gd)] + 4
-        * [town_hall:<PanelContainer#1757245613409>] + 5
-        * [wall:<PanelContainer#1757463717229>] + 5
-        * [plot_0:<PanelContainer#1757681821049>] + 5
-        * [plot_1:<PanelContainer#1757899924869>] + 5
-        * [plot_2:<PanelContainer#1758118028689>] + 5
-        * [plot_3:<PanelContainer#1758336132509>] + 5
-        * [plot_4:<PanelContainer#1758554236329>] + 5
-        * [plot_5:<PanelContainer#1758772340149>] + 5
-        * [plot_6:<PanelContainer#1758990443969>] + 5
-        * [plot_8:<PanelContainer#1759426651610>] + 5
-        * [plot_9:<PanelContainer#1759644755430>] + 5
-        * [plot_7:<PanelContainer#1759208547856>] + 5
+        * [Act_diplomacy:<Button#1808248345170>(action_button.gd)] + 4
+        * [plot_10:<PanelContainer#1759778969383>] + 5
+        * [plot_11:<PanelContainer#1759997073205>] + 5
+        * [plot_12:<PanelContainer#1760215177027>] + 5
+        * [plot_13:<PanelContainer#1760433280847>] + 5
+        * [plot_14:<PanelContainer#1760651384669>] + 5
+        * [plot_15:<PanelContainer#1760869488492>] + 5
+        * [plot_16:<PanelContainer#1761087592312>] + 5
+        * [plot_17:<PanelContainer#1761305696134>] + 5
+        * [plot_18:<PanelContainer#1761523799953>] + 5
+        * [plot_19:<PanelContainer#1761741903772>] + 5
+        * [Act_place_trade:<Button#1808030245340>(action_button.gd)] + 4
+        * [Act_trade:<Button#1807812141543>(action_button.gd)] + 4
+        * [Act_research:<Button#1807594037741>(action_button.gd)] + 4
+        * [Act_build:<Button#1807375933938>(action_button.gd)] + 4
+        * [town_hall:<PanelContainer#1757161727329>] + 5
+        * [wall:<PanelContainer#1757379831149>] + 5
+        * [plot_0:<PanelContainer#1757597934969>] + 5
+        * [plot_1:<PanelContainer#1757816038789>] + 5
+        * [plot_2:<PanelContainer#1758034142609>] + 5
+        * [plot_3:<PanelContainer#1758252246429>] + 5
+        * [plot_4:<PanelContainer#1758470350249>] + 5
+        * [plot_5:<PanelContainer#1758688454069>] + 5
+        * [plot_6:<PanelContainer#1758906557889>] + 5
+        * [plot_8:<PanelContainer#1759342765530>] + 5
+        * [plot_9:<PanelContainer#1759560869350>] + 5
+        * [plot_7:<PanelContainer#1759124661776>] + 5
 157 orphans
 10/10 passed.
 
@@ -658,7 +658,7 @@ res://tests/test_building_models.gd
 * test_gate_model_scales_to_the_door_opening
 * test_fort_replaces_the_gate_when_breached
     2 Orphans
-        * [Gate:<Node3D#1839000980687>] + 1
+        * [Gate:<Node3D#1838917095175>] + 1
 * test_model_grows_with_level
 * test_unmapped_building_still_uses_primitives
 2 orphans
@@ -697,16 +697,7 @@ res://tests/test_capture_army.gd
 * test_second_capture_attempt_works
 * test_ai_armies_of_a_captured_town_are_rehomed
 * test_five_minutes_after_capture_run_cleanly
-SCRIPT ERROR: Trying to assign value of type 'int' to a variable of type 'String'.
-   at: test_five_minutes_after_capture_run_cleanly (res://tests/test_capture_army.gd:136)
-   GDScript backtrace (most recent call first):
-       [0] test_five_minutes_after_capture_run_cleanly (res://tests/test_capture_army.gd:136)
-       [1] _run_test (res://addons/gut/gut.gd:622)
-       [2] _test_the_scripts (res://addons/gut/gut.gd:835)
-    [Failed]:  Unexpected Errors:
-    [1] <engine-2>Trying to assign value of type 'int' to a variable of type 'String'.
-      at line -1
-4/5 passed.
+5/5 passed.
 
 
 res://tests/test_combat_fx.gd
@@ -811,13 +802,13 @@ res://tests/test_intel.gd
 * test_warning_banner_observes_level_gates
 * test_map_applies_fog_to_army_picking_and_battle_markers
     35 Orphans
-        * [Act_diplomacy:<Button#2315977235470>(action_button.gd)] + 4
-        * [Act_intel:<Button#2317889840119>(action_button.gd)] + 4
-        * [Act_intercept:<Button#2318359602180>(action_button.gd)] + 4
-        * [Act_build:<Button#2315104822514>(action_button.gd)] + 4
-        * [Act_research:<Button#2315322926332>(action_button.gd)] + 4
-        * [Act_trade:<Button#2315541030151>(action_button.gd)] + 4
-        * [Act_place_trade:<Button#2315759133966>(action_button.gd)] + 4
+        * [Act_diplomacy:<Button#2315843015243>(action_button.gd)] + 4
+        * [Act_intel:<Button#2317755622383>(action_button.gd)] + 4
+        * [Act_intercept:<Button#2318225384446>(action_button.gd)] + 4
+        * [Act_build:<Button#2314970604781>(action_button.gd)] + 4
+        * [Act_research:<Button#2315188708599>(action_button.gd)] + 4
+        * [Act_trade:<Button#2315406812418>(action_button.gd)] + 4
+        * [Act_place_trade:<Button#2315624916234>(action_button.gd)] + 4
 * test_watchtower_costs_resources_at_each_level
 * test_town_visual_keeps_inner_plots_private_until_capture
 * test_allies_cannot_attack_each_other
@@ -860,39 +851,39 @@ res://tests/test_main_scene.gd
 * test_no_legacy_ui_nodes
 * test_clicks_select_and_fill_the_panel
     90 Orphans
-        * [Act_info:<Button#2628587097619>(action_button.gd)] + 4
-        * [Act_build:<Button#2625047107842>(action_button.gd)] + 4
-        * [Act_research:<Button#2625265211666>(action_button.gd)] + 4
-        * [Act_trade:<Button#2625483315506>(action_button.gd)] + 4
-        * [Act_diplomacy:<Button#2625919523131>(action_button.gd)] + 4
-        * [Act_place_trade:<Button#2625701419372>(action_button.gd)] + 4
-        * [Act_build:<Button#2628368997002>(action_button.gd)] + 4
-        * [Act_upgrade:<Button#2628838761294>(action_button.gd)] + 4
-        * [Act_intel:<Button#2632630412156>(action_button.gd)] + 4
-        * [Act_gift:<Button#2632160650119>(action_button.gd)] + 4
-        * [Act_trade:<Button#2631942546337>(action_button.gd)] + 4
-        * [Act_alliance:<Button#2631472784294>(action_button.gd)] + 4
-        * [Act_capture:<Button#2631003022267>(action_button.gd)] + 4
-        * [Act_raid:<Button#2630533260222>(action_button.gd)] + 4
-        * [Act_demolish:<Button#2629962834903>(action_button.gd)] + 4
-        * [Act_info:<Button#2629308523626>(action_button.gd)] + 4
-        * [Act_train:<Button#2629526627449>(action_button.gd)] + 4
-        * [Act_new_army:<Button#2629744731272>(action_button.gd)] + 4
+        * [Act_info:<Button#2628469657110>(action_button.gd)] + 4
+        * [Act_upgrade:<Button#2628721316942>(action_button.gd)] + 4
+        * [Act_diplomacy:<Button#2625802082264>(action_button.gd)] + 4
+        * [Act_research:<Button#2625147771134>(action_button.gd)] + 4
+        * [Act_build:<Button#2624929667351>(action_button.gd)] + 4
+        * [Act_place_trade:<Button#2625583978798>(action_button.gd)] + 4
+        * [Act_trade:<Button#2625365875006>(action_button.gd)] + 4
+        * [Act_build:<Button#2628251556453>(action_button.gd)] + 4
+        * [Act_intel:<Button#2632512970308>(action_button.gd)] + 4
+        * [Act_gift:<Button#2632043209624>(action_button.gd)] + 4
+        * [Act_trade:<Button#2631825105821>(action_button.gd)] + 4
+        * [Act_alliance:<Button#2631355343794>(action_button.gd)] + 4
+        * [Act_capture:<Button#2630885581749>(action_button.gd)] + 4
+        * [Act_raid:<Button#2630415819724>(action_button.gd)] + 4
+        * [Act_info:<Button#2629191083108>(action_button.gd)] + 4
+        * [Act_train:<Button#2629409186931>(action_button.gd)] + 4
+        * [Act_new_army:<Button#2629627290752>(action_button.gd)] + 4
+        * [Act_demolish:<Button#2629845394574>(action_button.gd)] + 4
 * test_upgrade_button_queues_build_in_one_click
     25 Orphans
-        * [Act_diplomacy:<Button#2716365493873>(action_button.gd)] + 4
-        * [Act_place_trade:<Button#2716147390755>(action_button.gd)] + 4
-        * [Act_build:<Button#2715493082155>(action_button.gd)] + 4
-        * [Act_research:<Button#2715711185987>(action_button.gd)] + 4
-        * [Act_trade:<Button#2715929289808>(action_button.gd)] + 4
+        * [Act_diplomacy:<Button#2716248053368>(action_button.gd)] + 4
+        * [Act_place_trade:<Button#2716029950267>(action_button.gd)] + 4
+        * [Act_build:<Button#2715375641641>(action_button.gd)] + 4
+        * [Act_research:<Button#2715593745469>(action_button.gd)] + 4
+        * [Act_trade:<Button#2715811849293>(action_button.gd)] + 4
 * test_train_modal_trains_and_cancels
 * test_enemy_town_raid_via_picker_three_clicks
     25 Orphans
-        * [Act_place_trade:<Button#2892207494950>(action_button.gd)] + 4
-        * [Act_diplomacy:<Button#2892425599500>(action_button.gd)] + 4
-        * [Act_trade:<Button#2891989394815>(action_button.gd)] + 4
-        * [Act_build:<Button#2891553187291>(action_button.gd)] + 4
-        * [Act_research:<Button#2891771291140>(action_button.gd)] + 4
+        * [Act_build:<Button#2891435742671>(action_button.gd)] + 4
+        * [Act_place_trade:<Button#2892090054435>(action_button.gd)] + 4
+        * [Act_diplomacy:<Button#2892308159013>(action_button.gd)] + 4
+        * [Act_research:<Button#2891653850489>(action_button.gd)] + 4
+        * [Act_trade:<Button#2891871954300>(action_button.gd)] + 4
 * test_place_trade_is_visible_from_the_start_and_esc_closes_it
 * test_trade_tab_has_a_place_trade_button
 * test_offer_strip_click_buys_one_lot
@@ -922,13 +913,13 @@ res://tests/test_map_combat.gd
 * test_speeds_are_1_2_4
 * test_main_scene_draws_battles_and_banner_buttons_order
     29 Orphans
-        * [Act_build:<Button#3261910227377>(action_button.gd)] + 4
-        * [@PanelContainer@39880:<PanelContainer#3265215338969>] + 1
-        * [@PanelContainer@39882:<PanelContainer#3265752209940>] + 1
-        * [Act_diplomacy:<Button#3262782642972>(action_button.gd)] + 4
-        * [Act_research:<Button#3262128331862>(action_button.gd)] + 4
-        * [Act_place_trade:<Button#3262564540039>(action_button.gd)] + 4
-        * [Act_trade:<Button#3262346437165>(action_button.gd)] + 4
+        * [Act_build:<Button#3261826341253>(action_button.gd)] + 4
+        * [Act_diplomacy:<Button#3262698756529>(action_button.gd)] + 4
+        * [@PanelContainer@39880:<PanelContainer#3265131452861>] + 1
+        * [@PanelContainer@39882:<PanelContainer#3265668323823>] + 1
+        * [Act_research:<Button#3262044445831>(action_button.gd)] + 4
+        * [Act_place_trade:<Button#3262480653958>(action_button.gd)] + 4
+        * [Act_trade:<Button#3262262551075>(action_button.gd)] + 4
 29 orphans
 20/20 passed.
 
@@ -950,11 +941,11 @@ res://tests/test_menus_settings.gd
 * test_settings_persist_and_clamp
 * test_settings_reach_the_match
     25 Orphans
-        * [Act_trade:<Button#3359637509645>(action_button.gd)] + 4
-        * [Act_diplomacy:<Button#3360073718484>(action_button.gd)] + 4
-        * [Act_place_trade:<Button#3359855614792>(action_button.gd)] + 4
-        * [Act_build:<Button#3359201303823>(action_button.gd)] + 4
-        * [Act_research:<Button#3359419408944>(action_button.gd)] + 4
+        * [Act_trade:<Button#3359553623621>(action_button.gd)] + 4
+        * [Act_diplomacy:<Button#3359989832388>(action_button.gd)] + 4
+        * [Act_research:<Button#3359335520982>(action_button.gd)] + 4
+        * [Act_place_trade:<Button#3359771728679>(action_button.gd)] + 4
+        * [Act_build:<Button#3359117417711>(action_button.gd)] + 4
 * test_volume_zero_and_mute_route_through_master_and_persist
 * test_legacy_audio_settings_load_unmuted
 * test_ui_scale_layouts_fit
@@ -967,40 +958,40 @@ res://tests/test_menus_settings.gd
 * test_button_sounds
 * test_build_training_and_trade_sounds_follow_results
     193 Orphans
-        * [@PanelContainer@46086:<PanelContainer#3690953969200>] + 1
-        * [plot_0:<PanelContainer#3630488882819>] + 5
-        * [wall:<PanelContainer#3630270779033>] + 5
-        * [Act_place_trade:<Button#3680921194239>(action_button.gd)] + 4
-        * [iron_mine:<PanelContainer#3683521663021>] + 5
-        * [Act_diplomacy:<Button#3681139298465>(action_button.gd)] + 4
-        * [plot_6:<PanelContainer#3631797506349>] + 5
-        * [plot_10:<PanelContainer#3632669921592>] + 5
-        * [plot_13:<PanelContainer#3633324233065>] + 5
-        * [plot_15:<PanelContainer#3633760440684>] + 5
-        * [plot_8:<PanelContainer#3632233714130>] + 5
-        * [woodcutter:<PanelContainer#3683085455976>] + 5
-        * [town_hall:<PanelContainer#3630052676255>] + 5
-        * [Act_trade:<Button#3680703091502>(action_button.gd)] + 4
-        * [plot_19:<PanelContainer#3634632856534>] + 5
-        * [Act_build:<Button#3680266884312>(action_button.gd)] + 4
-        * [Act_info:<Button#3682850575760>(action_button.gd)] + 4
-        * [Act_build:<Button#3682632472111>(action_button.gd)] + 4
-        * [plot_16:<PanelContainer#3633978547002>] + 5
-        * [farm:<PanelContainer#3683739769807>] + 5
-        * [plot_2:<PanelContainer#3630925094064>] + 5
-        * [plot_12:<PanelContainer#3633106132567>] + 5
-        * [plot_11:<PanelContainer#3632888028760>] + 5
-        * [plot_7:<PanelContainer#3632015613537>] + 5
-        * [quarry:<PanelContainer#3683303563425>] + 5
-        * [plot_3:<PanelContainer#3631143198918>] + 5
-        * [plot_17:<PanelContainer#3634196652243>] + 5
-        * [plot_9:<PanelContainer#3632451822218>] + 5
-        * [Act_research:<Button#3680484991634>(action_button.gd)] + 4
-        * [plot_14:<PanelContainer#3633542341797>] + 5
-        * [plot_18:<PanelContainer#3634414757033>] + 5
-        * [plot_1:<PanelContainer#3630706992713>] + 5
-        * [plot_5:<PanelContainer#3631579407952>] + 5
-        * [plot_4:<PanelContainer#3631361304156>] + 5
+        * [plot_13:<PanelContainer#3633206791580>] + 5
+        * [plot_2:<PanelContainer#3630807649750>] + 5
+        * [@PanelContainer@46086:<PanelContainer#3690836528692>] + 1
+        * [wall:<PanelContainer#3630153338512>] + 5
+        * [plot_0:<PanelContainer#3630371442324>] + 5
+        * [Act_place_trade:<Button#3680803753739>(action_button.gd)] + 4
+        * [Act_diplomacy:<Button#3681021857675>(action_button.gd)] + 4
+        * [farm:<PanelContainer#3683622326315>] + 5
+        * [Act_trade:<Button#3680585650299>(action_button.gd)] + 4
+        * [plot_6:<PanelContainer#3631680065834>] + 5
+        * [plot_10:<PanelContainer#3632552481074>] + 5
+        * [plot_9:<PanelContainer#3632334377279>] + 5
+        * [plot_16:<PanelContainer#3633861103985>] + 5
+        * [plot_8:<PanelContainer#3632116273612>] + 5
+        * [Act_info:<Button#3682733134442>(action_button.gd)] + 4
+        * [town_hall:<PanelContainer#3629935235742>] + 5
+        * [plot_15:<PanelContainer#3633643001151>] + 5
+        * [Act_build:<Button#3682515031494>(action_button.gd)] + 4
+        * [iron_mine:<PanelContainer#3683404225045>] + 5
+        * [plot_3:<PanelContainer#3631025757342>] + 5
+        * [plot_11:<PanelContainer#3632770588244>] + 5
+        * [plot_7:<PanelContainer#3631898173024>] + 5
+        * [plot_12:<PanelContainer#3632988692071>] + 5
+        * [quarry:<PanelContainer#3683186123061>] + 5
+        * [woodcutter:<PanelContainer#3682968019263>] + 5
+        * [Act_research:<Button#3680367551115>(action_button.gd)] + 4
+        * [plot_17:<PanelContainer#3634079212208>] + 5
+        * [plot_14:<PanelContainer#3633424901280>] + 5
+        * [plot_18:<PanelContainer#3634297316514>] + 5
+        * [plot_19:<PanelContainer#3634515420334>] + 5
+        * [Act_build:<Button#3680149448220>(action_button.gd)] + 4
+        * [plot_1:<PanelContainer#3630589552196>] + 5
+        * [plot_5:<PanelContainer#3631461967437>] + 5
+        * [plot_4:<PanelContainer#3631243863639>] + 5
 * test_keybind_list_covers_every_key
 * test_site_labels_fade_when_zoomed_in
 * test_fort_gate_breaks_on_breach
@@ -1043,11 +1034,11 @@ res://tests/test_minimap_parties.gd
 * test_click_selects_own_party_and_only_centres_on_others
 * test_minimap_click_selects_the_army_in_the_match_ui
     25 Orphans
-        * [Act_build:<Button#4133755032425>(action_button.gd)] + 4
-        * [Act_place_trade:<Button#4134409344424>(action_button.gd)] + 4
-        * [Act_diplomacy:<Button#4134627448252>(action_button.gd)] + 4
-        * [Act_research:<Button#4133973137387>(action_button.gd)] + 4
-        * [Act_trade:<Button#4134191241544>(action_button.gd)] + 4
+        * [Act_build:<Button#4133671144986>(action_button.gd)] + 4
+        * [Act_place_trade:<Button#4134325458217>(action_button.gd)] + 4
+        * [Act_diplomacy:<Button#4134543562172>(action_button.gd)] + 4
+        * [Act_research:<Button#4133889251645>(action_button.gd)] + 4
+        * [Act_trade:<Button#4134107355505>(action_button.gd)] + 4
 25 orphans
 8/8 passed.
 
@@ -1133,22 +1124,22 @@ res://tests/test_phase4_flow.gd
 res://tests/test_phase_d_ui.gd
 * test_layout_hooks
     25 Orphans
-        * [Act_research:<Button#4366002035432>(action_button.gd)] + 4
-        * [Act_build:<Button#4365783931692>(action_button.gd)] + 4
-        * [Act_trade:<Button#4366220140180>(action_button.gd)] + 4
-        * [Act_diplomacy:<Button#4366656347809>(action_button.gd)] + 4
-        * [Act_place_trade:<Button#4366438244663>(action_button.gd)] + 4
+        * [Act_build:<Button#4365733600068>(action_button.gd)] + 4
+        * [Act_research:<Button#4365951704116>(action_button.gd)] + 4
+        * [Act_place_trade:<Button#4366387912343>(action_button.gd)] + 4
+        * [Act_trade:<Button#4366169808536>(action_button.gd)] + 4
+        * [Act_diplomacy:<Button#4366606016165>(action_button.gd)] + 4
 * test_queue_bar_shows_training
 * test_build_window_tabs_and_cards
     40 Orphans
-        * [Act_place_trade:<Button#4536408216062>(action_button.gd)] + 4
-        * [Act_build:<Button#4535753904691>(action_button.gd)] + 4
-        * [Act_diplomacy:<Button#4536626320951>(action_button.gd)] + 4
-        * [Act_research:<Button#4535972010809>(action_button.gd)] + 4
-        * [Act_trade:<Button#4536190115122>(action_button.gd)] + 4
-        * [Act_upgrade:<Button#4539260346884>(action_button.gd)] + 4
-        * [Act_build_population:<Button#4539042243207>(action_button.gd)] + 4
-        * [Act_bank:<Button#4539730109102>(action_button.gd)] + 4
+        * [Act_place_trade:<Button#4536357884411>(action_button.gd)] + 4
+        * [Act_trade:<Button#4536139780640>(action_button.gd)] + 4
+        * [Act_research:<Button#4535921678739>(action_button.gd)] + 4
+        * [Act_bank:<Button#4539679776391>(action_button.gd)] + 4
+        * [Act_diplomacy:<Button#4536575991993>(action_button.gd)] + 4
+        * [Act_upgrade:<Button#4539210014993>(action_button.gd)] + 4
+        * [Act_build:<Button#4535703577095>(action_button.gd)] + 4
+        * [Act_build_population:<Button#4538991912247>(action_button.gd)] + 4
 * test_banner_headline_and_buttons
 * test_tab_fade_updates_the_active_action_and_reopening_interrupts_close
 * test_parallel_training_progress_reuses_visible_bars
@@ -1158,64 +1149,64 @@ res://tests/test_phase_d_ui.gd
 * test_tutorial_covers_the_one_army_and_the_real_banner_buttons
 * test_toasts_wait_while_hidden_by_a_modal
     2 Orphans
-        * [@PanelContainer@64066:<PanelContainer#4890575247001>] + 1
+        * [@PanelContainer@64066:<PanelContainer#4890793352319>] + 1
 * test_plot_opens_the_build_grid_with_reasons
     323 Orphans
-        * [Act_diplomacy:<Button#4972431281866>(action_button.gd)] + 4
-        * [plot_19:<PanelContainer#4925924839597>] + 5
-        * [plot_12:<PanelContainer#4924398113430>] + 5
-        * [plot_7:<PanelContainer#4979209278149>] + 5
-        * [plot_10:<PanelContainer#4979863589588>] + 5
-        * [plot_9:<PanelContainer#4979645485784>] + 5
-        * [plot_8:<PanelContainer#4979427381978>] + 5
-        * [plot_4:<PanelContainer#4978554966812>] + 5
-        * [plot_19:<PanelContainer#4981826524000>] + 5
-        * [plot_2:<PanelContainer#4978118759707>] + 5
-        * [Act_build:<Button#4971558868253>(action_button.gd)] + 4
-        * [plot_18:<PanelContainer#4981608420660>] + 5
-        * [plot_14:<PanelContainer#4980736005736>] + 5
-        * [plot_7:<PanelContainer#4923307595383>] + 5
-        * [plot_12:<PanelContainer#4980299798149>] + 5
-        * [Act_build:<Button#4974830425753>(action_button.gd)] + 4
-        * [plot_13:<PanelContainer#4980517901981>] + 5
-        * [plot_13:<PanelContainer#4924616218448>] + 5
-        * [iron_mine:<PanelContainer#4975736395850>] + 5
-        * [Act_info:<Button#4975048530015>(action_button.gd)] + 4
-        * [plot_0:<PanelContainer#4977682552934>] + 5
-        * [town_hall:<PanelContainer#4977246345467>] + 5
-        * [wall:<PanelContainer#4977464449281>] + 5
-        * [town_hall:<PanelContainer#4921344661900>] + 5
-        * [Act_trade:<Button#4971995077025>(action_button.gd)] + 4
-        * [plot_3:<PanelContainer#4978336864778>] + 5
-        * [plot_6:<PanelContainer#4923089492517>] + 5
-        * [plot_11:<PanelContainer#4924180011587>] + 5
-        * [plot_2:<PanelContainer#4922217077425>] + 5
-        * [plot_16:<PanelContainer#4981172214589>] + 5
-        * [plot_14:<PanelContainer#4924834323363>] + 5
-        * [plot_8:<PanelContainer#4923525700523>] + 5
-        * [plot_9:<PanelContainer#4923743804533>] + 5
-        * [plot_1:<PanelContainer#4921998974184>] + 5
-        * [plot_10:<PanelContainer#4923961908506>] + 5
-        * [plot_16:<PanelContainer#4925270531403>] + 5
-        * [plot_17:<PanelContainer#4925488635212>] + 5
-        * [plot_15:<PanelContainer#4925052427610>] + 5
-        * [plot_18:<PanelContainer#4925706739114>] + 5
-        * [plot_6:<PanelContainer#4978991177184>] + 5
-        * [plot_5:<PanelContainer#4978773073402>] + 5
-        * [plot_3:<PanelContainer#4922435182444>] + 5
-        * [plot_4:<PanelContainer#4922653286256>] + 5
-        * [Act_research:<Button#4971776975023>(action_button.gd)] + 4
-        * [Act_place_trade:<Button#4972213182962>(action_button.gd)] + 4
-        * [plot_11:<PanelContainer#4980081697433>] + 5
-        * [wall:<PanelContainer#4921562768062>] + 5
-        * [plot_17:<PanelContainer#4981390320505>] + 5
-        * [farm:<PanelContainer#4975954502627>] + 5
-        * [plot_15:<PanelContainer#4980954113107>] + 5
-        * [plot_1:<PanelContainer#4977900659866>] + 5
-        * [quarry:<PanelContainer#4975518295419>] + 5
-        * [woodcutter:<PanelContainer#4975300191763>] + 5
-        * [plot_0:<PanelContainer#4921780872798>] + 5
-        * [plot_5:<PanelContainer#4922871391845>] + 5
+        * [plot_7:<PanelContainer#4923525697532>] + 5
+        * [plot_4:<PanelContainer#4978773069888>] + 5
+        * [plot_6:<PanelContainer#4923307593817>] + 5
+        * [woodcutter:<PanelContainer#4975518290620>] + 5
+        * [plot_10:<PanelContainer#4980081693395>] + 5
+        * [wall:<PanelContainer#4921780868014>] + 5
+        * [plot_17:<PanelContainer#4981608420348>] + 5
+        * [plot_19:<PanelContainer#4982044628140>] + 5
+        * [plot_3:<PanelContainer#4978554967273>] + 5
+        * [Act_research:<Button#4971995075822>(action_button.gd)] + 4
+        * [plot_18:<PanelContainer#4981826524466>] + 5
+        * [Act_diplomacy:<Button#4972649387388>(action_button.gd)] + 4
+        * [plot_14:<PanelContainer#4980954109565>] + 5
+        * [plot_12:<PanelContainer#4980517901977>] + 5
+        * [plot_13:<PanelContainer#4980736005823>] + 5
+        * [plot_16:<PanelContainer#4981390317280>] + 5
+        * [plot_0:<PanelContainer#4977900656737>] + 5
+        * [Act_info:<Button#4975266633852>(action_button.gd)] + 4
+        * [town_hall:<PanelContainer#4977464449304>] + 5
+        * [plot_14:<PanelContainer#4925052426559>] + 5
+        * [plot_2:<PanelContainer#4922435181243>] + 5
+        * [plot_4:<PanelContainer#4922871388862>] + 5
+        * [plot_8:<PanelContainer#4923743804509>] + 5
+        * [Act_build:<Button#4975048531071>(action_button.gd)] + 4
+        * [plot_0:<PanelContainer#4921998974094>] + 5
+        * [plot_1:<PanelContainer#4922217077927>] + 5
+        * [town_hall:<PanelContainer#4921562766518>] + 5
+        * [plot_3:<PanelContainer#4922653285652>] + 5
+        * [plot_12:<PanelContainer#4924616219934>] + 5
+        * [plot_17:<PanelContainer#4925706739048>] + 5
+        * [plot_18:<PanelContainer#4925924842862>] + 5
+        * [plot_15:<PanelContainer#4925270531445>] + 5
+        * [plot_16:<PanelContainer#4925488635286>] + 5
+        * [plot_6:<PanelContainer#4979209280974>] + 5
+        * [plot_5:<PanelContainer#4978991177210>] + 5
+        * [plot_1:<PanelContainer#4978118762127>] + 5
+        * [iron_mine:<PanelContainer#4975954501314>] + 5
+        * [Act_trade:<Button#4972213182618>(action_button.gd)] + 4
+        * [plot_2:<PanelContainer#4978336866537>] + 5
+        * [plot_5:<PanelContainer#4923089494380>] + 5
+        * [plot_19:<PanelContainer#4926142947699>] + 5
+        * [wall:<PanelContainer#4977682555343>] + 5
+        * [Act_place_trade:<Button#4972431286741>(action_button.gd)] + 4
+        * [plot_13:<PanelContainer#4924834324965>] + 5
+        * [farm:<PanelContainer#4976172605928>] + 5
+        * [Act_build:<Button#4971776975337>(action_button.gd)] + 4
+        * [plot_9:<PanelContainer#4923961909747>] + 5
+        * [plot_10:<PanelContainer#4924180013581>] + 5
+        * [plot_11:<PanelContainer#4924398117445>] + 5
+        * [plot_7:<PanelContainer#4979427385926>] + 5
+        * [plot_11:<PanelContainer#4980299801184>] + 5
+        * [plot_9:<PanelContainer#4979863593638>] + 5
+        * [plot_8:<PanelContainer#4979645490060>] + 5
+        * [quarry:<PanelContainer#4975736398826>] + 5
+        * [plot_15:<PanelContainer#4981172216896>] + 5
 323 orphans
 10/10 passed.
 
@@ -1356,109 +1347,109 @@ res://tests/test_single_army.gd
 * test_primary_army_cycles_formed_armies
 * test_space_selects_and_focuses_the_army_and_return_stays_available
     171 Orphans
-        * [Act_attack:<Button#6470334681648>(action_button.gd)] + 4
-        * [Act_raid:<Button#6470804445326>(action_button.gd)] + 4
-        * [Act_build:<Button#6466828249421>(action_button.gd)] + 4
-        * [Act_research:<Button#6467046353241>(action_button.gd)] + 4
-        * [Act_trade:<Button#6467264457061>(action_button.gd)] + 4
-        * [Act_place_trade:<Button#6467482560881>(action_button.gd)] + 4
-        * [Act_diplomacy:<Button#6467700664701>(action_button.gd)] + 4
-        * [Act_defend_outskirts:<Button#6471274211798>(action_button.gd)] + 4
-        * [Act_defend_walls:<Button#6471743973860>(action_button.gd)] + 4
-        * [Act_halt:<Button#6472213735922>(action_button.gd)] + 4
-        * [Act_recall:<Button#6472683497984>(action_button.gd)] + 4
-        * [Act_return:<Button#6473153260046>(action_button.gd)] + 4
-        * [Act_retreat:<Button#6473623022108>(action_button.gd)] + 4
-        * [Act_split:<Button#6474092784170>(action_button.gd)] + 4
-        * [Act_merge:<Button#6474562546232>(action_button.gd)] + 4
-        * [Act_fight_to_last:<Button#6475032308294>(action_button.gd)] + 4
-        * [Act_disband:<Button#6475502070356>(action_button.gd)] + 4
-        * [@MeshInstance3D@67034:<MeshInstance3D#6476005386854>]
-        * [@MeshInstance3D@67035:<MeshInstance3D#6476038941287>]
-        * [@MeshInstance3D@67036:<MeshInstance3D#6476072495721>]
-        * [@MeshInstance3D@67037:<MeshInstance3D#6476106050155>]
-        * [@MeshInstance3D@67038:<MeshInstance3D#6476139604589>]
-        * [@MeshInstance3D@67039:<MeshInstance3D#6476173159023>]
-        * [@MeshInstance3D@67040:<MeshInstance3D#6476206713457>]
-        * [@MeshInstance3D@67041:<MeshInstance3D#6476240267891>]
-        * [@MeshInstance3D@67042:<MeshInstance3D#6476273822325>]
-        * [@MeshInstance3D@67043:<MeshInstance3D#6476307376759>]
-        * [@MeshInstance3D@67044:<MeshInstance3D#6476340931193>]
-        * [@MeshInstance3D@67045:<MeshInstance3D#6476374485627>]
-        * [@MeshInstance3D@67046:<MeshInstance3D#6476408040061>]
-        * [@MeshInstance3D@67047:<MeshInstance3D#6476441594495>]
-        * [@MeshInstance3D@67048:<MeshInstance3D#6476475148929>]
-        * [@MeshInstance3D@67049:<MeshInstance3D#6476508703363>]
-        * [@MeshInstance3D@67050:<MeshInstance3D#6476542257797>]
-        * [@MeshInstance3D@67051:<MeshInstance3D#6476575812231>]
-        * [@MeshInstance3D@67052:<MeshInstance3D#6476609366665>]
-        * [@MeshInstance3D@67053:<MeshInstance3D#6476642921099>]
-        * [@MeshInstance3D@67054:<MeshInstance3D#6476676475533>]
-        * [@MeshInstance3D@67055:<MeshInstance3D#6476710029967>]
-        * [@MeshInstance3D@67056:<MeshInstance3D#6476743584401>]
-        * [@MeshInstance3D@67057:<MeshInstance3D#6476777138835>]
-        * [@MeshInstance3D@67058:<MeshInstance3D#6476810693269>]
-        * [@MeshInstance3D@67059:<MeshInstance3D#6476844247703>]
-        * [@MeshInstance3D@67060:<MeshInstance3D#6476877802137>]
-        * [@MeshInstance3D@67061:<MeshInstance3D#6476911356571>]
-        * [@MeshInstance3D@67062:<MeshInstance3D#6476944911005>]
-        * [@MeshInstance3D@67063:<MeshInstance3D#6476978465439>]
-        * [@MeshInstance3D@67064:<MeshInstance3D#6477012019873>]
-        * [@MeshInstance3D@67065:<MeshInstance3D#6477045574307>]
-        * [@MeshInstance3D@67066:<MeshInstance3D#6477079128741>]
-        * [@MeshInstance3D@67067:<MeshInstance3D#6477112683175>]
-        * [@MeshInstance3D@67068:<MeshInstance3D#6477146237609>]
-        * [@MeshInstance3D@67069:<MeshInstance3D#6477179792043>]
-        * [@MeshInstance3D@67070:<MeshInstance3D#6477213346477>]
-        * [@MeshInstance3D@67071:<MeshInstance3D#6477246900911>]
-        * [@MeshInstance3D@67072:<MeshInstance3D#6477280455345>]
-        * [@MeshInstance3D@67073:<MeshInstance3D#6477314009779>]
-        * [@MeshInstance3D@67074:<MeshInstance3D#6477347564213>]
-        * [@MeshInstance3D@67075:<MeshInstance3D#6477381118647>]
-        * [@MeshInstance3D@67076:<MeshInstance3D#6477414673081>]
-        * [@MeshInstance3D@67077:<MeshInstance3D#6477448227515>]
-        * [@MeshInstance3D@67078:<MeshInstance3D#6477481781949>]
-        * [@MeshInstance3D@67079:<MeshInstance3D#6477515336383>]
-        * [@MeshInstance3D@67080:<MeshInstance3D#6477548890817>]
-        * [@MeshInstance3D@67081:<MeshInstance3D#6477582445251>]
-        * [@MeshInstance3D@67082:<MeshInstance3D#6477615999685>]
-        * [@MeshInstance3D@67083:<MeshInstance3D#6477649554119>]
-        * [@MeshInstance3D@67084:<MeshInstance3D#6477683108553>]
-        * [@MeshInstance3D@67085:<MeshInstance3D#6477716662987>]
-        * [@MeshInstance3D@67086:<MeshInstance3D#6477750217421>]
-        * [@MeshInstance3D@67087:<MeshInstance3D#6477783771855>]
-        * [@MeshInstance3D@67088:<MeshInstance3D#6477817326289>]
-        * [@MeshInstance3D@67089:<MeshInstance3D#6477850880723>]
-        * [@MeshInstance3D@67090:<MeshInstance3D#6477884435157>]
-        * [@MeshInstance3D@67091:<MeshInstance3D#6477917989591>]
-        * [@MeshInstance3D@67092:<MeshInstance3D#6477951544025>]
-        * [@MeshInstance3D@67093:<MeshInstance3D#6477985098459>]
-        * [@MeshInstance3D@67094:<MeshInstance3D#6478018652893>]
-        * [@MeshInstance3D@67095:<MeshInstance3D#6478052207327>]
-        * [@MeshInstance3D@67096:<MeshInstance3D#6478085761761>]
-        * [@MeshInstance3D@67097:<MeshInstance3D#6478119316195>]
-        * [@MeshInstance3D@67098:<MeshInstance3D#6478152870629>]
-        * [@MeshInstance3D@67099:<MeshInstance3D#6478186425063>]
-        * [@MeshInstance3D@67100:<MeshInstance3D#6478219979497>]
-        * [@MeshInstance3D@67101:<MeshInstance3D#6478253533931>]
-        * [@MeshInstance3D@67102:<MeshInstance3D#6478287088365>]
-        * [@MeshInstance3D@67103:<MeshInstance3D#6478320642799>]
-        * [@MeshInstance3D@67104:<MeshInstance3D#6478354197233>]
-        * [@MeshInstance3D@67105:<MeshInstance3D#6478387751667>]
-        * [@MeshInstance3D@67106:<MeshInstance3D#6478421306101>]
-        * [@MeshInstance3D@67107:<MeshInstance3D#6478454860535>]
-        * [@MeshInstance3D@67108:<MeshInstance3D#6478488414969>]
-        * [@MeshInstance3D@67109:<MeshInstance3D#6478521969403>]
-        * [@MeshInstance3D@67110:<MeshInstance3D#6478555523837>]
-        * [@MeshInstance3D@67111:<MeshInstance3D#6478589078271>]
-        * [@MeshInstance3D@67112:<MeshInstance3D#6478622632705>]
-        * [@MeshInstance3D@67113:<MeshInstance3D#6478656187139>]
-        * [@MeshInstance3D@67114:<MeshInstance3D#6478689741573>]
-        * [@MeshInstance3D@67115:<MeshInstance3D#6478723296007>]
-        * [@MeshInstance3D@67116:<MeshInstance3D#6478756850441>]
-        * [@MeshInstance3D@67117:<MeshInstance3D#6478790404875>]
-        * [@MeshInstance3D@67118:<MeshInstance3D#6478823959309>]
-        * [@MeshInstance3D@67119:<MeshInstance3D#6478857513743>]
+        * [Act_raid:<Button#6470871551380>(action_button.gd)] + 4
+        * [Act_attack:<Button#6470401795651>(action_button.gd)] + 4
+        * [Act_build:<Button#6466895358280>(action_button.gd)] + 4
+        * [Act_research:<Button#6467113462100>(action_button.gd)] + 4
+        * [Act_trade:<Button#6467331565920>(action_button.gd)] + 4
+        * [Act_place_trade:<Button#6467549669740>(action_button.gd)] + 4
+        * [Act_diplomacy:<Button#6467767773560>(action_button.gd)] + 4
+        * [Act_defend_outskirts:<Button#6471341320657>(action_button.gd)] + 4
+        * [Act_defend_walls:<Button#6471811082719>(action_button.gd)] + 4
+        * [Act_halt:<Button#6472280844781>(action_button.gd)] + 4
+        * [Act_recall:<Button#6472750606843>(action_button.gd)] + 4
+        * [Act_return:<Button#6473220368905>(action_button.gd)] + 4
+        * [Act_retreat:<Button#6473690130967>(action_button.gd)] + 4
+        * [Act_split:<Button#6474159893029>(action_button.gd)] + 4
+        * [Act_merge:<Button#6474629655091>(action_button.gd)] + 4
+        * [Act_fight_to_last:<Button#6475099417153>(action_button.gd)] + 4
+        * [Act_disband:<Button#6475569179215>(action_button.gd)] + 4
+        * [@MeshInstance3D@67034:<MeshInstance3D#6476072495713>]
+        * [@MeshInstance3D@67035:<MeshInstance3D#6476106050146>]
+        * [@MeshInstance3D@67036:<MeshInstance3D#6476139604580>]
+        * [@MeshInstance3D@67037:<MeshInstance3D#6476173159014>]
+        * [@MeshInstance3D@67038:<MeshInstance3D#6476206713448>]
+        * [@MeshInstance3D@67039:<MeshInstance3D#6476240267882>]
+        * [@MeshInstance3D@67040:<MeshInstance3D#6476273822316>]
+        * [@MeshInstance3D@67041:<MeshInstance3D#6476307376750>]
+        * [@MeshInstance3D@67042:<MeshInstance3D#6476340931184>]
+        * [@MeshInstance3D@67043:<MeshInstance3D#6476374485618>]
+        * [@MeshInstance3D@67044:<MeshInstance3D#6476408040052>]
+        * [@MeshInstance3D@67045:<MeshInstance3D#6476441594486>]
+        * [@MeshInstance3D@67046:<MeshInstance3D#6476475148920>]
+        * [@MeshInstance3D@67047:<MeshInstance3D#6476508703354>]
+        * [@MeshInstance3D@67048:<MeshInstance3D#6476542257788>]
+        * [@MeshInstance3D@67049:<MeshInstance3D#6476575812222>]
+        * [@MeshInstance3D@67050:<MeshInstance3D#6476609366656>]
+        * [@MeshInstance3D@67051:<MeshInstance3D#6476642921090>]
+        * [@MeshInstance3D@67052:<MeshInstance3D#6476676475524>]
+        * [@MeshInstance3D@67053:<MeshInstance3D#6476710029958>]
+        * [@MeshInstance3D@67054:<MeshInstance3D#6476743584392>]
+        * [@MeshInstance3D@67055:<MeshInstance3D#6476777138826>]
+        * [@MeshInstance3D@67056:<MeshInstance3D#6476810693260>]
+        * [@MeshInstance3D@67057:<MeshInstance3D#6476844247694>]
+        * [@MeshInstance3D@67058:<MeshInstance3D#6476877802128>]
+        * [@MeshInstance3D@67059:<MeshInstance3D#6476911356562>]
+        * [@MeshInstance3D@67060:<MeshInstance3D#6476944910996>]
+        * [@MeshInstance3D@67061:<MeshInstance3D#6476978465430>]
+        * [@MeshInstance3D@67062:<MeshInstance3D#6477012019864>]
+        * [@MeshInstance3D@67063:<MeshInstance3D#6477045574298>]
+        * [@MeshInstance3D@67064:<MeshInstance3D#6477079128732>]
+        * [@MeshInstance3D@67065:<MeshInstance3D#6477112683166>]
+        * [@MeshInstance3D@67066:<MeshInstance3D#6477146237600>]
+        * [@MeshInstance3D@67067:<MeshInstance3D#6477179792034>]
+        * [@MeshInstance3D@67068:<MeshInstance3D#6477213346468>]
+        * [@MeshInstance3D@67069:<MeshInstance3D#6477246900902>]
+        * [@MeshInstance3D@67070:<MeshInstance3D#6477280455336>]
+        * [@MeshInstance3D@67071:<MeshInstance3D#6477314009770>]
+        * [@MeshInstance3D@67072:<MeshInstance3D#6477347564204>]
+        * [@MeshInstance3D@67073:<MeshInstance3D#6477381118638>]
+        * [@MeshInstance3D@67074:<MeshInstance3D#6477414673072>]
+        * [@MeshInstance3D@67075:<MeshInstance3D#6477448227506>]
+        * [@MeshInstance3D@67076:<MeshInstance3D#6477481781940>]
+        * [@MeshInstance3D@67077:<MeshInstance3D#6477515336374>]
+        * [@MeshInstance3D@67078:<MeshInstance3D#6477548890808>]
+        * [@MeshInstance3D@67079:<MeshInstance3D#6477582445242>]
+        * [@MeshInstance3D@67080:<MeshInstance3D#6477615999676>]
+        * [@MeshInstance3D@67081:<MeshInstance3D#6477649554110>]
+        * [@MeshInstance3D@67082:<MeshInstance3D#6477683108544>]
+        * [@MeshInstance3D@67083:<MeshInstance3D#6477716662978>]
+        * [@MeshInstance3D@67084:<MeshInstance3D#6477750217412>]
+        * [@MeshInstance3D@67085:<MeshInstance3D#6477783771846>]
+        * [@MeshInstance3D@67086:<MeshInstance3D#6477817326280>]
+        * [@MeshInstance3D@67087:<MeshInstance3D#6477850880714>]
+        * [@MeshInstance3D@67088:<MeshInstance3D#6477884435148>]
+        * [@MeshInstance3D@67089:<MeshInstance3D#6477917989582>]
+        * [@MeshInstance3D@67090:<MeshInstance3D#6477951544016>]
+        * [@MeshInstance3D@67091:<MeshInstance3D#6477985098450>]
+        * [@MeshInstance3D@67092:<MeshInstance3D#6478018652884>]
+        * [@MeshInstance3D@67093:<MeshInstance3D#6478052207318>]
+        * [@MeshInstance3D@67094:<MeshInstance3D#6478085761752>]
+        * [@MeshInstance3D@67095:<MeshInstance3D#6478119316186>]
+        * [@MeshInstance3D@67096:<MeshInstance3D#6478152870620>]
+        * [@MeshInstance3D@67097:<MeshInstance3D#6478186425054>]
+        * [@MeshInstance3D@67098:<MeshInstance3D#6478219979488>]
+        * [@MeshInstance3D@67099:<MeshInstance3D#6478253533922>]
+        * [@MeshInstance3D@67100:<MeshInstance3D#6478287088356>]
+        * [@MeshInstance3D@67101:<MeshInstance3D#6478320642790>]
+        * [@MeshInstance3D@67102:<MeshInstance3D#6478354197224>]
+        * [@MeshInstance3D@67103:<MeshInstance3D#6478387751658>]
+        * [@MeshInstance3D@67104:<MeshInstance3D#6478421306092>]
+        * [@MeshInstance3D@67105:<MeshInstance3D#6478454860526>]
+        * [@MeshInstance3D@67106:<MeshInstance3D#6478488414960>]
+        * [@MeshInstance3D@67107:<MeshInstance3D#6478521969394>]
+        * [@MeshInstance3D@67108:<MeshInstance3D#6478555523828>]
+        * [@MeshInstance3D@67109:<MeshInstance3D#6478589078262>]
+        * [@MeshInstance3D@67110:<MeshInstance3D#6478622632696>]
+        * [@MeshInstance3D@67111:<MeshInstance3D#6478656187130>]
+        * [@MeshInstance3D@67112:<MeshInstance3D#6478689741564>]
+        * [@MeshInstance3D@67113:<MeshInstance3D#6478723295998>]
+        * [@MeshInstance3D@67114:<MeshInstance3D#6478756850432>]
+        * [@MeshInstance3D@67115:<MeshInstance3D#6478790404866>]
+        * [@MeshInstance3D@67116:<MeshInstance3D#6478823959300>]
+        * [@MeshInstance3D@67117:<MeshInstance3D#6478857513734>]
+        * [@MeshInstance3D@67118:<MeshInstance3D#6478891068168>]
+        * [@MeshInstance3D@67119:<MeshInstance3D#6478924622602>]
 * test_military_intelligence_research_unlocks_split_within_the_cap
 13/13 passed.
 
@@ -1519,14 +1510,10 @@ SCRIPT ERROR: Cannot call method 'get_node_or_null' on a null value.
 * test_wall_levels_choose_real_tier_assets_and_preserve_breaches
 * test_repair_scaffold_and_aftermath_follow_burned_state
 * test_an_upgrade_finishing_on_a_burned_plot_keeps_the_damage
-    [Failed] 
-      at line 155
-    [Failed]:  [1] expected to equal [2]:  
-      at line 161
 * test_ambient_pool_is_fixed_and_headless_skips_actors
 * test_level_variant_is_used_when_available
 * test_smoke_is_attached_to_working_chimneys_and_wind_to_crops
-7/9 passed.
+8/9 passed.
 
 
 res://tests/test_zoning.gd
@@ -1546,12 +1533,6 @@ res://tests/test_zoning.gd
 = Run Summary
 ==============================================
 
-res://tests/test_capture_army.gd
-- test_five_minutes_after_capture_run_cleanly
-    [Failed]:  Unexpected Errors:
-    [1] <engine-2>Trying to assign value of type 'int' to a variable of type 'String'.
-          at line -1
-
 res://tests/test_world_juice.gd
 - test_hall_upgrade_replaces_its_art_and_plays_upgrade_cue
     [Failed]:  
@@ -1561,21 +1542,16 @@ res://tests/test_world_juice.gd
     [Failed]:  Unexpected Errors:
     [1] <engine-2>Cannot call method 'get_node_or_null' on a null value.
           at line -1
-- test_an_upgrade_finishing_on_a_burned_plot_keeps_the_damage
-    [Failed]:  
-          at line 155
-    [Failed]:  [1] expected to equal [2]:  
-          at line 161
 
 Totals
 ------
 Scripts              49
 Tests               513
-Passing Tests       510
-Failing Tests         3
-Asserts           7754/7760
-Time              55.603s
+Passing Tests       512
+Failing Tests         1
+Asserts           7765/7768
+Time              54.701s
 
 
----- 3 failing tests ----
+---- 1 failing tests ----
 

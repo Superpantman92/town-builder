@@ -71,7 +71,7 @@ func test_hall_upgrade_replaces_its_art_and_plays_upgrade_cue() -> void:
 	assert_null(first_hall.get_node_or_null("HallGrowth"))
 	var upgrades: int = Sfx.construction_upgrades
 	for expected_level: int in [2, 3]:
-		_town.stock = {"wood": 1000.0, "stone": 1000.0, "iron": 1000.0, "grain": 100.0, "gold": 1000}
+		_town.stock = {"wood": 3000.0, "stone": 3000.0, "iron": 3000.0, "grain": 100.0, "gold": 1000}
 		assert_true(Game.request_upgrade(_town.id, "town_hall"))
 		var scaffold: ConstructionSite = _scaffold(site, "town_hall")
 		assert_not_null(scaffold)
