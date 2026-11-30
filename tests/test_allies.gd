@@ -122,6 +122,30 @@ func test_joint_attack_stays_open_through_the_siege_and_credits_the_win() -> voi
 	assert_eq(int(Game.ops.stats["joint_won"]), 1)
 
 
+## Round 8 (issue #199) bug: the capture ring counts every attacker in it,
+## but the capture was checked against the lead army alone, so two allied
+## legs of 4 (capture needs 6) won the ring and still could not take the town.
+func test_two_small_allied_legs_can_take_a_town_together() -> void:
+	_ally("baron", "merchant")
+	var w: Town = Game.town("warlord")
+	w.units = {}
+	w.set_level("wall", 0)
+	var need: int = int(Defs.mil("capture_min_units"))
+	var each: int = need - 2
+	assert_lt(each, need, "neither leg could capture alone")
+	_army("baron", {"footman": each})
+	_army("merchant", {"footman": each})
+	var r: Dictionary = Game.propose_joint_attack("baron", "merchant", "warlord")
+	assert_true(bool(r["accepted"]), String(r["reason"]))
+	var o: Dictionary = r["op"]
+	var guard: int = 0
+	while AllianceOps.is_open(o) and guard < 8000:
+		Game.step(0.5)
+		guard += 1
+	assert_true(w.owner == "baron" or w.owner == "merchant", "the allies took Redmoor together (owner %s)" % w.owner)
+	assert_true(bool(o["won"]))
+
+
 func test_leg_done_and_op_won_rules() -> void:
 	assert_false(AllianceOps.leg_done(false, false, false), "still marching")
 	assert_false(AllianceOps.leg_done(true, true, false), "retreating legs still in the fight are not done")
