@@ -20,7 +20,7 @@
 		"normal": {
 			"name": "Normal",
 			"blurb": "The intended match: rivals play by the same rules as you.",
-			"ai_income": 0.88,
+			"ai_income": 0.82,
 			"ai_attack_ratio": 1.0,
 			"ai_min_army": 1.0,
 			"ai_think_interval": 1.0,

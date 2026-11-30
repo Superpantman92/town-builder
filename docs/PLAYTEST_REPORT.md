@@ -1284,3 +1284,6 @@ Harness: `./tools/playtest.sh --seeds 12 --minutes 45` on Classic, Normal, seed 
 | Cycle | Change | Human-like Normal wins (A / B) | AI-vs-AI winners (B/M/P/W) | Human-like winners (B/M/P/W) | AI-vs-AI joint (won / executed) | Human-like joint (won / executed) |
 | --- | --- | ---: | --- | --- | ---: | ---: |
 | 0 baseline | main @ b1ad2eb | 3 / 6 | 7 / 7 / 8 / 2 | 7 / 4 / 9 / 4 | 6 / 7 (0.29 per match) | 3 / 9 (0.38 per match) |
+
+### Round 9 PM adjustment after merging caravans (#203)
+With caravans on main, round-9 settings gave human-like Normal 3/12 (seeds 1000-1011). Normal `ai_income` 0.88 → 0.82: 6/12 (seeds 1000-1011) and 7/12 (seeds 2000-2011) = 54%, inside the 35-55% target. Easy stays 9/12.
