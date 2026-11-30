@@ -10,6 +10,9 @@ const MAIN_SCENE := "res://scenes/main.tscn"
 var column: VBoxContainer
 var settings: ScreenPanel
 var how_to_play: ScreenPanel
+## Issue #170: Save / Load screens.
+var save_panel: ScreenPanel
+var load_panel: ScreenPanel
 var _was_paused: bool = false
 
 
@@ -36,13 +39,17 @@ func _ready() -> void:
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(title)
 	_button("Resume", "Resume", "Back to the match (Esc)", close)
+	_button("SaveButton", "Save", "Save the match to one of 3 slots", func() -> void: _sub(save_panel))
+	_button("LoadButton", "Load", "Load a saved match or an autosave", func() -> void: _sub(load_panel))
 	_button("SettingsButton", "Settings", "Volume, UI scale, edge scroll, hotkeys", func() -> void: _sub(settings))
 	_button("HowToPlayButton", "How to Play", "The rules and every key", func() -> void: _sub(how_to_play))
 	_button("Restart", "Restart", "Start this match again (same seed, difficulty and rivals)", restart)
 	_button("QuitToMenu", "Quit to Menu", "Leave the match", quit_to_menu)
 	settings = preload("res://scripts/ui/settings_panel.gd").new()
 	how_to_play = preload("res://scripts/ui/how_to_play.gd").new()
-	for p: ScreenPanel in [settings, how_to_play]:
+	save_panel = preload("res://scripts/ui/save_load_panel.gd").new("save")
+	load_panel = preload("res://scripts/ui/save_load_panel.gd").new("load")
+	for p: ScreenPanel in [settings, how_to_play, save_panel, load_panel]:
 		p.hide()
 		add_child(p)
 		p.closed.connect(func() -> void:
@@ -75,8 +82,8 @@ func _on_visibility_changed() -> void:
 		_was_paused = Game.paused
 		Game.paused = true
 		column.show()
-		settings.hide()
-		how_to_play.hide()
+		for p: ScreenPanel in [settings, how_to_play, save_panel, load_panel]:
+			p.hide()
 	elif not Game.match_over:
 		Game.paused = _was_paused
 	Game.speed_changed.emit(Game.speed)
@@ -92,7 +99,7 @@ func close() -> void:
 
 ## Esc inside the menu: close a sub-screen, else resume.
 func back() -> void:
-	for p: ScreenPanel in [settings, how_to_play]:
+	for p: ScreenPanel in [settings, how_to_play, save_panel, load_panel]:
 		if p.visible:
 			p.close()
 			return

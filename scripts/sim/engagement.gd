@@ -77,6 +77,11 @@ func _wire_sim() -> void:
 	sim.morale_on = Commander.morale_enabled()
 
 
+## Issue #170: a loaded engagement re-wires its restored BattleSim.
+func _after_load() -> void:
+	_wire_sim()
+
+
 func _on_sim_rout(_team: int, army_id: int, unit_type: String, pos: Vector2) -> void:
 	combat_rout.emit(id, army_id, unit_type, to_world(pos))
 

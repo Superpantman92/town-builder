@@ -28,6 +28,9 @@ var combat_alert: Control
 var tut: Control
 var tips_card: Control
 var arc_hud: Control
+## Issue #170: real seconds of unpaused play since the last autosave.
+var autosave_timer: float = 0.0
+var _js_visibility: Variant = null
 
 
 func _ready() -> void:
@@ -108,6 +111,10 @@ func _ready() -> void:
 	focus_player()
 	camera_rig.edge_pan = Settings.edge_scroll
 	Settings.changed.connect(_on_settings_changed)
+	if Game.loaded_from_save:
+		Game.loaded_from_save = false
+		Game.log_event("Match loaded (%s)" % Game.format_clock(Game.clock))
+	_hook_tab_hide()
 	if Game.stress_test or StressTest.should_auto_start():
 		Game.stress_test = false
 		StressTest.consumed = true
@@ -174,7 +181,44 @@ func focus_player() -> void:
 	camera_rig.focus(Game.roads.position_of(Game.PLAYER_TOWN))
 
 
-func _process(_delta: float) -> void:
+## Issue #170: autosave every SaveGame.AUTOSAVE_INTERVAL_S of real play.
+## Returns the slot written, or "".
+func tick_autosave(delta: float) -> String:
+	if Game.paused or Game.match_over or Game.stress_test:
+		return ""
+	autosave_timer += delta
+	if autosave_timer < SaveGame.AUTOSAVE_INTERVAL_S:
+		return ""
+	return autosave_now()
+
+
+func autosave_now() -> String:
+	autosave_timer = 0.0
+	if Game.match_over:
+		return ""
+	return SaveGame.autosave(Game)
+
+
+## Autosave when the window loses focus or the browser tab is hidden.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_CLOSE_REQUEST:
+		if is_inside_tree() and autosave_timer > 5.0:
+			autosave_now()
+
+
+func _hook_tab_hide() -> void:
+	if not OS.has_feature("web"):
+		return
+	_js_visibility = JavaScriptBridge.create_callback(func(_args: Array) -> void:
+		if bool(JavaScriptBridge.eval("document.hidden", true)) and autosave_timer > 5.0:
+			autosave_now())
+	var doc: JavaScriptObject = JavaScriptBridge.get_interface("document")
+	if doc != null:
+		doc.addEventListener("visibilitychange", _js_visibility)
+
+
+func _process(delta: float) -> void:
+	tick_autosave(delta)
 	# Fights far from here run the FAR sim (5 Hz, no projectile visuals).
 	Game.view_point = camera_rig.position
 	Game.has_view = true

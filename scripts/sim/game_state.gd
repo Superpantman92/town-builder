@@ -150,6 +150,8 @@ var latest_battle_pos: Vector3 = Vector3.ZERO
 var has_latest_battle: bool = false
 ## Where the camera looks (set by the main scene every frame). Engagements
 ## farther than far_view_distance run the FAR sim at 5 Hz (docs 1.7).
+## Issue #170: true right after a save was loaded (main.gd announces it).
+var loaded_from_save: bool = false
 var view_point: Vector3 = Vector3.ZERO
 var has_view: bool = false
 
@@ -4621,3 +4623,29 @@ func _ai_hire_mercenaries(e: Dictionary, d: Dictionary) -> void:
 			best_g = Treasury.gold(t)
 	if best != "":
 		hire_mercenaries(best)
+
+
+# --- Issue #170: save / load ---
+
+## Writes the match to a save slot ("slot1".."slot3", "auto1".."auto2").
+## Returns "" or an error text.
+func save_match(slot: String) -> String:
+	if not slot.begins_with("auto"):
+		log_event("Game saved (%s)" % slot.replace("slot", "slot "))
+	return SaveGame.save_to(self, slot)
+
+
+## Loads a save slot over the current match. Returns "" or an error text.
+func load_match(slot: String) -> String:
+	var err: String = SaveGame.load_from(self, slot)
+	if err == "":
+		loaded_from_save = true
+		paused = false
+	return err
+
+
+## Called by SaveGame.restore after every object is back.
+func _after_load() -> void:
+	for e: Engagement in engagements:
+		_wire_combat(e)
+	update_production_bonuses()
