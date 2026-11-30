@@ -3,24 +3,81 @@ extends Control
 ## owner with their banner shape, army dots, battle markers and the camera
 ## frustum. Drawn in camera orientation (up = the camera's forward). Click
 ## or drag to jump the camera.
+##
+## Issue #150 party tracking: every army the player may see (the same fog /
+## intel rules as the 3D map: Game.visible_armies) is drawn in its owner's
+## colour with one marker shape per mode (raid triangle, capture diamond,
+## reinforce circle, returning square), a short heading line toward its
+## target and a fading trail; a red ring pulses on the player's town while a
+## hostile party marches on it. Every raid / capture launch the player can see
+## (its army is in sight, or it targets a site the player watches) pings the
+## origin and target, shows a short notice ("Raid: Greywatch -> Your town")
+## and plays Sfx.party_alert (a louder horn when the player is the target).
+## Clicking a party selects it (the player's own, via `army_clicked`) or
+## centres the camera on it.
 
 const EXTENT := 172.0
+## Pixel radius of a party marker and its click radius.
+const PARTY_R := 4.0
+const PICK_R := 9.0
+## Heading line length (px), trail samples and spacing (s).
+const HEADING_LEN := 14.0
+const TRAIL_POINTS := 6
+const TRAIL_EVERY := 0.6
+## Ping ripple length (s) and notice lifetime (s), most notices shown at once.
+const PING_TIME := 1.6
+const NOTICE_TIME := 5.0
+const MAX_NOTICES := 3
+
+## A party marker on the minimap was clicked: the player's own army id.
+signal army_clicked(army_id: int)
+## A raid / capture launch the player can see (tests and an AlertBus hook).
+signal party_alert(army_id: int, text: String, about_player: bool)
 
 ## Set by the UI: the CameraRig (focus(), ground_at(), yaw_deg).
 var camera_rig: Node3D
 var _timer: float = 0.0
+var _trail_timer: float = 0.0
+## army id -> Array[Vector3] recent positions (oldest first).
+var _trails: Dictionary = {}
+## "id:target" launches already announced.
+var _announced: Dictionary = {}
+## {"pos": Vector3, "age": float, "color": Color}
+var pings: Array[Dictionary] = []
+## {"text": String, "age": float, "color": Color}
+var notices: Array[Dictionary] = []
+var _notice_label: Label
 
 
 func _ready() -> void:
 	name = "Minimap"
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	tooltip_text = "Minimap: click to jump the camera"
+	tooltip_text = "Minimap: click to jump the camera, click a party to select / follow it"
 	clip_contents = true
+	_notice_label = Label.new()
+	_notice_label.name = "Notices"
+	_notice_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_notice_label.add_theme_font_size_override("font_size", 11)
+	_notice_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+	_notice_label.add_theme_constant_override("outline_size", 4)
+	_notice_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_notice_label.position = Vector2(4, 2)
+	add_child(_notice_label)
+	Game.attack_warned.connect(_on_attack_warned)
+	Game.army_removed.connect(_forget_army)
+	Game.match_started.connect(clear_alerts)
 
 
 func _process(delta: float) -> void:
 	_timer += delta
-	if _timer >= 0.2:
+	_trail_timer += delta
+	_age_alerts(delta)
+	scan_launches()
+	if _trail_timer >= TRAIL_EVERY:
+		_trail_timer = 0.0
+		_sample_trails()
+	# Pings animate every frame; otherwise a 5 Hz refresh is plenty.
+	if not pings.is_empty() or _timer >= 0.2:
 		_timer = 0.0
 		queue_redraw()
 
@@ -50,10 +107,258 @@ func _gui_input(event: InputEvent) -> void:
 		jump = mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT
 	elif event is InputEventMouseMotion:
 		jump = ((event as InputEventMouseMotion).button_mask & MOUSE_BUTTON_MASK_LEFT) != 0
+	if event is InputEventMouseButton and jump:
+		var hit: Army = party_at((event as InputEventMouse).position)
+		if hit != null:
+			click_party(hit)
+			accept_event()
+			return
 	if jump and camera_rig != null:
 		camera_rig.call("focus", map_to_world((event as InputEventMouse).position))
 		queue_redraw()
 		accept_event()
+
+
+# --- Party tracking (issue #150) ---------------------------------------------
+
+## Parties the player can legitimately see right now (fog / intel rules).
+func tracked_armies() -> Array[Army]:
+	if Game.roads == null:
+		return []
+	return Game.visible_armies(Game.PLAYER_TOWN)
+
+
+static func army_world_pos(a: Army) -> Vector3:
+	return a.world_pos if a.off_road else a.position(Game.roads)
+
+
+## Marker shape for an army's mode: "triangle" raid, "diamond" capture,
+## "square" returning, "circle" reinforce / intercept / idle.
+static func marker_shape(a: Army) -> String:
+	match a.mode:
+		Army.Mode.RAID:
+			return "triangle"
+		Army.Mode.CAPTURE:
+			return "diamond"
+		Army.Mode.RETURN:
+			return "square"
+	return "circle"
+
+
+## Road node / site the party is heading for, or "".
+static func party_target(a: Army) -> String:
+	if a.order_target != "" and Game.roads.nodes.has(a.order_target):
+		return a.order_target
+	if a.target != "" and Game.roads.nodes.has(a.target):
+		return a.target
+	return ""
+
+
+## Topmost visible party within PICK_R of minimap point `m`, or null.
+func party_at(m: Vector2) -> Army:
+	var best: Army = null
+	var best_d: float = PICK_R
+	for a: Army in tracked_armies():
+		var d: float = world_to_map(army_world_pos(a)).distance_to(m)
+		if d <= best_d:
+			best = a
+			best_d = d
+	return best
+
+
+## The player's own party is selected (and the camera follows); anyone else's
+## just centres the camera on it.
+func click_party(a: Army) -> void:
+	if camera_rig != null:
+		camera_rig.call("focus", army_world_pos(a))
+	if a.owner == Game.PLAYER_TOWN:
+		army_clicked.emit(a.id)
+	queue_redraw()
+
+
+func _sample_trails() -> void:
+	var seen: Dictionary = {}
+	for a: Army in tracked_armies():
+		seen[a.id] = true
+		var trail: Array = _trails.get(a.id, [])
+		var p: Vector3 = army_world_pos(a)
+		if trail.is_empty() or (trail[trail.size() - 1] as Vector3).distance_to(p) > 0.5:
+			trail.append(p)
+			while trail.size() > TRAIL_POINTS:
+				trail.pop_front()
+		_trails[a.id] = trail
+	for id: int in _trails.keys():
+		if not seen.has(id):
+			_trails.erase(id)
+
+
+func _on_attack_warned(a: Army, town_id: String) -> void:
+	announce_launch(a, town_id)
+
+
+## Catches every raid / capture launch, including fort attacks (which raise
+## no town warning), the frame the order is given.
+func scan_launches() -> void:
+	if Game.roads == null:
+		return
+	for a: Army in Game.armies:
+		if a.state != Army.State.MARCHING or (a.order != Army.Order.RAID and a.order != Army.Order.ATTACK):
+			continue
+		announce_launch(a, a.order_target)
+
+
+## True when the player may know about `a` heading for `target`: its own
+## party, a party in sight, or an attack on a site the player watches.
+static func launch_visible(a: Army, target: String) -> bool:
+	if a.owner == Game.PLAYER_TOWN or Game.army_visible(a, Game.PLAYER_TOWN):
+		return true
+	return target != "" and Game.watches(Game.PLAYER_TOWN, target) and Game.intel_level(Game.PLAYER_TOWN) >= 1
+
+
+static func site_label(id: String) -> String:
+	var s: Town = Game.site(id)
+	if s == null:
+		return String(Game.roads.nodes.get(id, {}).get("name", id))
+	if s.owner == Game.PLAYER_TOWN:
+		return "Your town" if Game.towns.has(id) else "Your %s" % s.display_name
+	return s.display_name
+
+
+## Pings, notice and sound for one launch; each army / target pair once.
+## Returns true when it alerted.
+func announce_launch(a: Army, target: String) -> bool:
+	if a == null or target == "" or (a.mode != Army.Mode.RAID and a.mode != Army.Mode.CAPTURE):
+		return false
+	var key: String = "%d:%s" % [a.id, target]
+	if _announced.has(key):
+		return false
+	if not launch_visible(a, target):
+		return false
+	_announced[key] = true
+	var dest: Town = Game.site(target)
+	var about_player: bool = dest != null and dest.owner == Game.PLAYER_TOWN and a.owner != Game.PLAYER_TOWN
+	var c: Color = owner_color(a.owner)
+	pings.append({"pos": Game.roads.position_of(a.origin) if Game.roads.nodes.has(a.origin) else army_world_pos(a), "age": 0.0, "color": c})
+	pings.append({"pos": Game.roads.position_of(target), "age": 0.0, "color": UiTheme.RED if about_player else c})
+	var from: Town = Game.site(a.origin)
+	var from_name: String = from.display_name if from != null else Game.owner_name(a.owner)
+	if a.owner == Game.PLAYER_TOWN:
+		from_name = a.name if a.name != "" else "Your army"
+	var text: String = "%s: %s -> %s" % ["Raid" if a.mode == Army.Mode.RAID else "Capture", from_name, site_label(target)]
+	notices.append({"text": text, "age": 0.0, "color": UiTheme.RED if about_player else Color(1, 0.92, 0.7)})
+	while notices.size() > MAX_NOTICES:
+		notices.pop_front()
+	_refresh_notices()
+	Sfx.party_alert(about_player)
+	party_alert.emit(a.id, text, about_player)
+	# Optional AlertBus autoload (not on main yet): forward when present.
+	var bus: Node = get_node_or_null("/root/AlertBus")
+	if bus != null and bus.has_method("emit_alert"):
+		bus.call("emit_alert", text, about_player)
+	queue_redraw()
+	return true
+
+
+func _forget_army(id: int) -> void:
+	_trails.erase(id)
+	var prefix: String = "%d:" % id
+	for key: String in _announced.keys():
+		if key.begins_with(prefix):
+			_announced.erase(key)
+
+
+func clear_alerts() -> void:
+	pings.clear()
+	notices.clear()
+	_announced.clear()
+	_trails.clear()
+	_refresh_notices()
+
+
+func _age_alerts(delta: float) -> void:
+	for p: Dictionary in pings:
+		p["age"] = float(p["age"]) + delta
+	pings.assign(pings.filter(func(p: Dictionary) -> bool: return float(p["age"]) < PING_TIME))
+	var before: int = notices.size()
+	for n: Dictionary in notices:
+		n["age"] = float(n["age"]) + delta
+	notices.assign(notices.filter(func(n: Dictionary) -> bool: return float(n["age"]) < NOTICE_TIME))
+	if notices.size() != before or not notices.is_empty():
+		_refresh_notices()
+
+
+func _refresh_notices() -> void:
+	if _notice_label == null:
+		return
+	var lines: PackedStringArray = []
+	var alpha: float = 0.0
+	var colour: Color = Color(1, 0.92, 0.7)
+	for n: Dictionary in notices:
+		lines.append(String(n["text"]))
+		colour = n["color"]
+		alpha = maxf(alpha, clampf((NOTICE_TIME - float(n["age"])) / 1.0, 0.0, 1.0))
+	_notice_label.text = "\n".join(lines)
+	_notice_label.size = Vector2(maxf(size.x - 8.0, 10.0), 0)
+	_notice_label.add_theme_color_override("font_color", colour)
+	_notice_label.modulate.a = alpha
+
+
+func _draw_parties() -> void:
+	var pulse: float = 0.5 + 0.5 * sin(Time.get_ticks_msec() / 160.0)
+	var threatened: Dictionary = {}
+	for a: Army in tracked_armies():
+		var c: Color = owner_color(a.owner)
+		var p: Vector2 = world_to_map(army_world_pos(a))
+		var trail: Array = _trails.get(a.id, [])
+		for i: int in trail.size():
+			var tc: Color = c
+			tc.a = 0.15 + 0.5 * float(i + 1) / float(trail.size() + 1)
+			draw_circle(world_to_map(trail[i]), 1.2, tc)
+		var goal: String = party_target(a)
+		if goal != "" and a.state == Army.State.MARCHING:
+			var to: Vector2 = world_to_map(Game.roads.position_of(goal)) - p
+			if to.length() > 1.0:
+				draw_line(p, p + to.normalized() * minf(HEADING_LEN, to.length()), Color(c, 0.85), 1.5)
+			var dest: Town = Game.site(goal)
+			if dest != null and dest.owner == Game.PLAYER_TOWN and a.owner != Game.PLAYER_TOWN \
+					and (a.mode == Army.Mode.RAID or a.mode == Army.Mode.CAPTURE):
+				threatened[goal] = true
+		_draw_marker(p, marker_shape(a), c.lightened(0.25), PARTY_R if a.name != "" or a.owner != Game.PLAYER_TOWN else PARTY_R * 0.7)
+	for id: String in threatened:
+		var tp: Vector2 = world_to_map(Game.roads.position_of(id))
+		draw_arc(tp, 9.0 + 4.0 * pulse, 0, TAU, 24, Color(UiTheme.RED, 0.9 - 0.5 * pulse), 2.0)
+
+
+func _draw_marker(p: Vector2, shape: String, c: Color, r: float) -> void:
+	var outline := Color(0, 0, 0, 0.8)
+	var pts: PackedVector2Array = []
+	match shape:
+		"triangle":
+			pts = [p + Vector2(0, -r * 1.3), p + Vector2(r * 1.15, r * 0.8), p + Vector2(-r * 1.15, r * 0.8)]
+		"diamond":
+			pts = [p + Vector2(0, -r * 1.3), p + Vector2(r * 1.1, 0), p + Vector2(0, r * 1.3), p + Vector2(-r * 1.1, 0)]
+		"square":
+			pts = [p + Vector2(-r, -r), p + Vector2(r, -r), p + Vector2(r, r), p + Vector2(-r, r)]
+		_:
+			draw_circle(p, r, c)
+			draw_arc(p, r, 0, TAU, 12, outline, 1.0)
+			return
+	draw_colored_polygon(pts, c)
+	var loop: PackedVector2Array = pts.duplicate()
+	loop.append(pts[0])
+	draw_polyline(loop, outline, 1.0)
+
+
+func _draw_pings() -> void:
+	for ping: Dictionary in pings:
+		var t: float = float(ping["age"]) / PING_TIME
+		var p: Vector2 = world_to_map(ping["pos"])
+		var c: Color = ping["color"]
+		for k: int in 2:
+			var tk: float = clampf(t * 1.4 - 0.35 * k, 0.0, 1.0)
+			if tk <= 0.0:
+				continue
+			draw_arc(p, 4.0 + 18.0 * tk, 0, TAU, 24, Color(c, (1.0 - tk) * 0.95), 2.0)
 
 
 static func owner_color(owner: String) -> Color:
@@ -81,15 +386,14 @@ func _draw() -> void:
 		var r: float = 7.0 if n["kind"] == "town" else 5.0
 		draw_circle(p, r, c)
 		draw_arc(p, r, 0, TAU, 16, Color(0, 0, 0, 0.6), 1.0)
-	for a: Army in Game.visible_armies(Game.PLAYER_TOWN):
-		var c: Color = owner_color(a.owner)
-		draw_circle(world_to_map(a.position(Game.roads)), 2.5, c.lightened(0.3))
+	_draw_parties()
 	for e: Engagement in Game.engagements:
 		if not Game.engagement_visible(e, Game.PLAYER_TOWN):
 			continue
 		var p: Vector2 = world_to_map(e.center)
 		draw_line(p + Vector2(-5, -5), p + Vector2(5, 5), UiTheme.RED, 2.0)
 		draw_line(p + Vector2(-5, 5), p + Vector2(5, -5), UiTheme.RED, 2.0)
+	_draw_pings()
 	_draw_frustum()
 	draw_rect(Rect2(Vector2.ZERO, size), UiTheme.BORDER, false, 1.0)
 

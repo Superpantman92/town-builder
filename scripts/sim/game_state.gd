@@ -2451,15 +2451,24 @@ func _end_siege(e: Engagement) -> void:
 	var captured: bool = false
 	if win == BattleSim.ATTACKER and e.sim.captured and lead != null and armies.has(lead) and War.can_capture(lead.units):
 		var home: Town = town(lead.origin)
-		_remove_away(home, lead.owner, lead.units)
-		War.apply_capture(dest, lead.owner, home.color if home != null else dest.color, lead.units,
-			production_mult_for(lead.owner))
+		# Issue #150: the player's capturing army is kept as a selectable army
+		# garrisoning the town (Defend Walls) instead of dissolving into the
+		# garrison, so the one-army rule, Space and the picker stay valid.
+		var keep_army: bool = _keeps_army_on_capture(lead)
+		if not keep_army:
+			_remove_away(home, lead.owner, lead.units)
+		War.apply_capture(dest, lead.owner, home.color if home != null else dest.color,
+			{} if keep_army else lead.units, production_mult_for(lead.owner))
 		# Every capture can change who earns the fort production bonus.
 		update_production_bonuses()
 		captured = true
-		_remove_army(lead)
+		_rehome_orphans(dest.id, def_owner)
+		if keep_army:
+			_garrison_with_army(lead, dest.id)
+		else:
+			_remove_army(lead)
 		for a: Army in e.sides[0]:
-			if armies.has(a) and a.engagement_id < 0 and a.mode != Army.Mode.RETURN:
+			if a != lead and armies.has(a) and a.engagement_id < 0 and a.mode != Army.Mode.RETURN:
 				a.turn_home()
 		site_captured.emit(dest.id, att_owner)
 		# The player's managed town may have just fallen: switch to one still held.
@@ -2491,6 +2500,64 @@ func _end_siege(e: Engagement) -> void:
 		battle_resolved.emit(lead, dest.id, result)
 	resources_changed.emit(dest.id)
 	engagement_ended.emit(e)
+
+
+## Issue #150: a player's formed army survives the capture it won. AI lords
+## keep the GDD rule (survivors become the garrison) since their controller
+## forms new strike forces from the garrison.
+func _keeps_army_on_capture(a: Army) -> bool:
+	return a != null and a.owner == PLAYER_TOWN and a.name != ""
+
+
+## Stations `a` in the captured `site_id` as its wall defence. Its units stay
+## on its home town's away books (upkeep, the one-army rule) as before.
+func _garrison_with_army(a: Army, site_id: String) -> void:
+	warnings.erase(a.id)
+	a.off_road = false
+	a.raid = {}
+	a.reform_left = 0.0
+	a.speed_mult = 1.0
+	a.intercept_army = -1
+	a.order = Army.Order.DEFEND_WALLS
+	a.order_target = site_id
+	a.mode = Army.Mode.REINFORCE
+	a.station(site_id, Army.State.DEPLOYED)
+	if a.owner == PLAYER_TOWN:
+		log_event("%s holds %s" % [a.name if a.name != "" else "Army", site(site_id).display_name])
+
+
+## Issue #150: the old owner's armies raised in a captured town (out raiding,
+## walking home) are re-homed to the owner's nearest remaining town so their
+## units, upkeep and return march stay valid. With no town left they keep the
+## old rule (disbanded when they reach the lost town).
+func _rehome_orphans(site_id: String, old_owner: String) -> void:
+	for a: Army in armies.duplicate():
+		if a.origin != site_id or a.owner != old_owner:
+			continue
+		var best: Town = null
+		var best_len: float = INF
+		for id: String in town_order:
+			var t: Town = towns[id]
+			if t.owner != old_owner or t.id == site_id:
+				continue
+			var p: Array[String] = roads.shortest_path(site_id, t.id)
+			var l: float = roads.path_length(p) if not p.is_empty() else INF
+			if best == null or l < best_len:
+				best = t
+				best_len = l
+		if best == null:
+			continue
+		var clash: bool = false
+		for other: Army in armies_of_town(best.id):
+			clash = clash or other.name == a.name
+		a.origin = best.id
+		Town.add_units(best.away, a.units)
+		if a.name != "" and clash:
+			a.name = _next_army_name(best.id)
+		if a.reinforce_target < 0 and a.engagement_id < 0 and (a.mode == Army.Mode.RETURN or a.location() == site_id):
+			if a.order == Army.Order.NONE:
+				a.order = Army.Order.RETURN
+			a.turn_home()
 
 
 ## Loot dropped by the beaten side goes to the strongest victor: banked
