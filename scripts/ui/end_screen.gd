@@ -12,6 +12,8 @@ var _stats: Label
 var chart: Control
 var summary: Dictionary = {}
 var continue_button: Button
+## Issue #217: plays the recorded match back in spectator mode.
+var replay_button: Button
 
 
 class CrownChart extends Control:
@@ -97,10 +99,18 @@ func _ready() -> void:
 		Game.continue_watching()
 		hide())
 	row.add_child(continue_button)
+	replay_button = Button.new()
+	replay_button.name = "WatchReplay"
+	replay_button.text = "Watch replay"
+	replay_button.tooltip_text = "Play this match back (1x / 4x / 16x) as a spectator"
+	replay_button.pressed.connect(watch_replay)
+	row.add_child(replay_button)
 	var menu := Button.new()
 	menu.name = "MainMenu"
 	menu.text = "Main menu"
-	menu.pressed.connect(func() -> void: get_tree().change_scene_to_file(MENU_SCENE))
+	menu.pressed.connect(func() -> void:
+		Game.stop_replay()
+		get_tree().change_scene_to_file(MENU_SCENE))
 	row.add_child(menu)
 	Game.match_ended.connect(show_result)
 	hide()
@@ -124,7 +134,22 @@ func show_result(won: bool) -> void:
 	_stats.text = stats_text(summary)
 	# Watching on only makes sense while some lord still plays.
 	continue_button.visible = Game.arc_enabled
+	replay_button.visible = replay_available()
 	show()
+
+
+## The finished match's replay file (saved by Game at match end) or the one
+## being watched.
+func replay_available() -> bool:
+	return Replay.exists(Game.match_seed) or Game.is_spectating()
+
+
+func watch_replay() -> void:
+	var r: Replay = Replay.load_file(Replay.path_for(Game.match_seed)) if not Game.is_spectating() else Game.playback
+	if r == null:
+		return
+	Game.start_replay(r)
+	get_tree().change_scene_to_file(MAIN_SCENE)
 
 
 static func stats_text(s: Dictionary) -> String:

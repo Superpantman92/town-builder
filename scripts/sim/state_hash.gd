@@ -19,8 +19,12 @@ var _root: Object
 
 ## Hex SHA-256 (first 16 hex digits) of the canonical sim state of `game`.
 static func of(game: Object) -> String:
-	var h := StateHash.new()
-	h._root = game
+	return digest(StateHash.new()._canon_root(game))
+
+
+## The canonical tree hashed by of(): sorted [name, value, ...] of `game`.
+func _canon_root(game: Object) -> Array:
+	_root = game
 	var props: Array = []
 	var names: Array[String] = []
 	for p: Dictionary in game.get_property_list():
@@ -33,8 +37,8 @@ static func of(game: Object) -> String:
 	names.sort()
 	for n: String in names:
 		props.append(n)
-		props.append(h._canon(game.get(n)))
-	return digest(props)
+		props.append(_canon(game.get(n)))
+	return props
 
 
 ## Hex digest of any canonical Variant tree.

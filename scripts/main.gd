@@ -139,6 +139,10 @@ func _ready() -> void:
 		end.theme = UiTheme.get_theme()
 		$UI.add_child(end)
 	Game.match_ended.connect(_on_match_ended)
+	if Game.is_spectating():
+		# Issue #217: replay = spectator mode. The HUD shows but takes no orders.
+		ui.mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_DISABLED
+		$UI.add_child(ReplayBar.new())
 	# Issue #195: Wonders & Titles panel.
 	var realm := RealmPanel.new()
 	realm.theme = UiTheme.get_theme()
@@ -550,6 +554,25 @@ static func road_edge_at(ground: Vector3) -> Array:
 
 # Catch the rest of a map gesture before GUI picking, even if a finger crosses a card.
 # Contacts that start on controls stay with Godot's native UI touch handling.
+## Issue #217: a replay only takes speed keys (1 / 2 / 3 = 1x / 4x / 16x) and
+## Space (pause). Clicks and other hotkeys would change the recorded match.
+func _spectator_input(event: InputEvent) -> void:
+	if not (event is InputEventKey and event.pressed and not event.echo):
+		return
+	var key: int = (event as InputEventKey).keycode
+	var bar: ReplayBar = $UI.get_node_or_null("ReplayBar")
+	if key in [KEY_1, KEY_2, KEY_3]:
+		var s: float = Game.REPLAY_SPEEDS[key - KEY_1]
+		if bar != null:
+			bar.set_speed(s)
+		else:
+			Game.speed = s
+		get_viewport().set_input_as_handled()
+	elif key == KEY_SPACE:
+		Game.paused = not Game.paused
+		get_viewport().set_input_as_handled()
+
+
 func _input(event: InputEvent) -> void:
 	if camera_rig.presentation_active:
 		return
@@ -563,6 +586,9 @@ func _input(event: InputEvent) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if camera_rig.presentation_active or (campaign_result != null and campaign_result.visible):
+		return
+	if Game.is_spectating():
+		_spectator_input(event)
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		var input: InputEventKey = event

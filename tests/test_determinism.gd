@@ -82,13 +82,13 @@ func test_hash_ignores_dictionary_insertion_order() -> void:
 	var h: String = Game.state_hash()
 	var t: Town = Game.player_town()
 	var flipped: Dictionary = {}
-	var keys: Array = t.resources.keys()
+	var keys: Array = t.stock.keys()
 	keys.reverse()
 	for k: Variant in keys:
-		flipped[k] = t.resources[k]
-	t.resources = flipped
+		flipped[k] = t.stock[k]
+	t.stock = flipped
 	assert_eq(Game.state_hash(), h, "same content, other key order -> same hash")
-	t.resources[keys[0]] = float(t.resources[keys[0]]) + 1.0
+	t.stock[keys[0]] = float(t.stock[keys[0]]) + 1.0
 	assert_ne(Game.state_hash(), h, "a changed value changes the hash")
 
 
@@ -152,16 +152,17 @@ func test_replay_reproduces_the_end_state() -> void:
 func test_commands_inside_the_sim_step_are_not_recorded() -> void:
 	_live(31, MapGen.CLASSIC)
 	Game.advance_ticks(_ticks(120.0))
-	for c: Dictionary in Game.recorder.commands:
-		fail_test("AI command recorded: %s" % c)
+	assert_true(Game.armies.size() > 0 or Game.clock > 0.0)
+	assert_eq(Game.recorder.commands.size(), 0, "AI orders inside the step are not player commands")
 
 
 func test_nested_api_calls_record_once() -> void:
 	_live(32, MapGen.CLASSIC)
+	Town.add_units(Game.player_town().units, {"footman": 8})
+	var a: Army = Game.create_army(Game.PLAYER_TOWN, {"footman": 8})
+	assert_not_null(a)
 	var before: int = Game.recorder.commands.size()
-	var armies: Array = Game.armies_of(Game.PLAYER_TOWN)
-	assert_false(armies.is_empty())
-	Game.split_half((armies[0] as Army).id)
+	Game.split_half(a.id)
 	assert_eq(Game.recorder.commands.size(), before + 1, "split_half is one command")
 	assert_eq(String(Game.recorder.commands.back()["cmd"]), "split_half")
 	assert_eq(Game._cmd_depth, 0, "guards released")

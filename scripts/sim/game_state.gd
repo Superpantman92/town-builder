@@ -230,6 +230,7 @@ func new_game(seed_value: int = -1, p_difficulty: String = "", p_ai_count: int =
 	battle_feed.clear()
 	_next_engagement_id = 1
 	has_latest_battle = false
+	latest_battle_pos = Vector3.ZERO
 	warnings.clear()
 	diplomacy = Diplomacy.new()
 	market = Market.new()
@@ -9359,8 +9360,8 @@ func _reset_determinism(mission_id: String, skip_story: bool) -> void:
 	tick_count = 0
 	_tick_acc = 0.0
 	hash_trace.clear()
-	if playback != null:
-		return
+	# A new match ends any replay; start_replay() sets playback after this.
+	playback = null
 	recorder = Replay.new()
 	recorder.seed_value = match_seed
 	recorder.difficulty = difficulty
