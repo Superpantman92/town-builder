@@ -16,6 +16,10 @@ const RANK := {"calm": 0, "tension": 1, "battle": 2, "victory": 3, "defeat": 3}
 static var _cfg: Dictionary = {}
 
 var mood: String = "calm"
+## True when licensed tracks are in the lumbria_music/ slots: whole tracks
+## crossfade (only the current mood's track plays) instead of layering
+## battle drums over the calm theme like the procedural score.
+var exclusive: bool = false
 var winter: bool = false
 ## Seconds since the desired mood was last at or above the current one.
 var _calm_for: float = 0.0
@@ -116,6 +120,10 @@ func layer_targets() -> Dictionary:
 	if mood in ["victory", "defeat"]:
 		return out
 	var base: String = "winter" if winter else "calm"
+	if exclusive:
+		var only: String = mood if mood in ["tension", "battle"] else base
+		out[only] = float(gains.get(only, 0.5))
+		return out
 	var base_mult: float = 1.0
 	match mood:
 		"tension":

@@ -47,6 +47,8 @@ func _ready() -> void:
 	stinger_player.bus = BUS
 	add_child(stinger_player)
 	_queue = ["calm", "battle", "tension", "winter"]
+	# Licensed tracks present: crossfade whole tracks instead of layering.
+	director.exclusive = uses_licensed_tracks()
 	Game.match_started.connect(_on_match_started)
 	Game.match_ended.connect(_on_match_ended)
 
@@ -120,7 +122,9 @@ func _bake_step() -> void:
 ## stays on the same beat.
 func _start_ready_layers() -> void:
 	var lead: AudioStreamPlayer = players["calm"]
-	var at: float = lead.get_playback_position() if lead.playing else 0.0
+	# Licensed tracks differ in length, so they start from the top; the
+	# procedural loops share one length and stay on the beat.
+	var at: float = lead.get_playback_position() if lead.playing and not director.exclusive else 0.0
 	for l: String in players:
 		var p: AudioStreamPlayer = players[l]
 		if p.stream != null and not p.playing:
@@ -151,6 +155,15 @@ static func track_stream(slot: String) -> AudioStream:
 		if "loop" in stream:
 			stream.set("loop", true)
 	return stream
+
+
+## True when any music layer has a licensed track in its slot.
+static func uses_licensed_tracks() -> bool:
+	for l: String in MusicDirector.LAYERS:
+		var path: String = track_path(l)
+		if path != "" and ResourceLoader.exists(path):
+			return true
+	return false
 
 
 ## Seconds in one loop.

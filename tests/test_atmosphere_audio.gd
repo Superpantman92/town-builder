@@ -175,3 +175,17 @@ func test_music_files_slots_match_the_artlist_brief() -> void:
 	for slot: String in expect:
 		if not ResourceLoader.exists(Music.track_path(slot)):
 			assert_null(Music.track_stream(slot))
+
+
+func test_licensed_tracks_crossfade_instead_of_layering() -> void:
+	var d := MusicDirector.new()
+	d.update({"battle": true, "tension": false, "winter": false, "over": false, "won": false}, 1.0)
+	var layered: Dictionary = d.layer_targets()
+	assert_gt(float(layered["calm"]), 0.0, "procedural score layers drums over the calm theme")
+	assert_gt(float(layered["battle"]), 0.0)
+	d.exclusive = true
+	var swapped: Dictionary = d.layer_targets()
+	assert_eq(float(swapped["calm"]), 0.0, "licensed tracks: only the battle track plays")
+	assert_eq(float(swapped["tension"]), 0.0)
+	assert_gt(float(swapped["battle"]), 0.0)
+	assert_false(Music.uses_licensed_tracks(), "no licensed files are committed yet")
