@@ -81,7 +81,7 @@ func test_build_window_tabs_and_cards() -> void:
 		var bb: Button = ui.modal.build_tab._rows[target]["button"]
 		if bb.disabled:
 			blocked += 1
-			assert_true(bb.text in ["Upgrade", "Build", "Build here", "Repair"], target + " keeps its action label")
+			assert_true(bb.text in ["Upgrade", "Upgrade Wall", "Build", "Build here", "Repair"], target + " keeps its action label")
 			assert_string_contains(bb.tooltip_text, "\n", target + " has a detailed tooltip")
 	assert_gt(blocked, 0, "some cards are locked at the start")
 	assert_true(ui.modal.build_tab._rows.has("plot:0"), "every plot has a card")
@@ -189,7 +189,7 @@ func test_trade_board_place_and_dismiss() -> void:
 	strip.call("refresh")
 	await wait_process_frames(1)
 	var own: Button = strip.find_child("Offer%d" % int(mine["id"]), true, false)
-	assert_true((own.find_child("Bonus", true, false) as Label).visible, "seller bonus is shown")
+	assert_eq((own.find_child("Bonus", true, false) as Label).visible, TradeBoard.bonus_gold(mine, Game.player_town().level("market")) > 0, "seller bonus shown only when non-zero")
 	await wait_seconds(TradeCardMotion.LOCK_TIME + 0.08)
 	(own.find_child("Dismiss", true, false) as Button).pressed.emit()
 	assert_true(Game.trade_offer(int(mine["id"])).is_empty(), "dismiss withdraws your own offer")

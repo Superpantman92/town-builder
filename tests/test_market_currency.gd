@@ -179,7 +179,6 @@ func test_top_bar_and_trade_tile_show_gold_and_market_values() -> void:
 	ui.top_bar.call("refresh")
 	assert_string_contains((ui.top_bar.find_child("Gold", true, false) as Label).text, "30")
 	assert_null(ui.top_bar.find_child("Silver", true, false), "no silver label")
-	assert_not_null(ui.top_bar.find_child("NetRate", true, false), "net rate is shown next to gold")
 	assert_eq((ui.top_bar.find_child("Price_wood", true, false) as Label).text, "1g")
 	assert_eq((ui.top_bar.find_child("Price_iron", true, false) as Label).text, "2g")
 	var offer: Dictionary = Game.place_trade_offer("merchant", "wood", "gold", Vector2i(1, 1), 5.0)

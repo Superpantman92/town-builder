@@ -297,6 +297,7 @@ func test_army_column_poses_are_clock_driven_and_keep_the_figure_cap() -> void:
 	var visual: Node3D = preload("res://scenes/art/army.tscn").instantiate()
 	visual._animate = true
 	add_child_autofree(visual)
+	Game.player_town().stock["gold"] = 1000  # PR #141: raids cost gold to launch
 	var army: Army = _army("player", {"footman": 240})
 	visual.sync(army)
 	var figure: Node3D = visual.get_node("Column").get_child(1)

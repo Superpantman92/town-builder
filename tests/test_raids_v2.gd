@@ -213,8 +213,8 @@ func test_placement_rules_for_player_and_ai() -> void:
 	var outside: int = t.outside_plots()[0]
 	var inside: int = 0
 	t.stock = {"wood": 500.0, "stone": 500.0, "iron": 500.0, "grain": 500.0, "gold": 500}
-	assert_eq(t.build_block_reason(outside, "barracks"), "Raw production only outside the walls")
-	assert_eq(t.build_block_reason(inside, "woodcutter"), "Production goes outside the walls")
+	assert_eq(t.build_block_reason(outside, "barracks"), "Inside the walls only")
+	assert_eq(t.build_block_reason(inside, "woodcutter"), "Outside only")
 	assert_eq(t.build_block_reason(outside, "woodcutter"), "")
 	assert_eq(t.build_block_reason(inside, "barracks"), "")
 	assert_false(Game.request_build("player", outside, "barracks"))

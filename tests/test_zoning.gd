@@ -70,7 +70,7 @@ func test_player_cannot_place_raw_production_inside() -> void:
 			continue
 		for b: String in OUTSIDE:
 			assert_false(t.can_place(b, i), "%s inside plot %d" % [b, i])
-			assert_eq(t.build_block_reason(i, b), "Production goes outside the walls")
+			assert_eq(t.build_block_reason(i, b), "Outside only")
 			assert_false(Game.request_build("player", i, b))
 			assert_eq(String(t.plots[i]["building"]), "")
 

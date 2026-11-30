@@ -14,6 +14,9 @@ func before_each() -> void:
 		(Game.towns[id] as Town).away = {}
 	Game.armies.clear()
 	Game.warnings.clear()
+	# PR #141: launching a capture costs gold; keep every lord solvent here.
+	for id: String in Game.town_order:
+		(Game.towns[id] as Town).stock["gold"] = 1000
 
 
 func after_each() -> void:

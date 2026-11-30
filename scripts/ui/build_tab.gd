@@ -257,11 +257,11 @@ func _refresh_overview(t: Town) -> void:
 		var sel: Dictionary = {"kind": "building", "site": town_id, "target": key, "army": -1}
 		if key == "town_hall":
 			sel = {"kind": "own_town", "site": town_id, "target": "", "army": -1}
-		var shown: String = ActionCatalog.disabled_reason(sel, "upgrade")
+		# Short action label; the block reason lives in the tooltip (#148).
 		if key == "wall":
-			btn.text = "Upgrade Wall" if reason == "" else shown
+			btn.text = "Upgrade Wall"
 		else:
-			btn.text = ("Build" if lv == 0 else "Upgrade") if reason == "" else shown
+			btn.text = "Build" if lv == 0 else "Upgrade"
 		btn.tooltip_text = ActionCatalog.tooltip_text(sel, "upgrade")
 		if reason == "Burned":
 			var i: int = Town.plot_index(key)

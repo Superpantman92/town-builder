@@ -40,8 +40,10 @@ func setup(offer: Dictionary, take: Callable, dismiss: Callable, take_all: Calla
 	_seller = _label(heading, UiTheme.SMALL_TEXT, UiTheme.TEXT)
 	_seller.add_theme_font_override("font", UiTheme.semibold())
 	_seller.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_seller.name = "Offerer"
 	_lots = _label(heading, UiTheme.CAPTION_TEXT, UiTheme.MUTED)
 	_lots.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
+	_lots.name = "Lots"
 	dismiss_button = Button.new()
 	dismiss_button.name = "Dismiss"
 	dismiss_button.focus_mode = Control.FOCUS_NONE

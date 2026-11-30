@@ -105,10 +105,10 @@ func test_top_bar_shows_only_gold_and_net_rate() -> void:
 	assert_string_contains(gold.text, "30")
 	assert_eq(Game.gold_of("player"), 30)
 	assert_false(Game.has_method("silver_of"), "Game.silver_of is gone")
-	assert_not_null(ui.top_bar.find_child("NetRate", true, false), "net rate label")
 	Game.player_town().set_level("town_hall", 2)
 	ui.top_bar.call("refresh")
-	assert_eq((ui.top_bar.find_child("NetRate", true, false) as Label).text, "+1g")
+	await wait_seconds(0.5)
+	assert_string_contains((ui.top_bar.find_child("Gold", true, false) as Label).text, "+1g", "net gold rate rides on the gold chip")
 
 
 func test_new_game_resets_the_gold_balance() -> void:

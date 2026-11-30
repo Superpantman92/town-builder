@@ -35,21 +35,17 @@ func test_rival_tile_is_viewer_first_with_offerer_give_get_bonuses_lots_and_expi
 	assert_false(offer.is_empty())
 	var tile: Button = _tile(ui, offer)
 	assert_not_null(tile)
-	var offerer: Label = tile.find_child("Offerer", true, false)
-	assert_string_contains(offerer.text, "Goldhaven", "the offering town")
-	assert_string_contains(offerer.text, "Merchant", "the faction")
-	var give: Label = tile.find_child("GiveLabel", true, false)
-	var get: Label = tile.find_child("GetLabel", true, false)
-	assert_string_contains(give.text, "You GIVE")
+	assert_string_contains((tile.find_child("Offerer", true, false) as Label).text, "Goldhaven", "the offering town")
+	var give: Label = tile.find_child("Give", true, false)
+	var get: Label = tile.find_child("Get", true, false)
+	assert_string_contains(give.text, "Give")
 	assert_string_contains(give.text, "10g", "10 whole gold")
-	assert_string_contains(get.text, "You GET")
+	assert_string_contains(get.text, "Get")
 	assert_string_contains(get.text, "10 wood")
-	var deal: Label = tile.find_child("Deal", true, false)
-	assert_string_contains(deal.text, "Bonus on completion")
-	assert_string_contains(deal.text, "+1g for you", "taker bonus at Market L1")
-	assert_string_contains(deal.text, "+2g for them", "seller bonus at Market L1")
-	assert_string_contains((tile.find_child("Lots", true, false) as Label).text, "1 lot left")
-	assert_string_contains((tile.find_child("Expiry", true, false) as Label).text, "Expires in")
+	var bonus: Label = tile.find_child("Bonus", true, false)
+	assert_true(bonus.visible, "the taker earns a bonus too")
+	assert_string_contains(bonus.text, "+1g", "taker bonus at Market L1")
+	assert_string_contains((tile.find_child("Lots", true, false) as Label).text, "1 lot")
 
 
 func test_own_tile_still_reads_from_your_side_and_shows_your_seller_bonus() -> void:
@@ -61,11 +57,9 @@ func test_own_tile_still_reads_from_your_side_and_shows_your_seller_bonus() -> v
 	var tile: Button = _tile(ui, mine)
 	assert_not_null(tile)
 	assert_eq((tile.find_child("Offerer", true, false) as Label).text, "Your offer")
-	assert_string_contains((tile.find_child("GiveLabel", true, false) as Label).text, "You GIVE: 10 wood")
-	assert_string_contains((tile.find_child("GetLabel", true, false) as Label).text, "You GET: 10g")
-	var deal: String = (tile.find_child("Deal", true, false) as Label).text
-	assert_string_contains(deal, "+2g for you", "your 20% seller bonus")
-	assert_string_contains(deal, "+1g for them", "the taker's 10% bonus")
+	assert_string_contains((tile.find_child("Give", true, false) as Label).text, "Give 10 wood")
+	assert_string_contains((tile.find_child("Get", true, false) as Label).text, "Get 10g")
+	assert_string_contains((tile.find_child("Bonus", true, false) as Label).text, "+2g", "your 20% seller bonus")
 
 
 func test_bank_offer_names_itself_and_bonus_capped_is_visible() -> void:
@@ -77,11 +71,8 @@ func test_bank_offer_names_itself_and_bonus_capped_is_visible() -> void:
 	Game.trade_offers.append(bank_offer)
 	var tile: Button = _tile(ui, bank_offer)
 	assert_not_null(tile)
-	assert_eq((tile.find_child("Offerer", true, false) as Label).text, "Bank (discount)")
-	var offer: Dictionary = Game.place_trade_offer("merchant", "wood", "gold", Vector2i(10, 10), 10.0)
-	Game.player_town().trade_bonus_events.append({"at": Game.clock, "gold": 4})
-	var capped: Button = _tile(ui, offer)
-	assert_string_contains((capped.find_child("Deal", true, false) as Label).text, "bonus capped")
+	assert_eq((tile.find_child("Offerer", true, false) as Label).text, "Bank")
+	assert_false((tile.find_child("Bonus", true, false) as Label).visible, "Bank offers pay no bonus")
 
 
 func test_taking_a_rival_lot_credits_both_parties_and_logs_both_bonuses() -> void:

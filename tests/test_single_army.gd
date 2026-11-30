@@ -142,7 +142,7 @@ func test_train_screen_from_the_archery_range_only_offers_archers() -> void:
 # --- Town centre ---------------------------------------------------------------
 
 func test_town_centre_is_build_population_and_upgrade() -> void:
-	assert_eq(ActionCatalog.actions_for(ActionCatalog.sel_site("player")), ["build_population", "upgrade"] as Array[String])
+	assert_eq(ActionCatalog.actions_for(ActionCatalog.sel_site("player")), ["build_population", "upgrade", "bank"] as Array[String])
 	for id: String in ["build", "research", "trade", "place_trade", "diplomacy", "new_army", "defend_walls"]:
 		assert_false(ActionCatalog.actions_for(ActionCatalog.sel_site("player")).has(id), id)
 
