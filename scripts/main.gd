@@ -200,6 +200,9 @@ func managed_plot_at(ground: Vector3) -> int:
 
 func _on_match_ended(_won: bool) -> void:
 	Game.paused = true
+	if Game.campaign.active():
+		ui.top_bar.close_popovers()
+		ui.mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_DISABLED
 
 
 func focus_player() -> void:

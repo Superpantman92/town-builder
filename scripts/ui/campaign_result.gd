@@ -46,7 +46,8 @@ func show_result(won: bool) -> void:
 		if total > 0:
 			add_text("%d of %d bonus stars earned" % [stars, total])
 	if not Game.campaign.story_skipped:
-		add_text("“%s”" % String(mission["story"]["victory" if won else "defeat"]))
+		add_text("%s · “%s”" % [Game.owner_name(String(mission["lord"])),
+			String(mission["story"]["victory" if won else "defeat"])])
 	var buttons := VBoxContainer.new()
 	content.add_child(buttons)
 	var next: String = Campaign.next_id(Game.campaign.mission_id)

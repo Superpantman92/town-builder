@@ -2,10 +2,10 @@ class_name CampaignProgress
 extends RefCounted
 ## Campaign completion outlives individual matches and save slots.
 
-const PATH := "user://campaign.json"
+static var path: String = "user://campaign.json"
 
 
-static func read(path: String = PATH) -> Dictionary:
+static func read() -> Dictionary:
 	if not FileAccess.file_exists(path):
 		return {}
 	var raw: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
@@ -25,11 +25,11 @@ static func unlocked(id: String, completed: Dictionary) -> bool:
 
 ## Reads the latest completion before merging, so an older match save or a
 ## replay with fewer bonus stars cannot overwrite a better result.
-static func record(id: String, stars: int, path: String = PATH) -> Error:
+static func record(id: String, stars: int) -> Error:
 	var mission: Dictionary = Campaign.mission(id)
 	if mission.is_empty():
 		return ERR_INVALID_PARAMETER
-	var completed: Dictionary = read(path)
+	var completed: Dictionary = read()
 	var best: int = clampi(stars, 0, (mission.get("bonus", []) as Array).size())
 	if int(completed.get(id, -1)) >= best:
 		return OK

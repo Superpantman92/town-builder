@@ -27,7 +27,7 @@
     {
       "id": "a_price_for_timber", "name": "A Price for Timber", "lord": "merchant",
       "style": "crossroads", "size": "small", "seed": 19402, "difficulty": "easy",
-      "mid_at_s": 30,
+      "mid_at_s": 30, "mid_goal": "market",
       "rivals": {"merchant": "merchant"},
       "features": ["economy", "market"],
       "start": {

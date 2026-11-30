@@ -16,7 +16,7 @@ var _skip_story: bool = false
 
 
 func _init() -> void:
-	super(String(Defs.campaign["title"]), Vector2(740, 530))
+	super(String(Defs.campaign["title"]), Vector2(740, 420))
 	name = "CampaignMap"
 
 
@@ -37,6 +37,7 @@ func show_map() -> void:
 	_clear()
 	title_label.text = String(Defs.campaign["title"])
 	close_button.tooltip_text = "Back to title (Esc)"
+	fit()
 	var board := RouteBoard.new()
 	board.name = "MissionRoute"
 	board.configure(CampaignProgress.read())
@@ -52,6 +53,7 @@ func show_briefing(id: String) -> void:
 	_clear()
 	title_label.text = String(mission["name"])
 	close_button.tooltip_text = "Back to mission map (Esc)"
+	fit()
 	var intro := HBoxContainer.new()
 	intro.add_theme_constant_override("separation", UiTheme.GAP)
 	content.add_child(intro)
@@ -82,6 +84,7 @@ func show_briefing(id: String) -> void:
 	var skip := CheckBox.new()
 	skip.name = "SkipLordStory"
 	skip.text = "Skip lord messages"
+	skip.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	skip.button_pressed = _skip_story
 	skip.toggled.connect(func(on: bool) -> void: _skip_story = on)
 	content.add_child(skip)
@@ -93,6 +96,12 @@ func show_briefing(id: String) -> void:
 	launch.custom_minimum_size.y = 44
 	launch.pressed.connect(func() -> void: mission_requested.emit(id, _skip_story))
 	content.add_child(launch)
+
+
+func fit() -> void:
+	if is_inside_tree():
+		wanted.y = 540.0 if _briefing.is_empty() and get_viewport_rect().size.x < 565.0 else 420.0
+	super.fit()
 
 
 func close() -> void:
@@ -209,7 +218,11 @@ class RouteBoard extends Control:
 			var a: Vector2 = _positions[i - 1]
 			var b: Vector2 = _positions[i]
 			var curve := Curve2D.new()
-			var offset := Vector2(0, -28) if absf(a.x - b.x) > 8.0 else Vector2(signf(a.x - size.x * 0.5) * 40.0, 0)
+			var offset := Vector2(0, -28)
+			if absf(a.x - b.x) <= 8.0:
+				var right: bool = a.x >= size.x * 0.5
+				var room: float = size.x - a.x if right else a.x
+				offset = Vector2(maxf(0.0, room - 16.0) * (1.0 if right else -1.0), 0.0)
 			curve.add_point(a, Vector2.ZERO, (b - a) / 3.0 + offset)
 			curve.add_point(b, (a - b) / 3.0 + offset, Vector2.ZERO)
 			var points: PackedVector2Array = curve.get_baked_points()

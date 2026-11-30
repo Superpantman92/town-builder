@@ -4,28 +4,27 @@ extends GutTest
 const PROGRESS_FIXTURE := "user://test_campaign_progress.json"
 const SAVE_FIXTURE := "campaign_test"
 
-var _old_progress: PackedByteArray
-var _had_progress: bool
+var _old_progress_path: String
+var _old_loose_units: bool
 
 
 func before_each() -> void:
-	_had_progress = FileAccess.file_exists(CampaignProgress.PATH)
-	_old_progress = FileAccess.get_file_as_bytes(CampaignProgress.PATH) if _had_progress else PackedByteArray()
-	if _had_progress:
-		DirAccess.remove_absolute(CampaignProgress.PATH)
+	_old_progress_path = CampaignProgress.path
+	CampaignProgress.path = PROGRESS_FIXTURE
+	assert_false(FileAccess.file_exists(PROGRESS_FIXTURE))
+	_old_loose_units = Game.allow_loose_units
+	Game.allow_loose_units = false
 	Game.ai_enabled = false
 	Game.paused = true
 
 
 func after_each() -> void:
-	for path: String in [CampaignProgress.PATH, PROGRESS_FIXTURE]:
+	for path: String in [PROGRESS_FIXTURE, PROGRESS_FIXTURE + ".tmp"]:
 		if FileAccess.file_exists(path):
 			DirAccess.remove_absolute(path)
-	if _had_progress:
-		var file := FileAccess.open(CampaignProgress.PATH, FileAccess.WRITE)
-		file.store_buffer(_old_progress)
-		file.close()
+	CampaignProgress.path = _old_progress_path
 	SaveGame.delete_slot(SAVE_FIXTURE)
+	Game.allow_loose_units = _old_loose_units
 	Game.ai_enabled = false
 	Game.arc_enabled = false
 	Game.loaded_from_save = false
@@ -43,6 +42,13 @@ func _step_for(seconds: int) -> void:
 		if Game.match_over:
 			break
 		Game.step(1.0)
+
+
+func _rally_army() -> Army:
+	Game.step(1.0)
+	var formed: Array[Army] = Game.armies_of(Game.PLAYER_TOWN)
+	assert_eq(formed.size(), 1, "Starting troops are assigned to a rally army")
+	return formed.front() if not formed.is_empty() else null
 
 
 func _goal(id: String) -> Dictionary:
@@ -86,6 +92,7 @@ func test_mission_definitions_and_real_maps() -> void:
 			assert_has(mission["features"], Campaign.building_feature(building))
 		for unit: String in start["units"]:
 			assert_has(Defs.units, unit)
+		assert_gt((mission["goals"] as Array).size(), 0)
 		var goal_ids: Dictionary = {}
 		for goal: Dictionary in (mission["goals"] as Array) + (mission["bonus"] as Array):
 			assert_false(goal_ids.has(goal["id"]))
@@ -105,6 +112,9 @@ func test_mission_definitions_and_real_maps() -> void:
 					assert_true(Combat.valid_stance(goal["stance"]))
 				"raids_survived":
 					assert_eq(int(goal["target"]), (mission["raid_times_s"] as Array).size())
+		var mid_goal: String = mission.get("mid_goal", "")
+		if mid_goal != "":
+			assert_has(goal_ids, mid_goal)
 		_start(i)
 		assert_eq(Game.match_seed, seed_value)
 		assert_eq(Game.ai.size(), roster.size())
@@ -142,14 +152,14 @@ func test_each_goal_type_at_threshold() -> void:
 func test_progress_unlocks_in_order_and_keeps_best_stars() -> void:
 	var first: String = Campaign.missions()[0]["id"]
 	var second: String = Campaign.next_id(first)
-	assert_true(CampaignProgress.unlocked(first, CampaignProgress.read(PROGRESS_FIXTURE)))
-	assert_false(CampaignProgress.unlocked(second, CampaignProgress.read(PROGRESS_FIXTURE)))
-	assert_eq(CampaignProgress.record(first, 0, PROGRESS_FIXTURE), OK)
-	assert_true(CampaignProgress.unlocked(second, CampaignProgress.read(PROGRESS_FIXTURE)))
-	assert_false(CampaignProgress.unlocked(Campaign.next_id(second), CampaignProgress.read(PROGRESS_FIXTURE)))
-	assert_eq(CampaignProgress.record(first, 1, PROGRESS_FIXTURE), OK)
-	assert_eq(CampaignProgress.record(first, 0, PROGRESS_FIXTURE), OK)
-	assert_eq(int(CampaignProgress.read(PROGRESS_FIXTURE)[first]), 1)
+	assert_true(CampaignProgress.unlocked(first, CampaignProgress.read()))
+	assert_false(CampaignProgress.unlocked(second, CampaignProgress.read()))
+	assert_eq(CampaignProgress.record(first, 0), OK)
+	assert_true(CampaignProgress.unlocked(second, CampaignProgress.read()))
+	assert_false(CampaignProgress.unlocked(Campaign.next_id(second), CampaignProgress.read()))
+	assert_eq(CampaignProgress.record(first, 1), OK)
+	assert_eq(CampaignProgress.record(first, 0), OK)
+	assert_eq(int(CampaignProgress.read()[first]), 1)
 
 
 func test_ashford_smoke_runs_for_three_minutes_and_wins_by_building() -> void:
@@ -240,8 +250,7 @@ func test_patrol_can_train_and_secure_three_distinct_posts() -> void:
 func test_scripted_raids_and_stance_can_win() -> void:
 	_start(3)
 	var t: Town = Game.player_town()
-	var a: Army = Game.create_army(t.id, {"footman": 10, "spearman": 6, "bowman": 6})
-	assert_not_null(a)
+	var a: Army = _rally_army()
 	if a == null:
 		return
 	assert_true(Game.issue_order(a.id, Army.Order.DEFEND_OUTSKIRTS, t.id))
@@ -271,8 +280,7 @@ func test_alliance_and_fort_finish_the_same_mission() -> void:
 	_start(4)
 	var t: Town = Game.player_town()
 	assert_true(Game.propose_alliance(t.owner, "merchant"))
-	var a: Army = Game.create_army(t.id, t.units.duplicate())
-	assert_not_null(a)
+	var a: Army = _rally_army()
 	if a == null:
 		return
 	assert_true(Game.issue_order(a.id, Army.Order.ATTACK, "fort_west"))
@@ -283,6 +291,8 @@ func test_alliance_and_fort_finish_the_same_mission() -> void:
 
 func test_campaign_crowns_take_priority_over_skirmish_conditions() -> void:
 	_start(5)
+	assert_eq(Game.crown_target_for(Game.PLAYER_TOWN), 10)
+	assert_eq(Game.crown_target_for("baron"), Crowns.target())
 	var t: Town = Game.player_town()
 	t.set_level("town_hall", 3)
 	for fort: String in Game.forts:

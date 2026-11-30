@@ -4505,6 +4505,14 @@ func crowns_of(owner: String) -> int:
 	return int(crowns.current.get(owner, 0))
 
 
+func crown_target_for(owner: String) -> int:
+	if owner == PLAYER_TOWN and campaign.active():
+		for goal: Dictionary in campaign.definition().get("goals", []):
+			if goal["type"] == "crowns":
+				return int(goal["target"])
+	return Crowns.target()
+
+
 func crown_leader() -> String:
 	return crowns.leader(lords())
 
@@ -4523,11 +4531,10 @@ func _arc_step(dt: float) -> void:
 	if g > _arc_gold_prev:
 		arc_stats["gold_earned"] = int(arc_stats["gold_earned"]) + g - _arc_gold_prev
 	_arc_gold_prev = g
-	if campaign.allows("crowns"):
-		_arc_events_step(dt)
+	var random_events: bool = campaign.allows("crowns")
+	_arc_events_step(dt, random_events)
+	if random_events:
 		_quiet_step()
-	elif campaign.active():
-		_expire_world_events()
 	if campaign.allows("diplomacy"):
 		rivalry.decay(dt)
 		_diplo_step(dt)
@@ -4560,7 +4567,7 @@ func _arc_check_crowns() -> void:
 		var o: String = String(c["owner"])
 		var up: bool = int(c["to"]) > int(c["from"])
 		log_event("%s %s a crown (%d of %d)" % ["You" if o == PLAYER_TOWN else owner_name(o),
-			("gain" if o == PLAYER_TOWN else "gains") if up else ("lose" if o == PLAYER_TOWN else "loses"), int(c["to"]), Crowns.target()])
+			("gain" if o == PLAYER_TOWN else "gains") if up else ("lose" if o == PLAYER_TOWN else "loses"), int(c["to"]), crown_target_for(o)])
 		crowns_changed.emit(String(c["owner"]), int(c["from"]), int(c["to"]))
 	var lead: String = crowns.leader(order)
 	var lead_n: int = crowns_of(lead)
@@ -4874,15 +4881,11 @@ func _quiet_fire(kind: String) -> String:
 
 # --- World events ------------------------------------------------------------
 
-func _expire_world_events() -> void:
+func _arc_events_step(dt: float, random_events: bool = true) -> void:
 	for e: Dictionary in world_events.expire(clock):
 		log_event("%s ends" % String(e["name"]))
 		world_event_ended.emit(e)
-
-
-func _arc_events_step(dt: float) -> void:
-	_expire_world_events()
-	if world_events.due(clock):
+	if random_events and world_events.due(clock):
 		world_events.schedule_next(clock)
 		var kind: String = world_events.pick_kind()
 		if kind != "":
@@ -6892,9 +6895,11 @@ func _campaign_step() -> void:
 		_finish_campaign(false, "time")
 	elif campaign.allows("crowns") and crowns.target_winner(lords()) != "":
 		_finish_campaign(false, "crowns")
-	elif not campaign.mid_told and clock >= float(mission["mid_at_s"]):
-		campaign.mid_told = true
-		_campaign_say("mid")
+	elif not campaign.mid_told:
+		var mid_goal: String = String(mission.get("mid_goal", ""))
+		if campaign.announced.has(mid_goal) or clock >= float(mission["mid_at_s"]):
+			campaign.mid_told = true
+			_campaign_say("mid")
 
 
 func _campaign_raids(mission: Dictionary) -> void:
