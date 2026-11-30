@@ -47,4 +47,16 @@ if [[ -z "${ran}" || "${ran}" -lt 1 ]]; then
   exit 1
 fi
 
-echo "GUT passed ${ran} test(s)."
+# Issue #221: fail when the leak count at exit rises over the budget.
+budget_file="$root/tools/leak_budget.txt"
+leaked="$(grep -oE '[0-9]+ ObjectDB instances were leaked' "$log" | head -n 1 | awk '{print $1}')"
+leaked="${leaked:-0}"
+if [[ -f "$budget_file" ]]; then
+  budget="$(tr -dc '0-9' < "$budget_file")"
+  if [[ "${leaked}" -gt "${budget:-0}" ]]; then
+    echo "ObjectDB leak count ${leaked} is over the budget ${budget} (tools/leak_budget.txt). Find the new RefCounted cycle or undisconnected signal."
+    exit 1
+  fi
+fi
+
+echo "GUT passed ${ran} test(s). Leaked at exit: ${leaked}."
