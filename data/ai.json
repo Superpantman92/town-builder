@@ -37,6 +37,81 @@
 		"ai_bank_reserve": 40.0,
 		"town_hall_save_min_army": 14
 	},
+	"planner": {
+		"mode": "legacy",
+		"interval_s": 15.0,
+		"hysteresis_margin": 0.06,
+		"hold_s": 35.0,
+		"max_actions_per_think": 6,
+		"action_budget": 8.0,
+		"weights": {
+			"grow_economy": 1.0,
+			"trade_surplus": 0.7,
+			"build_military": 0.95,
+			"raid": 1.0,
+			"attack": 1.0,
+			"defend": 1.0,
+			"seek_alliance": 0.55,
+			"joint_attack": 0.55,
+			"answer_aid": 0.6,
+			"pursue_wonder": 0.5,
+			"claim_title": 0.45
+		},
+		"personality": {
+			"baron": {
+				"grow_economy": 1.05,
+				"trade_surplus": 0.9,
+				"build_military": 1.0,
+				"raid": 1.05,
+				"attack": 1.0,
+				"defend": 1.0,
+				"seek_alliance": 0.9,
+				"joint_attack": 0.8,
+				"answer_aid": 0.9,
+				"pursue_wonder": 1.0,
+				"claim_title": 1.0
+			},
+			"warlord": {
+				"grow_economy": 0.95,
+				"trade_surplus": 0.7,
+				"build_military": 1.1,
+				"raid": 1.15,
+				"attack": 1.1,
+				"defend": 1.0,
+				"seek_alliance": 0.5,
+				"joint_attack": 0.6,
+				"answer_aid": 0.6,
+				"pursue_wonder": 0.8,
+				"claim_title": 0.9
+			},
+			"merchant": {
+				"grow_economy": 1.0,
+				"trade_surplus": 1.3,
+				"build_military": 0.95,
+				"raid": 0.8,
+				"attack": 0.85,
+				"defend": 1.0,
+				"seek_alliance": 1.25,
+				"joint_attack": 1.0,
+				"answer_aid": 1.2,
+				"pursue_wonder": 1.0,
+				"claim_title": 1.1
+			},
+			"player": {
+				"grow_economy": 1.0,
+				"trade_surplus": 1.0,
+				"build_military": 1.0,
+				"raid": 1.0,
+				"attack": 1.0,
+				"defend": 1.0,
+				"seek_alliance": 1.0,
+				"joint_attack": 1.0,
+				"answer_aid": 1.0,
+				"pursue_wonder": 1.0,
+				"claim_title": 1.0
+			}
+		}
+	},
 	"personalities": {
 		"baron": {
 			"name": "The Baron",

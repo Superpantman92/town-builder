@@ -127,6 +127,11 @@ var scouted_tracks: Dictionary = {}
 ## One AiController per AI town id (phase 4). Off in tests unless enabled.
 var ai: Dictionary = {}
 var ai_enabled: bool = false
+## Challenge 1: "legacy" | "utility" for new controllers; "" uses
+## data/ai.json planner.mode. The harness sets it with --planner.
+var planner_mode_override: String = ""
+## Challenge 1 (--ai-trace): print each lord's chosen goal and score.
+var ai_trace: bool = false
 var match_over: bool = false
 ## Player match stats for the end screen.
 var stats: Dictionary = {}

@@ -24,6 +24,11 @@ var last: Dictionary = {}
 ## Issue #187: true for a controller that plays the player's town like a
 ## human (HumanLikePlayer). Quiet spells skip a player town run by a plain AI.
 var human_stand_in: bool = false
+## Challenge 1: "legacy" keeps the old if/else chain below; "utility" runs
+## the goal planner in scripts/ai/planner/. Read from data/ai.json planner.mode
+## (Game.planner_mode_override is a harness / test override).
+var planner_mode: String = "legacy"
+var _planner: AiPlanner = null
 
 
 func _init(p_town_id: String, p_owner: String) -> void:
@@ -31,9 +36,19 @@ func _init(p_town_id: String, p_owner: String) -> void:
 	owner = p_owner
 	personality = Defs.ai["personalities"].get(p_owner, Defs.ai["personalities"]["baron"])
 	rng.seed = hash(p_town_id) + Game.rng.seed
+	planner_mode = Game.planner_mode_override if Game.planner_mode_override != "" else AiPlanner.mode_from_config()
+	if planner_mode == "utility":
+		_planner = AiPlanner.new(owner, personality)
 
 
 func update(dt: float) -> void:
+	if _planner != null:
+		var thought: bool = _planner.update(dt, self)
+		if Game.ai_trace and thought:
+			var line: String = _planner.trace_line(self)
+			if line != "":
+				print(line)
+		return
 	timer += dt
 	var interval: float = float(Defs.ai["loop_interval"]) * _diff("ai_think_interval")
 	while timer >= interval:
@@ -61,6 +76,10 @@ func think() -> void:
 	var t: Town = home()
 	if t == null:
 		return
+	if _planner != null:
+		last = {}
+		last["planner"] = _planner.think(self)
+		return
 	last = {}
 	recall_idle()
 	last["defend"] = defend(t)
@@ -74,6 +93,15 @@ func think() -> void:
 	# Issue #195: wonders and royal titles.
 	last["late"] = LateGameAi.act(self, t)
 	diplomacy(t)
+
+
+## Challenge 1: the utility planner's current goal / trace ({} in legacy mode).
+func planner_trace() -> Dictionary:
+	return _planner.last_trace.duplicate(true) if _planner != null else {}
+
+
+func planner_goal() -> String:
+	return _planner.current_id if _planner != null else ""
 
 
 # --- 1) Economy -----------------------------------------------------------

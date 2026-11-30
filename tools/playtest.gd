@@ -22,6 +22,9 @@ var _difficulty: String = "normal"
 var _player_mode: String = "ai"
 ## Issue #217: --hash-trace prints the state hash every 10 s of sim time.
 var _hash_trace: bool = false
+## Challenge 1: --planner legacy|utility and --ai-trace.
+var _planner_mode: String = ""
+var _ai_trace: bool = false
 
 
 func _initialize() -> void:
@@ -63,6 +66,13 @@ func _initialize() -> void:
 			_player_ai = _player_mode != "idle"
 		elif arg == "--hash-trace":
 			_hash_trace = true
+		elif arg == "--ai-trace":
+			_ai_trace = true
+		elif arg == "--planner":
+			if value == "" and i + 1 < args.size():
+				i += 1
+				value = args[i]
+			_planner_mode = value.to_lower()
 		elif arg == "--no-arc":
 			_arc = false
 		elif arg == "--time-limit":
@@ -108,8 +118,11 @@ func _run() -> void:
 	runner.match_arc = _arc
 	runner.time_limit_min = _time_limit
 	runner.hash_trace = _hash_trace
-	print("Playtest: %d seed(s) x %.0f min, map: %s, player: %s, difficulty: %s" % [
-		seeds, minutes, _map_style.capitalize(), _player_mode if player_ai else "idle", difficulty])
+	runner.planner_mode = _planner_mode
+	runner.ai_trace = _ai_trace
+	print("Playtest: %d seed(s) x %.0f min, map: %s, player: %s, difficulty: %s, planner: %s" % [
+		seeds, minutes, _map_style.capitalize(), _player_mode if player_ai else "idle", difficulty,
+		_planner_mode if _planner_mode != "" else "config"])
 	var started: int = Time.get_ticks_msec()
 	var report: Dictionary = runner.run(seeds, minutes)
 	runner.shutdown()
