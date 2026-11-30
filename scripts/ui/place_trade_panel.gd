@@ -3,7 +3,7 @@ extends PanelContainer
 ## resource to sell and an amount, then tick one or more resources (or gold)
 ## you accept in return and the amount wanted per lot. The Bank matchmaker can
 ## complete compatible offers between different owners automatically; takers
-## can still take one lot or Take All from the strip.
+## can still take one lot or Take All from the Market.
 
 signal closed
 

@@ -35,9 +35,7 @@ var campaign_cinematic: CampaignCinematic
 var photo_mode: PhotoMode
 var lord_feed: LordFeed
 var _left_rail: ScrollContainer
-var _right_rail: ScrollContainer
 var _left_cards: VBoxContainer
-var _right_cards: VBoxContainer
 ## Issue #177: day / night + winter look, ambient soundscape, map overlay.
 var atmosphere: Atmosphere
 var wonders: WonderLayer
@@ -85,11 +83,8 @@ func _ready() -> void:
 	route_preview.name = "RoutePreview"
 	add_child(route_preview)
 	_left_rail = _overlay_rail("WestHud")
-	_right_rail = _overlay_rail("EastHud")
 	_left_cards = _left_rail.get_child(0)
-	_right_cards = _right_rail.get_child(0)
 	ui = MatchUI.new()
-	ui.trade_parent = _right_cards
 	ui.toast_parent = _left_cards
 	ui.camera_rig = camera_rig
 	ui.route_preview = route_preview
@@ -156,8 +151,8 @@ func _ready() -> void:
 	$UI.add_child(title_ceremony)
 	arc_hud = preload("res://scripts/ui/arc_hud.gd").new()
 	arc_hud.set("minimap", ui.minimap)
-	_right_cards.add_child(arc_hud)
-	_right_cards.move_child(arc_hud, 0)
+	arc_hud.theme = UiTheme.get_theme()
+	$UI.add_child(arc_hud)
 	lord_feed = LordFeed.new()
 	_left_cards.add_child(lord_feed)
 	context_hints = ContextHints.new()
@@ -361,7 +356,7 @@ func layout_overlays() -> Rect2:
 	var view: Vector2 = ui.get_viewport_rect().size
 	var modals: bool = ui.overlay_open() or (campaign_result != null and campaign_result.visible)
 	_left_rail.visible = not modals
-	_right_rail.visible = not modals
+	arc_hud.visible = not modals
 	banner.mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_DISABLED if modals else Control.MOUSE_BEHAVIOR_INHERITED
 	var gap: float = UiTheme.GAP
 	var top: float = ui.top_bar.get_global_rect().end.y + gap
@@ -375,16 +370,14 @@ func layout_overlays() -> Rect2:
 		right_bottom = ui.minimap.get_global_rect().position.y - gap
 		bottom = ui.grid.get_global_rect().position.y - gap
 	var width_left: float = clampf(view.x - 620.0, 184.0, 304.0)
-	var width_right: float = UiTheme.STRIP_W if view.x >= 820.0 else 184.0
+	var width_right: float = maxf(UiTheme.STRIP_W, arc_hud.get_combined_minimum_size().x)
 	var right_x: float = view.x - width_right - gap
-	_right_rail.position = Vector2(right_x, top)
+	arc_hud.position = Vector2(right_x, top)
+	arc_hud.size = Vector2(width_right, 0.0)
 	var build_height: float = ui.build_button.get_combined_minimum_size().y
-	ui.build_button.position = Vector2(right_x, maxf(top, right_bottom - build_height))
-	ui.build_button.size = Vector2(width_right, build_height)
-	var right_height: float = maxf(0.0, right_bottom - top - build_height - gap)
-	_right_rail.size = Vector2(width_right, right_height)
-	ui.trade_strip.custom_minimum_size.y = maxf(ui.trade_strip.minimum_board_height(),
-		right_height - arc_hud.size.y - gap)
+	var build_width: float = maxf(136.0, ui.minimap.size.x)
+	ui.build_button.position = Vector2(view.x - build_width - gap, maxf(top, right_bottom - build_height))
+	ui.build_button.size = Vector2(build_width, build_height)
 
 	var center_left: float = width_left + gap * 2.0
 	var center_width: float = maxf(0.0, right_x - gap - center_left)

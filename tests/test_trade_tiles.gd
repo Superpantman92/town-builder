@@ -28,8 +28,8 @@ func _main() -> Node3D:
 
 
 func _tile(ui: Control, offer: Dictionary) -> Button:
-	ui.trade_strip.call("refresh")
-	return ui.trade_strip.find_child("Offer%d" % int(offer["id"]), true, false) as Button
+	ui.modal.trade_board.call("refresh")
+	return ui.modal.trade_board.find_child("Offer%d" % int(offer["id"]), true, false) as Button
 
 
 func test_rival_tile_is_viewer_first_with_offerer_give_get_bonuses_lots_and_no_expiry() -> void:
@@ -111,3 +111,39 @@ func test_your_offer_taken_by_ai_logs_your_seller_bonus_and_their_taker_bonus() 
 	var line: String = str(Game.events)
 	assert_string_contains(line, "Trade done: +1g for you, +1g for The Merchant")
 	assert_string_contains(line, "Sold 10 wood for 10 stone (+1g)")
+
+
+func test_market_building_opens_paged_offers_without_an_offer_list_on_the_hud() -> void:
+	var main: Node3D = _main()
+	await wait_process_frames(2)
+	var ui: Control = main.ui
+	var town: Town = Game.player_town()
+	town.set_level("market", 1)
+	var target: String = ""
+	for i: int in town.plots.size():
+		if town.plots[i]["building"] == "market":
+			target = Town.plot_target(i)
+			break
+	assert_ne(target, "", "the Market is on a plot")
+	for pair: Array in [["baron", "wood"], ["warlord", "stone"], ["merchant", "iron"]]:
+		var seller: Town = Game.town(pair[0])
+		seller.set_level("market", 1)
+		seller.stock[pair[1]] = 200.0
+		assert_false(Game.place_trade_offer(seller.id, pair[1], "grain", Vector2i(1, 1), 10.0).is_empty())
+	var board: Control = ui.modal.trade_board
+	assert_false(board.is_visible_in_tree())
+	ui.select(ActionCatalog.sel_building(town.id, target))
+	ui.press("trade")
+	assert_true(board.is_visible_in_tree())
+	assert_true(board.find_children("*", "ScrollContainer", true, false).is_empty())
+	var first: Array = board._tiles.values().filter(func(card: Control) -> bool: return card.visible)
+	assert_eq(first.size(), 2)
+	var next: Button = board.find_child("NextOffers", true, false)
+	assert_false(next.disabled)
+	next.pressed.emit()
+	var second: Array = board._tiles.values().filter(func(card: Control) -> bool: return card.visible)
+	assert_false(second.is_empty())
+	for card: Control in first:
+		assert_false(card.visible)
+	ui.modal.hide()
+	assert_false(board.is_visible_in_tree())

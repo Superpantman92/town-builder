@@ -2,8 +2,6 @@ extends PanelContainer
 ## Diplomacy panel: each rival with relation bar, alliance status and
 ## Gift / Propose / Break; the trade board, Quick Swap and order-book prices.
 
-signal place_trade_requested
-
 const RIVALS: Array[String] = ["baron", "warlord", "merchant"]
 const RES: Array[String] = ["wood", "stone", "iron", "grain"]
 ## Issue #173 treaty picker: [label, kind, tribute payer ("from" = you)].
@@ -26,7 +24,6 @@ var _rate_info: Label
 var _route_pref: OptionButton
 var _escort: SpinBox
 var _roads_info: Label
-var _board_info: Label
 var _status: Label
 ## "diplomacy", "trade" or "all".
 var section: String = "all"
@@ -102,19 +99,6 @@ func _ready() -> void:
 		_build_peace_row(col, o)
 	_build_vassal_box(col)
 	col = trade_box
-	var board := HBoxContainer.new()
-	col.add_child(board)
-	var board_title := _lbl("Trade board")
-	board_title.theme_type_variation = "Heading"
-	board_title.add_theme_font_size_override("font_size", 15)
-	board.add_child(board_title)
-	_board_info = _lbl("")
-	_board_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_board_info.add_theme_font_size_override("font_size", 11)
-	_board_info.add_theme_color_override("font_color", Color(UiTheme.TEXT, 0.7))
-	board.add_child(_board_info)
-	_btn(board, "Place Trade", "Open the Place Trade panel (K). Needs a Market; the give side is escrowed.", func() -> void:
-		place_trade_requested.emit())
 	var offer := HBoxContainer.new()
 	col.add_child(offer)
 	offer.add_child(_lbl("Offer to"))
@@ -231,13 +215,6 @@ func set_partner(owner: String) -> void:
 
 
 func refresh() -> void:
-	if _board_info != null:
-		var level: int = Game.trader_level(Game.PLAYER_TOWN)
-		if level < 1:
-			_board_info.text = "Build a Market to trade"
-		else:
-			_board_info.text = "Trader L%d · max %d · %d offers · %d live" % [
-				level, TradeBoard.max_offer(level), Game.trade_offer_limit(level), Game.trade_offers.size()]
 	if _roads_info != null:
 		var mine: int = 0
 		for c: Dictionary in Game.trade_roads.caravans:

@@ -261,8 +261,14 @@ func test_main_scene_has_crown_strip_and_arc_on() -> void:
 	var hud: Node = scene.find_child("ArcHud", true, false)
 	assert_not_null(hud)
 	assert_not_null(hud.find_child("CrownStrip", true, false))
-	var standings: RichTextLabel = hud.find_child("Standings", true, false) as RichTextLabel
-	assert_string_contains(standings.get_parsed_text().replace("\u00a0", " "), "You 3")
+	var standings: HBoxContainer = hud.find_child("Standings", true, false)
+	var player: Control = standings.get_node("Crowns_player")
+	assert_eq((player.get_node("Score") as Label).text, "3")
+	assert_not_null((player.get_node("Icon") as TextureRect).texture)
+	assert_string_contains(player.tooltip_text, "3 crowns")
+	assert_eq((hud.find_child("CrownTarget", true, false) as Label).text, str(Game.crown_target_for("player")))
+	assert_not_null((hud.find_child("RealmButton", true, false) as Button).icon)
+	assert_not_null((hud.find_child("EdictsButton", true, false) as Button).icon)
 	Game.paused = true
 
 

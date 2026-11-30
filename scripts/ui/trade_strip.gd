@@ -1,11 +1,12 @@
-extends Control
-## Right-edge trade board. Click a rival's card to buy a lot, or your own
-## card to withdraw its unsold lots.
+extends VBoxContainer
+## Market offers and current buy prices. Each page shows two complete offers.
 
 signal place_trade_pressed
 
 var _place: Button
-var _list: VBoxContainer
+const OFFERS_PER_PAGE := 2
+
+var _list: Control
 var _count: Label
 var _status: Label
 var _empty: Label
@@ -16,26 +17,18 @@ var _sellers: Dictionary = {}
 var _tiles: Dictionary = {}
 ## Rival offer ids the player hid with the red x (own offers are withdrawn).
 var dismissed: Dictionary = {}
+var _page: int = 0
+var _page_label: Label
+var _previous: Button
+var _next: Button
 var _status_timer: float = 0.0
 var _refresh_timer: float = 0.0
 
 
 func _ready() -> void:
 	name = "TradeStrip"
-	set_anchors_and_offsets_preset(Control.PRESET_RIGHT_WIDE)
-	offset_left = -UiTheme.STRIP_W - 8.0
-	offset_right = -8.0
-	offset_top = UiTheme.TOP_BAR_H + 8.0
-	offset_bottom = -UiTheme.PANEL_H - 8.0
-	grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	grow_vertical = Control.GROW_DIRECTION_BOTH
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var col := VBoxContainer.new()
-	col.name = "Column"
-	col.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	col.add_theme_constant_override("separation", 6)
-	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(col)
+	add_theme_constant_override("separation", UiTheme.GAP)
 	var head := PanelContainer.new()
 	head.name = "Header"
 	var hs := UiTheme.panel_box()
@@ -44,14 +37,14 @@ func _ready() -> void:
 	hs.content_margin_top = 6
 	hs.content_margin_bottom = 6
 	head.add_theme_stylebox_override("panel", hs)
-	col.add_child(head)
+	add_child(head)
 	var hcol := VBoxContainer.new()
 	hcol.add_theme_constant_override("separation", 2)
 	head.add_child(hcol)
 	var hrow := HBoxContainer.new()
 	hcol.add_child(hrow)
 	var title := Label.new()
-	title.text = "Trades"
+	title.text = "Offers"
 	title.theme_type_variation = "Heading"
 	title.add_theme_font_size_override("font_size", 15)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -65,7 +58,7 @@ func _ready() -> void:
 	hrow.add_child(_count)
 	var place := Button.new()
 	place.name = "Place"
-	place.text = "Place"
+	place.text = "Place Trade"
 	place.tooltip_text = "Post a trade offer (K)"
 	place.focus_mode = Control.FOCUS_NONE
 	place.theme_type_variation = "GoldButton"
@@ -82,6 +75,11 @@ func _ready() -> void:
 	bh.add_theme_font_size_override("font_size", 12)
 	bh.add_theme_color_override("font_color", UiTheme.MUTED)
 	buy_header.add_child(bh)
+	var rate_grid := GridContainer.new()
+	rate_grid.columns = 2
+	rate_grid.add_theme_constant_override("h_separation", UiTheme.GAP)
+	rate_grid.add_theme_constant_override("v_separation", 3)
+	buy_header.add_child(rate_grid)
 	for i: int in SHOWN.size():
 		var r: String = SHOWN[i]
 		var stripe := PanelContainer.new()
@@ -92,7 +90,8 @@ func _ready() -> void:
 		style.content_margin_top = 2
 		style.content_margin_bottom = 2
 		stripe.add_theme_stylebox_override("panel", style)
-		buy_header.add_child(stripe)
+		stripe.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		rate_grid.add_child(stripe)
 		var prow := HBoxContainer.new()
 		prow.name = "BuyPrice_" + r
 		prow.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -123,29 +122,28 @@ func _ready() -> void:
 	_status.name = "Status"
 	_status.add_theme_font_size_override("font_size", 11)
 	_status.add_theme_color_override("font_color", UiTheme.RED)
-	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_status.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_status.visible = false
-	col.add_child(_status)
-	var scroll := ScrollContainer.new()
-	scroll.name = "Scroll"
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
-	scroll.mouse_filter = Control.MOUSE_FILTER_PASS
-	col.add_child(scroll)
-	_list = VBoxContainer.new()
+	add_child(_status)
+	_list = Control.new()
 	_list.name = "Offers"
-	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_list.add_theme_constant_override("separation", 6)
+	_list.clip_contents = true
 	_list.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	scroll.add_child(_list)
+	add_child(_list)
 	_empty = Label.new()
 	_empty.name = "Empty"
 	_empty.text = "No offers yet"
-	_empty.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_empty.add_theme_font_size_override("font_size", 11)
-	_empty.add_theme_color_override("font_color", Color(UiTheme.TEXT, 0.6))
-	_list.add_child(_empty)
+	_empty.add_theme_font_size_override("font_size", 12)
+	_empty.add_theme_color_override("font_color", UiTheme.MUTED)
+	add_child(_empty)
+	var pages := HBoxContainer.new()
+	pages.alignment = BoxContainer.ALIGNMENT_CENTER
+	add_child(pages)
+	_previous = _page_button(pages, "Previous", -1)
+	_page_label = Label.new()
+	_page_label.name = "OfferPage"
+	pages.add_child(_page_label)
+	_next = _page_button(pages, "Next", 1)
 	Game.trade_board_changed.connect(refresh)
 	Game.trade_lot_taken.connect(_on_lot_taken)
 	Game.trade_completed.connect(_on_trade_completed)
@@ -153,9 +151,17 @@ func _ready() -> void:
 	refresh()
 
 
-## Leave room for the price header and a scrollable offers preview.
-func minimum_board_height() -> float:
-	return get_node("Column").get_combined_minimum_size().y + 56.0
+func _page_button(parent: Control, caption: String, direction: int) -> Button:
+	var button := Button.new()
+	button.name = caption + "Offers"
+	button.text = caption
+	button.theme_type_variation = "BarButton"
+	button.focus_mode = Control.FOCUS_NONE
+	button.pressed.connect(func() -> void:
+		_page += direction
+		refresh())
+	parent.add_child(button)
+	return button
 
 
 func _exit_tree() -> void:
@@ -187,6 +193,7 @@ func _on_match_started() -> void:
 			child.queue_free()
 	_tiles.clear()
 	dismissed.clear()
+	_page = 0
 	refresh()
 
 
@@ -194,7 +201,9 @@ func refresh() -> void:
 	if _place != null:
 		var has_market: bool = Game.player_town() != null and Game.player_town().level("market") >= 1
 		_place.disabled = not has_market
-		_place.tooltip_text = "Post a trade offer (K)" if has_market else "Build a Market to trade"
+		var level: int = Game.trader_level(Game.PLAYER_TOWN)
+		_place.tooltip_text = ("Trader L%d · %d offers allowed (K)" % [level, Game.trade_offer_limit(level)]
+			if has_market else "Build a Market to trade")
 	var live: Dictionary = {}
 	for offer: Dictionary in Game.trade_offers:
 		if not dismissed.has(int(offer["id"])):
@@ -224,17 +233,47 @@ func refresh() -> void:
 		var row: Control = price.get_parent().get_parent()
 		var tip: String = "%s · %s units per gold" % [seller.text, rate["ratio"]] if offered else "No asks for " + r
 		UiAccessibility.set_tip(row, tip)
-	_empty.visible = live.is_empty()
+	_layout_offers(live.keys())
 
 
-func _make_tile(offer: Dictionary) -> TradeOfferCard:
+func _layout_offers(ids: Array) -> void:
+	var page_count: int = maxi(1, ceili(float(ids.size()) / OFFERS_PER_PAGE))
+	_page = clampi(_page, 0, page_count - 1)
+	var start: int = _page * OFFERS_PER_PAGE
+	for i: int in ids.size():
+		var card: TradeOfferCard = _tiles[ids[i]]
+		var slot: int = i - start
+		card.visible = slot >= 0 and slot < OFFERS_PER_PAGE
+		if card.visible:
+			card.anchor_left = float(slot) / OFFERS_PER_PAGE
+			card.anchor_right = float(slot + 1) / OFFERS_PER_PAGE
+			card.anchor_bottom = 1.0
+			card.offset_left = 0.0 if slot == 0 else UiTheme.GAP / 2.0
+			card.offset_right = 0.0 if slot == OFFERS_PER_PAGE - 1 else -UiTheme.GAP / 2.0
+			card.offset_top = 0.0
+			card.offset_bottom = 0.0
+	_fit_offer_height()
+	_empty.visible = ids.is_empty()
+	_page_label.text = "%d / %d" % [_page + 1, page_count]
+	_previous.get_parent().visible = page_count > 1
+	_previous.disabled = _page == 0
+	_next.disabled = _page == page_count - 1
+
+
+func _fit_offer_height() -> void:
+	var height: float = 0.0
+	for card: TradeOfferCard in _tiles.values():
+		if card.visible:
+			height = maxf(height, card.get_combined_minimum_size().y)
+	_list.custom_minimum_size.y = height
+
+func _make_tile(offer: Dictionary) -> void:
 	var id: int = int(offer["id"])
 	var card := TradeOfferCard.new()
 	_list.add_child(card)
-	_list.move_child(card, _empty.get_index())
 	_tiles[id] = card
 	card.setup(offer, _take.bind(id), dismiss.bind(id), _take_all.bind(id))
-	return card
+	card.minimum_size_changed.connect(_fit_offer_height)
 
 
 ## Red x: withdraw your own offer, or hide a rival's offer from the board.
@@ -301,8 +340,9 @@ func _on_lot_taken(offer: Dictionary, buyer_owner: String, _give: String,
 		PurchaseFeedback.play(self, PurchaseFeedback.center(card.button))
 	_fade_out(id, true)
 	if int(offer["lots_left"]) > 0:
-		var next: TradeOfferCard = _make_tile(offer)
-		_list.move_child(next, card.get_index() + 1)
+		_make_tile(offer)
+		_list.move_child(card, -1)
+	refresh()
 
 
 func _fade_out(id: int, accepted: bool = false) -> void:

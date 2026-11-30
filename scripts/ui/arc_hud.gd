@@ -9,10 +9,12 @@ extends VBoxContainer
 var minimap: Control
 
 var strip: PanelContainer
-var standings: RichTextLabel
+var standings: HBoxContainer
 var title: Label
+var _scores: Dictionary[String, Label] = {}
 var clock_label: Label
 var danger: Label
+var _danger_panel: PanelContainer
 var event_panel: PanelContainer
 var event_label: Label
 var hire_button: Button
@@ -29,90 +31,58 @@ func _ready() -> void:
 	add_theme_constant_override("separation", 4)
 	strip = PanelContainer.new()
 	strip.name = "CrownStrip"
-	var target: int = Game.crown_target_for(Game.PLAYER_TOWN)
-	strip.tooltip_text = "Earn crowns from towns, forts, Town Hall levels, battle wins and milestones."
-	if target == Crowns.target():
-		strip.tooltip_text += " First to %d wins." % target
-	else:
-		strip.tooltip_text += " You need %d. Rivals need %d." % [target, Crowns.target()]
+	var border: StyleBoxFlat = UiTheme.panel_box()
+	border.set_content_margin_all(5)
+	strip.add_theme_stylebox_override("panel", border)
+	strip.mouse_filter = Control.MOUSE_FILTER_PASS
 	add_child(strip)
-	var row := VBoxContainer.new()
-	row.add_theme_constant_override("separation", 0)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
 	strip.add_child(row)
-	var head := HBoxContainer.new()
-	row.add_child(head)
-	var ic := TextureRect.new()
-	ic.texture = UiTheme.icon("crest")
-	ic.modulate = UiTheme.GOLD
-	ic.custom_minimum_size = Vector2(16, 16)
-	ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	head.add_child(ic)
+	var target := HBoxContainer.new()
+	target.add_theme_constant_override("separation", 2)
+	target.mouse_filter = Control.MOUSE_FILTER_PASS
+	row.add_child(target)
+	var crest: TextureRect = UiTheme.icon_rect("crest", 14)
+	crest.modulate = UiTheme.GOLD
+	target.add_child(crest)
 	title = Label.new()
-	title.text = "Crowns"
+	title.name = "CrownTarget"
+	title.add_theme_color_override("font_color", UiTheme.GOLD_LIGHT)
 	title.add_theme_font_size_override("font_size", 12)
-	title.theme_type_variation = "Heading"
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	head.add_child(title)
-	# Issue #195: the Wonders & Titles panel.
-	realm_button = Button.new()
-	realm_button.name = "RealmButton"
-	realm_button.text = "Wonders & Titles"
-	realm_button.theme_type_variation = "TextLink"
-	realm_button.focus_mode = Control.FOCUS_NONE
-	realm_button.add_theme_font_size_override("font_size", 12)
-	realm_button.tooltip_text = "Wonders & Titles: every lord's wonders, the royal titles and the endgame crisis"
-	realm_button.pressed.connect(func() -> void: get_tree().call_group("realm_panel", "open_panel"))
-	realm_button.size_flags_horizontal = Control.SIZE_SHRINK_END
-	edicts_button = Button.new()
-	edicts_button.name = "EdictsButton"
-	edicts_button.text = "Edicts"
-	edicts_button.theme_type_variation = "TextLink"
-	edicts_button.focus_mode = Control.FOCUS_NONE
-	edicts_button.add_theme_font_size_override("font_size", 12)
-	edicts_button.tooltip_text = "Edicts & Mood: your policies, each town's mood and every lord's reputation"
-	edicts_button.pressed.connect(func() -> void: get_tree().call_group("edicts_panel", "open_panel"))
-	edicts_button.size_flags_horizontal = Control.SIZE_SHRINK_END
+	target.add_child(title)
+	row.add_child(VSeparator.new())
+	standings = HBoxContainer.new()
+	standings.name = "Standings"
+	standings.add_theme_constant_override("separation", 6)
+	standings.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(standings)
 	clock_label = Label.new()
 	clock_label.name = "TimeLeft"
-	clock_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	clock_label.add_theme_font_size_override("font_size", 12)
-	head.add_child(clock_label)
-	standings = RichTextLabel.new()
-	standings.name = "Standings"
-	standings.bbcode_enabled = true
-	standings.fit_content = true
-	standings.scroll_active = false
-	standings.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	standings.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	standings.add_theme_font_size_override("normal_font_size", 13)
-	row.add_child(standings)
-	row.add_child(realm_button)
-	row.add_child(edicts_button)
-	danger = Label.new()
-	danger.name = "Danger"
-	danger.add_theme_font_size_override("font_size", 13)
-	danger.add_theme_color_override("font_color", Color(1.0, 0.45, 0.35))
-	danger.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	danger.hide()
-	row.add_child(danger)
-	event_panel = PanelContainer.new()
-	event_panel.name = "EventBanner"
-	add_child(event_panel)
-	var ecol := VBoxContainer.new()
-	event_panel.add_child(ecol)
-	event_label = Label.new()
-	event_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	event_label.add_theme_font_size_override("font_size", 12)
-	ecol.add_child(event_label)
+	clock_label.add_theme_font_size_override("font_size", 11)
+	clock_label.mouse_filter = Control.MOUSE_FILTER_PASS
+	clock_label.tooltip_text = "Time left"
+	row.add_child(clock_label)
+	row.add_child(VSeparator.new())
+	realm_button = _panel_button(row, "RealmButton", "title_chancellor", "Wonders & Titles", "realm_panel")
+	edicts_button = _panel_button(row, "EdictsButton", "log", "Edicts & Mood", "edicts_panel")
+	_danger_panel = _notice_panel("Danger")
+	danger = _notice_label(_danger_panel)
+	danger.add_theme_color_override("font_color", UiTheme.RED)
+	_danger_panel.hide()
+	event_panel = _notice_panel("EventBanner")
+	var event_column := VBoxContainer.new()
+	event_panel.add_child(event_column)
+	event_label = _notice_label(event_column)
 	hire_button = Button.new()
 	hire_button.name = "HireMercenaries"
 	hire_button.theme_type_variation = "GoldButton"
 	hire_button.focus_mode = Control.FOCUS_NONE
+	hire_button.add_theme_font_size_override("font_size", 12)
 	hire_button.pressed.connect(func() -> void:
 		Game.hire_mercenaries(Game.player_town_id())
 		refresh())
-	ecol.add_child(hire_button)
+	event_column.add_child(hire_button)
 	event_panel.hide()
 	Game.crown_danger.connect(_on_danger)
 	Game.world_event_started.connect(_on_event_started)
@@ -129,19 +99,65 @@ func _exit_tree() -> void:
 		Game.world_event_started.disconnect(_on_event_started)
 
 
-## "You 4 · Baron 3 · ..." with the leader first.
-static func standings_text(crests: bool = false) -> String:
-	var parts: PackedStringArray = []
-	var order: Array[String] = Game.lords()
-	order.sort_custom(func(a: String, b: String) -> bool: return Game.crowns_of(a) > Game.crowns_of(b))
-	for o: String in order:
-		if Game.towns_held(o) == 0 and Game.crowns_of(o) == 0:
-			continue
-		var title_id: String = Game.title_of(o) if crests else ""
-		var gap: String = "\u00a0" if crests else " "
-		var crest: String = UiTheme.icon_bb(TitleCeremony.icon_id(title_id), 14) + gap if title_id != "" else ""
-		parts.append("%s%s%s%d" % [crest, Game.owner_name(o).trim_prefix("The "), gap, Game.crowns_of(o)])
-	return "  |  ".join(parts)
+func _panel_button(row: HBoxContainer, node_name: String, icon: String, tip: String, group: String) -> Button:
+	var button := Button.new()
+	button.name = node_name
+	button.tooltip_text = tip
+	button.custom_minimum_size = Vector2(24, 24)
+	button.theme_type_variation = "TextLink"
+	button.focus_mode = Control.FOCUS_NONE
+	UiTheme.set_button_icon(button, icon, 15)
+	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	button.pressed.connect(func() -> void: get_tree().call_group(group, "open_panel"))
+	row.add_child(button)
+	return button
+
+
+func _notice_panel(node_name: String) -> PanelContainer:
+	var panel := PanelContainer.new()
+	panel.name = node_name
+	panel.mouse_filter = Control.MOUSE_FILTER_PASS
+	var border: StyleBoxFlat = UiTheme.panel_box()
+	border.set_content_margin_all(5)
+	panel.add_theme_stylebox_override("panel", border)
+	add_child(panel)
+	return panel
+
+
+func _notice_label(parent: Control) -> Label:
+	var label := Label.new()
+	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	label.add_theme_font_size_override("font_size", 12)
+	parent.add_child(label)
+	return label
+
+
+func _refresh_standings() -> void:
+	var active: Array[String] = Game.lords().filter(
+		func(owner: String) -> bool: return Game.towns_held(owner) > 0 or Game.crowns_of(owner) > 0)
+	for owner: String in _scores:
+		(_scores[owner].get_parent() as Control).visible = active.has(owner)
+	for owner: String in active:
+		if not _scores.has(owner):
+			var cell := HBoxContainer.new()
+			cell.name = "Crowns_" + owner
+			cell.add_theme_constant_override("separation", 2)
+			cell.mouse_filter = Control.MOUSE_FILTER_PASS
+			standings.add_child(cell)
+			cell.add_child(UiTheme.icon_rect("crest", 13))
+			var score := Label.new()
+			score.name = "Score"
+			score.add_theme_font_size_override("font_size", 12)
+			cell.add_child(score)
+			_scores[owner] = score
+		var score: Label = _scores[owner]
+		var cell: HBoxContainer = score.get_parent()
+		var icon: TextureRect = cell.get_child(0)
+		var title_id: String = Game.title_of(owner)
+		icon.texture = UiTheme.icon(TitleCeremony.icon_id(title_id) if title_id != "" else "crest")
+		icon.modulate = MapOverlay.owner_color(owner).lightened(0.2)
+		score.text = str(Game.crowns_of(owner))
+		cell.tooltip_text = "%s · %s crowns" % [Game.owner_name(owner), score.text]
 
 
 static func events_text() -> String:
@@ -171,18 +187,37 @@ static func goal_text(goal: Dictionary, clock: float) -> String:
 
 func refresh() -> void:
 	strip.visible = Game.campaign.allows("crowns")
-	var crown_line: String = standings_text(true)
-	if standings.text != crown_line:
-		standings.text = crown_line
+	_refresh_standings()
 	var left: float = Game.time_left()
-	clock_label.visible = not Game.campaign.active()
-	clock_label.text = "No limit" if left < 0.0 else "%s left" % Game.format_clock(left)
-	title.text = "Crowns · %d" % Game.crown_target_for(Game.PLAYER_TOWN)
-	var text: String = events_text()
-	event_panel.visible = text != ""
-	event_label.text = text
+	clock_label.visible = not Game.campaign.active() and left >= 0.0
+	clock_label.text = Game.format_clock(left) if left >= 0.0 else ""
+	var target: int = Game.crown_target_for(Game.PLAYER_TOWN)
+	title.text = str(target)
+	var tip: String = "First to %d crowns wins" % target
+	if target != Crowns.target():
+		tip = "You need %d crowns · Rivals need %d" % [target, Crowns.target()]
+	if left < 0.0 and not Game.campaign.active():
+		tip += " · No time limit"
+	(title.get_parent() as Control).tooltip_text = tip
+	var details: String = events_text()
+	var headlines: PackedStringArray = []
+	for event: Dictionary in Game.world_events.active:
+		headlines.append(String(event["name"]))
+	if not Game.late_game.crisis.is_empty():
+		headlines.append("Endgame crisis")
+	if not Game.late_game.contests.is_empty():
+		headlines.append("Title contest")
+	var goal: String = goal_text(Game.quiet.goal, Game.clock)
+	if goal != "":
+		headlines.append(goal)
+	event_label.text = headlines[0] if not headlines.is_empty() else ""
+	if headlines.size() > 1:
+		event_label.text += " +%d" % (headlines.size() - 1)
+	event_panel.tooltip_text = details
 	var offer: Dictionary = Game.mercenary_offer()
 	hire_button.visible = not offer.is_empty()
+	event_panel.visible = not headlines.is_empty() or hire_button.visible
+	event_label.visible = not headlines.is_empty()
 	if not offer.is_empty():
 		var why: String = Game.mercenary_block_reason(Game.player_town_id())
 		hire_button.text = "Hire mercenaries (%d gold)" % int(offer.get("cost", 0))
@@ -199,12 +234,13 @@ func _process(delta: float) -> void:
 		_danger_left -= delta
 		danger.modulate.a = 0.6 + 0.4 * sin(_danger_left * 6.0)
 		if _danger_left <= 0.0:
-			danger.hide()
+			_danger_panel.hide()
 
 
 func _on_danger(owner: String, crowns: int) -> void:
-	danger.text = "CROWN IN DANGER: %s has %d of %d crowns. Take their towns!" % [Game.owner_name(owner), crowns, Crowns.target()]
-	danger.show()
+	danger.text = "%s · %d/%d crowns" % [Game.owner_name(owner), crowns, Crowns.target()]
+	_danger_panel.tooltip_text = "Crown in danger. Capture a rival town to stop them."
+	_danger_panel.show()
 	_danger_left = 12.0
 
 

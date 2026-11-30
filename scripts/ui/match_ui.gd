@@ -20,7 +20,6 @@ var _route_waypoint: String = ""
 ## Set by main.
 var camera_rig: Node3D
 var route_preview: Node3D
-var trade_parent: Control
 var toast_parent: Control
 
 var top_bar: PanelContainer
@@ -49,8 +48,8 @@ var advisor_panel: ScreenPanel
 var armies_popup: PanelContainer
 var army_cards: ArmyCards
 var menu_popup: Control
-var trade_strip: Control
 var place_trade_panel: Control
+var _return_to_market: bool = false
 var buttons: Dictionary = {}
 var _grid_ids: Array[String] = []
 var _portrait_title: Label
@@ -99,12 +98,6 @@ func _ready() -> void:
 	(toast_parent if toast_parent != null else self).add_child(toasts)
 	_build_hint()
 	_build_build_mode_ui()
-	trade_strip = preload("res://scripts/ui/trade_strip.gd").new()
-	trade_strip.connect("place_trade_pressed", open_place_trade)
-	(trade_parent if trade_parent != null else self).add_child(trade_strip)
-	trade_strip.visible = Game.campaign.allows("market")
-	if trade_parent != null:
-		trade_strip.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	modal = preload("res://scripts/ui/sub_modal.gd").new()
 	modal.connect("place_trade_requested", open_place_trade)
 	add_child(modal)
@@ -469,8 +462,6 @@ func set_log_category(cat: String) -> void:
 
 func _open_advisor(report: Dictionary) -> void:
 	log_panel.hide()
-	if get_viewport_rect().size.x < 1120.0:
-		trade_strip.hide()
 	advisor_panel.call("show_report", report)
 
 
@@ -528,6 +519,7 @@ func _build_menu() -> void:
 
 
 func _toggle(p: Control) -> void:
+	_return_to_market = false
 	close_place_trade()
 	if p == menu_popup:
 		log_panel.hide()
@@ -641,11 +633,6 @@ func _process(delta: float) -> void:
 	_queue_scroll.visible = not SiteLabel.hidden_by_ui and queue_chips.get_combined_minimum_size().x > 0.0
 	# Toasts share the top-right corner with the centred pop-ups: hide them meanwhile.
 	toasts.visible = advisor_panel.visible or not (modal.visible or picker.visible or form.visible or log_panel.visible or armies_popup.visible or menu_popup.visible or place_trade_panel.visible)
-	# At narrow scaled sizes the centred modal can reach the right edge; give it
-	# the stage while it is open and bring the offer strip back afterwards.
-	var narrow: bool = get_viewport_rect().size.x < 1120.0
-	trade_strip.visible = Game.campaign.allows("market") and not place_trade_panel.visible \
-		and not ((modal.visible or advisor_panel.visible) and narrow)
 	_timer += delta
 	if _timer >= 0.25:
 		_timer = 0.0
@@ -760,35 +747,34 @@ func press(id: String, via_hotkey: bool = false) -> String:
 func open_modal(tab: String) -> void:
 	if not Game.campaign.allows(ActionCatalog.feature_for(tab)):
 		return
+	_return_to_market = false
 	close_place_trade()
-	if get_viewport_rect().size.x < 1120.0:
-		trade_strip.hide()
+	top_bar.close_popovers()
 	modal.call("open", tab, selection)
 
 
-## Opens the right-side Place Trade panel; the offer strip steps aside.
+## Opens the offer form. Return to the Market when it launched the form.
 func open_place_trade() -> void:
 	if not Game.campaign.allows("market"):
 		return
+	_return_to_market = modal.visible and modal.current() in ["trade", "trade_tools"]
 	if modal.visible:
 		modal.call("close")
+	top_bar.close_popovers()
 	for p: Control in [advisor_panel, picker, form, log_panel, armies_popup]:
 		p.hide()
-	trade_strip.hide()
 	place_trade_panel.call("open")
 
 
 func close_place_trade() -> void:
 	if place_trade_panel != null and place_trade_panel.visible:
 		place_trade_panel.hide()
-	if trade_strip != null and Game.campaign.allows("market"):
-		trade_strip.show()
-		trade_strip.call("refresh")
+		_on_place_trade_closed()
 
 
 func _on_place_trade_closed() -> void:
-	trade_strip.show()
-	trade_strip.call("refresh")
+	if _return_to_market:
+		open_modal("trade")
 
 
 ## Hotkeys for the current selection's buttons. True when handled.
@@ -987,8 +973,9 @@ func _build_build_mode_ui() -> void:
 	build_button = Button.new()
 	build_button.name = "BuildModeButton"
 	build_button.theme_type_variation = "GoldButton"
-	UiTheme.set_button_icon(build_button, "build")
 	build_button.text = "Build"
+	build_button.icon = UiTheme.icon("build")
+	build_button.add_theme_constant_override("icon_max_width", 16)
 	Settings.changed.connect(_refresh_build_shortcut)
 	_refresh_build_shortcut()
 	build_button.focus_mode = Control.FOCUS_NONE

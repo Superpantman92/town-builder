@@ -18,9 +18,9 @@ func test_layout_hooks() -> void:
 	var main: Node3D = _main()
 	await wait_process_frames(2)
 	var ui: Control = main.ui
-	var strip: Control = ui.trade_strip
-	var column: Control = strip.get_node("Column")
-	assert_lte(column.size.x, strip.size.x, "the trade header fits inside its strip")
+	assert_false(ui.modal.trade_board.is_visible_in_tree())
+	assert_true(ui.modal.is_ancestor_of(ui.modal.trade_board))
+	assert_false(ui.build_button.get_global_rect().intersects(main.arc_hud.get_global_rect()))
 	assert_not_null(ui.get_node("CommandPanel/Zones/Portrait/TownCard"), "bottom-left town card")
 	assert_not_null(ui.get_node("CommandPanel/Zones/Portrait/QueueBar"), "queue bar under the card")
 	assert_not_null(ui.get_node("CommandPanel/Zones/MinimapZone/Frame"), "framed minimap")
@@ -166,9 +166,10 @@ func test_trade_board_place_and_dismiss() -> void:
 	await wait_process_frames(1)
 	Game.paused = true
 	var ui: Control = main.ui
-	var strip: Control = ui.trade_strip
+	var strip: Control = ui.modal.trade_board
 	Game.player_town().set_level("market", 1)
 	Game.town("merchant").set_level("market", 1)
+	ui.open_modal("trade")
 	(strip.find_child("Place", true, false) as Button).pressed.emit()
 	assert_true(ui.place_trade_panel.visible, "Place opens the Place Trade panel")
 	ui.close_place_trade()
