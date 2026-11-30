@@ -287,7 +287,7 @@ func toggle_pause() -> void:
 const HOTKEYS := {
 	KEY_F: "focus_selection", KEY_SPACE: "select_army", KEY_PERIOD: "focus_latest_battle", KEY_P: "toggle_pause",
 	KEY_1: "speed_1", KEY_2: "speed_2", KEY_3: "speed_3", KEY_ESCAPE: "back_out",
-	KEY_HOME: "focus_home",
+	KEY_HOME: "focus_home", KEY_F1: "toggle_hotkeys",
 }
 
 
@@ -307,6 +307,11 @@ func focus_selection() -> void:
 		camera_rig.focus(Game.roads.position_of(sel["site"]))
 	else:
 		focus_player()
+
+
+## F1 / ?: the hotkey overlay (issue #170).
+func toggle_hotkeys() -> void:
+	ui.toggle_hotkey_overlay()
 
 
 ## Esc: pop-up, target mode, selection, then the menu.
@@ -364,6 +369,10 @@ static func road_node_at(ground: Vector3, radius: float = 14.0) -> String:
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		var key: int = (event as InputEventKey).keycode
+		if key == KEY_QUESTION or (key == KEY_SLASH and (event as InputEventKey).shift_pressed):
+			toggle_hotkeys()
+			get_viewport().set_input_as_handled()
+			return
 		if key != KEY_ESCAPE and ui.handle_key(key):
 			get_viewport().set_input_as_handled()
 			return

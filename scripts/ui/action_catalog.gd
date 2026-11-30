@@ -242,7 +242,8 @@ static func short_text(t: Town, cost: Dictionary) -> String:
 	if coin_gap > 0:
 		parts.append(Currency.format(coin_gap))
 	if parts.is_empty():
-		return ""
+		# Issue #170: never an empty reason for a blocked action.
+		return "Not enough resources"
 	return "Short " + ", ".join(parts.slice(0, 2))
 
 
@@ -348,9 +349,10 @@ static func disabled_reason(sel: Dictionary, id: String) -> String:
 			if me.level("market") < 1:
 				return "Build a Market"
 			if Game.trade_offers.size() >= TradeBoard.board_cap():
-				return "Trade board full"
-			if Game.trade_offers_of(Game.PLAYER_TOWN).size() >= TradeBoard.max_offers_per_owner(Game.trader_level(Game.PLAYER_TOWN)):
-				return "You already have offers up"
+				return "Trade board full (%d/%d)" % [Game.trade_offers.size(), TradeBoard.board_cap()]
+			var cap_offers: int = TradeBoard.max_offers_per_owner(Game.trader_level(Game.PLAYER_TOWN))
+			if Game.trade_offers_of(Game.PLAYER_TOWN).size() >= cap_offers:
+				return "You already have offers up (%d/%d)" % [Game.trade_offers_of(Game.PLAYER_TOWN).size(), cap_offers]
 		"new_army":
 			var cap_why: String = Game.army_cap_reason(Game.player_town_id())
 			if cap_why == Game.NEEDS_MILITARY_INTEL:

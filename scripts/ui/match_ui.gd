@@ -30,6 +30,11 @@ var toasts: VBoxContainer
 var report_panel: Control
 ## Issue #170: live battle panel (click a battle, the minimap X or ".").
 var battle_panel: BattlePanel
+## Issue #170: ? / F1 shortcut overlay.
+var hotkey_overlay: HotkeyOverlay
+## Issue #170: event log filter buttons and the shown category.
+var log_filters: HBoxContainer
+var log_category: String = LogFilter.ALL
 var hint: PanelContainer
 var modal: PanelContainer
 var picker: PanelContainer
@@ -124,6 +129,10 @@ func _ready() -> void:
 	_build_armies_popup()
 	_build_menu()
 	_build_advisor()
+	hotkey_overlay = HotkeyOverlay.new()
+	hotkey_overlay.theme = UiTheme.get_theme()
+	hotkey_overlay.hide()
+	(get_node("AdvisorLayer") as CanvasLayer).add_child(hotkey_overlay)
 	battle_panel = BattlePanel.new()
 	battle_panel.theme = UiTheme.get_theme()
 	battle_panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
@@ -135,7 +144,7 @@ func _ready() -> void:
 	PurchaseFeedback.new().setup(self, top_bar.chips["gold"], top_bar.refresh)
 	Game.army_removed.connect(_on_army_removed)
 	Game.advisor_report_delivered.connect(_open_advisor)
-	Game.event_logged.connect(_on_logged)
+	Game.event_log_updated.connect(_on_logged.bind(""))
 	select(ActionCatalog.sel_none())
 
 
@@ -146,7 +155,7 @@ func _exit_tree() -> void:
 
 ## True while the pause menu or any centred modal / pop-up is open.
 func overlay_open() -> bool:
-	return modal.visible or picker.visible or form.visible or menu_popup.visible or place_trade_panel.visible or advisor_panel.visible or (report_panel != null and report_panel.visible)
+	return (hotkey_overlay != null and hotkey_overlay.visible) or modal.visible or picker.visible or form.visible or menu_popup.visible or place_trade_panel.visible or advisor_panel.visible or (report_panel != null and report_panel.visible)
 
 
 # --- Layout -----------------------------------------------------------------
@@ -389,6 +398,23 @@ func _build_log() -> void:
 	var rows := VBoxContainer.new()
 	rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(rows)
+	# Issue #170: category filters.
+	log_filters = HBoxContainer.new()
+	log_filters.name = "LogFilters"
+	rows.add_child(log_filters)
+	var group := ButtonGroup.new()
+	for cat: String in [LogFilter.ALL] + LogFilter.CATEGORIES:
+		var fb := Button.new()
+		fb.name = cat.capitalize()
+		fb.text = String(LogFilter.NAMES[cat])
+		fb.toggle_mode = true
+		fb.button_group = group
+		fb.button_pressed = cat == log_category
+		fb.focus_mode = Control.FOCUS_NONE
+		fb.add_theme_font_size_override("font_size", 11)
+		fb.tooltip_text = "Show every line" if cat == LogFilter.ALL else "Show only %s lines" % String(LogFilter.NAMES[cat]).to_lower()
+		fb.pressed.connect(set_log_category.bind(cat))
+		log_filters.add_child(fb)
 	_log_reports = VBoxContainer.new()
 	rows.add_child(_log_reports)
 	_log_label = Label.new()
@@ -419,7 +445,16 @@ func _on_logged(_line: String) -> void:
 
 
 func _refresh_log_events() -> void:
-	_log_label.text = "\n".join(Game.events) if not Game.events.is_empty() else "Nothing yet"
+	var lines: Array[String] = LogFilter.filter(Game.events, log_category)
+	_log_label.text = "\n".join(lines) if not lines.is_empty() else "Nothing yet"
+
+
+## Issue #170: shows only one category of log lines ("all" for every line).
+func set_log_category(cat: String) -> void:
+	log_category = cat
+	for b: Node in log_filters.get_children():
+		(b as Button).set_pressed_no_signal(b.name == cat.capitalize())
+	_refresh_log_events()
 
 
 func _open_advisor(report: Dictionary) -> void:
@@ -523,6 +558,10 @@ func _refresh_armies_list() -> void:
 
 
 # --- Selection --------------------------------------------------------------
+
+func toggle_hotkey_overlay() -> void:
+	hotkey_overlay.toggle()
+
 
 ## Issue #170: opens the live battle panel on a visible engagement.
 func open_battle_panel(engagement_id: int) -> bool:
@@ -764,6 +803,9 @@ func back_out() -> bool:
 		return true
 	if place_trade_panel.visible:
 		close_place_trade()
+		return true
+	if hotkey_overlay != null and hotkey_overlay.visible:
+		hotkey_overlay.close()
 		return true
 	if battle_panel != null and battle_panel.visible:
 		battle_panel.close()

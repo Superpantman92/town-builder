@@ -10,6 +10,8 @@ signal speed_changed(speed: float)
 signal training_finished(town_id: String, unit_id: String, count: int)
 signal research_finished(town_id: String, line: String, tier: int)
 signal event_logged(text: String)
+## Issue #170: the log changed (a new line or a merged repeat).
+signal event_log_updated
 signal advisor_report_delivered(report: Dictionary)
 ## The town the player manages (Build, Train, top bar) changed.
 signal player_town_changed(town_id: String)
@@ -185,6 +187,8 @@ func new_game(seed_value: int = -1, p_difficulty: String = "", p_ai_count: int =
 	rng.seed = seed_value
 	clock = 0.0
 	events.clear()
+	_log_last_text = ""
+	_log_repeat = 1
 	_met.clear()
 	engagements.clear()
 	battle_reports.clear()
@@ -1227,12 +1231,30 @@ static func _unit_counts_text(unit_ids: Array[String]) -> String:
 	return ", ".join(parts)
 
 
+## Issue #170: the same line again within LOG_MERGE_S folds into the last
+## entry as "(x3)" (no new toast); the log keeps the newest 50 lines.
+const LOG_MERGE_S := 30.0
+var _log_last_text: String = ""
+var _log_last_at: float = -1000.0
+var _log_repeat: int = 1
+
+
 func log_event(text: String) -> void:
+	if text == _log_last_text and clock - _log_last_at <= LOG_MERGE_S and not events.is_empty():
+		_log_repeat += 1
+		_log_last_at = clock
+		events[-1] = "[%s] %s (x%d)" % [format_clock(clock), text, _log_repeat]
+		event_log_updated.emit()
+		return
+	_log_last_text = text
+	_log_last_at = clock
+	_log_repeat = 1
 	var line: String = "[%s] %s" % [format_clock(clock), text]
 	events.append(line)
 	if events.size() > 50:
 		events.remove_at(0)
 	event_logged.emit(line)
+	event_log_updated.emit()
 
 
 static func format_clock(seconds: float) -> String:
