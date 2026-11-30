@@ -98,7 +98,7 @@ func _bake_step() -> void:
 			return
 		_baking = _queue.pop_front()
 		_bake = compose(_baking)
-	if _bake.step(int(MusicDirector.num("bake_samples_per_frame", 6000))):
+	if _bake.step(int(MusicDirector.num("bake_samples_per_frame", 3000))):
 		_streams[_baking] = _bake.to_stream()
 		(players[_baking] as AudioStreamPlayer).stream = _streams[_baking]
 		_bake = null

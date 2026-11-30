@@ -7,7 +7,7 @@
 		"beats_per_bar": 4,
 		"crossfade_s": 3.0,
 		"min_hold_s": 8.0,
-		"bake_samples_per_frame": 6000,
+		"bake_samples_per_frame": 3000,
 		"layers": {"calm": 0.55, "winter": 0.5, "tension": 0.5, "battle": 0.62},
 		"duck_under_battle": 0.45,
 		"stinger_gain": 0.75,

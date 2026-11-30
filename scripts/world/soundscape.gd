@@ -208,7 +208,7 @@ func _bake_next() -> void:
 				break
 		if _bake == null:
 			return
-	if _bake.step(int(MusicDirector.num("bake_samples_per_frame", 6000))):
+	if _bake.step(int(MusicDirector.num("bake_samples_per_frame", 3000))):
 		_streams[_baking] = _bake.to_stream()
 		_bake = null
 

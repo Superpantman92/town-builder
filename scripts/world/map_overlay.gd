@@ -130,7 +130,7 @@ func build() -> void:
 			var n: String = node_name(id)
 			if n == "":
 				continue
-			var l := SiteLabel.new(n, 26, Color(0.95, 0.92, 0.82, 0.9))
+			var l := SiteLabel.new(n, 22, Color(0.95, 0.92, 0.82, 0.9))
 			l.name = "NodeLabel_" + id
 			l.position = Game.roads.position_of(id) + Vector3(0, 1.5, -3.5)
 			l.visible = false

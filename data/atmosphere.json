@@ -76,8 +76,8 @@
 	"winter": {
 		"fade_s": 4.0,
 		"snow": "#eef2f7",
-		"grass_mix": 0.72,
-		"roof_mix": 0.6,
+		"grass_mix": 0.45,
+		"roof_mix": 0.55,
 		"pine_mix": 0.35,
 		"sun_mult": 0.92,
 		"sky_tint": "#c8d4e6",
@@ -97,7 +97,7 @@
 			48
 		],
 		"icons_from_distance": 150.0,
-		"icon_size": 0.0006,
+		"icon_size": 0.00022,
 		"label_scale_far": 1.35,
 		"label_scale_distance": [
 			95.0,
