@@ -210,10 +210,11 @@ var tally: Array[Dictionary] = [{}, {}]
 var volley_hits: Array[int] = [0, 0]
 ## Combat v3 (issue #161): terrain type (data/terrain.json) of the field.
 var terrain: String = "open"
-## Attackers squeeze into |x| <= front_half once within front_depth m of the
-## crossing (ford / bridge); 0 = no narrow front.
+## Ford / bridge: half width of the crossing (0 = open). Only
+## `front_cap(team)` melee soldiers per side can be in contact at once: the
+## attackers crowd the crossing, the defenders line the far bank (x1.5).
 var front_half: float = 0.0
-var front_depth: float = 8.0
+var _contact: Array[int] = [0, 0]
 ## Morale cascades on (Engagement turns them on; bare sims stay classic).
 var morale_on: bool = false
 ## Group key "team:army:unit" -> {"team", "army", "unit", "n", "routed"}.
@@ -587,6 +588,8 @@ func step() -> void:
 		return
 	var dt: float = tick
 	time += dt
+	if front_half > 0.0:
+		_contact = [melee_in_contact(ATTACKER), melee_in_contact(DEFENDER)]
 	for s: Soldier in soldiers:
 		if not s.alive:
 			s.since_death += dt
@@ -600,8 +603,6 @@ func step() -> void:
 			s.retarget_in = 0.5
 		_act(s, dt)
 	_separate()
-	if front_half > 0.0:
-		_squeeze_front()
 	advance_projectiles(dt)
 	_step_capture(dt)
 	_step_routs(dt)
@@ -656,7 +657,12 @@ func _act(s: Soldier, dt: float) -> void:
 	if dist <= reach:
 		_face(s, e.pos)
 		if not s.ranged and not s.in_contact:
+			if front_half > 0.0 and _contact[s.team] >= front_cap(s.team):
+				# Ford / bridge: no room in the front line; wait for a gap.
+				return
 			s.in_contact = true
+			if front_half > 0.0:
+				_contact[s.team] += 1
 			if not s.spear and e.spear:
 				s.cooldown = maxf(s.cooldown, 0.3 * s.interval)
 		if s.cooldown <= 0.0:
@@ -1238,11 +1244,13 @@ func _apply_terrain(s: Soldier) -> void:
 	s.dealt = Combat.stance_value(s.stance, "dealt", 1.0) * s.mod_dealt
 
 
-## Ford / bridge: attackers near the crossing squeeze into the narrow front.
-func _squeeze_front() -> void:
-	for s: Soldier in _team[ATTACKER]:
-		if s.alive and not s.retreating and s.pos.y >= -front_depth:
-			s.pos.x = clampf(s.pos.x, -front_half, front_half)
+## Melee soldiers of `team` that fit in the front at a ford / bridge: two
+## ranks across the crossing; the defenders on the bank get half as many again.
+func front_cap(team: int) -> int:
+	if front_half <= 0.0:
+		return 1 << 20
+	var n: int = (int(front_half * 2.0 / COL_SPACING) + 1) * 2
+	return n if team == ATTACKER else ceili(float(n) * 1.5)
 
 
 ## Attacking melee soldiers in contact with an enemy right now.
