@@ -6,6 +6,11 @@ signal place_trade_requested
 
 const RIVALS: Array[String] = ["baron", "warlord", "merchant"]
 const RES: Array[String] = ["wood", "stone", "iron", "grain"]
+## Issue #173 treaty picker: [label, kind, tribute payer ("from" = you)].
+const DEALS: Array = [["Non-aggression pact", "pact", ""], ["Alliance", "alliance", ""],
+	["Offer tribute", "tribute", "from"], ["Demand tribute", "tribute", "to"], ["Trade deal", "trade_deal", ""],
+	["Joint attack on", "joint_attack", ""], ["Ceasefire", "ceasefire", ""]]
+const LORDS: Array[String] = ["player", "baron", "warlord", "merchant"]
 
 var _rows: Dictionary = {}
 var _offer_to: OptionButton
@@ -59,7 +64,30 @@ func _ready() -> void:
 		var gift := _btn(row, "Gift", "Gift 10 of your most plentiful resource (+2 relation)", func() -> void: _gift(o))
 		var prop := _btn(row, "Propose", "Propose an alliance (accepted at relation >= +30)", func() -> void: _say(Game.propose_alliance(Game.PLAYER_TOWN, o), "Alliance accepted", "Alliance declined"))
 		var brk := _btn(row, "Break", "Break the alliance", func() -> void: Game.break_alliance(Game.PLAYER_TOWN, o))
-		_rows[o] = {"bar": bar, "status": st, "gift": gift, "propose": prop, "break": brk}
+		var trow := HBoxContainer.new()
+		trow.name = "Treaty_%s" % o
+		col.add_child(trow)
+		var deal := OptionButton.new()
+		deal.focus_mode = Control.FOCUS_NONE
+		for d: Array in DEALS:
+			deal.add_item(String(d[0]))
+		trow.add_child(deal)
+		var target := OptionButton.new()
+		target.focus_mode = Control.FOCUS_NONE
+		target.tooltip_text = "Target of a joint attack"
+		for l: String in LORDS:
+			target.add_item("You" if l == "player" else Game.owner_name(l))
+		trow.add_child(target)
+		var send := _btn(trow, "Propose deal", "Propose this treaty; the lord judges power, crowns, grudges and trade", func() -> void: _propose_deal(o))
+		var tlabel := Label.new()
+		tlabel.add_theme_font_size_override("font_size", 11)
+		tlabel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		trow.add_child(tlabel)
+		var tbreak := _btn(trow, "Break treaty", "Break your treaty early: OATHBREAKER (-1 crown, big grudge, every lord remembers)", func() -> void: _break_treaty(o))
+		deal.item_selected.connect(func(_i: int) -> void: refresh())
+		target.item_selected.connect(func(_i: int) -> void: refresh())
+		_rows[o] = {"bar": bar, "status": st, "gift": gift, "propose": prop, "break": brk,
+			"deal": deal, "target": target, "send": send, "treaties": tlabel, "break_treaty": tbreak}
 	col = trade_box
 	var board := HBoxContainer.new()
 	col.add_child(board)
@@ -107,11 +135,44 @@ func _ready() -> void:
 	_status = _lbl("")
 	outer.add_child(_status)
 	Game.diplomacy_changed.connect(refresh)
+	Game.treaties_changed.connect(refresh)
 
 
 func _exit_tree() -> void:
 	if Game.diplomacy_changed.is_connected(refresh):
 		Game.diplomacy_changed.disconnect(refresh)
+	if Game.treaties_changed.is_connected(refresh):
+		Game.treaties_changed.disconnect(refresh)
+
+
+## Kind and terms of the deal picked in `o`'s row.
+func deal_for(o: String) -> Dictionary:
+	var row: Dictionary = _rows[o]
+	var d: Array = DEALS[(row["deal"] as OptionButton).selected]
+	var kind: String = String(d[1])
+	var terms: Dictionary = {}
+	if kind == "tribute":
+		terms = {"payer": String(d[2]), "gold_per_min": int(Treaties.num("tribute_gold_per_min", 3))}
+	elif kind == "joint_attack":
+		terms = {"target": LORDS[(row["target"] as OptionButton).selected]}
+	return {"kind": kind, "terms": terms}
+
+
+func _propose_deal(o: String) -> void:
+	var d: Dictionary = deal_for(o)
+	var r: Dictionary = Game.propose_treaty(Game.PLAYER_TOWN, o, String(d["kind"]), d["terms"])
+	var text: String = "%s %s: %s" % [Game.owner_name(o), "agrees" if bool(r.get("accepted", false)) else "declines", String(r.get("reason", ""))]
+	var c: Dictionary = r.get("counter", {})
+	if not c.is_empty():
+		text += " (would take %s)" % Treaties.describe(String(c["kind"]), c["terms"], Game.PLAYER_TOWN, o, Game._them_name)
+	_say(bool(r.get("accepted", false)), text, text)
+
+
+func _break_treaty(o: String) -> void:
+	var list: Array[Dictionary] = Game.treaties_with(Game.PLAYER_TOWN, o)
+	if not list.is_empty():
+		Game.break_treaty(Game.PLAYER_TOWN, int(list[0]["id"]))
+		_say(true, "Treaty broken. Every lord will remember.", "")
 
 
 func _process(_delta: float) -> void:
@@ -150,6 +211,19 @@ func refresh() -> void:
 		(row["propose"] as Button).disabled = Game.alliance_block_reason(Game.PLAYER_TOWN, o) != ""
 		(row["propose"] as Button).tooltip_text = Game.alliance_block_reason(Game.PLAYER_TOWN, o) if (row["propose"] as Button).disabled else "Propose an alliance"
 		(row["break"] as Button).disabled = not allied
+		var d: Dictionary = deal_for(o)
+		var t: Dictionary = d["terms"]
+		var tribute_terms: Dictionary = Game._resolve_terms(t, Game.PLAYER_TOWN, o) if not t.is_empty() else {}
+		var reason: String = Game.treaty_block_reason(Game.PLAYER_TOWN, o, String(d["kind"]), tribute_terms)
+		(row["send"] as Button).disabled = reason != ""
+		(row["send"] as Button).tooltip_text = reason if reason != "" else "Propose: %s" % Treaties.describe(String(d["kind"]),
+			tribute_terms if not tribute_terms.is_empty() else Game.default_terms(String(d["kind"]), Game.PLAYER_TOWN, o), Game.PLAYER_TOWN, o, Game._them_name)
+		(row["target"] as OptionButton).visible = String(d["kind"]) == "joint_attack"
+		var parts: PackedStringArray = []
+		for tr: Dictionary in Game.treaties_with(Game.PLAYER_TOWN, o):
+			parts.append("%s %ds" % [Treaties.kind_name(String(tr["kind"])), maxi(0, int(float(tr["until"]) - Game.clock))])
+		(row["treaties"] as Label).text = ", ".join(parts)
+		(row["break_treaty"] as Button).disabled = parts.is_empty()
 
 
 func _gift(o: String) -> void:

@@ -653,3 +653,25 @@ The 30/45/60-minute AI harness drove round 4; the full tables and reasoning are 
   to 6/7/7 cost too much economy in the first pass.
 - **AI late war:** Military 2 is taken before TH3 saving; after TH3 the order is Siege Workshop,
   one Catapult, Military 3. Captures were 4/6 seeds at 45 and 7 at 60 minutes.
+
+## 32. Living diplomacy: proposals, AI judgement, betrayal, lord messages (issue #173)
+
+Tuning lives in `data/diplomacy_ai.json` (read via `Treaties.cfg()`); rules in `Treaties` (`scripts/sim/treaties.gd`), `DiploJudge` (`diplo_judge.gd`) and `LordVoice` (`lord_voice.gd`). AI proposals, betrayals and flows run with the match arc; treaty effects apply whenever a treaty exists. Everything is saved with the match.
+
+| Treaty | Length | Effect |
+| --- | --- | --- |
+| Non-aggression pact | 5 min | no raids / attacks either way (orders blocked with the reason; marching attacks turn home; armies on the road do not fight) |
+| Alliance | 8 min | the old alliance (shared vision, reinforce, Embassy slots) on a timer; AI allies send **50%** of their garrison (min 4 units, 90 s cooldown) to Defend Walls when an ally's town is warned |
+| Tribute | 5 min | payer -> payee **3 gold/min** (default), peace; a payer who cannot pay defaults (grudge 2, relation -20) |
+| Trade deal | 5 min | **10/min** of the proposer's most plentiful resource (never grain) for the other's scarcest; each side keeps **30** |
+| Joint attack | 4 min | both lords' AI attack score x**1.5** against the named target |
+| Ceasefire | 2 min | peace; needs a war (grudges between them >= 1) |
+
+- **Peace cap:** each lord has at most **1** peace partner (pact / alliance / tribute / ceasefire), so the map never freezes. Treaties with a lord **within 3 crowns of victory** are void, and nobody signs with them ("never help the leader").
+- **AI judgement** (`DiploJudge.evaluate`): score = kind base + personality bias + 1.5 x relation/100 + 0.6 x goodwill - 0.5 x grudge - 2.5 x betrayals against me - 0.8 x betrayals overall + per-kind terms (fear 1.2 x (power ratio - 1) + 0.3 x crowns lead for pacts / ceasefires; ally power; 0.35 x gold/min x greed for tribute; trade value gain; joint target grudge + 1.5 if the target leads / nears victory). Accept at >= 0; within 2 below it the lord counters (tribute for peace, more / less tribute).
+- **Personalities:** Baron honourable (likes pacts / ceasefires, treachery 0), Warlord treacherous (likes tribute and joint attacks, hates pacts and trade, treachery 0.12), Merchant mercenary (loves trade deals and gold, takes tribute even from the leader, treachery 0.05). Each minute an AI may break a treaty when it is **1.6x** stronger than the partner and the roll passes its treachery.
+- **Betrayal** (breaking a treaty early, incl. Break alliance): victim grudge **+6**, relation -60 with the victim and -25 with every other lord, **Oathbreaker -1 crown** for 10 min per betrayal, remembered by every AI's judgement.
+- **AI proposals:** from 4:00 each AI weighs every deal with every lord every ~120 s (x0.75-1.25) and sends the one it wants most (desire >= 1.5; tribute demands only when 1.6x stronger). To the player at most one per **150 s**, as a card (Accept / Decline / Counter) with a **60 s** deadline; Counter halves tribute you pay, doubles tribute you get, offers a pact instead of an alliance or swaps a trade deal, and the lord judges it at once. AI-to-AI deals are judged at once.
+- **Diplomacy panel:** per rival a deal picker (pact, alliance, offer / demand tribute, trade deal, joint attack on a lord, ceasefire), Propose deal (disabled with the reason), the active treaties with time left, and Break treaty (oathbreaker warning).
+- **Lord messages** (left edge feed, crest in the lord's colour, last 4 lines for 30 s): threats (declared target, defaulted tribute), taunts after beating you, pleas / threats after losing to you, thanks (gifts, accepted deals), offers when you lead the crown race, boasts near victory, aid when an ally rides to you, betrayal outrage. Rate limit: one line per lord per **40 s**, one line per kind per **120 s**; proposals and betrayals always speak.
+- **Playtest** prints `Diplomacy: pacts, alliances, betrayals, tributes (gold), trade deals, joint attacks, ceasefires, defence joins, voided, lord messages`. 6 seeds x 45 min (normal): 8.3 battles / match (8.0 without diplomacy), 4 captures (4), 2 crown wins (2), 30 pacts, 45 tributes, 41 ceasefires, 12 betrayals.

@@ -1,0 +1,164 @@
+class_name LordFeed
+extends VBoxContainer
+## Issue #173: the lords' message feed (left edge) and the proposal card for
+## treaties an AI lord offers the player (Accept / Decline / Counter, with the
+## deadline counting down). Reads Game.voice.feed and Game.treaties.pending.
+
+## Lines stay this many game seconds.
+const SHOW_S := 30.0
+const MAX_LINES := 4
+
+var card: PanelContainer
+var _card_title: Label
+var _card_text: Label
+var _card_deadline: Label
+var _card_crest: TextureRect
+var _lines: VBoxContainer
+var _answer_text: Label
+var _shown_proposal: int = -1
+var _shown_lines: String = ""
+
+
+func _ready() -> void:
+	name = "LordFeed"
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_theme_constant_override("separation", 6)
+	card = PanelContainer.new()
+	card.name = "ProposalCard"
+	card.theme_type_variation = "Card"
+	add_child(card)
+	var col := VBoxContainer.new()
+	card.add_child(col)
+	var head := HBoxContainer.new()
+	col.add_child(head)
+	_card_crest = _crest(head, 28)
+	_card_title = Label.new()
+	_card_title.theme_type_variation = "Heading"
+	_card_title.add_theme_font_size_override("font_size", 15)
+	head.add_child(_card_title)
+	_card_text = Label.new()
+	_card_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_card_text.custom_minimum_size = Vector2(UiTheme.CARD_W, 0)
+	col.add_child(_card_text)
+	_card_deadline = Label.new()
+	_card_deadline.add_theme_font_size_override("font_size", UiTheme.CAPTION_TEXT)
+	_card_deadline.add_theme_color_override("font_color", UiTheme.AMBER)
+	col.add_child(_card_deadline)
+	var row := HBoxContainer.new()
+	col.add_child(row)
+	for a: Array in [["Accept", "accept", "Agree to the deal"], ["Decline", "decline", "Refuse (relations -3)"],
+			["Counter", "counter", "Ask for better terms; the lord judges your counter at once"]]:
+		var b := Button.new()
+		b.name = String(a[0])
+		b.text = String(a[0])
+		b.tooltip_text = String(a[2])
+		b.focus_mode = Control.FOCUS_NONE
+		var answer: String = String(a[1])
+		b.pressed.connect(func() -> void: answer_current(answer))
+		row.add_child(b)
+	card.hide()
+	_answer_text = Label.new()
+	_answer_text.add_theme_font_size_override("font_size", UiTheme.CAPTION_TEXT)
+	_answer_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_answer_text.custom_minimum_size = Vector2(UiTheme.CARD_W, 0)
+	_answer_text.hide()
+	add_child(_answer_text)
+	_lines = VBoxContainer.new()
+	_lines.name = "Lines"
+	_lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_lines)
+
+
+## Lord colour (the minimap's: player blue, else the town colour).
+static func _color(owner: String) -> Color:
+	if owner == Game.PLAYER_TOWN:
+		return Color(0.25, 0.5, 1.0)
+	var t: Town = Game._first_town_of(owner)
+	return t.color if t != null else Palette.NEUTRAL
+
+
+func _crest(parent: Control, px: int) -> TextureRect:
+	var tr := TextureRect.new()
+	tr.texture = UiTheme.icon("crest")
+	tr.custom_minimum_size = Vector2(px, px)
+	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(tr)
+	return tr
+
+
+## The proposal on the card, or {}.
+func current_proposal() -> Dictionary:
+	for p: Dictionary in Game.treaties.pending:
+		if String(p["to"]) == Game.PLAYER_TOWN:
+			return p
+	return {}
+
+
+func answer_current(answer: String) -> Dictionary:
+	var p: Dictionary = current_proposal()
+	if p.is_empty():
+		return {}
+	var r: Dictionary = Game.answer_proposal(int(p["id"]), answer)
+	_answer_text.text = String(r.get("text", ""))
+	_answer_text.show()
+	refresh()
+	return r
+
+
+func _process(_delta: float) -> void:
+	refresh()
+
+
+func refresh() -> void:
+	var p: Dictionary = current_proposal()
+	card.visible = not p.is_empty()
+	if not p.is_empty():
+		var from: String = String(p["from"])
+		if int(p["id"]) != _shown_proposal:
+			_shown_proposal = int(p["id"])
+			_answer_text.hide()
+			_card_title.text = "%s proposes" % Game.owner_name(from)
+			_card_title.add_theme_color_override("font_color", _color(from))
+			_card_crest.modulate = _color(from)
+			var text: String = String(p["text"])
+			_card_text.text = text.left(1).to_upper() + text.substr(1)
+		_card_deadline.text = "Answer within %ds" % maxi(0, ceili(float(p["expires"]) - Game.clock))
+	var shown: Array[Dictionary] = []
+	for m: Dictionary in Game.voice.feed:
+		if Game.clock - float(m["t"]) <= SHOW_S:
+			shown.append(m)
+	while shown.size() > MAX_LINES:
+		shown.pop_front()
+	var key: String = ""
+	for m: Dictionary in shown:
+		key += "%d:%s|" % [int(float(m["t"]) * 10.0), String(m["owner"])]
+	if key == _shown_lines:
+		return
+	_shown_lines = key
+	for c: Node in _lines.get_children():
+		c.queue_free()
+	for m: Dictionary in shown:
+		_lines.add_child(_line_row(m))
+
+
+func _line_row(m: Dictionary) -> Control:
+	var panel := PanelContainer.new()
+	panel.theme_type_variation = "Card"
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var row := HBoxContainer.new()
+	panel.add_child(row)
+	var owner: String = String(m["owner"])
+	var crest: TextureRect = _crest(row, 22)
+	crest.modulate = _color(owner)
+	var l := RichTextLabel.new()
+	l.bbcode_enabled = true
+	l.fit_content = true
+	l.scroll_active = false
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.custom_minimum_size = Vector2(UiTheme.CARD_W - 20, 0)
+	l.add_theme_font_size_override("normal_font_size", UiTheme.SMALL_TEXT)
+	l.text = "[color=#%s][b]%s:[/b][/color] %s" % [_color(owner).to_html(false), Game.owner_name(owner), String(m["text"])]
+	row.add_child(l)
+	return panel

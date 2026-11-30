@@ -19,6 +19,8 @@ var milestones: Dictionary = {}
 var current: Dictionary = {}
 ## [{"t": float, "crowns": {owner: int}}] samples for the end screen chart.
 var history: Array[Dictionary] = []
+## Issue #173: owner -> crowns lost to "Oathbreaker" betrayals (set by Game).
+var penalties: Dictionary = {}
 var _next_sample: float = 0.0
 
 
@@ -78,7 +80,7 @@ func score(owner: String, sites: Array[Town]) -> int:
 	for m: Dictionary in (cfg().get("milestones", []) as Array):
 		if String(milestones.get(String(m["id"]), "")) == owner:
 			n += int(m.get("crowns", 1))
-	return n
+	return maxi(n - int(penalties.get(owner, 0)), 0)
 
 
 ## Claims milestones nobody holds yet. Returns [{"owner", "id", "name"}] for

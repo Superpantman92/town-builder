@@ -43,5 +43,10 @@ func test_playtest_report_has_expected_keys() -> void:
 		assert_true((summary["arc"] as Dictionary).has(key), "arc summary has %s" % key)
 	assert_eq((summary["arc"]["crowns"] as Dictionary).size(), 4, "crowns for all four lords")
 	assert_true((report["aggregate"] as Dictionary).has("crown_winners"), "aggregate has crown winners")
+	# Issue #173: diplomacy stats in the run summary, aggregate and printout.
+	for key: String in ["pacts", "alliances", "betrayals", "tributes", "tribute_gold", "trade_deals", "messages"]:
+		assert_true((summary["arc"]["diplomacy"] as Dictionary).has(key), "diplomacy summary has %s" % key)
+	assert_true((report["aggregate"] as Dictionary).has("diplomacy"), "aggregate has diplomacy")
+	assert_string_contains(PlaytestRunner.markdown(report), "Diplomacy: pacts")
 	for key: String in ["trades", "bank_fills", "by_resource"]:
 		assert_true((summary["market"] as Dictionary).has(key), "market summary has %s" % key)

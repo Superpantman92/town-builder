@@ -541,6 +541,8 @@ func send_block_reason(from_town: String, target: String, p_units: Dictionary, m
 		return "That site is yours"
 	if (mode == Army.Mode.RAID or mode == Army.Mode.CAPTURE) and diplomacy.allied(dest.owner, t.owner):
 		return "Allies can't attack each other"
+	if (mode == Army.Mode.RAID or mode == Army.Mode.CAPTURE) and peace_block_reason(t.owner, dest.owner) != "":
+		return peace_block_reason(t.owner, dest.owner)
 	if mode == Army.Mode.RETURN:
 		return "Bad mode"
 	if roads.shortest_path(from_town, target).is_empty():
@@ -1044,7 +1046,7 @@ static func _pair_key(a: Army, b: Army) -> String:
 
 
 func hostile(a: Army, b: Army) -> bool:
-	return a.owner != b.owner and not diplomacy.allied(a.owner, b.owner) \
+	return a.owner != b.owner and not diplomacy.allied(a.owner, b.owner) and not treaties.at_peace(a.owner, b.owner) \
 		and not (a.mode == Army.Mode.RETURN and b.mode == Army.Mode.RETURN)
 
 
@@ -2158,6 +2160,8 @@ func gift(from_town: String, to_owner: String, resource: String, amount: float) 
 		a.stock[resource] = float(a.stock[resource]) - sent
 		b.stock[resource] = float(b.stock[resource]) + sent
 	diplomacy.on_gift(a.owner, to_owner, sent)
+	if a.owner == PLAYER_TOWN:
+		_lord_say(to_owner, "thanks")
 	diplomacy_changed.emit()
 	resources_changed.emit(from_town)
 	return true
@@ -2198,6 +2202,13 @@ func alliance_block_reason(from_owner: String, to_owner: String) -> String:
 func propose_alliance(from_owner: String, to_owner: String) -> bool:
 	if alliance_block_reason(from_owner, to_owner) != "":
 		return false
+	# Issue #173: with the match arc, alliances are judged, timed treaties.
+	if arc_enabled:
+		if treaty_block_reason(from_owner, to_owner, "alliance") != "" or not diplomacy.would_accept(from_owner, to_owner):
+			if from_owner == PLAYER_TOWN:
+				log_event("%s declined your alliance" % owner_name(to_owner))
+			return false
+		return bool(propose_treaty(from_owner, to_owner, "alliance").get("accepted", false))
 	var ok: bool = diplomacy.would_accept(from_owner, to_owner)
 	if ok:
 		diplomacy.make_alliance(from_owner, to_owner)
@@ -2208,6 +2219,9 @@ func propose_alliance(from_owner: String, to_owner: String) -> bool:
 
 
 func break_alliance(a: String, b: String) -> void:
+	for t: Dictionary in treaties.between(a, b, "alliance"):
+		break_treaty(a, int(t["id"]))
+		return
 	if diplomacy.allied(a, b):
 		diplomacy.break_alliance(a, b)
 		diplomacy.change(a, b, -20)
@@ -2696,6 +2710,8 @@ func order_block_reason(army_id: int, order: Army.Order, target: String = "") ->
 				return "That site is yours"
 			if diplomacy.allied(dest.owner, a.owner):
 				return "Allies can't attack each other"
+			if peace_block_reason(a.owner, dest.owner) != "":
+				return peace_block_reason(a.owner, dest.owner)
 		Army.Order.DEFEND_OUTSKIRTS, Army.Order.DEFEND_WALLS:
 			if site(target) == null or not _friendly_site(a.owner, target):
 				return "Can only defend your own or allied towns"
@@ -4244,6 +4260,7 @@ func _arc_reset() -> void:
 	_arc_check_at = 0.0
 	_arc_gold_prev = gold_of(PLAYER_TOWN)
 	_arc_danger_warned.clear()
+	_diplo_reset()
 	crowns.rescore(lords(), _arc_sites())
 	crowns.sample(0.0, true)
 	if not trade_completed.is_connected(_arc_on_trade):
@@ -4290,6 +4307,7 @@ func _arc_step(dt: float) -> void:
 	_arc_gold_prev = g
 	_arc_events_step(dt)
 	rivalry.decay(dt)
+	_diplo_step(dt)
 	if clock >= _arc_check_at:
 		_arc_check_at = clock + float(Crowns.cfg().get("check_every_s", 1))
 		_arc_check_crowns()
@@ -4311,7 +4329,9 @@ func _arc_check_crowns() -> void:
 	for m: Dictionary in crowns.claim_milestones(order, sites, _arc_units_by_owner()):
 		log_event("%s claims the %s milestone (+crown)" % [owner_name(String(m["owner"])), String(m["name"])])
 		crown_milestone.emit(String(m["owner"]), String(m["name"]))
-	for c: Dictionary in crowns.rescore(order, sites):
+	var changes: Array[Dictionary] = crowns.rescore(order, sites)
+	var crowns_changes_empty: bool = changes.is_empty()
+	for c: Dictionary in changes:
 		arc_stats["crown_changes"] = int(arc_stats["crown_changes"]) + 1
 		var o: String = String(c["owner"])
 		var up: bool = int(c["to"]) > int(c["from"])
@@ -4330,6 +4350,8 @@ func _arc_check_crowns() -> void:
 		elif n < Crowns.danger_at() - 1:
 			_arc_danger_warned.erase(o)
 	_arc_rivalry_step(lead, lead_n)
+	if not crowns_changes_empty:
+		_diplo_crowns(lead)
 	if arc_watching:
 		return
 	var winner: String = crowns.target_winner(order)
@@ -4387,6 +4409,7 @@ func _arc_classic_end(won: bool) -> void:
 func _arc_battle(winner: String, loser: String, place: String = "") -> void:
 	crowns.note_battle(winner)
 	_arc_hurt(loser, winner, "battle", place)
+	_diplo_battle(winner, loser, place)
 
 
 func _arc_captured(site_id: String, old_owner: String, new_owner: String) -> void:
@@ -4429,7 +4452,7 @@ func _arc_say(text: String) -> void:
 
 ## AI attack score multiplier for `target_owner` (declared target, coalition).
 func ai_target_bias(owner: String, target_owner: String) -> float:
-	return rivalry.target_bias(owner, target_owner) if arc_enabled else 1.0
+	return rivalry.target_bias(owner, target_owner) * treaties.joint_bias(owner, target_owner) if arc_enabled else 1.0
 
 
 func _arc_ai_owners() -> Array[String]:
@@ -4455,6 +4478,8 @@ func _arc_rivalry_step(lead: String, lead_n: int) -> void:
 	for d: Dictionary in rivalry.declare(clock, ais, lords()):
 		if towns_held(String(d["target"])) > 0:
 			_arc_say("%s declares %s the target of their wrath" % [owner_name(String(d["owner"])), _them(String(d["target"]))])
+			if String(d["target"]) == PLAYER_TOWN:
+				_lord_say(String(d["owner"]), "threat")
 
 
 # --- World events ------------------------------------------------------------
@@ -4852,3 +4877,621 @@ func battle_panel_data(engagement_id: int, viewer: String = PLAYER_TOWN) -> Dict
 	if e == null:
 		return {}
 	return BattleIntel.panel_data(self, e, viewer)
+
+
+# --- Issue #173: living diplomacy (treaties, AI judgement, betrayal, lord messages) ---
+# Treaties / DiploJudge / LordVoice hold the rules; tuning in
+# data/diplomacy_ai.json. AI proposals, betrayals, tribute and trade-deal
+# flows run with the match arc (`arc_enabled`); treaty effects (no attacks
+# between peace partners) apply whenever a treaty exists.
+
+signal treaties_changed
+## A proposal an AI lord sent the player (Treaties.add_proposal entry).
+signal proposal_received(proposal: Dictionary)
+## A lord line for the message feed (LordVoice.say entry).
+signal lord_message(message: Dictionary)
+
+var treaties := Treaties.new()
+var voice := LordVoice.new()
+
+
+func _diplo_reset() -> void:
+	treaties = Treaties.new()
+	treaties.reset(match_seed)
+	voice = LordVoice.new()
+	voice.reset(match_seed)
+	crowns.penalties = {}
+	if not attack_warned.is_connected(_diplo_on_warned):
+		attack_warned.connect(_diplo_on_warned)
+
+
+## True when `a` and `b` may not attack each other (alliance or a peace treaty).
+func at_peace(a: String, b: String) -> bool:
+	return a != b and (diplomacy.allied(a, b) or treaties.at_peace(a, b))
+
+
+## Why `a` may not attack `b` because of a treaty, or "".
+func peace_block_reason(a: String, b: String) -> String:
+	if a == b or not treaties.at_peace(a, b):
+		return ""
+	for t: Dictionary in treaties.between(a, b):
+		if Treaties.PEACE.has(String(t["kind"])):
+			return "%s with %s (break it in Diplomacy first)" % [Treaties.kind_name(String(t["kind"])), owner_name(b)]
+	return ""
+
+
+func _power_of(owner: String) -> float:
+	var units: Dictionary = {}
+	for id: String in town_order:
+		var t: Town = towns[id]
+		if t.owner == owner:
+			Town.add_units(units, t.units)
+	for id: String in forts:
+		var f: Town = forts[id]
+		if f.owner == owner:
+			Town.add_units(units, f.units)
+	for a: Army in armies:
+		if a.owner == owner:
+			Town.add_units(units, a.units)
+	return maxf(AiController.power(units), 1.0)
+
+
+func near_victory(owner: String) -> bool:
+	return owner != "" and crown_leader() == owner \
+		and crowns_of(owner) >= Crowns.target() - int(Treaties.num("near_victory_margin", 3))
+
+
+func at_war(a: String, b: String) -> bool:
+	return rivalry.grudge(a, b) + rivalry.grudge(b, a) >= Treaties.num("ceasefire_min_grudge", 1.0)
+
+
+## Personality id of an owner for judging (the player's playtest AI judges as a Baron).
+static func _personality_of(owner: String) -> String:
+	return owner if owner in ["baron", "warlord", "merchant"] else "baron"
+
+
+## Terms with "payer" resolved: "from" -> proposer, "to" -> receiver.
+static func _resolve_terms(terms: Dictionary, from: String, to: String) -> Dictionary:
+	var t: Dictionary = terms.duplicate(true)
+	for k: String in ["payer", "payee"]:
+		if t.has(k):
+			t[k] = from if String(t[k]) == "from" else (to if String(t[k]) == "to" else String(t[k]))
+	if t.has("payer") and not t.has("payee"):
+		t["payee"] = to if String(t["payer"]) == from else from
+	return t
+
+
+## Default terms for a proposal from `from` to `to` (tribute: `from` pays).
+func default_terms(kind: String, from: String, to: String, target: String = "") -> Dictionary:
+	match kind:
+		"tribute":
+			return {"payer": from, "payee": to, "gold_per_min": int(Treaties.num("tribute_gold_per_min", 3))}
+		"trade_deal":
+			return {"a_gives": _plenty_resource(from), "b_gives": _short_resource(from), "per_min": int(Treaties.num("trade_deal_per_min", 10))}
+		"joint_attack":
+			return {"target": target if target != "" else _joint_target(from, to)}
+	return {}
+
+
+func _plenty_resource(owner: String) -> String:
+	var t: Town = _first_town_of(owner)
+	var best: String = "wood"
+	if t == null:
+		return best
+	# Grain feeds the army: deals never give it away.
+	for r: String in ["wood", "stone", "iron"]:
+		if float(t.stock.get(r, 0.0)) > float(t.stock.get(best, 0.0)):
+			best = r
+	return best
+
+
+func _short_resource(owner: String) -> String:
+	var t: Town = _first_town_of(owner)
+	var best: String = "iron"
+	if t == null:
+		return best
+	var plenty: String = _plenty_resource(owner)
+	var lo: float = INF
+	for r: String in ["wood", "stone", "iron", "grain"]:
+		if r != plenty and float(t.stock.get(r, 0.0)) < lo:
+			lo = float(t.stock.get(r, 0.0))
+			best = r
+	return best
+
+
+## The lord `a` and `b` would best attack together: the crown leader, else
+## `a`'s worst grudge.
+func _joint_target(a: String, b: String) -> String:
+	var lead: String = crown_leader()
+	if lead != "" and lead != a and lead != b and towns_held(lead) > 0:
+		return lead
+	var best: String = ""
+	var best_g: float = -1.0
+	for o: String in lords():
+		if o == a or o == b or towns_held(o) == 0:
+			continue
+		var g: float = rivalry.grudge(a, o) + rivalry.grudge(b, o)
+		if g > best_g:
+			best = o
+			best_g = g
+	return best
+
+
+## "" when `from` may propose `kind` to `to` now.
+func treaty_block_reason(from: String, to: String, kind: String, terms: Dictionary = {}) -> String:
+	if match_over:
+		return "The match is over"
+	if from == to or _first_town_of(to) == null or _first_town_of(from) == null:
+		return "No such lord"
+	if not Treaties.KINDS.has(kind):
+		return "Unknown treaty"
+	if treaties.has(from, to, kind):
+		return "Already have a %s" % Treaties.kind_name(kind).to_lower()
+	var cap: int = int(Treaties.num("max_peace_partners", 1))
+	if Treaties.PEACE.has(kind) and not at_peace(from, to):
+		if treaties.peace_partners(from).size() >= cap:
+			return "Peace treaties full (%d/%d)" % [treaties.peace_partners(from).size(), cap]
+		if treaties.peace_partners(to).size() >= cap:
+			return "%s has no room for more treaties" % owner_name(to)
+	match kind:
+		"alliance":
+			var r: String = alliance_block_reason(from, to)
+			if r != "":
+				return r
+			if diplomacy.allies_of(to).size() >= ally_slots(to):
+				return "%s has no Embassy slot" % owner_name(to)
+		"ceasefire":
+			if not at_war(from, to):
+				return "Not at war with %s" % owner_name(to)
+		"tribute":
+			var t: Dictionary = _resolve_terms(terms, from, to) if not terms.is_empty() else default_terms(kind, from, to)
+			if int(t.get("gold_per_min", 0)) <= 0:
+				return "Pick an amount"
+			var payer: Town = _first_town_of(String(t.get("payer", from)))
+			if payer == null or Treasury.gold(payer) < int(t.get("gold_per_min", 0)):
+				return "Needs %d gold" % int(t.get("gold_per_min", 0))
+		"trade_deal":
+			var t: Dictionary = terms if not terms.is_empty() else default_terms(kind, from, to)
+			if String(t.get("a_gives", "")) == String(t.get("b_gives", "")):
+				return "Pick two different resources"
+		"joint_attack":
+			var t: Dictionary = terms if not terms.is_empty() else default_terms(kind, from, to)
+			var target: String = String(t.get("target", ""))
+			if target == "" or target == from or target == to or towns_held(target) == 0:
+				return "Pick a target lord"
+			if at_peace(from, target) or at_peace(to, target):
+				return "At peace with %s" % owner_name(target)
+	return ""
+
+
+## Judgement context for `me` weighing a `kind` proposal from `from`.
+func diplo_context(me: String, from: String, kind: String, terms: Dictionary) -> Dictionary:
+	var ctx: Dictionary = {
+		"personality": _personality_of(me),
+		"ratio": _power_of(from) / _power_of(me),
+		"relation": diplomacy.relation(me, from),
+		"goodwill": rivalry.goodwill_of(me, from),
+		"grudge": rivalry.grudge(me, from),
+		"betrayed_me": treaties.betrayals_by(from, me),
+		"betrayals": treaties.betrayals_by(from),
+		"from_near_victory": near_victory(from),
+		"crowns_lead": crowns_of(from) - crowns_of(me),
+		"at_war": at_war(me, from),
+	}
+	match kind:
+		"tribute":
+			var g: float = float(terms.get("gold_per_min", 0))
+			ctx["gold_in"] = g if String(terms.get("payee", "")) == me else -g
+		"trade_deal":
+			# `from` gives a_gives, I give b_gives (same amount).
+			var v_in: float = market_value(String(terms.get("a_gives", "wood")), 10.0)
+			var v_out: float = market_value(String(terms.get("b_gives", "wood")), 10.0)
+			var t: Town = _first_town_of(me)
+			if t != null:
+				# Getting what I lack is worth more; giving what I lack hurts.
+				if String(terms.get("a_gives", "")) == _short_resource(me):
+					v_in *= 1.3
+				if String(terms.get("b_gives", "")) == _short_resource(me):
+					v_out *= 1.5
+			ctx["trade_gain"] = (v_in - v_out) / maxf(v_out, 0.01)
+		"joint_attack":
+			var target: String = String(terms.get("target", ""))
+			ctx["target_grudge"] = rivalry.grudge(me, target)
+			ctx["target_is_leader"] = target == crown_leader()
+			ctx["target_near_victory"] = near_victory(target)
+			ctx["target_is_me"] = target == me
+			ctx["target_is_from"] = target == from
+	return ctx
+
+
+## `to` judges a `kind` proposal from `from` (DiploJudge.evaluate).
+func judge_proposal(from: String, to: String, kind: String, terms: Dictionary) -> Dictionary:
+	return DiploJudge.evaluate(kind, terms, diplo_context(to, from, kind, terms))
+
+
+func _player_is_ai() -> bool:
+	for id: String in ai:
+		if (ai[id] as AiController).owner == PLAYER_TOWN:
+			return true
+	return false
+
+
+## Proposes a treaty. To an AI (or the playtest player AI) it is judged now:
+## {"accepted", "reason", "counter", "treaty"}; to a human player it becomes
+## a pending proposal card: {"pending": proposal}.
+func propose_treaty(from: String, to: String, kind: String, terms: Dictionary = {}) -> Dictionary:
+	var t: Dictionary = _resolve_terms(terms, from, to) if not terms.is_empty() else default_terms(kind, from, to)
+	var block: String = treaty_block_reason(from, to, kind, t)
+	if block != "":
+		return {"accepted": false, "reason": block, "counter": {}}
+	treaties.bump("proposals")
+	if to == PLAYER_TOWN and not _player_is_ai():
+		var deal: String = Treaties.describe(kind, t, from, to, _them_name)
+		var p: Dictionary = treaties.add_proposal(kind, from, to, t, clock, deal)
+		_lord_say(from, "propose", {"deal": deal}, true)
+		log_event("%s proposes %s" % [owner_name(from), deal])
+		proposal_received.emit(p)
+		treaties_changed.emit()
+		return {"accepted": false, "pending": p, "reason": "Waiting for your answer", "counter": {}}
+	var v: Dictionary = judge_proposal(from, to, kind, t)
+	var out: Dictionary = {"accepted": bool(v["accept"]), "reason": String(v["reason"]), "score": float(v["score"]),
+		"counter": _resolve_counter(v["counter"], from, to)}
+	if bool(v["accept"]):
+		out["treaty"] = _begin_treaty(kind, from, to, t)
+		if from == PLAYER_TOWN:
+			_lord_say(to, "thanks", {}, true)
+	elif from == PLAYER_TOWN:
+		_lord_say(to, "refuse", {}, true)
+	if from == PLAYER_TOWN:
+		var c: Dictionary = out["counter"]
+		log_event("%s %s your %s (%s)%s" % [owner_name(to), "accepts" if bool(v["accept"]) else "declines",
+			Treaties.kind_name(kind).to_lower(), String(v["reason"]),
+			"" if c.is_empty() else "; counter: %s" % Treaties.describe(String(c["kind"]), c["terms"], from, to, _them_name)])
+	treaties_changed.emit()
+	diplomacy_changed.emit()
+	return out
+
+
+func _them_name(o: String) -> String:
+	return "you" if o == PLAYER_TOWN else owner_name(o)
+
+
+func _resolve_counter(c: Dictionary, from: String, to: String) -> Dictionary:
+	if c.is_empty():
+		return {}
+	return {"kind": String(c["kind"]), "terms": _resolve_terms(c["terms"], from, to)}
+
+
+func _begin_treaty(kind: String, a: String, b: String, terms: Dictionary) -> Dictionary:
+	var t: Dictionary = treaties.make(kind, a, b, terms, clock)
+	if kind == "alliance":
+		diplomacy.make_alliance(a, b)
+	if Treaties.PEACE.has(kind):
+		# Marching attacks on the new partner turn home.
+		for ar: Army in armies:
+			if (ar.owner == a or ar.owner == b) and (ar.mode == Army.Mode.RAID or ar.mode == Army.Mode.CAPTURE):
+				var dest: Town = site(ar.order_target if ar.order_target != "" else ar.target)
+				if dest != null and dest.owner == Treaties.partner(t, ar.owner) and ar.engagement_id < 0 \
+						and order_block_reason(ar.id, Army.Order.RETURN) == "":
+					issue_order(ar.id, Army.Order.RETURN)
+	diplomacy.change(a, b, 5)
+	log_event("%s and %s agree: %s" % [_them_name(a).capitalize(), _them_name(b),
+		Treaties.describe(kind, terms, a, b, _them_name)])
+	return t
+
+
+## Answers a pending proposal: "accept", "decline" or "counter". Returns
+## {"ok", "text"} (a counter is judged by the proposing lord at once).
+func answer_proposal(proposal_id: int, answer: String) -> Dictionary:
+	var p: Dictionary = treaties.proposal(proposal_id)
+	if p.is_empty():
+		return {"ok": false, "text": "That offer has expired"}
+	treaties.pending.erase(p)
+	var from: String = String(p["from"])
+	var kind: String = String(p["kind"])
+	var out: Dictionary = {"ok": true, "text": ""}
+	match answer:
+		"accept":
+			var block: String = treaty_block_reason(from, PLAYER_TOWN, kind, p["terms"])
+			if block != "":
+				out = {"ok": false, "text": block}
+			else:
+				_begin_treaty(kind, from, PLAYER_TOWN, p["terms"])
+				treaties.bump("player_accepted")
+				_lord_say(from, "thanks", {}, true)
+				out["text"] = "Agreed: %s" % String(p["text"])
+		"counter":
+			var c: Dictionary = counter_terms(p)
+			var v: Dictionary = judge_proposal(PLAYER_TOWN, from, String(c["kind"]), c["terms"])
+			if bool(v["accept"]) and treaty_block_reason(PLAYER_TOWN, from, String(c["kind"]), c["terms"]) == "":
+				_begin_treaty(String(c["kind"]), PLAYER_TOWN, from, c["terms"])
+				_lord_say(from, "thanks", {}, true)
+				out["text"] = "%s accepts your counter" % owner_name(from)
+			else:
+				_lord_say(from, "refuse", {}, true)
+				out = {"ok": false, "text": "%s rejects your counter (%s)" % [owner_name(from), String(v["reason"])]}
+		_:
+			treaties.bump("player_declined")
+			diplomacy.change(from, PLAYER_TOWN, -3)
+			out["text"] = "Declined"
+	log_event(String(out["text"]))
+	treaties_changed.emit()
+	diplomacy_changed.emit()
+	return out
+
+
+## The player's counter to a proposal: half the tribute they would pay,
+## double the tribute they would get, a shorter-term pact instead of an
+## alliance, or the same deal otherwise.
+func counter_terms(p: Dictionary) -> Dictionary:
+	var kind: String = String(p["kind"])
+	var t: Dictionary = (p["terms"] as Dictionary).duplicate(true)
+	match kind:
+		"tribute":
+			var g: int = int(t.get("gold_per_min", 1))
+			t["gold_per_min"] = maxi(1, g / 2) if String(t.get("payer", "")) == PLAYER_TOWN else g * 2
+			return {"kind": "tribute", "terms": t}
+		"alliance":
+			return {"kind": "pact", "terms": {}}
+		"trade_deal":
+			return {"kind": "trade_deal", "terms": {"a_gives": String(t.get("b_gives", "wood")),
+				"b_gives": String(t.get("a_gives", "iron")), "per_min": maxi(1, int(t.get("per_min", 10)) / 2)}}
+	return {"kind": kind, "terms": t}
+
+
+## Breaks treaty `treaty_id` early on behalf of `by`: a betrayal (grudge,
+## relations, "Oathbreaker" crown penalty, remembered by every AI).
+func break_treaty(by: String, treaty_id: int) -> bool:
+	var t: Dictionary = treaties.treaty(treaty_id)
+	if t.is_empty() or not Treaties.involves(t, by):
+		return false
+	var victim: String = Treaties.partner(t, by)
+	var kind: String = String(t["kind"])
+	treaties.remove(t)
+	if kind == "alliance":
+		diplomacy.break_alliance(by, victim)
+	treaties.record_betrayal(by, victim, kind, clock)
+	rivalry.hurt_by(victim, by, Treaties.sub("betrayal", "grudge", 6.0))
+	diplomacy.change(by, victim, int(Treaties.sub("betrayal", "relation_victim", -60)))
+	for o: String in lords():
+		if o != by and o != victim:
+			diplomacy.change(by, o, int(Treaties.sub("betrayal", "relation_others", -25)))
+	_arc_say("%s %s the %s with %s: OATHBREAKER (-%d crown)" % [_them_name(by).capitalize(),
+		"break" if by == PLAYER_TOWN else "breaks", Treaties.kind_name(kind).to_lower(), _them_name(victim),
+		int(Treaties.sub("betrayal", "oathbreaker_crowns", 1))])
+	if victim != PLAYER_TOWN:
+		_lord_say(victim, "betrayed", {}, true)
+	treaties_changed.emit()
+	diplomacy_changed.emit()
+	return true
+
+
+## Treaties `owner` is part of, for the diplomacy panel.
+func treaties_with(owner: String, other: String) -> Array[Dictionary]:
+	return treaties.between(owner, other)
+
+
+func _lord_say(owner: String, kind: String, vars: Dictionary = {}, force: bool = false) -> void:
+	if owner == PLAYER_TOWN or owner == "neutral" or owner == "bandits" or not arc_enabled:
+		return
+	var v: Dictionary = vars.duplicate()
+	v["player"] = "my lord" if not v.has("player") else v["player"]
+	v["crowns"] = crowns_of(owner)
+	if not v.has("place"):
+		v["place"] = "the field"
+	var m: Dictionary = voice.say(owner, kind, clock, v, force)
+	if not m.is_empty():
+		lord_message.emit(m)
+
+
+# --- per-step diplomacy ---
+
+func _diplo_step(dt: float) -> void:
+	for t: Dictionary in treaties.expire(clock):
+		_on_treaty_expired(t)
+	for p: Dictionary in treaties.expire_proposals(clock):
+		log_event("%s's offer expired" % owner_name(String(p["from"])))
+		treaties.bump("player_declined")
+		treaties_changed.emit()
+	for t: Dictionary in treaties.active.duplicate():
+		match String(t["kind"]):
+			"tribute":
+				_flow_tribute(t, dt)
+			"trade_deal":
+				_flow_trade(t, dt)
+	for o: String in lords():
+		crowns.penalties[o] = treaties.oath_penalty(o, clock)
+	if ai_enabled:
+		_diplo_ai_step()
+
+
+func _on_treaty_expired(t: Dictionary) -> void:
+	if String(t["kind"]) == "alliance":
+		diplomacy.break_alliance(String(t["a"]), String(t["b"]))
+	if Treaties.involves(t, PLAYER_TOWN):
+		log_event("%s with %s ended" % [Treaties.kind_name(String(t["kind"])), owner_name(Treaties.partner(t, PLAYER_TOWN))])
+	treaties_changed.emit()
+	diplomacy_changed.emit()
+
+
+func _flow_tribute(t: Dictionary, dt: float) -> void:
+	var terms: Dictionary = t["terms"]
+	var payer: Town = _first_town_of(String(terms.get("payer", "")))
+	var payee: Town = _first_town_of(String(terms.get("payee", "")))
+	if payer == null or payee == null:
+		treaties.remove(t)
+		return
+	t["acc"] = float(t["acc"]) + float(terms.get("gold_per_min", 0)) * dt / 60.0
+	while float(t["acc"]) >= 1.0:
+		t["acc"] = float(t["acc"]) - 1.0
+		if not Treasury.pay(payer, 1):
+			# Default: the tribute lapses with a grudge.
+			treaties.remove(t)
+			treaties.bump("defaults")
+			rivalry.hurt_by(payee.owner, payer.owner, 2.0)
+			diplomacy.change(payer.owner, payee.owner, -20)
+			log_event("%s can't pay tribute to %s; the deal is off" % [_them_name(payer.owner).capitalize(), _them_name(payee.owner)])
+			_lord_say(payee.owner, "threat", {}, true)
+			treaties_changed.emit()
+			return
+		Treasury.add(payee, 1)
+		treaties.bump("tribute_gold")
+
+
+func _flow_trade(t: Dictionary, dt: float) -> void:
+	var terms: Dictionary = t["terms"]
+	var a: Town = _first_town_of(String(t["a"]))
+	var b: Town = _first_town_of(String(t["b"]))
+	if a == null or b == null:
+		treaties.remove(t)
+		return
+	var ra: String = String(terms.get("a_gives", "wood"))
+	var rb: String = String(terms.get("b_gives", "iron"))
+	t["acc"] = float(t["acc"]) + float(terms.get("per_min", 0)) * dt / 60.0
+	while float(t["acc"]) >= 1.0:
+		t["acc"] = float(t["acc"]) - 1.0
+		var keep: float = Treaties.num("trade_deal_keep", 30.0)
+		if float(a.stock.get(ra, 0.0)) >= keep + 1.0 and float(b.stock.get(rb, 0.0)) >= keep + 1.0 \
+				and float(b.stock.get(ra, 0.0)) + 1.0 <= Economy.cap(b, ra) and float(a.stock.get(rb, 0.0)) + 1.0 <= Economy.cap(a, rb):
+			a.stock[ra] = float(a.stock[ra]) - 1.0
+			b.stock[ra] = float(b.stock.get(ra, 0.0)) + 1.0
+			b.stock[rb] = float(b.stock[rb]) - 1.0
+			a.stock[rb] = float(a.stock.get(rb, 0.0)) + 1.0
+			treaties.bump("trade_units", 2)
+
+
+## AI proposals (to each other and to the player), AI betrayals, and
+## treaties voided by a lord near victory.
+func _diplo_ai_step() -> void:
+	for t: Dictionary in treaties.active.duplicate():
+		for o: String in [String(t["a"]), String(t["b"])]:
+			if near_victory(o) and t["kind"] != "joint_attack" and treaties.active.has(t):
+				treaties.remove(t)
+				treaties.bump("voided")
+				if String(t["kind"]) == "alliance":
+					diplomacy.break_alliance(String(t["a"]), String(t["b"]))
+				_arc_say("%s is too close to the crown: the %s with %s is void" % [_them_name(o).capitalize(),
+					Treaties.kind_name(String(t["kind"])).to_lower(), _them_name(Treaties.partner(t, o))])
+				treaties_changed.emit()
+	if clock < Treaties.num("first_proposal_s", 240.0):
+		return
+	for me: String in _arc_ai_owners():
+		if clock >= float(treaties.next_betray_check.get(me, 0.0)):
+			treaties.next_betray_check[me] = clock + Treaties.sub("betrayal", "check_every_s", 30.0)
+			_ai_consider_betrayal(me)
+		if clock >= float(treaties.next_propose.get(me, Treaties.num("first_proposal_s", 240.0))):
+			var every: float = Treaties.num("ai_propose_every_s", 120.0)
+			treaties.next_propose[me] = clock + every * (0.75 + treaties.rng.randf() * 0.5)
+			_ai_propose(me)
+
+
+func _ai_consider_betrayal(me: String) -> void:
+	for t: Dictionary in treaties.of(me):
+		var other: String = Treaties.partner(t, me)
+		var ratio: float = _power_of(me) / _power_of(other)
+		if DiploJudge.should_betray(_personality_of(me), String(t["kind"]), ratio, treaties.rng.randf()):
+			break_treaty(me, int(t["id"]))
+			return
+
+
+## An AI picks the deal it wants most (judged from its own side) and sends it.
+func _ai_propose(me: String) -> void:
+	var best: Dictionary = {}
+	var best_s: float = Treaties.num("propose_desire_at", 1.0)
+	for other: String in lords():
+		if other == me or towns_held(other) == 0:
+			continue
+		if other == PLAYER_TOWN and clock < treaties.next_player_proposal and not _player_is_ai():
+			continue
+		var options: Array[Dictionary] = []
+		for kind: String in Treaties.KINDS:
+			options.append({"kind": kind, "terms": default_terms(kind, me, other)})
+		options.append({"kind": "tribute", "terms": {"payer": other, "payee": me,
+			"gold_per_min": int(Treaties.num("tribute_gold_per_min", 3))}})
+		for opt: Dictionary in options:
+			var kind: String = String(opt["kind"])
+			if treaty_block_reason(me, other, kind, opt["terms"]) != "":
+				continue
+			# My desire = how I would judge it if `other` offered it.
+			var desire: Dictionary = DiploJudge.evaluate(kind, _mirror_terms(kind, opt["terms"]), diplo_context(me, other, kind, _mirror_terms(kind, opt["terms"])))
+			var s: float = float(desire["score"])
+			if kind == "tribute" and String(opt["terms"]["payer"]) == other:
+				# Demands only make sense against the much weaker.
+				if _power_of(me) / _power_of(other) < Treaties.num("tribute_ratio", 1.6):
+					continue
+			if s > best_s:
+				best_s = s
+				best = {"to": other, "kind": kind, "terms": opt["terms"]}
+	if best.is_empty():
+		return
+	var to: String = String(best["to"])
+	if to == PLAYER_TOWN:
+		treaties.next_player_proposal = clock + Treaties.num("player_proposal_gap_s", 150.0)
+	propose_treaty(me, to, String(best["kind"]), best["terms"])
+
+
+## Terms as seen from the other side (trade deal gives swap, joint target kept).
+static func _mirror_terms(kind: String, terms: Dictionary) -> Dictionary:
+	if kind == "trade_deal":
+		return {"a_gives": terms.get("b_gives", ""), "b_gives": terms.get("a_gives", ""), "per_min": terms.get("per_min", 0)}
+	return terms
+
+
+## Allies of a warned town's owner march to defend it (AI allies only).
+func _diplo_on_warned(a: Army, town_id: String) -> void:
+	if not arc_enabled or not ai_enabled or a == null:
+		return
+	var t: Town = town(town_id)
+	if t == null or near_victory(t.owner):
+		return
+	for ally: String in diplomacy.allies_of(t.owner):
+		if ally == a.owner or at_peace(ally, a.owner) or ally == PLAYER_TOWN:
+			continue
+		var key: String = "%s|%s" % [ally, t.owner]
+		if clock < float(treaties.join_cooldown.get(key, -1000.0)) + Treaties.sub("join_defence", "cooldown_s", 90.0):
+			continue
+		var home: Town = _first_town_of(ally)
+		if home == null:
+			continue
+		var share: float = Treaties.sub("join_defence", "share", 0.5)
+		var units: Dictionary = {}
+		for u: String in home.units:
+			var n: int = int(floor(int(home.units[u]) * share))
+			if n > 0:
+				units[u] = n
+		if Town.count_units(units) < int(Treaties.sub("join_defence", "min_units", 4)):
+			continue
+		var ar: Army = create_army(home.id, units)
+		if ar == null:
+			continue
+		if order_block_reason(ar.id, Army.Order.DEFEND_WALLS, town_id) != "" or not issue_order(ar.id, Army.Order.DEFEND_WALLS, town_id):
+			disband_army(ar.id)
+			continue
+		treaties.join_cooldown[key] = clock
+		treaties.bump("defence_joins")
+		log_event("%s marches to defend %s (alliance)" % [owner_name(ally), t.display_name])
+		if t.owner == PLAYER_TOWN:
+			_lord_say(ally, "aid", {"place": t.display_name}, true)
+
+
+## Lord reactions to a battle between `winner` and `loser`.
+func _diplo_battle(winner: String, loser: String, place: String) -> void:
+	if winner == PLAYER_TOWN and loser != PLAYER_TOWN:
+		_lord_say(loser, "plea" if _power_of(loser) < _power_of(PLAYER_TOWN) * 0.6 else "threat", {"place": place})
+	elif loser == PLAYER_TOWN and winner != PLAYER_TOWN:
+		_lord_say(winner, "taunt", {"place": place})
+
+
+## Lord reactions to the crown race: boasts near victory, offers to a leading player.
+func _diplo_crowns(lead: String) -> void:
+	for o: String in _arc_ai_owners():
+		if near_victory(o):
+			_lord_say(o, "boast")
+	if lead == PLAYER_TOWN and crowns_of(PLAYER_TOWN) >= Crowns.danger_at() - 2:
+		var ais: Array[String] = _arc_ai_owners()
+		if not ais.is_empty():
+			var weakest: String = ais[0]
+			for o: String in ais:
+				if _power_of(o) < _power_of(weakest):
+					weakest = o
+			_lord_say(weakest, "offer")
