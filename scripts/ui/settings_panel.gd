@@ -4,6 +4,11 @@ extends ScreenPanel
 ## the keybind list. Changes apply at once and persist (Settings autoload).
 
 var volume_slider: HSlider
+var music_slider: HSlider
+var sfx_slider: HSlider
+var day_night_check: CheckButton
+var _music_label: Label
+var _sfx_label: Label
 var mute_check: CheckButton
 var scale_slider: HSlider
 var edge_check: CheckButton
@@ -17,7 +22,7 @@ var _dragging: bool = false
 
 
 func _init() -> void:
-	super("Settings", Vector2(640, 520))
+	super("Settings", Vector2(640, 600))
 	name = "SettingsPanel"
 	var grid := GridContainer.new()
 	grid.columns = 3
@@ -29,6 +34,20 @@ func _init() -> void:
 	volume_slider.tooltip_text = "Master volume for the game and UI sounds"
 	volume_slider.value_changed.connect(func(v: float) -> void:
 		Settings.set_option("volume", v)
+		_refresh_labels())
+	_music_label = Label.new()
+	music_slider = _slider(grid, "Music", 0.0, 1.0, 0.05, Settings.music_volume, _music_label)
+	music_slider.name = "MusicVolume"
+	music_slider.tooltip_text = "Adaptive music volume (calm, tension, battle themes)"
+	music_slider.value_changed.connect(func(v: float) -> void:
+		Settings.set_option("music_volume", v)
+		_refresh_labels())
+	_sfx_label = Label.new()
+	sfx_slider = _slider(grid, "Sound effects", 0.0, 1.0, 0.05, Settings.sfx_volume, _sfx_label)
+	sfx_slider.name = "SfxVolume"
+	sfx_slider.tooltip_text = "Interface, battle and ambient sound volume"
+	sfx_slider.value_changed.connect(func(v: float) -> void:
+		Settings.set_option("sfx_volume", v)
 		_refresh_labels())
 	_scale_label = Label.new()
 	scale_slider = _slider(grid, "UI scale", Settings.UI_SCALE_MIN, Settings.UI_SCALE_MAX, 0.05, Settings.ui_scale, _scale_label)
@@ -79,6 +98,14 @@ func _init() -> void:
 	tips_check.set_pressed_no_signal(Settings.tips)
 	tips_check.toggled.connect(func(on: bool) -> void: Settings.set_option("tips", on))
 	content.add_child(tips_check)
+	day_night_check = CheckButton.new()
+	day_night_check.name = "DayNight"
+	day_night_check.text = "Day / night cycle"
+	day_night_check.tooltip_text = "Slow cosmetic day and night lighting on the map (no effect on the rules)"
+	day_night_check.focus_mode = Control.FOCUS_NONE
+	day_night_check.set_pressed_no_signal(Settings.day_night)
+	day_night_check.toggled.connect(func(on: bool) -> void: Settings.set_option("day_night", on))
+	content.add_child(day_night_check)
 	var graphics_label := Label.new()
 	graphics_label.text = "Graphics quality"
 	grid.add_child(graphics_label)
@@ -114,11 +141,16 @@ func _slider(grid: GridContainer, text: String, lo: float, hi: float, step: floa
 func _refresh_labels() -> void:
 	_volume_label.text = "%d%%" % roundi(volume_slider.value * 100.0)
 	_scale_label.text = "%d%%" % roundi(scale_slider.value * 100.0)
+	_music_label.text = "%d%%" % roundi(music_slider.value * 100.0)
+	_sfx_label.text = "%d%%" % roundi(sfx_slider.value * 100.0)
 
 
 func open() -> void:
 	volume_slider.set_value_no_signal(Settings.volume)
 	mute_check.set_pressed_no_signal(Settings.muted)
+	music_slider.set_value_no_signal(Settings.music_volume)
+	sfx_slider.set_value_no_signal(Settings.sfx_volume)
+	day_night_check.set_pressed_no_signal(Settings.day_night)
 	scale_slider.set_value_no_signal(Settings.ui_scale)
 	edge_check.set_pressed_no_signal(Settings.edge_scroll)
 	hotkeys_check.set_pressed_no_signal(Settings.show_hotkeys)

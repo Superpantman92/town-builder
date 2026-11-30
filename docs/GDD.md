@@ -679,3 +679,32 @@ Tuning lives in `data/diplomacy_ai.json` (read via `Treaties.cfg()`); rules in `
 - **Diplomacy panel:** per rival a deal picker (pact, alliance, offer / demand tribute, trade deal, joint attack on a lord, ceasefire), Propose deal (disabled with the reason), the active treaties with time left, and Break treaty (oathbreaker warning).
 - **Lord messages** (left edge feed, crest in the lord's colour, last 4 lines for 30 s): threats (declared target, defaulted tribute), taunts after beating you, pleas / threats after losing to you, thanks (gifts, accepted deals), offers when you lead the crown race, boasts near victory, aid when an ally rides to you, betrayal outrage. Rate limit: one line per lord per **40 s**, one line per kind per **120 s**; proposals and betrayals always speak.
 - **Playtest** prints `Diplomacy: pacts, alliances, betrayals, tributes (gold), trade deals, joint attacks, ceasefires, defence joins, voided, lord messages`. 6 seeds x 45 min (normal): 8.3 battles / match (8.0 without diplomacy), 4 captures (4), 2 crown wins (2), 30 pacts, 45 tributes, 41 ceasefires, 12 betrayals.
+
+## 33. Atmosphere: adaptive music, soundscape, day / night, winter, map readability (issue #177)
+
+All of this is cosmetic. No rule reads it, and a save holds no new state: the day / night phase comes from the match clock and the winter look from the Winter world event. Tuning lives in `data/audio.json` and `data/atmosphere.json`.
+
+- **Adaptive music** (`MusicDirector`, `Music` autoload, `SynthBake`). All music is procedural and generated in code, with no audio assets. Four synced loops of 8 bars at 84 BPM in D dorian (about 22.9 s at 11025 Hz mono): a **calm** build theme (pads, bass, lute arpeggio), a **winter** variation (thin high pads and bells) that replaces calm while Winter is active, a **tension** layer (drone, pulsing bass, low toms) and **battle** drums (kick, snare, tom fills, brass).
+  - **Moods:** calm, then tension, then battle. Tension starts while a warned hostile army marches on a town the player watches, or while a rival is near victory (`Game.near_victory`). Battle starts while any battle the player can see is running.
+  - **Switching:** raising the mood is immediate. Lowering it waits 8 s (`min_hold_s`). Crossfades take 3 s. Under tension the theme drops to 60%. Under battle it drops to 45% and the tension layer plays at half volume.
+  - **Stingers:** a victory or defeat stinger plays on `match_ended` and silences the loops.
+  - **Baking:** loops bake 6000 samples per frame, calm first, so a web frame never stalls. Nothing is baked headless.
+- **Volumes.** Settings has Music (default 60%) and Sound effects (100%) sliders. They drive the `Music` and `SFX` buses, which are created at runtime and send to Master, so the master volume and Mute still silence everything. The sliders and a Day / night cycle toggle persist in `user://settings.cfg`.
+- **Soundscape** (`Soundscape`). Pooled `AudioStreamPlayer3D` voices: 3 / 5 / 8 on Low / Medium / High. Every 0.25 s the loudest emitter of each kind near the camera focus is kept and the top ones play. Emitters:
+  - town bustle: 0.32 + 0.02 per citizen, at most 0.6
+  - forge: a Blacksmith or Military in the town
+  - market chatter: a Market, and the Exchange
+  - wind: hill nodes
+  - river: ford and bridge nodes
+  - battle rumble: visible battles, 160 m radius
+  - birds by day and crickets at night: these follow the camera
+  
+  Falloff is quadratic over 70 m. At full zoom-out the soundscape plays at 35% volume. Each kind is a 4 s procedural loop, baked on first use.
+- **Day / night** (`DayNight`, `Atmosphere`). One day is 600 s of match clock, and a match starts at phase 0.3 (morning). Six keyframes set sun energy and colour, ambient light and the sky's top and horizon colours. When the night amount (from 0 at noon to 1 at midnight) reaches 0.45, glowing windows (up to 0 / 6 / 10 per town) and gate torches (0 / 4 / 6) light up. These are one unshaded MultiMesh. Low updates once a second and leaves the sky colours alone. Turning the cycle off keeps the authored daylight.
+- **Winter look.** While the Winter event runs, the shared grass, roof, pine and scattered-tree materials fade toward snow `#eef2f7` over 4 s: grass 45%, roofs 55%, pines 35%. The sun dims to 92% and the sky cools 35% toward `#c8d4e6`. With Reduce motion the change is instant. The materials are restored when Winter ends and when the match scene closes.
+- **Map readability** (`MapOverlay`, `HoverCard`, minimap legend):
+  - **Territory tint:** an owner-coloured disc under every town (46 m) and fort (22 m), alpha 0.12 to 0.14, recoloured on capture.
+  - **Terrain icons:** hill / forest / ford / bridge icons (`assets/icons/terrain_*.svg`) on typed road nodes and road midpoints. They show from a camera distance of 150 m.
+  - **Road-node names** (for example "South Ford" and "Western Heights") show at the same zoom. Site names grow up to 1.35× between a camera distance of 95 m and 240 m.
+  - **Hover cards:** hovering an enemy or neutral town or fort shows its owner, the owner's crowns, the garrison (from L4 intel, else "unknown"), field armies in sight and the treaty status.
+  - **Minimap legend:** hovering the minimap shows every lord's colour, the four party marker shapes and the battle mark.

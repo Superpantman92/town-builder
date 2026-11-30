@@ -1,0 +1,39 @@
+{
+	"_comment": "Issue #177 atmosphere audio: adaptive music (MusicDirector + Music autoload) and the ambient soundscape (Soundscape). Volumes are linear 0-1; times in seconds. GDD section 33.",
+	"music": {
+		"rate": 11025,
+		"bpm": 84,
+		"bars": 8,
+		"beats_per_bar": 4,
+		"crossfade_s": 3.0,
+		"min_hold_s": 8.0,
+		"bake_samples_per_frame": 3000,
+		"layers": {"calm": 0.55, "winter": 0.5, "tension": 0.5, "battle": 0.62},
+		"duck_under_battle": 0.45,
+		"stinger_gain": 0.75,
+		"tension_hops": 3,
+		"progression": [0, 5, 3, 4, 0, 5, 3, 7],
+		"root_hz": 146.83,
+		"scale": [0, 2, 3, 5, 7, 9, 10]
+	},
+	"ambient": {
+		"rate": 11025,
+		"loop_s": 4.0,
+		"pool": [3, 5, 8],
+		"hear_radius": 70.0,
+		"zoom_far": 230.0,
+		"zoom_gain_far": 0.35,
+		"update_every_s": 0.25,
+		"fade_per_s": 1.5,
+		"kinds": {
+			"bustle": {"gain": 0.32, "per_pop": 0.02, "max": 0.6},
+			"forge": {"gain": 0.3},
+			"market": {"gain": 0.28},
+			"wind": {"gain": 0.3, "radius": 90.0},
+			"river": {"gain": 0.32},
+			"battle": {"gain": 0.6, "radius": 160.0},
+			"birds": {"gain": 0.22},
+			"crickets": {"gain": 0.2}
+		}
+	}
+}

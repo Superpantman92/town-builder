@@ -1,0 +1,120 @@
+{
+	"_comment": "Issue #177 visual atmosphere: day/night cycle (DayNight), winter tint (Atmosphere), and map readability (MapOverlay, HoverCard, minimap legend). Purely visual: no rule reads these. GDD section 33.",
+	"day_night": {
+		"cycle_s": 600.0,
+		"start_phase": 0.3,
+		"night_floor": 0.35,
+		"low_update_s": 1.0,
+		"lights_on_below": 0.45,
+		"keys": [
+			{
+				"at": 0.0,
+				"sun": 0.18,
+				"ambient": 0.55,
+				"sun_color": "#7f93d6",
+				"ambient_color": "#5d6fa8",
+				"sky_top": "#141c3a",
+				"sky_horizon": "#3a4366"
+			},
+			{
+				"at": 0.22,
+				"sun": 0.55,
+				"ambient": 0.3,
+				"sun_color": "#ffb37a",
+				"ambient_color": "#e0a882",
+				"sky_top": "#5d77b8",
+				"sky_horizon": "#f2a76b"
+			},
+			{
+				"at": 0.32,
+				"sun": 0.9,
+				"ambient": 0.3,
+				"sun_color": "#ffedcc",
+				"ambient_color": "#fff2d9",
+				"sky_top": "#739ed9",
+				"sky_horizon": "#d9ccb3"
+			},
+			{
+				"at": 0.68,
+				"sun": 0.9,
+				"ambient": 0.3,
+				"sun_color": "#ffedcc",
+				"ambient_color": "#fff2d9",
+				"sky_top": "#739ed9",
+				"sky_horizon": "#d9ccb3"
+			},
+			{
+				"at": 0.78,
+				"sun": 0.55,
+				"ambient": 0.32,
+				"sun_color": "#ff9a5c",
+				"ambient_color": "#d98f73",
+				"sky_top": "#4a5a9c",
+				"sky_horizon": "#e88a55"
+			},
+			{
+				"at": 0.88,
+				"sun": 0.2,
+				"ambient": 0.5,
+				"sun_color": "#7f93d6",
+				"ambient_color": "#5d6fa8",
+				"sky_top": "#141c3a",
+				"sky_horizon": "#3a4366"
+			}
+		],
+		"torches_per_town": [
+			0,
+			4,
+			6
+		],
+		"windows_per_town": [
+			0,
+			6,
+			10
+		]
+	},
+	"winter": {
+		"fade_s": 4.0,
+		"snow": "#eef2f7",
+		"grass_mix": 0.45,
+		"roof_mix": 0.55,
+		"pine_mix": 0.35,
+		"sun_mult": 0.92,
+		"sky_tint": "#c8d4e6",
+		"sky_mix": 0.35
+	},
+	"map": {
+		"territory_radius_town": 46.0,
+		"territory_radius_fort": 22.0,
+		"territory_alpha": [
+			0.12,
+			0.13,
+			0.14
+		],
+		"territory_segments": [
+			16,
+			32,
+			48
+		],
+		"icons_from_distance": 150.0,
+		"icon_size": 0.00022,
+		"label_scale_far": 1.35,
+		"label_scale_distance": [
+			95.0,
+			240.0
+		],
+		"node_labels": true,
+		"node_names": {
+			"wp_sw": "Ashford Crossroads",
+			"wp_nw": "Greywood",
+			"wp_ne": "Redmoor Pines",
+			"wp_se": "Goldhaven Wood",
+			"wp_w": "Western Heights",
+			"wp_e": "Eastern Heights",
+			"wp_s": "Southern Road",
+			"wp_n": "Northern Road",
+			"wp_s_in": "South Ford",
+			"wp_n_in": "North Ford"
+		}
+	}
+}
