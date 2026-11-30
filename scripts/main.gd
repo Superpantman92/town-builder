@@ -28,6 +28,7 @@ var combat_alert: Control
 var tut: Control
 var tips_card: Control
 var arc_hud: Control
+var lord_feed: LordFeed
 ## Issue #170: real seconds of unpaused play since the last autosave.
 var autosave_timer: float = 0.0
 var _js_visibility: Variant = null
@@ -108,6 +109,14 @@ func _ready() -> void:
 	arc_hud.set("minimap", ui.minimap)
 	arc_hud.set("toasts", ui.toasts)
 	$UI.add_child(arc_hud)
+	# Issue #173: lord messages + AI proposal card, left edge below the tutorial.
+	lord_feed = LordFeed.new()
+	lord_feed.anchor_top = 0.3
+	lord_feed.anchor_bottom = 0.3
+	lord_feed.offset_left = 10.0
+	lord_feed.offset_right = 10.0 + UiTheme.CARD_W + 30.0
+	lord_feed.theme = UiTheme.get_theme()
+	$UI.add_child(lord_feed)
 	focus_player()
 	camera_rig.edge_pan = Settings.edge_scroll
 	Settings.changed.connect(_on_settings_changed)

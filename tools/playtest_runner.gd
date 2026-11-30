@@ -619,7 +619,19 @@ func _arc_summary() -> Dictionary:
 		"mercenaries": int(g.arc_stats.get("mercenaries", 0)),
 		"bandit_raids": int(g.arc_stats.get("bandit_raids", 0)),
 		"crown_changes": int(g.arc_stats.get("crown_changes", 0)),
+		# Issue #173: treaties, betrayals, tribute and lord messages.
+		"diplomacy": _diplomacy_summary(),
 	}
+
+
+static func _diplomacy_summary() -> Dictionary:
+	var g: Node = (Engine.get_main_loop() as SceneTree).root.get_node("Game")
+	var out: Dictionary = {}
+	for k: String in ["pacts", "alliances", "tributes", "trade_deals", "joint_attacks", "ceasefires", "betrayals",
+			"tribute_gold", "trade_units", "defence_joins", "proposals", "voided", "defaults"]:
+		out[k] = int((g.treaties as Treaties).stats.get(k, 0))
+	out["messages"] = (g.voice as LordVoice).said
+	return out
 
 
 func _aggregate() -> Dictionary:
@@ -634,7 +646,7 @@ func _aggregate() -> Dictionary:
 		"stances_armies": {}, "stances_units": {}, "winner_stances": {},
 		"ask_ratios": {}, "grain_negative_town_samples": 0, "grain_town_samples": 0,
 		"crown_winners": {}, "crown_reasons": {}, "events": {}, "coalitions": 0, "oaths": 0,
-		"mercenaries": 0, "bandit_raids": 0,
+		"mercenaries": 0, "bandit_raids": 0, "diplomacy": {},
 	}
 	var runs: Array = _report["runs"]
 	var n: int = runs.size()
@@ -680,6 +692,7 @@ func _aggregate() -> Dictionary:
 			_add_counts(agg["events"], arc["events"])
 			for k: String in ["coalitions", "oaths", "mercenaries", "bandit_raids"]:
 				agg[k] = int(agg[k]) + int(arc[k])
+			_add_counts(agg["diplomacy"], arc.get("diplomacy", {}))
 		_add_counts(agg["tags"], s["combat"]["tags"])
 		_add_counts(agg["stances_armies"], s["stances"]["armies"])
 		_add_counts(agg["stances_units"], s["stances"]["units"])
@@ -790,6 +803,11 @@ static func markdown(report: Dictionary) -> String:
 		_json_inline(agg["crown_winners"]), _json_inline(agg["crown_reasons"]), _crowns_runs(report["runs"])])
 	lines.append("World events: %s. Bandit raids: %d. Mercenaries hired: %d. Coalitions: %d. Vengeance oaths: %d." % [
 		_json_inline(agg["events"]), int(agg["bandit_raids"]), int(agg["mercenaries"]), int(agg["coalitions"]), int(agg["oaths"])])
+	var dip: Dictionary = agg.get("diplomacy", {})
+	lines.append("Diplomacy: pacts %d, alliances %d, betrayals %d, tributes %d (%d gold), trade deals %d, joint attacks %d, ceasefires %d, defence joins %d, voided %d, lord messages %d." % [
+		int(dip.get("pacts", 0)), int(dip.get("alliances", 0)), int(dip.get("betrayals", 0)), int(dip.get("tributes", 0)),
+		int(dip.get("tribute_gold", 0)), int(dip.get("trade_deals", 0)), int(dip.get("joint_attacks", 0)),
+		int(dip.get("ceasefires", 0)), int(dip.get("defence_joins", 0)), int(dip.get("voided", 0)), int(dip.get("messages", 0))])
 	lines.append("Ask ratios: %s." % _json_inline(agg["ask_ratios"]))
 	return "\n".join(lines)
 

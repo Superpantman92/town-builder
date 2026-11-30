@@ -116,6 +116,7 @@ func test_trade_deal_moves_resources_both_ways() -> void:
 	var a: Town = Game.player_town()
 	var b: Town = Game.town("merchant")
 	a.stock["wood"] = 100.0
+	a.stock["grain"] = 0.0
 	b.stock["iron"] = 100.0
 	a.stock["iron"] = 0.0
 	_force("trade_deal", "player", "merchant", {"a_gives": "wood", "b_gives": "iron", "per_min": 10})
@@ -123,6 +124,7 @@ func test_trade_deal_moves_resources_both_ways() -> void:
 		Game._diplo_step(0.5)
 	assert_almost_eq(float(a.stock["iron"]), 10.0, 0.01)
 	assert_almost_eq(float(a.stock["wood"]), 90.0, 0.01)
+	assert_ne(Game._plenty_resource("player"), "grain", "deals never give grain")
 
 
 func test_alliance_joins_defence() -> void:
@@ -269,3 +271,67 @@ func test_save_load_round_trip_with_treaties() -> void:
 	assert_eq(Game.treaties.betrayals_by("warlord"), 1)
 	assert_eq(Game.voice.feed.size(), 1)
 	assert_true(Game.treaties.active.is_typed())
+
+
+# --- UI ---------------------------------------------------------------------
+
+func test_main_scene_shows_proposal_card_and_feed() -> void:
+	var main: Node3D = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	add_child_autofree(main)
+	await wait_process_frames(1)
+	Game.paused = true
+	Game.arc_enabled = true
+	var feed: LordFeed = main.find_child("LordFeed", true, false)
+	assert_not_null(feed, "lord feed in the match UI")
+	Game.player_town().units = {"footman": 200}
+	var r: Dictionary = Game.propose_treaty("baron", "player", "pact")
+	assert_true(r.has("pending"), "a human player gets a card")
+	feed.refresh()
+	assert_true(feed.card.visible, "proposal card shown")
+	assert_false(Game.voice.feed.is_empty(), "the Baron said something")
+	var res: Dictionary = feed.answer_current("accept")
+	assert_true(res["ok"])
+	feed.refresh()
+	assert_false(feed.card.visible, "card closes after the answer")
+	assert_true(Game.at_peace("player", "baron"))
+
+
+func test_diplomacy_panel_proposes_and_breaks_treaties() -> void:
+	var panel: PanelContainer = preload("res://scripts/ui/diplomacy_panel.gd").new()
+	add_child_autofree(panel)
+	await wait_process_frames(1)
+	Game.player_town().units = {"footman": 300}
+	panel.refresh()
+	var row: Dictionary = panel._rows["baron"]
+	(row["deal"] as OptionButton).select(0)
+	assert_eq(String(panel.deal_for("baron")["kind"]), "pact")
+	assert_false((row["send"] as Button).disabled)
+	panel._propose_deal("baron")
+	assert_true(Game.at_peace("player", "baron"), "pact via the panel")
+	panel.refresh()
+	assert_string_contains((row["treaties"] as Label).text, "Non-aggression pact")
+	assert_false((row["break_treaty"] as Button).disabled)
+	panel._break_treaty("baron")
+	assert_false(Game.at_peace("player", "baron"))
+	assert_eq(Game.treaties.betrayals_by("player"), 1)
+	(row["deal"] as OptionButton).select(6)
+	panel.refresh()
+	assert_false((row["send"] as Button).disabled, "the betrayal made it a war: ceasefire possible")
+	var wrow: Dictionary = panel._rows["warlord"]
+	(wrow["deal"] as OptionButton).select(6)
+	panel.refresh()
+	assert_true((wrow["send"] as Button).disabled, "ceasefire needs a war")
+
+
+func test_ai_vs_ai_diplomacy_in_a_live_match() -> void:
+	Game.new_game(21, "normal", 3)
+	Game.ai_enabled = true
+	Game.arc_enabled = true
+	Game._arc_reset()
+	Game.paused = true
+	_run(900.0, 1.0)
+	var s: Dictionary = Game.treaties.stats
+	assert_gt(int(s.get("proposals", 0)), 0, "lords propose deals")
+	assert_true(Game.voice.said > 0, "lords talk")
+	for o: String in Game.lords():
+		assert_lte(Game.treaties.peace_partners(o).size(), int(Treaties.num("max_peace_partners", 1)), "peace cap holds for %s" % o)

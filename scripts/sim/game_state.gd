@@ -4978,7 +4978,8 @@ func _plenty_resource(owner: String) -> String:
 	var best: String = "wood"
 	if t == null:
 		return best
-	for r: String in ["wood", "stone", "iron", "grain"]:
+	# Grain feeds the army: deals never give it away.
+	for r: String in ["wood", "stone", "iron"]:
 		if float(t.stock.get(r, 0.0)) > float(t.stock.get(best, 0.0)):
 			best = r
 	return best
@@ -5349,7 +5350,8 @@ func _flow_trade(t: Dictionary, dt: float) -> void:
 	t["acc"] = float(t["acc"]) + float(terms.get("per_min", 0)) * dt / 60.0
 	while float(t["acc"]) >= 1.0:
 		t["acc"] = float(t["acc"]) - 1.0
-		if float(a.stock.get(ra, 0.0)) >= 1.0 and float(b.stock.get(rb, 0.0)) >= 1.0 \
+		var keep: float = Treaties.num("trade_deal_keep", 30.0)
+		if float(a.stock.get(ra, 0.0)) >= keep + 1.0 and float(b.stock.get(rb, 0.0)) >= keep + 1.0 \
 				and float(b.stock.get(ra, 0.0)) + 1.0 <= Economy.cap(b, ra) and float(a.stock.get(rb, 0.0)) + 1.0 <= Economy.cap(a, rb):
 			a.stock[ra] = float(a.stock[ra]) - 1.0
 			b.stock[ra] = float(b.stock.get(ra, 0.0)) + 1.0

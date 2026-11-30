@@ -3,16 +3,16 @@
 	"ai_propose_every_s": 120,
 	"player_proposal_gap_s": 150,
 	"proposal_deadline_s": 60,
-	"propose_desire_at": 1.0,
+	"propose_desire_at": 1.5,
 	"max_peace_partners": 1,
 	"near_victory_margin": 3,
 	"durations_s": {
-		"pact": 360,
+		"pact": 300,
 		"alliance": 480,
 		"tribute": 300,
 		"trade_deal": 300,
 		"joint_attack": 240,
-		"ceasefire": 180
+		"ceasefire": 120
 	},
 	"tribute_gold_per_min": 3,
 	"tribute_ratio": 1.6,
@@ -31,19 +31,19 @@
 		"relation_others": -25,
 		"oathbreaker_crowns": 1,
 		"oathbreaker_s": 600,
-		"check_every_s": 30,
+		"check_every_s": 60,
 		"betray_ratio": 1.6
 	},
 	"judge": {
 		"accept_at": 0.0,
 		"counter_band": 2.0,
 		"kind_base": {
-			"pact": 0.0,
+			"pact": -0.3,
 			"alliance": -1.0,
 			"tribute": 0.0,
 			"trade_deal": 0.3,
 			"joint_attack": -0.3,
-			"ceasefire": 0.3
+			"ceasefire": 0.0
 		},
 		"w_relation": 1.5,
 		"w_goodwill": 0.6,
@@ -75,7 +75,7 @@
 		},
 		"warlord": {
 			"label": "treacherous",
-			"treachery": 0.35,
+			"treachery": 0.12,
 			"greed": 1.2,
 			"kinds": {
 				"pact": -0.6,
@@ -88,7 +88,7 @@
 		},
 		"merchant": {
 			"label": "mercenary",
-			"treachery": 0.15,
+			"treachery": 0.05,
 			"greed": 1.5,
 			"kinds": {
 				"pact": 0.2,
@@ -232,5 +232,6 @@
 				"Sending swords to {place}. Consider it a loan."
 			]
 		}
-	}
+	},
+	"trade_deal_keep": 30
 }
