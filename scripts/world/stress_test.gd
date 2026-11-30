@@ -150,10 +150,10 @@ func _spawn_late_armies() -> void:
 	# Two road fights and five independent marching columns in addition to the siege.
 	_add_road_battle("player", "baron", "wp_w")
 	_add_road_battle("merchant", "warlord", "wp_e")
-	for route: Array in [["player", "merchant"], ["merchant", "warlord"],
-		["baron", "warlord"], ["warlord", "merchant"], [EXTRA_TOWN, "player"]]:
+	for route: Array in [["player", "merchant", 20.0], ["merchant", "warlord", 20.0],
+		["baron", "warlord", 55.0], ["warlord", "merchant", 20.0], [EXTRA_TOWN, "player", 20.0]]:
 		var a: Army = _add_army(route[0], route[1], MARCH_UNITS)
-		a.travelled = 20.0
+		a.travelled = route[2]
 
 
 static func _add_army(origin: String, target: String, units: Dictionary) -> Army:
