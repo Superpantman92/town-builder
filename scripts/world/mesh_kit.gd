@@ -73,21 +73,25 @@ static func banner(parent: Node3D, pos: Vector3, color: Color, height: float = 4
 ## Bake a temporary tree of static, single-colour kit pieces into one surface.
 static func bake_primitives(parent: Node3D, source: Node3D, batch_name: String) -> void:
 	if source.get_child_count() > 0:
-		var surface := SurfaceTool.new()
-		surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-		_append_primitives(surface, source, Transform3D.IDENTITY)
-		surface.index()
-		var mat := StandardMaterial3D.new()
-		mat.vertex_color_use_as_albedo = true
-		mat.vertex_color_is_srgb = true
-		mat.roughness = 0.9
-		surface.set_material(mat)
 		var batch := MeshInstance3D.new()
 		batch.name = batch_name
-		batch.mesh = surface.commit()
+		batch.mesh = primitive_mesh(source)
 		batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		parent.add_child(batch)
 	source.free()
+
+
+static func primitive_mesh(source: Node3D) -> ArrayMesh:
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_append_primitives(surface, source, Transform3D.IDENTITY)
+	surface.index()
+	var mat := StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.vertex_color_is_srgb = true
+	mat.roughness = 0.9
+	surface.set_material(mat)
+	return surface.commit()
 
 
 static func _append_primitives(surface: SurfaceTool, node: Node3D, xf: Transform3D) -> void:

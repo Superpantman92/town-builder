@@ -14,6 +14,7 @@ var _actors: Array[TownWorker] = []
 var _routes: Array[Curve3D] = []
 var _clock: float = 0.0
 var _interval: float = 0.0
+var _update_interval: float = WorldDetail.AMBIENT_INTERVAL
 var _color: Color
 var _cap: int = 0
 var _indoor_angles: PackedFloat32Array
@@ -60,6 +61,9 @@ func _apply_quality() -> void:
 
 func _update_detail(delta: float) -> void:
 	var camera: Camera3D = get_viewport().get_camera_3d()
+	var near: bool = camera == null or camera.global_position.distance_squared_to(global_position) \
+		<= WorldDetail.AMBIENT_NEAR_DISTANCE * WorldDetail.AMBIENT_NEAR_DISTANCE
+	_update_interval = WorldDetail.AMBIENT_INTERVAL if near else WorldDetail.DISTANT_AMBIENT_INTERVAL
 	var detail: bool = WorldDetail.near_camera(camera, global_position, WorldDetail.AMBIENT_DISTANCE, OUTER_LANE + 3.0)
 	var was_visible: bool = visible
 	visible = detail
@@ -102,9 +106,9 @@ func _process(delta: float) -> void:
 	if not Game.paused and not Game.match_over:
 		_clock += delta
 	_interval += delta
-	if _interval >= WorldDetail.AMBIENT_INTERVAL:
+	if _interval >= _update_interval:
 		var elapsed: float = _interval
-		_interval = fmod(_interval, WorldDetail.AMBIENT_INTERVAL)
+		_interval = 0.0
 		_update_detail(elapsed)
 
 

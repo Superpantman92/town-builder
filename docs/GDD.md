@@ -805,3 +805,8 @@ Rules live in `scripts/sim/alliance_ops.gd` (`AllianceOps`, pure) and the `Game`
 
 **Always-assigned troops (human player).** Every trained unit joins an army at once: the town's **rally army** if set (and standing in town), else the **home army** (the oldest formed army in town; created from the garrison when there is none). Units never sit loose: `Game._assign_step` enforces it every tick and `Game.unassigned_units()` is the invariant (0). If every army is away and the cap is full, recruits walk to the rally / oldest army. "New army", Raid and Attack from the town draw on idle home armies. AI lords keep their garrison pool (their controllers form strike forces from it). Saves are version 3; older saves get fresh joint-op state and their loose units move into armies on load.
 - **Army cards** (top bar → Armies): drag a unit stack onto another card (mouse or touch), or pick a count on the slider and "Move to army ▾"; "Split" splits off the picked count, "Split half" halves every stack, "Merge into ▾" merges, "Rally" toggles the rally army. Armies only trade troops with armies standing at the same place (`Game.transfer_block_reason`).
+
+## 39. Settings and Classic scenery (issue #198)
+
+- Scenery batches use 112 m cells. Low, Medium and High display 50%, 75% and 100% of the scatter out to 260, 310 and 380 m. Medium swaps to full tree models within 85 m and High within 155 m. Far foliage uses five-sided crowns. Rocks and roadside props draw within 125 m. Scenery scatter and the ground receive shadows without casting them.
+- Town life updates at up to 12 Hz within 70 m and 4 Hz farther away. The existing 125 m visibility limit still applies.

@@ -12,12 +12,21 @@ const ROCK_SCENE: PackedScene = preload("res://scenes/art/rock.tscn")
 const ROAD_WIDTH := 3.2
 const TREE_COUNT := 260
 const ROCK_COUNT := 70
+const SCENERY_CELL := 112.0
+const FOLIAGE_RANGE: Array[float] = [260.0, 310.0, 380.0]
+const FOLIAGE_DETAIL: Array[float] = [0.0, 85.0, 155.0]
+const SCENERY_DENSITY: Array[float] = [0.5, 0.75, 1.0]
+
+var _foliage: Array[MultiMeshInstance3D] = []
+var _detailed_foliage: Array[MultiMeshInstance3D] = []
+var _rocks: Array[MultiMeshInstance3D] = []
 
 ## Node id -> spawned Node3D for towns, forts and the Exchange.
 var sites: Dictionary = {}
 
 
 func _ready() -> void:
+	Settings.changed.connect(_apply_scenery_quality)
 	build()
 
 
@@ -26,13 +35,16 @@ func rebuild() -> void:
 	for child: Node in get_children():
 		child.free()
 	sites.clear()
+	_foliage.clear()
+	_detailed_foliage.clear()
+	_rocks.clear()
 	build()
 
 
 func build() -> void:
 	var roads: RoadGraph = Game.roads
 	var extent: float = Game.map_extent()
-	MeshKit.box(self, Vector3(extent * 6.0, 1.0, extent * 6.0), Vector3(0, -0.5, 0), Palette.GRASS)
+	MeshKit.box(self, Vector3(extent * 6.0, 1.0, extent * 6.0), Vector3(0, -0.5, 0), Palette.GRASS).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	MapScenery.build(self, Game.map_data)
 	var classic: bool = Game.map_data.has("classic_revision")
 	var props: Array[Dictionary] = []
@@ -69,6 +81,7 @@ func build() -> void:
 		_scatter_classic(roads, props)
 	else:
 		_scatter(roads)
+	_apply_scenery_quality()
 
 
 func _build_classic_roads(roads: RoadGraph) -> void:
@@ -165,35 +178,65 @@ func _scatter(roads: RoadGraph) -> void:
 			tree_xf.append(xf)
 		elif rock_xf.size() < ROCK_COUNT:
 			rock_xf.append(xf)
-	_multimesh_from(PINE_SCENE, tree_xf)
-	_multimesh_from(ROCK_SCENE, rock_xf)
+	_scatter_type(PINE_SCENE, tree_xf)
+	_scatter_type(ROCK_SCENE, rock_xf)
 
 
 func _scatter_classic(roads: RoadGraph, props: Array[Dictionary]) -> void:
 	var instances: Dictionary = ClassicScenery.scatter(roads, Game.map_data, props, Game.map_extent())
-	_multimesh_from(PINE_SCENE, instances["pines"])
-	_multimesh_from(BROADLEAF_SCENE, instances["broadleaves"])
-	_multimesh_from(ROCK_SCENE, instances["rocks"])
+	_scatter_type(PINE_SCENE, instances["pines"])
+	_scatter_type(BROADLEAF_SCENE, instances["broadleaves"])
+	_scatter_type(ROCK_SCENE, instances["rocks"])
 
 
-## One MultiMeshInstance3D per mesh part of the art scene.
-func _multimesh_from(scene: PackedScene, transforms: Array[Transform3D]) -> void:
+func _scatter_type(scene: PackedScene, transforms: Array[Transform3D]) -> void:
 	var model: Node3D = scene.instantiate()
-	for child: Node in model.get_children():
-		var part := child as MeshInstance3D
-		if part == null:
-			continue
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = part.mesh
-		mm.instance_count = transforms.size()
-		for i: int in transforms.size():
-			mm.set_instance_transform(i, transforms[i] * part.transform)
-		var mmi := MultiMeshInstance3D.new()
-		mmi.multimesh = mm
-		mmi.material_override = part.material_override
-		add_child(mmi)
+	var mesh: Mesh = MeshKit.primitive_mesh(model)
 	model.free()
+	var lod: CylinderMesh
+	if scene != ROCK_SCENE:
+		lod = CylinderMesh.new()
+		lod.radial_segments = 5
+		lod.rings = 0
+		lod.height = 3.6
+		lod.bottom_radius = 1.5
+		lod.top_radius = 0.85 if scene == BROADLEAF_SCENE else 0.0
+		lod.material = MeshKit.material(Color("#647f37") if scene == BROADLEAF_SCENE else Palette.PINE)
+	var cells: Dictionary[Vector2i, Array] = {}
+	for xf: Transform3D in transforms:
+		var cell := Vector2i(floori(xf.origin.x / SCENERY_CELL), floori(xf.origin.z / SCENERY_CELL))
+		if not cells.has(cell):
+			cells[cell] = []
+		cells[cell].append(xf)
+	for cell: Vector2i in cells:
+		var center := Vector3((cell.x + 0.5) * SCENERY_CELL, 0.0, (cell.y + 0.5) * SCENERY_CELL)
+		var batch: MultiMeshInstance3D = WorldDetail.batch(mesh, cells[cell], center)
+		if lod == null:
+			_rocks.append(batch)
+		else:
+			_detailed_foliage.append(batch)
+			var simplified: MultiMeshInstance3D = WorldDetail.batch(lod, cells[cell], center)
+			simplified.position.y = 1.8
+			_foliage.append(simplified)
+			add_child(simplified)
+		add_child(batch)
+
+
+func _apply_scenery_quality() -> void:
+	var quality: int = Settings.graphics_quality
+	var density: float = SCENERY_DENSITY[quality]
+	var detail: float = FOLIAGE_DETAIL[quality]
+	for batch: MultiMeshInstance3D in _foliage:
+		batch.visibility_range_begin = detail
+		batch.visibility_range_end = FOLIAGE_RANGE[quality]
+		batch.multimesh.visible_instance_count = ceili(batch.multimesh.instance_count * density)
+	for batch: MultiMeshInstance3D in _detailed_foliage:
+		batch.visible = detail > 0.0
+		batch.visibility_range_end = detail
+		batch.multimesh.visible_instance_count = ceili(batch.multimesh.instance_count * density)
+	for batch: MultiMeshInstance3D in _rocks:
+		batch.visibility_range_end = WorldDetail.SMALL_PROP_RANGE
+		batch.multimesh.visible_instance_count = ceili(batch.multimesh.instance_count * density)
 
 
 ## Nearest site (town / fort / exchange id) within `radius` of a ground point.

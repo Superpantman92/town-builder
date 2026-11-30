@@ -98,8 +98,13 @@ static func scatter(roads: RoadGraph, data: Dictionary, props: Array[Dictionary]
 
 static func build(parent: Node3D, props: Array[Dictionary]) -> void:
 	var pieces := Node3D.new()
+	var roadside := {"signpost": [], "milestone": []}
 	for entry: Dictionary in props:
 		var kind: String = entry["id"]
+		if roadside.has(kind):
+			var xf := Transform3D(Basis(Vector3.UP, float(entry["yaw"])), MapGen.point(entry["pos"]))
+			roadside[kind].append(xf)
+			continue
 		if kind in ["mill", "shrine", "tower", "stones"]:
 			MapScenery.landmark(pieces, entry)
 			continue
@@ -117,14 +122,23 @@ static func build(parent: Node3D, props: Array[Dictionary]) -> void:
 				_hamlet(model)
 			"watchtower":
 				_watchtower(model)
-			"signpost":
-				MeshKit.box(model, Vector3(0.17, 2.4, 0.17), Vector3.UP * 1.2, Palette.WOOD_DARK)
-				MeshKit.box(model, Vector3(1.65, 0.36, 0.15), Vector3(0.25, 1.95, 0), Palette.TIMBER)
-				MeshKit.box(model, Vector3(1.32, 0.32, 0.15), Vector3(-0.17, 1.48, 0), Palette.TIMBER, 1.3)
-			"milestone":
-				MeshKit.cylinder(model, 0.46, 1.08, Vector3.UP * 0.54, Palette.STONE, 5, 0.34)
-				MeshKit.cone(model, 0.36, 0.36, Vector3.UP * 1.26, Palette.STONE.lightened(0.22), 5)
 	MeshKit.bake_primitives(parent, pieces, "ClassicScenery")
+	for kind: String in roadside:
+		if roadside[kind].is_empty():
+			continue
+		var prop := Node3D.new()
+		if kind == "signpost":
+			MeshKit.box(prop, Vector3(0.17, 2.4, 0.17), Vector3.UP * 1.2, Palette.WOOD_DARK)
+			MeshKit.box(prop, Vector3(1.65, 0.36, 0.15), Vector3(0.25, 1.95, 0), Palette.TIMBER)
+			MeshKit.box(prop, Vector3(1.32, 0.32, 0.15), Vector3(-0.17, 1.48, 0), Palette.TIMBER, 1.3)
+		else:
+			MeshKit.cylinder(prop, 0.46, 1.08, Vector3.UP * 0.54, Palette.STONE, 5, 0.34)
+			MeshKit.cone(prop, 0.36, 0.36, Vector3.UP * 1.26, Palette.STONE.lightened(0.22), 5)
+		var batch: MultiMeshInstance3D = WorldDetail.batch(MeshKit.primitive_mesh(prop), roadside[kind])
+		batch.name = kind.capitalize()
+		batch.visibility_range_end = WorldDetail.SMALL_PROP_RANGE
+		parent.add_child(batch)
+		prop.free()
 
 
 static func _hillside(model: Node3D, radius: float, cliff: bool) -> void:
