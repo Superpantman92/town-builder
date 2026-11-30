@@ -77,6 +77,7 @@ func _ready() -> void:
 	Game.ally_under_attack.connect(_on_ally_attacked)
 	Game.army_removed.connect(_forget_army)
 	Game.match_started.connect(clear_alerts)
+	Settings.changed.connect(queue_redraw)
 
 
 func _process(delta: float) -> void:
@@ -357,7 +358,7 @@ func _refresh_notices() -> void:
 
 
 func _draw_parties() -> void:
-	var pulse: float = 0.5 + 0.5 * sin(Time.get_ticks_msec() / 160.0)
+	var pulse: float = 0.0 if Settings.reduce_motion else 0.5 + 0.5 * sin(Time.get_ticks_msec() / 160.0)
 	var threatened: Dictionary = {}
 	for a: Army in tracked_armies():
 		var c: Color = owner_color(a.owner)
@@ -429,7 +430,7 @@ func _draw_marker(p: Vector2, shape: String, c: Color, r: float) -> void:
 
 func _draw_pings() -> void:
 	for ping: Dictionary in pings:
-		var t: float = float(ping["age"]) / PING_TIME
+		var t: float = 0.52 if Settings.reduce_motion else float(ping["age"]) / PING_TIME
 		var p: Vector2 = world_to_map(ping["pos"])
 		var c: Color = ping["color"]
 		for k: int in 2:
@@ -440,12 +441,7 @@ func _draw_pings() -> void:
 
 
 static func owner_color(owner: String) -> Color:
-	if owner == Game.PLAYER_TOWN:
-		return Color(0.25, 0.5, 1.0)
-	var t: Town = Game._first_town_of(owner)
-	if t != null:
-		return t.color
-	return Palette.NEUTRAL
+	return MapOverlay.owner_color(owner)
 
 
 func _draw() -> void:
@@ -489,6 +485,8 @@ func _draw() -> void:
 		var r: float = 7.0 if n["kind"] == "town" else 5.0
 		draw_circle(p, r, c)
 		draw_arc(p, r, 0, TAU, 16, Color(0, 0, 0, 0.6), 1.0)
+		if Settings.accessible_palette and s != null:
+			Palette.draw_lord_cue(self, s.owner, p, r * 0.62)
 	_draw_parties()
 	for e: Engagement in Game.engagements:
 		if not Game.engagement_visible(e, Game.PLAYER_TOWN):
@@ -508,7 +506,7 @@ func _draw_landmarks() -> void:
 	if landmarks.is_empty():
 		return
 	var font: Font = UiTheme.font(false)
-	var font_size: int = 10
+	var font_size: int = UiTheme.text_size(10)
 	var color := Color("#f1dfb5")
 	var occupied: Array[Rect2] = []
 	for id: String in Game.roads.nodes:
@@ -543,8 +541,8 @@ static func legend_entries() -> Array[Dictionary]:
 	for o: String in Game.lords():
 		if Game._first_town_of(o) == null and o != Game.PLAYER_TOWN:
 			continue
-		out.append({"label": "You" if o == Game.PLAYER_TOWN else Game.owner_name(o), "color": owner_color(o), "shape": "dot"})
-	out.append({"label": "Neutral fort", "color": Palette.NEUTRAL, "shape": "dot"})
+		out.append({"label": "You" if o == Game.PLAYER_TOWN else Game.owner_name(o), "color": owner_color(o), "shape": "owner", "owner": o})
+	out.append({"label": "Neutral fort", "color": owner_color("neutral"), "shape": "owner", "owner": "neutral"})
 	out.append({"label": "Raid", "color": Color.WHITE, "shape": "triangle"})
 	out.append({"label": "Capture", "color": Color.WHITE, "shape": "diamond"})
 	out.append({"label": "Reinforce", "color": Color.WHITE, "shape": "circle"})
@@ -558,8 +556,8 @@ static func legend_entries() -> Array[Dictionary]:
 func _draw_legend() -> void:
 	var rows: Array[Dictionary] = legend_entries()
 	var font: Font = UiTheme.font(false)
-	var fs: int = 10
-	var row_h: float = 12.0
+	var fs: int = UiTheme.text_size(10)
+	var row_h: float = fs + 2.0
 	var cols: int = 2
 	var per_col: int = ceili(rows.size() / float(cols))
 	var col_w: float = size.x / cols
@@ -570,8 +568,10 @@ func _draw_legend() -> void:
 		var p := Vector2(box.position.x + 4.0 + col_w * (i / per_col), box.position.y + 3.0 + row_h * (i % per_col))
 		var c: Vector2 = p + Vector2(5, row_h * 0.5)
 		match String(r["shape"]):
-			"dot":
-				draw_circle(c, 4.0, r["color"])
+			"owner":
+				draw_circle(c, 4.5, r["color"])
+				if Settings.accessible_palette:
+					Palette.draw_lord_cue(self, r["owner"], c, 2.8)
 			"battle":
 				draw_line(c + Vector2(-4, -4), c + Vector2(4, 4), r["color"], 2.0)
 				draw_line(c + Vector2(-4, 4), c + Vector2(4, -4), r["color"], 2.0)

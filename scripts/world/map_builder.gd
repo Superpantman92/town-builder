@@ -15,7 +15,6 @@ const ROCK_COUNT := 70
 const SCENERY_CELL := 112.0
 const FOLIAGE_RANGE: Array[float] = [260.0, 310.0, 380.0]
 const FOLIAGE_DETAIL: Array[float] = [0.0, 85.0, 155.0]
-const SCENERY_DENSITY: Array[float] = [0.5, 0.75, 1.0]
 
 var _foliage: Array[MultiMeshInstance3D] = []
 var _detailed_foliage: Array[MultiMeshInstance3D] = []
@@ -224,7 +223,7 @@ func _scatter_type(scene: PackedScene, transforms: Array[Transform3D]) -> void:
 
 func _apply_scenery_quality() -> void:
 	var quality: int = Settings.graphics_quality
-	var density: float = SCENERY_DENSITY[quality]
+	var density: float = Settings.scenery_density()
 	var detail: float = FOLIAGE_DETAIL[quality]
 	for batch: MultiMeshInstance3D in _foliage:
 		batch.visibility_range_begin = detail

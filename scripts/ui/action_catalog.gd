@@ -155,7 +155,7 @@ static func actions_for(sel: Dictionary) -> Array[String]:
 static func keys() -> Dictionary:
 	var out: Dictionary = {}
 	for id: String in ACTIONS:
-		out[int(ACTIONS[id][2])] = id
+		out[key_code(id)] = id
 	return out
 
 
@@ -164,8 +164,12 @@ static func action_for_key(sel: Dictionary, keycode: int) -> String:
 	return id if actions_for(sel).has(id) else ""
 
 
+static func key_code(id: String) -> int:
+	return Keybinds.code_for(id, int(ACTIONS[id][2]))
+
+
 static func key_label(id: String) -> String:
-	var k: int = int(ACTIONS[id][2])
+	var k: int = key_code(id)
 	if k == KEY_DELETE:
 		return "Del"
 	if k == KEY_BACKSPACE:

@@ -9,15 +9,15 @@ extends PanelContainer
 
 const STEPS: Array[Dictionary] = [
 	{"id": "producer", "title": "Build a Farm or Woodcutter", "highlight": "BuildModeButton",
-		"text": "Welcome to Ashford! Nothing produces yet: press Build (Q): your free plots glow. Click a green field plot outside the walls for a Farm or a Woodcutter."},
+		"text": "Welcome to Ashford! Nothing produces yet: choose Build in the HUD. your free plots glow. Click a green field plot outside the walls for a Farm or a Woodcutter."},
 	{"id": "town_hall", "title": "Upgrade the Town Hall", "highlight": "TownCard",
-		"text": "Town Hall 1 limits your plots (top bar: Plots). Click the Town Hall in your town and press Upgrade (U) for more plots and higher building levels."},
+		"text": "Town Hall 1 limits your plots (top bar: Plots). Click the Town Hall in your town and choose Upgrade for more plots and higher building levels."},
 	{"id": "military", "title": "Build a Military", "highlight": "BuildModeButton",
 		"text": "Build a Military on a gold plot inside the walls. Footmen, spearmen and archers all train there (catapults at the Siege Workshop, once the Town Hall is maxed)."},
 	{"id": "mixed_army", "title": "Train a mixed army", "highlight": "Actions",
 		"text": "Click the Military, then Train (E) at least two different unit types: roles counter each other (see each unit's Strong vs / weak vs). Your first recruits form your army. Watch your grain upkeep."},
 	{"id": "stance", "title": "Set a stance", "highlight": "SelectArmy",
-		"text": "Press Space (or the HUD Army button) to select your army, then pick a stance: Shield wall holds the line, Charge hits hard and fast."},
+		"text": "Use the HUD Army button to select your army, then pick a stance: Shield wall holds the line, Charge hits hard and fast."},
 	{"id": "raid", "title": "Raid a weak town", "highlight": "Minimap",
 		"text": "With the army selected press RAID (R) and click a weak rival town (the Advisor Report ranks Military Power). Return (B) recalls it. Military Intelligence (Military 2) unlocks Split and New Army (N) for more armies."},
 	{"id": "report", "title": "Read the battle report", "highlight": "Toasts",

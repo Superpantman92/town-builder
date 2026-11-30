@@ -82,7 +82,6 @@ func refresh() -> void:
 		var b := Button.new()
 		b.name = "Go"
 		b.custom_minimum_size = Vector2(110, 40)
-		b.focus_mode = Control.FOCUS_NONE
 		if mode == "save":
 			b.text = "Save"
 			b.tooltip_text = "Save the match to %s (overwrites it)" % slot_title(s)

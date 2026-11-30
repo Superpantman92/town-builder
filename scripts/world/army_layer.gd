@@ -8,10 +8,22 @@ const ARMY_VISUAL := preload("res://scripts/world/army_visual.gd")
 var visuals: Dictionary = {}
 ## Army the player has selected (roster rail / click), or -1.
 var selected_id: int = -1
+var _accessible_palette: bool
 
 
 func _ready() -> void:
 	Game.army_removed.connect(_on_removed)
+	Settings.changed.connect(_refresh_palette)
+	_accessible_palette = Settings.accessible_palette
+
+
+func _refresh_palette() -> void:
+	if _accessible_palette == Settings.accessible_palette:
+		return
+	_accessible_palette = Settings.accessible_palette
+	for id: int in visuals.keys():
+		_on_removed(id)
+	sync()
 
 
 func _process(_delta: float) -> void:
@@ -58,7 +70,7 @@ func _on_removed(id: int) -> void:
 
 func _color_of(a: Army) -> Color:
 	var home: Town = Game.town(a.origin)
-	return home.color if home != null else Palette.NEUTRAL
+	return Palette.lord(a.owner, home.color if home != null else Palette.NEUTRAL)
 
 
 ## Id of the army closest to a ground point, or -1. Each army is clickable

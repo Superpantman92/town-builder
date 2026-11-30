@@ -378,11 +378,7 @@ func toggle_pause() -> void:
 ## B X, U I, R C L T G V, ...) live in ActionCatalog.ACTIONS and only fire
 ## for the selection whose grid shows them; no key is in both maps and the
 ## camera pans with arrows / edge-scroll / middle-drag only.
-const HOTKEYS := {
-	KEY_F: "focus_selection", KEY_SPACE: "select_army", KEY_PERIOD: "focus_latest_battle", KEY_P: "toggle_pause",
-	KEY_1: "speed_1", KEY_2: "speed_2", KEY_3: "speed_3", KEY_ESCAPE: "back_out",
-	KEY_HOME: "focus_home", KEY_F1: "toggle_hotkeys",
-}
+const HOTKEYS := Keybinds.DEFAULT_GLOBAL
 
 
 ## Home: reset the zoom and centre on the home town.
@@ -416,9 +412,9 @@ func back_out() -> void:
 
 ## Runs the action bound to `keycode`. False when the key is unbound.
 func run_hotkey(keycode: int) -> bool:
-	if not HOTKEYS.has(keycode):
+	var action: String = Keybinds.global_action(keycode)
+	if action.is_empty():
 		return false
-	var action: String = HOTKEYS[keycode]
 	if action.begins_with("speed_"):
 		# Plain 1/2/3 behave like the top-bar speed buttons: they resume play.
 		Game.paused = false
@@ -484,10 +480,15 @@ func _input(event: InputEvent) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
-		var key: int = (event as InputEventKey).keycode
-		if key == KEY_QUESTION or (key == KEY_SLASH and (event as InputEventKey).shift_pressed):
+		var input: InputEventKey = event
+		var key: int = input.keycode
+		if input.alt_pressed or input.ctrl_pressed or input.meta_pressed:
+			return
+		if (key == KEY_QUESTION or (key == KEY_SLASH and input.shift_pressed)) and not ui.menu_popup.visible:
 			toggle_hotkeys()
 			get_viewport().set_input_as_handled()
+			return
+		if input.shift_pressed and key != KEY_ESCAPE:
 			return
 		if key != KEY_ESCAPE and ui.handle_key(key):
 			get_viewport().set_input_as_handled()

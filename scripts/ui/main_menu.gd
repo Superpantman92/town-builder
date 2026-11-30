@@ -19,6 +19,7 @@ var _front: ScrollContainer
 var _columns: BoxContainer
 var _title: Label
 var _news: PanelContainer
+var _last_button: Control
 
 
 func _ready() -> void:
@@ -31,6 +32,7 @@ func _ready() -> void:
 	backdrop.name = "TitleBackdrop"
 	add_child(backdrop)
 	_build_ui()
+	_show_menu()
 
 func _build_ui() -> void:
 	var layer := CanvasLayer.new()
@@ -59,6 +61,7 @@ func _build_ui() -> void:
 	_front.name = "Front"
 	_front.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_front.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_front.follow_focus = true
 	ui.add_child(_front)
 	var inset := MarginContainer.new()
 	inset.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -113,7 +116,7 @@ func _build_ui() -> void:
 	_button("NewGame", "New Game", "Pick difficulty, rivals and seed, then start", func() -> void: _open(new_game))
 	load_button = _button("LoadButton", "Load", "Load a saved match or an autosave", func() -> void: _open(load_panel))
 	refresh_continue()
-	_button("SettingsButton", "Settings", "Volume, UI scale, edge scroll, hotkeys", func() -> void: _open(settings))
+	_button("SettingsButton", "Settings", "Graphics, audio, controls and accessibility", func() -> void: _open(settings))
 	_button("HowToPlayButton", "How to Play", "Learn the rules and controls", func() -> void: _open(how_to_play))
 	_button("CreditsButton", "Credits", "Who made this, fonts and licences", func() -> void: _open(credits))
 	var quit := _button("Quit", "Quit", "Close the game", func() -> void: get_tree().quit())
@@ -127,7 +130,7 @@ func _build_ui() -> void:
 	stress.name = "StressTest"
 	stress.text = "Stress test"
 	stress.tooltip_text = "Debug: 300 soldiers fight a wall assault, FPS logged to the console (also ?stress=1)"
-	stress.focus_mode = Control.FOCUS_NONE
+	stress.focus_mode = Control.FOCUS_ALL
 	stress.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
 	stress.offset_left = -130
 	stress.offset_top = -48
@@ -181,19 +184,29 @@ func _button(n: String, text: String, tip: String, cb: Callable) -> Button:
 	b.tooltip_text = tip
 	b.theme_type_variation = "BigGold" if n == "NewGame" else "BigButton"
 	b.custom_minimum_size = UiTheme.MENU_BUTTON
-	b.focus_mode = Control.FOCUS_NONE
 	b.pressed.connect(cb)
 	menu.add_child(b)
 	return b
 
 
 func _open(p: ScreenPanel) -> void:
+	_last_button = get_viewport().gui_get_focus_owner()
 	_front.hide()
 	p.open()
 
 
 func _show_menu() -> void:
 	UiMotion.reveal(_front)
+	if is_instance_valid(_last_button) and _last_button.is_visible_in_tree():
+		_last_button.grab_focus()
+	else:
+		var first: Button = continue_button if continue_button.visible else menu.get_node("NewGame")
+		first.grab_focus()
+
+
+func _process(_delta: float) -> void:
+	if backdrop != null:
+		Settings.sample_web_graphics(DisplayServer.window_is_focused())
 
 
 ## Esc closes the open screen.

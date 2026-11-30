@@ -36,6 +36,7 @@ var _objects: int = 0
 var _reported: bool = false
 var _close_view: bool = false
 var _preset_before: int = -1
+var _overrides_before: Dictionary = {}
 var _quit_after: float = -1.0
 ## --stress-shots=DIR: screenshots of the assault, the breach and the fight in the gap.
 var _shot_dir: String = ""
@@ -82,6 +83,7 @@ func _ready() -> void:
 	_quit_after = float(_web_option("seconds"))
 	_sample_target = int(_web_option("frames"))
 	var quality: String = _web_option("quality")
+	var scale: String = _web_option("scale")
 	for arg: String in OS.get_cmdline_user_args():
 		if arg.begins_with("--stress-seconds="):
 			_quit_after = float(arg.get_slice("=", 1))
@@ -89,6 +91,8 @@ func _ready() -> void:
 			_sample_target = int(arg.get_slice("=", 1))
 		elif arg.begins_with("--stress-quality="):
 			quality = arg.get_slice("=", 1)
+		elif arg.begins_with("--stress-scale="):
+			scale = arg.get_slice("=", 1)
 		elif arg == "--stress-late":
 			late_game = true
 		elif arg == "--stress-close":
@@ -98,9 +102,14 @@ func _ready() -> void:
 		elif arg.begins_with("--stress-speed="):
 			Game.set_speed(float(arg.get_slice("=", 1)))
 	var preset: int = quality_id(quality)
-	if preset >= 0:
+	if preset >= 0 or scale.is_valid_float():
 		_preset_before = Settings.graphics_quality
-		Settings.graphics_quality = preset as Settings.GraphicsQuality
+		_overrides_before = Settings.graphics_overrides.duplicate()
+		if preset >= 0:
+			Settings.graphics_quality = preset as Settings.GraphicsQuality
+			Settings.graphics_overrides.clear()
+		if scale.is_valid_float():
+			Settings.graphics_overrides["render_scale"] = clampf(float(scale), Settings.RENDER_SCALE_MIN, 1.0)
 		Settings.apply()
 	# Issue #191: the stress page drives raw garrisons, not always-assigned troops.
 	Game.allow_loose_units = true
@@ -229,6 +238,7 @@ func _exit_tree() -> void:
 	_restore_clock()
 	if _preset_before >= 0:
 		Settings.graphics_quality = _preset_before as Settings.GraphicsQuality
+		Settings.graphics_overrides = _overrides_before
 		if not get_tree().root.is_queued_for_deletion():
 			Settings.apply.call_deferred()
 

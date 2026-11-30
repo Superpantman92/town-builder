@@ -220,7 +220,7 @@ func _ready() -> void:
 	# Mockup: plain text links split by thin gold rules.
 	_link(right, "ArmiesButton", "Armies", "Your armies: click one to select it").pressed.connect(func() -> void: armies_pressed.emit())
 	_rule(right)
-	_link(right, "DiplomacyButton", "Diplomacy", "Relations, gifts and alliances (D with your town selected)").pressed.connect(func() -> void: diplomacy_pressed.emit())
+	_link(right, "DiplomacyButton", "Diplomacy", "Relations, gifts and alliances").pressed.connect(func() -> void: diplomacy_pressed.emit())
 	_rule(right)
 	_link(right, "LogButton", "Log", "Full event log").pressed.connect(func() -> void: log_pressed.emit())
 	_rule(right)
@@ -228,6 +228,7 @@ func _ready() -> void:
 	Game.match_started.connect(refresh)
 	Game.player_town_changed.connect(func(_id: String) -> void: refresh())
 	Game.speed_changed.connect(func(_s: float) -> void: _refresh_speed())
+	Settings.changed.connect(_refresh_speed)
 	_build_sell_pop()
 	_build_buy_pop()
 	refresh()
@@ -828,6 +829,11 @@ func _refresh_population(t: Town) -> void:
 func _refresh_speed() -> void:
 	_pause.set_pressed_no_signal(Game.paused)
 	_pause.icon = UiTheme.icon("play" if Game.paused else "pause")
-	_pause.tooltip_text = "Resume (P)" if Game.paused else "Pause (P). Orders still work while paused."
+	var pause_key: String = OS.get_keycode_string(Keybinds.code_for("toggle_pause", KEY_P))
+	_pause.tooltip_text = ("Resume (%s)" if Game.paused else "Pause (%s). Orders still work while paused.") % pause_key
 	for s: float in _speed_buttons:
-		(_speed_buttons[s] as Button).set_pressed_no_signal(not Game.paused and is_equal_approx(s, Game.speed))
+		var button: Button = _speed_buttons[s]
+		var index: int = Game.SPEEDS.find(s)
+		var key: String = OS.get_keycode_string(Keybinds.code_for("speed_%d" % (index + 1), KEY_1 + index))
+		button.tooltip_text = "%s speed (%s)" % [button.text, key]
+		button.set_pressed_no_signal(not Game.paused and is_equal_approx(s, Game.speed))

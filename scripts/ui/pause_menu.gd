@@ -8,12 +8,14 @@ const MENU_SCENE := "res://scenes/menu.tscn"
 const MAIN_SCENE := "res://scenes/main.tscn"
 
 var column: VBoxContainer
+var _scroll: ScrollContainer
 var settings: ScreenPanel
 var how_to_play: ScreenPanel
 ## Issue #170: Save / Load screens.
 var save_panel: ScreenPanel
 var load_panel: ScreenPanel
 var _was_paused: bool = false
+var _last_button: Control
 
 
 func _ready() -> void:
@@ -25,13 +27,21 @@ func _ready() -> void:
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	dim.color = Color(0, 0, 0, 0.5)
 	add_child(dim)
+	_scroll = ScrollContainer.new()
+	_scroll.set_anchors_preset(Control.PRESET_CENTER)
+	_scroll.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_scroll.grow_vertical = Control.GROW_DIRECTION_BOTH
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll.follow_focus = true
+	_scroll.mouse_filter = Control.MOUSE_FILTER_PASS
+	add_child(_scroll)
 	column = VBoxContainer.new()
 	column.name = "Column"
-	column.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	column.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	column.grow_vertical = Control.GROW_DIRECTION_BOTH
+	column.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	column.add_theme_constant_override("separation", UiTheme.GAP)
-	add_child(column)
+	_scroll.add_child(column)
+	column.minimum_size_changed.connect(_fit)
+	resized.connect(_fit)
 	var title := Label.new()
 	title.text = "Paused"
 	title.theme_type_variation = "Heading"
@@ -41,7 +51,7 @@ func _ready() -> void:
 	_button("Resume", "Resume", "Back to the match (Esc)", close)
 	_button("SaveButton", "Save", "Save the match to one of 3 slots", func() -> void: _sub(save_panel))
 	_button("LoadButton", "Load", "Load a saved match or an autosave", func() -> void: _sub(load_panel))
-	_button("SettingsButton", "Settings", "Volume, UI scale, edge scroll, hotkeys", func() -> void: _sub(settings))
+	_button("SettingsButton", "Settings", "Graphics, audio, controls and accessibility", func() -> void: _sub(settings))
 	_button("HowToPlayButton", "How to Play", "The rules and every key", func() -> void: _sub(how_to_play))
 	_button("Restart", "Restart", "Start this match again (same seed, difficulty and rivals)", restart)
 	_button("QuitToMenu", "Quit to Menu", "Leave the match", quit_to_menu)
@@ -53,8 +63,8 @@ func _ready() -> void:
 		p.hide()
 		add_child(p)
 		p.closed.connect(func() -> void:
-			if not UiMotion.is_closing(self):
-				UiMotion.reveal(column))
+			if visible and not UiMotion.is_closing(self):
+				_show_buttons())
 	hide()
 	visibility_changed.connect(_on_visibility_changed)
 
@@ -66,14 +76,14 @@ func _button(n: String, text: String, tip: String, cb: Callable) -> Button:
 	b.tooltip_text = tip
 	b.theme_type_variation = "BigGold" if n in ["NewGame", "Resume"] else "BigButton"
 	b.custom_minimum_size = UiTheme.MENU_BUTTON
-	b.focus_mode = Control.FOCUS_NONE
 	b.pressed.connect(cb)
 	column.add_child(b)
 	return b
 
 
 func _sub(p: ScreenPanel) -> void:
-	column.hide()
+	_last_button = get_viewport().gui_get_focus_owner()
+	_scroll.hide()
 	p.open()
 
 
@@ -81,12 +91,32 @@ func _on_visibility_changed() -> void:
 	if visible:
 		_was_paused = Game.paused
 		Game.paused = true
-		column.show()
+		_last_button = column.get_node("Resume")
 		for p: ScreenPanel in [settings, how_to_play, save_panel, load_panel]:
 			p.hide()
+		_show_buttons()
 	elif not Game.match_over:
 		Game.paused = _was_paused
 	Game.speed_changed.emit(Game.speed)
+
+
+func _show_buttons() -> void:
+	_fit()
+	UiMotion.reveal(_scroll)
+	if is_instance_valid(_last_button) and column.is_ancestor_of(_last_button):
+		_last_button.grab_focus()
+	else:
+		(column.get_node("Resume") as Button).grab_focus()
+
+
+func _fit() -> void:
+	var desired: Vector2 = column.get_combined_minimum_size()
+	var extent := Vector2(minf(size.x - 24.0, desired.x + 20.0), minf(size.y - 12.0, desired.y))
+	extent = extent.max(Vector2.ZERO)
+	_scroll.offset_left = -extent.x * 0.5
+	_scroll.offset_right = extent.x * 0.5
+	_scroll.offset_top = -extent.y * 0.5
+	_scroll.offset_bottom = extent.y * 0.5
 
 
 func open() -> void:

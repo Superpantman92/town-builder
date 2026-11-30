@@ -324,7 +324,8 @@ func _build_queue_bar(parent: Control) -> void:
 	var open_b := Button.new()
 	open_b.name = "SelectArmy"
 	UiTheme.set_button_icon(open_b, "new_army", 16)
-	open_b.tooltip_text = "Select your army (Space)"
+	Settings.changed.connect(_refresh_army_shortcut.bind(open_b))
+	_refresh_army_shortcut(open_b)
 	open_b.focus_mode = Control.FOCUS_NONE
 	open_b.custom_minimum_size = Vector2(32, 30)
 	open_b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -782,7 +783,7 @@ func handle_key(keycode: int) -> bool:
 	if advisor_panel.visible:
 		return false
 	var id: String = ActionCatalog.action_for_key(selection, keycode)
-	if id == "" and keycode == int(ActionCatalog.ACTIONS["build"][2]):
+	if id == "" and keycode == ActionCatalog.key_code("build"):
 		# Q enters / leaves build mode from any selection.
 		UiJuice.activate(build_button)
 		toggle_build_mode()
@@ -970,7 +971,8 @@ func _build_build_mode_ui() -> void:
 	build_button.theme_type_variation = "GoldButton"
 	UiTheme.set_button_icon(build_button, "build")
 	build_button.text = "Build"
-	build_button.tooltip_text = "Build mode (Q): pick a glowing plot on the map"
+	Settings.changed.connect(_refresh_build_shortcut)
+	_refresh_build_shortcut()
 	build_button.focus_mode = Control.FOCUS_NONE
 	build_button.custom_minimum_size.y = TouchMap.CONTROL_TARGET if TouchMap.available() else 42.0
 	build_button.pressed.connect(toggle_build_mode)
@@ -1183,3 +1185,11 @@ func _on_build_placed(index: int, building_id: String) -> void:
 	select(ActionCatalog.sel_none())
 	if build_mode:
 		_refresh_build_bar()
+
+
+func _refresh_army_shortcut(button: Button) -> void:
+	button.tooltip_text = "Select your army (%s)" % OS.get_keycode_string(Keybinds.code_for("select_army", KEY_SPACE))
+
+
+func _refresh_build_shortcut() -> void:
+	build_button.tooltip_text = "Build mode (%s): pick a glowing plot on the map" % ActionCatalog.key_label("build")

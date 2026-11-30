@@ -95,6 +95,7 @@ func _init() -> void:
 	copy_button.pressed.connect(_copy_seed)
 	seed_row.add_child(copy_button)
 	_row(grid, "Seed", seed_row)
+	seed_row.focus_mode = Control.FOCUS_NONE
 	preview = preload("res://scripts/ui/map_preview.gd").new()
 	content.add_child(preview)
 	seed_edit.text_changed.connect(func(_t: String) -> void: _update_preview())
@@ -106,7 +107,6 @@ func _init() -> void:
 	start_button.custom_minimum_size = UiTheme.MENU_BUTTON
 	start_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	start_button.tooltip_text = "Start the match (Enter)"
-	start_button.focus_mode = Control.FOCUS_NONE
 	start_button.pressed.connect(start)
 	seed_edit.text_submitted.connect(func(_t: String) -> void: start())
 	scroll.get_parent().add_child(start_button)
@@ -117,7 +117,7 @@ func _row(grid: GridContainer, text: String, field: Control) -> void:
 	l.text = text
 	grid.add_child(l)
 	field.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	field.focus_mode = Control.FOCUS_CLICK
+	field.focus_mode = Control.FOCUS_ALL
 	grid.add_child(field)
 
 

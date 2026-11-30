@@ -59,7 +59,7 @@ static func portrait(sel: Dictionary) -> Dictionary:
 			var managed: String = "Your capital" if t.id == Game.PLAYER_TOWN else "Your managed town"
 			out["subtitle"] = managed if kind == "none" else "Your town · Town Hall L%d" % t.level("town_hall")
 			out["owner"] = t.owner
-			out["color"] = t.color
+			out["color"] = Palette.lord(t.owner, t.color)
 			lines.append("Wall L%d · Garrison %d · Plots %d/%d" % [t.level("wall"), t.unit_count(), t.plots_used(), t.plot_cap()])
 			lines.append("Armies %d/%d · Build queue %d/%d" % [Game.armies_of_town(t.id).size(), Game.army_cap(t.id), t.queue.size(), t.queue_slots()])
 			var pr: Dictionary = population_readout(t)
@@ -74,13 +74,13 @@ static func portrait(sel: Dictionary) -> Dictionary:
 			var d: Dictionary = t.def_of(target)
 			out["title"] = String(d.get("name", "Empty plot"))
 			out["owner"] = t.owner
-			out["color"] = t.color
+			out["color"] = Palette.lord(t.owner, t.color)
 			var lv: int = t.target_level(target)
 			var where: String = ""
 			if Town.is_plot_target(target):
 				where = " · inside" if bool(t.plots[Town.plot_index(target)]["inside"]) else " · outside (+25%, raidable)"
 			out["subtitle"] = ("Empty plot%s · Plots %d/%d" % [where, t.plots_used(), t.plot_cap()]) if kind == "plot" else "Level %d/%d%s" % [lv, int(d["max_level"]), where]
-			lines.append("Press Build (Q) to choose a building" if kind == "plot" else BuildTab.effect_text(t, target))
+			lines.append("Press Build (%s) to choose a building" % ActionCatalog.key_label("build") if kind == "plot" else BuildTab.effect_text(t, target))
 			for q: Dictionary in t.queue:
 				if q["target"] == target:
 					out["bar"] = 1.0 - float(q["time_left"]) / maxf(float(q["time_total"]), 0.001)
@@ -96,7 +96,7 @@ static func portrait(sel: Dictionary) -> Dictionary:
 			else:
 				out["title"] = t.display_name
 				out["owner"] = t.owner
-				out["color"] = t.color if not t.is_fort or t.owner == Game.PLAYER_TOWN else Palette.NEUTRAL
+				out["color"] = Palette.lord(t.owner, t.color) if not t.is_fort or t.owner == Game.PLAYER_TOWN else Palette.NEUTRAL
 				out["subtitle"] = "%s of %s" % ["Fort" if t.is_fort else "Town", Game.owner_name(t.owner)]
 				lines.append("Wall L%d%s" % [t.level("wall"), " · BREACHED" if t.breach != "" else ""])
 				if t.owner == Game.PLAYER_TOWN:
@@ -112,7 +112,7 @@ static func portrait(sel: Dictionary) -> Dictionary:
 			out["title"] = a.name if a.name != "" else "%s army" % Game.owner_name(a.owner)
 			out["owner"] = a.owner
 			var home: Town = Game.town(a.origin)
-			out["color"] = home.color if home != null else Palette.NEUTRAL
+			out["color"] = Palette.lord(a.owner, home.color if home != null else Palette.NEUTRAL)
 			if kind == "enemy_army":
 				out["title"] = "Army"
 				out["subtitle"] = "Army of %s" % Game.owner_name(a.owner)

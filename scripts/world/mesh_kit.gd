@@ -65,9 +65,9 @@ static func sphere(parent: Node3D, radius: float, pos: Vector3, color: Color) ->
 
 
 ## Pole with a small flag in the owner's colour.
-static func banner(parent: Node3D, pos: Vector3, color: Color, height: float = 4.0) -> void:
+static func banner(parent: Node3D, pos: Vector3, color: Color, height: float = 4.0) -> MeshInstance3D:
 	cylinder(parent, 0.08, height, pos + Vector3(0, height / 2.0, 0), Color(0.35, 0.25, 0.15), 5)
-	box(parent, Vector3(1.4, 0.9, 0.06), pos + Vector3(0.7, height - 0.55, 0), color)
+	return box(parent, Vector3(1.4, 0.9, 0.06), pos + Vector3(0.7, height - 0.55, 0), color)
 
 
 ## Bake a temporary tree of static, single-colour kit pieces into one surface.
