@@ -184,5 +184,52 @@
 		"woodcutter": 2,
 		"quarry": 2
 	},
-	"defend_meet_ratio": 0.8
+	"defend_meet_ratio": 0.8,
+	"human_like_player": {
+		"_comment": "Issue #182: the playtest harness's scripted 'reasonable human' player (scripts/ai/human_like_player.gd). Not used in real matches.",
+		"apm": 20.0,
+		"action_bank": 6.0,
+		"think_interval_s": 12.0,
+		"glance_interval_s": 1.0,
+		"react_min_s": 5.0,
+		"react_max_s": 15.0,
+		"grain_warn_s": 150.0,
+		"grain_buy": 100,
+		"pacts_max": 2,
+		"pact_every_s": 240.0,
+		"pact_from_s": 300.0,
+		"commander_max": 3,
+		"sell_slider": 0.5,
+		"sell_every_s": 90.0,
+		"counter_boost": 2.5,
+		"personality": {
+			"name": "Human-like player",
+			"attack_ratio": 1.25,
+			"ally_bias": 0,
+			"trade_bias": 1.0,
+			"burn": false,
+			"prefers_forts": false,
+			"army_share": 0.75,
+			"build": {
+				"wall": 3,
+				"watchtower": 2,
+				"storehouse": 2,
+				"town_hall": 8,
+				"market": 1,
+				"embassy": 1,
+				"military": 5,
+				"mill": 1,
+				"stonemason": 1,
+				"siege_workshop": 1
+			},
+			"train": {
+				"footman": 4,
+				"spearman": 3,
+				"bowman": 3,
+				"slinger": 0.5,
+				"crossbowman": 2,
+				"catapult": 1
+			}
+		}
+	}
 }

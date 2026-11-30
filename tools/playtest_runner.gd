@@ -15,6 +15,10 @@ const DEFAULT_SEED_BASE := 1000
 
 var sample_every_s: float = 60.0
 var player_ai: bool = true
+## Issue #182: "ai" (AiController), "idle" or "human_like" (HumanLikePlayer).
+var player_mode: String = "ai"
+## Gap (s) with no meaningful event for the player that counts as boring.
+var boring_gap_s: float = 240.0
 var difficulty: String = "normal"
 ## Issue #164: run crowns / world events / rivalry, and the crown time limit (min, 0 = none).
 var match_arc: bool = true
@@ -44,9 +48,11 @@ func run(count: int = 6, minutes: float = 30.0) -> Dictionary:
 			"minutes": minutes,
 			"sample_every_s": sample_every_s,
 			"player_ai": player_ai,
+			"player_mode": _mode(),
 			"difficulty": difficulty,
 		},
 		"aggregate": {},
+		"human": {},
 		"runs": [],
 	}
 	for i: int in count:
@@ -55,6 +61,7 @@ func run(count: int = 6, minutes: float = 30.0) -> Dictionary:
 		var run_data: Dictionary = _run_seed(seed_value, minutes)
 		(_report["runs"] as Array).append(run_data)
 		_report["aggregate"] = _aggregate()
+		_report["human"] = human_aggregate(_report["runs"])
 	return _report
 
 
@@ -63,7 +70,8 @@ func shutdown() -> void:
 	if not _connected:
 		return
 	for sig: String in ["unit_deserted", "training_finished", "build_finished", "combat_hit",
-			"engagement_ended", "site_captured", "raid_launched", "tile_raided", "trade_completed"]:
+			"engagement_ended", "site_captured", "raid_launched", "tile_raided", "trade_completed",
+			"engagement_started", "raid_incoming", "capture_incoming", "crowns_changed"]:
 		var cb: Callable = Callable(self, "_on_" + sig)
 		if _g().is_connected(sig, cb):
 			_g().disconnect(sig, cb)
@@ -94,7 +102,17 @@ func _connect() -> void:
 	_g().raid_launched.connect(_on_raid_launched)
 	_g().tile_raided.connect(_on_tile_raided)
 	_g().trade_completed.connect(_on_trade_completed)
+	_g().engagement_started.connect(_on_engagement_started)
+	_g().raid_incoming.connect(_on_raid_incoming)
+	_g().capture_incoming.connect(_on_capture_incoming)
+	_g().crowns_changed.connect(_on_crowns_changed)
 	_connected = true
+
+
+func _mode() -> String:
+	if not player_ai:
+		return "idle"
+	return player_mode
 
 
 # --- One seed -------------------------------------------------------------
@@ -106,7 +124,11 @@ func _run_seed(seed_value: int, minutes: float) -> Dictionary:
 	_g().new_game(seed_value, difficulty)
 	_g().paused = true
 	_g().ai_enabled = true
-	if player_ai and not _g().ai.has("player"):
+	var bot: HumanLikePlayer = null
+	if _mode() == "human_like":
+		bot = HumanLikePlayer.new("player", "player")
+		_g().ai["player"] = bot
+	elif _mode() == "ai" and not _g().ai.has("player"):
 		_g().ai["player"] = AiController.new("player", "player")
 	# new_game replaces the OrderBook, so connect the fill signal after it.
 	if _g().order_book.is_connected("trade_filled", Callable(self, "_on_market_fill")):
@@ -118,6 +140,7 @@ func _run_seed(seed_value: int, minutes: float) -> Dictionary:
 		original_owner[id] = (_g().towns[id] as Town).owner
 
 	_cur = _blank_run(seed_value, original_owner)
+	_player_side.clear()
 	_cur["samples"].append(_sample())
 	var next_sample: float = sample_every_s
 	var steps: int = int(round(minutes * 60.0))
@@ -139,6 +162,7 @@ func _run_seed(seed_value: int, minutes: float) -> Dictionary:
 	_cur["match_over"] = _g().match_over
 	_cur["summary"] = _run_summary()
 	_cur["towns"] = _town_summaries()
+	_cur["human"] = _human_summary(bot)
 	_g().ai_enabled = false
 	_g().arc_enabled = false
 	_g().paused = false
@@ -179,6 +203,11 @@ func _blank_run(seed_value: int, original_owner: Dictionary) -> Dictionary:
 		"trained": {},
 		"builds": {},
 		"peak_units": {},
+		"player": {
+			"events": [], "attacked_by": {}, "first_raid_on_s": -1.0, "first_attack_on_s": -1.0,
+			"units_lost": 0, "units_killed": 0, "battles": 0, "battles_won": 0, "towns_lost": 0,
+			"towns_taken": 0, "crowns_curve": [],
+		},
 	}
 
 
@@ -252,7 +281,11 @@ func _sample() -> Dictionary:
 			stats["min"] = mini(int(stats["min"]), ratio)
 			stats["max"] = maxi(int(stats["max"]), ratio)
 		_cur["ask_ratios"][r] = stats
-	return {"t": float(_g().clock), "towns": towns, "asks": asks}
+	var crowns: Dictionary = {}
+	for o: String in ["player", "baron", "warlord", "merchant"]:
+		crowns[o] = _g().crowns_of(o)
+	(_cur["player"]["crowns_curve"] as Array).append(int(crowns["player"]))
+	return {"t": float(_g().clock), "towns": towns, "asks": asks, "crowns": crowns}
 
 
 func _total_units(t: Town) -> Dictionary:
@@ -340,6 +373,7 @@ func _on_engagement_ended(e: Engagement) -> void:
 		_cur["first_battle_s"] = float(_g().clock)
 	var b: Dictionary = _cur["battles"]
 	var win: int = e.winner_side()
+	_track_player_battle(e, win)
 	var kind: String = "road"
 	if e.siege:
 		kind = "raid" if e.sim.context == BattleSim.Context.RAID else "siege"
@@ -384,6 +418,93 @@ func _on_engagement_ended(e: Engagement) -> void:
 	by_winner[winner] = int(by_winner.get(winner, 0)) + 1
 	b["by_winner"] = by_winner
 	_record_stances(e, win)
+
+
+# --- Issue #182: what happened to the player -------------------------------
+
+const PLAYER := "player"
+## Engagement id -> the side the player fought on (garrison owner at the start).
+var _player_side: Dictionary = {}
+
+
+func _player_event(kind: String) -> void:
+	(_cur["player"]["events"] as Array).append({"t": float(_g().clock), "kind": kind})
+
+
+func _on_engagement_started(e: Engagement) -> void:
+	var side: int = _player_side_of(e)
+	if side >= 0:
+		_player_side[e.id] = side
+		_player_event("battle")
+
+
+func _player_side_of(e: Engagement) -> int:
+	for s: int in 2:
+		for a: Army in e.sides[s]:
+			if a.owner == PLAYER:
+				return s
+	if e.site_id != "":
+		var site: Town = _g().site(e.site_id)
+		if site != null and site.owner == PLAYER:
+			return BattleSim.DEFENDER
+	return -1
+
+
+func _track_player_battle(e: Engagement, win: int) -> void:
+	var side: int = int(_player_side.get(e.id, _player_side_of(e)))
+	_player_side.erase(e.id)
+	if side < 0:
+		return
+	var p: Dictionary = _cur["player"]
+	p["battles"] = int(p["battles"]) + 1
+	if win == side:
+		p["battles_won"] = int(p["battles_won"]) + 1
+	for s: int in 2:
+		var lost: int = 0
+		for a: Army in e.sides[s]:
+			if (a.owner == PLAYER) == (s == side):
+				lost += Town.count_units(e.joined_units.get(a.id, {})) - Town.count_units(e.survivors_of(a.id))
+		if s == BattleSim.DEFENDER:
+			lost += Town.count_units(e.joined_units.get(Engagement.GARRISON_KEY, {})) \
+				- Town.count_units(e.survivors_of(Engagement.GARRISON_KEY))
+		if s == side:
+			p["units_lost"] = int(p["units_lost"]) + maxi(lost, 0)
+		else:
+			p["units_killed"] = int(p["units_killed"]) + maxi(lost, 0)
+	_player_event("battle_end")
+
+
+func _on_raid_incoming(target_town_id: String, army_id: int) -> void:
+	_incoming(target_town_id, army_id, "raid")
+
+
+func _on_capture_incoming(target_town_id: String, army_id: int) -> void:
+	_incoming(target_town_id, army_id, "capture")
+
+
+func _incoming(target_town_id: String, army_id: int, kind: String) -> void:
+	var t: Town = _g().town(target_town_id)
+	var a: Army = _g().army(army_id)
+	if a == null:
+		return
+	var p: Dictionary = _cur["player"]
+	if a.owner == PLAYER:
+		_player_event("sent_" + kind)
+		return
+	if t == null or t.owner != PLAYER:
+		return
+	var by: Dictionary = p["attacked_by"]
+	by[a.owner] = int(by.get(a.owner, 0)) + 1
+	if float(p["first_attack_on_s"]) < 0.0:
+		p["first_attack_on_s"] = float(_g().clock)
+	if kind == "raid" and float(p["first_raid_on_s"]) < 0.0:
+		p["first_raid_on_s"] = float(_g().clock)
+	_player_event("attacked_" + kind)
+
+
+func _on_crowns_changed(p_owner: String, _from: int, _to: int) -> void:
+	if p_owner == PLAYER:
+		_player_event("crowns")
 
 
 func _side_owner(e: Engagement, side: int) -> String:
@@ -437,6 +558,18 @@ func _record_stances(e: Engagement, win: int) -> void:
 
 func _on_site_captured(site_id: String, new_owner: String) -> void:
 	var s: Town = _g().site(site_id)
+	var prev: String = ""
+	for c: Dictionary in _cur["captures"]:
+		if String(c["site"]) == site_id:
+			prev = String(c["new_owner"])
+	if prev == "":
+		prev = String(_cur["original_owner"].get(site_id, "neutral"))
+	if new_owner == PLAYER:
+		_cur["player"]["towns_taken"] = int(_cur["player"]["towns_taken"]) + 1
+		_player_event("captured")
+	elif prev == PLAYER:
+		_cur["player"]["towns_lost"] = int(_cur["player"]["towns_lost"]) + 1
+		_player_event("lost_town")
 	(_cur["captures"] as Array).append({
 		"t": float(_g().clock), "site": site_id, "new_owner": new_owner,
 		"is_fort": s != null and s.is_fort,
@@ -605,6 +738,123 @@ func _town_summaries() -> Dictionary:
 	return out
 
 
+## Issue #182: the player's match: result, attacks on it, losses, crowns
+## curve and boring stretches (>= boring_gap_s with no meaningful event).
+func _human_summary(bot: HumanLikePlayer) -> Dictionary:
+	var p: Dictionary = _cur["player"]
+	var times: Array[float] = [0.0]
+	for ev: Dictionary in p["events"]:
+		times.append(float(ev["t"]))
+	if bot != null:
+		times.append_array(bot.events)
+	var end_s: float = float(_g().clock)
+	times.append(end_s)
+	times.sort()
+	var longest: float = 0.0
+	var boring: int = 0
+	var boring_s: float = 0.0
+	for i: int in range(1, times.size()):
+		var gap: float = times[i] - times[i - 1]
+		longest = maxf(longest, gap)
+		if gap >= boring_gap_s:
+			boring += 1
+			boring_s += gap
+	var summary: Dictionary = _cur["summary"]
+	var arc: Dictionary = summary.get("arc", {})
+	var won: bool = String(summary.get("winner", "")) == PLAYER or String(arc.get("crown_winner", "")) == PLAYER
+	var alive: bool = _g().towns_held(PLAYER) > 0
+	var result: String = "win" if won else ("eliminated" if not alive else ("loss" if bool(_g().match_over) else "running"))
+	var attacked: int = 0
+	for o: String in p["attacked_by"]:
+		attacked += int(p["attacked_by"][o])
+	var town_ids: Array[String] = []
+	for id: String in _cur["original_owner"]:
+		if String(_cur["original_owner"][id]) == PLAYER:
+			town_ids.append(id)
+	var grain_des: int = 0
+	for id: String in _g().town_order:
+		var t: Town = _g().towns[id]
+		if t.owner == PLAYER or town_ids.has(id):
+			grain_des += t.grain_desertions
+	var out: Dictionary = {
+		"mode": _mode(), "result": result, "won": won,
+		"final_crowns": _g().crowns_of(PLAYER), "crowns_curve": p["crowns_curve"],
+		"first_raid_on_s": float(p["first_raid_on_s"]), "first_attack_on_s": float(p["first_attack_on_s"]),
+		"times_attacked": attacked, "attacked_by": p["attacked_by"],
+		"battles": int(p["battles"]), "battles_won": int(p["battles_won"]),
+		"units_lost": int(p["units_lost"]), "units_killed": int(p["units_killed"]),
+		"towns_lost": int(p["towns_lost"]), "towns_taken": int(p["towns_taken"]),
+		"grain_desertions": grain_des, "events": (p["events"] as Array).size() + (bot.events.size() if bot != null else 0),
+		"longest_quiet_s": longest, "boring_stretches": boring, "boring_s": boring_s,
+	}
+	if bot != null:
+		out["actions"] = bot.actions
+		out["apm"] = float(bot.actions) / maxf(end_s / 60.0, 0.01)
+		out["actions_by_kind"] = bot.actions_by_kind.duplicate()
+		out["bot"] = bot.stats.duplicate(true)
+	return out
+
+
+## Issue #182: the human-like player's results across seeds.
+static func human_aggregate(runs: Array) -> Dictionary:
+	var agg: Dictionary = {"runs": 0, "wins": 0, "results": {}, "first_raid_on_avg_s": -1.0, "never_raided": 0,
+		"attacked_avg": 0.0, "units_lost_avg": 0.0, "towns_lost": 0, "grain_desertions": 0,
+		"boring_stretches": 0, "runs_with_boring": 0, "longest_quiet_max_s": 0.0, "longest_quiet_avg_s": 0.0,
+		"final_crowns_avg": 0.0, "crowns_curve_avg": [], "apm_avg": 0.0, "pacts": 0, "commanders": 0}
+	var raid_sum: float = 0.0
+	var raid_n: int = 0
+	var curves: Array = []
+	for run: Dictionary in runs:
+		var h: Dictionary = run.get("human", {})
+		if h.is_empty():
+			continue
+		agg["runs"] = int(agg["runs"]) + 1
+		if bool(h["won"]):
+			agg["wins"] = int(agg["wins"]) + 1
+		var r: String = String(h["result"])
+		agg["results"][r] = int(agg["results"].get(r, 0)) + 1
+		if float(h["first_raid_on_s"]) >= 0.0:
+			raid_sum += float(h["first_raid_on_s"])
+			raid_n += 1
+		else:
+			agg["never_raided"] = int(agg["never_raided"]) + 1
+		agg["attacked_avg"] = float(agg["attacked_avg"]) + float(h["times_attacked"])
+		agg["units_lost_avg"] = float(agg["units_lost_avg"]) + float(h["units_lost"])
+		agg["towns_lost"] = int(agg["towns_lost"]) + int(h["towns_lost"])
+		agg["grain_desertions"] = int(agg["grain_desertions"]) + int(h["grain_desertions"])
+		agg["boring_stretches"] = int(agg["boring_stretches"]) + int(h["boring_stretches"])
+		if int(h["boring_stretches"]) > 0:
+			agg["runs_with_boring"] = int(agg["runs_with_boring"]) + 1
+		agg["longest_quiet_max_s"] = maxf(float(agg["longest_quiet_max_s"]), float(h["longest_quiet_s"]))
+		agg["longest_quiet_avg_s"] = float(agg["longest_quiet_avg_s"]) + float(h["longest_quiet_s"])
+		agg["final_crowns_avg"] = float(agg["final_crowns_avg"]) + float(h["final_crowns"])
+		agg["apm_avg"] = float(agg["apm_avg"]) + float(h.get("apm", 0.0))
+		var bot: Dictionary = h.get("bot", {})
+		agg["pacts"] = int(agg["pacts"]) + int(bot.get("pacts_signed", 0))
+		agg["commanders"] = int(agg["commanders"]) + int(bot.get("commanders_hired", 0))
+		curves.append(h["crowns_curve"])
+	var n: int = int(agg["runs"])
+	if n > 0:
+		for k: String in ["attacked_avg", "units_lost_avg", "longest_quiet_avg_s", "final_crowns_avg", "apm_avg"]:
+			agg[k] = float(agg[k]) / float(n)
+	if raid_n > 0:
+		agg["first_raid_on_avg_s"] = raid_sum / float(raid_n)
+	# Crowns every 5 minutes, averaged (a run that ended keeps its last value).
+	var longest: int = 0
+	for c: Array in curves:
+		longest = maxi(longest, c.size())
+	var avg_curve: Array = []
+	var i: int = 0
+	while i < longest:
+		var total: float = 0.0
+		for c: Array in curves:
+			total += float(c[mini(i, c.size() - 1)]) if not c.is_empty() else 0.0
+		avg_curve.append(snappedf(total / maxf(float(curves.size()), 1.0), 0.1))
+		i += 5
+	agg["crowns_curve_avg"] = avg_curve
+	return agg
+
+
 ## Issue #164: crowns, verdict, world events and rivalry for one run.
 func _arc_summary() -> Dictionary:
 	var g: Node = _g()
@@ -753,7 +1003,7 @@ static func markdown(report: Dictionary) -> String:
 	lines.append("")
 	lines.append("%d seeds x %d min, sampled every %ds. Player town AI: %s. Difficulty: %s." % [
 		(meta["seeds"] as Array).size(), int(meta["minutes"]), int(meta["sample_every_s"]),
-		"yes" if bool(meta["player_ai"]) else "no (idle)", String(meta.get("difficulty", "normal")).capitalize()])
+		("human-like" if String(meta.get("player_mode", "ai")) == "human_like" else "yes") if bool(meta["player_ai"]) else "no (idle)", String(meta.get("difficulty", "normal")).capitalize()])
 	lines.append("")
 	var agg: Dictionary = report["aggregate"]
 	lines.append("| seed | length | winner | battles | raids | tiles | loot g | captures | market | bank | starved | deserters | TH2 avg | TH3 avg |")
@@ -809,7 +1059,38 @@ static func markdown(report: Dictionary) -> String:
 		int(dip.get("tribute_gold", 0)), int(dip.get("trade_deals", 0)), int(dip.get("joint_attacks", 0)),
 		int(dip.get("ceasefires", 0)), int(dip.get("defence_joins", 0)), int(dip.get("voided", 0)), int(dip.get("messages", 0))])
 	lines.append("Ask ratios: %s." % _json_inline(agg["ask_ratios"]))
+	if String(meta.get("player_mode", "ai")) == "human_like":
+		lines.append_array(human_markdown(report))
 	return "\n".join(lines)
+
+
+## Issue #182: the human-like player's table and headline.
+static func human_markdown(report: Dictionary) -> Array[String]:
+	var lines: Array[String] = ["", "## Human-like player", ""]
+	lines.append("| seed | result | crowns | first raid on it | attacked | battles (won) | lost / killed | towns lost | grain deserters | longest quiet | boring | APM |")
+	lines.append("| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |")
+	for run: Dictionary in report["runs"]:
+		var h: Dictionary = run.get("human", {})
+		if h.is_empty():
+			continue
+		var fr: float = float(h["first_raid_on_s"])
+		lines.append("| %d | %s | %d | %s | %d | %d (%d) | %d / %d | %d | %d | %.1fm | %d | %.1f |" % [
+			int(run["seed"]), String(h["result"]), int(h["final_crowns"]),
+			"%.1fm" % (fr / 60.0) if fr >= 0.0 else "never", int(h["times_attacked"]),
+			int(h["battles"]), int(h["battles_won"]), int(h["units_lost"]), int(h["units_killed"]),
+			int(h["towns_lost"]), int(h["grain_desertions"]), float(h["longest_quiet_s"]) / 60.0,
+			int(h["boring_stretches"]), float(h.get("apm", 0.0))])
+	var a: Dictionary = report.get("human", {})
+	if not a.is_empty():
+		lines.append("")
+		lines.append("Human-like: wins %d/%d (%s). First raid on it avg %s (never raided in %d). Attacked %.1f times/match, %.1f units lost/match, %d towns lost. Grain desertions %d. Boring stretches %d (in %d runs), longest quiet max %.1fm avg %.1fm. Final crowns avg %.1f, curve (every 5 min) %s. APM %.1f. Pacts %d, commanders %d." % [
+			int(a["wins"]), int(a["runs"]), _json_inline(a["results"]),
+			"%.1fm" % (float(a["first_raid_on_avg_s"]) / 60.0) if float(a["first_raid_on_avg_s"]) >= 0.0 else "-",
+			int(a["never_raided"]), float(a["attacked_avg"]), float(a["units_lost_avg"]), int(a["towns_lost"]),
+			int(a["grain_desertions"]), int(a["boring_stretches"]), int(a["runs_with_boring"]),
+			float(a["longest_quiet_max_s"]) / 60.0, float(a["longest_quiet_avg_s"]) / 60.0,
+			float(a["final_crowns_avg"]), str(a["crowns_curve_avg"]), float(a["apm_avg"]), int(a["pacts"]), int(a["commanders"])])
+	return lines
 
 
 static func _crowns_runs(runs: Array) -> String:
