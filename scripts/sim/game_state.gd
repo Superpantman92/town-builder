@@ -7047,8 +7047,11 @@ func _ops_step() -> void:
 			# Round 8 fix: reaching the ring is not the end of the attack. A leg
 			# is done once it has fought and turned home (or is gone); until
 			# then the op stays open so the siege it starts is credited.
-			if not AllianceOps.leg_done(ar.mode == Army.Mode.RETURN, ar.engagement_id >= 0,
-					ar.state == Army.State.IDLE or ar.state == Army.State.HALTED or ar.state == Army.State.DEPLOYED):
+			var standing: bool = ar.state == Army.State.IDLE or ar.state == Army.State.HALTED or ar.state == Army.State.DEPLOYED
+			# Round 9: a joint-raid leg is busy until it turns home with its loot.
+			if String(o.get("mode", "attack")) == "raid" and ar.mode == Army.Mode.RAID:
+				standing = false
+			if not AllianceOps.leg_done(ar.mode == Army.Mode.RETURN, ar.engagement_id >= 0, standing):
 				all_arrived = false
 		if not AllianceOps.is_open(o):
 			continue

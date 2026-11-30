@@ -9,7 +9,7 @@
 		"easy": {
 			"name": "Easy",
 			"blurb": "Rivals earn less, wait 10 minutes before attacking you and strike only when clearly stronger. Gentler events.",
-			"ai_income": 0.75,
+			"ai_income": 0.8,
 			"ai_attack_ratio": 1.5,
 			"ai_min_army": 1.5,
 			"ai_think_interval": 1.25,
@@ -31,7 +31,7 @@
 		"hard": {
 			"name": "Hard",
 			"blurb": "Rivals earn more, start with more troops, attack sooner and more often. Harsher events.",
-			"ai_income": 1.15,
+			"ai_income": 1.1,
 			"ai_attack_ratio": 0.85,
 			"ai_min_army": 0.8,
 			"ai_think_interval": 0.85,
