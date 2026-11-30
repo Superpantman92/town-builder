@@ -213,7 +213,7 @@ func add_army(a: Army, side: int, at: Vector3, town: Town) -> void:
 	var cmd: Dictionary = {}
 	if a.commander != null and a.commander.is_ready():
 		cmd = a.commander.battle_mods()
-		commanders_in[a.id] = {"name": a.commander.name, "level": a.commander.level, "traits": a.commander.traits.duplicate(), "id": a.commander.id}
+		commanders_in[a.id] = {"name": a.commander.hero_name(), "level": a.commander.level, "traits": a.commander.traits.duplicate(), "id": a.commander.id}
 	veterancy_in[a.id] = a.veterancy
 	sim.apply_army_mods(side, a.id, cmd, Commander.vet_bonus(a.veterancy))
 	if a.fight_to_last:

@@ -1006,3 +1006,58 @@ AI defenders put archers on the walls when they have **3+** ranged soldiers (and
 The **siege panel** (top left) shows the camp (armies, soldiers, odds), food left, a garrison morale bar, wall sections and breaches, engines built, the build queue and what is still needed, with the attacker's engine buttons, Assault and Lift siege, or the defender's Sally out, Boiling oil, Archers on walls, Repair wall and Call allies. Lords announce camps, starvation, relief and lifted sieges in the lord feed; the event log reports breaches, starvation and engines.
 
 Save version **8** stores the camps, build queues, repairs and per-section wall damage. Versions **1–7** load with no camps and whole walls.
+
+## 47. The living chronicle: moments, named heroes, grievances (issue #214)
+
+Each match keeps a chronicle (`Chronicle`, `scripts/sim/chronicle.gd`, tuning in `data/chronicle.json`). It is a sim-side recorder: Game calls it from the events that already happen (battles, sieges, treaties, wonders, titles, caravans, revolts, match end). It does no per-tick work and is saved with the match (save version **8**; older saves start an empty chronicle).
+
+### Moments and drama
+
+Every moment has a base drama score (0–100), **+15** when the player is involved and **+10** the first time that kind happens (not for first blood or the match end). Each entry gets a line in the lord-voice style from the `lines` pool. The chronicle keeps the **60** most dramatic entries and drops the lowest first.
+
+| Moment | Drama | When |
+| --- | ---: | --- |
+| First blood | 45 | First battle between two real lords |
+| Great battle | 30 + 2 per 10 soldiers over 40 (max +40) | Any fight with **40+** soldiers |
+| Betrayal | 70 | A treaty broken early |
+| Joint attack broken | 55 | An ally abandons a joint attack |
+| Wonder finished / seized | 65 / 60 | Late game |
+| Title claimed / stolen | 40 / 60 | A challenger wins a title vote |
+| Town captured | 50 | Any capture of a town by a lord |
+| Siege broken / relief | 55 / 75 | Defenders win after a breach; relief = an allied army or an army from another town in the defence |
+| Caravan fortune lost | 35 + gold/50 (max +30) | A caravan carrying 150+ gold is taken |
+| Revolt | 55 | Mood-triggered revolt |
+| Last town / comeback | 50 / 85 | A lord drops to one town / climbs back from one town to three |
+| Lord falls | 80 | A lord loses their last town |
+| Hero named / hero falls / company named | 40 / 70 / 30 | See heroes |
+| Crisis | 45 | An endgame crisis starts |
+| Match end | 100 | The verdict |
+
+The drama histogram uses the bucket edges **20 / 40 / 60 / 80**.
+
+### Named heroes
+
+After every battle a commander's deeds are counted. The first epithet whose need is met names the commander once (`Commander.epithet`, shown as "Edric the Unbroken" in battle reports, the commanders list, the battle panel and the lord feed):
+
+| Epithet | Need |
+| --- | --- |
+| the Unbroken | 3 defensive siege wins at one place |
+| the Giant-Slayer | 1 win while outnumbered **1.6 : 1** or worse |
+| the Conqueror | 2 town captures |
+| the Red | 120 kills |
+| the Bold | 3 wins |
+| the Scarred | 2 wounds and 2 wins |
+
+An army that reaches the **Elite** veterancy rank earns a company name from its home town ("Old Guard of Ashford"). A named commander's death is a **Hero falls** moment and a grievance for their lord. AI heroes speak in the lord feed; the player's heroes go to the event log.
+
+### Grievances
+
+AI lords remember specific grievances per culprit (the newest **3**): broken treaties, broken joint attacks, towns taken, caravans robbed, heroes slain, titles stolen and wonders seized. **60%** of threat, taunt, refuse and betrayed lines to the player add a remembered grievance ("We have not forgotten that you broke our joint attack at Redmoor."). Refusals of the player's proposals and joint attacks append it to the reason. Grudges and reputation still drive the decisions; grievances give them a history.
+
+### End-of-match chronicle
+
+The end screen opens on a parchment scroll with the **8** most dramatic moments in time order (each with a small drawn vignette), the realm's heroes and the realm's fate (winner, time and towns held). **Match stats** switches to the crowns chart and numbers. **Copy chronicle** puts a plain-text version on the clipboard.
+
+### Harness
+
+The playtest report adds a Chronicle line: entries per match, the drama histogram, entries by kind, heroes, companies, hero deaths, grievances and recalled grievances. A unit test checks that recording an entry costs well under a millisecond.
