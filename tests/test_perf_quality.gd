@@ -25,6 +25,9 @@ func before_each() -> void:
 	Game.new_game(157, "normal", 3)
 	Game.paused = true
 	Game.ai_enabled = false
+	# The stress setup maxes every town and milestones; the match arc would
+	# declare a crown victor during spawn() and freeze the clock this test checks.
+	Game.arc_enabled = false
 
 
 func after_each() -> void:
@@ -261,6 +264,8 @@ func test_only_a_double_click_frames_a_visible_battle() -> void:
 func test_late_game_stress_scene_runs_headless_frames() -> void:
 	var main: Node3D = MAIN.instantiate()
 	add_child_autofree(main)
+	# The main scene turns the match arc on in _ready.
+	Game.arc_enabled = false
 	var stress := StressTest.new()
 	stress.late_game = true
 	main.add_child(stress)

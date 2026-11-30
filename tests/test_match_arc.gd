@@ -42,8 +42,8 @@ func test_milestone_first_claim_only() -> void:
 	Game.town("baron").set_level("wall", 4)
 	Game._arc_check_crowns()
 	assert_eq(String(Game.crowns.milestones.get("great_walls", "")), "player")
-	assert_eq(Game.crowns_of("player"), 3)
-	assert_eq(Game.crowns_of("baron"), 2, "the second lord to reach it gets nothing")
+	assert_eq(Game.crowns_of("player"), 4)
+	assert_eq(Game.crowns_of("baron"), 3, "the second lord to reach it gets nothing")
 
 
 func test_crown_target_victory_and_ai_win_is_defeat() -> void:
@@ -283,5 +283,5 @@ func test_main_scene_has_crown_strip_and_arc_on() -> void:
 	var hud: Node = scene.find_child("ArcHud", true, false)
 	assert_not_null(hud)
 	assert_not_null(hud.find_child("CrownStrip", true, false))
-	assert_string_contains(String((hud.find_child("Standings", true, false) as Label).text), "You 2")
+	assert_string_contains(String((hud.find_child("Standings", true, false) as Label).text), "You 3")
 	Game.paused = true

@@ -340,7 +340,7 @@ All values live in `data/economy.json` (buildings, levels, outputs, plots, raid/
 - **Costs W/S/I/G and times:** as in the spec section 2-3. Production L1: Woodcutter 15/10,
   Quarry 20/5, Farm 15/10, Iron Mine 20/15; L2 60/40/10, L3 150/120/40/30; 20 / 45 / 90 s.
   Economic 30/25/5, 80/60/20, 180/150/50/40; 30 / 60 / 120 s. Other buildings and the Wall use
-  30 / 60 / 120 s (not in the spec). TH2 120/80/35 + 8g in 45 s, TH3 240/180/70 + 15g in 90 s.
+  30 / 60 / 120 s (not in the spec). TH2 120/80/35 + 8g in 45 s, TH3 140/105/40 + 6g in 90 s.
   **Tuned:** Military (was Barracks) L1 is **10/30** (spec 30/30) so the section 9 order is affordable at 4:30.
 - **Build queue:** 3 parallel builds at TH1, 4 at TH2, 5 at TH3 (Round 2: the extra slot keeps repairs from blocking the late Military/Siege Workshop).
 - **Demolish:** free and instant, refunds 50% of the wood and stone of all its levels, frees the plot.
@@ -359,11 +359,12 @@ All values live in `data/economy.json` (buildings, levels, outputs, plots, raid/
 - **Market:** Quick Swap 3:1, 2:1 at Market L3 (`ai.json` `trade.swap_ratio*`).
 - **Speeds:** 1x / 2x / 4x on keys 1 / 2 / 3. AI grace period 6:00 (`player_grace_period` 360).
 - **AI:** opening 2 Woodcutters, 2 Quarries, Iron Mine, Market, Farm, Military (`ai.json` `opening` + `opening_counts`); then
-  production buildings up to `max_producers_by_town_hall` [6, 8, 9] on outside plots; it saves for the
+  production buildings up to `max_producers_by_town_hall` [6, 7, 8] on outside plots; it saves for the
   next Town Hall and stops Bank liquidation/training while saving; repairs burned plots; personality weights pick the rest.
-- **Pacing note (Round 2):** the first five minutes play out (tests/test_pacing.gd). Two Woodcutters,
-  two Quarries and the Town Hall priority put TH2 at 12-13 min and TH3 at 27-32 min in the 45-minute
-  AI harness; the scripted player build order reaches TH2 at ~8 min and TH3 at ~18 min.
+- **Pacing note (Round 3):** the first five minutes play out (tests/test_pacing.gd). Two Woodcutters,
+  two Quarries and the Town Hall priority put TH2 at 12-15 min and TH3 at 27-40 min in the 45-minute
+  AI harness (median 31; the slow seeds are raid-heavy); the scripted player build order reaches TH2
+  at ~8 min and TH3 at ~16 min.
 
 ## 20. Phase E3: fog, Watchtower intel and advisor reports (E3a + E3b)
 
@@ -539,11 +540,11 @@ Tuning lives in `data/commanders.json` (commanders, veterancy, morale, callouts)
 Every match now has a goal, rising tension and a finish. Tuning lives in `data/victory.json` (crowns) and `data/events.json` (events + `rivalry`). The arc runs in the match scene and the playtest harness (`Game.arc_enabled`); unit tests that drive `Game` directly keep the classic rules unless they turn it on.
 
 **Crowns** (`Crowns`, `scripts/sim/crowns.gd`), rescored every second:
-- each town held: 2; each fort held: 1; each held town with Town Hall L2 / L3 / L4: +1 each;
-- 1 per 2 battles won (max 4); 1 per 3 raids into enemy outskirts (max 2);
-- milestones, first lord only, +1 each: Great Walls (Wall L3), Grand Market (Market L3), Royal Treasury (1500 gold), Great Host (40 units).
+- each town held: 3; each fort held: 2; each held town with Town Hall L2 / L3 / L4: +1 each;
+- 1 per battle won (max 3); 1 per 2 raids into enemy outskirts (max 2);
+- milestones, first lord only, +1 each: Great Walls (Wall L2), Grand Market (Market L2), Royal Treasury (600 gold), Great Host (30 units).
 
-Every lord starts with 2. **Win**: first to **12** crowns, or last lord holding a town, or the most crowns when the time limit (New Game: 30 / 45 / 60 min / unlimited, default 45) runs out. The classic "hold 3 of 4 towns" win and "last town lost" defeat stay. An AI win is a defeat; the end screen offers *Continue watching*. "Crown in danger" fires when a rival reaches 10 (target - 2).
+Every lord starts with 3. **Win**: first to **12** crowns, or last lord holding a town, or the most crowns when the time limit (New Game: 30 / 45 / 60 min / unlimited, default 45) runs out. The classic "hold 3 of 4 towns" win and "last town lost" defeat stay. An AI win is a defeat; the end screen offers *Continue watching*. "Crown in danger" fires when a rival reaches 8 (target - 4).
 
 **World events** (`WorldEvents`, own seeded RNG): first at 5:00, then every 3-5 min, weighted pick, never two of a kind at once.
 | Event | Weight | Duration | Effect |
@@ -552,10 +553,10 @@ Every lord starts with 2. **Win**: first to **12** crowns, or last lord holding 
 | Harvest festival | 2 | 150 s | +30 grain/min to every town |
 | Plague | 1 | 180 s | one random town loses 1 citizen every 45 s (not below 3) |
 | Iron vein | 2 | 300 s | +25 iron/min to one random town |
-| Mercenary company | 2 | 120 s | 6 footmen, 4 spearmen, 4 bowmen + a commander for 400 gold; AIs take it after 40 s with 200 gold to spare |
+| Mercenary company | 3 | 240 s | 6 footmen, 4 spearmen, 4 bowmen + a commander for 35 gold; AIs take it after 30 s with 5 gold to spare |
 | Winter | 1 | 210 s | marches x0.7, +0.15 grain/min per unit |
 
-**Rivalry** (`Rivalry`): grudges per victim/culprit (raid 1, battle 1.5, capture 5, -0.05/min); 0.5 goodwill per completed trade. At grudge 4 an AI "swears vengeance". Every 120 s each AI declares a target (highest grudge - goodwill/2) and its attack score for that lord is x1.6; trade partners are scored lower. When the crown leader reaches 10, all other active AIs form a coalition against them for 240 s (x2 score against the leader, x0.3 against each other; 300 s cooldown).
+**Rivalry** (`Rivalry`): grudges per victim/culprit (raid 1, battle 1.5, capture 5, -0.05/min); 0.5 goodwill per completed trade. At grudge 4 an AI "swears vengeance". Every 120 s each AI declares a target (highest grudge - goodwill/2) and its attack score for that lord is x1.6; trade partners are scored lower. When the crown leader reaches 8, all other active AIs form a coalition against them for 300 s (x2.5 score against the leader, x0.3 against each other; 240 s cooldown).
 
 **End screen**: crowns-over-time chart (30 s samples), verdict + reason, three biggest battles (battle reports), best commander (most XP), battles and units trained / lost, gold earned, events, coalitions and oaths.
 
@@ -579,3 +580,21 @@ are in `docs/PLAYTEST_REPORT.md`.
 - **Combat/AI:** attackers send the whole garrison, defenders meet when their power is at least
   0.8x the estimate, capture ratio 1.2. In the final 45-minute run attackers won 16 of 32 road
   battles (50%).
+
+## 28. Balance round 3
+
+The 30/45/60-minute AI harness drove round 3; the full before/after tables and reasoning are in
+`docs/PLAYTEST_REPORT.md`.
+
+- **Crown race:** a town is worth 3 crowns (was 2), a fort 2 (was 1), 1 per battle won (max 3) and
+  1 per 2 raids (max 2); milestones are Wall L2, Market L2, 600 gold and 30 units. Every lord starts
+  with 3 and "crown in danger" fires at 8 (target - 4), so the leader is ganged up on before the end.
+- **Coalitions:** 300 s long, 240 s cooldown, x2.5 attack score against the leader (was 240 s / 300 s
+  / x2 at 10 crowns). In the final runs they formed in every 45/60-minute match.
+- **Mercenaries:** 35 gold for 6/4/4 plus a commander, 240 s offer, AI takes after 30 s with 5 gold
+  to spare (was 400 gold / 200 spare). The AI hired 5 companies in the 45-minute run (was 0).
+- **Town Hall 3:** 140W/105S/40I + 6g in 90 s (was 240/180/70 + 15g); AI producer cap at TH2 is 7
+  (was 8), so the AI stops buying producers sooner and saves for TH3. TH3 lands at 27-40 min
+  (median 31), still above the 22-28 target on raid-heavy seeds.
+- **Late war:** AI capture ratio 1.1 (was 1.2). Captures rose from 2 to 4 (45 min) and 5 (60 min);
+  mercenary companies and earlier TH3 give the Siege Workshop a real late-game window.

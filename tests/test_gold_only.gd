@@ -83,7 +83,7 @@ func test_units_buildings_and_market_use_gold_prices() -> void:
 			["skilled_bowman", 28], ["skilled_arbalest", 56], ["catapult", 5], ["siege_engine", 40]]:
 		assert_eq(Treasury.cost_gold(Defs.unit(String(pair[0]))["cost"]), int(pair[1]), String(pair[0]))
 	assert_eq(Treasury.cost_gold(Town.level_cost("town_hall", 2)), 8)
-	assert_eq(Treasury.cost_gold(Town.level_cost("town_hall", 3)), 15)
+	assert_eq(Treasury.cost_gold(Town.level_cost("town_hall", 3)), 6)
 	assert_eq(Treasury.cost_gold(Town.level_cost("woodcutter", 2)), 5)
 	assert_eq(Treasury.cost_gold(Town.level_cost("woodcutter", 3)), 15)
 	assert_eq(OrderBook.default_ratio(), 3, "market v3 default ask is 3:1")

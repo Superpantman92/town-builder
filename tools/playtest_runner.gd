@@ -155,6 +155,8 @@ func _blank_run(seed_value: int, original_owner: Dictionary) -> Dictionary:
 		"samples": [],
 		"summary": {},
 		"towns": {},
+		"first_battle_s": -1.0,
+		"first_raid_s": -1.0,
 		"battles": {
 			"count": 0, "kinds": {}, "attacker_wins": 0, "defender_wins": 0, "draws": 0,
 			"by_winner": {}, "decisive": 0, "duration_sum_s": 0.0, "units_sum": 0,
@@ -334,6 +336,8 @@ func _role(unit_id: String) -> String:
 
 
 func _on_engagement_ended(e: Engagement) -> void:
+	if float(_cur.get("first_battle_s", -1.0)) < 0.0:
+		_cur["first_battle_s"] = float(_g().clock)
 	var b: Dictionary = _cur["battles"]
 	var win: int = e.winner_side()
 	var kind: String = "road"
@@ -440,6 +444,8 @@ func _on_site_captured(site_id: String, new_owner: String) -> void:
 
 
 func _on_raid_launched(_army_id: int, targets: Array) -> void:
+	if float(_cur.get("first_raid_s", -1.0)) < 0.0:
+		_cur["first_raid_s"] = float(_g().clock)
 	_cur["raids"]["launched"] = int(_cur["raids"]["launched"]) + 1
 	_cur["raids"]["target_tiles"] = int(_cur["raids"]["target_tiles"]) + targets.size()
 
@@ -483,6 +489,8 @@ func _run_summary() -> Dictionary:
 		"eliminated_owners": [],
 		"changed_towns": [],
 		"battles": _cur["battles"],
+		"first_battle_s": float(_cur["first_battle_s"]),
+		"first_raid_s": float(_cur["first_raid_s"]),
 		"combat": _cur["combat"],
 		"stances": _cur["stances"],
 		"raids": _cur["raids"],
