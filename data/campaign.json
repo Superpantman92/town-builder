@@ -1,0 +1,148 @@
+{
+  "title": "The Road to the Crown",
+  "missions": [
+    {
+      "id": "ashford_rises", "name": "Ashford Rises", "lord": "baron",
+      "style": "riverlands", "size": "small", "seed": 19401, "difficulty": "easy",
+      "mid_at_s": 45,
+      "rivals": {"baron": "baron"},
+      "features": ["economy"],
+      "start": {
+        "stock": {"wood": 85, "stone": 65, "iron": 37, "grain": 80, "gold": 18},
+        "buildings": {"farm": 1}, "units": {}
+      },
+      "briefing": "Spring floods washed out Ashford’s old road. The Baron sends grain and a charter: rebuild the town before traders return to the river.",
+      "goals": [
+        {"id": "quarry", "type": "building", "building": "quarry", "target": 1, "text": "Build a Quarry"},
+        {"id": "hall", "type": "building", "building": "town_hall", "target": 2, "text": "Reach Town Hall level 2"}
+      ],
+      "bonus": [{"id": "storehouse", "type": "building", "building": "storehouse", "target": 1, "text": "Build a Storehouse"}],
+      "story": {
+        "start": "The flood left you a farm and a muddy road. A Quarry will give Ashford stone again.",
+        "mid": "Spend some of that timber on a Woodcutter. The Hall will need more than your wagons brought.",
+        "victory": "I’ll send word that Ashford is open for business.",
+        "defeat": "The river has had the last word. Take another charter and try again."
+      }
+    },
+    {
+      "id": "a_price_for_timber", "name": "A Price for Timber", "lord": "merchant",
+      "style": "crossroads", "size": "small", "seed": 19402, "difficulty": "easy",
+      "mid_at_s": 30,
+      "rivals": {"merchant": "merchant"},
+      "features": ["economy", "market"],
+      "start": {
+        "stock": {"wood": 210, "stone": 130, "iron": 40, "grain": 100, "gold": 25},
+        "buildings": {"town_hall": 2, "woodcutter": 1, "quarry": 1, "farm": 1}, "units": {}
+      },
+      "briefing": "With Ashford repaired, wagons arrive from Goldhaven. The Merchant needs timber to reopen the Exchange and asks you to make the first sale.",
+      "goals": [
+        {"id": "market", "type": "building", "building": "market", "target": 1, "text": "Build a Market"},
+        {"id": "timber", "type": "bank_sold", "resource": "wood", "target": 40, "text": "Sell 40 wood to the Bank with a Market built"}
+      ],
+      "bonus": [{"id": "grand_market", "type": "building", "building": "market", "target": 2, "text": "Upgrade the Market to level 2"}],
+      "story": {
+        "start": "Goldhaven needs timber. Build a Market, then use the Bank to sell a shipment.",
+        "mid": "Plan any upgrades before selling your stock. Prices are one thing; an empty yard is another.",
+        "victory": "The Exchange is open. Now someone must keep the wagons safe.",
+        "defeat": "The wagons can wait. We can start with a fresh ledger."
+      }
+    },
+    {
+      "id": "the_high_passes", "name": "The High Passes", "lord": "baron",
+      "style": "highlands", "size": "normal", "seed": 19403, "difficulty": "easy",
+      "mid_at_s": 65,
+      "rivals": {"baron": "baron", "warlord": "warlord"},
+      "features": ["economy", "market", "military"],
+      "start": {
+        "stock": {"wood": 170, "stone": 150, "iron": 100, "grain": 240, "gold": 60},
+        "buildings": {"town_hall": 2, "military": 1, "woodcutter": 1, "quarry": 1, "farm": 2},
+        "units": {"footman": 4}
+      },
+      "briefing": "Caravans keep losing wheels and cargo in the high passes. The Baron lends you a barracks and asks you to post a patrol before the next convoy.",
+      "goals": [
+        {"id": "levy", "type": "trained", "target": 8, "text": "Train 8 soldiers"},
+        {"id": "roads", "type": "road_posts", "target": 3, "text": "Secure 3 different road posts with Halt"}
+      ],
+      "bonus": [{"id": "walls", "type": "building", "building": "wall", "target": 1, "text": "Build a Wall"}],
+      "story": {
+        "start": "Train at the Military building. When the company is ready, send it to the roads.",
+        "mid": "Select your army and right-click or touch and hold a pass to halt there. One company can secure all three posts in turn.",
+        "victory": "My wagons made it over the passes. The watch is yours from here.",
+        "defeat": "We’ll bring the wagons back down. Muster a fresh patrol."
+      }
+    },
+    {
+      "id": "fires_at_the_ford", "name": "Fires at the Ford", "lord": "warlord",
+      "style": "riverlands", "size": "normal", "seed": 19404, "difficulty": "easy",
+      "mid_at_s": 130,
+      "rivals": {"warlord": "warlord"},
+      "features": ["economy", "market", "military", "stances"],
+      "start": {
+        "stock": {"wood": 190, "stone": 170, "iron": 130, "grain": 330, "gold": 110},
+        "buildings": {"town_hall": 2, "military": 1, "wall": 1, "farm": 2, "mill": 1, "woodcutter": 1, "quarry": 1},
+        "units": {"footman": 12, "spearman": 8, "bowman": 10}
+      },
+      "time_limit_s": 480,
+      "raid_times_s": [60, 150, 240],
+      "raid_force": {"units": {"footman": 4, "spearman": 2, "bowman": 2}, "per_minute_growth": 0},
+      "goals": [
+        {"id": "stance", "type": "stance", "stance": "defensive", "target": 1, "text": "Set an army to Defensive stance"},
+        {"id": "raids", "type": "raids_survived", "target": 3, "text": "Survive all 3 bandit raids"}
+      ],
+      "bonus": [{"id": "counterattack", "type": "battle_wins", "target": 2, "text": "Win 2 battles"}],
+      "story": {
+        "start": "Bandits are on the bank. Put an army in the outskirts and brace it in Defensive stance.",
+        "mid": "Keep a grain reserve and leave a few archers on the walls. More raiders are coming.",
+        "victory": "Your watch held. I’ll tell my own captains what I saw.",
+        "defeat": "The ford is lost for now. Rally what’s left and come back."
+      }
+    },
+    {
+      "id": "ink_and_iron", "name": "Ink and Iron", "lord": "merchant",
+      "style": "crossroads", "size": "normal", "seed": 19405, "difficulty": "normal",
+      "mid_at_s": 75,
+      "rivals": {"warlord": "warlord", "merchant": "merchant"},
+      "features": ["economy", "market", "military", "stances", "diplomacy"],
+      "start": {
+        "stock": {"wood": 230, "stone": 215, "iron": 140, "grain": 450, "gold": 125},
+        "buildings": {"town_hall": 2, "military": 2, "market": 1, "embassy": 1, "farm": 2, "mill": 1},
+        "units": {"footman": 14, "spearman": 10, "bowman": 14}
+      },
+      "rival_start": {"merchant": {"buildings": {"embassy": 1, "market": 1, "farm": 1}}},
+      "relations": {"merchant": 55},
+      "fort_start": {"fort_west": {"wall": 1, "garrison": {"footman": 5, "spearman": 4, "bowman": 3}}},
+      "goals": [
+        {"id": "fort", "type": "forts", "target": 1, "text": "Hold a fort"},
+        {"id": "alliance", "type": "alliance", "lord": "merchant", "target": 1, "text": "Have an active alliance with the Merchant"}
+      ],
+      "bonus": [{"id": "hall", "type": "building", "building": "town_hall", "target": 3, "text": "Reach Town Hall level 3"}],
+      "story": {
+        "start": "Goldhaven is ready to talk. We both have Embassies, and I can bring my council around.",
+        "mid": "We need ink on the treaty and boots inside a fort at the same time. An alliance can expire, so watch the days.",
+        "victory": "Our banners fly together. Take that news to the council of lords.",
+        "defeat": "The ink’s still wet. We can write another treaty."
+      }
+    },
+    {
+      "id": "road_to_the_crown", "name": "The Road to the Crown", "lord": "baron",
+      "style": "crossroads", "size": "normal", "seed": 19406, "difficulty": "normal",
+      "mid_at_s": 360,
+      "rivals": {"baron": "baron", "warlord": "warlord", "merchant": "merchant"},
+      "features": ["economy", "market", "military", "stances", "diplomacy", "crowns"],
+      "start": {
+        "stock": {"wood": 340, "stone": 285, "iron": 155, "grain": 480, "gold": 155},
+        "buildings": {"town_hall": 2, "military": 2, "market": 1, "wall": 1, "farm": 2, "mill": 1, "embassy": 1, "woodcutter": 1, "quarry": 1, "iron_mine": 1},
+        "units": {"footman": 16, "spearman": 12, "bowman": 14}
+      },
+      "time_limit_s": 1800,
+      "goals": [{"id": "crown", "type": "crowns", "target": 10, "text": "Earn 10 Crowns"}],
+      "bonus": [{"id": "forts", "type": "forts", "target": 2, "text": "Hold both forts"}],
+      "story": {
+        "start": "The council is gathering. It will recognise Ashford when you hold ten Crowns.",
+        "mid": "Forts, victories and a stronger town can all win you Crowns. Keep an eye on the other lords.",
+        "victory": "Ashford has its Crown. May the roads stay open under your rule.",
+        "defeat": "The council has gone home. There will be another gathering."
+      }
+    }
+  ]
+}
