@@ -24,9 +24,8 @@ Cost = base x 1.6^level; build time = 12 s x 1.5^level. One build queue (+1 at T
 - Houses L1–10: +20 pop cap/level; each building level costs 2 pop.
 - Warehouse & Granary L1–10: cap 80 x 1.4^level. Hideout (Warehouse L3+) protects 15% of stock from raids.
 - Wall L0–5: HP 0/1500/3000/5000/7500/10000; defenders +10%/level armour and ranged accuracy; L3+ only Siege Engine can breach.
-- Barracks L1–5: footmen, spearmen; trained variants at L3.
-- Archery Range L1–5: bowman L1, crossbowman L2, skilled bowman L3, arbalest L4.
-- Siege Workshop L1–3: catapult L1, siege engine L3; needs TH3.
+- Military L1–4 (replaces the Barracks and Archery Range, §24): footman, spearman, slinger, bowman L1; trained footman/spearman, skilled bowman L2; crossbowman L3; skilled arbalest L4.
+- Siege Workshop L1–2: catapult L1, siege engine L2; needs the Town Hall at its max level (TH3).
 - Blacksmith L1–3: Weapons (+10% dmg/tier), Armour (+2/tier), Tools.
 - Watchtower L0–4: intel (sec 6).
 - Market L1–3: L1 unlocks the trade board, Market swaps and the Exchange; L2 adds price trends and larger limits, L3 adds Bulk Sell. Buildable at Town Hall 1 (L1 15 wood + 10 stone, 10s).
@@ -48,7 +47,7 @@ Combat: damage = uniform roll - armour (min 1). Real projectiles; a miss deviate
 ## 5. Marches, raids, captures
 Road graph: 4 towns (one per quadrant), 2 neutral forts at crossroads, central Lumbria Exchange (neutral market). Army speed = slowest unit; ETA = path length / speed.
 Send: pick units + mode RAID or CAPTURE. Recall allowed until 75% of path covered.
-Armies (redesign Phase A): trained units wait in the GARRISON; New Army takes units from it into a named army ("1st Army"...) that forms up in the town square. Army cap per town 2, +1 per Barracks level from L3 (L3 = 3, L4+ = 4, max 4). Orders: ATTACK, RAID (auto RETURN with loot), DEFEND OUTSKIRTS (outskirts defenders fight arrivals first, no wall bonus), DEFEND WALLS (joins the garrison behind the walls; idle armies in the square do too), RETURN, HALT (holds on the road, defends in road meetings), RETREAT (x1.2 march speed). No order change once an ATTACK/RAID march passes 75%. Marching column 2 abreast, 1.5 m spacing.
+Armies (redesign Phase A): trained units wait in the GARRISON; New Army takes units from it into a named army ("1st Army"...) that forms up in the town square. Army cap per town 2, +1 per Military level from L3 (L3 = 3, L4 = 4, max 4). Orders: ATTACK, RAID (auto RETURN with loot), DEFEND OUTSKIRTS (outskirts defenders fight arrivals first, no wall bonus), DEFEND WALLS (joins the garrison behind the walls; idle armies in the square do too), RETURN, HALT (holds on the road, defends in road meetings), RETREAT (x1.2 march speed). No order change once an ATTACK/RAID march passes 75%. Marching column 2 abreast, 1.5 m spacing.
 Defender on warning: MEET ON ROAD (pick intercept node, no walls; win = outskirts safe) or HOLD AT TOWN (wall bonus, outskirts exposed; a raid never assaults walls; raiders plunder fields while wall archers shoot those in range).
 Raid result (attacker wins or town holds inside): loot stock up to total carry (not the 15% Hideout share), steal 8% of the current treasury per raided tile (max 3 tiles per town visit; silver ignores carry, never negative), scaled by the owner's raid reward %. EVERY successfully raided outer tile (8 s without being driven off) burns, even when its stock is empty; burned = 0 output until repaired at 50% of the last upgrade cost. Repair downtime equals the defender's next Town Hall build time, split 60% smoulder + 40% repair (TH1 54s + 36s, TH2/TH3 108s + 72s). Survivors walk home with loot.
 Capture: breach gate/wall, defeat garrison, hold Town Hall square with >=10 units for 60 s (banner raise; defender may counterattack). Success: town is yours, every building -1 level, stock halved.
@@ -332,7 +331,7 @@ All values live in `data/economy.json` (buildings, levels, outputs, plots, raid/
 
 - **Plots:** 6 inside + 10 outside per town; zoned: raw production (Woodcutter, Quarry, Iron Mine, Farm) outside only, economic and civic buildings inside the walls only; Town Hall and Wall use none.
   Buildable plots TH1/2/3: 5/9/13 (top bar "Plots 4/5"). A plot under construction counts as used.
-- **Level cap:** no building above the Town Hall's level. Siege Workshop L1 needs TH2 (L2 needs TH3);
+- **Level cap:** no building above the Town Hall's level. Siege Workshop needs the Town Hall at its max level (TH3, §24);
   Embassy needs TH2. All buildings except producers are unique (one per town).
 - **Outputs/min** (L1/L2/L3, +25% on an outside plot, 0 while burned or under construction):
   Woodcutter wood 6/12/20, Quarry stone 6/12/20, Iron Mine iron 4/8/14, Farm grain 8/16/26.
@@ -342,7 +341,7 @@ All values live in `data/economy.json` (buildings, levels, outputs, plots, raid/
   Quarry 20/5, Farm 15/10, Iron Mine 20/15; L2 60/40/10, L3 150/120/40/30; 20 / 45 / 90 s.
   Economic 30/25/5, 80/60/20, 180/150/50/40; 30 / 60 / 120 s. Other buildings and the Wall use
   30 / 60 / 120 s (not in the spec). TH2 200/150/40 in 90 s, TH3 500/400/120/100 in 180 s.
-  **Tuned:** Barracks L1 is **10/30** (spec 30/30) so the section 9 order is affordable at 4:30.
+  **Tuned:** Military (was Barracks) L1 is **10/30** (spec 30/30) so the section 9 order is affordable at 4:30.
 - **Build queue:** 2 parallel builds at TH1/TH2, 3 at TH3 (needed for the 0:00 Woodcutter + Quarry).
 - **Demolish:** free and instant, refunds 50% of the wood and stone of all its levels, frees the plot.
   Blocked while the plot has a queued build (cancel first; cancelling a new build frees the plot).
@@ -354,12 +353,12 @@ All values live in `data/economy.json` (buildings, levels, outputs, plots, raid/
   (`raid_burn_time_s`); the default target list is the 3 richest, an explicit order can list up to 5 plots across towns. Burned buildings produce / work at level 0 until repaired.
   Repair: 50% of the current level's cost, resources only, uses a queue slot. Downtime = the defender's next Town Hall build time (TH1 90s, TH2/TH3 180s), split 60% smoulder + 40% repair.
 - **Capture:** every building -1 level, down to L1 (a Wall at 0 stays 0); unfinished buildings are lost.
-- **Units:** only the building gates changed: Barracks L2 Trained Footman/Spearman, Archery Range L2
-  Crossbowman and Skilled Bowman, L3 Skilled Arbalest, Siege Workshop L2 Siege Engine; Barracks L3
-  -25% train time (`train_time_mult`) and +1 army cap. Start garrison 4 footmen. Costs/upkeep are E2.
+- **Units:** gates per §24: Military L2 Trained Footman/Spearman and Skilled Bowman, L3
+  Crossbowman, L4 Skilled Arbalest, Siege Workshop L2 Siege Engine; Military L3
+  -25% train time (`train_time_mult`) and +1 army cap, L4 +1 more. Start garrison 4 footmen. Costs/upkeep are E2.
 - **Market:** Quick Swap 3:1, 2:1 at Market L3 (`ai.json` `trade.swap_ratio*`).
 - **Speeds:** 1x / 2x / 4x on keys 1 / 2 / 3. AI grace period 6:00 (`player_grace_period` 360).
-- **AI:** opening Woodcutter, Quarry, Farm, Iron Mine, Barracks (`ai.json` `opening`); then
+- **AI:** opening Woodcutter, Quarry, Market, Farm, Military (`ai.json` `opening`); then
   production buildings up to `max_producers_by_town_hall` [4, 6, 8] on outside plots; with plots
   full it saves for the next Town Hall; repairs burned plots; personality weights pick the rest.
 - **Pacing note:** the first five minutes play out (tests/test_pacing.gd). With 5 TH1 plots and one
@@ -457,9 +456,9 @@ report with the intel level available when it arrived.
 
 ## 22. Army UX pass: one early-game army (issue #144)
 
-- **One army early.** A player town fields one formed army until **Military Intelligence** is researched (Watchtower 2; 80 wood, 80 stone, 40 iron; 2:00; `data/economy.json` `intel.research.military_intelligence`). While locked the army cap is 1: New Army and Split say "Needs Military Intelligence", the Train screen hides Spawn to, and a "garrison" spawn falls back to the army. Afterwards the normal cap (2, +1 per Barracks level from L3, max 4) applies. AI lords are not gated.
+- **One army early.** A player town fields one formed army until **Military Intelligence** is researched (at the Military L2, §24; 80 wood, 80 stone, 40 iron; 2:00; `data/economy.json` `intel.research.military_intelligence`). While locked the army cap is 1: New Army and Split say "Needs Military Intelligence", the Train screen hides Spawn to, and a "garrison" spawn falls back to the army. Afterwards the normal cap (2, +1 per Military level from L3, max 4) applies. AI lords are not gated.
 - **Recruits join the army.** Every finished recruit joins the one army: at once when it stands in town, otherwise as an unnamed walking reinforcement that merges on arrival. The first recruits form the army when none exists.
-- **Training only at military buildings.** Barracks trains footmen, Archery Range archers, Siege Workshop siege. The town centre and the empty HUD have no Train; `Game.request_training(..., at_building)` refuses any other building's unit.
+- **Training only at military buildings.** The Military trains every ground unit, the Siege Workshop siege. The town centre and the empty HUD have no Train; `Game.request_training(..., at_building)` refuses any other building's unit.
 - **Town centre** has only Build Population (hotkey 6) and Upgrade. One citizen costs 25 grain and a town holds at most 50 (`data/economy.json` `population`). Citizens are a workforce: each adds +2% (`bonus_per_pop`) to wood, stone, iron and grain production, on top of the fort bonus, and eats 2 grain per minute (`grain_upkeep_per_min`). So 10 citizens give +20% and eat 20 grain/min, and 50 give +100% and eat 100 grain/min (roughly three Farm L3s, before armies eat). A big workforce needs serious farming or grain bought from farmers. You can feed a big workforce, or farm surplus grain and sell it. Units eat first. With the granary empty, citizens get only the grain left over, the bonus falls to that share (solved so grain in equals grain eaten), and while the shortage lasts one citizen starves every 120 s (`starve_interval_s`). Unit desertion only counts unit upkeep, so citizens never make it worse. The top bar shows population, the applied bonus and food in vs needed (amber when short, red with no food).
 - **Selecting the army.** Space (or the HUD Army button) selects your army and centres on it; with several armies it cycles. Period (.) jumps to the latest battle. Your army is clickable within 7 map units close up and 16 zoomed out (others 60% of that); the strategic token is 1.6x larger and a selected army shows a pulsing gold plate and a gold label. Selecting never issues an order, so Return / Retreat stay on the panel for a raiding army.
 
@@ -485,3 +484,13 @@ Data lives in `data/combat.json`, read through `Combat` (`scripts/sim/combat.gd`
 - **Hit signals.** `BattleSim.hit_landed` / `soldier_fell` -> `Engagement.combat_hit` / `combat_casualty` (with engagement id and world position) -> `Game.combat_hit(engagement_id, attacker_army, defender_army, unit_type, damage, was_counter, tag, world_pos)` / `Game.combat_casualty`. Tags: `counter` (x1.2 or more), `shield_wall`, `volley`, `resisted` (x0.8 or less). VFX can listen to these without touching the sim.
 - **Callouts** (`scripts/world/combat_callouts.gd`): a pool of 28 billboard labels over near fights you can see. COUNTER! amber, SHIELD WALL blue, VOLLEY green, RESISTED grey, plain damage white. At most one tagged callout per 0.12 s and one plain number per 0.35 s per fight, and only hits of 6+ damage get a plain number.
 - **Battle reports** (`BattleReport.build`, a pure function): for every battle you fought in or could see through intel. Each report has the attacker and defender, the place, stances, units before and after per type, losses, up to 3 counter lines that decided it ("Your Spearmen shredded their Short-range Catapults (3 killed)"; a counter needs x1.2 and 40 damage), free volley hits when there were 10 or more, loot, whether the site was captured, and a one-line verdict: Decisive victory (2:1 losses), Pyrrhic victory, Crushing defeat, and so on. A report toast opens the report panel. The last 20 reports are listed from the Military tab ("Battle Reports"), in `Game.battle_reports`.
+
+## 24. Military building (issue #158)
+
+- **One Military building** (`military`, model `bld_military`) replaces the Barracks and the Archery Range. Inside plot, unique, max level 4. Costs W/S/I/G and time (Barracks curve plus a new L4): L1 10/30 in 30 s, L2 180/180/45 + 5g in 90 s, L3 512/512/205 + 15g in 204 s, **L4 900/900/400 + 30g in 300 s**. Town Hall needed per level 1/2/3/3 (`town_hall_for_level`), so L4 is reachable at TH3.
+- **Unlocks:** L1 Footman, Spearman, Slinger, Bowman; L2 Trained Footman, Trained Spearman, Skilled Bowman and the Military Intelligence research; L3 Crossbowman, -25% train time and +1 army cap; L4 Skilled Arbalest and +1 army cap (`army_cap_military_from` 3: cap 2/2/3/4).
+- **One shared training queue** for every ground unit (`Military.queue_of(town, "military")`, 30 batches). Parallel slots **8/14/20/26** by level (was 5/10/15 per building on two buildings) so a mixed army trains about as fast as before.
+- **Train screen:** units grouped Infantry / Ranged, each card shows cost, train time and a Combat v2 counter hint (`Combat.counter_hint`, e.g. Footman "Strong vs slingers, archers · weak vs ..."); the tooltip adds the role.
+- **Military Intelligence** is researched at the Military L2 (`intel.research.military_intelligence.at` = `military`, `needs_level` 2). The Military has a Research button. Spy Network and Royal Cartographers stay at the Watchtower.
+- **Siege Workshop** needs the Town Hall at its max level for every level (`needs_max_town_hall`; tooltip "Needs Town Hall 3"). The AI goes through the same build check.
+- **AI build weights:** Baron military 4, Warlord 6, Merchant 3 (the old Barracks + Archery Range weights summed). The opening ends with the Military.

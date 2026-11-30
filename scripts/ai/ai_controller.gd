@@ -86,7 +86,7 @@ func fix_deficit(t: Town) -> String:
 		res = _missing_resource(t)
 	if res == "":
 		return ""
-	var reserve: int = int(_econ("military_plot_reserve", 1)) if t.count_of("barracks") == 0 else 0
+	var reserve: int = int(_econ("military_plot_reserve", 1)) if t.count_of("military") == 0 else 0
 	if opening_done(t) and t.plots_used() + reserve < t.plot_cap() and producers(t) < max_producers(t):
 		var plot: int = t.free_plot_for(FIELD_FOR[res])
 		if plot >= 0 and t.can_build(plot, FIELD_FOR[res]) and Game.request_build(t.id, plot, FIELD_FOR[res]):
@@ -190,12 +190,12 @@ func spend_build(t: Town) -> String:
 				return b
 			if t.plots_used() < t.plot_cap():
 				return ""
-	# Once the opening is done, get the Barracks up as soon as TH2 frees a
+	# Once the opening is done, get the Military up as soon as TH2 frees a
 	# plot: without it the AI can never form an army.
-	if opening_done(t) and t.count_of("barracks") == 0:
-		var barracks_target: String = build_target(t, "barracks")
-		if barracks_target.begins_with("new:") and Game.request_build(t.id, int(barracks_target.substr(4)), "barracks"):
-			return "barracks"
+	if opening_done(t) and t.count_of("military") == 0:
+		var military_target: String = build_target(t, "military")
+		if military_target.begins_with("new:") and Game.request_build(t.id, int(military_target.substr(4)), "military"):
+			return "military"
 	# Under sustained raiding the Wall comes first: every level is a large
 	# defender bonus (data/economy.json wall.effects.defender_bonus).
 	if Game.raids_suffered_recent(owner) >= 2 and t.can_upgrade("wall"):

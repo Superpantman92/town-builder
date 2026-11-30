@@ -14,7 +14,7 @@
 		"quarry",
 		"market",
 		"farm",
-		"barracks"
+		"military"
 	],
 	"economy": {
 		"grain_upgrade_threshold": 0.1,
@@ -49,8 +49,7 @@
 				"storehouse": 2,
 				"town_hall": 3,
 				"market": 1,
-				"barracks": 2,
-				"archery_range": 2,
+				"military": 4,
 				"mill": 1,
 				"stonemason": 1
 			},
@@ -72,11 +71,10 @@
 			"army_share": 0.8,
 			"target_weakest": true,
 			"build": {
-				"barracks": 5,
+				"military": 6,
 				"storehouse": 1,
 				"town_hall": 3,
 				"market": 1,
-				"archery_range": 2,
 				"blacksmith": 1,
 				"siege_workshop": 1,
 				"foundry": 1
@@ -102,8 +100,7 @@
 				"storehouse": 3,
 				"town_hall": 3,
 				"embassy": 2,
-				"barracks": 2,
-				"archery_range": 1,
+				"military": 3,
 				"sawmill": 1,
 				"mill": 1
 			},

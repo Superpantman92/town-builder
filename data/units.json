@@ -14,13 +14,13 @@
 			"speed": 5,
 			"carry": 4,
 			"requires": {
-				"barracks": 1
+				"military": 1
 			},
 			"class": "infantry",
 			"flags": {
 				"melee": true
 			},
-			"trained_at": "barracks"
+			"trained_at": "military"
 		},
 		{
 			"id": "spearman",
@@ -35,7 +35,7 @@
 			"speed": 5,
 			"carry": 3,
 			"requires": {
-				"barracks": 1
+				"military": 1
 			},
 			"class": "infantry",
 			"flags": {
@@ -43,7 +43,7 @@
 				"strikes_first": true,
 				"vs_siege_mult": 2.0
 			},
-			"trained_at": "barracks"
+			"trained_at": "military"
 		},
 		{
 			"id": "slinger",
@@ -58,13 +58,13 @@
 			"speed": 6,
 			"carry": 2,
 			"requires": {
-				"barracks": 1
+				"military": 1
 			},
 			"class": "ranged",
 			"flags": {
 				"archer": true
 			},
-			"trained_at": "barracks"
+			"trained_at": "military"
 		},
 		{
 			"id": "trained_footman",
@@ -79,13 +79,13 @@
 			"speed": 5,
 			"carry": 5,
 			"requires": {
-				"barracks": 2
+				"military": 2
 			},
 			"class": "infantry",
 			"flags": {
 				"melee": true
 			},
-			"trained_at": "barracks"
+			"trained_at": "military"
 		},
 		{
 			"id": "trained_spearman",
@@ -100,14 +100,14 @@
 			"speed": 5,
 			"carry": 4,
 			"requires": {
-				"barracks": 2
+				"military": 2
 			},
 			"class": "infantry",
 			"flags": {
 				"melee": true,
 				"vs_siege_mult": 2.0
 			},
-			"trained_at": "barracks"
+			"trained_at": "military"
 		},
 		{
 			"id": "bowman",
@@ -122,11 +122,11 @@
 			"speed": 6,
 			"carry": 2,
 			"requires": {
-				"archery_range": 1
+				"military": 1
 			},
 			"class": "ranged",
 			"flags": {},
-			"trained_at": "archery_range"
+			"trained_at": "military"
 		},
 		{
 			"id": "skilled_bowman",
@@ -141,11 +141,11 @@
 			"speed": 6,
 			"carry": 3,
 			"requires": {
-				"archery_range": 2
+				"military": 2
 			},
 			"class": "ranged",
 			"flags": {},
-			"trained_at": "archery_range"
+			"trained_at": "military"
 		},
 		{
 			"id": "crossbowman",
@@ -160,11 +160,11 @@
 			"speed": 4.5,
 			"carry": 3,
 			"requires": {
-				"archery_range": 2
+				"military": 3
 			},
 			"class": "ranged",
 			"flags": {},
-			"trained_at": "archery_range"
+			"trained_at": "military"
 		},
 		{
 			"id": "skilled_arbalest",
@@ -179,13 +179,13 @@
 			"speed": 4,
 			"carry": 3,
 			"requires": {
-				"archery_range": 3
+				"military": 4
 			},
 			"class": "ranged",
 			"flags": {
 				"armour_pierce": 0.5
 			},
-			"trained_at": "archery_range"
+			"trained_at": "military"
 		},
 		{
 			"id": "catapult",
@@ -236,8 +236,7 @@
 	],
 	"military": {
 		"training_buildings": [
-			"barracks",
-			"archery_range",
+			"military",
 			"siege_workshop"
 		],
 		"max_batches_per_queue": 30,
@@ -245,7 +244,7 @@
 		"march_speed_scale": 0.32,
 		"recall_max_progress": 0.75,
 		"army_cap_base": 2,
-		"army_cap_barracks_from": 3,
+		"army_cap_military_from": 3,
 		"army_cap_max": 4,
 		"retreat_speed_mult": 1.2,
 		"column_spacing": 1.5,

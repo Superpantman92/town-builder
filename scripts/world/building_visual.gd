@@ -6,16 +6,15 @@ extends Node3D
 ## used instead of the primitives, scaled by level. A `FlagTop` node inside
 ## the model marks where the town's banner flies.
 
-@export var building_id: String = "barracks"
+@export var building_id: String = "military"
 @export var level: int = 1
 @export var banner_color: Color = Color.BLUE
 @export var producing: bool = false
 
 const STYLES: Dictionary = {
 	"town_hall": {"size": Vector3(5.5, 3.5, 4.5), "wall": Palette.STONE, "roof": Palette.ROOF_TILE},
-	"barracks": {"size": Vector3(5.0, 2.2, 3.0), "wall": Palette.TIMBER, "roof": Palette.ROOF_TILE},
+	"military": {"size": Vector3(5.0, 2.2, 3.0), "wall": Palette.TIMBER, "roof": Palette.ROOF_TILE},
 	"storehouse": {"size": Vector3(4.5, 2.6, 3.2), "wall": Palette.TIMBER, "roof": Palette.ROOF_ORANGE},
-	"archery_range": {"size": Vector3(4.0, 1.6, 2.6), "wall": Palette.TIMBER, "roof": Palette.ROOF_TILE},
 	"siege_workshop": {"size": Vector3(5.0, 2.8, 4.0), "wall": Palette.WOOD_DARK, "roof": Palette.STONE_DARK},
 	"blacksmith": {"size": Vector3(3.2, 2.0, 2.8), "wall": Palette.STONE_DARK, "roof": Palette.ROOF_TILE},
 	"watchtower": {"size": Vector3(1.8, 6.0, 1.8), "wall": Palette.STONE, "roof": Palette.ROOF_TILE},
@@ -31,7 +30,7 @@ const STYLES: Dictionary = {
 func _ready() -> void:
 	if level <= 0:
 		return
-	var style: Dictionary = STYLES.get(building_id, STYLES["barracks"])
+	var style: Dictionary = STYLES.get(building_id, STYLES["military"])
 	var size: Vector3 = style["size"]
 	var grow: float = 1.0 + 0.1 * (level - 1)
 	var id: String = model_id()

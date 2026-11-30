@@ -4,9 +4,9 @@ extends PanelContainer
 const HINTS: Array[String] = [
 	"Welcome to Ashford! Nothing produces yet: press Build (Q): your free plots glow. Click a green field plot outside the walls for a Woodcutter and a Quarry.",
 	"Town Hall 1 gives 5 plots (top bar: Plots 0/5). Outside plots give +25% but raiders can burn them. Upgrade the Town Hall for more plots and levels.",
-	"Build a Barracks, click it, then Train (E): footmen train there (archers at the Archery Range, catapults at the Siege Workshop). Your first recruits form your army. Watch your grain upkeep.",
+	"Build a Military, click it, then Train (E): footmen, spearmen and archers all train there (catapults at the Siege Workshop, once the Town Hall is maxed). Your first recruits form your army. Watch your grain upkeep.",
 	"Arrows, screen edge or middle-drag pan; wheel zooms. Click a rival town for Raid, Capture, Alliance and Trade.",
-	"Press Space (or the HUD Army button) to select your army, then RAID (R) or ATTACK (A) and click a target. Every new recruit walks to join it, wherever it is. Return (B) recalls it; recall is free until 75% of the march. Military Intelligence (Watchtower 2) unlocks Split and New Army (N) for more armies.",
+	"Press Space (or the HUD Army button) to select your army, then RAID (R) or ATTACK (A) and click a target. Every new recruit walks to join it, wherever it is. Return (B) recalls it; recall is free until 75% of the march. Military Intelligence (Military 2) unlocks Split and New Army (N) for more armies.",
 	"A red banner means an attack is coming. Build a Watchtower for better intel, then answer with Defend Outskirts, Defend Walls or Meet on road.",
 	"A cheap Market L1 (15 wood, 10 stone, 10s, buildable at Town Hall 1) unlocks trade; L2 adds price trends, L3 adds Bulk Sell. Embassy is only needed for alliances. Trade is T, Place Trade is K, Diplomacy is D. P pauses.",
 	"Goal: hold 3 of the 4 towns. AIs leave you alone for the first 6 minutes. Good luck!",

@@ -525,19 +525,19 @@ func gold() -> int:
 
 
 ## Town Hall level a building needs to reach level `lv`: the level itself
-## (no building above the Town Hall) or its own `town_hall_for_level`.
+## (no building above the Town Hall), its own `town_hall_for_level` when it
+## lists one, or the Town Hall's max level when it has `needs_max_town_hall`
+## (the Siege Workshop, issue #158).
 static func town_hall_needed(building_id: String, lv: int) -> int:
 	if building_id == "town_hall":
 		return 0
-	var per: Array = Defs.building(building_id).get("town_hall_for_level", [])
-	if building_id == "wall":
-		# The Wall is bought from the town centre: its own gates are explicit
-		# (L1/L2 TH1, L3 TH2, L4/L5 TH3), not the generic "L2 needs TH2" rule.
-		return int(per[lv - 1]) if lv >= 1 and lv <= per.size() else 0
-	var need: int = lv
+	var d: Dictionary = Defs.building(building_id)
+	if bool(d.get("needs_max_town_hall", false)):
+		return int(Defs.building("town_hall").get("max_level", 1))
+	var per: Array = d.get("town_hall_for_level", [])
 	if lv >= 1 and lv <= per.size():
-		need = maxi(need, int(per[lv - 1]))
-	return need
+		return int(per[lv - 1])
+	return lv
 
 
 ## "" when `building_id` can be built on empty plot `index`, else a short

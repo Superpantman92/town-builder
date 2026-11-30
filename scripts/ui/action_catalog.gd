@@ -29,7 +29,7 @@ const ACTIONS := {
 	"build": ["Build", "Bu", KEY_Q, "Build mode: the camera frames your town and the free plots glow (gold inside the walls, green outside). Click one to build"],
 	"train": ["Train", "Tr", KEY_E, "Train this building's units: they join your army wherever it is"],
 	"build_population": ["Build Population", "Po", KEY_6, "Spend grain on a new citizen: a workforce that raises output and eats grain"],
-	"research": ["Research", "Re", KEY_Y, "Blacksmith tiers and Watchtower intel (Military Intelligence, Spy Network, Royal Cartographers)"],
+	"research": ["Research", "Re", KEY_Y, "Blacksmith tiers, Military Intelligence (Military 2) and Watchtower intel (Spy Network, Royal Cartographers)"],
 	"trade": ["Trade", "Tr", KEY_T, "Trade board, Market swaps, offers and the Exchange"],
 	"bank": ["Bank", "Ba", KEY_4, "Buy or sell wood, stone, iron and grain at the town-centre Bank (needs Market L1)"],
 	"place_trade": ["Place Trade", "Pl", KEY_K, "Post an offer on the trade board (needs a Market)"],
@@ -75,7 +75,7 @@ const SETS := {
 ## train their own units and can organise the army (New Army once Military
 ## Intelligence is researched).
 const BUILDING_SPECIALS := {
-	"barracks": ["train", "new_army"], "archery_range": ["train", "new_army"], "siege_workshop": ["train", "new_army"],
+	"military": ["train", "research", "new_army"], "siege_workshop": ["train", "new_army"],
 	"market": ["trade", "bank", "place_trade"], "embassy": ["diplomacy"], "watchtower": ["intel", "research"], "blacksmith": ["research"],
 }
 
@@ -183,8 +183,8 @@ static func glyph(id: String) -> String:
 
 # --- Context helpers ----------------------------------------------------------
 
-## The military building a selection trains at ("barracks", ...), else "".
-## Only a selected Barracks / Archery Range / Siege Workshop trains (#144).
+## The military building a selection trains at ("military", ...), else "".
+## Only a selected Military / Siege Workshop trains (#144, #158).
 static func train_building(sel: Dictionary) -> String:
 	if sel.get("kind", "") != "building":
 		return ""
@@ -319,14 +319,14 @@ static func disabled_reason(sel: Dictionary, id: String) -> String:
 			if sel.get("kind", "") == "plot" and t != null and t.plots_used() >= t.plot_cap():
 				return "Plots %d/%d" % [t.plots_used(), t.plot_cap()]
 		"research":
-			if me == null or (me.level("blacksmith") < 1 and me.level("watchtower") < 2):
-				return "Needs Blacksmith 1 or Watchtower 2"
+			if me == null or (me.level("blacksmith") < 1 and me.level("watchtower") < 2 and me.level("military") < 2):
+				return "Needs Blacksmith 1, Watchtower 2 or Military 2"
 		"train":
 			if me == null:
 				return "No town"
 			var tb: String = train_building(sel)
 			if tb == "":
-				return "Train at a Barracks, Archery Range or Siege Workshop"
+				return "Train at the Military or Siege Workshop"
 			if t == null or t.level(tb) < 1:
 				return "Needs %s 1" % String(Defs.building(tb).get("name", tb))
 		"build_population":
