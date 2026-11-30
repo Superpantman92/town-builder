@@ -885,7 +885,7 @@ static func _diplomacy_summary() -> Dictionary:
 		out[k] = int((g.treaties as Treaties).stats.get(k, 0))
 	out["messages"] = (g.voice as LordVoice).said
 	# Issue #191: synced joint attacks and aid requests.
-	for k: String in AllianceOps.STAT_KEYS:
+	for k: String in (g.ops as AllianceOps).stats:
 		out[k] = int((g.ops as AllianceOps).stats.get(k, 0))
 	out["joint_matches"] = 1 if int(out["joint_executed"]) > 0 else 0
 	return out
@@ -1066,6 +1066,11 @@ static func markdown(report: Dictionary) -> String:
 		int(dip.get("tribute_gold", 0)), int(dip.get("trade_deals", 0)), int(dip.get("joint_attacks", 0)),
 		int(dip.get("ceasefires", 0)), int(dip.get("defence_joins", 0)), int(dip.get("voided", 0)), int(dip.get("messages", 0))])
 	lines.append(alliance_ops_line(dip))
+	var whys: PackedStringArray = []
+	for k: String in dip:
+		if k.contains(":"):
+			whys.append("%s=%d" % [k, int(dip[k])])
+	lines.append("Joint-op refusals / breaks: %s." % ", ".join(whys))
 	lines.append("Ask ratios: %s." % _json_inline(agg["ask_ratios"]))
 	if String(meta.get("player_mode", "ai")) == "human_like":
 		lines.append_array(human_markdown(report))

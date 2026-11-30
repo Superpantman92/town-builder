@@ -239,7 +239,7 @@
 	"trade_deal_keep": 30,
 	"joint_ops": {
 		"first_s": 300,
-		"every_s": 150,
+		"every_s": 90,
 		"base": -0.2,
 		"w_relation": 1.5,
 		"w_grudge": 0.3,
@@ -247,7 +247,7 @@
 		"w_near_victory": 1.5,
 		"w_strength": 0.8,
 		"ratio_ok": 0.5,
-		"min_units": 4,
+		"min_units": 3,
 		"share": 0.6,
 		"max_wait_s": 240,
 		"timeout_s": 300,

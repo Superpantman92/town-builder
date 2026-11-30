@@ -3859,6 +3859,8 @@ func nearest_home_army(owner: String, town_id: String) -> Army:
 	for a: Army in armies:
 		if a.owner != owner or a.name == "" or a.engagement_id >= 0 or a.order_locked():
 			continue
+		if not ops.op_of_army(a.id).is_empty():
+			continue
 		if a.order == Army.Order.ATTACK or a.order == Army.Order.RAID or a.order == Army.Order.RETREAT:
 			continue
 		var d: float = 0.0
@@ -5596,7 +5598,10 @@ func _op_spare_units(owner: String) -> Dictionary:
 		return out
 	var share: float = AllianceOps.c("joint_ops", "share", 0.6)
 	for u: String in t.units:
-		var n: int = int(floor(int(t.units[u]) * share))
+		if AiController.SIEGE.has(u):
+			out[u] = int(t.units[u])
+			continue
+		var n: int = roundi(int(t.units[u]) * share)
 		if n > 0:
 			out[u] = n
 	if Town.count_units(out) < int(AllianceOps.c("joint_ops", "min_units", 4)):
@@ -5656,6 +5661,10 @@ func propose_joint_attack(from: String, to: String, target: String, at_clock: fl
 	if mine == null:
 		return {"accepted": false, "reason": "You need a free army of %d+ units" % int(AllianceOps.c("joint_ops", "min_units", 4))
 			if from == PLAYER_TOWN else "No army to send"}
+	if not _is_human(from) and send_cost_block_reason(mine.origin, mine.units, Army.Mode.CAPTURE) != "":
+		if mine.disband_on_return and mine.location() == mine.origin:
+			disband_army(mine.id)
+		return {"accepted": false, "reason": "Can't pay the march"}
 	ops.bump("joint_proposed")
 	if from == PLAYER_TOWN:
 		ops.bump("joint_player_proposed")
@@ -5672,8 +5681,13 @@ func propose_joint_attack(from: String, to: String, target: String, at_clock: fl
 		return {"accepted": false, "pending": p, "reason": "Waiting for your answer"}
 	var theirs: Army = _op_army(to, -1, not _is_human(to))
 	var v: Dictionary = AllianceOps.judge_joint(_joint_ctx(to, from, target, theirs))
+	if theirs == null:
+		v = {"accept": false, "reason": "I have no army to spare"}
+	elif send_cost_block_reason(theirs.origin, theirs.units, Army.Mode.CAPTURE) != "":
+		v = {"accept": false, "reason": "My treasury can't pay the march"}
 	if not bool(v["accept"]):
 		ops.bump("joint_refused")
+		ops.bump("why:" + String(v["reason"]))
 		if theirs != null and theirs.disband_on_return and theirs.location() == theirs.origin:
 			disband_army(theirs.id)
 		if from == PLAYER_TOWN:
@@ -5699,7 +5713,8 @@ func _travel(a: Army, to_node: String) -> float:
 	var r: Dictionary = a.route_to(to_node, roads)
 	if (r["path"] as Array).is_empty():
 		return INF
-	return Army.eta_for(float(r["length"]) - float(r["travelled"]), a.units) + a.reform_left
+	var v: float = Army.march_speed(a.units) * a.stance_march_mult()
+	return (float(r["length"]) - float(r["travelled"])) / maxf(v, 0.001) + a.reform_left + float(Defs.mil("reform_time"))
 
 
 ## Plans the op: staging node per leg (the last road node before the target)
@@ -5762,6 +5777,7 @@ func cancel_joint_attack(by: String, op_id: int) -> bool:
 func _break_op(o: Dictionary, by: String, why: String) -> void:
 	o["state"] = "broken"
 	o["broken_by"] = by
+	ops.bump("broken:" + why)
 	ops.bump("joint_broken")
 	var other: String = String(o["b"]) if String(o["a"]) == by else String(o["a"])
 	diplomacy.change(by, other, int(AllianceOps.c("joint_ops", "break_relation", -30)))
@@ -5802,13 +5818,22 @@ func _ops_step() -> void:
 			var ar: Army = army(int(leg["army"]))
 			if ar == null or not armies.has(ar) or ar.owner != k:
 				if not bool(leg["departed"]):
-					_break_op(o, k, "abandoned")
+					if bool(leg.get("fought", false)) or towns_held(k) == 0:
+						# Beaten on the way: nobody broke a promise.
+						o["state"] = "failed"
+						ops.bump("joint_failed")
+						ops.bump("fail:army lost")
+						joint_op_changed.emit(o)
+					else:
+						ops.bump("gone:%s" % k)
+						_break_op(o, k, "abandoned")
 					break
 				if float(leg["arrived_at"]) < 0.0:
 					leg["arrived_at"] = clock
 				continue
 			if ar.engagement_id >= 0:
 				any_fighting = true
+				leg["fought"] = true
 			if not bool(leg["departed"]):
 				if not bool(leg["staged"]) and clock >= float(o["launch_at"]):
 					leg["staged"] = true
@@ -5818,14 +5843,27 @@ func _ops_step() -> void:
 				elif bool(leg["staged"]) and ar.order != Army.Order.HALT and ar.engagement_id < 0 \
 						and ar.state != Army.State.IDLE:
 					# Ordered away from the plan by its lord.
+					ops.bump("reorder:%s" % Army.ORDER_NAMES[ar.order])
 					_break_op(o, k, "abandoned")
 					break
-				if clock >= float(leg["depart"]) and ar.engagement_id < 0:
-					if order_block_reason(ar.id, Army.Order.ATTACK, String(o["target"])) == "" \
-							and issue_order(ar.id, Army.Order.ATTACK, String(o["target"])):
+				# Self-correcting departure: leave once the live ETA reaches the
+				# shared arrival time (reform pauses and stances included).
+				var due: bool = clock >= float(leg["depart"]) or (bool(leg["staged"]) and ar.state != Army.State.MARCHING \
+					and clock + _travel(ar, String(o["target"])) >= float(o["arrive_at"]))
+				if due and ar.engagement_id < 0:
+					var why: String = order_block_reason(ar.id, Army.Order.ATTACK, String(o["target"]))
+					if why == "" and issue_order(ar.id, Army.Order.ATTACK, String(o["target"])):
 						leg["departed"] = true
 						o["state"] = "marching"
+					elif s.owner != String(o["target_owner"]) or (s.owner != "neutral" and at_peace(k, s.owner)):
+						# The target changed hands or made peace: no one's fault.
+						o["state"] = "failed"
+						ops.bump("joint_failed")
+						ops.bump("fail:" + why)
+						joint_op_changed.emit(o)
+						break
 					elif clock > float(leg["depart"]) + AllianceOps.c("joint_ops", "max_wait_s", 240.0):
+						ops.bump("march:" + why)
 						_break_op(o, k, "could not march")
 						break
 				all_arrived = false
@@ -5862,6 +5900,8 @@ func _finish_op(o: Dictionary, won: bool) -> void:
 		return
 	o["state"] = "done"
 	o["won"] = won
+	for k: String in o["legs"]:
+		ops.bump("leg:%s" % ("late" if float(o["legs"][k]["arrived_at"]) > float(o["arrive_at"]) + 15.0 else "early" if float(o["legs"][k]["arrived_at"]) < float(o["arrive_at"]) - 15.0 else "on_time"))
 	ops.bump("joint_executed")
 	if String(o["a"]) == PLAYER_TOWN or String(o["b"]) == PLAYER_TOWN:
 		ops.bump("joint_player_joined")
@@ -5924,6 +5964,9 @@ func _ai_joint_step() -> void:
 				continue
 			var target: String = _joint_site(me, ally)
 			if target == "" or joint_block_reason(me, ally, target) != "":
+				continue
+			# Only ask when the ally looks able to come.
+			if not _is_human(ally) and _op_army(ally) == null and _op_spare_units(ally).is_empty():
 				continue
 			propose_joint_attack(me, ally, target)
 			break
