@@ -7,6 +7,7 @@ signal start_requested(seed_value: int, difficulty: String, ai_count: int)
 const DIFFICULTIES: Array[String] = ["easy", "normal", "hard"]
 
 var difficulty: OptionButton
+var difficulty_blurb: Label
 var ai_count: OptionButton
 ## Issue #164: match time limit (30 / 45 / 60 min / unlimited).
 var time_limit: OptionButton
@@ -24,11 +25,20 @@ func _init() -> void:
 	content.add_child(grid)
 	difficulty = OptionButton.new()
 	difficulty.name = "Difficulty"
-	for d: String in ["Easy", "Normal", "Hard"]:
-		difficulty.add_item(d)
+	for d: String in DIFFICULTIES:
+		difficulty.add_item(Difficulty.display_name(d))
 	difficulty.select(1)
-	difficulty.tooltip_text = "AI production x0.8 / x1.0 / x1.25"
+	difficulty.item_selected.connect(func(_i: int) -> void: _update_blurb())
 	_row(grid, "Difficulty", difficulty)
+	# Issue #167: what the chosen difficulty changes, in one line.
+	difficulty_blurb = Label.new()
+	difficulty_blurb.name = "DifficultyBlurb"
+	difficulty_blurb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	difficulty_blurb.custom_minimum_size = Vector2(440, 0)
+	difficulty_blurb.add_theme_font_size_override("font_size", 12)
+	difficulty_blurb.add_theme_color_override("font_color", UiTheme.MUTED)
+	content.add_child(difficulty_blurb)
+	_update_blurb()
 	ai_count = OptionButton.new()
 	ai_count.name = "AiCount"
 	for n: int in [1, 2, 3]:
@@ -70,6 +80,12 @@ func _row(grid: GridContainer, text: String, field: Control) -> void:
 	field.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	field.focus_mode = Control.FOCUS_CLICK
 	grid.add_child(field)
+
+
+func _update_blurb() -> void:
+	var d: String = chosen_difficulty()
+	difficulty_blurb.text = Difficulty.blurb(d)
+	difficulty.tooltip_text = Difficulty.blurb(d)
 
 
 func chosen_difficulty() -> String:

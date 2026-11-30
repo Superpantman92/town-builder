@@ -31,10 +31,15 @@ func _init(p_town_id: String, p_owner: String) -> void:
 
 func update(dt: float) -> void:
 	timer += dt
-	var interval: float = float(Defs.ai["loop_interval"])
+	var interval: float = float(Defs.ai["loop_interval"]) * _diff("ai_think_interval")
 	while timer >= interval:
 		timer -= interval
 		think()
+
+
+## Issue #167: a difficulty multiplier for this AI (1.0 for a playtest player AI).
+func _diff(key: String) -> float:
+	return 1.0 if owner == Game.PLAYER_TOWN else Difficulty.mult(key, Game.difficulty)
 
 
 ## The town this AI plays from: its home town, or any town it still holds.
@@ -464,7 +469,7 @@ func rank_targets(t: Town, force: Dictionary) -> Array[Dictionary]:
 		var s: Town = Game.site(id)
 		if s == null or s.owner == owner or Game.diplomacy.allied(owner, s.owner):
 			continue
-		if s.owner == Game.PLAYER_TOWN and Game.clock < float(Defs.ai["player_grace_period"]):
+		if s.owner == Game.PLAYER_TOWN and Difficulty.in_grace(Game.clock, Game.difficulty):
 			continue
 		var def: float = known_defence(s)
 		if s.is_fort and not bool(personality.get("prefers_forts", false)) and own < def * 2.5:
@@ -490,7 +495,7 @@ func rank_targets(t: Town, force: Dictionary) -> Array[Dictionary]:
 
 ## Mode for a target at `ratio`, or -1 for no attack.
 func choose_mode(ratio: float, has_siege: bool, target_empty: bool, is_fort: bool) -> int:
-	var need: float = maxf(float(personality.get("attack_ratio", 1.2)), float(Defs.ai["raid_ratio"]))
+	var need: float = maxf(float(personality.get("attack_ratio", 1.2)), float(Defs.ai["raid_ratio"])) * _diff("ai_attack_ratio")
 	if ratio > float(Defs.ai["capture_ratio"]) and ratio > need and (has_siege or is_fort):
 		return Army.Mode.CAPTURE
 	if is_fort:
@@ -503,7 +508,7 @@ func choose_mode(ratio: float, has_siege: bool, target_empty: bool, is_fort: boo
 ## Attacks it would launch now, best first: {"mode", "target"}.
 func attack_plans(t: Town, force: Dictionary) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
-	if Town.count_units(force) < int(Defs.ai["min_army"]):
+	if Town.count_units(force) < maxi(1, roundi(float(Defs.ai["min_army"]) * _diff("ai_min_army"))):
 		return out
 	var has_siege: bool = false
 	for u: String in SIEGE:

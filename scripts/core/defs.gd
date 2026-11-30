@@ -11,6 +11,7 @@ const AI_PATH := "res://data/ai.json"
 const COMBAT_PATH := "res://data/combat.json"
 const COMMANDERS_PATH := "res://data/commanders.json"
 const TERRAIN_PATH := "res://data/terrain.json"
+const DIFFICULTY_PATH := "res://data/difficulty.json"
 const RESOURCE_IDS: Array[String] = ["wood", "stone", "iron", "grain", "gold"]
 const UNIT_STAT_KEYS: Array[String] = [
 	"cost", "upkeep", "gold_upkeep", "hp", "armour", "damage_min", "damage_max",
@@ -37,6 +38,8 @@ var combat: Dictionary = {}
 var commanders: Dictionary = {}
 ## Combat v3: battle-site terrain (data/terrain.json).
 var terrain: Dictionary = {}
+## Issue #167: Easy / Normal / Hard multipliers (data/difficulty.json, read via `Difficulty`).
+var difficulty: Dictionary = {}
 var building_order: Array[String] = []
 var unit_order: Array[String] = []
 
@@ -77,6 +80,7 @@ func reload() -> void:
 	combat = load_json(COMBAT_PATH)
 	commanders = load_json(COMMANDERS_PATH)
 	terrain = load_json(TERRAIN_PATH)
+	difficulty = load_json(DIFFICULTY_PATH)
 
 
 static func load_json(path: String) -> Dictionary:

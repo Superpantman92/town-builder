@@ -158,7 +158,7 @@ func _ready() -> void:
 func production_mult_for(owner: String) -> float:
 	if owner == PLAYER_TOWN:
 		return 1.0
-	return float(Defs.ai["difficulty"].get(difficulty, 1.0))
+	return Difficulty.ai_income(difficulty)
 
 
 func new_game(seed_value: int = -1, p_difficulty: String = "", p_ai_count: int = -1) -> void:
@@ -214,6 +214,7 @@ func new_game(seed_value: int = -1, p_difficulty: String = "", p_ai_count: int =
 		var t: Town = towns[id]
 		t.production_mult = production_mult_for(t.owner)
 		if t.owner != PLAYER_TOWN:
+			_scale_start_units(t)
 			# New Game "AI count": rivals past the count stay dormant (they
 			# grow and hold their walls but never form armies or march).
 			if active < ai_count:
@@ -229,6 +230,17 @@ func new_game(seed_value: int = -1, p_difficulty: String = "", p_ai_count: int =
 	_arc_reset()
 	match_started.emit()
 	trade_board_changed.emit()
+
+
+## Issue #167: difficulty scales an AI town's starting garrison (at least 1 of each).
+func _scale_start_units(t: Town) -> void:
+	var m: float = Difficulty.mult("ai_start_units", difficulty)
+	if is_equal_approx(m, 1.0):
+		return
+	for u: String in t.units.keys():
+		var n: int = int(t.units[u])
+		if n > 0:
+			t.units[u] = maxi(1, roundi(n * m))
 
 
 func town(id: String) -> Town:
@@ -4438,7 +4450,7 @@ func _event_town(kind: String) -> String:
 	var ids: Array[String] = []
 	for id: String in town_order:
 		var t: Town = towns[id]
-		if t.owner == PLAYER_TOWN and clock < float(Defs.ai.get("player_grace_period", 0.0)) and kind == "bandits":
+		if t.owner == PLAYER_TOWN and Difficulty.in_grace(clock, difficulty) and kind == "bandits":
 			continue
 		ids.append(id)
 	if ids.is_empty():
@@ -4464,6 +4476,9 @@ func _spawn_bandits(town_id: String, d: Dictionary) -> Army:
 	if spawn == "":
 		return null
 	var grow: float = 1.0 + float(d.get("per_minute_growth", 0.0)) * clock / 60.0
+	# Issue #167: difficulty event harshness scales the warband (never the AI's).
+	if towns[town_id].owner == PLAYER_TOWN:
+		grow *= Difficulty.mult("event_harshness", difficulty)
 	var units: Dictionary = {}
 	for u: String in (d.get("units", {}) as Dictionary):
 		units[u] = maxi(1, roundi(float(d["units"][u]) * grow))
@@ -4495,7 +4510,10 @@ func _apply_world_event(e: Dictionary, dt: float) -> void:
 		"plague":
 			var t: Town = town(String(e["town"]))
 			e["acc"] = float(e["acc"]) + dt
-			if t != null and float(e["acc"]) >= float(d.get("kill_every_s", 45)):
+			var every: float = float(d.get("kill_every_s", 45))
+			if t != null and t.owner == PLAYER_TOWN:
+				every /= maxf(Difficulty.mult("event_harshness", difficulty), 0.1)
+			if t != null and float(e["acc"]) >= every:
 				e["acc"] = 0.0
 				if t.population > int(d.get("min_population", 3)):
 					t.population -= 1
@@ -4510,7 +4528,8 @@ func _apply_world_event(e: Dictionary, dt: float) -> void:
 			for id: String in town_order:
 				var t: Town = towns[id]
 				var n: int = Town.count_units(t.units) + Town.count_units(t.away)
-				t.stock["grain"] = maxf(float(t.stock.get("grain", 0.0)) - per * n, 0.0)
+				var harsh: float = Difficulty.mult("event_harshness", difficulty) if t.owner == PLAYER_TOWN else 1.0
+				t.stock["grain"] = maxf(float(t.stock.get("grain", 0.0)) - per * n * harsh, 0.0)
 		"mercenaries":
 			if ai_enabled and clock - float(e["started"]) >= float(d.get("ai_take_after_s", 40)):
 				_ai_hire_mercenaries(e, d)

@@ -83,7 +83,7 @@ func _run() -> void:
 	runner.difficulty = difficulty
 	runner.match_arc = _arc
 	runner.time_limit_min = _time_limit
-	print("Playtest: %d seed(s) x %.0f min, player AI: %s" % [seeds, minutes, player_ai])
+	print("Playtest: %d seed(s) x %.0f min, player AI: %s, difficulty: %s" % [seeds, minutes, player_ai, difficulty])
 	var started: int = Time.get_ticks_msec()
 	var report: Dictionary = runner.run(seeds, minutes)
 	runner.shutdown()
