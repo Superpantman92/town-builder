@@ -16,6 +16,7 @@ const GRID_SLOTS := 15
 var selection: Dictionary = ActionCatalog.sel_none()
 ## "attack" / "raid" while waiting for a target click, else "".
 var pending: String = ""
+var _route_waypoint: String = ""
 ## Set by main.
 var camera_rig: Node3D
 var route_preview: Node3D
@@ -828,16 +829,42 @@ func back_out() -> bool:
 
 func begin_target(order: String) -> void:
 	pending = order
-	_hint_label.text = "Click a town to %s. Esc to cancel" % ("raid" if order == "raid" else "attack")
+	_route_waypoint = ""
+	_target_hint()
 	hint.show()
 	Input.set_default_cursor_shape(Input.CURSOR_CROSS)
 
 
 func cancel_target() -> void:
 	pending = ""
+	_route_waypoint = ""
 	if hint != null:
 		hint.hide()
 	Input.set_default_cursor_shape(Input.CURSOR_ARROW)
+
+
+func _target_hint() -> void:
+	var verb: String = "raid" if pending == "raid" else "attack"
+	_hint_label.text = "Click a town to %s. Esc to cancel" % verb
+	if Game.map_style == MapGen.CLASSIC:
+		_hint_label.text += " · Pick a road junction for a detour" if _route_waypoint == "" \
+			else " · Via %s (click again to clear)" % _waypoint_name(_route_waypoint)
+
+
+static func _waypoint_name(id: String) -> String:
+	var name_at_node: String = Game.roads.nodes[id]["name"]
+	if name_at_node == "":
+		name_at_node = MapOverlay.node_name(id)
+	return name_at_node if name_at_node != "" else "road junction"
+
+
+func choose_route_waypoint(id: String) -> bool:
+	if pending == "" or Game.map_style != MapGen.CLASSIC \
+			or Game.roads.nodes.get(id, {}).get("kind", "") != "waypoint":
+		return false
+	_route_waypoint = "" if _route_waypoint == id else id
+	hover_target("")
+	return true
 
 
 ## Left-click while targeting. True when the order went out.
@@ -845,14 +872,18 @@ func click_target(site_id: String) -> bool:
 	var a: Army = selected_army()
 	var order: int = Army.Order.RAID if pending == "raid" else Army.Order.ATTACK
 	var verb: String = pending
+	var via: String = _route_waypoint
+	if a != null and site_id != "" and via != "" and Game.preview_order(a.id, order, site_id, via).is_empty():
+		_hint_label.text = "No route through %s. Choose another junction." % _waypoint_name(via)
+		return false
 	cancel_target()
 	if a == null or site_id == "":
 		return false
-	var ok: bool = Game.issue_order(a.id, order, site_id)
+	var ok: bool = Game.issue_order(a.id, order, site_id, via)
 	if ok:
 		AlertBus.notify_launch(a)
 	else:
-		Game.log_event("%s can't %s: %s" % [a.name, verb, Game.order_block_reason(a.id, order, site_id)])
+		Game.log_event("%s can't %s: %s" % [a.name, verb, Game.order_block_reason(a.id, order, site_id, via)])
 	refresh()
 	_show_current_route()
 	return ok
@@ -864,15 +895,27 @@ func hover_target(site_id: String) -> void:
 	if pending == "" or a == null or route_preview == null:
 		return
 	var order: int = Army.Order.RAID if pending == "raid" else Army.Order.ATTACK
-	var pv: Dictionary = Game.preview_order(a.id, order, site_id) if site_id != "" else {}
+	var pv: Dictionary = {}
+	if site_id != "":
+		pv = Game.preview_order(a.id, order, site_id, _route_waypoint)
+	elif _route_waypoint != "":
+		pv = Game.preview_order(a.id, Army.Order.HALT, _route_waypoint)
 	if pv.is_empty() or (pv["path"] as Array).is_empty():
 		_show_current_route()
+		_target_hint()
+		if site_id != "" and _route_waypoint != "":
+			_hint_label.text = "No route through %s. Choose another junction." % _waypoint_name(_route_waypoint)
 		return
 	var r: Dictionary = pv["route"]
 	route_preview.call("show_route", r["path"], float(r["travelled"]), float(pv["eta"]))
+	if site_id == "":
+		_target_hint()
+		return
 	_hint_label.text = "%s %s · ETA %s · %s. Esc to cancel" % ["Raid" if pending == "raid" else "Attack",
 		Game.site(site_id).display_name if Game.site(site_id) != null else site_id,
 		Game.format_clock(float(pv["eta"])), ActionCatalog.outcome_band(a.units, site_id)]
+	if _route_waypoint != "":
+		_hint_label.text += " · Via %s" % _waypoint_name(_route_waypoint)
 	if String(pv.get("terrain_text", "")) != "":
 		# Combat v3 (issue #161): where the fight would be.
 		_hint_label.text += " · " + String(pv["terrain_text"])

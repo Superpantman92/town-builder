@@ -52,6 +52,14 @@ static func route_type(a: String, b: String, roads: RoadGraph) -> String:
 	return terrain if terrain in ["ford", "pass", "bridge"] else "road"
 
 
+static func route_name(type_id: String) -> String:
+	return String(route_def(type_id).get("name", "Main road"))
+
+
+static func route_details(a: String, b: String, roads: RoadGraph) -> String:
+	return "%d%% march speed\n%s" % [roundi(roads.march_speed(a, b) * 100.0), short(of_edge(a, b, roads))]
+
+
 ## Terrain at a road node (town, fort, waypoint).
 static func of_node(node_id: String, roads: RoadGraph = null) -> String:
 	var sites: Dictionary = roads.terrain if roads != null and not roads.terrain.is_empty() else cfg()

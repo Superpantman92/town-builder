@@ -3,14 +3,27 @@ extends Node3D
 
 const DOT_SPACING := 3.0
 
-var _dots: Node3D
+var _dots: MultiMesh
 var _chip: Label3D
 var shown_path: Array[String] = []
 
 
 func _ready() -> void:
-	_dots = Node3D.new()
-	add_child(_dots)
+	var dots := MultiMeshInstance3D.new()
+	dots.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_dots = MultiMesh.new()
+	_dots.transform_format = MultiMesh.TRANSFORM_3D
+	_dots.use_colors = true
+	var mesh := BoxMesh.new()
+	mesh.size = Vector3(0.9, 0.2, 0.9)
+	_dots.mesh = mesh
+	var mat := StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.vertex_color_is_srgb = true
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	dots.material_override = mat
+	dots.multimesh = _dots
+	add_child(dots)
 	_chip = Label3D.new()
 	_chip.font = UiTheme.font(false)
 	_chip.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -24,9 +37,7 @@ func _ready() -> void:
 
 
 func clear() -> void:
-	for c: Node in _dots.get_children():
-		_dots.remove_child(c)
-		c.queue_free()
+	_dots.visible_instance_count = 0
 	_chip.visible = false
 	shown_path = []
 
@@ -37,18 +48,34 @@ func show_route(path: Array[String], from_distance: float, eta: float, color: Co
 	if path.size() < 2:
 		return
 	shown_path = path.duplicate()
-	var total: float = Game.roads.path_length(path)
-	var d: float = from_distance
-	while d < total:
-		MeshKit.box(_dots, Vector3(0.9, 0.2, 0.9), Game.roads.position_along(path, d) + Vector3(0, 0.3, 0), color)
-		d += DOT_SPACING
+	var roads: RoadGraph = Game.roads
+	var total: float = roads.path_length(path)
+	var count: int = maxi(0, ceili((total - from_distance) / DOT_SPACING))
+	if _dots.instance_count < count:
+		_dots.instance_count = count
+	_dots.visible_instance_count = count
+	var edge: int = 1
+	var start: float = 0.0
+	var end: float = roads.edge_length(path[0], path[1])
+	for i: int in count:
+		var d: float = from_distance + i * DOT_SPACING
+		while d >= end and edge < path.size() - 1:
+			edge += 1
+			start = end
+			end += roads.edge_length(path[edge - 1], path[edge])
+		var a: Vector3 = roads.position_of(path[edge - 1])
+		var b: Vector3 = roads.position_of(path[edge])
+		var p: Vector3 = a.lerp(b, (d - start) / maxf(end - start, 0.001))
+		var type: String = Terrain.route_type(path[edge - 1], path[edge], roads)
+		_dots.set_instance_transform(i, Transform3D(Basis.IDENTITY, p + Vector3.UP * 0.3))
+		_dots.set_instance_color(i, color if type == "road" else RoadStyle.color(type).lightened(0.2))
 	_chip.position = Game.roads.position_of(path[path.size() - 1]) + Vector3(0, 9, 0)
 	_chip.text = "ETA %s" % Game.format_clock(ceilf(eta))
 	_chip.visible = true
 
 
 func dot_count() -> int:
-	return _dots.get_child_count()
+	return _dots.visible_instance_count
 
 
 func chip_text() -> String:

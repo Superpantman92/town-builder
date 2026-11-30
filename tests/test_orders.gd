@@ -287,3 +287,20 @@ func test_wall_defenders_join_the_garrison() -> void:
 	assert_eq(Game.town("player").owner, "player")
 	assert_not_null(Game.army(w.id))
 	assert_gt(w.size(), 0)
+
+
+func test_previewed_detour_stays_continuous_when_reordering_on_the_road() -> void:
+	var a: Army = Game.create_army("player", {"footman": 8})
+	assert_true(Game.issue_order(a.id, Army.Order.ATTACK, "baron"))
+	a.travelled = 8.0
+	var start: Vector3 = a.position(Game.roads)
+	var fastest: Dictionary = Game.preview_order(a.id, Army.Order.ATTACK, "baron")
+	var detour: Dictionary = Game.preview_order(a.id, Army.Order.ATTACK, "baron", "north_cross")
+	assert_false(detour.is_empty())
+	assert_ne(detour["path"], fastest["path"])
+	assert_true((detour["path"] as Array).has("north_cross"))
+	assert_false(Game.issue_order(a.id, Army.Order.ATTACK, "baron", "not_a_waypoint"))
+	assert_true(Game.issue_order(a.id, Army.Order.ATTACK, "baron", "north_cross"))
+	assert_eq(a.path, detour["path"])
+	assert_almost_eq(a.position(Game.roads).distance_to(start), 0.0, 0.001)
+	assert_almost_eq(Game.army_eta(a), float(detour["eta"]), 0.001)

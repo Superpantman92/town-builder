@@ -44,6 +44,7 @@
 		"east_cross|gold_track": "forest", "gold_track|merchant": "forest",
 		"baron|grey_pass": "pass", "grey_pass|north_cross": "pass",
 		"east_north|red_pass": "pass", "red_pass|warlord": "pass",
-		"crossroads|wp_s_in": "ford", "north_cross|wp_n_in": "ford"
+		"crossroads|wp_s_in": "ford", "north_cross|wp_n_in": "ford",
+		"crossroads|exchange": "bridge", "wp_s|merchant": "bridge", "wp_n|warlord": "bridge"
 	}
 }

@@ -71,5 +71,57 @@
 		"east_north|red_pass": "pass", "red_pass|warlord": "pass",
 		"wp_s|wp_s_in": "ford", "wp_n|wp_n_in": "ford",
 		"crossroads|wp_s_in": "ford", "north_cross|wp_n_in": "ford"
-	}
+	},
+	"river": {
+		"width": 7.0,
+		"points": [
+			[10, 0, -150], [19, 0, -100], [15, 0, -80], [12, 0, -62],
+			[3, 0, -36], [-9, 0, -17], [-12, 0, 0], [-13, 0, 17],
+			[-13, 0, 26], [-8, 0, 36], [3, 0, 57], [10, 0, 78],
+			[18, 0, 105], [12, 0, 150]
+		]
+	},
+	"landmarks": [
+		{"id": "mill", "name": "Windmill Hill", "pos": [-91, 0, 20], "yaw": -0.55, "radius": 8.0},
+		{"id": "shrine", "name": "Lake Shrine", "pos": [102, 0, 20], "yaw": -0.8, "radius": 9.0},
+		{"id": "tower", "name": "Ruined Tower", "pos": [-23, 0, 63], "yaw": 0.5, "radius": 4.2},
+		{"id": "stones", "name": "Standing Stones", "pos": [23, 0, 56], "yaw": 0.3, "radius": 5.4}
+	],
+	"scenery": [
+		{"id": "cliff", "pos": [-45, 0, -28], "radius": 7.0, "yaw": 0.12},
+		{"id": "hill", "pos": [-41, 0, -22], "radius": 7.0, "yaw": 1.1},
+		{"id": "cliff", "pos": [-32, 0, -46], "radius": 3.8, "yaw": -0.7},
+		{"id": "hill", "pos": [-21, 0, -47], "radius": 7.0, "yaw": 0.7},
+		{"id": "cliff", "pos": [44, 0, -26], "radius": 6.4, "yaw": 0.5},
+		{"id": "hill", "pos": [40, 0, -20], "radius": 6.0, "yaw": 1.5},
+		{"id": "cliff", "pos": [33, 0, -43], "radius": 3.9, "yaw": -0.2},
+		{"id": "hill", "pos": [21, 0, -48], "radius": 5.6, "yaw": 0.8},
+		{"id": "field", "pos": [-55, 0, 111], "radius": 3.4, "yaw": 0.15},
+		{"id": "field", "pos": [-41, 0, 112], "radius": 6.8, "yaw": -0.25},
+		{"id": "field", "pos": [-80, 0, 113], "radius": 3.7, "yaw": 0.26},
+		{"id": "field", "pos": [55, 0, 113], "radius": 5.0, "yaw": 0.2},
+		{"id": "field", "pos": [38, 0, 108], "radius": 6.3, "yaw": -0.1},
+		{"id": "field", "pos": [80, 0, 113], "radius": 3.7, "yaw": 0.08},
+		{"id": "field", "pos": [-57, 0, -114], "radius": 5.2, "yaw": -0.2},
+		{"id": "field", "pos": [-40, 0, -110], "radius": 6.7, "yaw": 0.1},
+		{"id": "field", "pos": [-79, 0, -115], "radius": 4.5, "yaw": 0.15},
+		{"id": "field", "pos": [53, 0, -116], "radius": 6.7, "yaw": 0.2},
+		{"id": "field", "pos": [36, 0, -105], "radius": 6.1, "yaw": -0.18},
+		{"id": "field", "pos": [80, 0, -115], "radius": 5.2, "yaw": -0.25},
+		{"id": "hamlet", "pos": [-45, 0, 20], "radius": 5.1, "yaw": -0.4},
+		{"id": "hamlet", "pos": [44, 0, 23], "radius": 5.1, "yaw": 0.4},
+		{"id": "hamlet", "pos": [-29, 0, 90], "radius": 5.1, "yaw": 0.12},
+		{"id": "watchtower", "pos": [45, 0, -12], "radius": 2.75, "yaw": -0.8},
+		{"id": "watchtower", "pos": [-31, 0, -18], "radius": 2.5, "yaw": 0.45}
+	],
+	"woodlands": [
+		{"pos": [-95, 0, 0], "radius": 30},
+		{"pos": [-36, 0, 42], "radius": 32},
+		{"pos": [36, 0, 37], "radius": 28},
+		{"pos": [-30, 0, -50], "radius": 27},
+		{"pos": [41, 0, -38], "radius": 26},
+		{"pos": [93, 0, -14], "radius": 32},
+		{"pos": [-5, 0, 98], "radius": 23},
+		{"pos": [-5, 0, -112], "radius": 28}
+	]
 }

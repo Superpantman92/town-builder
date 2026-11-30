@@ -1,6 +1,6 @@
 class_name MapScenery
 extends RefCounted
-## Primitive scenery for generated maps. All positions come from the layout.
+## Low-poly terrain and landmarks. All positions come from the layout.
 
 const WATER := Color("#427f96")
 const BANK := Color("#8a9673")
@@ -9,7 +9,13 @@ const HILL := Color("#697954")
 
 static func build(parent: Node3D, data: Dictionary) -> void:
 	var river: Dictionary = data.get("river", {})
-	if not river.is_empty():
+	if river.has("points"):
+		var points: Array[Vector3] = river_points(river)
+		var width: float = float(river["width"])
+		_ribbon(parent, points, width + 4.0, 0.012, Color("#65794d"))
+		_ribbon(parent, points, width + 1.8, 0.017, BANK)
+		_ribbon(parent, points, width, 0.024, WATER)
+	elif not river.is_empty():
 		var from: Vector3 = MapGen.point(river["from"])
 		var to: Vector3 = MapGen.point(river["to"])
 		var direction: Vector3 = (to - from).normalized()
@@ -30,8 +36,74 @@ static func build(parent: Node3D, data: Dictionary) -> void:
 				var ground: Vector3 = p + Vector3(cos(angle), 0, sin(angle)) * radius * 0.55
 				MeshKit.cylinder(parent, 0.23, 2.2, ground + Vector3.UP * 1.1, Palette.WOOD_DARK, 5)
 				MeshKit.cone(parent, 1.9, 4.5, ground + Vector3.UP * (3.3 + (i % 2) * 0.35), Palette.PINE, 6)
-	for entry: Dictionary in data.get("landmarks", []):
-		_landmark(parent, entry)
+	if not data.has("classic_revision"):
+		for entry: Dictionary in data.get("landmarks", []):
+			landmark(parent, entry)
+
+
+static func river_points(river: Dictionary) -> Array[Vector3]:
+	var points: Array[Vector3] = []
+	if river.has("points"):
+		for point: Array in river["points"]:
+			points.append(MapGen.point(point))
+	elif not river.is_empty():
+		points = [MapGen.point(river["from"]), MapGen.point(river["to"])]
+	return points
+
+
+static func flat(p: Vector3) -> Vector2:
+	return Vector2(p.x, p.z)
+
+
+static func segment_distance(p: Vector3, a: Vector3, b: Vector3) -> float:
+	return flat(p).distance_to(Geometry2D.get_closest_point_to_segment(flat(p), flat(a), flat(b)))
+
+
+static func river_distance(points: Array[Vector3], p: Vector3) -> float:
+	var distance: float = INF
+	for i: int in range(1, points.size()):
+		distance = minf(distance, segment_distance(p, points[i - 1], points[i]))
+	return distance
+
+
+static func _ribbon(parent: Node3D, points: Array[Vector3], width: float, height: float, color: Color) -> void:
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var previous: Array[Vector3] = []
+	for i: int in points.size():
+		var p: Vector3 = points[i] + Vector3.UP * height
+		var before: Vector3 = (points[i] - points[maxi(i - 1, 0)]).normalized()
+		var after: Vector3 = (points[mini(i + 1, points.size() - 1)] - points[i]).normalized()
+		var offset: Vector3 = (before + after).normalized().cross(Vector3.UP) * width * 0.5
+		var ends: Array[Vector3] = [p + offset, p - offset]
+		if not previous.is_empty():
+			surface.set_normal(Vector3.UP)
+			for v: Vector3 in [previous[0], previous[1], ends[0], ends[0], previous[1], ends[1]]:
+				surface.add_vertex(v)
+		previous = ends
+	var river := MeshInstance3D.new()
+	river.mesh = surface.commit()
+	river.material_override = MeshKit.material(color)
+	river.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(river)
+
+
+## The wet section of a Classic road, from bank to bank.
+static func river_crossing(from: Vector3, to: Vector3, river: Dictionary) -> Array[Vector3]:
+	var points: Array[Vector3] = river_points(river)
+	var heading: Vector3 = (to - from).normalized()
+	for i: int in range(1, points.size()):
+		var a: Vector3 = points[i - 1]
+		var b: Vector3 = points[i]
+		var hit: Variant = Geometry2D.segment_intersects_segment(flat(from), flat(to), flat(a), flat(b))
+		if hit == null:
+			continue
+		var center := Vector3(hit.x, 0, hit.y)
+		var angle: float = absf(flat(heading).cross(flat((b - a).normalized())))
+		var reach: float = (float(river["width"]) * 0.5 + 1.0) / maxf(angle, 0.1)
+		return [center - heading * minf(reach, center.distance_to(from)),
+			center + heading * minf(reach, center.distance_to(to))]
+	return []
 
 
 static func bridge(parent: Node3D, from: Vector3, to: Vector3) -> void:
@@ -45,6 +117,16 @@ static func bridge(parent: Node3D, from: Vector3, to: Vector3) -> void:
 				from.lerp(to, fraction) + offset + Vector3.UP * 0.4, Palette.WOOD_DARK)
 
 
+static func ford(parent: Node3D, from: Vector3, to: Vector3) -> void:
+	_strip(parent, from, to, 4.0, 0.065, Color("#819b89"))
+	var heading: Vector3 = (to - from).normalized()
+	var sideways: Vector3 = heading.cross(Vector3.UP)
+	var count: int = maxi(2, floori(from.distance_to(to) / 1.3))
+	for i: int in count:
+		var p: Vector3 = from.lerp(to, (i + 0.5) / count) + sideways * (0.4 if i % 2 == 0 else -0.4)
+		MeshKit.cylinder(parent, 0.69, 0.20, p + Vector3.UP * 0.12, Palette.STONE, 6, 0.59)
+
+
 static func _strip(parent: Node3D, from: Vector3, to: Vector3, width: float,
 		height: float, color: Color) -> void:
 	var d: Vector3 = to - from
@@ -52,7 +134,7 @@ static func _strip(parent: Node3D, from: Vector3, to: Vector3, width: float,
 		(from + to) * 0.5 + Vector3.UP * height, color, atan2(d.x, d.z))
 
 
-static func _landmark(parent: Node3D, entry: Dictionary) -> void:
+static func landmark(parent: Node3D, entry: Dictionary) -> void:
 	var model := Node3D.new()
 	model.name = "Landmark_" + String(entry["id"])
 	model.position = MapGen.point(entry["pos"])
@@ -86,6 +168,8 @@ static func _landmark(parent: Node3D, entry: Dictionary) -> void:
 					Vector3(0, 7.0, 2.25) + offset * 1.8, Color("#d5c39c"))
 				blade.rotation.z = angle
 		"shrine":
+			if entry.has("radius"):
+				MeshKit.cylinder(model, 8.9, 0.035, Vector3.UP * 0.019, BANK, 13)
 			MeshKit.cylinder(model, 8.0, 0.05, Vector3.UP * 0.025, WATER, 13)
 			MeshKit.cylinder(model, 3.3, 0.32, Vector3.UP * 0.16, BANK, 9)
 			MeshKit.box(model, Vector3(4.1, 0.35, 2.4), Vector3(0, 0.18, 5.4), Palette.STONE)

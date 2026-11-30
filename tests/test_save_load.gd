@@ -223,8 +223,8 @@ func test_v2_classic_migration_keeps_a_marching_army_on_its_original_edge() -> v
 		"exchange", "wp_sw", "wp_nw", "wp_ne", "wp_se", "wp_w", "wp_e", "wp_s", "wp_n", "wp_s_in", "wp_n_in"]
 	legacy["nodes"] = (legacy["nodes"] as Array).filter(func(n: Dictionary) -> bool: return n["id"] in legacy_nodes)
 	legacy["edges"] = (legacy["edges"] as Array).filter(func(e: Array) -> bool: return e[0] in legacy_nodes and e[1] in legacy_nodes)
-	legacy.erase("routes")
-	legacy.erase("classic_revision")
+	for key: String in ["routes", "classic_revision", "river", "landmarks", "scenery", "woodlands"]:
+		legacy.erase(key)
 	Game.new_game(190, "normal", 3)
 	Game.map_data = legacy
 	Game.roads = RoadGraph.from_dict(legacy)

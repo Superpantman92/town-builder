@@ -168,6 +168,8 @@ static func restore(game: Object, snap: Dictionary, version: int = VERSION) -> S
 		root["map_data"] = MapGen.generate(0)
 	for n: String in root:
 		game.set(n, dec._dec(root[n]))
+	if not root.has("scouted_tracks"):
+		game.set("scouted_tracks", {})
 	if version < 3 and game.get("map_style") == MapGen.CLASSIC:
 		_upgrade_classic(game)
 	for o: Object in dec._objs:

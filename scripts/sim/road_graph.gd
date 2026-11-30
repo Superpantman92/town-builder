@@ -87,7 +87,7 @@ func nodes_within(origins: Array[String], hops: int) -> Dictionary:
 
 
 ## Dijkstra. Returns node ids from `from` to `to`, or [] if unreachable.
-func shortest_path(from: String, to: String, excluded: Dictionary = {}) -> Array[String]:
+func shortest_path(from: String, to: String, excluded: Dictionary = {}, blocked: Dictionary = {}) -> Array[String]:
 	var result: Array[String] = []
 	if not nodes.has(from) or not nodes.has(to):
 		return result
@@ -106,7 +106,7 @@ func shortest_path(from: String, to: String, excluded: Dictionary = {}) -> Array
 			break
 		closed[cur] = true
 		for nb: String in adjacency[cur]:
-			if closed.has(nb) or (not excluded.is_empty() and excluded.has(edge_key(cur, nb))):
+			if closed.has(nb) or blocked.has(nb) or (not excluded.is_empty() and excluded.has(edge_key(cur, nb))):
 				continue
 			var d: float = float(dist[cur]) + edge_length(cur, nb) / march_speed(cur, nb)
 			if not dist.has(nb) or d < float(dist[nb]):
@@ -122,6 +122,41 @@ func shortest_path(from: String, to: String, excluded: Dictionary = {}) -> Array
 		node = prev[node]
 		result.push_front(node)
 	return result
+
+
+## A detour from a node or a point on a road. The first edge can be partly walked.
+func route_via(edge: Array[String], position: Vector3, via: String, to: String) -> Dictionary:
+	var best: Dictionary = {}
+	var best_cost: float = INF
+	var between_nodes: bool = edge[0] != edge[1]
+	for i: int in (2 if between_nodes else 1):
+		var start: String = edge[i]
+		var behind: String = edge[1 - i]
+		if start == to:
+			continue
+		var blocked: Dictionary = {to: true}
+		if between_nodes:
+			blocked[behind] = true
+		var first: Array[String] = shortest_path(start, via, {}, blocked)
+		if first.is_empty():
+			continue
+		blocked.erase(to)
+		for j: int in range(first.size() - 1):
+			blocked[first[j]] = true
+		var finish: Array[String] = shortest_path(via, to, {}, blocked)
+		if finish.is_empty():
+			continue
+		finish.pop_front()
+		first.append_array(finish)
+		var walked: float = 0.0
+		if between_nodes:
+			first.push_front(behind)
+			walked = position.distance_to(position_of(behind))
+		var cost: float = march_length(first, walked)
+		if cost < best_cost:
+			best_cost = cost
+			best = {"path": first, "length": path_length(first), "travelled": walked}
+	return best
 
 
 func path_length(path: Array[String]) -> float:

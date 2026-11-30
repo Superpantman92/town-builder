@@ -753,3 +753,7 @@ Classic keeps all four capitals, both forts, the Exchange and the original roads
 On Classic, fords slow marching to 75% of normal speed. Their battle front is 6 m wide and attackers deal 5% less damage. Passes keep normal march speed and use a 6 m battle front. Defenders deal 15% more damage and their archers have 15% more range. Forest tracks keep normal march speed and use the forest's 30% ranged accuracy penalty and restriction on Skirmish kiting. Bridges keep normal march speed and have a 4 m battle front.
 
 Save format 3 upgrades older Classic saves to the expanded layout. Existing marches keep their path and position. Generated maps keep their stored layouts.
+
+The 7 m river has four fords and four road bridges. Cliffs bracket the northern passes. Patchwork fields, hamlets, watchtowers, ruins, Windmill Hill, Lake Shrine and roadside signs sit clear of roads and town plots. Classic uses up to 440 pines and broadleaves and 105 rocks, clustered in woodlands and rendered as instances.
+
+The minimap reveals a forest track after a player army marches on it or while the player has map-wide intel. It remembers tracks charted by armies across saves. Road tooltips show march speed and combat terrain. With a formed army in Attack or Raid mode, select a road junction before the destination to preview a detour. Select the junction again to clear it. The preview colours each leg by route type and uses the march time of the chosen route.

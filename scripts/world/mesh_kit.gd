@@ -70,6 +70,45 @@ static func banner(parent: Node3D, pos: Vector3, color: Color, height: float = 4
 	box(parent, Vector3(1.4, 0.9, 0.06), pos + Vector3(0.7, height - 0.55, 0), color)
 
 
+## Bake a temporary tree of static, single-colour kit pieces into one surface.
+static func bake_primitives(parent: Node3D, source: Node3D, batch_name: String) -> void:
+	if source.get_child_count() > 0:
+		var surface := SurfaceTool.new()
+		surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+		_append_primitives(surface, source, Transform3D.IDENTITY)
+		surface.index()
+		var mat := StandardMaterial3D.new()
+		mat.vertex_color_use_as_albedo = true
+		mat.vertex_color_is_srgb = true
+		mat.roughness = 0.9
+		surface.set_material(mat)
+		var batch := MeshInstance3D.new()
+		batch.name = batch_name
+		batch.mesh = surface.commit()
+		batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		parent.add_child(batch)
+	source.free()
+
+
+static func _append_primitives(surface: SurfaceTool, node: Node3D, xf: Transform3D) -> void:
+	var transform: Transform3D = xf * node.transform
+	if node is MeshInstance3D:
+		var part: MeshInstance3D = node
+		var arrays: Array = part.mesh.surface_get_arrays(0)
+		var mat: StandardMaterial3D = part.material_override
+		var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+		var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX] if arrays[Mesh.ARRAY_INDEX] != null \
+			else PackedInt32Array(range(vertices.size()))
+		var normal_basis: Basis = transform.basis.inverse().transposed()
+		surface.set_color(mat.albedo_color)
+		for index: int in indices:
+			surface.set_normal((normal_basis * normals[index]).normalized())
+			surface.add_vertex(transform * vertices[index])
+	for child: Node3D in node.get_children():
+		_append_primitives(surface, child, transform)
+
+
 ## Plain imported models can be instanced without dropping scripts, alternate
 ## surfaces, or other children from a custom replacement.
 static func rigid_mesh(model: Node3D) -> MeshInstance3D:

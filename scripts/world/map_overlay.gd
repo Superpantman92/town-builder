@@ -42,7 +42,7 @@ static func terrain_markers(roads: RoadGraph) -> Array[Dictionary]:
 		return out
 	for id: String in roads.nodes:
 		var t: String = Terrain.of_node(id, roads)
-		if ICON_TYPES.has(t):
+		if ICON_TYPES.has(t) or t == "pass":
 			out.append({"type": t, "pos": roads.position_of(id) + Vector3(0, 0, 4.5), "where": id})
 	for e: Array in roads.edges:
 		var t: String = Terrain.of_edge(e[0], e[1], roads)
