@@ -728,6 +728,7 @@ func _run_summary() -> Dictionary:
 		"town_life": (_g().town_life.stats as Dictionary).duplicate(true),
 		"sieges": _g().sieges.summary(),
 		"chronicle": _chronicle_summary(),
+		"accords": _accords_summary(),
 	}
 	var owners: Array[String] = _g().lords()
 	var most_towns: int = 0
@@ -746,6 +747,45 @@ func _run_summary() -> Dictionary:
 		if t != null and t.owner != String(original[id]):
 			(summary["changed_towns"] as Array).append({"town": id, "from": original[id], "to": t.owner})
 	return summary
+
+
+## Issue #219: Diplomacy 3 stats of this run (peace terms, vassals, marriages, hostages).
+func _accords_summary() -> Dictionary:
+	var ac: Accords = _g().accords
+	var out: Dictionary = (ac.stats as Dictionary).duplicate(true)
+	out["vassals_end"] = (ac.vassals as Dictionary).size()
+	out["marriages_end"] = (ac.marriages as Array).size()
+	out["hostages_end"] = (ac.hostages as Array).size()
+	return out
+
+
+## Issue #219: one line over every run's Diplomacy 3 stats plus eliminations
+## and decisive matches (targets: fewer eliminations, still decisive).
+static func accords_line(runs: Array) -> String:
+	var n: int = maxi(1, runs.size())
+	var tot: Dictionary = {}
+	var terms: Dictionary = {}
+	var elims: int = 0
+	var decisive: int = 0
+	for run: Dictionary in runs:
+		var s: Dictionary = run.get("summary", {})
+		elims += (s.get("eliminated_owners", []) as Array).size()
+		if String(s.get("winner", "")) != "":
+			decisive += 1
+		var ac: Dictionary = s.get("accords", {})
+		for k: String in ac:
+			if ac[k] is Dictionary:
+				for kk: String in ac[k]:
+					terms[kk] = int(terms.get(kk, 0)) + int(ac[k][kk])
+			else:
+				tot[k] = int(tot.get(k, 0)) + int(ac[k])
+	return "Diplomacy 3: peace offers %d, deals %d (terms %s), refused %d, broken %d. Spared lords %d, vassals sworn %d (%d still vassals at the end), rebellions %d, independence %d, rebels crushed %d, vassal tribute %d gold. Marriages %d, inheritances %d, claims won %d. Hostages %d (executed %d, released %d). Eliminations %d (%.2f per match), decisive matches %d/%d." % [
+		int(tot.get("peace_offers", 0)), int(tot.get("peace_deals", 0)), JSON.stringify(terms), int(tot.get("peace_refused", 0)),
+		int(tot.get("peace_breaks", 0)), int(tot.get("spared", 0)), int(tot.get("vassals", 0)), int(tot.get("vassals_end", 0)),
+		int(tot.get("rebellions", 0)), int(tot.get("independence", 0)), int(tot.get("rebels_crushed", 0)), int(tot.get("tribute_gold", 0)),
+		int(tot.get("marriages", 0)), int(tot.get("inheritances", 0)), int(tot.get("claims_won", 0)),
+		int(tot.get("hostages", 0)), int(tot.get("executed", 0)), int(tot.get("released", 0)),
+		elims, float(elims) / float(n), decisive, runs.size()]
 
 
 ## Issue #214: chronicle entries, drama histogram and heroes of this run.
@@ -981,7 +1021,7 @@ static func human_aggregate(runs: Array) -> Dictionary:
 	var agg: Dictionary = {"runs": 0, "wins": 0, "results": {}, "first_raid_on_avg_s": -1.0, "never_raided": 0,
 		"attacked_avg": 0.0, "units_lost_avg": 0.0, "towns_lost": 0, "grain_desertions": 0,
 		"boring_stretches": 0, "runs_with_boring": 0, "longest_quiet_max_s": 0.0, "longest_quiet_avg_s": 0.0,
-		"final_crowns_avg": 0.0, "crowns_curve_avg": [], "apm_avg": 0.0, "pacts": 0, "commanders": 0}
+		"final_crowns_avg": 0.0, "crowns_curve_avg": [], "apm_avg": 0.0, "pacts": 0, "commanders": 0, "d3": {}}
 	var raid_sum: float = 0.0
 	var raid_n: int = 0
 	var curves: Array = []
@@ -1013,6 +1053,8 @@ static func human_aggregate(runs: Array) -> Dictionary:
 		var bot: Dictionary = h.get("bot", {})
 		agg["pacts"] = int(agg["pacts"]) + int(bot.get("pacts_signed", 0))
 		agg["commanders"] = int(agg["commanders"]) + int(bot.get("commanders_hired", 0))
+		for k: String in ["peace_tries", "peace_deals", "fealty_demands", "vassals_won", "independence", "rebellions", "hostages_released", "marriage_tries", "marriages"]:
+			agg["d3"][k] = int(agg["d3"].get(k, 0)) + int(bot.get(k, 0))
 		curves.append(h["crowns_curve"])
 	var n: int = int(agg["runs"])
 	if n > 0:
@@ -1320,6 +1362,7 @@ static func markdown(report: Dictionary) -> String:
 	lines.append(trade_roads_line(report["runs"], dip))
 	lines.append(sieges_line(report["runs"]))
 	lines.append(chronicle_line(report["runs"]))
+	lines.append(accords_line(report["runs"]))
 	if String(meta.get("player_mode", "ai")) == "human_like":
 		lines.append_array(human_markdown(report))
 	return "\n".join(lines)
@@ -1351,6 +1394,7 @@ static func human_markdown(report: Dictionary) -> Array[String]:
 			int(a["grain_desertions"]), int(a["boring_stretches"]), int(a["runs_with_boring"]),
 			float(a["longest_quiet_max_s"]) / 60.0, float(a["longest_quiet_avg_s"]) / 60.0,
 			float(a["final_crowns_avg"]), str(a["crowns_curve_avg"]), float(a["apm_avg"]), int(a["pacts"]), int(a["commanders"])])
+		lines.append("Human-like Diplomacy 3: %s." % _json_inline(a.get("d3", {})))
 	return lines
 
 

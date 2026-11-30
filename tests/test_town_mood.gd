@@ -281,7 +281,7 @@ func test_old_save_gets_a_fresh_town_mood() -> void:
 	assert_eq(Game.town_mood(Game.PLAYER_TOWN), TownMood.num("mood", "start", 60.0))
 	assert_eq(Game.reputation_of(Game.PLAYER_TOWN), 0.0)
 	assert_eq(Game._life_acc, 0.0)
-	assert_eq(SaveGame.VERSION, 9)
+	assert_eq(SaveGame.VERSION, 10)
 
 
 func test_mood_line_and_panel_text() -> void:

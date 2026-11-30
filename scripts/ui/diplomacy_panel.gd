@@ -99,6 +99,8 @@ func _ready() -> void:
 		_rows[o] = {"bar": bar, "status": st, "gift": gift, "propose": prop, "break": brk,
 			"deal": deal, "target": target, "send": send, "treaties": tlabel, "break_treaty": tbreak, "embargo": emb}
 		_build_ops_row(col, o)
+		_build_peace_row(col, o)
+	_build_vassal_box(col)
 	col = trade_box
 	var board := HBoxContainer.new()
 	col.add_child(board)
@@ -273,6 +275,8 @@ func refresh() -> void:
 		if not Game.trade_roads.embargo(o, Game.PLAYER_TOWN).is_empty():
 			(row["treaties"] as Label).text = ", ".join(parts + PackedStringArray(["Embargo on you %ds" % maxi(0, int(float(Game.trade_roads.embargo(o, Game.PLAYER_TOWN)["until"]) - Game.clock))]))
 		_refresh_ops_row(o)
+		_refresh_peace_row(o)
+	_refresh_vassals()
 
 
 func _toggle_embargo(o: String) -> void:
@@ -452,3 +456,218 @@ func _call_off(o: String) -> void:
 	var op: Dictionary = _op_with(o)
 	if not op.is_empty():
 		_say(Game.cancel_joint_attack(Game.PLAYER_TOWN, int(op["id"])), "Joint attack called off (trust falls)", "Can't call it off")
+
+
+# --- Issue #219: Diplomacy 3 (peace terms builder, marriage, fealty, vassals) ---
+
+var _peace_rows: Dictionary = {}
+var _vassal_list: Label
+var _vassal_status: Label
+var _buy_btn: Button
+var _rebel_btn: Button
+var _hostage_box: VBoxContainer
+
+
+func _build_peace_row(col: Control, o: String) -> void:
+	var r := HBoxContainer.new()
+	r.name = "Peace_%s" % o
+	col.add_child(r)
+	var ws := Label.new()
+	ws.add_theme_font_size_override("font_size", 11)
+	ws.custom_minimum_size = Vector2(70, 0)
+	r.add_child(ws)
+	var trib := OptionButton.new()
+	trib.focus_mode = Control.FOCUS_NONE
+	for t: String in ["No tribute", "They pay", "You pay"]:
+		trib.add_item(t)
+	trib.tooltip_text = "Tribute in gold per minute for the length of the peace"
+	r.add_child(trib)
+	var gold := SpinBox.new()
+	gold.min_value = 1
+	gold.max_value = Accords.sec("peace", "tribute_max", 12)
+	gold.value = Accords.sec("peace", "tribute_default", 3)
+	gold.suffix = "g/min"
+	r.add_child(gold)
+	var cede := OptionButton.new()
+	cede.focus_mode = Control.FOCUS_NONE
+	cede.tooltip_text = "A fort (or a town that is not a last town) changes hands"
+	r.add_child(cede)
+	var lift := CheckBox.new()
+	lift.text = "Lift embargo"
+	lift.focus_mode = Control.FOCUS_NONE
+	lift.tooltip_text = "Whoever holds an embargo between you lifts it"
+	r.add_child(lift)
+	var host := OptionButton.new()
+	host.focus_mode = Control.FOCUS_NONE
+	for t: String in ["No hostage", "Their hostage", "Your hostage"]:
+		host.add_item(t)
+	host.tooltip_text = "A hostage guarantees the peace: break it and the holder may execute them"
+	r.add_child(host)
+	var offer := _btn(r, "Offer peace", "End the war on these terms; the lord weighs war score, personality and your reputation",
+		func() -> void: _offer_peace(o))
+	offer.name = "OfferPeace_%s" % o
+	var marry := _btn(r, "Marriage", "Propose a marriage pact: long peace, +1 crown each, an inheritance claim if a spouse falls",
+		func() -> void: _marry(o))
+	var fealty := _btn(r, "Demand fealty", "A beaten lord kneels as your vassal: tribute, joins your wars, +1 crown",
+		func() -> void: _demand_fealty(o))
+	for c: Control in [trib, cede, host]:
+		(c as OptionButton).item_selected.connect(func(_i: int) -> void: refresh())
+	_peace_rows[o] = {"row": r, "ws": ws, "trib": trib, "gold": gold, "cede": cede, "cede_ids": ["", "", ""],
+		"lift": lift, "host": host, "offer": offer, "marry": marry, "fealty": fealty}
+
+
+func _build_vassal_box(col: Control) -> void:
+	var box := VBoxContainer.new()
+	box.name = "Vassals"
+	col.add_child(box)
+	var head := HBoxContainer.new()
+	box.add_child(head)
+	var title := _lbl("Vassals, marriages & hostages")
+	title.theme_type_variation = "Heading"
+	title.add_theme_font_size_override("font_size", 15)
+	head.add_child(title)
+	_vassal_status = _lbl("")
+	_vassal_status.name = "VassalStatus"
+	_vassal_status.add_theme_font_size_override("font_size", 11)
+	_vassal_status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(_vassal_status)
+	_buy_btn = _btn(head, "Buy freedom", "Pay your liege to end your vassalage", func() -> void:
+		_say(Game.buy_independence(Game.PLAYER_TOWN), "You are free", Game.independence_block_reason(Game.PLAYER_TOWN, "buy")))
+	_rebel_btn = _btn(head, "Rebel", "Rise against your liege (needs enough power, or a hated liege)", func() -> void:
+		_say(Game.declare_independence(Game.PLAYER_TOWN), "You rise against your liege!", Game.independence_block_reason(Game.PLAYER_TOWN, "rebel")))
+	_vassal_list = _lbl("")
+	_vassal_list.name = "VassalList"
+	_vassal_list.add_theme_font_size_override("font_size", 11)
+	_vassal_list.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(_vassal_list)
+	_hostage_box = VBoxContainer.new()
+	_hostage_box.name = "Hostages"
+	box.add_child(_hostage_box)
+
+
+## Peace terms set in `o`'s builder row (owners resolved).
+func peace_terms_for(o: String) -> Dictionary:
+	if not _peace_rows.has(o):
+		return {}
+	var r: Dictionary = _peace_rows[o]
+	var me: String = Game.PLAYER_TOWN
+	var t: Dictionary = {}
+	var trib: int = (r["trib"] as OptionButton).selected
+	if trib > 0:
+		t["gold_per_min"] = int((r["gold"] as SpinBox).value)
+		t["payer"] = o if trib == 1 else me
+		t["payee"] = me if trib == 1 else o
+	var ci: int = (r["cede"] as OptionButton).selected
+	var cid: String = String((r["cede_ids"] as Array)[ci]) if ci >= 0 and ci < (r["cede_ids"] as Array).size() else ""
+	if cid != "":
+		t["cede"] = cid
+		t["cede_from"] = o if ci == 1 else me
+		t["cede_name"] = Game.site(cid).display_name
+	if (r["lift"] as CheckBox).button_pressed:
+		if not Game.trade_roads.embargo(me, o).is_empty():
+			t["lift_by"] = me
+		elif not Game.trade_roads.embargo(o, me).is_empty():
+			t["lift_by"] = o
+	var h: int = (r["host"] as OptionButton).selected
+	if h > 0:
+		t["hostage_from"] = o if h == 1 else me
+	return t
+
+
+func _refresh_peace_row(o: String) -> void:
+	if not _peace_rows.has(o):
+		return
+	var r: Dictionary = _peace_rows[o]
+	var me: String = Game.PLAYER_TOWN
+	var ws: float = Game.war_score(me, o)
+	(r["ws"] as Label).text = "War %+d%%" % roundi(ws * 100.0) if Game.at_war(me, o) else "No war"
+	(r["ws"] as Label).tooltip_text = "War score: power, towns, crowns and blows dealt (+ = you are winning)"
+	var cede: OptionButton = r["cede"]
+	var theirs: String = Game.cede_candidate(o)
+	var mine: String = Game.cede_candidate(me)
+	var ids: Array = ["", theirs, mine]
+	if ids != (r["cede_ids"] as Array) or cede.item_count == 0:
+		var keep: int = maxi(cede.selected, 0)
+		cede.clear()
+		cede.add_item("No land")
+		cede.add_item("They cede %s" % Game.site(theirs).display_name if theirs != "" else "They have no land to cede")
+		cede.add_item("You cede %s" % Game.site(mine).display_name if mine != "" else "You have no land to cede")
+		cede.set_item_disabled(1, theirs == "")
+		cede.set_item_disabled(2, mine == "")
+		r["cede_ids"] = ids
+		cede.select(keep if String(ids[keep]) != "" or keep == 0 else 0)
+	var terms: Dictionary = peace_terms_for(o)
+	var reason: String = Game.treaty_block_reason(me, o, "peace", terms)
+	var offer: Button = r["offer"]
+	offer.disabled = reason != ""
+	offer.tooltip_text = reason if reason != "" else "Offer %s" % Treaties.describe("peace", terms, me, o, Game._them_name)
+	var mr: String = Game.treaty_block_reason(me, o, "marriage")
+	(r["marry"] as Button).disabled = mr != ""
+	(r["marry"] as Button).tooltip_text = mr if mr != "" else "Propose %s" % Treaties.describe("marriage", {}, me, o, Game._them_name)
+	var fr: String = Game.fealty_block_reason(me, o)
+	(r["fealty"] as Button).disabled = fr != ""
+	(r["fealty"] as Button).tooltip_text = fr if fr != "" else "Demand that %s kneel as your vassal" % Game.owner_name(o)
+
+
+func _refresh_vassals() -> void:
+	if _vassal_list == null:
+		return
+	var me: String = Game.PLAYER_TOWN
+	var liege: String = Game.accords.liege_of(me)
+	_vassal_status.text = "You are a vassal of %s (%d gold/min)" % [Game.owner_name(liege),
+		int(Accords.sec("vassal", "tribute_gold_per_min", 4))] if liege != "" else "You are a free lord"
+	_buy_btn.visible = liege != ""
+	_rebel_btn.visible = liege != ""
+	if liege != "":
+		var br: String = Game.independence_block_reason(me, "buy")
+		_buy_btn.disabled = br != ""
+		_buy_btn.tooltip_text = br if br != "" else "Pay %d gold to %s for your freedom" % [int(Accords.sec("vassal", "buyout_gold", 400)), Game.owner_name(liege)]
+		var rr: String = Game.independence_block_reason(me, "rebel")
+		_rebel_btn.disabled = rr != ""
+		_rebel_btn.tooltip_text = rr if rr != "" else "Rise against %s: war, but no oathbreaker crown" % Game.owner_name(liege)
+	var lines: PackedStringArray = []
+	for v: String in Game.accords.vassals:
+		lines.append("%s: vassal of %s" % [Game._them_name(v).capitalize(), Game._them_name(Game.accords.liege_of(v))])
+	for m: Dictionary in Game.accords.marriages:
+		var names: Array = m["names"]
+		lines.append("%s and %s married (%s weds %s)" % [Game._them_name(String(m["a"])).capitalize(), Game._them_name(String(m["b"])),
+			String(names[0]), String(names[1])])
+	for c: Dictionary in Game.accords.claims:
+		lines.append("%s claims %s (inheritance of %s)" % [Game._them_name(String(c["claimant"])).capitalize(),
+			Game.site(String(c["site"])).display_name, Game.owner_name(String(c["house"]))])
+	_vassal_list.text = "No vassals, marriages or claims yet." if lines.is_empty() else "\n".join(lines)
+	for c: Node in _hostage_box.get_children():
+		c.queue_free()
+	for h: Dictionary in Game.accords.hostages:
+		var row := HBoxContainer.new()
+		_hostage_box.add_child(row)
+		var l := _lbl("%s, hostage of %s held by %s%s" % [String(h["name"]).capitalize(), Game._them_name(String(h["giver"])),
+			Game._them_name(String(h["holder"])), " (forfeit)" if int(h["treaty_id"]) < 0 else ""])
+		l.add_theme_font_size_override("font_size", 11)
+		row.add_child(l)
+		if String(h["holder"]) == me:
+			var id: int = int(h["id"])
+			_btn(row, "Release", "Send the hostage home (+reputation; the treaty loses its guarantee)", func() -> void:
+				_say(Game.release_hostage(me, id), "Hostage released", "Can't"))
+			_btn(row, "Execute", "Execute the hostage (-reputation; under a live treaty this breaks it)", func() -> void:
+				_say(Game.execute_hostage(me, id), "Hostage executed", "Can't"))
+
+
+func _offer_peace(o: String) -> void:
+	var r: Dictionary = Game.propose_treaty(Game.PLAYER_TOWN, o, "peace", peace_terms_for(o))
+	var text: String = "%s %s: %s" % [Game.owner_name(o), "accepts peace" if bool(r.get("accepted", false)) else "refuses", String(r.get("reason", ""))]
+	var c: Dictionary = r.get("counter", {})
+	if not c.is_empty():
+		text += " (would take %s)" % Treaties.describe(String(c["kind"]), c["terms"], Game.PLAYER_TOWN, o, Game._them_name)
+	_say(bool(r.get("accepted", false)), text, text)
+
+
+func _marry(o: String) -> void:
+	var r: Dictionary = Game.propose_treaty(Game.PLAYER_TOWN, o, "marriage")
+	var text: String = "%s %s: %s" % [Game.owner_name(o), "agrees to the marriage" if bool(r.get("accepted", false)) else "declines", String(r.get("reason", ""))]
+	_say(bool(r.get("accepted", false)), text, text)
+
+
+func _demand_fealty(o: String) -> void:
+	var r: Dictionary = Game.demand_fealty(Game.PLAYER_TOWN, o)
+	_say(bool(r.get("accepted", false)), "%s kneels as your vassal" % Game.owner_name(o), String(r.get("reason", "")))

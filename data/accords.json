@@ -1,0 +1,219 @@
+{
+	"_comment": "Issue #219 Diplomacy 3: peace with terms, vassalage, marriages and hostages. Read via Accords.cfg(). GDD section 48.",
+	"peace": {
+		"_comment": "A peace treaty ends a war (needs at_war) on negotiated terms. Values are in 'judge points' like DiploJudge.",
+		"duration_s": 720,
+		"base": -0.4,
+		"w_war_score": 2.2,
+		"w_reputation": 0.8,
+		"w_relation": 0.8,
+		"w_grudge": 0.25,
+		"w_betrayed_me": 2.0,
+		"w_gold": 0.18,
+		"cede_town": 3.2,
+		"cede_fort": 1.4,
+		"lift_embargo": 0.6,
+		"hostage": 0.9,
+		"tribute_default": 3,
+		"tribute_max": 12,
+		"counter_band": 3.0,
+		"break_rep_mult": 2.0,
+		"break_relation_others": -40,
+		"break_grudge": 8.0,
+		"ai_every_s": 90,
+		"ai_first_s": 300,
+		"ai_desire_at": 0.3,
+		"stats_window_s": 300
+	},
+	"war_score": {
+		"_comment": "-1..1 from the judge's side: power ratio, towns, crowns and recent wins.",
+		"w_power": 0.45,
+		"w_towns": 0.25,
+		"w_crowns": 0.08,
+		"w_grudge": 0.05
+	},
+	"personalities": {
+		"baron": {
+			"peace": 0.6,
+			"marriage": 0.8,
+			"vassal_accept": 0.85,
+			"rebel": 0.6,
+			"execute": 0.15,
+			"demand": 0.8
+		},
+		"warlord": {
+			"peace": -0.6,
+			"marriage": -0.3,
+			"vassal_accept": 0.55,
+			"rebel": 1.4,
+			"execute": 0.75,
+			"demand": 1.4
+		},
+		"merchant": {
+			"peace": 0.4,
+			"marriage": 0.5,
+			"vassal_accept": 0.8,
+			"rebel": 1.0,
+			"execute": 0.3,
+			"demand": 1.1
+		}
+	},
+	"vassal": {
+		"_comment": "A beaten lord swears fealty instead of losing its last town. tribute_gold_per_min flows to the liege; the liege gets crowns_per_vassal (max crowns_max). Others may only attack a vassal while they are at war with its liege.",
+		"tribute_gold_per_min": 4,
+		"crowns_per_vassal": 1,
+		"crowns_max": 2,
+		"max_kneels": 2,
+		"spared_garrison": 4,
+		"rebel_check_s": 60,
+		"rebel_min_s": 240,
+		"rebel_ratio": 0.9,
+		"rebel_rep": -25,
+		"rebel_grudge": 4.0,
+		"rebel_chance": 0.25,
+		"rebel_war_bias": 1.5,
+		"liege_war_bias": 1.6,
+		"buyout_gold": 400,
+		"buyout_min_s": 180,
+		"independence_ratio": 0.9,
+		"rebel_relation": -40,
+		"crushed_grudge": 3.0,
+		"player_kneels": true,
+		"ai_demand_ratio": 2.5
+	},
+	"marriage": {
+		"_comment": "A long alliance through a marriage pact: peace, +crowns each, an inheritance claim if a spouse lord is eliminated.",
+		"duration_s": 1500,
+		"min_relation": 15,
+		"base": -0.5,
+		"w_relation": 2.0,
+		"w_grudge": 0.4,
+		"w_power": 0.5,
+		"w_reputation": 0.6,
+		"crowns": 1,
+		"claim_bias": 1.8,
+		"ai_every_s": 150,
+		"ai_first_s": 360,
+		"ai_desire_at": 0.4,
+		"break_rep_mult": 1.5,
+		"names": [
+			"Lady Aveline",
+			"Lord Edric",
+			"Lady Rowena",
+			"Lord Osric",
+			"Lady Maud",
+			"Lord Godric",
+			"Lady Isolde",
+			"Lord Aldwin"
+		]
+	},
+	"hostage": {
+		"_comment": "A hostage guarantees a treaty. Released when it ends; executed (or released) when the giver betrays it.",
+		"names": [
+			"young Tristan",
+			"Lady Elinor",
+			"squire Alaric",
+			"Lady Gwendolyn",
+			"young Percival",
+			"Lady Beatrix",
+			"squire Cedric",
+			"Lady Margery"
+		],
+		"execute_rep": -10,
+		"release_rep": 6,
+		"betray_guard": 0.5,
+		"max_held": 3
+	},
+	"lines": {
+		"baron": {
+			"peace": [
+				"Peace, then, on honest terms. The Baron keeps his seal.",
+				"Let the ink dry and the swords rest, {player}."
+			],
+			"fealty": [
+				"The Baron accepts your knee. Serve well and you will be protected.",
+				"Kneel, and keep your hall. Order is mercy."
+			],
+			"kneel": [
+				"I yield my sword and keep my people. Command me, liege.",
+				"The Baron bends, but he does not break."
+			],
+			"rebel": [
+				"My oath was to a just lord. You are not one.",
+				"The Baron's banner flies free again."
+			],
+			"marriage": [
+				"Two houses, one table. Let the bells ring, {player}.",
+				"A wedding! The Baron gives his blessing and his kin."
+			],
+			"execute": [
+				"Justice is grim work. The hostage pays for the oath you broke.",
+				"I take no joy in it. Your treachery chose this."
+			],
+			"release": [
+				"Your hostage goes home. The Baron does not war on children.",
+				"Take them back. Honour is not a bargaining chip."
+			]
+		},
+		"warlord": {
+			"peace": [
+				"Peace. For now. Pay on time.",
+				"Fine. Your blood isn't worth the boots I'd wear out."
+			],
+			"fealty": [
+				"Kneel lower. Good. Now you fight for me.",
+				"You live because you are useful. Remember it."
+			],
+			"kneel": [
+				"...I kneel. For now.",
+				"Take my oath. Watch your back."
+			],
+			"rebel": [
+				"Your leash snapped, old master. Run.",
+				"I knelt to the strong. You are not strong anymore."
+			],
+			"marriage": [
+				"A wedding feast! Bring the ale, and the spears.",
+				"Blood ties. Useful, until they're not."
+			],
+			"execute": [
+				"The hostage hangs at dawn. Your fault.",
+				"You broke the deal. I keep my promises too."
+			],
+			"release": [
+				"Take your brat back. I've no use for mouths.",
+				"Released. Don't make me regret it."
+			]
+		},
+		"merchant": {
+			"peace": [
+				"Peace is profitable. Sign here, and here.",
+				"A fair settlement, {player}. The ledgers balance."
+			],
+			"fealty": [
+				"A vassal is a steady client. Welcome to the firm.",
+				"You keep your town; I keep a share. Business."
+			],
+			"kneel": [
+				"A junior partnership, then. Better than bankruptcy.",
+				"I sign your contract, liege. Under protest."
+			],
+			"rebel": [
+				"Our contract is void. Your terms were robbery.",
+				"The firm is independent once more."
+			],
+			"marriage": [
+				"A merger of houses! The dowry is generous.",
+				"Two trading houses joined. Splendid for business."
+			],
+			"execute": [
+				"A broken contract has a price, and the hostage paid it.",
+				"Collateral is forfeit when the debtor defaults."
+			],
+			"release": [
+				"The collateral goes home. Goodwill is worth more.",
+				"Released, with my compliments. Remember who was kind."
+			]
+		}
+	}
+}

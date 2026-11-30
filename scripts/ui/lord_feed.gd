@@ -129,8 +129,8 @@ func refresh() -> void:
 			_answer_text.hide()
 			var kind: String = String(p.get("kind", ""))
 			_card_title.text = ("%s begs for aid" if kind == "aid" else "%s: attack together?" if kind == "joint_op"
-				else "%s proposes") % Game.owner_name(from)
-			_counter_btn.visible = kind not in ["aid", "joint_op"]
+				else "%s demands your fealty" if kind == "fealty" else "%s proposes") % Game.owner_name(from)
+			_counter_btn.visible = kind not in ["aid", "joint_op", "fealty"]
 			_card_title.add_theme_color_override("font_color", _color(from))
 			_card_crest.modulate = _color(from)
 			var text: String = String(p["text"])

@@ -12,7 +12,9 @@ extends AiController
 ##   army, commander) through the AI economy plus its own mixed train list;
 ## - it trains counters to what its intel shows, picks stances, raids weak
 ##   neighbours, sells surplus with the Bank slider, signs a pact or two and
-##   recruits commanders.
+##   recruits commanders;
+## - issue #219: sues for peace when losing, demands fealty from a beaten
+##   lord, frees itself from vassalage, releases hostages, marries once.
 ## Never used in a real match: only the harness and tests create it.
 
 var cfg: Dictionary = {}
@@ -254,6 +256,7 @@ func think() -> void:
 	_step("sell", func() -> String: return _sell_slider(t))
 	_step("diplomacy", func() -> String: return _pact())
 	_step("allies", func() -> String: return _allies())
+	_step("accords", func() -> String: return _accords())
 
 
 func _step(kind: String, fn: Callable) -> void:
@@ -460,3 +463,87 @@ func _allies() -> String:
 				return "joint:%s:%s" % [ally, target]
 			return "joint_refused:%s" % ally
 	return ""
+
+
+## Issue #219: Diplomacy 3 like a player reading the Diplomacy panel. Buys or
+## fights its way out of vassalage, sues for peace when a war goes badly (or
+## names terms when it is winning), demands fealty from a beaten lord, sends
+## home hostages it has held a while and arranges one marriage.
+var _next_peace_try: float = 0.0
+var _next_marriage_try: float = 0.0
+
+
+func _accords() -> String:
+	var now: float = float(Game.clock)
+	if Game.accords == null or not Game.campaign.allows("diplomacy"):
+		return ""
+	if Game.accords.is_vassal(owner):
+		if Game.independence_block_reason(owner, "buy") == "" and Game.buy_independence(owner):
+			stats["independence"] = int(stats.get("independence", 0)) + 1
+			_mark_event()
+			return "bought_freedom"
+		if Game.independence_block_reason(owner, "rebel") == "" and Game.declare_independence(owner):
+			stats["rebellions"] = int(stats.get("rebellions", 0)) + 1
+			_mark_event()
+			return "rebelled"
+		return ""
+	var keep_s: float = _num("hostage_keep_s", 300.0)
+	for h: Dictionary in Game.accords.held_by(owner):
+		if now - float(h.get("since", now)) >= keep_s and Game.release_hostage(owner, int(h["id"])):
+			stats["hostages_released"] = int(stats.get("hostages_released", 0)) + 1
+			return "released"
+	if now >= _next_peace_try:
+		_next_peace_try = now + _num("peace_every_s", 120.0)
+		var out: String = _peace()
+		if out != "":
+			return out
+	if now >= maxf(_next_marriage_try, _num("marriage_from_s", 420.0)) and Game.accords.marriage_of(owner).is_empty():
+		_next_marriage_try = now + _num("marriage_every_s", 240.0)
+		return _marriage()
+	return ""
+
+
+func _peace() -> String:
+	for other: String in Game.lords():
+		if other == owner or Game.towns_held(other) == 0 or not Game.at_war(owner, other) or Game.at_peace(owner, other):
+			continue
+		var ws: float = Game.war_score(owner, other)
+		if ws >= _num("fealty_at_score", 0.6) and int(stats.get("fealty_demands", 0)) < int(_num("fealty_demands_max", 1)) \
+				and Game.fealty_block_reason(owner, other) == "":
+			stats["fealty_demands"] = int(stats.get("fealty_demands", 0)) + 1
+			if bool(Game.demand_fealty(owner, other).get("accepted", false)):
+				stats["vassals_won"] = int(stats.get("vassals_won", 0)) + 1
+				_mark_event()
+				return "fealty:%s" % other
+			continue
+		# Peace only when losing; a winning player keeps marching.
+		if ws > _num("peace_at_score", -0.3):
+			continue
+		var terms: Dictionary = Game.peace_terms_for(owner, other)
+		if Game.treaty_block_reason(owner, other, "peace", terms) != "":
+			terms = Game.counter_peace_terms(terms)
+			if Game.treaty_block_reason(owner, other, "peace", terms) != "":
+				continue
+		stats["peace_tries"] = int(stats.get("peace_tries", 0)) + 1
+		if bool(Game.propose_treaty(owner, other, "peace", terms).get("accepted", false)):
+			stats["peace_deals"] = int(stats.get("peace_deals", 0)) + 1
+			_mark_event()
+			return "peace:%s" % other
+	return ""
+
+
+func _marriage() -> String:
+	var best: String = ""
+	for other: String in Game.lords():
+		if other == owner or Game.towns_held(other) == 0 or Game.treaty_block_reason(owner, other, "marriage") != "":
+			continue
+		if best == "" or Game.diplomacy.relation(owner, other) > Game.diplomacy.relation(owner, best):
+			best = other
+	if best == "":
+		return ""
+	stats["marriage_tries"] = int(stats.get("marriage_tries", 0)) + 1
+	if bool(Game.propose_treaty(owner, best, "marriage").get("accepted", false)):
+		stats["marriages"] = int(stats.get("marriages", 0)) + 1
+		_mark_event()
+		return "marriage:%s" % best
+	return "tried_marriage:%s" % best

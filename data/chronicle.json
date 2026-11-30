@@ -64,6 +64,35 @@
 			"{a}'s {army} have seen enough battles to earn a name: {hero}."]},
 		"crisis": {"drama": 45, "lines": [
 			"Crisis strikes the realm: {thing}."]},
+		"peace_signed": {"drama": 40, "lines": [
+			"At last the war of {a} and {b} ends in peace: {thing}.",
+			"Heralds ride from {a}'s hall to {b}'s: peace is signed ({thing})."]},
+		"peace_broken": {"drama": 75, "lines": [
+			"{a} tears up the peace with {b}. The realm will not forget it.",
+			"The peace of {a} and {b} dies in fire: {a} marches again."]},
+		"fealty": {"drama": 65, "lines": [
+			"At {place} {a} kneels to {b} and keeps the hall as a vassal.",
+			"{a} swears fealty to {b} rather than fall: the banner flies beneath another."]},
+		"rebellion": {"drama": 70, "lines": [
+			"{a} rises against {b}: the oath of fealty is ash.",
+			"The vassal {a} throws off {b}'s yoke and marches free."]},
+		"independence": {"drama": 60, "lines": [
+			"{a} buys its freedom from {b} with {gold} gold.",
+			"{a} is a free lord again; {b} counts the gold."]},
+		"marriage": {"drama": 50, "lines": [
+			"{thing}: the houses of {a} and {b} are joined.",
+			"Bells ring across the realm: {thing}, and {a} and {b} are kin."]},
+		"inheritance": {"drama": 70, "lines": [
+			"{a} claims the inheritance of fallen {b}: {thing}.",
+			"Through the marriage bed, {a} inherits what is left of {b}: {thing}."]},
+		"claim_won": {"drama": 65, "lines": [
+			"{a} takes {place} by right of inheritance, and the old claim is settled."]},
+		"hostage_executed": {"drama": 80, "lines": [
+			"{a} executes {hero}, hostage of {b}, for a broken oath.",
+			"{hero}, {b}'s hostage, dies at {a}'s order. The realm shudders."]},
+		"hostage_released": {"drama": 35, "lines": [
+			"{a} sends {hero} home to {b} unharmed.",
+			"{hero} rides home to {b}, released by {a}."]},
 		"match_end": {"drama": 100, "lines": [
 			"{a} {thing}, and the chronicle closes on {place}."]}
 	},
