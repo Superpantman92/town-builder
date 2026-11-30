@@ -1,0 +1,21 @@
+{
+	"crown_target": 12,
+	"danger_margin": 2,
+	"time_limits_min": [30, 45, 60, 0],
+	"default_time_limit_min": 45,
+	"sample_every_s": 30,
+	"check_every_s": 1,
+	"sources": {
+		"town": 2,
+		"fort": 1,
+		"town_hall_levels": [3, 5],
+		"battles_per_crown": 4,
+		"battle_crowns_max": 3
+	},
+	"milestones": [
+		{"id": "great_walls", "name": "Great Walls", "kind": "building", "building": "wall", "level": 4, "crowns": 1},
+		{"id": "grand_market", "name": "Grand Market", "kind": "building", "building": "market", "level": 4, "crowns": 1},
+		{"id": "royal_treasury", "name": "Royal Treasury", "kind": "gold", "amount": 3000, "crowns": 1},
+		{"id": "great_host", "name": "Great Host", "kind": "army", "units": 60, "crowns": 1}
+	]
+}

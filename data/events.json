@@ -1,0 +1,31 @@
+{
+	"first_at_s": 300,
+	"interval_s": [180, 300],
+	"events": {
+		"bandits": {"name": "Bandit warband", "weight": 3, "duration_s": 240,
+			"units": {"footman": 6, "spearman": 3, "bowman": 3}, "per_minute_growth": 0.06,
+			"text": "A bandit warband gathers near %s!"},
+		"harvest": {"name": "Harvest festival", "weight": 2, "duration_s": 150, "grain_per_min": 30,
+			"text": "Harvest festival: every town gathers extra grain."},
+		"plague": {"name": "Plague", "weight": 1, "duration_s": 180, "kill_every_s": 45, "min_population": 3,
+			"text": "Plague strikes %s: citizens are dying."},
+		"iron_vein": {"name": "Iron vein", "weight": 2, "duration_s": 300, "iron_per_min": 25,
+			"text": "An iron vein is discovered near %s."},
+		"mercenaries": {"name": "Mercenary company", "weight": 2, "duration_s": 120, "cost_gold": 400,
+			"units": {"footman": 6, "spearman": 4, "bowman": 4}, "ai_take_after_s": 40, "ai_gold_reserve": 200,
+			"text": "A mercenary company offers its swords for %d gold."},
+		"winter": {"name": "Winter", "weight": 1, "duration_s": 210, "march_mult": 0.7, "grain_per_unit_per_min": 0.15,
+			"text": "Winter sets in: marches slow and armies eat more grain."}
+	},
+	"rivalry": {
+		"grudge": {"raid": 1.0, "tile": 0.2, "battle": 1.5, "capture": 5.0},
+		"goodwill_per_trade": 0.5,
+		"decay_per_min": 0.05,
+		"vengeance_at": 4.0,
+		"declare_every_s": 120,
+		"target_bias": 0.6,
+		"coalition_bias": 1.0,
+		"coalition_s": 240,
+		"coalition_cooldown_s": 300
+	}
+}
