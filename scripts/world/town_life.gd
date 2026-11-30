@@ -9,9 +9,13 @@ const CART_SPEED := 1.3
 const INNER_LANE := 9.3
 const OUTER_LANE := 25.5
 
+var ambient_enabled: bool = DisplayServer.get_name() != "headless"
 var _actors: Array[TownWorker] = []
 var _routes: Array[Curve3D] = []
-var _distances: Array[float] = []
+var _clock: float = 0.0
+var _interval: float = 0.0
+var _color: Color
+var _cap: int = 0
 var _indoor_angles: PackedFloat32Array
 var _field_angle: float
 var _gate_open: bool
@@ -22,24 +26,45 @@ func _ready() -> void:
 
 
 func configure(color: Color, indoor_angles: PackedFloat32Array, field_angle: float, gate_open: bool) -> void:
-	if DisplayServer.get_name() == "headless":
+	if not ambient_enabled:
 		return
 	if not _routes.is_empty() and _indoor_angles == indoor_angles and _field_angle == field_angle and _gate_open == gate_open:
 		return
-	if _actors.is_empty():
-		for i: int in MAX_ACTORS:
-			var actor := TownWorker.new()
-			actor.name = "CartDriver" if i == 2 else "Villager%d" % (i + 1)
-			add_child(actor)
-			actor.build(color.lerp(Palette.TIMBER, 0.48 + 0.16 * i), false, i == 2)
-			_actors.append(actor)
-			_distances.append(i * 6.0 + 1.0)
+	_color = color
 	_routes = _make_routes(indoor_angles, field_angle, gate_open)
 	_indoor_angles = indoor_angles
 	_field_angle = field_angle
 	_gate_open = gate_open
-	_move_actors(0.0)
+	if not Settings.changed.is_connected(_apply_quality):
+		Settings.changed.connect(_apply_quality)
+	_apply_quality()
+	_update_detail(0.0)
 	set_process(true)
+
+
+func _apply_quality() -> void:
+	var next_cap: int = mini(Settings.ambient_actor_cap(), MAX_ACTORS)
+	if _cap == next_cap:
+		return
+	_cap = next_cap
+	for i: int in range(_actors.size(), _cap):
+		var actor := TownWorker.new()
+		actor.name = "CartDriver" if i == 2 else "Villager%d" % (i + 1)
+		add_child(actor)
+		actor.build(_color.lerp(Palette.TIMBER, 0.48 + 0.16 * i), false, i == 2)
+		_actors.append(actor)
+	for i: int in _actors.size():
+		_actors[i].visible = i < _cap
+	_interval = WorldDetail.AMBIENT_INTERVAL
+
+
+func _update_detail(delta: float) -> void:
+	var camera: Camera3D = get_viewport().get_camera_3d()
+	var detail: bool = WorldDetail.near_camera(camera, global_position, WorldDetail.AMBIENT_DISTANCE, OUTER_LANE + 3.0)
+	var was_visible: bool = visible
+	visible = detail
+	if detail:
+		_move_actors(delta if was_visible else 0.0)
 
 
 static func _make_routes(indoor_angles: PackedFloat32Array, field_angle: float, gate_open: bool) -> Array[Curve3D]:
@@ -75,20 +100,25 @@ static func _ring(angle: float, radius: float) -> Vector3:
 
 func _process(delta: float) -> void:
 	if not Game.paused and not Game.match_over:
-		_move_actors(delta)
+		_clock += delta
+	_interval += delta
+	if _interval >= WorldDetail.AMBIENT_INTERVAL:
+		var elapsed: float = _interval
+		_interval = fmod(_interval, WorldDetail.AMBIENT_INTERVAL)
+		_update_detail(elapsed)
 
 
 func _move_actors(delta: float) -> void:
-	for i: int in _actors.size():
+	for i: int in _cap:
 		var route: Curve3D = _routes[i]
 		var length: float = route.get_baked_length()
 		var speed: float = CART_SPEED if i == 2 else WALK_SPEED
-		_distances[i] += speed * delta
-		var distance: float = fposmod(_distances[i], length * 2.0)
+		var travelled: float = i * 6.0 + 1.0 + speed * _clock
+		var distance: float = fposmod(travelled, length * 2.0)
 		var offset: float = length - absf(length - distance)
 		var actor: TownWorker = _actors[i]
 		actor.position = route.sample_baked(offset)
 		var forward: Vector3 = route.sample_baked(minf(offset + 0.35, length)) - route.sample_baked(maxf(offset - 0.35, 0.0))
 		var heading: float = atan2(forward.x, forward.z) + (PI if distance > length else 0.0)
 		actor.rotation.y = lerp_angle(actor.rotation.y, heading, minf(1.0, delta * 8.0)) if delta > 0.0 else heading
-		actor.walk(_distances[i])
+		actor.walk(travelled)

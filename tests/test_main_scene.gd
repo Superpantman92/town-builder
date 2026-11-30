@@ -58,15 +58,15 @@ func test_clicks_select_and_fill_the_panel() -> void:
 	assert_eq(sel["target"], "plot:0")
 	ui.select(sel)
 	assert_true(ui.buttons.has("build"))
-	# A Barracks on that plot -> building with Upgrade and Train.
-	pt.set_level("barracks", 1)
+	# A Military on that plot -> building with Upgrade and Train.
+	pt.set_level("military", 1)
 	sel = main.selection_at(site.to_global(local))
 	assert_eq(sel["kind"], "building")
 	ui.select(sel)
 	assert_true(ui.buttons.has("upgrade"))
 	assert_true(ui.buttons.has("train"))
 	assert_true(ui.buttons.has("demolish"))
-	assert_string_contains(ui._portrait_title.text, "Barracks")
+	assert_string_contains(ui._portrait_title.text, "Military")
 	# Outside plot -> plot on the field ring.
 	var out: int = pt.outside_plots()[3]
 	assert_eq(main.selection_at(site.to_global(TownVisual.plot_pos(pt, out)))["target"], Town.plot_target(out))
@@ -121,9 +121,9 @@ func test_train_modal_trains_and_cancels() -> void:
 	await wait_process_frames(1)
 	Game.paused = true
 	var ui: Control = main.ui
-	Game.player_town().set_level("barracks", 1)
-	# Training lives on the Barracks, not the town centre (#144).
-	ui.select(ActionCatalog.sel_building("player", Town.plot_target(Game.player_town().plots_of("barracks")[0])))
+	Game.player_town().set_level("military", 1)
+	# Training lives on the Military, not the town centre (#144).
+	ui.select(ActionCatalog.sel_building("player", Town.plot_target(Game.player_town().plots_of("military")[0])))
 	(ui.buttons["train"] as ActionButton).pressed.emit()
 	assert_true(ui.modal.visible)
 	assert_eq(ui.modal.current(), "train")
@@ -134,14 +134,14 @@ func test_train_modal_trains_and_cancels() -> void:
 	var coins: int = Sfx.coins
 	(row["button"] as Button).pressed.emit()
 	assert_eq(Sfx.coins, coins + 1, "queuing recruits plays one clink")
-	assert_eq(Military.queue_of(Game.player_town(), "barracks").size(), 1)
-	assert_eq(int(Military.queue_of(Game.player_town(), "barracks")[0]["total"]), 1, "click trains 1")
+	assert_eq(Military.queue_of(Game.player_town(), "military").size(), 1)
+	assert_eq(int(Military.queue_of(Game.player_town(), "military")[0]["total"]), 1, "click trains 1")
 	assert_eq(MilitaryTab.batch_size(true, false, 9), 5, "Shift = 5")
 	assert_eq(MilitaryTab.batch_size(false, true, 9), 9, "Ctrl = max")
 	assert_gt(tab.max_affordable("footman"), 0)
-	assert_string_starts_with((tab._unit_rows["bowman"]["button"] as Button).tooltip_text, "Needs Archery Range 1")
-	(tab._queue_rows["barracks"][0]["cancel"] as Button).pressed.emit()
-	assert_eq(Military.queue_of(Game.player_town(), "barracks").size(), 0)
+	assert_string_starts_with((tab._unit_rows["skilled_bowman"]["button"] as Button).tooltip_text, "Needs Military 2")
+	(tab._queue_rows["military"][0]["cancel"] as Button).pressed.emit()
+	assert_eq(Military.queue_of(Game.player_town(), "military").size(), 0)
 	assert_true(ui.handle_key(KEY_ESCAPE), "Esc closes the modal")
 	await wait_for_signal(ui.modal.visibility_changed, 0.5)
 	assert_false(ui.modal.visible)

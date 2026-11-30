@@ -11,7 +11,10 @@ var _frame: Node3D
 var _foundation: Node3D
 var _worker: TownWorker
 var _dust: CPUParticles3D
+const DUST_COUNT := 4
+
 var _hammer_time: float = 0.0
+var _detail_wait: float = 0.0
 
 
 func _ready() -> void:
@@ -51,9 +54,10 @@ func _ready() -> void:
 	_worker.rotation.y = -PI / 2.0
 	add_child(_worker)
 	_worker.build(Color(0.42, 0.36, 0.27), true)
-	_dust = TownParticles.puffs(self, 4, 0.6, Color(0.79, 0.66, 0.48, 0.65), 0.66)
+	_dust = TownParticles.puffs(self, DUST_COUNT, 0.6, Color(0.79, 0.66, 0.48, 0.65), 0.66)
 	_dust.one_shot = true
 	_dust.position = _worker.position + Vector3(-0.40, 0.62, 0)
+	Settings.changed.connect(_apply_quality)
 	set_process(true)
 
 
@@ -64,13 +68,25 @@ func set_progress(progress: float) -> void:
 
 
 func _process(delta: float) -> void:
-	if Game.paused or Game.match_over:
+	_detail_wait -= delta
+	if _detail_wait <= 0.0:
+		_detail_wait = WorldDetail.AMBIENT_INTERVAL
+		var camera: Camera3D = get_viewport().get_camera_3d()
+		_worker.visible = WorldDetail.near_camera(camera, global_position, WorldDetail.AMBIENT_DISTANCE, 5.0)
+		_dust.visible = _worker.visible
+	if not _worker.visible or Game.paused or Game.match_over:
 		return
 	var previous: float = _hammer_time
 	_hammer_time = fposmod(_hammer_time + delta * 1.6, 1.0)
 	if _hammer_time < previous:
 		_dust.restart()
 	_worker.hammer_swing(_hammer_time)
+
+
+func _apply_quality() -> void:
+	var count: int = Settings.particle_count(DUST_COUNT)
+	if _dust.amount != count:
+		_dust.amount = count
 
 
 static func add_rubble(parent: Node3D, width: float) -> void:

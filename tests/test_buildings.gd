@@ -84,7 +84,7 @@ func test_level_costs_and_times_match_spec() -> void:
 	assert_eq(Town.level_time("town_hall", 2), 180.0)
 	assert_eq(Town.level_cost("town_hall", 3), {"wood": 1024.0, "stone": 832.0, "iron": 288.0, "gold": 80.0})
 	assert_eq(Town.level_time("town_hall", 3), 360.0)
-	assert_eq(Town.level_cost("barracks", 1), {"wood": 10.0, "stone": 30.0}, "tuned from 30/30 so section 9 plays out")
+	assert_eq(Town.level_cost("military", 1), {"wood": 10.0, "stone": 30.0}, "tuned from 30/30 so section 9 plays out")
 	assert_eq(Town.level_cost("siege_workshop", 1), {"wood": 120.0, "stone": 100.0, "iron": 50.0})
 	assert_eq(Town.level_cost("wall", 3), {"stone": 500.0, "gold": 25.0})
 	assert_eq(Town.level_cost("storehouse", 2), {"wood": 158.0, "stone": 113.0, "iron": 23.0, "gold": 5.0})
@@ -99,9 +99,9 @@ func test_plot_cap_blocks_the_eighth_building() -> void:
 		_finish_queue()
 	assert_eq(town.plots_used(), 7)
 	assert_eq(town.build_block_reason(_out(7), "farm"), "Plots 7/7")
-	assert_eq(town.build_block_reason(0, "barracks"), "Plots 7/7")
+	assert_eq(town.build_block_reason(0, "military"), "Plots 7/7")
 	town.set_level("town_hall", 2)
-	assert_eq(town.build_block_reason(0, "barracks"), "")
+	assert_eq(town.build_block_reason(0, "military"), "")
 	assert_eq(town.plot_cap(), 11)
 
 
@@ -147,14 +147,16 @@ func test_one_upgrade_per_target_at_a_time() -> void:
 
 func test_town_hall_requirements_for_siege_and_embassy() -> void:
 	_rich()
-	assert_eq(town.build_block_reason(0, "siege_workshop"), "Needs Town Hall 2")
+	assert_eq(town.build_block_reason(0, "siege_workshop"), "Needs Town Hall 3", "siege needs the max Town Hall (#158)")
 	assert_eq(town.build_block_reason(0, "embassy"), "Needs Town Hall 2")
 	town.set_level("town_hall", 2)
+	assert_eq(town.build_block_reason(0, "siege_workshop"), "Needs Town Hall 3")
+	assert_eq(town.build_block_reason(0, "embassy"), "")
+	town.set_level("town_hall", 3)
 	assert_eq(town.build_block_reason(0, "siege_workshop"), "")
 	town.start_build(0, "siege_workshop")
 	_finish_queue()
-	assert_eq(town.upgrade_block_reason("plot:0"), "Needs Town Hall 3")
-	town.set_level("town_hall", 3)
+	assert_eq(town.upgrade_block_reason("plot:0"), "")
 	town.start_upgrade("plot:0")
 	_finish_queue()
 	assert_eq(town.upgrade_block_reason("plot:0"), "Max level")
@@ -162,8 +164,8 @@ func test_town_hall_requirements_for_siege_and_embassy() -> void:
 
 func test_unique_buildings_only_once() -> void:
 	_rich()
-	town.start_build(0, "barracks")
-	assert_eq(town.build_block_reason(1, "barracks"), "Already built")
+	town.start_build(0, "military")
+	assert_eq(town.build_block_reason(1, "military"), "Already built")
 	assert_eq(town.build_block_reason(1, "woodcutter"), "Outside only")
 	assert_eq(town.build_block_reason(_out(0), "woodcutter"), "", "production buildings can repeat")
 
@@ -180,8 +182,8 @@ func test_queue_slots_by_town_hall() -> void:
 
 func test_not_enough_resources() -> void:
 	town.stock["wood"] = 0.0
-	assert_eq(town.build_block_reason(0, "barracks"), "Not enough resources")
-	assert_false(town.start_build(0, "barracks"))
+	assert_eq(town.build_block_reason(0, "military"), "Not enough resources")
+	assert_false(town.start_build(0, "military"))
 	assert_eq(town.queue.size(), 0)
 	assert_eq(town.plots_used(), 0)
 
@@ -233,15 +235,15 @@ func test_cancel_refund_parks_overflow_instead_of_destroying_it() -> void:
 
 
 func test_demolish_blocked_while_building() -> void:
-	town.start_build(0, "barracks")
+	town.start_build(0, "military")
 	assert_eq(town.demolish_block_reason(0), "Busy: cancel its build first")
 
 
 func test_set_level_places_producers_outside_and_others_inside() -> void:
 	town.set_level("farm", 2)
-	town.set_level("barracks", 1)
+	town.set_level("military", 1)
 	assert_false(bool(town.plots[town.plots_of("farm")[0]]["inside"]))
-	assert_true(bool(town.plots[town.plots_of("barracks")[0]]["inside"]))
+	assert_true(bool(town.plots[town.plots_of("military")[0]]["inside"]))
 	assert_eq(town.level("farm"), 2)
 	town.set_level("farm", 0)
 	assert_eq(town.count_of("farm"), 0)
@@ -257,7 +259,7 @@ func test_zone_follows_building_kind() -> void:
 		assert_eq(Town.zone_allows(b, false), production, "%s outside" % b)
 	for b: String in ["woodcutter", "quarry", "iron_mine", "farm"]:
 		assert_false(Town.zone_inside(b), b)
-	for b: String in ["sawmill", "stonemason", "foundry", "mill", "market", "barracks", "archery_range",
+	for b: String in ["sawmill", "stonemason", "foundry", "mill", "market", "military",
 			"siege_workshop", "blacksmith", "embassy", "watchtower", "storehouse"]:
 		assert_true(Town.zone_inside(b), b)
 
@@ -276,7 +278,7 @@ func test_production_is_rejected_on_inside_plots() -> void:
 func test_civic_and_economic_are_rejected_outside() -> void:
 	_rich()
 	town.set_level("town_hall", 3)
-	for b: String in ["sawmill", "stonemason", "foundry", "mill", "market", "barracks", "embassy", "storehouse", "watchtower"]:
+	for b: String in ["sawmill", "stonemason", "foundry", "mill", "market", "military", "embassy", "storehouse", "watchtower"]:
 		assert_eq(town.build_block_reason(_out(0), b), "Inside the walls only", b)
 	assert_false(town.start_build(_out(0), "sawmill"))
 	assert_eq(town.plots[_out(0)]["building"], "")
@@ -285,9 +287,9 @@ func test_civic_and_economic_are_rejected_outside() -> void:
 func test_legal_placements_still_succeed() -> void:
 	_rich()
 	assert_true(town.start_build(_out(0), "farm"))
-	assert_true(town.start_build(0, "barracks"))
+	assert_true(town.start_build(0, "military"))
 	assert_eq(town.plots[_out(0)]["building"], "farm")
-	assert_eq(town.plots[0]["building"], "barracks")
+	assert_eq(town.plots[0]["building"], "military")
 
 
 func test_free_plot_for_picks_the_legal_side() -> void:
@@ -303,7 +305,7 @@ func test_free_plot_for_picks_the_legal_side() -> void:
 
 
 func test_set_level_obeys_zoning() -> void:
-	for b: String in ["sawmill", "market", "barracks"]:
+	for b: String in ["sawmill", "market", "military"]:
 		town.set_level(b, 1)
 		assert_true(bool(town.plots[town.plots_of(b)[0]]["inside"]), b)
 	town.set_level("farm", 1)

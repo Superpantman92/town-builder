@@ -6,6 +6,15 @@ extends Node
 
 signal changed
 
+enum GraphicsQuality { LOW, MEDIUM, HIGH }
+
+const GRAPHICS_LABELS: Array[String] = ["Low", "Medium", "High"]
+const MSAA: Array[Viewport.MSAA] = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X]
+const ACTOR_CAPS: Array[int] = [1, 2, 3]
+const PARTICLE_SCALES: Array[float] = [0.35, 0.7, 1.0]
+const GRAPHICS_WARMUP_SECONDS := 1.0
+const GRAPHICS_SAMPLE_SECONDS := 3.0
+const GRAPHICS_MIN_FPS := 40.0
 const PATH := "user://settings.cfg"
 const UI_SCALE_MIN := 0.8
 const UI_SCALE_MAX := 1.5
@@ -16,6 +25,13 @@ var ui_scale: float = 1.0
 var edge_scroll: bool = true
 var show_hotkeys: bool = true
 var reduce_motion: bool = false
+var graphics_quality: GraphicsQuality = GraphicsQuality.HIGH
+var _graphics_chosen: bool = false
+var _graphics_sample_complete: bool = false
+var _graphics_elapsed: float = 0.0
+var _graphics_sample_time: float = 0.0
+var _graphics_frames: int = 0
+var _graphics_previous_us: int = 0
 ## Where settings are read from / written to (tests point it elsewhere).
 var path: String = PATH
 
@@ -35,6 +51,9 @@ func load_settings() -> void:
 	edge_scroll = bool(cfg.get_value("ui", "edge_scroll", edge_scroll))
 	show_hotkeys = bool(cfg.get_value("ui", "show_hotkeys", show_hotkeys))
 	reduce_motion = bool(cfg.get_value("ui", "reduce_motion", false))
+	_graphics_chosen = cfg.has_section_key("graphics", "quality")
+	graphics_quality = clampi(int(cfg.get_value("graphics", "quality", GraphicsQuality.HIGH)),
+		GraphicsQuality.LOW, GraphicsQuality.HIGH) as GraphicsQuality
 
 
 func save_settings() -> void:
@@ -45,6 +64,8 @@ func save_settings() -> void:
 	cfg.set_value("ui", "edge_scroll", edge_scroll)
 	cfg.set_value("ui", "show_hotkeys", show_hotkeys)
 	cfg.set_value("ui", "reduce_motion", reduce_motion)
+	if _graphics_chosen:
+		cfg.set_value("graphics", "quality", graphics_quality)
 	cfg.save(path)
 
 
@@ -63,6 +84,9 @@ func set_option(key: String, value: Variant) -> void:
 			show_hotkeys = bool(value)
 		"reduce_motion":
 			reduce_motion = bool(value)
+		"graphics_quality":
+			graphics_quality = clampi(int(value), GraphicsQuality.LOW, GraphicsQuality.HIGH) as GraphicsQuality
+			_graphics_chosen = true
 		_:
 			push_warning("Unknown setting %s" % key)
 			return
@@ -76,4 +100,36 @@ func apply() -> void:
 	AudioServer.set_bus_mute(bus, muted or volume <= 0.001)
 	if is_inside_tree():
 		get_tree().root.content_scale_factor = ui_scale
+		get_tree().root.msaa_3d = MSAA[graphics_quality]
 	changed.emit()
+
+
+func ambient_actor_cap() -> int:
+	return ACTOR_CAPS[graphics_quality]
+
+
+func particle_count(full_count: int) -> int:
+	return maxi(1, roundi(full_count * PARTICLE_SCALES[graphics_quality]))
+
+
+## Sample the first active match on web. The clock excludes time spent away
+## from the tab or in a paused match and includes the time waiting for rendering.
+func sample_web_graphics(active: bool) -> void:
+	if not OS.has_feature("web") or _graphics_chosen or _graphics_sample_complete:
+		return
+	var now: int = Time.get_ticks_usec()
+	if active and _graphics_previous_us > 0:
+		_sample_graphics_frame((now - _graphics_previous_us) / 1000000.0)
+	_graphics_previous_us = now if active else 0
+
+
+func _sample_graphics_frame(seconds: float) -> void:
+	if _graphics_elapsed < GRAPHICS_WARMUP_SECONDS:
+		_graphics_elapsed += seconds
+		return
+	_graphics_sample_time += seconds
+	_graphics_frames += 1
+	if _graphics_sample_time >= GRAPHICS_SAMPLE_SECONDS:
+		_graphics_sample_complete = true
+		if _graphics_frames / _graphics_sample_time < GRAPHICS_MIN_FPS:
+			set_option("graphics_quality", GraphicsQuality.LOW)

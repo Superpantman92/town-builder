@@ -121,7 +121,7 @@ func test_ai_upgrades_the_wall_when_raided_often() -> void:
 	var t: Town = Game.town("baron")
 	for b: String in (Defs.ai["opening"] as Array):
 		t.set_level(b, 1)
-	t.set_level("barracks", 1)
+	t.set_level("military", 1)
 	t.set_level("market", 1)
 	t.stock["stone"] = 500.0
 	t.stock["wood"] = 500.0

@@ -46,6 +46,59 @@ static func counter_units(att_unit: String, def_unit: String) -> float:
 	return counter(role_of(att_unit), role_of(def_unit))
 
 
+## Roles `role` deals counter damage to (multiplier >= the callout
+## threshold), strongest first. Drives the Train screen's "strong vs" hint.
+static func strong_vs(role: String) -> Array[String]:
+	return _sorted_roles(role, true)
+
+
+## Roles that counter `role` (they deal counter damage to it), strongest first.
+static func weak_vs(role: String) -> Array[String]:
+	return _sorted_roles(role, false)
+
+
+static func _sorted_roles(role: String, attacking: bool) -> Array[String]:
+	var at: float = float(cfg().get("counter_callout_at", 1.2))
+	var fielded: Dictionary = {}
+	for u: String in Defs.unit_order:
+		fielded[role_of(u)] = true
+	var pairs: Array = []
+	for other: String in (cfg().get("counters", {}) as Dictionary):
+		if other == role or not fielded.has(other):
+			continue
+		var m: float = counter(role, other) if attacking else counter(other, role)
+		if m >= at:
+			pairs.append([m, other])
+	pairs.sort_custom(func(x: Array, y: Array) -> bool: return float(x[0]) > float(y[0]))
+	var out: Array[String] = []
+	for p: Array in pairs:
+		out.append(String(p[1]))
+	return out
+
+
+## Short counter hint for a unit: "Strong vs archers, slingers · weak vs
+## footmen". Lists at most `limit` roles each side, only roles some unit has.
+static func counter_hint(unit_id: String, limit: int = 2) -> String:
+	var role: String = role_of(unit_id)
+	var parts: PackedStringArray = []
+	var strong: Array[String] = strong_vs(role)
+	var weak: Array[String] = weak_vs(role)
+	if not strong.is_empty():
+		parts.append("Strong vs " + ", ".join(_names(strong, limit)))
+	if not weak.is_empty():
+		parts.append(("weak vs " if not parts.is_empty() else "Weak vs ") + ", ".join(_names(weak, limit)))
+	return " · ".join(parts)
+
+
+static func _names(roles: Array[String], limit: int) -> PackedStringArray:
+	var out: PackedStringArray = []
+	for r: String in roles:
+		if out.size() >= limit:
+			break
+		out.append(role_name(r))
+	return out
+
+
 static func role_pierce(role: String) -> float:
 	return float(cfg().get("role_armour_pierce", {}).get(role, 0.0))
 

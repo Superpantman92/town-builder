@@ -27,8 +27,6 @@ MODELS = {
     "bld_foundry": buildings.foundry,
     "bld_mill": buildings.mill,
     "bld_watchtower": buildings.watchtower,
-    "bld_barracks": buildings.barracks,
-    "bld_archery_range": buildings.archery_range,
     "bld_military": buildings.military,
     "bld_siege_workshop": buildings.siege_workshop,
     "bld_blacksmith": buildings.blacksmith,

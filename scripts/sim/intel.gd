@@ -41,12 +41,8 @@ static func composition(p_units: Dictionary) -> Dictionary:
 
 
 static func unit_class(unit_id: String) -> String:
-	var b: String = Military.training_building(unit_id)
-	if b == "siege_workshop":
-		return "siege"
-	if b == "archery_range":
-		return "ranged"
-	return "infantry"
+	var klass: String = String(Defs.unit(unit_id).get("class", "infantry"))
+	return klass if klass == "siege" or klass == "ranged" else "infantry"
 
 
 ## An open road segment is visible when both ends are in sight. A unit
@@ -112,6 +108,27 @@ static func has_research(town: Town, line: String) -> bool:
 	return int(town.research.get(line, 0)) >= 1
 
 
+## Building a research line is done at: "watchtower" unless it names one
+## with "at" (Military Intelligence is at the Military, issue #158).
+static func research_building(line: String) -> String:
+	return String(research_def(line).get("at", "watchtower"))
+
+
+## Level of `research_building(line)` the research needs.
+static func research_needs_level(line: String) -> int:
+	var d: Dictionary = research_def(line)
+	return int(d.get("needs_level", d.get("needs_watchtower", 1)))
+
+
+## Research lines done at `building_id`, in data order.
+static func research_at(building_id: String) -> Array[String]:
+	var out: Array[String] = []
+	for line: String in (config()["research"] as Dictionary):
+		if research_building(line) == building_id:
+			out.append(line)
+	return out
+
+
 static func research_cost(line: String) -> Dictionary:
 	var out: Dictionary = {}
 	var cost: Dictionary = research_def(line).get("cost", {})
@@ -133,9 +150,10 @@ static func research_block_reason(town: Town, line: String) -> String:
 	for r: Dictionary in town.research_queue:
 		if r["line"] == line:
 			return "Researching"
-	var need_wt: int = int(d["needs_watchtower"])
-	if town.level("watchtower") < need_wt:
-		return "Needs Watchtower %d" % need_wt
+	var at: String = research_building(line)
+	var need_lv: int = research_needs_level(line)
+	if town.level(at) < need_lv:
+		return "Needs %s %d" % [String(Defs.building(at).get("name", at)), need_lv]
 	var needs: String = String(d.get("needs", ""))
 	if needs != "" and not has_research(town, needs):
 		return "Needs %s" % String(research_def(needs)["name"])
@@ -161,9 +179,9 @@ static func start_research(town: Town, line: String) -> bool:
 ## research while the Watchtower still stands at the level it needs.
 static func town_level(town: Town) -> int:
 	var best: int = town.level("watchtower")
-	for line: String in (config()["research"] as Dictionary):
+	for line: String in research_at("watchtower"):
 		var d: Dictionary = research_def(line)
-		if has_research(town, line) and town.level("watchtower") >= int(d["needs_watchtower"]):
+		if has_research(town, line) and town.level("watchtower") >= research_needs_level(line):
 			var needs: String = String(d.get("needs", ""))
 			if needs == "" or has_research(town, needs):
 				best = maxi(best, int(d["level"]))

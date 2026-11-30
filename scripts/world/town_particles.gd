@@ -5,7 +5,35 @@ extends RefCounted
 static var _puff_mesh: QuadMesh
 
 
+class Chimney extends CPUParticles3D:
+	const FULL_COUNT := 7
+	var _elapsed: float = 0.0
+
+	func _process(delta: float) -> void:
+		_elapsed += delta
+		if _elapsed < WorldDetail.AMBIENT_INTERVAL:
+			return
+		_elapsed = fmod(_elapsed, WorldDetail.AMBIENT_INTERVAL)
+		update_detail()
+
+	func update_detail() -> void:
+		visible = WorldDetail.near_camera(get_viewport().get_camera_3d(), global_position,
+			WorldDetail.AMBIENT_DISTANCE, 5.0)
+
+	func apply_quality() -> void:
+		var desired: int = Settings.particle_count(FULL_COUNT)
+		if amount != desired:
+			amount = desired
+
+
 static func puffs(parent: Node3D, amount: int, lifetime: float, color: Color, size: float) -> CPUParticles3D:
+	var particles := CPUParticles3D.new()
+	_style_puffs(particles, amount, lifetime, color, size)
+	parent.add_child(particles)
+	return particles
+
+
+static func _style_puffs(particles: CPUParticles3D, amount: int, lifetime: float, color: Color, size: float) -> void:
 	if _puff_mesh == null:
 		var material := StandardMaterial3D.new()
 		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -15,9 +43,8 @@ static func puffs(parent: Node3D, amount: int, lifetime: float, color: Color, si
 		material.albedo_texture = PlotFire.soft_texture()
 		_puff_mesh = QuadMesh.new()
 		_puff_mesh.material = material
-	var particles := CPUParticles3D.new()
 	particles.emitting = false
-	particles.amount = amount
+	particles.amount = Settings.particle_count(amount)
 	particles.lifetime = lifetime
 	particles.mesh = _puff_mesh
 	particles.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -34,14 +61,14 @@ static func puffs(parent: Node3D, amount: int, lifetime: float, color: Color, si
 	fade.set_color(1, transparent)
 	fade.add_point(0.16, color)
 	particles.color_ramp = fade
-	parent.add_child(particles)
-	return particles
 
 
 static func chimney(parent: Node3D, outlet: Vector3) -> void:
 	if DisplayServer.get_name() == "headless":
 		return
-	var smoke: CPUParticles3D = puffs(parent, 7, 3.2, Color(0.63, 0.60, 0.56, 0.55), 0.74)
+	var smoke := Chimney.new()
+	_style_puffs(smoke, Chimney.FULL_COUNT, 3.2, Color(0.63, 0.60, 0.56, 0.55), 0.74)
+	smoke.fixed_fps = 12
 	smoke.name = "ChimneySmoke"
 	smoke.position = outlet
 	smoke.spread = 15.0
@@ -51,6 +78,9 @@ static func chimney(parent: Node3D, outlet: Vector3) -> void:
 	spread.add_point(Vector2(0, 0.45))
 	spread.add_point(Vector2(1, 2.15))
 	smoke.scale_amount_curve = spread
+	parent.add_child(smoke)
+	Settings.changed.connect(smoke.apply_quality)
+	smoke.update_detail()
 	smoke.emitting = true
 
 

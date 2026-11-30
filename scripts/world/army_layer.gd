@@ -31,10 +31,11 @@ func sync() -> void:
 			v.position = a.position(Game.roads)
 			add_child(v)
 			visuals[a.id] = v
-		visuals[a.id].sync(a)
-		visuals[a.id].set("selected", a.id == selected_id)
+		var visual: Node3D = visuals[a.id]
 		# In battle, the engagement layer draws every soldier instead.
-		(visuals[a.id] as Node3D).visible = a.engagement_id < 0
+		visual.visible = a.engagement_id < 0
+		visual.set("selected", a.id == selected_id)
+		visual.sync(a)
 		# Armies standing at the same node form up side by side in the square.
 		if a.engagement_id >= 0 or a.state == Army.State.MARCHING or a.off_road:
 			continue

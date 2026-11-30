@@ -297,7 +297,7 @@ func _build_queue_bar(parent: Control) -> void:
 	_queue_progress.show_percentage = false
 	_queue_progress.custom_minimum_size.y = 8
 	col.add_child(_queue_progress)
-	# Training is only at a Barracks / Archery Range / Siege Workshop (#144):
+	# Training is only at the Military / Siege Workshop (#144, #158):
 	# this button selects your army instead, like Space.
 	var open_b := Button.new()
 	open_b.name = "SelectArmy"

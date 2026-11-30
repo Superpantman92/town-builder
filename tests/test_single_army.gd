@@ -16,8 +16,7 @@ func before_each() -> void:
 	town.training.clear()
 	for r: String in Defs.RESOURCE_IDS:
 		town.stock[r] = 10000.0
-	town.set_level("barracks", 1)
-	town.set_level("archery_range", 1)
+	town.set_level("military", 1)
 	Game.armies.clear()
 	Game.warnings.clear()
 
@@ -54,8 +53,8 @@ func test_locked_research_allows_exactly_one_formed_army() -> void:
 	assert_null(Game.split_army(a.id, {"footman": 2}), "Split refused")
 	var sel: Dictionary = ActionCatalog.sel_army(a.id)
 	assert_eq(ActionCatalog.disabled_reason(sel, "split"), "Needs Military Intelligence")
-	assert_eq(ActionCatalog.disabled_reason(_sel_of("barracks"), "new_army"), "Needs Military Intelligence")
-	assert_eq(ActionCatalog.run(_sel_of("barracks"), "new_army"), "blocked")
+	assert_eq(ActionCatalog.disabled_reason(_sel_of("military"), "new_army"), "Needs Military Intelligence")
+	assert_eq(ActionCatalog.run(_sel_of("military"), "new_army"), "blocked")
 	assert_eq(Game.armies_of_town("player").size(), 1)
 
 
@@ -72,7 +71,7 @@ func test_recruits_join_the_one_army_in_town_and_never_the_garrison() -> void:
 	town.train_spawn_to = "garrison"
 	assert_eq(Game.default_spawn_to("player"), str(a.id), "garrison is never the early default")
 	assert_true(Game.request_training("player", "footman", 1, "garrison"), "a garrison request still trains")
-	assert_eq(String(Military.queue_of(town, "barracks").back()["spawn_to"]), str(a.id), "...but joins the army")
+	assert_eq(String(Military.queue_of(town, "military").back()["spawn_to"]), str(a.id), "...but joins the army")
 	assert_true(Game.request_training("player", "bowman", 1))
 	_step_for(Military.unit_train_time(town, "bowman") + 4.1)
 	assert_eq(int(a.units.get("footman", 0)), 3, "footman joined at once")
@@ -113,27 +112,28 @@ func test_town_centre_and_empty_hud_have_no_train() -> void:
 	assert_false(ActionCatalog.actions_for(ActionCatalog.sel_none()).has("train"))
 	assert_false(ActionCatalog.actions_for(ActionCatalog.sel_none()).has("new_army"))
 	assert_eq(ActionCatalog.run(ActionCatalog.sel_site("player"), "train"), "blocked")
-	assert_eq(ActionCatalog.run(_sel_of("archery_range"), "train"), "modal:train")
+	assert_eq(ActionCatalog.run(_sel_of("military"), "train"), "modal:train")
 
 
 func test_request_training_needs_the_right_building() -> void:
-	assert_false(Game.request_training("player", "bowman", 1, "", "barracks"), "Barracks cannot queue an archer")
-	assert_false(Game.request_training("player", "footman", 1, "", "archery_range"))
-	assert_true(Game.request_training("player", "bowman", 1, "", "archery_range"))
-	assert_true(Game.request_training("player", "footman", 1, "", "barracks"))
+	assert_false(Game.request_training("player", "catapult", 1, "", "military"), "Military cannot queue a catapult")
+	assert_false(Game.request_training("player", "footman", 1, "", "siege_workshop"), "no footman from the Siege Workshop")
+	assert_true(Game.request_training("player", "bowman", 1, "", "military"))
+	assert_true(Game.request_training("player", "footman", 1, "", "military"))
 	assert_false(Game.request_training("player", "catapult", 1), "no Siege Workshop, no catapult")
 
 
-func test_train_screen_from_the_archery_range_only_offers_archers() -> void:
+func test_train_screen_from_the_military_offers_every_ground_unit() -> void:
 	var tab := preload("res://scripts/ui/military_tab.gd").new()
 	tab.section = "train"
 	add_child_autofree(tab)
-	tab.building_filter = ActionCatalog.train_building(_sel_of("archery_range"))
-	assert_eq(tab.building_filter, "archery_range")
+	tab.building_filter = ActionCatalog.train_building(_sel_of("military"))
+	assert_eq(tab.building_filter, "military")
 	tab.refresh()
 	for b: String in tab._sections:
-		assert_eq((tab._sections[b] as Control).visible, b == "archery_range", b)
-	assert_false(tab.train("footman", 1), "a footman is refused here")
+		assert_eq((tab._sections[b] as Control).visible, b == "military", b)
+	assert_false(tab.train("catapult", 1), "a catapult is refused here")
+	assert_true(tab.train("footman", 1))
 	assert_true(tab.train("bowman", 1))
 	assert_string_contains(tab._army_label.text, "No army yet")
 	assert_false(tab._spawn_row.visible, "no Spawn to early")
@@ -214,16 +214,20 @@ func test_space_selects_and_focuses_the_army_and_return_stays_available() -> voi
 
 func test_military_intelligence_research_unlocks_split_within_the_cap() -> void:
 	var a: Army = Game.create_army("player", {"footman": 6})
-	assert_eq(Intel.research_block_reason(town, Game.MILITARY_INTEL), "Needs Watchtower 2", "mid-game, not a start unlock")
-	town.set_level("watchtower", 2)
-	var tower: Dictionary = _sel_of("watchtower")
-	assert_eq(ActionCatalog.disabled_reason(tower, "research"), "", "the Watchtower opens Research at level 2")
-	assert_eq(ActionCatalog.run(tower, "research"), "modal:research")
+	assert_eq(Intel.research_block_reason(town, Game.MILITARY_INTEL), "Needs Military 2", "mid-game, not a start unlock")
+	assert_eq(ActionCatalog.disabled_reason(_sel_of("military"), "research"), "Needs Blacksmith 1, Watchtower 2 or Military 2")
+	town.set_level("watchtower", 3)
+	assert_eq(Intel.research_block_reason(town, Game.MILITARY_INTEL), "Needs Military 2", "the Watchtower no longer researches it")
+	town.set_level("watchtower", 0)
+	town.set_level("military", 2)
+	var mil: Dictionary = _sel_of("military")
+	assert_eq(ActionCatalog.disabled_reason(mil, "research"), "", "the Military opens Research at level 2")
+	assert_eq(ActionCatalog.run(mil, "research"), "modal:research")
 	assert_true(Game.request_research("player", Game.MILITARY_INTEL))
 	_step_for(Intel.research_time(Game.MILITARY_INTEL) + 0.5)
 	assert_true(Intel.has_research(town, Game.MILITARY_INTEL))
 	assert_true(Game.multi_army_unlocked("player"))
-	assert_eq(Intel.town_level(town), 2, "it does not raise the intel level")
+	assert_eq(Intel.town_level(town), 0, "it does not raise the intel level")
 	var b: Army = Game.split_army(a.id, {"footman": 2})
 	assert_not_null(b, "Split works now")
 	assert_eq(Game.armies_of_town("player").size(), 2)

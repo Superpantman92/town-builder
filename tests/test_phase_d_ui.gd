@@ -85,8 +85,8 @@ func test_build_window_tabs_and_cards() -> void:
 			assert_string_contains(bb.tooltip_text, "\n", target + " has a detailed tooltip")
 	assert_gt(blocked, 0, "some cards are locked at the start")
 	assert_true(ui.modal.build_tab._rows.has("plot:0"), "every plot has a card")
-	Game.player_town().set_level("barracks", 1)
-	ui.select(ActionCatalog.sel_building("player", Town.plot_target(Game.player_town().plots_of("barracks")[0])))
+	Game.player_town().set_level("military", 1)
+	ui.select(ActionCatalog.sel_building("player", Town.plot_target(Game.player_town().plots_of("military")[0])))
 	ui.press("train")
 	assert_false(tabs.is_tab_hidden(1), "Train shows when opened with E")
 	assert_true(tabs.is_tab_hidden(0), "Build hides then")
@@ -133,14 +133,14 @@ func test_parallel_training_progress_reuses_visible_bars() -> void:
 	var main: Node3D = _main()
 	Game.paused = true
 	Game.ai_enabled = false
-	Game.player_town().set_level("barracks", 1)
+	Game.player_town().set_level("military", 1)
 	var ui: Control = main.ui
 	ui.open_modal("train")
 	var tab: MilitaryTab = ui.modal.train_tab
 	assert_true(tab.train("footman", 2))
 	Game.step(1.0)
 	tab.refresh()
-	var queue: HBoxContainer = tab._queue_rows["barracks"][0]["bars"]
+	var queue: HBoxContainer = tab._queue_rows["military"][0]["bars"]
 	assert_eq(queue.get_child_count(), 2, "each training unit has a parallel progress bar")
 	var slot: Control = queue.get_child(0)
 	var bar: ProgressBar = slot.get_child(0)
@@ -152,9 +152,9 @@ func test_parallel_training_progress_reuses_visible_bars() -> void:
 	assert_eq(bar.value, first_progress, "the visible bar eases from its previous value")
 	await wait_seconds(UiMotion.PROGRESS_TIME + 0.1)
 	assert_gt(bar.value, first_progress)
-	assert_true(Game.cancel_training(Game.PLAYER_TOWN, "barracks", 0))
+	assert_true(Game.cancel_training(Game.PLAYER_TOWN, "military", 0))
 	tab.refresh()
-	var row: Control = tab._queue_rows["barracks"][0]["box"]
+	var row: Control = tab._queue_rows["military"][0]["box"]
 	assert_true(UiMotion.is_closing(row))
 	await wait_for_signal(row.visibility_changed, 0.5)
 	assert_false(row.visible)
@@ -205,7 +205,7 @@ func test_tutorial_covers_the_one_army_and_the_real_banner_buttons() -> void:
 		parts.append(String(h))
 	var text: String = "\n".join(parts)
 	assert_string_contains(text, "Press Space", "selecting the army is taught")
-	assert_string_contains(text, "Barracks", "training at the Barracks is taught")
+	assert_string_contains(text, "Military", "training at the Military is taught")
 	assert_string_contains(text, "Military Intelligence", "splitting unlocks later")
 	assert_false(text.contains("Click your town, press New Army"), "no town-centre New Army step")
 	assert_string_contains(text, "Defend Walls", "matches the warning banner button")
@@ -240,11 +240,11 @@ func test_plot_opens_the_build_grid_with_reasons() -> void:
 	assert_eq(tab.plot_index, plot)
 	assert_true(tab._rows.has("woodcutter"), "the outside grid lists raw production")
 	assert_false(tab._rows.has("town_hall"), "no plot for the Town Hall")
-	assert_false(tab._rows.has("barracks"), "military buildings are inside only")
+	assert_false(tab._rows.has("military"), "military buildings are inside only")
 	assert_false(tab._rows.has("sawmill"), "economic buildings are inside only")
 	assert_string_contains(tab._header.text, "Plots 0/7")
 	assert_eq((tab._rows["woodcutter"]["button"] as Button).text, "Build")
-	for b: String in ["sawmill", "market", "barracks", "embassy", "storehouse", "siege_workshop"]:
+	for b: String in ["sawmill", "market", "military", "embassy", "storehouse", "siege_workshop"]:
 		assert_false(tab._rows.has(b), "%s goes inside the walls: not offered outside" % b)
 	for b: String in ["quarry", "iron_mine", "farm"]:
 		assert_true(tab._rows.has(b), b)
@@ -255,7 +255,7 @@ func test_plot_opens_the_build_grid_with_reasons() -> void:
 	assert_eq(Sfx.coins, coins + 1, "queuing construction plays one clink")
 	assert_eq(t.plots[plot]["building"], "woodcutter", "one click builds on that plot")
 	assert_eq(tab.plot_index, -1, "back to the town overview")
-	for b: String in ["quarry", "farm", "iron_mine", "barracks", "sawmill", "stonemason"]:
+	for b: String in ["quarry", "farm", "iron_mine", "military", "sawmill", "stonemason"]:
 		t.set_level(b, 1)
 	tab.show_plot(t.free_plot(true))
 	assert_string_starts_with((tab._rows["storehouse"]["button"] as Button).tooltip_text, "Plots 7/7")

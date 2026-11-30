@@ -38,20 +38,20 @@ func test_create_refuses_more_than_the_garrison() -> void:
 	assert_null(Game.create_army("player", {}))
 
 
-func test_army_cap_by_barracks_level() -> void:
+func test_army_cap_by_military_level() -> void:
 	var expect := {0: 2, 1: 2, 2: 2, 3: 3, 4: 4, 5: 4, 8: 4}
 	for lv: int in expect:
-		_p().set_level("barracks", lv)
-		assert_eq(Game.army_cap("player"), int(expect[lv]), "barracks L%d" % lv)
+		_p().set_level("military", lv)
+		assert_eq(Game.army_cap("player"), int(expect[lv]), "military L%d" % lv)
 
 
 func test_cap_blocks_a_third_army() -> void:
-	_p().set_level("barracks", 1)
+	_p().set_level("military", 1)
 	assert_not_null(Game.create_army("player", {"footman": 1}))
 	assert_not_null(Game.create_army("player", {"footman": 1}))
 	assert_null(Game.create_army("player", {"footman": 1}))
 	assert_string_contains(Game.create_block_reason("player", {"footman": 1}), "cap")
-	_p().set_level("barracks", 3)
+	_p().set_level("military", 3)
 	assert_not_null(Game.create_army("player", {"footman": 1}))
 
 

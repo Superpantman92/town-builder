@@ -296,6 +296,7 @@ func test_default_layer_keeps_battle_markers_in_headless_mode() -> void:
 func test_army_column_poses_are_clock_driven_and_keep_the_figure_cap() -> void:
 	var visual: Node3D = preload("res://scenes/art/army.tscn").instantiate()
 	visual._animate = true
+	visual.batch_columns = false
 	add_child_autofree(visual)
 	Game.player_town().stock["gold"] = 1000  # PR #141: raids cost gold to launch
 	var army: Army = _army("player", {"footman": 240})

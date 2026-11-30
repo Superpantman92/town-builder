@@ -59,7 +59,7 @@
 				},
 				"time_s": 150.0
 			},
-			"military_intelligence": {"name": "Military Intelligence", "level": 0, "needs_watchtower": 2, "needs": "", "cost": {"wood": 80, "stone": 80, "iron": 40}, "time_s": 120.0, "unlocks": "Split armies: New Army and Split can form more than one army (up to the army cap), and the Train screen offers Spawn to"}
+			"military_intelligence": {"name": "Military Intelligence", "level": 0, "at": "military", "needs_level": 2, "needs": "", "cost": {"wood": 80, "stone": 80, "iron": 40}, "time_s": 120.0, "unlocks": "Split armies: New Army and Split can form more than one army (up to the army cap), and the Train screen offers Spawn to"}
 		},
 		"ai_estimate": {
 			"unknown_town_footmen": 4.0,
@@ -690,11 +690,11 @@
 			"description": "Economic: grain 2/4/6 plus 1/2/4 gold per min."
 		},
 		{
-			"id": "barracks",
+			"id": "military",
 			"zone": "inside",
-			"name": "Barracks",
+			"name": "Military",
 			"kind": "military",
-			"max_level": 3,
+			"max_level": 4,
 			"unique": true,
 			"levels": [
 				{
@@ -721,62 +721,36 @@
 						"gold": 15
 					},
 					"time": 204.0
+				},
+				{
+					"cost": {
+						"wood": 900,
+						"stone": 900,
+						"iron": 400,
+						"gold": 30
+					},
+					"time": 300.0
 				}
 			],
-			"description": "L1 Footman and Spearman, L2 the Trained versions, L3 -25% train time and +1 army cap.",
+			"description": "Trains every ground unit in one shared queue. L1 Footman, Spearman, Slinger and Bowman; L2 Trained Footman, Trained Spearman, Skilled Bowman and Military Intelligence research; L3 Crossbowman, -25% train time and +1 army cap; L4 Skilled Arbalest and +1 army cap.",
+			"town_hall_for_level": [
+				1,
+				2,
+				3,
+				3
+			],
 			"effects": {
 				"train_time_mult": [
 					1.0,
 					1.0,
+					0.75,
 					0.75
 				],
 				"train_slots": [
-					5,
-					10,
-					15
-				]
-			}
-		},
-		{
-			"id": "archery_range",
-			"zone": "inside",
-			"name": "Archery Range",
-			"kind": "military",
-			"max_level": 3,
-			"unique": true,
-			"levels": [
-				{
-					"cost": {
-						"wood": 40,
-						"stone": 20
-					},
-					"time": 30
-				},
-				{
-					"cost": {
-						"wood": 203,
-						"stone": 135,
-						"iron": 57,
-						"gold": 5
-					},
-					"time": 90.0
-				},
-				{
-					"cost": {
-						"wood": 512,
-						"stone": 384,
-						"iron": 205,
-						"gold": 15
-					},
-					"time": 204.0
-				}
-			],
-			"description": "L1 Bowman, L2 Crossbowman and Skilled Bowman, L3 Skilled Arbalest.",
-			"effects": {
-				"train_slots": [
-					5,
-					10,
-					15
+					8,
+					14,
+					20,
+					26
 				]
 			}
 		},
@@ -806,11 +780,8 @@
 					"time": 90.0
 				}
 			],
-			"description": "Needs Town Hall 2. L1 Catapult, L2 (Town Hall 3) Siege Engine.",
-			"town_hall_for_level": [
-				2,
-				3
-			],
+			"needs_max_town_hall": true,
+			"description": "Needs the Town Hall at its max level (3). L1 Catapult, L2 Siege Engine.",
 			"effects": {
 				"train_slots": [
 					5,

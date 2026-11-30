@@ -9,6 +9,7 @@ var scale_slider: HSlider
 var edge_check: CheckButton
 var hotkeys_check: CheckButton
 var motion_check: CheckButton
+var graphics_menu: OptionButton
 var _scale_label: Label
 var _volume_label: Label
 var _dragging: bool = false
@@ -64,11 +65,21 @@ func _init() -> void:
 	content.add_child(hotkeys_check)
 	motion_check = CheckButton.new()
 	motion_check.name = "ReduceMotion"
-	motion_check.text = "Reduce UI motion"
-	motion_check.tooltip_text = "Show interface changes immediately"
+	motion_check.text = "Reduce motion"
+	motion_check.tooltip_text = "Show interface changes immediately and disable battle camera shake"
 	motion_check.set_pressed_no_signal(Settings.reduce_motion)
 	motion_check.toggled.connect(func(on: bool) -> void: Settings.set_option("reduce_motion", on))
 	content.add_child(motion_check)
+	var graphics_label := Label.new()
+	graphics_label.text = "Graphics quality"
+	grid.add_child(graphics_label)
+	graphics_menu = OptionButton.new()
+	graphics_menu.name = "GraphicsQuality"
+	for label: String in Settings.GRAPHICS_LABELS:
+		graphics_menu.add_item(label)
+	graphics_menu.select(Settings.graphics_quality)
+	graphics_menu.item_selected.connect(func(index: int) -> void: Settings.set_option("graphics_quality", index))
+	grid.add_child(graphics_menu)
 	add_heading("Keybinds")
 	content.add_child(Keybinds.build_grid())
 	_refresh_labels()
@@ -103,5 +114,6 @@ func open() -> void:
 	edge_check.set_pressed_no_signal(Settings.edge_scroll)
 	hotkeys_check.set_pressed_no_signal(Settings.show_hotkeys)
 	motion_check.set_pressed_no_signal(Settings.reduce_motion)
+	graphics_menu.select(Settings.graphics_quality)
 	_refresh_labels()
 	super()

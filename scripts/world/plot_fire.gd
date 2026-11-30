@@ -25,9 +25,12 @@ var light: OmniLight3D
 var _coal_mat: StandardMaterial3D
 var _t: float = 0.0
 var _seed: float = 0.0
+var _visibility_wait: float = 0.0
+var _near: bool = true
 
 static var lights_in_use: int = 0
 static var _soft: Texture2D
+static var _billboard_materials: Dictionary[bool, StandardMaterial3D] = {}
 
 
 func _ready() -> void:
@@ -47,6 +50,8 @@ func _ready() -> void:
 		light.shadow_enabled = false
 		light.position = Vector3(0, 1.2, 0)
 		add_child(light)
+	Settings.changed.connect(_apply_quality)
+	_update_visibility()
 	set_stage("blaze" if age < BLAZE_SECONDS else "smoulder")
 
 
@@ -75,6 +80,8 @@ static func soft_texture() -> Texture2D:
 
 
 static func _billboard(additive: bool) -> StandardMaterial3D:
+	if _billboard_materials.has(additive):
+		return _billboard_materials[additive]
 	var m := StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
@@ -84,12 +91,15 @@ static func _billboard(additive: bool) -> StandardMaterial3D:
 	m.albedo_texture = soft_texture()
 	m.no_depth_test = false
 	m.disable_receive_shadows = true
+	_billboard_materials[additive] = m
 	return m
 
 
 func _particles(p_name: String, quad: float) -> CPUParticles3D:
 	var p := CPUParticles3D.new()
 	p.name = p_name
+	p.emitting = false
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var mesh := QuadMesh.new()
 	mesh.size = Vector2(maxf(quad, 0.1), maxf(quad, 0.1))
 	p.mesh = mesh
@@ -178,25 +188,46 @@ func set_stage(s: String) -> void:
 		return
 	stage = s
 	var blaze: bool = s == "blaze"
-	var k: float = clampf(size / 7.0, 0.45, 1.0)
-	flames.amount = maxi(4, roundi((18.0 if blaze else 7.0) * k))
+	_apply_quality()
 	flames.lifetime = 0.9 if blaze else 0.6
 	flames.scale_amount_max = 1.3 if blaze else 0.7
 	flames.gravity = Vector3(0, 1.6 if blaze else 0.7, 0)
-	smoke.amount = maxi(4, roundi((10.0 if blaze else 14.0) * k))
 	smoke.lifetime = 3.2 if blaze else 4.5
 	smoke.color_ramp = _ramp([Color(0.25, 0.22, 0.2, 0.0), Color(0.22, 0.2, 0.19, 0.5 if blaze else 0.6), Color(0.45, 0.43, 0.42, 0.0)], [0.0, 0.2, 1.0]) if blaze \
 		else _ramp([Color(0.35, 0.33, 0.32, 0.0), Color(0.4, 0.38, 0.37, 0.55), Color(0.6, 0.6, 0.6, 0.0)], [0.0, 0.25, 1.0])
-	embers.amount = maxi(2, roundi((10.0 if blaze else 4.0) * k))
 	embers.lifetime = 1.8 if blaze else 1.2
 	for p: CPUParticles3D in [flames, smoke, embers]:
-		p.restart()
 		# Start mid-cycle so a rebuilt plot does not "ignite" from nothing.
 		p.preprocess = p.lifetime
+		p.restart()
 	if light != null:
 		light.omni_range = size * (1.0 if blaze else 0.65)
 	if _coal_mat != null:
 		_coal_mat.albedo_color = Color(1.0, 0.42, 0.1) if blaze else Color(0.85, 0.25, 0.06)
+
+
+func _apply_quality() -> void:
+	var blaze: bool = stage == "blaze"
+	var k: float = clampf(size / 7.0, 0.45, 1.0)
+	_set_amount(flames, maxi(4, roundi((18.0 if blaze else 7.0) * k)))
+	_set_amount(smoke, maxi(4, roundi((10.0 if blaze else 14.0) * k)))
+	_set_amount(embers, maxi(2, roundi((10.0 if blaze else 4.0) * k)))
+
+
+static func _set_amount(particles: CPUParticles3D, full_count: int) -> void:
+	var desired: int = Settings.particle_count(full_count)
+	if particles.amount != desired:
+		particles.amount = desired
+
+
+func _update_visibility() -> void:
+	var camera: Camera3D = get_viewport().get_camera_3d()
+	_near = WorldDetail.near_camera(camera, global_position, WorldDetail.AMBIENT_DISTANCE, size + 8.0)
+	flames.visible = _near
+	smoke.visible = _near
+	embers.visible = _near
+	if light != null:
+		light.visible = _near
 
 
 func _process(delta: float) -> void:
@@ -204,6 +235,12 @@ func _process(delta: float) -> void:
 	age += delta
 	if stage == "blaze" and age >= BLAZE_SECONDS:
 		set_stage("smoulder")
+	_visibility_wait -= delta
+	if _visibility_wait <= 0.0:
+		_update_visibility()
+		_visibility_wait = WorldDetail.AMBIENT_INTERVAL
+	if not _near:
+		return
 	# Layered sines read as an irregular flicker without random noise per frame.
 	var f: float = 0.55 * sin(_t * 11.0 + _seed) + 0.3 * sin(_t * 17.3 + _seed * 2.0) + 0.15 * sin(_t * 31.0)
 	var blaze: bool = stage == "blaze"
