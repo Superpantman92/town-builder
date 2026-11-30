@@ -4,7 +4,7 @@
 	"scroll_top": 8,
 	"player_bonus": 15,
 	"caravan_min_gold": 150,
-	"great_battle_units": 60,
+	"great_battle_units": 40,
 	"great_battle_bonus_per_10": 2,
 	"first_bonus": 10,
 	"drama_buckets": [20, 40, 60, 80],
@@ -75,7 +75,7 @@
 			{"id": "giantslayer", "epithet": "the Giant-Slayer", "need": {"outnumbered": 1}, "deed": "who beat a host twice the size at {place}"},
 			{"id": "conqueror", "epithet": "the Conqueror", "need": {"captures": 2}, "deed": "who took {n} towns"},
 			{"id": "red", "epithet": "the Red", "need": {"kills": 120}, "deed": "with {n} foes slain"},
-			{"id": "bold", "epithet": "the Bold", "need": {"wins": 5}, "deed": "victor of {n} battles"},
+			{"id": "bold", "epithet": "the Bold", "need": {"wins": 3}, "deed": "victor of {n} battles"},
 			{"id": "scarred", "epithet": "the Scarred", "need": {"wounds": 2, "wins": 2}, "deed": "wounded {n} times and still in the saddle"}
 		],
 		"company": {

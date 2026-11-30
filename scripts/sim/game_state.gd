@@ -8331,7 +8331,7 @@ func _chron_engagement(e: Engagement) -> void:
 		for u: String in (e.joined_units[k] as Dictionary):
 			n += int(e.joined_units[k][u])
 	var cfg: Dictionary = Chronicle.cfg()
-	if n < int(cfg.get("great_battle_units", 60)) or e.sides[0].is_empty():
+	if n < int(cfg.get("great_battle_units", 40)) or e.sides[0].is_empty():
 		return
 	var att: String = (e.sides[0][0] as Army).owner
 	var s: Town = site(e.site_id)
@@ -8345,7 +8345,7 @@ func _chron_engagement(e: Engagement) -> void:
 	var b: String = def if w == BattleSim.ATTACKER else att
 	if not _chron_real(a) and not _chron_real(b):
 		return
-	var bonus: float = float(n - int(cfg.get("great_battle_units", 60))) / 10.0 * float(cfg.get("great_battle_bonus_per_10", 2))
+	var bonus: float = float(n - int(cfg.get("great_battle_units", 40))) / 10.0 * float(cfg.get("great_battle_bonus_per_10", 2))
 	chron("great_battle", a, b, {"n": n, "place": battle_place(e)}, minf(bonus, 40.0))
 
 

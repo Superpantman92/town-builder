@@ -971,7 +971,7 @@ Every moment has a base drama score (0–100), **+15** when the player is involv
 | Moment | Drama | When |
 | --- | ---: | --- |
 | First blood | 45 | First battle between two real lords |
-| Great battle | 30 + 2 per 10 soldiers over 60 (max +40) | Any fight with **60+** soldiers |
+| Great battle | 30 + 2 per 10 soldiers over 40 (max +40) | Any fight with **40+** soldiers |
 | Betrayal | 70 | A treaty broken early |
 | Joint attack broken | 55 | An ally abandons a joint attack |
 | Wonder finished / seized | 65 / 60 | Late game |
@@ -998,7 +998,7 @@ After every battle a commander's deeds are counted. The first epithet whose need
 | the Giant-Slayer | 1 win while outnumbered **1.6 : 1** or worse |
 | the Conqueror | 2 town captures |
 | the Red | 120 kills |
-| the Bold | 5 wins |
+| the Bold | 3 wins |
 | the Scarred | 2 wounds and 2 wins |
 
 An army that reaches the **Elite** veterancy rank earns a company name from its home town ("Old Guard of Ashford"). A named commander's death is a **Hero falls** moment and a grievance for their lord. AI heroes speak in the lord feed; the player's heroes go to the event log.
