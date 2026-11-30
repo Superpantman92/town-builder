@@ -11,10 +11,7 @@ static func build(parent: Node3D, data: Dictionary) -> void:
 	var river: Dictionary = data.get("river", {})
 	if river.has("points"):
 		var points: Array[Vector3] = river_points(river)
-		var width: float = float(river["width"])
-		_ribbon(parent, points, width + 4.0, 0.012, Color("#65794d"))
-		_ribbon(parent, points, width + 1.8, 0.017, BANK)
-		_ribbon(parent, points, width, 0.024, WATER)
+		_ribbon(parent, points, float(river["width"]))
 	elif not river.is_empty():
 		var from: Vector3 = MapGen.point(river["from"])
 		var to: Vector3 = MapGen.point(river["to"])
@@ -66,24 +63,36 @@ static func river_distance(points: Array[Vector3], p: Vector3) -> float:
 	return distance
 
 
-static func _ribbon(parent: Node3D, points: Array[Vector3], width: float, height: float, color: Color) -> void:
+static func _ribbon(parent: Node3D, points: Array[Vector3], width: float) -> void:
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var half: float = width * 0.5
+	var widths: Array[float] = [half + 2.0, half + 0.9, half, -half, -half - 0.9, -half - 2.0]
+	var bank_edge := Color("#65794d")
+	var colors: Array[Color] = [bank_edge, BANK, WATER, BANK, bank_edge]
 	var previous: Array[Vector3] = []
 	for i: int in points.size():
-		var p: Vector3 = points[i] + Vector3.UP * height
+		var p: Vector3 = points[i] + Vector3.UP * 0.06
 		var before: Vector3 = (points[i] - points[maxi(i - 1, 0)]).normalized()
 		var after: Vector3 = (points[mini(i + 1, points.size() - 1)] - points[i]).normalized()
-		var offset: Vector3 = (before + after).normalized().cross(Vector3.UP) * width * 0.5
-		var ends: Array[Vector3] = [p + offset, p - offset]
+		var lateral: Vector3 = (before + after).normalized().cross(Vector3.UP)
+		var ends: Array[Vector3] = []
+		for offset: float in widths:
+			ends.append(p + offset * lateral)
 		if not previous.is_empty():
 			surface.set_normal(Vector3.UP)
-			for v: Vector3 in [previous[0], previous[1], ends[0], ends[0], previous[1], ends[1]]:
-				surface.add_vertex(v)
+			for j: int in colors.size():
+				surface.set_color(colors[j])
+				for v: Vector3 in [previous[j], previous[j + 1], ends[j], ends[j], previous[j + 1], ends[j + 1]]:
+					surface.add_vertex(v)
 		previous = ends
+	var mat := StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.vertex_color_is_srgb = true
+	mat.roughness = 0.9
 	var river := MeshInstance3D.new()
 	river.mesh = surface.commit()
-	river.material_override = MeshKit.material(color)
+	river.material_override = mat
 	river.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(river)
 
@@ -168,9 +177,11 @@ static func landmark(parent: Node3D, entry: Dictionary) -> void:
 					Vector3(0, 7.0, 2.25) + offset * 1.8, Color("#d5c39c"))
 				blade.rotation.z = angle
 		"shrine":
+			var water_height: float = 0.025
 			if entry.has("radius"):
-				MeshKit.cylinder(model, 8.9, 0.035, Vector3.UP * 0.019, BANK, 13)
-			MeshKit.cylinder(model, 8.0, 0.05, Vector3.UP * 0.025, WATER, 13)
+				MeshKit.cylinder(model, 8.9, 0.09, Vector3.UP * 0.045, BANK, 13)
+				water_height = 0.14
+			MeshKit.cylinder(model, 8.0, 0.05, Vector3.UP * water_height, WATER, 13)
 			MeshKit.cylinder(model, 3.3, 0.32, Vector3.UP * 0.16, BANK, 9)
 			MeshKit.box(model, Vector3(4.1, 0.35, 2.4), Vector3(0, 0.18, 5.4), Palette.STONE)
 			MeshKit.box(model, Vector3(3.5, 1.6, 2.7), Vector3(0, 1.1, 0), Palette.STONE)
