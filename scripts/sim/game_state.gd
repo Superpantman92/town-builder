@@ -7117,13 +7117,16 @@ func _ops_step() -> void:
 			# Round 9: a joint-raid leg is busy until it turns home with its loot.
 			if String(o.get("mode", "attack")) == "raid" and ar.mode == Army.Mode.RAID:
 				standing = false
+			# Issue #212: a leg in a siege camp is still attacking.
+			if not camp_of_army(ar.id).is_empty():
+				standing = false
 			if not AllianceOps.leg_done(ar.mode == Army.Mode.RETURN, ar.engagement_id >= 0, standing):
 				all_arrived = false
 		if not AllianceOps.is_open(o):
 			continue
 		if all_arrived and not any_fighting and siege_at(String(o["target"])) == null:
 			_finish_op(o, AllianceOps.op_won(o, s.owner))
-		elif clock > float(o["arrive_at"]) + AllianceOps.c("joint_ops", "timeout_s", 300.0):
+		elif clock > float(o["arrive_at"]) + AllianceOps.c("joint_ops", "timeout_s", 300.0) and not invested(String(o["target"])):
 			_finish_op(o, AllianceOps.op_won(o, s.owner))
 
 
@@ -8402,8 +8405,6 @@ func _siege_open_camp(a: Army, dest: Town) -> void:
 	if dest.owner == PLAYER_TOWN or a.owner == PLAYER_TOWN:
 		log_event("SIEGE CAMP: %s invests %s - caravans and aid are cut off" % [owner_name(a.owner), dest.display_name])
 	_siege_say(a.owner, "camp", dest.display_name)
-	if dest.owner != PLAYER_TOWN or _player_is_ai():
-		_siege_call_aid(dest.id)
 	siege_changed.emit(dest.id)
 	resources_changed.emit(dest.id)
 
@@ -9138,7 +9139,8 @@ func _siege_ai_defender(c: Dictionary, t: Town) -> void:
 		prepare_oil(t.id, me)
 	if SiegeWarfare.damaged(t) and not sieges.repairing.has(t.id):
 		repair_breach(t.id, me)
-	if not bool(c["aid_called"]):
+	# The warning already asked for aid; ask again once that cooldown is over.
+	if not bool(c["aid_called"]) and clock - float(c["start"]) >= SiegeWarfare.sub("ai", "aid_after_s", 95.0):
 		_siege_call_aid(t.id)
 	if sally_block_reason(t.id, me) == "":
 		var mine: Dictionary = _sally_units(t)
