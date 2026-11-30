@@ -13,18 +13,15 @@ var unit_trained_stream: AudioStreamWAV
 var build_mode_on_stream: AudioStreamWAV
 var build_mode_off_stream: AudioStreamWAV
 var plot_pick_stream: AudioStreamWAV
-<<<<<<< HEAD
 ## Minimap party launch (#150): a quiet two-note tick for other lords' raids,
 ## a low, long war horn when the player is the target.
 var party_alert_stream: AudioStreamWAV
 var party_horn_stream: AudioStreamWAV
-=======
 var clash_stream: AudioStreamWAV
 var arrow_volley_stream: AudioStreamWAV
 var sling_whoosh_stream: AudioStreamWAV
 var battle_win_stream: AudioStreamWAV
 var battle_lose_stream: AudioStreamWAV
->>>>>>> origin/c149
 var _players: Dictionary[AudioStreamWAV, AudioStreamPlayer] = {}
 ## Counts, for tests.
 var clicks: int = 0
@@ -38,16 +35,13 @@ var builds_placed: int = 0
 var units_trained: int = 0
 var build_modes: int = 0
 var plot_picks: int = 0
-<<<<<<< HEAD
 var party_alerts: int = 0
 var party_horns: int = 0
-=======
 var clashes: int = 0
 var arrow_volleys: int = 0
 var sling_whooshes: int = 0
 var battle_wins: int = 0
 var battle_losses: int = 0
->>>>>>> origin/c149
 
 
 func _ready() -> void:
@@ -65,25 +59,19 @@ func _ready() -> void:
 	build_mode_on_stream = chord([293.66, 440.0, 587.33], 0.18, 0.30, 18.0)
 	build_mode_off_stream = chord([440.0, 293.66], 0.14, 0.26, 24.0)
 	plot_pick_stream = chord([220.0, 660.0], 0.08, 0.38, 40.0)
-<<<<<<< HEAD
 	party_alert_stream = chord([659.25, 987.77], 0.16, 0.16, 18.0)
 	party_horn_stream = chord([110.0, 164.81, 220.0, 329.63], 0.9, 0.95, 2.6)
-=======
 	clash_stream = _combat_burst(0.13, 1010.0, 830.0, 0.33, true)
 	arrow_volley_stream = _combat_burst(0.20, 2750.0, 1280.0, 0.18, false)
 	sling_whoosh_stream = _combat_burst(0.25, 440.0, 180.0, 0.26, false)
 	battle_win_stream = _battle_sting([392.0, 523.25, 659.25, 783.99])
 	battle_lose_stream = _battle_sting([349.23, 293.66, 233.08, 174.61])
->>>>>>> origin/c149
 	# Independent voices let a mechanical click and an outcome cue overlap.
 	for stream: AudioStreamWAV in [click_stream, thunk_stream, trade_stream, coin_stream, hover_stream,
 			confirm_stream, error_stream, build_placed_stream, unit_trained_stream,
 			build_mode_on_stream, build_mode_off_stream, plot_pick_stream,
-<<<<<<< HEAD
-			party_alert_stream, party_horn_stream]:
-=======
+			party_alert_stream, party_horn_stream,
 			clash_stream, arrow_volley_stream, sling_whoosh_stream, battle_win_stream, battle_lose_stream]:
->>>>>>> origin/c149
 		var player := AudioStreamPlayer.new()
 		player.bus = &"Master"
 		player.stream = stream
@@ -184,7 +172,6 @@ func plot_pick() -> void:
 	_play(plot_pick_stream)
 
 
-<<<<<<< HEAD
 ## A raid / capture party launched (minimap alert): the horn when the player
 ## is the target, else the quieter cue.
 func party_alert(about_player: bool) -> void:
@@ -194,7 +181,8 @@ func party_alert(about_player: bool) -> void:
 	else:
 		party_alerts += 1
 		_play(party_alert_stream)
-=======
+
+
 func clash() -> void:
 	clashes += 1
 	_play(clash_stream)
@@ -270,7 +258,6 @@ static func _battle_sting(notes: Array[float]) -> AudioStreamWAV:
 		samples.encode_s16(i * 2, int(sample * tail * 32767.0))
 	stream.data = samples
 	return stream
->>>>>>> origin/c149
 
 
 func _play(stream: AudioStreamWAV) -> void:
