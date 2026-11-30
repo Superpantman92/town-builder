@@ -56,9 +56,8 @@ static func requested() -> bool:
 
 static func _web_option(key: String) -> String:
 	if OS.has_feature("web"):
-		var query: JavaScriptObject = JavaScriptBridge.create_object("URLSearchParams",
-			JavaScriptBridge.get_interface("window").location.search)
-		var value: Variant = query.get(key)
+		var value: Variant = JavaScriptBridge.eval(
+			"new URLSearchParams(window.location.search).get(%s)" % JSON.stringify(key), true)
 		if value is String:
 			return value
 	return ""
