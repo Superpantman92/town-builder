@@ -146,7 +146,11 @@ static func leg_done(returning: bool, fighting: bool, standing: bool) -> bool:
 ## Round 8: the op counts as won when the target changed hands to one of
 ## the allies or when their combined siege beat the defenders (walls and
 ## garrison broken) even if too few were left to hold the town.
+## Round 9: a joint raid is won once its legs burned `raid_win_fields` fields.
 static func op_won(o: Dictionary, site_owner: String) -> bool:
+	if String(o.get("mode", "attack")) == "raid" \
+			and int(o.get("raided", 0)) >= int(c("joint_ops", "raid_win_fields", 2.0)):
+		return true
 	return site_owner == String(o["a"]) or site_owner == String(o["b"]) or bool(o.get("siege_won", false))
 
 
@@ -223,7 +227,8 @@ func note_finished(o: Dictionary) -> void:
 	finished.append({"target": o["target"], "target_owner": o["target_owner"], "wall": int(o.get("wall", 0)),
 		"def_power": float(o.get("def_power", 0.0)), "won": bool(o.get("won", false)), "siege_won": bool(o.get("siege_won", false)),
 		"captured": bool(o.get("captured", false)), "sieges": int(o.get("sieges", 0)), "legs_together": int(o.get("legs_together", 0)),
-		"spread": float(o.get("spread", -1.0)), "legs": legs})
+		"spread": float(o.get("spread", -1.0)), "legs": legs, "mode": String(o.get("mode", "attack")),
+		"raided": int(o.get("raided", 0))})
 
 
 func note_aid(by: String, to: String, answer: String, clock: float) -> void:

@@ -15,7 +15,7 @@ func after_each() -> void:
 func test_one_controller_per_ai_town_with_difficulty() -> void:
 	assert_eq(Game.ai.size(), 3)
 	Game.new_game(1, "hard")
-	assert_almost_eq(Game.town("baron").production_mult, 1.15, 0.001)
+	assert_almost_eq(Game.town("baron").production_mult, 1.1, 0.001)
 	assert_almost_eq(Game.player_town().production_mult, 1.0, 0.001)
 	Game.new_game(1, "normal")
 
@@ -106,8 +106,8 @@ func test_strike_force_keeps_a_reserve_and_brings_its_only_catapult() -> void:
 
 func test_mode_by_ratio() -> void:
 	var ai: AiController = Game.ai["warlord"]
-	assert_eq(ai.choose_mode(0.9, false, false, false), -1, "Warlord needs > 0.9")
-	assert_eq(ai.choose_mode(1.0, false, false, false), Army.Mode.RAID)
+	assert_eq(ai.choose_mode(1.0, false, false, false), -1, "Warlord needs > 1.05 (round 9)")
+	assert_eq(ai.choose_mode(1.1, false, false, false), Army.Mode.RAID)
 	assert_eq(ai.choose_mode(1.3, false, false, false), Army.Mode.RAID)
 	assert_eq(ai.choose_mode(0.5, false, true, false), Army.Mode.RAID)
 	assert_eq(ai.choose_mode(2.0, false, false, false), Army.Mode.RAID)

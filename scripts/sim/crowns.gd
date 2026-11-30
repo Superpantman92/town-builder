@@ -24,6 +24,11 @@ var penalties: Dictionary = {}
 ## Issue #195: owner -> late-game crowns (wonders, titles, invasions, succession), set by Game.
 var late: Dictionary = {}
 var _next_sample: float = 0.0
+## Round 9: owner -> step at which it reached its current count. Ties go to
+## whoever got there first (the fixed lord order handed the Warlord's ties
+## to the player and the Baron).
+var reached: Dictionary = {}
+var _step: int = 0
 
 
 static func cfg() -> Dictionary:
@@ -127,6 +132,8 @@ func rescore(owners: Array[String], sites: Array[Town]) -> Array[Dictionary]:
 		var before: int = int(current.get(o, now))
 		if current.has(o) and now != before:
 			changes.append({"owner": o, "from": before, "to": now})
+			_step += 1
+			reached[o] = _step
 		current[o] = now
 	return changes
 
@@ -138,13 +145,14 @@ func sample(clock: float, force: bool = false) -> void:
 	_next_sample = clock + float(cfg().get("sample_every_s", 30))
 
 
-## Owner with the most crowns ("" when nobody); ties break by `order`.
+## Owner with the most crowns ("" when nobody); ties go to whoever reached
+## that count first, then by `order`.
 func leader(order: Array[String]) -> String:
 	var best: String = ""
 	var best_n: int = -1
 	for o: String in order:
 		var n: int = int(current.get(o, 0))
-		if n > best_n:
+		if n > best_n or (n == best_n and int(reached.get(o, 0)) < int(reached.get(best, 0))):
 			best = o
 			best_n = n
 	return best

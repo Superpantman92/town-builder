@@ -158,6 +158,65 @@ func test_leg_done_and_op_won_rules() -> void:
 	assert_true(AllianceOps.op_won(o, "warlord"), "a won siege counts without the capture")
 
 
+## Round 9 (issue #204): a joint raid is won once its legs burned enough fields.
+func test_joint_raid_op_won_counts_burned_fields() -> void:
+	var need: int = int(AllianceOps.c("joint_ops", "raid_win_fields", 4.0))
+	var o: Dictionary = {"a": "baron", "b": "merchant", "mode": "raid", "raided": need - 1}
+	assert_false(AllianceOps.op_won(o, "warlord"), "too few fields burned")
+	o["raided"] = need
+	assert_true(AllianceOps.op_won(o, "warlord"), "enough fields burned")
+
+
+## Round 9: when the only siege target is too strong (a lord's last town is
+## spared, a walled fort is left), allies raid the rival lord's fields together.
+func test_joint_plan_falls_back_to_a_raid_and_the_legs_raid() -> void:
+	_ally("baron", "merchant")
+	for f: String in Game.forts:
+		Game.site(f).units = {"footman": 60}
+	for id: String in ["player", "warlord"]:
+		Game.town(id).units = {"footman": 2}
+	_army("baron", {"footman": 8})
+	_army("merchant", {"footman": 8})
+	var plan: Dictionary = Game.joint_plan("baron", "merchant")
+	assert_eq(String(plan.get("mode", "")), "raid", "too weak for a siege: %s" % str(plan))
+	var w: Town = Game.town(String(plan.get("target", "")))
+	assert_not_null(w, "a rival lord's town")
+	if w == null:
+		return
+	var lord: String = w.owner
+	for b: String in ["farm", "woodcutter", "quarry"]:
+		w.set_level(b, 1)
+	assert_true(lord != "baron" and lord != "merchant" and not w.is_fort)
+	var r: Dictionary = Game.propose_joint_attack("baron", "merchant", w.id, -1.0, -1, "raid")
+	assert_true(bool(r["accepted"]), String(r["reason"]))
+	var o: Dictionary = r["op"]
+	assert_eq(String(o["mode"]), "raid")
+	var guard: int = 0
+	var raided: bool = false
+	while AllianceOps.is_open(o) and guard < 8000:
+		Game.step(0.5)
+		guard += 1
+		for k: String in o["legs"]:
+			var a: Army = Game.army(int(o["legs"][k]["army"]))
+			if a != null and a.mode == Army.Mode.RAID:
+				raided = true
+	assert_true(raided, "the legs march as raiders")
+	assert_eq(String(o["state"]), "done")
+	assert_eq(w.owner, lord, "a raid takes no town")
+	assert_gt(int(o.get("raided", 0)), 0, "fields burned are credited to the op")
+
+
+func test_joint_plan_is_empty_when_too_weak_even_to_raid() -> void:
+	_ally("baron", "merchant")
+	for f: String in Game.forts:
+		Game.site(f).units = {"footman": 60}
+	for id: String in ["player", "warlord"]:
+		Game.town(id).units = {"footman": 60}
+	_army("baron", {"footman": 3})
+	_army("merchant", {"footman": 3})
+	assert_true(Game.joint_plan("baron", "merchant").is_empty())
+
+
 func test_breaking_a_joint_attack_hurts_trust() -> void:
 	_ally("player", "merchant")
 	var pa: Army = _army("player", {"footman": 10})
