@@ -43,6 +43,8 @@ class Model:
         self.faces = []
         self.colours = []
         self.flag_top = None
+        self.chimney_top = None
+        self.details = []
 
     def tint(self, colour, spread=0.10):
         return shade(colour, self.rng.uniform(1 - spread, 1 + spread))

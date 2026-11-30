@@ -17,6 +17,8 @@ var plot_pick_stream: AudioStreamWAV
 ## a low, long war horn when the player is the target.
 var party_alert_stream: AudioStreamWAV
 var party_horn_stream: AudioStreamWAV
+var construction_complete_stream: AudioStreamWAV
+var construction_upgrade_stream: AudioStreamWAV
 var _players: Dictionary[AudioStreamWAV, AudioStreamPlayer] = {}
 ## Counts, for tests.
 var clicks: int = 0
@@ -32,6 +34,8 @@ var build_modes: int = 0
 var plot_picks: int = 0
 var party_alerts: int = 0
 var party_horns: int = 0
+var construction_completions: int = 0
+var construction_upgrades: int = 0
 
 
 func _ready() -> void:
@@ -51,11 +55,13 @@ func _ready() -> void:
 	plot_pick_stream = chord([220.0, 660.0], 0.08, 0.38, 40.0)
 	party_alert_stream = chord([659.25, 987.77], 0.16, 0.16, 18.0)
 	party_horn_stream = chord([110.0, 164.81, 220.0, 329.63], 0.9, 0.95, 2.6)
+	construction_complete_stream = chord([98.0, 147.0, 392.0], 0.24, 0.45, 19.0)
+	construction_upgrade_stream = chord([196.0, 392.0, 587.33, 1174.66], 0.39, 0.37, 10.0)
 	# Independent voices let a mechanical click and an outcome cue overlap.
 	for stream: AudioStreamWAV in [click_stream, thunk_stream, trade_stream, coin_stream, hover_stream,
 			confirm_stream, error_stream, build_placed_stream, unit_trained_stream,
 			build_mode_on_stream, build_mode_off_stream, plot_pick_stream,
-			party_alert_stream, party_horn_stream]:
+			party_alert_stream, party_horn_stream, construction_complete_stream, construction_upgrade_stream]:
 		var player := AudioStreamPlayer.new()
 		player.bus = &"Master"
 		player.stream = stream
@@ -165,6 +171,15 @@ func party_alert(about_player: bool) -> void:
 	else:
 		party_alerts += 1
 		_play(party_alert_stream)
+
+
+func construction_finished(upgraded: bool) -> void:
+	if upgraded:
+		construction_upgrades += 1
+		_play(construction_upgrade_stream)
+	else:
+		construction_completions += 1
+		_play(construction_complete_stream)
 
 
 func _play(stream: AudioStreamWAV) -> void:

@@ -1,7 +1,7 @@
 """Outer plots, authored to fit the existing seven-metre pads."""
 
 from geometry import (
-    BRASS, IRON, PINE, ROCK, ROOF_ORANGE, SHADOW, SOIL, STONE, STONE_DARK,
+    BRASS, IRON, Model, PINE, ROCK, ROOF_ORANGE, SHADOW, SOIL, STONE, STONE_DARK,
     TIMBER, WHEAT, WOOD_DARK, barrel, boulder, log, roof, shade,
 )
 
@@ -132,6 +132,8 @@ def iron_mine(model):
 
 def farm(model):
     pad(model, (0.49, 0.36, 0.21))
+    crops = Model("Crops")
+    model.details.append(crops)
     for i in range(6):
         x = (i - 2.5) * 0.92
         model.box((x, 0.29, 0.29), (0.70, 5.71, 0.14), model.tint(SOIL), 0.05)
@@ -140,8 +142,8 @@ def farm(model):
             px = x + model.rng.uniform(-0.23, 0.23)
             py = -2.38 + j * 0.264 + model.rng.uniform(-0.07, 0.07)
             h = model.rng.uniform(0.24, 0.43)
-            model.cylinder((px, py, 0.35 + h / 2), 0.068, h, shade(WHEAT, 0.67), 4, top=0.025)
-            model.cylinder((px, py, 0.35 + h), 0.092, 0.21,
+            crops.cylinder((px, py, 0.35 + h / 2), 0.068, h, shade(WHEAT, 0.67), 4, top=0.025)
+            crops.cylinder((px, py, 0.35 + h), 0.092, 0.21,
                            model.tint(WHEAT, 0.20), 4, top=0.018,
                            axis=(model.rng.uniform(-0.4, 0.4), 0.23, 1))
     for x in (-2.87, 2.87):
