@@ -5,7 +5,8 @@ extends Node
 ## once a second. Start it from the menu ("Stress test"), with `?stress=1` on
 ## the web build, or `-- --stress` on desktop. Use `?stress=late` or
 ## `-- --stress-late` for the late-game workload and `--stress-seconds=N`
-## (web: `&seconds=N`) to print an aggregate after N seconds.
+## (web: `&seconds=N`) to print an aggregate after N seconds. Fixed-workload
+## comparisons use `--stress-frames=N` (web: `&frames=N`) after warm-up.
 
 const ATTACKERS := {"trained_footman": 95, "spearman": 20, "bowman": 30, "catapult": 2, "siege_engine": 3}
 const DEFENDERS := {"footman": 70, "spearman": 30, "bowman": 30, "crossbowman": 20}
@@ -14,6 +15,8 @@ const EXTRA_TOWN := "stress_south"
 const COMBAT_UNITS := {"footman": 35, "bowman": 15, "spearman": 10}
 const MARCH_UNITS := {"footman": 15, "spearman": 8, "bowman": 8, "catapult": 2}
 const WARMUP_SECONDS := 2.0
+const WARMUP_FRAMES := 30
+const BENCHMARK_STEP := 1.0 / 12.0
 const Tutorial := preload("res://scripts/ui/tutorial.gd")
 
 var engagement: Engagement
@@ -21,6 +24,10 @@ var _t: float = 0.0
 var _next_log: float = 1.0
 var late_game: bool = false
 var sampled_frames: int = 0
+var rendered_frames: int = 0
+var _sample_target: int = 0
+var _driving_clock: bool = false
+var _game_was_processing: bool = false
 var _started_ms: int
 var _last_frame_ms: int
 var _frame_ms: int = 0
@@ -49,7 +56,7 @@ static func should_auto_start() -> bool:
 ## True when the URL (?stress=1) or the command line (--stress) asks for it.
 static func requested() -> bool:
 	for arg: String in OS.get_cmdline_user_args():
-		if arg in ["--stress", "--stress-late"] or arg.begins_with("--stress-seconds="):
+		if arg in ["--stress", "--stress-late"] or arg.begins_with("--stress-seconds=") 			or arg.begins_with("--stress-frames="):
 			return true
 	return _web_option("stress") in ["1", "late"]
 
@@ -67,9 +74,12 @@ func _ready() -> void:
 	late_game = late_game or _web_option("stress") == "late"
 	_close_view = _web_option("view") == "close"
 	_quit_after = float(_web_option("seconds"))
+	_sample_target = int(_web_option("frames"))
 	for arg: String in OS.get_cmdline_user_args():
 		if arg.begins_with("--stress-seconds="):
 			_quit_after = float(arg.get_slice("=", 1))
+		elif arg.begins_with("--stress-frames="):
+			_sample_target = int(arg.get_slice("=", 1))
 		elif arg == "--stress-late":
 			late_game = true
 		elif arg == "--stress-close":
@@ -93,6 +103,12 @@ func _ready() -> void:
 		for c: Node in ui.get_children():
 			if c.get_script() == Tutorial:
 				(c as Control).hide()
+	if _sample_target > 0:
+		# Equal simulated work in every measured frame, independent of the renderer's FPS.
+		_game_was_processing = Game.is_processing()
+		_driving_clock = true
+		Game.set_process(false)
+		process_priority = Game.process_priority - 1
 	_started_ms = Time.get_ticks_msec()
 	_last_frame_ms = _started_ms
 	print("[stress] towns=%d armies=%d battles=%d soldiers=%d" %
@@ -186,12 +202,24 @@ static func soldier_count() -> int:
 	return n
 
 
+func _exit_tree() -> void:
+	_restore_clock()
+
+
+func _restore_clock() -> void:
+	if _driving_clock:
+		Game.set_process(_game_was_processing)
+		_driving_clock = false
+
+
 func _process(_delta: float) -> void:
+	rendered_frames += 1
 	var now: int = Time.get_ticks_msec()
 	_t = (now - _started_ms) / 1000.0
 	if _shot_dir != "":
 		_take_shots()
-	if _t >= WARMUP_SECONDS and not _reported:
+	var warmed_up: bool = rendered_frames > WARMUP_FRAMES if _sample_target > 0 else _t >= WARMUP_SECONDS
+	if warmed_up and not _reported:
 		sampled_frames += 1
 		_frame_ms += now - _last_frame_ms
 		_draw_calls += RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)
@@ -205,13 +233,17 @@ func _process(_delta: float) -> void:
 			int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)),
 			int(Performance.get_monitor(Performance.OBJECT_COUNT)), Game.armies.size(), Game.engagements.size()])
 		_next_log = floorf(_t) + 1.0
-	if _quit_after > 0.0 and _t >= _quit_after and not _reported:
+	var done: bool = sampled_frames >= _sample_target if _sample_target > 0 else _quit_after > 0.0 and _t >= _quit_after
+	if done and not _reported:
 		_reported = true
+		_restore_clock()
 		var n: float = maxf(sampled_frames, 1)
 		print("[stress] summary frames=%d mean_frame=%.2fms mean_draws=%.1f mean_nodes=%.1f mean_objects=%.1f" %
 			[sampled_frames, _frame_ms / n, _draw_calls / n, _nodes / n, _objects / n])
 		if not OS.has_feature("web"):
 			get_tree().quit()
+	if _driving_clock and not Game.paused:
+		Game.step(BENCHMARK_STEP * Game.speed)
 
 
 func _look_at_map() -> void:
