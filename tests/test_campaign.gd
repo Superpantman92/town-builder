@@ -334,7 +334,7 @@ func test_title_mission_map_and_match_hud() -> void:
 	assert_false(goals._list.visible)
 	assert_false(main.arc_hud.strip.visible)
 	main.ui.open_modal("trade")
-	assert_false(main.ui.modal.trade_board.is_visible_in_tree())
+	assert_false(main.ui.modal.market.is_visible_in_tree())
 	assert_null(main.find_child("DiplomacyButton", true, false))
 	var ashford: Town = Game.player_town()
 	ashford.set_level("quarry", 1)

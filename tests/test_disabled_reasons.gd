@@ -102,11 +102,3 @@ func test_army_states_every_action_runs_or_explains() -> void:
 	assert_ne(ActionCatalog.disabled_reason(ActionCatalog.sel_army(home.id), "halt"), "")
 
 
-func test_trade_board_reasons_carry_counts() -> void:
-	var t: Town = Game.player_town()
-	t.set_level("market", 1)
-	for i: int in TradeBoard.board_cap():
-		Game.trade_offers.append({"id": 9000 + i, "owner": "baron", "town_id": "baron"})
-	var why: String = ActionCatalog.disabled_reason(ActionCatalog.sel_none(), "place_trade")
-	assert_string_contains(why, "%d/%d" % [TradeBoard.board_cap(), TradeBoard.board_cap()])
-	Game.trade_offers.clear()

@@ -59,7 +59,7 @@ func test_main_scene_has_phase4_ui() -> void:
 	var main: Node3D = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	add_child_autofree(main)
 	await wait_process_frames(1)
-	for n: String in ["WarningBanner", "Tutorial", "DiplomacyPanel", "EndScreen", "TradeStrip", "PlaceTradePanel", "DiplomacyButton"]:
+	for n: String in ["WarningBanner", "Tutorial", "DiplomacyPanel", "EndScreen", "Market", "DiplomacyButton"]:
 		assert_not_null(main.find_child(n, true, false), n)
 	Game.town("warlord").units = {"footman": 4}
 	Game.send_army("warlord", "player", {"footman": 4}, Army.Mode.RAID)

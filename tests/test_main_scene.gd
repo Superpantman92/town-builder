@@ -33,8 +33,8 @@ func test_main_scene_builds_world_and_ui() -> void:
 	assert_not_null(ui.get_node("CommandPanel/Zones/MinimapZone/Minimap"))
 	assert_not_null(ui.queue_chips)
 	assert_not_null(ui.toasts)
-	assert_not_null(ui.modal.trade_board)
-	assert_not_null(ui.get_node("PlaceTradePanel"))
+	assert_not_null(ui.modal.market)
+	assert_null(ui.get_node_or_null("PlaceTradePanel"), "Place Trade is gone (issue #232)")
 
 
 func test_no_legacy_ui_nodes() -> void:
@@ -177,89 +177,62 @@ func test_enemy_town_raid_via_picker_three_clicks() -> void:
 	Game.paused = false
 
 
-func test_place_trade_is_visible_from_the_start_and_esc_closes_it() -> void:
+func test_trade_button_opens_the_one_market_screen() -> void:
 	var main: Node3D = _main()
 	await wait_process_frames(1)
 	Game.paused = true
 	var ui: Control = main.ui
 	ui.select(ActionCatalog.sel_none())
-	assert_true(ui.buttons.has("place_trade"), "Place Trade is in the start command grid")
-	assert_true((ui.buttons["place_trade"] as ActionButton).disabled, "no Market: Place Trade is blocked")
-	assert_string_contains(ActionCatalog.disabled_reason(ui.selection, "place_trade"), "Build a Market")
-	Game.player_town().set_level("market", 1)
-	ui.refresh()
-	assert_false((ui.buttons["place_trade"] as ActionButton).disabled, "Market L1 unlocks Place Trade")
-	(ui.buttons["place_trade"] as ActionButton).pressed.emit()
-	assert_true(ui.place_trade_panel.visible, "the right-side panel opens")
-	assert_false(ui.modal.trade_board.is_visible_in_tree(), "the Market remains closed from a shortcut")
-	var place_button: Button = ui.place_trade_panel.find_child("PlaceButton", true, false)
-	assert_not_null(place_button, "the panel has its Place Trade button")
-	place_button.pressed.emit()
-	assert_eq(Game.trade_offers_of("player").size(), 1, "the panel posts the offer")
-	var offer: Dictionary = Game.trade_offers_of("player")[0]
-	assert_gt(int(offer["lots_total"]), 0)
-	assert_true(ui.handle_key(KEY_ESCAPE), "Esc closes Place Trade")
-	assert_false(ui.place_trade_panel.visible)
-	assert_false(ui.modal.trade_board.is_visible_in_tree(), "the HUD has no list of offers")
-	ui.open_modal("trade")
-	ui.modal.trade_board.call("refresh")
-	assert_not_null(ui.modal.trade_board.find_child("Offer%d" % int(offer["id"]), true, false), "offer tile appears")
+	assert_true(ui.buttons.has("trade"), "Trade is in the start command grid")
+	assert_false(ui.buttons.has("place_trade"), "no separate Place Trade button")
+	assert_false(ui.buttons.has("bank"), "no separate Bank button")
+	(ui.buttons["trade"] as ActionButton).pressed.emit()
+	assert_true(ui.modal.market.is_visible_in_tree(), "Trade opens the Market")
+	assert_eq(ui.modal.current(), "trade")
+	assert_true(ui.handle_key(KEY_ESCAPE) or not ui.modal.visible)
 	Game.paused = false
 
 
-func test_market_offer_form_returns_to_the_board() -> void:
+func test_resource_chip_click_opens_the_market() -> void:
+	var main: Node3D = _main()
+	await wait_process_frames(1)
+	var ui: Control = main.ui
+	var press := InputEventMouseButton.new()
+	press.button_index = MOUSE_BUTTON_LEFT
+	press.pressed = true
+	ui.top_bar.call("_chip_input", press, "wood")
+	assert_true(ui.modal.market.is_visible_in_tree(), "a chip click opens the Market")
+	assert_null(ui.top_bar.find_child("SellPopover", true, false), "the old sell popover is gone")
+
+
+func test_lord_trade_offer_is_one_line_with_accept_and_decline() -> void:
 	var main: Node3D = _main()
 	await wait_process_frames(1)
 	Game.paused = true
-	var ui: Control = main.ui
-	Game.player_town().set_level("market", 1)
-	ui.open_modal("trade")
-	await wait_process_frames(1)
-	var place: Button = ui.modal.trade_board.find_child("Place", true, false)
-	assert_true(place.is_visible_in_tree())
-	place.pressed.emit()
-	assert_true(ui.place_trade_panel.visible, "the Market opens the offer form")
-	await wait_for_signal(ui.modal.visibility_changed, 0.5)
-	assert_false(ui.modal.visible)
-	assert_true(ui.handle_key(KEY_ESCAPE))
-	assert_true(ui.modal.trade_board.is_visible_in_tree(), "Esc returns to the offers")
-	Game.paused = false
-
-
-func test_market_offer_click_buys_one_lot() -> void:
-	var main: Node3D = _main()
-	await wait_process_frames(1)
-	Game.paused = true
-	var ui: Control = main.ui
 	Game.town("merchant").set_level("market", 1)
 	Game.player_town().set_level("market", 1)
 	Game.town("merchant").stock["wood"] = 100.0
 	Game.player_town().stock["stone"] = 100.0
 	var offer: Dictionary = Game.place_trade_offer("merchant", "wood", "stone", Vector2i(1, 1), 5.0)
 	assert_false(offer.is_empty())
-	ui.open_modal("trade")
-	ui.modal.trade_board.call("refresh")
-	await wait_process_frames(1)
-	var tile: Button = ui.modal.trade_board.find_child("Offer%d" % int(offer["id"]), true, false)
-	assert_not_null(tile, "the AI offer has a strip tile")
+	var feed: LordFeed = main.find_child("LordFeed", true, false)
+	assert_not_null(feed)
+	feed.refresh()
+	assert_true(feed.deal_row.visible, "the lord offer shows as one line")
+	var text: Label = feed.deal_row.find_child("DealText", true, false)
+	assert_false(text.text.contains("\n"), "a single line")
+	assert_string_contains(text.text, "wood")
 	var p: Town = Game.player_town()
 	var wood_before: float = float(p.stock["wood"])
-	var stone_before: float = float(p.stock["stone"])
-	var chimes: int = Sfx.trades
-	tile.pressed.emit()
-	assert_eq(int(offer["lots_left"]), 5, "the new card is locked")
-	await wait_seconds(TradeCardMotion.LOCK_TIME + 0.08)
-	tile.pressed.emit()
-	assert_almost_eq(float(p.stock["wood"]), wood_before + float(offer["give_per_lot"]), 0.001)
-	assert_almost_eq(float(p.stock["stone"]), stone_before - float(offer["want_per_lot"]), 0.001, "resource-for-resource")
-	assert_eq(int(offer["lots_left"]), 4, "one lot ticked off")
-	assert_eq(Sfx.trades, chimes + 1, "trade chime")
-	var leaving: TradeCardMotion = tile.get_parent()
-	var next: TradeOfferCard = ui.modal.trade_board._tiles[int(offer["id"])]
-	assert_ne(next.button, tile, "the next lot has a fresh card")
-	assert_true(leaving._deal_flash.visible, "the accepted card flashes before closing")
-	next.button.pressed.emit()
-	assert_eq(int(offer["lots_left"]), 4, "an immediate second click cannot buy the next lot")
-	await wait_seconds(TradeCardMotion.CLOSE_TIME + TradeCardMotion.DEAL_TIME + 0.07)
-	assert_false(is_instance_valid(leaving), "the accepted card is freed after it closes")
+	(feed.deal_row.find_child("DealAccept", true, false) as Button).pressed.emit()
+	assert_almost_eq(float(p.stock["wood"]), wood_before + float(offer["give_per_lot"]), 0.001, "Accept takes one lot")
+	assert_false(feed.deal_row.visible, "an answered offer leaves the line")
+	Game.town("baron").set_level("market", 1)
+	Game.town("baron").stock["iron"] = 100.0
+	var second: Dictionary = Game.place_trade_offer("baron", "iron", "stone", Vector2i(1, 1), 5.0)
+	assert_false(second.is_empty())
+	feed.refresh()
+	assert_true(feed.deal_row.visible)
+	(feed.deal_row.find_child("DealDecline", true, false) as Button).pressed.emit()
+	assert_false(feed.deal_row.visible, "Decline dismisses it")
 	Game.paused = false
