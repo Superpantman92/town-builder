@@ -230,6 +230,9 @@ var routs: Array[Dictionary] = []
 ## Army id -> enemy units killed (unit_value), for veterancy and commander XP.
 var army_kills: Dictionary = {}
 var _morale_check_in: float = 0.0
+## Issue #170 Focus target: army id -> true. Its melee rate ranged / siege
+## enemies as closer (Tactics.focus_sq_mult) when picking a target.
+var focus_armies: Dictionary = {}
 
 
 func _init(p_context: Context = Context.ROAD, p_wall_level: int = 0, seed_value: int = 1) -> void:
@@ -549,6 +552,8 @@ func _retarget(s: Soldier) -> void:
 	s.target_gate = false
 	var best: float = INF
 	var fast: bool = not _walled and not s.structures_only
+	var focus: bool = not s.ranged and not focus_armies.is_empty() and focus_armies.has(s.army_id)
+	var focus_mult: float = Tactics.focus_sq_mult() if focus else 1.0
 	for e: Soldier in _team[1 - s.team]:
 		if fast:
 			if not e.alive:
@@ -559,6 +564,8 @@ func _retarget(s: Soldier) -> void:
 			# Shield wall holds its line: no chasing the routed.
 			continue
 		var d: float = s.pos.distance_squared_to(e.pos)
+		if focus and Tactics.focus_prefers(e.ranged, e.siege):
+			d *= focus_mult
 		if d < best:
 			best = d
 			s.target = e
