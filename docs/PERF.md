@@ -101,6 +101,6 @@ The strategic samples ran in Chromium 158 at 1280 × 720 with WebGL 2 and ANGLE 
 | Spectacle build, standard workload | 629.50 | 673.7 | 3507.1 | 10273.9 |
 | Spectacle build, wonders and famine | 668.67 | 687.7 | 3531.4 | 10339.2 |
 
-The added scenario drew 14 more calls per frame than the standard workload on the same build, including the crisis HUD. The closing ceremony had ended by the measurement window. A separate close siege run with revolt rendered the town fires and crowd alongside the three existing battles and an additional rebel army.
+The added scenario drew 14 more calls per frame than the standard workload on the same build, including the crisis HUD. The wonder completion effect ended during warm-up. A separate close siege run with revolt rendered the town fires and crowd alongside the three existing battles and an additional rebel army.
 
 Each wonder uses one baked surface per stage at either distance. A host town reuses its display as its project advances. The close and silhouette meshes switch at 135 m, and one light shaft serves the completion queue. Town ground tint instances share one mesh and material. Revolt torches and fires share a static mesh, the crowd uses one MultiMesh, and its pose updates cap at 12 Hz within 132 m. Revolt and invasion emitters use the graphics preset's particle budget and stop outside their range or camera frustum. Photo mode reads back the viewport once per capture.

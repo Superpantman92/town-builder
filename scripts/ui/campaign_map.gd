@@ -83,7 +83,8 @@ func show_briefing(id: String) -> void:
 		add_text("Time limit · %s" % Game.format_clock(limit))
 	var skip := CheckBox.new()
 	skip.name = "SkipLordStory"
-	skip.text = "Skip lord messages"
+	skip.text = "Skip story"
+	UiAccessibility.set_tip(skip, "Skip mission cinematics and lord messages.")
 	skip.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	skip.button_pressed = _skip_story
 	skip.toggled.connect(func(on: bool) -> void: _skip_story = on)
