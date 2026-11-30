@@ -74,6 +74,7 @@ Riverlands for the same seed run twice and for save -> load -> continue vs strai
 | 4 | `SiegeWarfare.reset()` | Its RNG was only seeded by callers after `reset()`; a fresh `SiegeWarfare` started from an unseeded generator. | `reset(seed)` seeds it (match seed x 31 + 212, same stream as before). |
 | 5 | `Game.new_game` | `latest_battle_pos` was **not reset** between matches, so a new match carried the previous match's last battle position (found by the replay test: the hash streams differed until the first battle). | Reset with `has_latest_battle`. |
 | 6 | `Game.new_game(-1)` | Picks a seed with `randomize()`. | Kept on purpose (only picks the seed; recorded in the replay). Allow-listed in the lint. |
+| 7 | `Game.new_game` (issue #221) | `_log_last_at` (event-log merge window) was **not reset** between matches, so the second match of a session could merge or split log lines differently from a fresh session. Found by `tests/test_save_fuzz.gd::test_new_game_resets_everything`. | Reset next to `_log_last_text`. |
 
 Audited and clean: all other RNGs (`Game.rng`, AI controllers, human-like bot, battles,
 commanders, world events, quiet spell, treaties, lord voice, late game, trade roads, map gen)
@@ -86,3 +87,19 @@ header's `saved_unix` stamp); no global random calls.
   CPU architectures or engine versions, so replays are tied to the game version.
 * `Game.step(dt)` with arbitrary `dt` still exists for tests and tools; only the tick path
   (`advance_tick`) is replay-exact.
+
+## Save/load fuzzing (issue #221)
+
+`tools/save_fuzz_runner.gd` runs a match straight through, then again with saves to a real
+slot file (`SaveGame.save_to` / `load_from`) at random ticks. Each save is loaded into a
+*different* match before continuing, and the 10 s hash streams and end hashes are compared. If they
+diverge, it diffs the canonical state trees (`StateHash._canon_root`) and prints the first
+differing variable paths.
+
+```bash
+godot --headless --path . --script res://tools/save_fuzz.gd -- --minutes 25 --saves 4 --seed 11
+```
+
+Covers every map style x difficulty plus campaign mission 1 (`--only <label>` filters).
+`tests/test_save_fuzz.gd` runs a 4-minute, 2-save version of the same thing in CI, and also
+checks that `new_game` after a match equals `new_game` in a fresh session.

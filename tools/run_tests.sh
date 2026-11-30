@@ -49,7 +49,7 @@ fi
 
 # Issue #221: fail when the leak count at exit rises over the budget.
 budget_file="$root/tools/leak_budget.txt"
-leaked="$(grep -oE '[0-9]+ ObjectDB instances were leaked' "$log" | head -n 1 | awk '{print $1}')"
+leaked="$(grep -oE '[0-9]+ ObjectDB instances were leaked' "$log" | head -n 1 | awk '{print $1}' || true)"
 leaked="${leaked:-0}"
 if [[ -f "$budget_file" ]]; then
   budget="$(tr -dc '0-9' < "$budget_file")"
