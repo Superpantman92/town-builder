@@ -50,9 +50,13 @@ func test_f1_opens_shortcuts_and_question_mark_opens_the_encyclopedia() -> void:
 	main._unhandled_input(ev)
 	assert_true(ui.menu_popup.encyclopedia.visible, "? opens the encyclopedia")
 	assert_false(ui.hotkey_overlay.visible)
-	ui.handle_key(KEY_ESCAPE)
-	await wait_seconds(0.4)
-	assert_false(ui.menu_popup.visible, "Escape returns to the match")
+	var escape := InputEventKey.new()
+	escape.keycode = KEY_ESCAPE
+	escape.pressed = true
+	get_viewport().push_input(escape)
+	await wait_seconds(0.5)
+	assert_false(ui.menu_popup.visible, "Escape closes the encyclopedia with search focused")
+	assert_true(Game.paused, "A match that was already paused stays paused")
 
 
 func test_log_categories() -> void:

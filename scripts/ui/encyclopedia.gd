@@ -35,6 +35,7 @@ func _init() -> void:
 	category.name = "ArticleCategory"
 	category.accessibility_name = "Encyclopedia category"
 	category.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	category.custom_minimum_size.y = TouchMap.CONTROL_TARGET if TouchMap.available() else 36.0
 	category.item_selected.connect(_on_category)
 	scroll.get_parent().add_child(category)
 	scroll.get_parent().move_child(category, scroll.get_index())
@@ -51,10 +52,19 @@ func open_article(id: String) -> void:
 	category.select(0)
 	_render(id)
 	super.open()
-	if article_id.is_empty():
+	if article_id.is_empty() and not TouchMap.available():
 		search_field.grab_focus()
 	else:
 		scroll.grab_focus()
+
+
+func _input(event: InputEvent) -> void:
+	# LineEdit handles Escape before the menu's unhandled shortcut can see it.
+	if not is_visible_in_tree() or not search_field.has_focus():
+		return
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
+		get_viewport().set_input_as_handled()
+		close()
 
 
 func _load_catalog() -> void:
@@ -111,7 +121,7 @@ func _render(id: String) -> void:
 		node.queue_free()
 	var article: EncyclopediaCatalog.Article = catalog.articles.get(id)
 	article_id = id if article != null else ""
-	back_button.disabled = article == null
+	back_button.visible = article != null
 	category.visible = article == null and search_field.text.strip_edges().is_empty()
 	scroll.set_deferred("scroll_vertical", 0)
 	if article != null:
@@ -123,7 +133,7 @@ func _render(id: String) -> void:
 		return
 	var section: String = ""
 	for match_article: EncyclopediaCatalog.Article in matches:
-		if match_article.section != section:
+		if not category.visible and match_article.section != section:
 			section = match_article.section
 			add_heading(section)
 		_article_button(content, match_article)

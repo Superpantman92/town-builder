@@ -36,7 +36,7 @@ const TOPICS: Array = [
 	["winning", "crest", "Win the match",
 		"Use the crown strip to track the target and see who is ahead. Build up towns, take forts, win fights and reach milestones to earn crowns. Holding enough towns can also win. The end screen shares your match chronicle."],
 	["settings", "info", "Make the game easier to read",
-		"Settings offers text size, UI scale, high contrast, a color-blind palette, Reduce Motion and shortcut rebinding. Turn on Don’t show hints there to hide first-time system hints."],
+		"Settings offers text size, UI scale, high contrast, a color-blind palette, Reduce Motion and shortcut rebinding. Turn on Don't show hints there to hide first-time system hints."],
 	["photo_mode", "intel", "Take a photo",
 		"Open Photo from the pause menu to fly the camera, preview lighting and capture a PNG with the interface hidden."],
 ]

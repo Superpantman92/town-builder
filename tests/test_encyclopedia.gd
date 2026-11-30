@@ -40,6 +40,7 @@ func test_every_article_renders_with_an_icon_and_working_link_targets() -> void:
 		for link: String in article.links:
 			assert_true(catalog.articles.has(link), "%s links to %s" % [article.id, link])
 			assert_not_null(panel.content.find_child("Article_" + link, true, false))
+		await wait_process_frames(1)
 	for topic: Array in HowToPlay.TOPICS:
 		assert_true(catalog.articles.has(topic[0]), "Guide topic %s has a reference page" % topic[0])
 		assert_not_null(UiTheme.icon(topic[1]), "Guide topic %s has an illustration" % topic[0])
@@ -104,6 +105,7 @@ func test_search_cross_links_and_back_work_through_controls() -> void:
 	assert_not_null(panel.content.find_child("Article_building_sawmill", false, false))
 	panel.search_field.text_submitted.emit(panel.search_field.text)
 	assert_eq(panel.article_id, "building_sawmill")
+	await wait_process_frames(1)
 
 
 func test_pause_menu_and_guide_read_more_return_to_their_callers() -> void:
@@ -129,3 +131,4 @@ func test_pause_menu_and_guide_read_more_return_to_their_callers() -> void:
 	assert_true(read_more.has_focus())
 	menu.close()
 	assert_false(Game.paused)
+	await wait_process_frames(1)

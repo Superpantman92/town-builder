@@ -111,7 +111,7 @@ func _basics() -> void:
 		"Open Edicts & Mood to see how food, military events and local conditions affect your towns. Low mood can lead to unrest. Edicts make temporary changes to production, trade or defence and can affect your reputation with other lords.",
 		["economy", "diplomacy", "resource_grain"], "reputation unrest")
 	_add("settings", "Settings and accessibility", "info",
-		"Settings are shared between the title screen and pause menu. Adjust text size, UI scale, contrast, the color-blind palette, camera speed and audio. Reduce Motion skips camera transitions and shake. Use Tab and the arrow keys to navigate menus, or rebind shortcuts under Keyboard shortcuts. In a match, the shortcut list opens with F1 by default.\n\nTurn on Don’t show hints to hide first-time system hints. The encyclopedia is always available from the pause menu.",
+		"Settings are shared between the title screen and pause menu. Adjust text size, UI scale, contrast, the color-blind palette, camera speed and audio. Reduce Motion skips camera transitions and shake. Use Tab and the arrow keys to navigate menus, or rebind shortcuts under Keyboard shortcuts. In a match, the shortcut list opens with F1 by default.\n\nTurn on Don't show hints to hide first-time system hints. The encyclopedia is always available from the pause menu.",
 		["maps", "photo_mode"], "controls accessibility keybinds")
 	_add("photo_mode", "Photo mode", "info",
 		"Choose Photo from the pause menu to frame the realm. Fly with WASD and Q/E, look with right-drag, or use the on-screen touch controls. Preview a time of day and capture a PNG with the interface hidden. In the browser the picture downloads. On desktop it saves to Pictures or the game's user folder.",
@@ -180,6 +180,9 @@ func _buildings() -> void:
 			lines.append("From level %d, %s of stored resources are hidden from raids." % [
 				int(effects["hideout_from_level"]), _percent(Defs.econ("hideout_share"))])
 		var output: Dictionary = entry.get("output", {})
+		if not output.is_empty():
+			lines.append("Production shown at base rates.")
+		lines.append("")
 		for res: String in output:
 			links.append("resource_" + res)
 		var levels: Array = entry["levels"]
@@ -189,8 +192,9 @@ func _buildings() -> void:
 			var details: PackedStringArray = [_cost(level["cost"]), _time(level["time"])]
 			if id != "town_hall":
 				details.append("Town Hall %d" % Town.town_hall_needed(id, lv))
-			for res: String in output:
-				details.append("%s %s/min" % [_amount(output[res][i]), Defs.resources[res]["name"]])
+			var base_rates: Dictionary = Economy.base_output(id, lv)
+			for res: String in base_rates:
+				details.append("%s %s/min" % [_amount(base_rates[res]), String(Defs.resources[res]["name"]).to_lower()])
 			if id == "town_hall":
 				details.append("%d plots, %d storage per resource, %d build slots, %s tax gold/min" % [
 					int(Defs.effect_at(id, "plot_cap", lv)), int(Defs.effect_at(id, "storage_cap", lv)),
