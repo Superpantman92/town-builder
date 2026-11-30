@@ -60,6 +60,11 @@ signal capture_launched(army_id: int, target_town_id: String)
 signal tile_raided(town_id: String, plot: int, gold: int)
 ## A siege broke a town's gate or wall (Town.breach) or the breach was repaired.
 signal walls_changed(town_id: String)
+## Issue #167 (guided match / tips): an army's stance changed, a town's
+## standing ask changed, and UI-only milestones ("report_read", ...).
+signal army_stance_changed(army_id: int, stance_id: String)
+signal ask_changed(town_id: String, resource: String)
+signal ui_milestone(id: String)
 
 ## Time controls 1x / 2x / 3x (P pauses). docs/REDESIGN_ARMIES_UI.md 1.8.
 ## Game speeds on keys 1 / 2 / 3 (data/economy.json "speeds": 1x, 2x, 4x).
@@ -128,6 +133,8 @@ var _raid_events: Dictionary = {}
 var stress_test: bool = false
 ## Tutorial hints already shown this session.
 var tutorial_done: bool = false
+## Issue #167: the next match runs the guided objective chain (menu "Guided Match").
+var guided_match: bool = false
 ## Real-time battles on the map (Phase B1).
 var engagements: Array[Engagement] = []
 var _next_engagement_id: int = 1
@@ -1286,7 +1293,10 @@ func market_swap_block_reason(town_id: String, give: String, want: String, amoun
 ## Sets a town's standing ask: N units for 1 gold. `reserve` < 0 keeps the
 ## automatic max(50, 25% of the storage cap) / grain upkeep reserve.
 func set_ask(town_id: String, resource: String, ratio: int, reserve: int = -1) -> Dictionary:
-	return order_book.set_ask(town_id, resource, ratio, reserve)
+	var out: Dictionary = order_book.set_ask(town_id, resource, ratio, reserve)
+	if not out.is_empty():
+		ask_changed.emit(town_id, resource)
+	return out
 
 
 ## Live ask for one town and resource: ratio, reserve, stock, available.
@@ -3873,6 +3883,7 @@ func set_army_stance(army_id: int, stance_id: String) -> bool:
 	var e: Engagement = engagement(a.engagement_id) if a.engagement_id >= 0 else null
 	if e != null:
 		e.apply_stance(a)
+	army_stance_changed.emit(army_id, stance_id)
 	return true
 
 

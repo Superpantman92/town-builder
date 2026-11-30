@@ -8,6 +8,8 @@ const DIFFICULTIES: Array[String] = ["easy", "normal", "hard"]
 
 var difficulty: OptionButton
 var difficulty_blurb: Label
+## Issue #167: run the guided objective chain in this match.
+var guided: CheckButton
 var ai_count: OptionButton
 ## Issue #164: match time limit (30 / 45 / 60 min / unlimited).
 var time_limit: OptionButton
@@ -16,7 +18,7 @@ var start_button: Button
 
 
 func _init() -> void:
-	super("New Game", Vector2(520, 430))
+	super("New Game", Vector2(520, 480))
 	name = "NewGamePanel"
 	var grid := GridContainer.new()
 	grid.columns = 2
@@ -54,6 +56,12 @@ func _init() -> void:
 	time_limit.tooltip_text = "First to %d crowns wins. At the time limit the lord with the most crowns wins." % Crowns.target()
 	time_limit.item_selected.connect(func(_i: int) -> void: Game.time_limit_min = chosen_time_limit())
 	_row(grid, "Time limit", time_limit)
+	guided = CheckButton.new()
+	guided.name = "Guided"
+	guided.text = "Objectives"
+	guided.tooltip_text = "Guided match: step-by-step objectives (build, train, stance, raid, report, market, commander, crowns). Skippable at any time."
+	guided.button_pressed = not Settings.guided_done
+	_row(grid, "Guided match", guided)
 	seed_edit = LineEdit.new()
 	seed_edit.name = "Seed"
 	seed_edit.placeholder_text = "Random"
@@ -86,6 +94,15 @@ func _update_blurb() -> void:
 	var d: String = chosen_difficulty()
 	difficulty_blurb.text = Difficulty.blurb(d)
 	difficulty.tooltip_text = Difficulty.blurb(d)
+
+
+func guided_chosen() -> bool:
+	return guided.button_pressed
+
+
+func open() -> void:
+	guided.set_pressed_no_signal(not Settings.guided_done)
+	super()
 
 
 func chosen_difficulty() -> String:

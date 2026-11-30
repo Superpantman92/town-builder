@@ -78,7 +78,7 @@ Propose at Embassy for 10 gold; slots 1/2/2 by Embassy level. AI relations -100.
 - The Warlord (red): early raider; targets weakest/least-defended town, burns fields, rarely allies.
 - The Merchant (gold): trade economy; allies easily, mixed armies, goes after neutral forts.
 Loop every 15 s: 1) fix biggest economic deficit, keep grain surplus positive; 2) spend on personality priorities; 3) target by power ratio (own army / target's estimated defence): raid if > 1.05 or target outskirts undefended; capture if > 1.7 and has siege; 4) when warned: meet on road if own army >= attacker estimate, else hold at town.
-Difficulty multiplies AI production 0.8 / 1.0 / 1.25. No AI attacks the player in the first 5 minutes.
+Difficulty (data/difficulty.json, section 27) multiplies AI production 0.8 / 1.0 / 1.25 and scales AI aggression, starting troops and event harshness. No AI attacks the player in the first 6 minutes (Easy 6, Normal 6, Hard 4).
 (Note: player's team is blue in art; give the Baron a different colour in-game if it clashes, e.g. purple/green.)
 
 ## 9. Win condition and start
@@ -558,3 +558,22 @@ Every lord starts with 2. **Win**: first to **12** crowns, or last lord holding 
 **Rivalry** (`Rivalry`): grudges per victim/culprit (raid 1, battle 1.5, capture 5, -0.05/min); 0.5 goodwill per completed trade. At grudge 4 an AI "swears vengeance". Every 120 s each AI declares a target (highest grudge - goodwill/2) and its attack score for that lord is x1.6; trade partners are scored lower. When the crown leader reaches 10, all other active AIs form a coalition against them for 240 s (x2 score against the leader, x0.3 against each other; 300 s cooldown).
 
 **End screen**: crowns-over-time chart (30 s samples), verdict + reason, three biggest battles (battle reports), best commander (most XP), battles and units trained / lost, gold earned, events, coalitions and oaths.
+
+## 27. Player experience: difficulty, guided match, advisor tips (issue #167)
+- `data/difficulty.json` holds per-level multipliers applied at runtime (`Difficulty`, `scripts/sim/difficulty.gd`); the balance files stay untouched. AI rivals only, never the player or a playtest player AI.
+
+| key | Easy | Normal | Hard |
+| --- | --- | --- | --- |
+| `ai_income` (production) | 0.8 | 1.0 | 1.25 |
+| `ai_attack_ratio` (power ratio needed to attack) | x1.35 | x1.0 | x0.85 |
+| `ai_min_army` (smallest strike force) | x1.5 | x1.0 | x0.8 |
+| `ai_think_interval` (AI loop) | x1.25 | x1.0 | x0.85 |
+| `ai_start_units` (AI starting garrison) | x0.5 | x1.0 | x1.5 |
+| `event_harshness` (bandits on you, plague speed, winter grain) | 0.6 | 1.0 | 1.3 |
+| `player_grace_s` (no AI / bandit attack on you) | 360 | ai.json 360 | 240 |
+
+- The difficulty shows in New Game (one-line blurb), the end screen and the playtest summary (`--difficulty easy|normal|hard`).
+- Guided first match (`scripts/ui/tutorial.gd`): 10 objectives, each completed from game state or signals (`army_stance_changed`, `raid_launched`, `ask_changed`, `ui_milestone("report_read")`, `commanders_changed`, builds, training): Farm/Woodcutter, Town Hall upgrade, Military, two unit types, a stance, a raid, read a battle report, set a sell price, hire a second commander or reach commander L2, then the crown strip (Got it). The matching HUD control pulses gold. Skip step / End tutorial always work. Runs on the first match (Settings `guided_done`) and from New Game's "Guided match" box.
+- Advisor tips (`AdvisorTips`, `advisor_tip_card.gd`, bottom-left above the HUD): one-time tips (enemy army spotted + a counter unit, hills on your army's road, Military Intelligence for a second army, feeding the army), at most one per 45 s of game time, dismissible, off with Settings > Advisor tips.
+- Grain warning (always on): when your managed town's granary empties within 150 s and it has soldiers, a red card shows the grain rate and time-to-empty with Buy 100 grain (cheapest Market seller, Bank fallback) and, while your grain is on the Market, Stop selling grain (reserve = storage cap). Dismiss snoozes it for 60 s.
+- The attack banner is laid out every frame in the free band between the tutorial card and the crown strip / toasts (`OverlayLayout`), narrowing to 300 px and dropping below any card it would still cover (1280x720 at 100-150% UI scale).

@@ -46,6 +46,8 @@ func show_report(report: Dictionary) -> void:
 	_refresh_list()
 	_empty.visible = Game.battle_reports.is_empty()
 	_body.text = BattleReport.bbcode(report) if not report.is_empty() else ""
+	if not report.is_empty():
+		Game.ui_milestone.emit("report_read")
 	scroll.scroll_vertical = 0
 	if not visible:
 		open()
