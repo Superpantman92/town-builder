@@ -16,8 +16,8 @@ var players: Dictionary = {}
 ## Current linear layer volumes (crossfaded toward director.layer_targets()).
 var volumes: Dictionary = {}
 var stinger_player: AudioStreamPlayer
-var victory_stream: AudioStreamWAV
-var defeat_stream: AudioStreamWAV
+var victory_stream: AudioStream
+var defeat_stream: AudioStream
 ## Stingers played, for tests.
 var stingers: int = 0
 var last_stinger: String = ""
@@ -68,8 +68,12 @@ func play_stinger(won: bool) -> void:
 	if not enabled:
 		return
 	if victory_stream == null:
-		victory_stream = compose_stinger(true).finish().to_stream()
-		defeat_stream = compose_stinger(false).finish().to_stream()
+		victory_stream = track_stream("victory")
+		defeat_stream = track_stream("defeat")
+		if victory_stream == null:
+			victory_stream = compose_stinger(true).finish().to_stream()
+		if defeat_stream == null:
+			defeat_stream = compose_stinger(false).finish().to_stream()
 	stinger_player.stream = victory_stream if won else defeat_stream
 	stinger_player.volume_db = linear_to_db(MusicDirector.num("stinger_gain", 0.75))
 	stinger_player.play()
@@ -97,6 +101,13 @@ func _bake_step() -> void:
 		if _queue.is_empty():
 			return
 		_baking = _queue.pop_front()
+		var file_stream: AudioStream = track_stream(_baking)
+		if file_stream != null:
+			# A licensed track sits in its slot: use it instead of baking.
+			_streams[_baking] = file_stream
+			(players[_baking] as AudioStreamPlayer).stream = file_stream
+			_start_ready_layers()
+			return
 		_bake = compose(_baking)
 	if _bake.step(int(MusicDirector.num("bake_samples_per_frame", 3000))):
 		_streams[_baking] = _bake.to_stream()
@@ -115,6 +126,31 @@ func _start_ready_layers() -> void:
 		if p.stream != null and not p.playing:
 			p.play(at)
 	_started = true
+
+
+## Path of the drop-in track for `slot` (calm / winter / tension / battle /
+## victory / defeat), from data/audio.json "music_files" (lumbria_music/ names
+## from the Artlist brief), or "" when the slot is unknown.
+static func track_path(slot: String) -> String:
+	var files: Dictionary = MusicDirector.cfg().get("music_files", {}) as Dictionary
+	if not files.has(slot):
+		return ""
+	return String(files.get("dir", "res://assets/music/lumbria_music/")) + String(files[slot])
+
+
+## The licensed track for `slot` when its file has been dropped in (looping
+## for the music layers), else null so the procedural music plays.
+static func track_stream(slot: String) -> AudioStream:
+	var path: String = track_path(slot)
+	if path == "" or not ResourceLoader.exists(path):
+		return null
+	var stream: AudioStream = load(path) as AudioStream
+	if stream == null:
+		return null
+	if slot != "victory" and slot != "defeat":
+		if "loop" in stream:
+			stream.set("loop", true)
+	return stream
 
 
 ## Seconds in one loop.

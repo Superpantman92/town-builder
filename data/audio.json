@@ -1,5 +1,15 @@
 {
 	"_comment": "Issue #177 atmosphere audio: adaptive music (MusicDirector + Music autoload) and the ambient soundscape (Soundscape). Volumes are linear 0-1; times in seconds. GDD section 33.",
+	"music_files": {
+		"_comment": "Drop-in slots for licensed tracks (Artlist brief: /workspace/new-game/artlist_music_prompt.md). Put the files in res://assets/music/lumbria_music/ with exactly these names; when a file exists it replaces that procedural layer/stinger, otherwise the procedural music plays.",
+		"dir": "res://assets/music/lumbria_music/",
+		"calm": "music_peace_1.ogg",
+		"winter": "music_peace_2.ogg",
+		"tension": "music_tension.ogg",
+		"battle": "music_battle.ogg",
+		"victory": "sting_victory.ogg",
+		"defeat": "sting_defeat.ogg"
+	},
 	"music": {
 		"rate": 11025,
 		"bpm": 84,

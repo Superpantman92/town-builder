@@ -708,3 +708,4 @@ All of this is cosmetic. No rule reads it, and a save holds no new state: the da
   - **Road-node names** (for example "South Ford" and "Western Heights") show at the same zoom. Site names grow up to 1.35× between a camera distance of 95 m and 240 m.
   - **Hover cards:** hovering an enemy or neutral town or fort shows its owner, the owner's crowns, the garrison (from L4 intel, else "unknown"), field armies in sight and the treaty status.
   - **Minimap legend:** hovering the minimap shows every lord's colour, the four party marker shapes and the battle mark.
+- **Licensed music slots:** `data/audio.json` → `music_files` maps calm/winter/tension/battle/victory/defeat to `res://assets/music/lumbria_music/` `music_peace_1.ogg`, `music_peace_2.ogg`, `music_tension.ogg`, `music_battle.ogg`, `sting_victory.ogg`, `sting_defeat.ogg` (the Artlist brief). A present file replaces that procedural layer or stinger; missing files fall back to the procedural score.

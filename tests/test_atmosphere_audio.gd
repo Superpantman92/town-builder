@@ -163,3 +163,15 @@ func test_settings_panel_has_music_and_sfx_sliders() -> void:
 	assert_almost_eq(Settings.sfx_volume, 0.55, 0.001)
 	panel.day_night_check.button_pressed = not Settings.day_night
 	assert_eq(Settings.day_night, panel.day_night_check.button_pressed)
+
+
+func test_music_files_slots_match_the_artlist_brief() -> void:
+	var expect := {"calm": "music_peace_1.ogg", "winter": "music_peace_2.ogg", "tension": "music_tension.ogg",
+		"battle": "music_battle.ogg", "victory": "sting_victory.ogg", "defeat": "sting_defeat.ogg"}
+	for slot: String in expect:
+		assert_eq(Music.track_path(slot), "res://assets/music/lumbria_music/" + String(expect[slot]))
+	assert_eq(Music.track_path("nope"), "")
+	# No licensed files are committed yet, so every slot falls back to procedural music.
+	for slot: String in expect:
+		if not ResourceLoader.exists(Music.track_path(slot)):
+			assert_null(Music.track_stream(slot))
