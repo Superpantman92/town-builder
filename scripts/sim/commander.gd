@@ -70,19 +70,25 @@ static func generate(p_id: int, p_owner: String, p_town: String, rng: RandomNumb
 	return c
 
 
-## "Sir Aldric", or "Sir Aldric the Bold" when the plain name is taken.
+## "Sir Aldric" or "Dame Isolde" (titles match the name set), with an
+## epithet ("the Bold") when the plain name is taken.
 static func random_name(rng: RandomNumberGenerator, taken: Dictionary = {}) -> String:
 	var n: Dictionary = cfg().get("names", {})
-	var titles: Array = n.get("titles", ["Sir"])
-	var firsts: Array = n.get("first", ["Aldric"])
+	var sets: Array = n.get("sets", [{"titles": ["Sir"], "first": ["Aldric"]}])
+	var any_titles: Array = n.get("any_titles", [])
 	var epithets: Array = n.get("epithets", [])
+	var last: String = "Sir Aldric"
 	for attempt: int in 12:
+		var ns: Dictionary = sets[rng.randi() % sets.size()]
+		var titles: Array = (ns.get("titles", ["Sir"]) as Array) + any_titles
+		var firsts: Array = ns.get("first", ["Aldric"])
 		var nm: String = "%s %s" % [titles[rng.randi() % titles.size()], firsts[rng.randi() % firsts.size()]]
 		if attempt >= 4 and not epithets.is_empty():
 			nm += " " + String(epithets[rng.randi() % epithets.size()])
 		if not taken.has(nm):
 			return nm
-	return "%s %s %d" % [titles[0], firsts[rng.randi() % firsts.size()], rng.randi() % 100]
+		last = nm
+	return "%s %d" % [last, rng.randi() % 100]
 
 
 func has_trait(trait_id: String) -> bool:

@@ -1,12 +1,15 @@
 {
 	"_comment": "Combat v3 (issue #161): commanders, veterancy and morale cascades. Loaded by Defs.commanders, read through Commander (scripts/sim/commander.gd), BattleSim and Engagement. GDD section 25.",
 	"names": {
-		"titles": ["Sir", "Dame", "Lord", "Lady", "Captain", "Marshal"],
-		"first": ["Aldric", "Bertram", "Cedric", "Edmund", "Godric", "Hugh", "Leofric", "Oswin", "Roland", "Wystan",
-			"Aelfwyn", "Brienne", "Edith", "Gwendolyn", "Isolde", "Maud", "Rowena", "Sibyl", "Wilona", "Yseult",
-			"Anselm", "Baldwin", "Corwin", "Drogo", "Emeric", "Fulke", "Gerald", "Humbert", "Ivo", "Jocelyn"],
+		"_comment": "Each name set pairs titles with first names; Captain / Marshal go with any set.",
+		"sets": [
+			{"titles": ["Sir", "Lord"], "first": ["Aldric", "Bertram", "Cedric", "Edmund", "Godric", "Hugh", "Leofric", "Oswin", "Roland", "Wystan", "Anselm", "Baldwin", "Corwin", "Drogo", "Emeric", "Fulke", "Gerald", "Humbert", "Ivo"]},
+			{"titles": ["Dame", "Lady"], "first": ["Aelfwyn", "Brienne", "Edith", "Gwendolyn", "Isolde", "Maud", "Rowena", "Sibyl", "Wilona", "Yseult", "Jocelyn", "Mathilde", "Elswyth", "Odile"]}
+		],
+		"any_titles": ["Captain", "Marshal"],
 		"epithets": ["the Bold", "the Grey", "Ironhand", "the Younger", "of the Ford", "Halfshield", "the Stern", "Oakheart", "the Red", "Longstride"]
 	},
+
 	"_traits_comment": "Effects by key: shield_wall_taken (x on Shield Wall damage taken), ranged_range / ranged_accuracy / volley_damage (ranged soldiers), march_speed (army march x), raid_loot (raid gold x), structure_damage (x vs gate and wall), morale_threshold (added to the retreat strength), cascade_resist (share of a rout shock ignored), aggressive_dealt / aggressive_taken (x while Aggressive), xp_mult (veterancy and commander XP gain), dealt (x all damage), hp (x soldier hp).",
 	"traits": {
 		"shieldbearer": {"name": "Shieldbearer", "short": "Shield Wall takes 15% less damage and steadies nearby routs", "shield_wall_taken": 0.85, "cascade_resist": 0.15},

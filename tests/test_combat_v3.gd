@@ -452,7 +452,7 @@ func test_cascade_triggers_in_a_lopsided_fight() -> void:
 	assert_gt(sim.shock_of(BattleSim.ATTACKER, -1), 0.0)
 
 
-func test_killing_the_commander_shocks_his_army() -> void:
+func test_killing_the_commander_shocks_the_army() -> void:
 	var sim: BattleSim = _cascade_sim(_cmd(["iron_will"]).battle_mods())
 	var fell: Array = []
 	sim.commander_fell.connect(func(team: int, _a: int, killed: bool, _p: Vector2) -> void: fell.append([team, killed]))
@@ -466,7 +466,7 @@ func test_killing_the_commander_shocks_his_army() -> void:
 	assert_eq(fell.size(), 1, "commander down")
 	assert_true(sim.commander_fates.has(BattleSim.army_key(BattleSim.ATTACKER, -1)))
 	assert_almost_eq(sim.shock_of(BattleSim.ATTACKER, -1), Commander.morale("commander_shock"), 0.001)
-	assert_almost_eq(sim.cascade_resist(BattleSim.ATTACKER, -1), 0.0, 0.001, "Iron Will is gone with him")
+	assert_almost_eq(sim.cascade_resist(BattleSim.ATTACKER, -1), 0.0, 0.001, "Iron Will is gone with the commander")
 
 
 func test_rout_shock_brings_the_army_retreat_forward() -> void:

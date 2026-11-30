@@ -3929,7 +3929,7 @@ func commander_hire_block_reason(town_id: String) -> String:
 	return ""
 
 
-## Hires a commander at the Military; he takes an army without one if any.
+## Hires a commander at the Military, who takes an army without one if any.
 func hire_commander(town_id: String) -> Commander:
 	if commander_hire_block_reason(town_id) != "":
 		return null

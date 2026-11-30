@@ -441,7 +441,7 @@ func winner_side() -> int:
 
 
 ## Combat v3: strength at which army `a` breaks: the base morale share, its
-## stance, its commander's Iron Will (while he stands) and the rout shock.
+## stance, its commander's Iron Will (while the commander stands) and the rout shock.
 func retreat_threshold(a: Army, base: float) -> float:
 	var side: int = side_of(a)
 	var t: float = base + Combat.stance_value(a.stance, "morale_delta", 0.0)
