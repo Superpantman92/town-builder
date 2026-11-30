@@ -22,6 +22,12 @@ var ui: Control
 var route_preview: Node3D
 ## Build-mode plot markers (issue #139).
 var highlights: Node3D
+## Overlays laid out by layout_overlays() (issue #167).
+var banner: Control
+var combat_alert: Control
+var tut: Control
+var tips_card: Control
+var arc_hud: Control
 
 
 func _ready() -> void:
@@ -50,23 +56,31 @@ func _ready() -> void:
 		if ui.build_mode:
 			_on_build_mode_changed(true))
 	Game.build_started.connect(_on_build_started)
-	var banner := WarningBanner.new()
-	banner.anchor_left = 0.5
-	banner.anchor_right = 0.5
-	banner.offset_left = -260.0
-	banner.offset_right = 260.0
-	banner.offset_top = UiTheme.TOP_BAR_H + 6.0
-	banner.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	banner = WarningBanner.new()
+	# Placed every frame by layout_overlays() (issue #167: no overlap with the
+	# crown strip, tutorial card or tips at 1280x720 / 150% UI scale).
+	banner.position = Vector2(0, UiTheme.TOP_BAR_H + 6.0)
 	banner.theme = UiTheme.get_theme()
 	$UI.add_child(banner)
-	$UI.add_child(preload("res://scripts/ui/combat_alert.gd").new())
-	var tut := Tutorial.new()
+	combat_alert = preload("res://scripts/ui/combat_alert.gd").new()
+	$UI.add_child(combat_alert)
+	tut = Tutorial.new()
 	# Town-card width so it clears the centred Build window (Phase D).
 	tut.offset_left = 10.0
 	tut.offset_right = 10.0 + UiTheme.CARD_W
 	tut.offset_top = UiTheme.TOP_BAR_H + 8.0
 	tut.theme = UiTheme.get_theme()
 	$UI.add_child(tut)
+	# Issue #167: advisor tips and the grain warning, bottom-left above the HUD.
+	tips_card = preload("res://scripts/ui/advisor_tip_card.gd").new()
+	tips_card.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	tips_card.offset_left = 10.0
+	tips_card.offset_right = 10.0 + UiTheme.CARD_W + 40.0
+	tips_card.offset_bottom = -UiTheme.PANEL_H - 12.0
+	tips_card.offset_top = tips_card.offset_bottom - 10.0
+	tips_card.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	tips_card.theme = UiTheme.get_theme()
+	$UI.add_child(tips_card)
 	var end := EndScreen.new()
 	end.anchor_left = 0.5
 	end.anchor_right = 0.5
@@ -81,7 +95,7 @@ func _ready() -> void:
 	end.theme = UiTheme.get_theme()
 	$UI.add_child(end)
 	Game.match_ended.connect(_on_match_ended)
-	var arc_hud: Control = preload("res://scripts/ui/arc_hud.gd").new()
+	arc_hud = preload("res://scripts/ui/arc_hud.gd").new()
 	arc_hud.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	arc_hud.offset_left = -UiTheme.STRIP_W - 330
 	arc_hud.offset_right = -UiTheme.STRIP_W - 8
@@ -164,6 +178,26 @@ func _process(_delta: float) -> void:
 	# Fights far from here run the FAR sim (5 Hz, no projectile visuals).
 	Game.view_point = camera_rig.position
 	Game.has_view = true
+	layout_overlays()
+
+
+## Keeps the attack banner in the free map band: right of the tutorial card,
+## left of the crown strip / toasts, below whatever it would still cover.
+func layout_overlays() -> Rect2:
+	if banner == null:
+		return Rect2()
+	var view: Vector2 = banner.get_viewport_rect().size
+	var left: float = tut.get_global_rect().end.x if tut.visible else 0.0
+	var right: float = arc_hud.get_global_rect().position.x if arc_hud.visible else view.x - UiTheme.STRIP_W - 8.0
+	var blockers: Array[Rect2] = []
+	for c: Control in [tut, arc_hud, tips_card, combat_alert]:
+		if c != null and c.visible:
+			blockers.append(c.get_global_rect())
+	var want := Vector2(520.0, banner.get_combined_minimum_size().y)
+	var r: Rect2 = OverlayLayout.banner_rect(view, want, UiTheme.TOP_BAR_H + 6.0, left, right, blockers)
+	banner.position = r.position
+	banner.size = Vector2(r.size.x, 0.0)
+	return r
 
 
 ## Space: select your army and centre the camera on it (issue #144). Early

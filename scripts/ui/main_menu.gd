@@ -162,6 +162,10 @@ func difficulty() -> String:
 
 func start_game(seed_value: int = -1, p_difficulty: String = "", ai_count: int = 3) -> void:
 	Game.new_game(seed_value, p_difficulty if p_difficulty != "" else difficulty(), ai_count)
+	# Issue #167: New Game's "Guided match" box replays the objective chain.
+	Game.guided_match = bool(new_game.call("guided_chosen"))
+	if Game.guided_match:
+		Game.tutorial_done = false
 	Game.stress_test = false
 	Game.paused = false
 	get_tree().change_scene_to_file(MAIN_SCENE)

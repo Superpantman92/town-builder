@@ -22,6 +22,8 @@ static func build(game: Node) -> Dictionary:
 	return {
 		"won": won,
 		"winner": winner,
+		"difficulty": String(game.difficulty),
+		"ai_count": int(game.ai_count),
 		"winner_name": String(game.owner_name(winner)) if winner != "" else "",
 		"reason": String(game.match_reason),
 		"time": float(game.clock),
