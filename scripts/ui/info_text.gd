@@ -119,6 +119,7 @@ static func portrait(sel: Dictionary) -> Dictionary:
 				var intel: Dictionary = Game.intel_report(a.id, Game.PLAYER_TOWN)
 				if intel.has("attacker"):
 					lines.append(Intel.describe(intel, "", false))
+				lines.append_array(commander_lines(a))
 				out["lines"] = lines
 				return out
 			var tail: String = Army.STATE_NAMES[a.state]
@@ -132,6 +133,7 @@ static func portrait(sel: Dictionary) -> Dictionary:
 			var where: String = dest.display_name if dest != null else String(Game.roads.nodes.get(a.order_target, {}).get("name", ""))
 			out["subtitle"] = "%s%s · %s" % [a.order_name(), " → " + where if where != "" else "", tail]
 			lines.append(units_text(a.units))
+			lines.append_array(commander_lines(a))
 			var flags: PackedStringArray = []
 			if a.fight_to_last:
 				flags.append("Fight to the last")
@@ -142,6 +144,20 @@ static func portrait(sel: Dictionary) -> Dictionary:
 			out["bar"] = a.strength()
 			out["bar_text"] = "Strength %d%%" % roundi(a.strength() * 100.0)
 	out["lines"] = lines
+	return out
+
+
+## Combat v3 (issue #161): commander and veterancy lines for the army panel.
+## "[SA] Sir Aldric · L2 · Iron Will, Hawkeye" and "Veterancy: Seasoned ^".
+static func commander_lines(a: Army) -> Array[String]:
+	var out: Array[String] = []
+	var c: Commander = a.commander
+	if c != null:
+		var st: String = "" if c.is_ready() else " · wounded %s" % Game.format_clock(ceilf(c.wounded_left))
+		out.append("[%s] %s · L%d · %s%s" % [c.initials(), c.name, c.level, c.traits_text(), st])
+	elif a.owner == Game.PLAYER_TOWN and a.name != "":
+		out.append("No commander (hire one at the Military)")
+	out.append("Veterancy: %s %s" % [a.veterancy_name(), Commander.chevrons(a.veterancy)])
 	return out
 
 

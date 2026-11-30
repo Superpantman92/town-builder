@@ -30,6 +30,7 @@ var _alert: Node3D
 var _column: Node3D
 var _token: Node3D
 var _bar_fill: MeshInstance3D
+var _chevrons: Array[MeshInstance3D] = []
 var _selected_ring: MeshInstance3D
 class ColumnBatch:
 	var node: MultiMeshInstance3D
@@ -61,6 +62,11 @@ func _ready() -> void:
 	_token.add_child(_make_banner(7.0))
 	MeshKit.box(_token, Vector3(4.2, 0.5, 0.2), Vector3(0, 8.2, 0), Color(0.08, 0.08, 0.1))
 	_bar_fill = MeshKit.box(_token, Vector3(4.0, 0.4, 0.25), Vector3(0, 8.2, 0), Color(0.3, 0.85, 0.35))
+	# Combat v3 (issue #161): veterancy chevrons under the banner bar.
+	for i: int in 3:
+		var chev: MeshInstance3D = MeshKit.box(_token, Vector3(1.6 - 0.3 * i, 0.22, 0.22), Vector3(0, 7.6 - 0.36 * i, 0), Color(0.89, 0.71, 0.29))
+		chev.visible = false
+		_chevrons.append(chev)
 	_label = Label3D.new()
 	_label.font = UiTheme.font(false)
 	_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -270,6 +276,9 @@ func sync(a: Army) -> void:
 	_bar_fill.visible = own
 	_bar_fill.scale = Vector3(maxf(s, 0.02), 1, 1)
 	_bar_fill.position.x = -2.0 * (1.0 - s)
+	var rank: int = Commander.vet_rank(a.veterancy)
+	for i: int in _chevrons.size():
+		_chevrons[i].visible = i < rank
 	_selected_ring.visible = selected
 	if selected:
 		var grow: float = (TOKEN_SCALE if strategic else 1.0) * (1.0 + 0.08 * sin(Time.get_ticks_msec() / 200.0))
@@ -300,5 +309,8 @@ static func label_text(a: Army, warned: bool = false) -> String:
 	if a.owner != Game.PLAYER_TOWN:
 		return "%s%s army · %s" % ["! " if warned else "", Game.owner_name(a.owner), tail]
 	var who: String = a.name if a.name != "" else Game.owner_name(a.owner)
+	var chev: String = Commander.chevrons(a.veterancy)
+	if chev != "":
+		who += " " + chev
 	var icon: String = a.order_icon()
 	return "%s%s%s · %d · %s" % ["! " if warned else "", (icon + " ") if icon != "" else "", who, a.size(), tail]

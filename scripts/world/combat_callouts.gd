@@ -35,11 +35,38 @@ func _ready() -> void:
 		add_child(l)
 		_pool.append(l)
 	Game.combat_hit.connect(_on_hit)
+	Game.combat_rout.connect(_on_rout)
+	Game.commander_down.connect(_on_commander_down)
 
 
 func _exit_tree() -> void:
 	if Game.combat_hit.is_connected(_on_hit):
 		Game.combat_hit.disconnect(_on_hit)
+	if Game.combat_rout.is_connected(_on_rout):
+		Game.combat_rout.disconnect(_on_rout)
+	if Game.commander_down.is_connected(_on_commander_down):
+		Game.commander_down.disconnect(_on_commander_down)
+
+
+## Combat v3 (issue #161) callout text / colour from commanders.json "callouts".
+static func v3_callout(kind: String) -> Dictionary:
+	var c: Dictionary = Commander.cfg().get("callouts", {}).get(kind, {})
+	return {"text": String(c.get("text", kind.to_upper())), "color": Color.html(String(c.get("color", "#ffffff")))}
+
+
+## A unit group broke: "ROUT!" over it (never throttled; routs are rare).
+func _on_rout(engagement_id: int, _army: int, _unit: String, world_pos: Vector3) -> void:
+	if not _visible_fight(engagement_id):
+		return
+	var c: Dictionary = v3_callout("rout")
+	show_callout(world_pos, String(c["text"]), c["color"], true)
+
+
+func _on_commander_down(engagement_id: int, _army: int, killed: bool, world_pos: Vector3) -> void:
+	if not _visible_fight(engagement_id):
+		return
+	var c: Dictionary = v3_callout("commander_killed" if killed else "commander_wounded")
+	show_callout(world_pos, String(c["text"]), c["color"], true)
 
 
 static func color_for(tag: String) -> Color:
