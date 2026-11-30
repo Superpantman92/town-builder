@@ -17,6 +17,11 @@ config/features=PackedStringArray("4.7", "GL Compatibility")
 config/icon="res://icon.svg"
 boot_splash/bg_color=Color(0.12, 0.18, 0.16, 1)
 
+[audio]
+
+buses/default_bus_layout="res://default_bus_layout.tres"
+general/default_playback_type.web=0
+
 [autoload]
 
 Defs="*res://scripts/core/defs.gd"
@@ -26,6 +31,7 @@ Settings="*res://scripts/core/settings.gd"
 Sfx="*res://scripts/core/sfx.gd"
 Music="*res://scripts/core/music.gd"
 AlertBus="*res://scripts/core/alert_bus.gd"
+AudioUnlock="*res://scripts/core/audio_unlock.gd"
 
 [display]
 
