@@ -220,6 +220,7 @@ func new_game(seed_value: int = -1, p_difficulty: String = "", p_ai_count: int =
 	clock = 0.0
 	events.clear()
 	_log_last_text = ""
+	_log_last_at = -1000.0
 	_log_repeat = 1
 	_met.clear()
 	engagements.clear()
@@ -6922,6 +6923,10 @@ func joint_block_reason(from: String, to: String, target: String) -> String:
 		return "The match is over"
 	if not joint_partners(from, to):
 		return "Only allies fight together"
+	# Issue #221: a lord who lost every town cannot join an attack (old cards).
+	for o: String in [from, to]:
+		if towns_held(o) == 0:
+			return "%s has fallen" % owner_name(o)
 	var s: Town = site(target)
 	if s == null:
 		return "Pick a target town or fort"
@@ -7555,6 +7560,8 @@ func _aid_on_warned(a: Army, town_id: String) -> void:
 func aid_block_reason(from: String, to: String, town_id: String = "") -> String:
 	if not diplomacy.allied(from, to):
 		return "Only allies send aid"
+	if towns_held(from) == 0 or towns_held(to) == 0:
+		return "%s has fallen" % owner_name(from if towns_held(from) == 0 else to)
 	var key: String = "%s|%s" % [from, to]
 	if clock < float(ops.aid_cooldown.get(key, -1000.0)) + AllianceOps.c("aid", "cooldown_s", 90.0):
 		return "You asked %s recently" % owner_name(to)
@@ -7706,6 +7713,9 @@ func _answer_aid_card(p: Dictionary, answer: String) -> Dictionary:
 	var from: String = String(p["from"])
 	var town_id: String = String((p["terms"] as Dictionary).get("town", ""))
 	ops.aid_requests.erase(ops.aid_request(int((p["terms"] as Dictionary).get("request", -1))))
+	if answer == "accept" and towns_held(from) == 0:
+		# Issue #221: the plea outlived the lord who made it.
+		return {"ok": false, "text": "%s has fallen; there is no one left to aid" % owner_name(from)}
 	if answer != "accept":
 		_note_aid_answer(PLAYER_TOWN, from, "refuse")
 		return {"ok": true, "text": "You refuse %s's plea" % owner_name(from)}

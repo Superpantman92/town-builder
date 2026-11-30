@@ -1375,3 +1375,68 @@ Across the 72 matches there were **15** assaults, **4** of them from camps (**8*
 1. First pass. AI camp armies were pulled out of joint ops: a camp leg counted as "standing", so the op finished and re-ordered it. These camps were wrongly reported as "broken". Legs in a camp now stay in the op, and an emptied camp is reported as "abandoned".
 2. Invest bias rose from **0.65 / 0.75 / 0.25** to **0.8 / 0.85 / 0.45** (Baron / Merchant / Warlord), and AI attackers always invest below **1.6 : 1**. Defenders now call for aid **95 s** into the siege, because the incoming-attack warning had already used the aid cooldown.
 3. A town's own field army coming home now counts as relief, and AI defenders summon their idle field armies. AI assault thresholds rose from **1.4 / 1.6 / 1.05** to **1.8 / 2.0 / 1.3**, with **1.5** for the bot. Failed camp assaults fell, and camps last long enough for relief and starvation to happen.
+
+# Stability bug bash (issue #221)
+
+Branch `claude/issue-221-20261130-1707`. Godot 4.7.2 headless. All four map styles × three
+difficulties, seeds 2100–2102, 45 min each, player seat on the AI, match arc on, 45 min time limit:
+
+```bash
+./tools/playtest.sh --map <style> --difficulty <d> --seeds 3 --seed-base 2100 --minutes 45
+```
+
+"Errors / warnings" counts `SCRIPT ERROR`, `ERROR:` and `WARNING:` lines (leak warnings included)
+in the full harness output.
+
+| map | difficulty | matches | errors / warnings | winners | avg length | avg battles | captures | wall time |
+| --- | --- | ---: | ---: | --- | ---: | ---: | ---: | ---: |
+| Classic | easy | 3/3 | 0 / 0 | player 2, baron 1 | 42.7 min | 2.0 | 1 | 10.5 s |
+| Classic | normal | 3/3 | 0 / 0 | player 2, baron 1 | 41.0 min | 2.0 | 3 | 11.2 s |
+| Classic | hard | 3/3 | 0 / 0 | merchant 2, player 1 | 41.0 min | 6.7 | 1 | 12.2 s |
+| Riverlands | easy | 3/3 | 0 / 0 | player 3 | 44.7 min | 2.3 | 1 | 11.7 s |
+| Riverlands | normal | 3/3 | 0 / 0 | warlord 1, baron 1, player 1 | 41.3 min | 4.0 | 1 | 11.6 s |
+| Riverlands | hard | 3/3 | 0 / 0 | baron 2, player 1 | 40.6 min | 9.7 | 3 | 12.3 s |
+| Highlands | easy | 3/3 | 0 / 0 | player 2, merchant 1 | 45.0 min | 1.0 | 0 | 10.6 s |
+| Highlands | normal | 3/3 | 0 / 0 | player 2, baron 1 | 45.0 min | 4.0 | 0 | 12.9 s |
+| Highlands | hard | 3/3 | 0 / 0 | player 3 | 44.0 min | 7.0 | 1 | 13.0 s |
+| Crossroads | easy | 3/3 | 0 / 0 | player 1, warlord 1, merchant 1 | 45.0 min | 2.3 | 0 | 11.8 s |
+| Crossroads | normal | 3/3 | 0 / 0 | player 2, warlord 1 | 45.0 min | 3.7 | 0 | 12.5 s |
+| Crossroads | hard | 3/3 | 0 / 0 | baron 1, warlord 1, merchant 1 | 45.0 min | 7.7 | 0 | 13.5 s |
+
+The sweep was clean: 36 matches, no script errors and no warning spam.
+
+## Save/load fuzz
+
+`tools/save_fuzz.gd --minutes 25 --saves 4 --seed 11`: every style × difficulty plus campaign
+mission 1 (`ashford_rises`). Each case saved to a real slot at 4 random ticks, loaded into a
+different match, continued, and was compared against a straight run (150 hashes per case). All 13
+cases matched bit for bit. One divergence turned up and is fixed: `Game._log_last_at` was not reset by
+`new_game`, so the second match of a session hashed differently from a fresh one (see
+`docs/DETERMINISM.md` #7). CI runs a short version in `tests/test_save_fuzz.gd`.
+
+## Leak hunt
+
+The whole GUT run leaked **1472** ObjectDB instances at exit; it now leaks **0**. The cause was a
+RefCounted cycle in `BattleSim`: soldiers hold `target: Soldier`, and two soldiers fighting each
+other point at each other, so every finished battle kept all of its soldiers alive. The fix:
+`BattleSim._notification(NOTIFICATION_PREDELETE)` clears the soldier and projectile targets.
+`tests/test_leaks.gd` counts live objects around a battle and around a 15-minute AI match.
+`tools/run_tests.sh` fails if the leak count at exit goes over `tools/leak_budget.txt` (0).
+
+## Edge cases (`tests/test_edge_cases.gd`)
+
+Each case runs the AI for 10 more minutes and then checks a save -> load round trip. GUT fails a
+test on any engine or script error.
+
+| case | result |
+| --- | --- |
+| Lord eliminated mid joint op | OK: the op closes and no armies are left stuck |
+| Lord eliminated mid siege (camp pitched) | OK: the camp closes |
+| Lord eliminated with caravans in transit (both directions) | OK: caravans resolve |
+| Tribute-paying vassal eliminated | OK: the tribute ends |
+| Title holder eliminated | OK: the title is freed |
+| Wonder builder's town captured | OK: the project passes to the captor |
+| Replay of campaign mission 1 | OK: same end hash, plays as the mission |
+| 0 gold and 0 grain in every town | OK: no negative stock, no errors |
+| Every town at its army cap | OK: armies past the cap are refused and the cap holds |
+| **A fallen lord's offers to the player** | **Bug, fixed.** Accepting a joint-attack card from a lord who had lost every town started a joint op with them. `joint_block_reason` and `aid_block_reason` now refuse fallen lords, and accepting a fallen lord's aid plea says so instead of trying to send aid. |
