@@ -444,7 +444,10 @@ func _build_advisor() -> void:
 	report_panel = preload("res://scripts/ui/battle_report_panel.gd").new()
 	report_panel.theme = UiTheme.get_theme()
 	layer.add_child(report_panel)
-	Game.battle_report_filed.connect(toasts.push_report)
+	# Only your own battles pop a toast; watched ones just go on the list.
+	Game.battle_report_filed.connect(func(r: Dictionary) -> void:
+		if int(r.get("won", -1)) >= 0:
+			toasts.push_report(r))
 	toasts.report_clicked.connect(report_panel.show_report)
 
 

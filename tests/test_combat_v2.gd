@@ -432,3 +432,29 @@ func test_report_toast_and_panel() -> void:
 	var body: RichTextLabel = panel.find_child("Body", true, false)
 	assert_string_contains(body.text, "Spearmen: 20 -> 17")
 	Game.battle_reports.clear()
+
+
+func test_main_scene_wires_callouts_and_reports() -> void:
+	Game.new_game(3)
+	var main: Node3D = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	add_child_autofree(main)
+	await wait_process_frames(2)
+	assert_not_null(main.get_node_or_null("CombatCallouts"), "callout layer in the world")
+	var ui: Control = main.ui
+	assert_not_null(ui.report_panel)
+	var r: Dictionary = BattleReport.build(_report_input())
+	Game.battle_reports.append(r)
+	Game.battle_report_filed.emit(r)
+	var toast: Control = ui.toasts.find_child("ReportToast", true, false)
+	assert_not_null(toast, "your battle pops a report toast")
+	ui.toasts.report_clicked.emit(r)
+	assert_true(ui.report_panel.visible, "the toast opens the report")
+	assert_true(ui.overlay_open())
+	assert_true(ui.back_out(), "Esc closes it")
+	var watched: Dictionary = r.duplicate(true)
+	watched["won"] = -1
+	var before: int = ui.toasts.get_child_count()
+	Game.battle_report_filed.emit(watched)
+	assert_eq(ui.toasts.get_child_count(), before, "watched battles go to the list only")
+	Game.battle_reports.clear()
+	Game.ai_enabled = false
