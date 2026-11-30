@@ -172,7 +172,7 @@ func _grain_check(t: Town, now: float) -> void:
 		Game.set_ask(t.id, "grain", 0, int(t.stock.get("grain", 0.0)) + 1)
 		fixed = true
 	if Treasury.gold(t) > 0 and _act("grain"):
-		var got: Dictionary = Game.buy_resource(t.id, "grain", float(_num("grain_buy", 100.0)))
+		var got: Dictionary = Game.market_buy(t.id, "grain", float(_num("grain_buy", 100.0)))
 		if int(got.get("bought", 0)) > 0:
 			fixed = true
 		else:
@@ -386,8 +386,10 @@ func _sell_slider(t: Town) -> String:
 	for r: String in Bank.RESOURCES:
 		if r == "grain" and AdvisorTips.grain_eta_s(t) < INF:
 			continue
-		var amount: float = floorf(Game.bank_surplus_amount(t.id, r) * _num("sell_slider", 0.5))
-		if amount >= 10.0 and Game.bank_sell(t.id, r, amount):
+		# Issue #232: the same Market desk as the player, in lots of 10.
+		var lot: float = float(MarketDesk.lot())
+		var amount: float = floorf(Game.bank_surplus_amount(t.id, r) * _num("sell_slider", 0.5) / lot) * lot
+		if amount >= lot and Game.market_sell(t.id, r, amount) > 0:
 			sold += int(amount)
 	if sold <= 0:
 		return ""

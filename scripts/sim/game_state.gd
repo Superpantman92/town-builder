@@ -2372,7 +2372,12 @@ func ai_bank_sell(town_id: String, force: bool = false) -> bool:
 			best = r
 	if best == "":
 		return false
-	return bank_sell(town_id, best, floorf(best_have))
+	# Issue #232: lords sell through the same Market desk as the player.
+	var lot: float = float(MarketDesk.lot())
+	var amount: float = floorf(best_have / lot) * lot
+	if amount < lot:
+		return false
+	return market_sell(town_id, best, amount) > 0
 
 
 ## AI loop hook: maybe buy one lot from a player offer.
