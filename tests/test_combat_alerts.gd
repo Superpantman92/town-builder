@@ -68,7 +68,7 @@ func test_flash_appearance_and_audio_for_each_alert() -> void:
 	AlertBus.capture_launched.emit()
 	_assert_flash(alert, "CAPTURE", Color("#7CB8FF"))
 	AlertBus.tile_raided.emit(25)
-	_assert_flash(alert, "RAID LOOT +2g 5s", UiTheme.GOLD_LIGHT)
+	_assert_flash(alert, "RAID LOOT +25g", UiTheme.GOLD_LIGHT)
 	assert_eq(Sfx.horns, horns + 1, "only incoming raids use the horn")
 	assert_eq(Sfx.capture_warnings, capture_warnings + 1)
 	assert_eq(Sfx.raids_launched, raids + 1)
@@ -105,6 +105,10 @@ func test_match_alerts_cover_incoming_warnings_and_formed_and_garrison_orders() 
 	add_child_autofree(main)
 	Game.ai_enabled = false
 	var player: String = Game.PLAYER_TOWN
+	# Several player armies at once need Military Intelligence (single-army rule).
+	Game.player_town().research[Game.MILITARY_INTEL] = 1
+	Game.player_town().set_level("barracks", 4)  # room for three armies
+	Game.player_town().stock["gold"] = 500.0
 	var warning: PanelContainer = main.get_node("UI/WarningBanner")
 	var alert: CombatAlert = main.get_node("UI/CombatAlert")
 	Game.town("baron").units["footman"] = 3

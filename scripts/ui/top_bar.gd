@@ -209,7 +209,6 @@ func _ready() -> void:
 	_build_buy_pop()
 	refresh()
 	_refresh_speed()
-	row.minimum_size_changed.connect(fit_row)
 	fit_row.call_deferred()
 
 
