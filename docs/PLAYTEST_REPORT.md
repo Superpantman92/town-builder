@@ -1163,7 +1163,7 @@ the same siege, won / siege won / captured, and the spread. Refusal reasons are 
 Final detail: joint wins combined over 48 matches are **9 / 16 (56%)**, all of them captures except one siege win. The arrival spread
 is 11 s (was 38 s / 32 s): legs now usually fight the same siege (12 of 16). AI-vs-AI joint attacks still win more often than the bot's (6/7 vs 3/9); both
 samples are small. Aid refusals are now mostly "My army is too small to help" and "I have nothing to send"; "I need every spear at home"
-(threatened) is only 2 of 44 refusals. Allies who are not under threat send an army on about 45% of requests.
+(threatened) is only 1 of 44 refusals. Allies who are not under threat send an army on about 43% of requests.
 
 ## Difficulty (human-like player, 24 matches each)
 
