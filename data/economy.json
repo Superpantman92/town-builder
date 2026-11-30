@@ -59,7 +59,20 @@
 				},
 				"time_s": 150.0
 			},
-			"military_intelligence": {"name": "Military Intelligence", "level": 0, "at": "military", "needs_level": 2, "needs": "", "cost": {"wood": 80, "stone": 80, "iron": 40}, "time_s": 120.0, "unlocks": "Split armies: New Army and Split can form more than one army (up to the army cap), and the Train screen offers Spawn to"}
+			"military_intelligence": {
+				"name": "Military Intelligence",
+				"level": 0,
+				"at": "military",
+				"needs_level": 2,
+				"needs": "",
+				"cost": {
+					"wood": 80,
+					"stone": 80,
+					"iron": 40
+				},
+				"time_s": 120.0,
+				"unlocks": "Split armies: New Army and Split can form more than one army (up to the army cap), and the Train screen offers Spawn to"
+			}
 		},
 		"ai_estimate": {
 			"unknown_town_footmen": 4.0,
@@ -102,7 +115,14 @@
 		0.45
 	],
 	"desertion_interval_s": 10.0,
-	"population": {"_comment": "Town centre Build Population (issue #144): each citizen costs grain_cost grain, adds bonus_per_pop to wood/stone/iron/grain production and eats grain_upkeep_per_min grain per minute. Units eat first. With the granary empty the bonus falls to the share of civilian food still covered, and while short one citizen starves every starve_interval_s.", "grain_cost": 25, "max": 50, "bonus_per_pop": 0.02, "grain_upkeep_per_min": 2.0, "starve_interval_s": 120.0},
+	"population": {
+		"_comment": "Town centre Build Population (issue #144): each citizen costs grain_cost grain, adds bonus_per_pop to wood/stone/iron/grain production and eats grain_upkeep_per_min grain per minute. Units eat first. With the granary empty the bonus falls to the share of civilian food still covered, and while short one citizen starves every starve_interval_s.",
+		"grain_cost": 25,
+		"max": 50,
+		"bonus_per_pop": 0.02,
+		"grain_upkeep_per_min": 2.0,
+		"starve_interval_s": 120.0
+	},
 	"start": {
 		"stock": {
 			"wood": 50,
@@ -128,7 +148,9 @@
 		"ai_small_surplus": 40.0,
 		"ai_buy_bid": 3,
 		"ai_buy_max": 20.0,
-		"ai_buy_gold_reserve": 15.0
+		"ai_buy_gold_reserve": 5.0,
+		"ai_ask_reserve": 30,
+		"ai_buy_chance": 0.8
 	},
 	"market": {
 		"trader": {
@@ -201,28 +223,28 @@
 				},
 				{
 					"cost": {
-						"wood": 384,
-						"stone": 288,
-						"iron": 128,
-						"gold": 30
+						"wood": 120,
+						"stone": 80,
+						"iron": 35,
+						"gold": 8
 					},
-					"time": 180
+					"time": 45
 				},
 				{
 					"cost": {
-						"wood": 1024,
-						"stone": 832,
-						"iron": 288,
-						"gold": 80
+						"wood": 240,
+						"stone": 180,
+						"iron": 70,
+						"gold": 15
 					},
-					"time": 360
+					"time": 90
 				}
 			],
 			"effects": {
 				"plot_cap": [
-					7,
-					11,
-					15
+					8,
+					12,
+					16
 				],
 				"storage_cap": [
 					500,
@@ -230,9 +252,9 @@
 					2000
 				],
 				"build_queue_slots": [
-					2,
-					2,
-					3
+					3,
+					4,
+					5
 				],
 				"taxes_gold_per_min": [
 					0,
@@ -706,21 +728,21 @@
 				},
 				{
 					"cost": {
-						"wood": 180,
-						"stone": 180,
-						"iron": 45,
-						"gold": 5
+						"wood": 80,
+						"stone": 80,
+						"iron": 20,
+						"gold": 2
 					},
-					"time": 90.0
+					"time": 45.0
 				},
 				{
 					"cost": {
-						"wood": 512,
-						"stone": 512,
-						"iron": 205,
-						"gold": 15
+						"wood": 80,
+						"stone": 80,
+						"iron": 30,
+						"gold": 2
 					},
-					"time": 204.0
+					"time": 45.0
 				},
 				{
 					"cost": {
@@ -764,20 +786,20 @@
 			"levels": [
 				{
 					"cost": {
-						"wood": 120,
-						"stone": 100,
-						"iron": 50
+						"wood": 80,
+						"stone": 60,
+						"iron": 30
 					},
-					"time": 30
+					"time": 20
 				},
 				{
 					"cost": {
-						"wood": 563,
-						"stone": 450,
-						"iron": 225,
-						"gold": 5
+						"wood": 300,
+						"stone": 220,
+						"iron": 100,
+						"gold": 3
 					},
-					"time": 90.0
+					"time": 60.0
 				}
 			],
 			"needs_max_town_hall": true,
@@ -997,20 +1019,8 @@
 	"units": {
 		"footman": {
 			"cost": {
-				"gold": 7,
+				"gold": 5,
 				"wood": 0,
-				"stone": 0,
-				"iron": 3,
-				"grain": 0
-			},
-			"upkeep": 0.6,
-			"gold_upkeep": 0.0,
-			"train_time": 4
-		},
-		"spearman": {
-			"cost": {
-				"gold": 7,
-				"wood": 2,
 				"stone": 0,
 				"iron": 2,
 				"grain": 0
@@ -1019,10 +1029,22 @@
 			"gold_upkeep": 0.0,
 			"train_time": 4
 		},
-		"bowman": {
+		"spearman": {
 			"cost": {
 				"gold": 5,
-				"wood": 3,
+				"wood": 2,
+				"stone": 0,
+				"iron": 1,
+				"grain": 0
+			},
+			"upkeep": 0.6,
+			"gold_upkeep": 0.0,
+			"train_time": 4
+		},
+		"bowman": {
+			"cost": {
+				"gold": 7,
+				"wood": 4,
 				"stone": 0,
 				"iron": 0,
 				"grain": 0
@@ -1069,15 +1091,15 @@
 		},
 		"crossbowman": {
 			"cost": {
-				"gold": 30,
-				"wood": 5,
+				"gold": 10,
+				"wood": 4,
 				"stone": 0,
-				"iron": 10,
+				"iron": 4,
 				"grain": 0
 			},
 			"upkeep": 1.2,
 			"gold_upkeep": 1.5,
-			"train_time": 9
+			"train_time": 7
 		},
 		"skilled_bowman": {
 			"cost": {
@@ -1105,27 +1127,27 @@
 		},
 		"catapult": {
 			"cost": {
-				"gold": 63,
-				"wood": 15,
-				"stone": 15,
-				"iron": 10,
+				"gold": 5,
+				"wood": 3,
+				"stone": 3,
+				"iron": 3,
 				"grain": 0
 			},
 			"upkeep": 2.0,
 			"gold_upkeep": 3.0,
-			"train_time": 20
+			"train_time": 8
 		},
 		"siege_engine": {
 			"cost": {
-				"gold": 125,
-				"wood": 30,
-				"stone": 25,
-				"iron": 30,
+				"gold": 40,
+				"wood": 20,
+				"stone": 16,
+				"iron": 20,
 				"grain": 0
 			},
 			"upkeep": 3.0,
 			"gold_upkeep": 6.0,
-			"train_time": 30
+			"train_time": 20
 		}
 	},
 	"raid_max_targets": 5,

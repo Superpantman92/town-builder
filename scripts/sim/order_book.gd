@@ -89,12 +89,15 @@ static func default_reserve(t: Town, resource: String) -> int:
 
 
 ## A sensible ask for a town's current surplus: a big pile is sold cheaply
-## (4:1 or 5:1), a shortage is priced high (1:1 or 2:1), else 3:1.
-static func suggested_ratio(t: Town, resource: String) -> int:
+## (4:1 or 5:1), a shortage is priced high (1:1 or 2:1), else 3:1. `reserve`
+## overrides the default reserve (AI towns use their smaller buffer so the
+## ask price matches the stock they are actually willing to sell).
+static func suggested_ratio(t: Town, resource: String, reserve: int = -1) -> int:
 	if t == null:
 		return default_ratio()
 	var cfg: Dictionary = config()
-	var surplus: float = maxf(0.0, float(t.stock.get(resource, 0.0)) - float(default_reserve(t, resource)))
+	var keep: float = float(reserve) if reserve >= 0 else float(default_reserve(t, resource))
+	var surplus: float = maxf(0.0, float(t.stock.get(resource, 0.0)) - keep)
 	if surplus >= float(cfg.get("ai_big_surplus", 200.0)):
 		return 5
 	if surplus >= float(cfg.get("ai_medium_surplus", 100.0)):

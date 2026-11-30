@@ -96,6 +96,8 @@ func test_upgrade_button_queues_build_in_one_click() -> void:
 	pt.set_level("woodcutter", 1)
 	pt.set_level("quarry", 1)
 	pt.set_level("farm", 1)
+	pt.set_level("iron_mine", 1)
+	pt.set_level("market", 1)
 	ui.select(ActionCatalog.sel_building("player", Town.plot_target(pt.plots_of("woodcutter")[0])))
 	var b: ActionButton = ui.buttons["upgrade"]
 	assert_false(b.disabled)
@@ -103,6 +105,8 @@ func test_upgrade_button_queues_build_in_one_click() -> void:
 	b.pressed.emit()
 	assert_eq(Game.player_town().queue.size(), 1)
 	assert_true(Game.request_upgrade("player", Town.plot_target(pt.plots_of("farm")[0])))
+	assert_true(Game.request_upgrade("player", Town.plot_target(pt.plots_of("iron_mine")[0])))
+	assert_true(Game.request_upgrade("player", "market"))
 	ui.refresh()
 	ui.select(ActionCatalog.sel_building("player", Town.plot_target(pt.plots_of("quarry")[0])))
 	assert_true((ui.buttons["upgrade"] as ActionButton).disabled)
@@ -110,9 +114,9 @@ func test_upgrade_button_queues_build_in_one_click() -> void:
 	# Queue chip with a cancel x.
 	var chips: HBoxContainer = ui.queue_chips
 	chips.refresh()
-	assert_eq(chips.get_child_count(), 2)
+	assert_eq(chips.get_child_count(), 4)
 	(chips.get_child(0).get_node("Row/Cancel") as Button).pressed.emit()
-	assert_eq(Game.player_town().queue.size(), 1, "x cancels the build")
+	assert_eq(Game.player_town().queue.size(), 3, "x cancels the build")
 	Game.paused = false
 
 

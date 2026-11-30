@@ -72,7 +72,7 @@ func _upgrade_with_grain_sales(target: String) -> void:
 func test_first_five_minutes() -> void:
 	# 0:00: 50 of each, 30 whole gold, 4 footmen, TH1 with 0/7 plots.
 	assert_eq(town.plots_used(), 0)
-	assert_eq(town.plot_cap(), 7)
+	assert_eq(town.plot_cap(), 8)
 	assert_eq(town.units, {"footman": 4})
 	assert_eq(Treasury.gold(town), 30)
 	assert_eq(town.gold(), 30)
@@ -103,9 +103,9 @@ func test_first_five_minutes() -> void:
 	_run_to(270.0)
 	_build("military")
 	assert_eq(town.plots_used(), 5)
-	assert_eq(town.plot_cap(), 7)
+	assert_eq(town.plot_cap(), 8)
 	assert_true(town.plots_used() < town.plot_cap(), "TH1 now leaves two plots free")
-	assert_eq(town.plot_cap(), 7)
+	assert_eq(town.plot_cap(), 8)
 	# By 5:00: the Military stands and 3-4 cheap units are affordable.
 	_run_to(300.0)
 	assert_eq(town.level("military"), 1)
@@ -134,16 +134,18 @@ func test_town_hall_2_and_3_windows() -> void:
 	_finish_queue()
 	_build_when_ready("iron_mine")
 	_finish_queue()
-	assert_eq(town.plots_used(), 7, "TH1's seven production plots are full")
+	_build_when_ready("farm")
+	_finish_queue()
+	assert_eq(town.plots_used(), 8, "TH1's eight production plots are full")
 	assert_eq(town.count_of("market"), 0, "the Market is the first TH2 building")
 	var th2_start: float = _wait_affordable("town_hall")
 	assert_true(town.start_upgrade("town_hall"))
-	_run_to(clock + 180.0)
+	_run_to(clock + 45.0)
 	assert_eq(town.level("town_hall"), 2, "TH2 finished")
 	var th2_done: float = clock
 	gut.p("TH2 start %.2f min, done %.2f min" % [th2_start / 60.0, th2_done / 60.0])
-	assert_between(th2_start, 13.0 * 60.0, 18.0 * 60.0, "TH2 starts in the 13-18 minute window")
-	assert_between(th2_done, 16.0 * 60.0, 22.0 * 60.0, "TH2 lands in the 16-22 minute window")
+	assert_between(th2_start, 6.0 * 60.0, 10.0 * 60.0, "TH2 starts in the 6-10 minute window")
+	assert_between(th2_done, 7.0 * 60.0, 11.0 * 60.0, "TH2 lands in the 7-11 minute window")
 
 	# TH2's four new plots: the Market (for the Bank) and 1 Woodcutter + 2 Quarries.
 	_build_when_ready("market")
@@ -153,35 +155,35 @@ func test_town_hall_2_and_3_windows() -> void:
 	for i: int in 2:
 		_build_when_ready("quarry")
 		_finish_queue()
-	assert_eq(town.plots_used(), 11, "the TH2 build order fills all 11 plots")
+	assert_eq(town.plots_used(), 12, "the TH2 build order fills all 12 plots")
 	_upgrade_with_grain_sales(Town.plot_target(town.plots_of("iron_mine")[0]))
 	assert_eq(town.level("iron_mine"), 2, "the Iron Mine is upgraded to feed TH3")
 
-	# TH3 needs 1024W 832S 288I + 80g. Market v3 has no Bank buy, so the gold
+	# TH3 needs 240W 180S 70I + 15g. Market v3 has no Bank buy, so the gold
 	# comes from TH taxes and the poor 1g-per-8-units Bank fallback on real
 	# surplus only (never dipping into the TH3 resource stock).
 	while clock < 60.0 * 60.0 and not town.can_upgrade("town_hall"):
 		_run_to(clock + 0.5)
-		if Treasury.gold(town) >= 80:
+		if Treasury.gold(town) >= 15:
 			continue
 		# Sell only what is above the TH3 requirement (and grain above its
 		# reserve), in one go: the Bank fallback pays whole gold per 8 units.
 		var grain_surplus: float = floorf(float(town.stock["grain"]) - Bank.surplus_reserve(town, "grain"))
 		if grain_surplus >= 8.0:
 			Bank.sell(town, "grain", grain_surplus, clock)
-		var wood_surplus: float = floorf(float(town.stock["wood"]) - 1024.0)
+		var wood_surplus: float = floorf(float(town.stock["wood"]) - 240.0)
 		if wood_surplus >= 8.0:
 			Bank.sell(town, "wood", wood_surplus, clock)
-		var stone_surplus: float = floorf(float(town.stock["stone"]) - 832.0)
+		var stone_surplus: float = floorf(float(town.stock["stone"]) - 180.0)
 		if stone_surplus >= 8.0:
 			Bank.sell(town, "stone", stone_surplus, clock)
-		var iron_surplus: float = floorf(float(town.stock["iron"]) - 288.0)
+		var iron_surplus: float = floorf(float(town.stock["iron"]) - 70.0)
 		if iron_surplus >= 8.0:
 			Bank.sell(town, "iron", iron_surplus, clock)
 	var th3_start: float = _wait_affordable("town_hall")
 	assert_true(town.start_upgrade("town_hall"))
-	_run_to(clock + 360.0)
+	_run_to(clock + 90.0)
 	var th3_done: float = clock
 	gut.p("TH3 start %.2f min, done %.2f min" % [th3_start / 60.0, th3_done / 60.0])
-	assert_between(th3_done, 38.0 * 60.0, 46.0 * 60.0, "TH3 lands inside the 38-46 minute window")
-	assert_eq(town.plot_cap(), 15)
+	assert_between(th3_done, 16.0 * 60.0, 24.0 * 60.0, "TH3 lands inside the 16-24 minute window")
+	assert_eq(town.plot_cap(), 16)

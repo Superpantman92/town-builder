@@ -142,17 +142,17 @@ func test_smoulder_blocks_repair_for_108s_then_the_72s_repair_runs() -> void:
 	t.stock["iron"] = 500.0
 	Game.clock = 100.0
 	assert_true(t.burn_plot(plot))
-	assert_almost_eq(t.tile_downtime_left(plot), 180.0, 0.001, "TH1: 108s smoulder + 72s repair")
+	assert_almost_eq(t.tile_downtime_left(plot), 45.0, 0.001, "TH1: 27s smoulder + 18s repair")
 	assert_string_contains(t.repair_block_reason(plot), "Still smouldering")
-	Game.clock = 207.9
+	Game.clock = 126.9
 	assert_string_contains(t.repair_block_reason(plot), "Still smouldering")
 	assert_false(t.repair_plot(plot), "repair cannot start while smouldering")
-	Game.clock = 208.1
-	assert_eq(t.repair_block_reason(plot), "", "108s later repair may start")
-	assert_almost_eq(t.repair_time(plot), 72.0, 0.001, "the rest of the 180s TH1 downtime")
+	Game.clock = 127.1
+	assert_eq(t.repair_block_reason(plot), "", "27s later repair may start")
+	assert_almost_eq(t.repair_time(plot), 18.0, 0.001, "the rest of the 45s TH1 downtime")
 	assert_true(t.repair_plot(plot))
-	assert_almost_eq(t.tile_downtime_left(plot), 72.0, 0.001, "then the 72s repair runs")
-	t.advance_queue(71.9)
+	assert_almost_eq(t.tile_downtime_left(plot), 18.0, 0.001, "then the 18s repair runs")
+	t.advance_queue(17.9)
 	assert_true(bool(t.plots[plot]["burned"]))
 	t.advance_queue(0.2)
 	assert_false(bool(t.plots[plot]["burned"]), "back online after the full downtime")
@@ -160,7 +160,7 @@ func test_smoulder_blocks_repair_for_108s_then_the_72s_repair_runs() -> void:
 
 
 func test_total_downtime_follows_the_next_town_hall_build_time() -> void:
-	for case: Array in [[1, 180.0], [2, 360.0], [3, 360.0]]:
+	for case: Array in [[1, 45.0], [2, 90.0], [3, 90.0]]:
 		var t: Town = Town.create_start("x", "X", "baron", Color.RED)
 		t.set_level("town_hall", int(case[0]))
 		t.set_level("farm", 1)
@@ -199,9 +199,9 @@ func test_reburn_resets_the_smoulder_timer_using_the_current_value() -> void:
 	Game.clock = 50.0
 	t.burn_plot(plot)
 	Game.clock = 100.0
-	assert_almost_eq(t.smoulder_left(plot), 166.0, 0.001, "TH2 smoulders 216s from the burn at 50s")
+	assert_almost_eq(t.smoulder_left(plot), 4.0, 0.001, "TH2 smoulders 54s from the burn at 50s")
 	t.burn_plot(plot)
-	assert_almost_eq(t.smoulder_left(plot), 216.0, 0.001, "re-burning resets the full current smoulder")
+	assert_almost_eq(t.smoulder_left(plot), 54.0, 0.001, "re-burning resets the full current smoulder")
 
 
 func test_raid_and_capture_signals_fire_once_on_launch() -> void:

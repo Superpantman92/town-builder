@@ -251,7 +251,7 @@
 		"column_width": 2,
 		"raid_gold_share": 0.25,
 		"raid_burn_fields": 2,
-		"capture_min_units": 10,
+		"capture_min_units": 6,
 		"fort_production_bonus": 0.1,
 		"battle_random": 0.1,
 		"capture_needs_siege_engine_wall_level": 3,

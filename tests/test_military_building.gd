@@ -62,7 +62,7 @@ func test_military_building_definition() -> void:
 	assert_true(bool(d["unique"]))
 	assert_eq(int(d["max_level"]), 4)
 	assert_eq(Town.level_cost("military", 1), {"wood": 10.0, "stone": 30.0}, "Barracks cost curve kept")
-	assert_eq(Town.level_cost("military", 3), {"wood": 512.0, "stone": 512.0, "iron": 205.0, "gold": 15.0})
+	assert_eq(Town.level_cost("military", 3), {"wood": 80.0, "stone": 80.0, "iron": 30.0, "gold": 2.0})
 	assert_eq(Town.town_hall_needed("military", 4), 3, "L4 is reachable at the max Town Hall")
 	assert_true(ModelLibrary.has_model("bld_military"))
 	assert_eq(ModelLibrary.path_for("bld_military"), "res://assets/models/bld_military.glb")

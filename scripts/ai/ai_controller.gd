@@ -10,6 +10,7 @@ extends RefCounted
 const FIELD_FOR := {"wood": "woodcutter", "stone": "quarry", "iron": "iron_mine", "grain": "farm"}
 const ECONOMIC_FOR := {"wood": "sawmill", "stone": "stonemason", "iron": "foundry", "grain": "mill"}
 const SIEGE := ["catapult", "siege_engine"]
+const GOLD_BUILDINGS := ["sawmill", "stonemason", "foundry", "mill"]
 
 var town_id: String = ""
 var owner: String = ""
@@ -78,7 +79,7 @@ func _econ(key: String, fallback: float) -> float:
 
 
 func fix_deficit(t: Town) -> String:
-	if _saving_for_repair(t):
+	if _saving_for_repair(t) or _saving_for_town_hall(t) or _saving_for_late_military(t):
 		return ""
 	var grain_net: float = float(Economy.net_rates(t)["grain"])
 	var res: String = "grain" if grain_net <= _econ("grain_upgrade_threshold", 0.1) else Trade.deficit(t)
@@ -104,10 +105,16 @@ func fix_deficit(t: Town) -> String:
 	return ""
 
 
+## How many of `b` the opening wants (data/ai.json opening_counts, default 1).
+static func opening_wanted(b: String) -> int:
+	var counts: Dictionary = Defs.ai.get("opening_counts", {})
+	return maxi(1, int(counts.get(b, 1)))
+
+
 ## True once every building of the opening (data/ai.json) exists.
 static func opening_done(t: Town) -> bool:
 	for b: String in (Defs.ai.get("opening", []) as Array):
-		if t.count_of(b) == 0:
+		if t.count_of(b) < opening_wanted(b):
 			return false
 	return true
 
@@ -149,6 +156,55 @@ func _saving_for_repair(t: Town) -> bool:
 	return false
 
 
+## True while the AI is stockpiling for its next Town Hall. It keeps building
+## its opening and production base (fix_deficit still runs) but stops
+## discretionary building, training and Bank liquidation so the 120/240 wood
+## class of cost can actually be reached.
+func _saving_for_town_hall(t: Town) -> bool:
+	if t.level("town_hall") >= int(Defs.building("town_hall").get("max_level", 3)):
+		return false
+	if not opening_done(t) or t.can_upgrade("town_hall"):
+		return false
+	if producers(t) < max_producers(t):
+		return false
+	if t.level("town_hall") >= 2 and not _has_gold_building(t):
+		return false
+	return true
+
+
+## After Town Hall 3 the AI builds a Siege Workshop then finishes Military 3
+## (crossbows), saving stock instead of spending it on more producer upgrades.
+## This is what makes a late-game capture possible at all.
+static func _saving_for_late_military(t: Town) -> bool:
+	if t.level("town_hall") < 3:
+		return false
+	if t.level("military") < 3:
+		return true
+	return t.count_of("siege_workshop") == 0
+
+
+## True once the town has any of the gold-producing economic buildings.
+static func _has_gold_building(t: Town) -> bool:
+	for b: String in GOLD_BUILDINGS:
+		if t.count_of(b) > 0:
+			return true
+	return false
+
+
+## Preferred gold-producing economic building from the personality weights
+## (falling back to a Mill), or "" when none is in the build list.
+func _gold_building(t: Town) -> String:
+	var pick: String = _weighted_pick(personality["build"], func(b: String) -> bool:
+		return GOLD_BUILDINGS.has(b) and float(personality["build"].get(b, 0.0)) > 0.0 \
+			and build_target(t, b) != "")
+	if pick != "":
+		return pick
+	for b: String in GOLD_BUILDINGS:
+		if build_target(t, b) != "":
+			return b
+	return ""
+
+
 ## Repairs burned plots when it can pay.
 func repair_burned(t: Town) -> String:
 	for i: int in t.plots.size():
@@ -179,33 +235,80 @@ func _weighted_pick(weights: Dictionary, ok: Callable) -> String:
 ## Picks a building from the personality's weights that it can build (on a
 ## free plot) or upgrade now, and queues it. Returns the building id or "".
 func spend_build(t: Town) -> String:
+	# After Town Hall 3 the late-game buildings jump the repair-saving gate
+	# whenever they are actually affordable: raids otherwise keep a burned
+	# plot blocking every discretionary build for the rest of the match.
+	if t.level("town_hall") >= 3 and t.count_of("siege_workshop") == 0:
+		var late_siege: String = build_target(t, "siege_workshop")
+		if late_siege.begins_with("new:") and Game.request_build(t.id, int(late_siege.substr(4)), "siege_workshop"):
+			return "siege_workshop"
+	if t.level("town_hall") >= 3 and t.level("military") < 3:
+		var late_mil: String = build_target(t, "military")
+		if late_mil.begins_with("plot:") and Game.request_upgrade(t.id, late_mil):
+			return "military"
 	if _saving_for_repair(t):
 		return ""
 	# Opening (data/ai.json "opening"): the first missing one is built before
 	# anything else, saving up for it when short.
 	for b: String in (Defs.ai.get("opening", []) as Array):
+		if t.count_of(b) >= opening_wanted(b):
+			continue
 		if t.count_of(b) == 0:
 			var first: String = build_target(t, b)
 			if first.begins_with("new:") and Game.request_build(t.id, int(first.substr(4)), b):
 				return b
-			if t.plots_used() < t.plot_cap():
-				return ""
+		else:
+			var plot: int = t.free_plot_for(b)
+			if plot >= 0 and t.can_build(plot, b) and Game.request_build(t.id, plot, b):
+				return b
+		if t.plots_used() < t.plot_cap():
+			return ""
 	# Once the opening is done, get the Military up as soon as TH2 frees a
 	# plot: without it the AI can never form an army.
 	if opening_done(t) and t.count_of("military") == 0:
 		var military_target: String = build_target(t, "military")
 		if military_target.begins_with("new:") and Game.request_build(t.id, int(military_target.substr(4)), "military"):
 			return "military"
+	# Town Hall priority: the next level is the AI's main goal, so take it the
+	# moment it is affordable instead of rolling a personality weight.
+	if opening_done(t) and t.can_upgrade("town_hall"):
+		if Game.request_upgrade(t.id, "town_hall"):
+			return "town_hall"
+	# Late game: Siege Workshop then Military 3 before any other build.
+	if t.level("town_hall") >= 3:
+		if t.count_of("siege_workshop") == 0:
+			var siege_target: String = build_target(t, "siege_workshop")
+			if siege_target.begins_with("new:") and Game.request_build(t.id, int(siege_target.substr(4)), "siege_workshop"):
+				return "siege_workshop"
+			return ""
+		if t.level("military") < 3:
+			var late_mil: String = build_target(t, "military")
+			if late_mil.begins_with("plot:") and Game.request_upgrade(t.id, late_mil):
+				return "military"
+			return ""
 	# Under sustained raiding the Wall comes first: every level is a large
 	# defender bonus (data/economy.json wall.effects.defender_bonus).
 	if Game.raids_suffered_recent(owner) >= 2 and t.can_upgrade("wall"):
 		if Game.request_upgrade(t.id, "wall"):
 			return "wall"
-	# Plots full: the Town Hall comes first; other spending must leave its cost.
+	# Let fix_deficit fill the production slots and build one gold producer
+	# before discretionary spending starts.
+	if opening_done(t) and producers(t) < max_producers(t):
+		return ""
+	if opening_done(t) and t.level("town_hall") >= 2 and not _has_gold_building(t):
+		var gold_building: String = _gold_building(t)
+		if gold_building == "":
+			return ""
+		var gold_target: String = build_target(t, gold_building)
+		if gold_target.begins_with("new:") and Game.request_build(t.id, int(gold_target.substr(4)), gold_building):
+			return gold_building
+		return ""
+	# Stockpiling for the Town Hall: no wall, market or other luxury now.
+	if _saving_for_town_hall(t):
+		return ""
+	# Plots full: other spending must leave the Town Hall cost alone.
 	var th_cost: Dictionary = {}
 	if t.plots_used() >= t.plot_cap() and t.upgrade_block_reason("town_hall") not in ["Max level", "Unknown building"]:
-		if t.can_upgrade("town_hall") and Game.request_upgrade(t.id, "town_hall"):
-			return "town_hall"
 		th_cost = t.upgrade_cost("town_hall")
 	var pick: String = _weighted_pick(personality["build"], func(b: String) -> bool:
 		var target: String = build_target(t, b)
@@ -252,7 +355,12 @@ static func build_target(t: Town, b: String) -> String:
 ## Gold kept back for wages and the next purchase (data/ai.json economy).
 func _gold_reserve(t: Town) -> float:
 	var wages: float = Economy.gold_upkeep(t)
-	return maxf(_econ("gold_reserve_min", 12.0), wages * _econ("gold_wage_reserve_minutes", 3.0))
+	var reserve: float = maxf(_econ("gold_reserve_min", 12.0), wages * _econ("gold_wage_reserve_minutes", 3.0))
+	# Keep the next Town Hall's gold cost: the AI's only reliable gold early is
+	# its 30 starting coins plus raid loot and TH2 taxes.
+	if t.level("town_hall") < int(Defs.building("town_hall").get("max_level", 3)):
+		reserve = maxf(reserve, float(Treasury.cost_gold(t.upgrade_cost("town_hall"))))
+	return reserve
 
 
 func _can_train(t: Town, u: String, count: int) -> bool:
@@ -268,6 +376,24 @@ func _can_train(t: Town, u: String, count: int) -> bool:
 func spend_train(t: Town) -> String:
 	var grain_net: float = float(Economy.net_rates(t)["grain"])
 	if grain_net < _econ("grain_train_threshold", 0.3):
+		return ""
+	# Stockpiling: once the minimum army exists, new units wait for the Town
+	# Hall. The starting garrison plus one batch is enough to raid and defend.
+	if _saving_for_town_hall(t) and t.unit_count() >= int(_econ("town_hall_save_min_army", Defs.ai["min_army"])):
+		return ""
+	# Late game: once the Town Hall is maxed, field a siege crew and a few
+	# crossbows before generic training. Without a catapult the AI can never
+	# choose a capture, however strong its army is.
+	if t.level("town_hall") >= 3 and t.count_of("siege_workshop") > 0 and not _has_siege_units(t):
+		if _can_train(t, "catapult", 1) and Game.request_training(t.id, "catapult", 1):
+			return "catapult"
+		return ""
+	if t.level("military") >= 3 and _fielded(t, "crossbowman") < 4:
+		if _can_train(t, "crossbowman", 1) and Game.request_training(t.id, "crossbowman", 1):
+			return "crossbowman"
+		return ""
+	# Saving for the Siege Workshop / Military 3: no generic units until then.
+	if _saving_for_late_military(t) and t.unit_count() >= int(Defs.ai["min_army"]):
 		return ""
 	var count: int = clampi(int(grain_net / _econ("batch_grain_divisor", 0.2)), 1, 5)
 	# Under sustained raiding (>= 2 in the last 300s) train bowmen first and
@@ -287,6 +413,24 @@ func spend_train(t: Town) -> String:
 		if pick != "" and Game.request_training(t.id, pick, c):
 			return pick
 	return ""
+
+
+## Units of `u` in the garrison, away or already training.
+static func _fielded(t: Town, u: String) -> int:
+	var n: int = int(t.units.get(u, 0)) + int(t.away.get(u, 0))
+	for b: String in t.training:
+		for batch: Dictionary in t.training[b]:
+			if String(batch["unit"]) == u:
+				n += int(batch["count"])
+	return n
+
+
+## True while the town fields or is training any siege unit.
+static func _has_siege_units(t: Town) -> bool:
+	for u: String in SIEGE:
+		if _fielded(t, u) > 0:
+			return true
+	return false
 
 
 ## True when the personality trains some unit of `klass` this town has unlocked.
@@ -491,7 +635,7 @@ func rank_targets(t: Town, force: Dictionary) -> Array[Dictionary]:
 ## Mode for a target at `ratio`, or -1 for no attack.
 func choose_mode(ratio: float, has_siege: bool, target_empty: bool, is_fort: bool) -> int:
 	var need: float = maxf(float(personality.get("attack_ratio", 1.2)), float(Defs.ai["raid_ratio"]))
-	if ratio > float(Defs.ai["capture_ratio"]) and ratio > need and (has_siege or is_fort):
+	if ratio > float(Defs.ai["capture_ratio"]) and (has_siege or is_fort):
 		return Army.Mode.CAPTURE
 	if is_fort:
 		return -1
@@ -582,7 +726,8 @@ func defend(t: Town) -> String:
 		var estimate: float = attacker_estimate(a, r, mine)
 		var ahead: Array[String] = a.nodes_ahead()
 		# It cannot meet what it cannot see (fog): hold the walls instead.
-		if estimate >= 0.0 and Game.army_visible(a, owner) and power(mine.units) >= estimate \
+		var meet_at: float = estimate * float(Defs.ai.get("defend_meet_ratio", 1.0))
+		if estimate >= 0.0 and Game.army_visible(a, owner) and power(mine.units) >= meet_at \
 				and not ahead.is_empty() and mine.unit_count() > 0:
 			var meet: Army = order_army(mine, mine.units.duplicate(), Army.Order.HALT, ahead[ahead.size() - 1])
 			if meet != null:
@@ -622,8 +767,10 @@ func diplomacy(t: Town) -> void:
 		# Same Embassy slots and acceptance rule as the player (Game.propose_alliance).
 		if bias > 0 and other_bias > 0:
 			Game.propose_alliance(owner, other)
-	# Bank: sell a surplus at the same standing BUY price the player gets.
-	Game.ai_bank_sell(t.id)
+	# Bank: sell a surplus at the same standing BUY price the player gets,
+	# except while the next Town Hall needs that stock.
+	if not _saving_for_town_hall(t):
+		Game.ai_bank_sell(t.id)
 	# Trade board: post a fair offer from surplus and take a player's lot.
 	Game.ai_post_trade(t.id)
 	Game.ai_take_trade(t.id)

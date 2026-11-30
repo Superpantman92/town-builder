@@ -120,12 +120,15 @@ func test_build_tab_exposes_upgrade_wall_with_cost() -> void:
 func test_ai_upgrades_the_wall_when_raided_often() -> void:
 	var t: Town = Game.town("baron")
 	for b: String in (Defs.ai["opening"] as Array):
-		t.set_level(b, 1)
-	t.set_level("military", 1)
-	t.set_level("market", 1)
+		if t.count_of(b) == 0:
+			t.set_level(b, 1)
+	for b: String in ["woodcutter", "quarry"]:
+		while t.count_of(b) < AiController.opening_wanted(b):
+			t.start_build(t.free_plot_for(b), b)
+	t.advance_queue(1000.0)
 	t.stock["stone"] = 500.0
-	t.stock["wood"] = 500.0
-	t.stock["iron"] = 500.0
+	t.stock["wood"] = 100.0
+	t.stock["iron"] = 20.0
 	t.stock["gold"] = 100
 	var ai: AiController = Game.ai["baron"]
 	Game._note_raid_suffered("baron")
