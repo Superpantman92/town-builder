@@ -481,3 +481,70 @@ func test_rout_shock_brings_the_army_retreat_forward() -> void:
 	a.commander = _cmd(["iron_will"])
 	var e2 := Engagement.create(2, a, Vector3(0, 0, -3), null, b, Vector3(0, 0, 3), null, 9)
 	assert_lt(e2.retreat_threshold(a, base), e2.retreat_threshold(b, base), "Iron Will holds longer")
+
+
+# --- UI glue -------------------------------------------------------------------
+
+func test_military_tab_lists_commanders_with_hire_and_trait_pick() -> void:
+	var a: Army = _army("player", {"footman": 6})
+	var c: Commander = a.commander
+	var tab := MilitaryTab.new()
+	add_child_autofree(tab)
+	tab.refresh()
+	var list: CommandersList = tab.find_child("Commanders", true, false)
+	assert_not_null(list, "Commanders list in the Military tab")
+	var row: Node = list.find_child("Commander_%d" % c.id, true, false)
+	assert_not_null(row, "a row per commander")
+	var hire: Button = list.find_child("Hire", true, false)
+	assert_true(hire.disabled, "needs a Military")
+	assert_string_contains(CommandersList.row_text(c), c.name)
+	assert_string_contains(CommandersList.row_text(c), "Leads " + a.name)
+	c.add_xp(Commander.xp_for_level(3))
+	Game.commanders_changed.emit()
+	assert_not_null(list.find_child("TraitPick", true, false), "level 3 offers a trait")
+	assert_eq(CommandersList.trait_choices(c).size(), 3)
+	c.kill("Greywatch")
+	Game.commanders_changed.emit()
+	assert_null(list.find_child("Commander_%d" % c.id, true, false), "fallen commanders leave the roster")
+	assert_string_contains(MilitaryTab.army_line("player"), "Green")
+
+
+func test_army_panel_and_banner_show_commander_and_chevrons() -> void:
+	var a: Army = _army("player", {"footman": 6})
+	a.veterancy = 2.6
+	var lines: Array[String] = InfoText.commander_lines(a)
+	assert_string_contains(lines[0], a.commander.name)
+	assert_string_contains(lines[0], "L1")
+	assert_eq(lines[1], "Veterancy: Veteran ^^")
+	var label: String = load("res://scripts/world/army_visual.gd").label_text(a)
+	assert_string_contains(label, "^^", "chevrons on the banner label")
+
+
+func test_rout_callout() -> void:
+	var Callouts: GDScript = load("res://scripts/world/combat_callouts.gd")
+	var c: Dictionary = Callouts.v3_callout("rout")
+	assert_eq(String(c["text"]), "ROUT!")
+	assert_ne(c["color"], Callouts.v3_callout("commander_killed")["color"])
+
+
+func test_intercept_prefers_high_ground() -> void:
+	# A Baron raid on Ashford walks wp_nw -> fort_west -> wp_sw; an Ashford
+	# army can reach several of those spots, and none of them is better
+	# ground, so the first is chosen; terrain data that marks one as a hill wins.
+	var att: Army = _army("baron", {"footman": 10})
+	Game.issue_order(att.id, Army.Order.RAID, "player")
+	var me: Army = _army("player", {"footman": 10})
+	var plain: String = Game.best_intercept_node(att, me)
+	assert_ne(plain, "")
+	var ahead: Array[String] = att.nodes_ahead()
+	var hill_node: String = ""
+	for n: String in ahead:
+		if n != plain and Game.preview_order(me.id, Army.Order.HALT, n).get("eta", INF) < 30.0:
+			hill_node = n
+	if hill_node == "":
+		pass_test("no second reachable spot on this map")
+		return
+	var saved: Dictionary = (Defs.terrain["nodes"] as Dictionary).duplicate()
+	Defs.terrain["nodes"][hill_node] = "hill"
+	assert_eq(Game.best_intercept_node(att, me), hill_node, "picks the hill")
+	Defs.terrain["nodes"] = saved

@@ -810,6 +810,9 @@ func hover_target(site_id: String) -> void:
 	_hint_label.text = "%s %s · ETA %s · %s. Esc to cancel" % ["Raid" if pending == "raid" else "Attack",
 		Game.site(site_id).display_name if Game.site(site_id) != null else site_id,
 		Game.format_clock(float(pv["eta"])), ActionCatalog.outcome_band(a.units, site_id)]
+	if String(pv.get("terrain_text", "")) != "":
+		# Combat v3 (issue #161): where the fight would be.
+		_hint_label.text += " · " + String(pv["terrain_text"])
 
 
 func _show_current_route() -> void:

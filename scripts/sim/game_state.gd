@@ -3761,6 +3761,7 @@ func _responder(owner: String, town_id: String) -> Army:
 ## as far out along the attacker's path as possible; else the town itself.
 func best_intercept_node(attacker: Army, defender: Army) -> String:
 	var town_id: String = String(warnings.get(attacker.id, {}).get("town", attacker.order_target))
+	var first: String = ""
 	for n: String in attacker.nodes_ahead():
 		var att_t: float = attacker.distance_to_node(n) / maxf(attacker.speed * attacker.speed_mult, 0.001)
 		var r: Dictionary = defender.route_to(n, roads)
@@ -3769,8 +3770,13 @@ func best_intercept_node(attacker: Army, defender: Army) -> String:
 		var dist: float = 0.0 if defender.location() == n else float(r["length"]) - float(r["travelled"])
 		var def_t: float = Army.eta_for(dist, defender.units)
 		if def_t + float(Defs.mil("deploy_time")) < att_t:
-			return n
-	return town_id
+			# Combat v3 (issue #161): hold the best ground in reach (hill,
+			# ford or bridge favour the defender), else the first spot.
+			if Terrain.value(Terrain.of_node(n), "defender_dealt", 1.0) > 1.0 or Terrain.value(Terrain.of_node(n), "front_half_width", 0.0) > 0.0:
+				return n
+			if first == "":
+				first = n
+	return first if first != "" else town_id
 
 
 ## One-click answers to an incoming attack: "outskirts", "walls" or "road".

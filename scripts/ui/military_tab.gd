@@ -13,6 +13,8 @@ var building_filter: String = ""
 ## building id -> VBoxContainer with its heading, unit rows and queue rows.
 var _sections: Dictionary = {}
 var _army_label: Label
+## Combat v3 (issue #161): the player's commanders.
+var _commanders: CommandersList
 var train_box: VBoxContainer
 var research_box: VBoxContainer
 
@@ -69,6 +71,8 @@ func _ready() -> void:
 	reports.tooltip_text = "Your last battles: units before and after, stances, the counters that decided them"
 	reports.pressed.connect(func() -> void: get_tree().call_group("battle_reports", "open_list"))
 	list.add_child(reports)
+	_commanders = CommandersList.new()
+	list.add_child(_commanders)
 	_spawn_row = HBoxContainer.new()
 	_spawn_row.name = "SpawnTo"
 	_spawn_label = Label.new()
@@ -373,6 +377,7 @@ func refresh() -> void:
 	_garrison.text = "Garrison: %s" % units_text(t.units)
 	_away.text = "Out marching: %s" % units_text(t.away)
 	_army_label.text = army_line(town_id)
+	_commanders.refresh()
 	for b: String in _sections:
 		(_sections[b] as Control).visible = building_filter == "" or b == building_filter
 	_refresh_spawn(t)
@@ -499,9 +504,18 @@ static func army_line(p_town_id: String) -> String:
 		return "No army yet: your first recruits form it."
 	var parts: PackedStringArray = []
 	for a: Army in formed:
-		parts.append("%s · %d units · %s · %s" % [a.name, a.size(), Army.STATE_NAMES[a.state], Combat.stance_name(a.stance)])
+		parts.append("%s · %d units · %s · %s%s" % [a.name, a.size(), Army.STATE_NAMES[a.state], Combat.stance_name(a.stance), army_v3_tail(a)])
 	var tail: String = " New recruits join it wherever it is." if formed.size() == 1 else ""
 	return "Your army: " + "; ".join(parts) + "." + tail
+
+
+## Combat v3: " · Sir Aldric · Seasoned ^" (commander and veterancy).
+static func army_v3_tail(a: Army) -> String:
+	var tail: String = ""
+	if a.commander != null:
+		tail += " · " + a.commander.name + (" (wounded)" if not a.commander.is_ready() else "")
+	tail += " · %s %s" % [a.veterancy_name(), Commander.chevrons(a.veterancy)]
+	return tail.strip_edges()
 
 
 static func units_text(d: Dictionary) -> String:
