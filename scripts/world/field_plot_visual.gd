@@ -6,6 +6,7 @@ extends Node3D
 @export var field_type: String = "farm"
 @export var level: int = 1
 @export var burned: bool = false
+@export var producing: bool = false
 ## Seconds since it burned (TownVisual keeps it across rebuilds).
 @export var burn_age: float = 0.0
 
@@ -29,6 +30,8 @@ func _ready() -> void:
 		var model: Node3D = ModelLibrary.instance(model_id)
 		model.scale.y = 1.0 + 0.1 * (level - 1)
 		add_child(model)
+		if producing:
+			TownParticles.chimney_on_model(self, model)
 		if field_type == "farm" and DisplayServer.get_name() != "headless":
 			_add_crop_wind(model)
 	else:
@@ -78,6 +81,13 @@ func _build_primitives() -> void:
 				MeshKit.cylinder(self, 0.15, 0.8, p + Vector3(0, 0.4, 0), Palette.TIMBER, 5)
 				MeshKit.cone(self, 0.9, 2.2, p + Vector3(0, 1.8, 0), Palette.PINE)
 			MeshKit.box(self, Vector3(1.6, 0.5, 0.6), Vector3(2.5, 0.35, 2.8), Palette.TIMBER)
+			var shelter := Vector3(1.8, 0, 1.8)
+			MeshKit.box(self, Vector3(1.5, 1.3, 1.3), shelter + Vector3.UP * 0.65, Palette.TIMBER)
+			MeshKit.roof(self, Vector3(1.7, 0.68, 1.5), shelter + Vector3.UP * 1.62, Palette.ROOF_TILE)
+			var outlet: Vector3 = shelter + Vector3(0.47, 2.18, -0.35)
+			MeshKit.box(self, Vector3(0.31, 0.76, 0.31), outlet - Vector3.UP * 0.39, Palette.STONE_DARK)
+			if producing:
+				TownParticles.chimney(self, outlet)
 		"quarry":
 			MeshKit.box(self, Vector3(4.5, 0.2, 4.5), Vector3(0, 0.15, 0), Palette.STONE_DARK)
 			for i: int in count:

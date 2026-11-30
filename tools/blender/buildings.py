@@ -4,7 +4,7 @@ from math import cos, sin, tau
 
 from geometry import (
     BRASS, CANVAS, IRON, PLASTER, ROCK, ROOF_ORANGE, ROOF_TILE, SHADOW,
-    STONE, STONE_DARK, TIMBER, WHEAT, WOOD_DARK, barrel, door, flagpole,
+    STONE, STONE_DARK, TIMBER, WHEAT, WOOD_DARK, barrel, chimney, door, flagpole,
     log, masonry_base, roof, shade, window,
 )
 from production import woodpile
@@ -19,20 +19,6 @@ def cottage(model, width, depth, eave, rise, walls=PLASTER, tiles=ROOF_TILE, y=0
     for z in (0.43, eave - 0.16):
         model.box((0, y, z), (width + 0.14, depth + 0.14, 0.17), WOOD_DARK, 0.025)
     roof(model, 0, y, width + 0.46, depth + 0.53, eave, rise, tiles)
-
-
-def chimney(model, x, y, start, end, width, colour=STONE_DARK):
-    model.chimney_top = (x, y, end + 0.12)
-    model.box((x, y, (start + end) / 2), (width, width, end - start), colour, 0.08)
-    for z in (end - 0.72, end - 0.24):
-        model.box((x, y, z), (width + 0.13, width + 0.13, 0.13), colour, 0.029)
-    # Separate rim blocks leave a dark recess visible from above.
-    model.box((x, y, end - 0.039), (width * 0.84, width * 0.84, 0.08), SHADOW)
-    for sign in (-1, 1):
-        model.box((x + sign * width / 2, y, end + 0.04),
-                  (0.15, width + 0.13, 0.15), STONE_DARK, 0.02)
-        model.box((x, y + sign * width / 2, end + 0.04),
-                  (width - 0.13, 0.15, 0.15), STONE_DARK, 0.02)
 
 
 def arch(model, x, y, base, width, height, colour):

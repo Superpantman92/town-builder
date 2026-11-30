@@ -90,11 +90,10 @@ func _on_resources_changed(id: String) -> void:
 		_sync_construction()
 
 
-func _on_build_finished(id: String, target: String, _level: int) -> void:
+func _on_build_finished(id: String, target: String, level: int) -> void:
 	if id != town_id or _town == null:
 		return
 	var old_level: int = 0
-	var was_burned: bool = false
 	var visual: Node3D
 	match target:
 		"town_hall":
@@ -111,13 +110,12 @@ func _on_build_finished(id: String, target: String, _level: int) -> void:
 			var index: int = Town.plot_index(target)
 			if Town.is_plot_target(target) and _plots.has(index):
 				old_level = int(_shown_plots[index]["level"])
-				was_burned = bool(_shown_plots[index]["burned"])
 				if _refresh_plot(index):
 					visual = _plots[index]
 	_sync_construction()
 	_refresh_life()
 	if visual != null:
-		var upgraded: bool = old_level > 0 and not was_burned
+		var upgraded: bool = old_level > 0 and level > old_level
 		ConstructionFinish.play(visual, _site_size(target), _town.color, upgraded)
 		if _owns_town():
 			Sfx.construction_finished(upgraded)
@@ -463,6 +461,7 @@ func _build_plot(root: Node3D, index: int, plot: Dictionary, inside: bool) -> vo
 		field.set("field_type", building)
 		field.set("level", level)
 		field.set("burned", burned)
+		field.set("producing", not Economy.plot_output(_town, index).is_empty())
 		field.set("burn_age", age)
 		root.add_child(field)
 		return

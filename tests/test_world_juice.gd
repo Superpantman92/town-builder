@@ -109,16 +109,22 @@ func test_wall_levels_choose_real_tier_assets_and_preserve_breaches() -> void:
 
 
 func test_repair_scaffold_and_aftermath_follow_burned_state() -> void:
-	var plot: int = _town.free_plot_for("farm")
-	_town.plots[plot]["building"] = "farm"
+	var plot: int = _town.free_plot_for("woodcutter")
+	_town.plots[plot]["building"] = "woodcutter"
 	_town.plots[plot]["level"] = 1
 	var site: Node3D = _site()
 	var path: String = "Content/Plot%d" % plot
 	var target: String = Town.plot_target(plot)
+	var field: Node3D = site.get_node(path + "/FieldPlot")
+	assert_true(bool(field.get("producing")))
+	assert_not_null(field.find_child("ChimneyTop", true, false))
+	var graphical: bool = DisplayServer.get_name() != "headless"
+	assert_eq(field.has_node("ChimneySmoke"), graphical)
 	_town.plots[plot]["burned"] = true
 	Game.fields_changed.emit(_town.id)
 	assert_not_null(site.get_node_or_null(path + "/Rubble"))
 	assert_not_null(site.get_node_or_null(path + "/FieldPlot/Fire"))
+	assert_null(site.get_node_or_null(path + "/FieldPlot/ChimneySmoke"))
 	assert_null(_scaffold(site, target))
 	assert_true(Game.request_repair(_town.id, plot))
 	assert_true(_scaffold(site, target).repair)
@@ -127,11 +133,32 @@ func test_repair_scaffold_and_aftermath_follow_burned_state() -> void:
 	assert_not_null(site.get_node_or_null(path + "/Rubble"))
 	assert_true(Game.request_repair(_town.id, plot))
 	var upgrades: int = Sfx.construction_upgrades
+	var completions: int = Sfx.construction_completions
 	Game.step(_town.repair_time(plot) + 0.01)
 	assert_null(_scaffold(site, target))
 	assert_null(site.get_node_or_null(path + "/Rubble"))
 	assert_null(site.get_node_or_null(path + "/FieldPlot/Fire"))
+	assert_eq(site.has_node(path + "/FieldPlot/ChimneySmoke"), graphical)
+	assert_eq(Sfx.construction_completions, completions + 1)
 	assert_eq(Sfx.construction_upgrades, upgrades, "A repair is a completion cue, not an upgrade cue")
+
+
+func test_an_upgrade_finishing_on_a_burned_plot_keeps_the_damage() -> void:
+	_town.levels["town_hall"] = 2
+	_town.stock = {"wood": 300.0, "stone": 300.0, "iron": 300.0, "grain": 100.0, "gold": 0}
+	var plot: int = _town.free_plot_for("woodcutter")
+	_town.plots[plot]["building"] = "woodcutter"
+	_town.plots[plot]["level"] = 1
+	var site: Node3D = _site()
+	var target: String = Town.plot_target(plot)
+	var upgrades: int = Sfx.construction_upgrades
+	assert_true(Game.request_upgrade(_town.id, target))
+	_town.plots[plot]["burned"] = true
+	Game.fields_changed.emit(_town.id)
+	Game.step(Town.level_time("woodcutter", 2) + 0.01)
+	assert_null(_scaffold(site, target))
+	assert_not_null(site.get_node_or_null("Content/Plot%d/Rubble" % plot))
+	assert_eq(Sfx.construction_upgrades, upgrades + 1)
 
 
 func test_ambient_pool_is_fixed_and_headless_skips_actors() -> void:

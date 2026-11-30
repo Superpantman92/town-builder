@@ -88,9 +88,7 @@ func _add_model(id: String, grow: float) -> void:
 		var top: Vector3 = to_local(flag_top.global_position)
 		MeshKit.box(self, Vector3(1.4, 0.9, 0.06) * grow, top + Vector3(0.7, -0.55, 0) * grow, banner_color)
 	if producing:
-		var outlet: Node3D = model.find_child("ChimneyTop", true, false) as Node3D
-		if outlet != null:
-			TownParticles.chimney(self, to_local(outlet.global_position))
+		TownParticles.chimney_on_model(self, model)
 
 
 func _build_hall_growth(grow: float) -> void:

@@ -12,6 +12,9 @@ const OUTER_LANE := 25.5
 var _actors: Array[TownWorker] = []
 var _routes: Array[Curve3D] = []
 var _distances: Array[float] = []
+var _indoor_angles: PackedFloat32Array
+var _field_angle: float
+var _gate_open: bool
 
 
 func _ready() -> void:
@@ -20,6 +23,8 @@ func _ready() -> void:
 
 func configure(color: Color, indoor_angles: PackedFloat32Array, field_angle: float, gate_open: bool) -> void:
 	if DisplayServer.get_name() == "headless":
+		return
+	if not _routes.is_empty() and _indoor_angles == indoor_angles and _field_angle == field_angle and _gate_open == gate_open:
 		return
 	if _actors.is_empty():
 		for i: int in MAX_ACTORS:
@@ -30,6 +35,9 @@ func configure(color: Color, indoor_angles: PackedFloat32Array, field_angle: flo
 			_actors.append(actor)
 			_distances.append(i * 6.0 + 1.0)
 	_routes = _make_routes(indoor_angles, field_angle, gate_open)
+	_indoor_angles = indoor_angles
+	_field_angle = field_angle
+	_gate_open = gate_open
 	_move_actors(0.0)
 	set_process(true)
 

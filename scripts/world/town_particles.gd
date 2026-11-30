@@ -41,12 +41,20 @@ static func puffs(parent: Node3D, amount: int, lifetime: float, color: Color, si
 static func chimney(parent: Node3D, outlet: Vector3) -> void:
 	if DisplayServer.get_name() == "headless":
 		return
-	var smoke: CPUParticles3D = puffs(parent, 6, 2.8, Color(0.63, 0.60, 0.56, 0.44), 0.55)
+	var smoke: CPUParticles3D = puffs(parent, 7, 3.2, Color(0.63, 0.60, 0.56, 0.55), 0.74)
 	smoke.name = "ChimneySmoke"
 	smoke.position = outlet
 	smoke.spread = 15.0
+	smoke.initial_velocity_min = 0.65
+	smoke.initial_velocity_max = 1.2
 	var spread := Curve.new()
 	spread.add_point(Vector2(0, 0.45))
 	spread.add_point(Vector2(1, 2.15))
 	smoke.scale_amount_curve = spread
 	smoke.emitting = true
+
+
+static func chimney_on_model(parent: Node3D, model: Node3D) -> void:
+	var outlet: Node3D = model.find_child("ChimneyTop", true, false) as Node3D
+	if outlet != null:
+		chimney(parent, parent.to_local(outlet.global_position))

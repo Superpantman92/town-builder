@@ -2,7 +2,7 @@
 
 from geometry import (
     BRASS, IRON, Model, PINE, ROCK, ROOF_ORANGE, SHADOW, SOIL, STONE, STONE_DARK,
-    TIMBER, WHEAT, WOOD_DARK, barrel, boulder, log, roof, shade,
+    TIMBER, WHEAT, WOOD_DARK, barrel, boulder, chimney, log, roof, shade,
 )
 
 
@@ -44,6 +44,7 @@ def woodcutter(model):
         for y in (-0.16, 1.21):
             model.box((x, y, 0.95), (0.14, 0.14, 1.38), WOOD_DARK, 0.027)
     roof(model, -0.34, 0.53, 1.97, 1.73, 1.64, 0.53, ROOF_ORANGE, columns=4, rows=3)
+    chimney(model, -0.86, 0.78, 1.57, 2.74, 0.42)
     model.box((-0.34, 0.34, 0.86), (1.42, 0.54, 0.13), TIMBER, 0.035)
     woodpile(model, -0.67, -2.24, 0.48, 2.3)
     woodpile(model, 1.87, -0.31, 0.47, 1.4)

@@ -21,9 +21,11 @@ static func play(visual: Node3D, size: Vector2, color: Color, upgrade: bool) -> 
 	visual.get_parent().add_child(effect)
 
 	var pop: Tween = visual.create_tween()
-	visual.scale = Vector3(0.96, 0.86, 0.96)
-	pop.tween_property(visual, "scale", Vector3(1.035, 1.13, 1.035), 0.18).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	pop.tween_property(visual, "scale", Vector3.ONE, 0.29).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+	var resting_scale: Vector3 = visual.scale
+	visual.scale = resting_scale * Vector3(0.96, 0.86, 0.96)
+	pop.tween_property(visual, "scale", resting_scale * Vector3(1.035, 1.13, 1.035), 0.18) \
+		.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	pop.tween_property(visual, "scale", resting_scale, 0.29).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
 
 
 func _ready() -> void:
