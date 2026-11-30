@@ -94,7 +94,7 @@ func _ready() -> void:
 			construction_complete_stream, construction_upgrade_stream,
 			horn_stream, capture_warning_stream, raid_launch_stream, capture_launch_stream]:
 		var player := AudioStreamPlayer.new()
-		player.bus = &"Master"
+		player.bus = Settings.SFX_BUS
 		player.stream = stream
 		add_child(player)
 		_players[stream] = player

@@ -102,7 +102,9 @@ func test_volume_zero_and_mute_route_through_master_and_persist() -> void:
 	assert_true(Settings.muted, "explicit mute persists")
 	assert_true(AudioServer.is_bus_mute(bus))
 	for player: AudioStreamPlayer in Sfx.get_children():
-		assert_eq(player.bus, &"Master", "every cue routes through the muted bus")
+		assert_eq(player.bus, Settings.SFX_BUS, "every cue routes through the SFX bus")
+		assert_eq(AudioServer.get_bus_send(AudioServer.get_bus_index(player.bus)), &"Master",
+			"the SFX bus sends into the muted Master bus")
 	Settings.set_option("muted", false)
 	assert_false(AudioServer.is_bus_mute(bus))
 	assert_almost_eq(AudioServer.get_bus_volume_db(bus), linear_to_db(0.25), 0.01)

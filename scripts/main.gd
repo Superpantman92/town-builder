@@ -29,6 +29,9 @@ var tut: Control
 var tips_card: Control
 var arc_hud: Control
 var lord_feed: LordFeed
+## Issue #177: day / night + winter look, ambient soundscape, map overlay.
+var atmosphere: Atmosphere
+var soundscape: Soundscape
 ## Issue #170: real seconds of unpaused play since the last autosave.
 var autosave_timer: float = 0.0
 var _js_visibility: Variant = null
@@ -43,6 +46,12 @@ func _ready() -> void:
 	add_child(battles)
 	# Combat v2 floating hit callouts (issue #153).
 	add_child(CombatCallouts.new())
+	atmosphere = Atmosphere.new()
+	atmosphere.world = world
+	add_child(atmosphere)
+	soundscape = Soundscape.new()
+	soundscape.camera_rig = camera_rig
+	add_child(soundscape)
 	route_preview = RoutePreview.new()
 	route_preview.name = "RoutePreview"
 	add_child(route_preview)
