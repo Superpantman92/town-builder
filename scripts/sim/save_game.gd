@@ -21,7 +21,8 @@ extends RefCounted
 
 const MAGIC := "LUMBRIA_SAVE"
 ## Version 2 adds seeded maps. Version 3 expands the Classic road network.
-const VERSION := 3
+## Version 4 adds the late game (issue #195: wonders, titles, crises).
+const VERSION := 4
 const DIR := "user://saves"
 const MANUAL_SLOTS := 3
 const AUTOSAVE_SLOTS := 2
@@ -172,6 +173,11 @@ static func restore(game: Object, snap: Dictionary, version: int = VERSION) -> S
 		game.set("scouted_tracks", {})
 	if version < 3 and game.get("map_style") == MapGen.CLASSIC:
 		_upgrade_classic(game)
+	if not root.has("late_game"):
+		# Saves before version 4 have no late game: start a fresh one.
+		var lg := LateGame.new()
+		lg.reset(int(game.get("match_seed")))
+		game.set("late_game", lg)
 	for o: Object in dec._objs:
 		if o != null and o.has_method("_after_load"):
 			o.call("_after_load")
@@ -344,7 +350,7 @@ static func read_header(slot: String) -> Dictionary:
 		return {"error": "Could not read the save"}
 	var h: Variant = f.get_var()
 	if typeof(h) != TYPE_DICTIONARY or String((h as Dictionary).get("magic", "")) != MAGIC \
-			or int((h as Dictionary).get("version", -1)) not in [1, 2, VERSION]:
+			or int((h as Dictionary).get("version", -1)) not in [1, 2, 3, VERSION]:
 		return {"error": INCOMPATIBLE}
 	return h
 
