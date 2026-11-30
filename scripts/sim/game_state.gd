@@ -1447,14 +1447,27 @@ func list_surplus(town_id: String, resource: String = "") -> int:
 	elif Bank.RESOURCES.has(resource):
 		rows = [resource]
 	var listed: int = 0
+	# Issue #187: List surplus keeps the same small buffer as the AI's asks
+	# (economy.json order_book.player_ask_reserve) on wood, stone and iron, so
+	# the player can sell as much as a lord; grain keeps its upkeep reserve.
 	for r: String in rows:
-		if Bank.surplus_amount(t, r) < 1.0:
+		var reserve: int = list_reserve(t, r)
+		var keep: float = Bank.surplus_reserve(t, r) if reserve < 0 else float(reserve)
+		if floorf(float(t.stock.get(r, 0.0)) - keep) < 1.0:
 			continue
-		order_book.set_ask(town_id, r, OrderBook.suggested_ratio(t, r))
+		order_book.set_ask(town_id, r, OrderBook.suggested_ratio(t, r, reserve), reserve)
 		listed += 1
 	if listed > 0 and t.owner == PLAYER_TOWN:
 		log_event("Listed surplus on the order book: %d resource%s" % [listed, "" if listed == 1 else "s"])
 	return listed
+
+
+## Reserve List surplus keeps for `resource`: order_book.player_ask_reserve
+## for wood, stone and iron, -1 (the automatic upkeep reserve) for grain.
+static func list_reserve(_t: Town, resource: String) -> int:
+	if resource == "grain":
+		return -1
+	return int(OrderBook.config().get("player_ask_reserve", -1))
 
 
 ## AI asks are refreshed every 30s; `force` skips the gate.
