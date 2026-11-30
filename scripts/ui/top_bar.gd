@@ -14,6 +14,7 @@ signal log_pressed
 signal menu_pressed
 
 const SHOWN: Array[String] = ["wood", "stone", "iron", "grain", "gold"]
+const CoinStacks := preload("res://scripts/ui/coin_stacks.gd")
 
 var chips: Dictionary = {}
 ## Produced resource -> the small market-price label under its chip.
@@ -21,6 +22,7 @@ var prices: Dictionary = {}
 var row: HBoxContainer
 ## True when narrow: chips drop the storage cap.
 var compact: bool = false
+var _coin_stacks: CoinStacks
 var _plots: Label
 var _sell_grain: Button
 var _pop: Label
@@ -101,6 +103,10 @@ func _ready() -> void:
 		cell.add_child(top)
 		var icon: TextureRect = _chip_icon(r)
 		top.add_child(icon)
+		if r == "gold":
+			# Coin pile that grows with the treasury (#146, gold only).
+			_coin_stacks = CoinStacks.new()
+			top.add_child(_coin_stacks)
 		var l := ResourceChip.new()
 		l.configure(r, icon)
 		l.name = r.capitalize()
@@ -203,6 +209,7 @@ func _ready() -> void:
 	_build_buy_pop()
 	refresh()
 	_refresh_speed()
+	row.minimum_size_changed.connect(fit_row)
 	fit_row.call_deferred()
 
 
@@ -629,6 +636,8 @@ func refresh() -> void:
 		var chip: ResourceChip = chips[r]
 		var cap: float = Economy.cap(t, r) if r != "gold" else INF
 		chip.update_stock(float(t.stock[r]), float(net.get(r, 0.0)), cap, compact, t.get_instance_id())
+		if r == "gold" and _coin_stacks != null:
+			_coin_stacks.set_amount(int(t.stock[r]))
 		if prices.has(r):
 			var mr: Dictionary = Game.market_rate(r)
 			var ratio: int = int(mr["ratio"])

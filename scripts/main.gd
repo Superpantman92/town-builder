@@ -54,6 +54,7 @@ func _ready() -> void:
 	banner.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	banner.theme = UiTheme.get_theme()
 	$UI.add_child(banner)
+	$UI.add_child(preload("res://scripts/ui/combat_alert.gd").new())
 	var tut := Tutorial.new()
 	# Town-card width so it clears the centred Build window (Phase D).
 	tut.offset_left = 10.0

@@ -772,7 +772,9 @@ func click_target(site_id: String) -> bool:
 	if a == null or site_id == "":
 		return false
 	var ok: bool = Game.issue_order(a.id, order, site_id)
-	if not ok:
+	if ok:
+		AlertBus.notify_launch(a)
+	else:
 		Game.log_event("%s can't %s: %s" % [a.name, verb, Game.order_block_reason(a.id, order, site_id)])
 	refresh()
 	_show_current_route()

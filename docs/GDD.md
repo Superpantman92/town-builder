@@ -447,6 +447,13 @@ report with the intel level available when it arrived.
 - The short procedural cues use 22.05 kHz mono audio. Volume defaults to 80%.
   Mute and Reduce UI motion default to off. Reduce UI motion skips UI tweens and keeps
   trade-card input locks in place. All three settings persist.
+- Combat alerts flash in the centre and replace the previous flash. Incoming raids show red
+  **RAID** with a 0.9 s horn. Incoming captures show orange **CAPTURE PARTY**. Outgoing raids
+  show green **RAID**, and outgoing captures show blue **CAPTURE**. The other three alerts have
+  quieter cues. The flash fades and scales in over 240 ms (92% to 100%), holds for 2 s, then
+  fades and scales out over 240 ms (100% to 104%). The defence response buttons remain usable.
+- The top-bar treasury shows the gold balance and a gold coin pile that gains a layer at
+  1, 10, 25, 50, 100, 200, 400, 800 and 1500 gold (gold is the only currency).
 
 ## 22. Army UX pass: one early-game army (issue #144)
 

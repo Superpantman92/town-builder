@@ -3560,6 +3560,10 @@ func _step_raid(a: Army, dt: float) -> void:
 	fields_changed.emit(t.id)
 	resources_changed.emit(t.id)
 	tile_raided.emit(t.id, f, gold)
+	# Player-facing loot shout (AlertBus banner): only for the player's raiders.
+	var bus: Node = get_node_or_null("/root/AlertBus")
+	if bus != null and a.owner == PLAYER_TOWN and gold > 0:
+		bus.tile_raided.emit(gold)
 	a.raid["i"] = int(a.raid["i"]) + 1
 	a.raid["t"] = 0.0
 	if a.owner == PLAYER_TOWN:

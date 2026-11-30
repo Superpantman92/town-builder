@@ -233,6 +233,8 @@ func confirm() -> Army:
 	else:
 		a = ActionCatalog.send_picked(kind, target, options[picked])
 	if a != null:
+		if int(options[picked]["army"]) >= 0 and kind != "intercept":
+			AlertBus.notify_launch(a)
 		hide()
 		sent.emit(a)
 	return a
