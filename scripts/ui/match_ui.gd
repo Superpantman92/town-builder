@@ -1203,4 +1203,5 @@ func _refresh_army_shortcut(button: Button) -> void:
 
 
 func _refresh_build_shortcut() -> void:
-	build_button.tooltip_text = "Build mode (%s): pick a glowing plot on the map" % ActionCatalog.key_label("build")
+	UiAccessibility.set_tip(build_button,
+		"Build mode (%s): pick a glowing plot on the map" % ActionCatalog.key_label("build"))

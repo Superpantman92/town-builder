@@ -7,20 +7,18 @@ const BANK := Color("#8a9673")
 const HILL := Color("#697954")
 
 
-static func build(parent: Node3D, data: Dictionary) -> void:
+static func build(parent: Node3D, data: Dictionary) -> MeshInstance3D:
+	var water: MeshInstance3D
 	var river: Dictionary = data.get("river", {})
 	if river.has("points"):
-		var points: Array[Vector3] = river_points(river)
-		_ribbon(parent, points, float(river["width"]))
+		water = _ribbon(parent, river_points(river), float(river["width"]))
 	elif not river.is_empty():
 		var from: Vector3 = MapGen.point(river["from"])
 		var to: Vector3 = MapGen.point(river["to"])
 		var direction: Vector3 = (to - from).normalized()
 		# The river continues beyond the roads and landmarks.
 		var extent: float = float(data["extent"]) * 4.0
-		var width: float = float(river["width"])
-		_strip(parent, -direction * extent, direction * extent, width + 3.0, 0.012, BANK)
-		_strip(parent, -direction * extent, direction * extent, width, 0.020, WATER)
+		water = _ribbon(parent, [-direction * extent, direction * extent], float(river["width"]))
 	for tile: Dictionary in data.get("terrain_tiles", []):
 		var p: Vector3 = MapGen.point(tile["pos"])
 		var radius: float = float(tile["radius"])
@@ -36,6 +34,7 @@ static func build(parent: Node3D, data: Dictionary) -> void:
 	if not data.has("classic_revision"):
 		for entry: Dictionary in data.get("landmarks", []):
 			landmark(parent, entry)
+	return water
 
 
 static func river_points(river: Dictionary) -> Array[Vector3]:
@@ -63,7 +62,7 @@ static func river_distance(points: Array[Vector3], p: Vector3) -> float:
 	return distance
 
 
-static func _ribbon(parent: Node3D, points: Array[Vector3], width: float) -> void:
+static func _ribbon(parent: Node3D, points: Array[Vector3], width: float) -> MeshInstance3D:
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var half: float = width * 0.5
@@ -80,21 +79,34 @@ static func _ribbon(parent: Node3D, points: Array[Vector3], width: float) -> voi
 		for offset: float in widths:
 			ends.append(p + offset * lateral)
 		if not previous.is_empty():
-			surface.set_normal(Vector3.UP)
 			for j: int in colors.size():
-				surface.set_color(colors[j])
-				for v: Vector3 in [previous[j], previous[j + 1], ends[j], ends[j], previous[j + 1], ends[j + 1]]:
-					surface.add_vertex(v)
+				var wet: bool = j == 2
+				_river_vertex(surface, previous[j], colors[j], wet, 0.0)
+				_river_vertex(surface, previous[j + 1], colors[j], wet, 1.0)
+				_river_vertex(surface, ends[j], colors[j], wet, 0.0)
+				_river_vertex(surface, ends[j], colors[j], wet, 0.0)
+				_river_vertex(surface, previous[j + 1], colors[j], wet, 1.0)
+				_river_vertex(surface, ends[j + 1], colors[j], wet, 1.0)
 		previous = ends
 	var mat := StandardMaterial3D.new()
 	mat.vertex_color_use_as_albedo = true
 	mat.vertex_color_is_srgb = true
 	mat.roughness = 0.9
 	var river := MeshInstance3D.new()
+	river.name = "River"
+	surface.set_material(mat)
 	river.mesh = surface.commit()
-	river.material_override = mat
 	river.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(river)
+	return river
+
+
+static func _river_vertex(surface: SurfaceTool, point: Vector3, color: Color, wet: bool, edge: float) -> void:
+	surface.set_normal(Vector3.UP)
+	surface.set_color(color)
+	surface.set_uv(Vector2(edge, 0.0))
+	surface.set_uv2(Vector2(0.0, 1.0 if wet else 0.0))
+	surface.add_vertex(point)
 
 
 ## The wet section of a Classic road, from bank to bank.

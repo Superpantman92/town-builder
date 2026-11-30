@@ -69,6 +69,9 @@ func _ready() -> void:
 	Game.site_captured.connect(_mark_lights)
 	Game.match_started.connect(_on_match_started)
 	Settings.changed.connect(_mark_lights)
+	Settings.changed.connect(_apply_preset)
+	_apply_preset()
+	set_winter_amount(winter_amount)
 	apply_now()
 
 
@@ -81,8 +84,40 @@ func _exit_tree() -> void:
 	for s: Signal in [Game.build_finished, Game.site_captured, Settings.changed]:
 		if s.is_connected(_mark_lights):
 			s.disconnect(_mark_lights)
+	if Settings.changed.is_connected(_apply_preset):
+		Settings.changed.disconnect(_apply_preset)
 	if Game.match_started.is_connected(_on_match_started):
 		Game.match_started.disconnect(_on_match_started)
+
+
+func _apply_preset() -> void:
+	apply_presentation(environment, sun)
+
+
+## Compatibility uses depth fog and the renderer's lightweight glow pass.
+## CameraRig retains ownership of when and how far shadows render.
+static func apply_presentation(env: Environment, light: DirectionalLight3D, title: bool = false) -> void:
+	var detail: bool = Settings.graphics_quality > Settings.GraphicsQuality.LOW
+	var high: bool = Settings.graphics_quality == Settings.GraphicsQuality.HIGH
+	if light != null:
+		light.shadow_blur = 1.2 if high else 1.08
+		light.shadow_opacity = 0.72 if detail else 1.0
+	if env == null:
+		return
+	env.fog_enabled = detail
+	env.fog_mode = Environment.FOG_MODE_DEPTH
+	env.fog_light_color = Color("#b8bba2") if title else Color("#b8c8b5")
+	env.fog_depth_begin = 65.0 if title else 110.0
+	env.fog_depth_end = 190.0 if title else 400.0
+	env.fog_density = 0.34 if high else 0.24
+	env.fog_sky_affect = 0.18
+	env.glow_enabled = high
+	env.glow_intensity = 0.24
+	env.glow_hdr_threshold = 0.88
+	env.glow_bloom = 0.035
+	env.adjustment_enabled = detail
+	env.adjustment_contrast = 1.035 if high else 1.02
+	env.adjustment_saturation = 1.06 if high else 1.035
 
 
 func _on_event(e: Dictionary) -> void:
@@ -122,6 +157,8 @@ func apply_now() -> void:
 	var w: Dictionary = DayNight.section("winter")
 	var sun_energy: float = float(p.get("sun", _base_sun_energy)) * lerpf(1.0, float(w.get("sun_mult", 0.92)), winter_amount)
 	var sun_color: Color = p.get("sun_color", _base_sun_color)
+	if not low:
+		sun_color = sun_color.lerp(Color("#ffd2a1"), 0.17 * (1.0 - night))
 	var amb_color: Color = p.get("ambient_color", _base_ambient_color)
 	var amb_energy: float = float(p.get("ambient", _base_ambient_energy))
 	if sun != null:
@@ -130,6 +167,8 @@ func apply_now() -> void:
 	if environment != null:
 		environment.ambient_light_color = amb_color
 		environment.ambient_light_energy = amb_energy
+		if not low:
+			environment.fog_light_color = Color("#b8c8b5").lerp(Color("#23354a"), night * 0.83)
 	var sky_mix: float = winter_amount * float(w.get("sky_mix", 0.35))
 	var sky_tint := Color(String(w.get("sky_tint", "#c8d4e6")))
 	var top: Color = p.get("sky_top", _base_sky[0] if not _base_sky.is_empty() else Color.SKY_BLUE)
@@ -221,6 +260,8 @@ func _winter_materials() -> Dictionary:
 ## Sets the winter look directly (0 = none, 1 = full snow).
 func set_winter_amount(amount: float) -> void:
 	winter_amount = clampf(amount, 0.0, 1.0)
+	if is_instance_valid(world):
+		world.set_snow_mix(winter_amount * float(DayNight.section("winter").get("grass_mix", 0.72)))
 	var mats: Dictionary = _winter_materials()
 	for m: StandardMaterial3D in mats:
 		if not _tinted.has(m):

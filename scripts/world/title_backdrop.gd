@@ -7,6 +7,8 @@ const BANNER_COLOR := Color("#254977")
 const CAMERA_SPEED := 0.09
 
 var camera: Camera3D
+var _environment: Environment
+var _sun: DirectionalLight3D
 var _time: float = 0.0
 var _banners: Array[MeshInstance3D] = []
 
@@ -19,15 +21,17 @@ func _ready() -> void:
 	environment.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	environment.environment.ambient_light_color = Color("#E0E9FF")
 	environment.environment.ambient_light_energy = 0.50
-	environment.environment.fog_enabled = true
-	environment.environment.fog_light_color = Color("#B4A187")
-	environment.environment.fog_density = 0.004
+	_environment = environment.environment
 	add_child(environment)
-	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-28, -35, 0)
-	sun.light_color = Color("#FFD9A0")
-	sun.light_energy = 1.15
-	add_child(sun)
+	_sun = DirectionalLight3D.new()
+	_sun.rotation_degrees = Vector3(-28, -35, 0)
+	_sun.light_color = Color("#FFD9A0")
+	_sun.light_energy = 1.15
+	_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+	_sun.directional_shadow_max_distance = 105.0
+	add_child(_sun)
+	Settings.changed.connect(_apply_lighting)
+	_apply_lighting()
 	MeshKit.box(self, Vector3(340, 1, 340), Vector3(0, -0.5, 0), Palette.GRASS.darkened(0.15))
 	MeshKit.box(self, Vector3(4.0, 0.04, 100), Vector3(0, 0.02, 60), Palette.ROAD)
 	MeshKit.cylinder(self, 17.8, 0.06, Vector3(0, 0.03, 0), Color("#938360"), 12)
@@ -48,6 +52,11 @@ func _ready() -> void:
 	_building("farm", Vector3(10, 0, 27))
 	_build_walls()
 	_scatter_pines()
+
+
+func _apply_lighting() -> void:
+	Atmosphere.apply_presentation(_environment, _sun, true)
+	_sun.shadow_enabled = Settings.shadows_enabled()
 
 
 func _building(id: String, at: Vector3, level: int = 1, smoke: bool = false) -> void:

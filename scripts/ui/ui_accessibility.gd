@@ -176,6 +176,9 @@ func _process(delta: float) -> void:
 	if message.is_empty() or not rect.has_area() or not view.intersects(rect):
 		_tip.hide()
 		return
+	if _pointer_mode and not rect.has_point(get_viewport().get_mouse_position()):
+		_tip.hide()
+		return
 	_show_tip(message, rect.intersection(view), view)
 
 

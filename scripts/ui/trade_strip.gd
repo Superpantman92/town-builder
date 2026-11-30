@@ -89,6 +89,8 @@ func _ready() -> void:
 		var fill: Color = Color("#202321") if i % 2 == 0 else Color("#2a2c27")
 		var style: StyleBoxFlat = UiTheme.box(fill, Color.TRANSPARENT, 0)
 		style.set_content_margin_all(3)
+		style.content_margin_top = 2
+		style.content_margin_bottom = 2
 		stripe.add_theme_stylebox_override("panel", style)
 		buy_header.add_child(stripe)
 		var prow := HBoxContainer.new()
@@ -139,7 +141,7 @@ func _ready() -> void:
 	scroll.add_child(_list)
 	_empty = Label.new()
 	_empty.name = "Empty"
-	_empty.text = "No offers yet.\nPost one with Place (K)."
+	_empty.text = "No offers yet"
 	_empty.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_empty.add_theme_font_size_override("font_size", 11)
 	_empty.add_theme_color_override("font_color", Color(UiTheme.TEXT, 0.6))

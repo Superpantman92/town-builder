@@ -9,9 +9,12 @@ var visuals: Dictionary = {}
 ## Army the player has selected (roster rail / click), or -1.
 var selected_id: int = -1
 var _accessible_palette: bool
+var _dust: MarchDust
 
 
 func _ready() -> void:
+	if DisplayServer.get_name() != "headless":
+		_dust = MarchDust.new()
 	Game.army_removed.connect(_on_removed)
 	Settings.changed.connect(_refresh_palette)
 	_accessible_palette = Settings.accessible_palette
@@ -26,8 +29,10 @@ func _refresh_palette() -> void:
 	sync()
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	sync()
+	if _dust != null:
+		_dust.update(self, visuals, delta)
 
 
 func sync() -> void:

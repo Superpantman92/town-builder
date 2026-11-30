@@ -12,6 +12,7 @@ const FADE_NEAR := 55.0
 const SCREEN_PIXEL := 0.00042
 const GROUP := &"site_labels"
 const GAP := 4.0
+const MAX_FONT_PIXELS: Array[float] = [27.0, 22.0, 20.0, 16.0, 13.0]
 
 enum Priority { CAPITAL, FORT, TOWN, LANDMARK, ROAD }
 
@@ -61,7 +62,10 @@ static func alpha_for(distance: float) -> float:
 
 ## Converts the fixed-size Label3D pixel metric to logical screen pixels.
 static func projection_scale(cam: Camera3D) -> float:
-	return absf(cam.get_camera_projection().y.y) * cam.get_viewport().get_visible_rect().size.y * 0.5
+	var height: float = cam.get_viewport().get_visible_rect().size.y
+	if cam.projection == Camera3D.PROJECTION_ORTHOGONAL:
+		return height * 0.5
+	return absf(cam.get_camera_projection().y.y) * height * 0.5
 
 
 func layout(cam: Camera3D, zoom: float, screen_scale: float) -> Rect2:
@@ -78,6 +82,8 @@ func layout(cam: Camera3D, zoom: float, screen_scale: float) -> Rect2:
 	outline_modulate.a = modulate.a
 	if hidden_by_ui or alpha <= 0.05 or cam.is_position_behind(global_position):
 		return Rect2()
-	pixel_size = SCREEN_PIXEL * scale_for(zoom) * Settings.text_scale
+	var pixels: float = minf(SCREEN_PIXEL * scale_for(zoom),
+		MAX_FONT_PIXELS[priority] / maxf(1.0, font_size * screen_scale))
+	pixel_size = pixels * Settings.text_scale
 	var bounds: Vector2 = _glyph_size * pixel_size * screen_scale
 	return Rect2(cam.unproject_position(global_position) - bounds * 0.5, bounds).grow(GAP)

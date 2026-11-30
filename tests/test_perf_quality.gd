@@ -321,3 +321,107 @@ func test_late_game_stress_scene_runs_headless_frames() -> void:
 	assert_eq(StressTest.soldier_count(), 540)
 	assert_engine_error_count(0)
 	assert_push_error_count(0)
+
+
+func test_preset_gates_ground_water_plot_dressing_and_lighting() -> void:
+	Settings.graphics_quality = Settings.GraphicsQuality.LOW
+	Settings.apply()
+	var town: Town = Game.player_town()
+	town.set_level("farm", 1)
+	town.set_level("woodcutter", 1)
+	var main: Node3D = MAIN.instantiate()
+	add_child_autofree(main)
+	var world: Node3D = main.get_node("World")
+	var env: Environment = main.atmosphere.environment
+	var site: Node3D = world.sites[town.id]
+	var farm: Node3D = site._plots[town.plots_of("farm")[0]]
+	var wood: Node3D = site._plots[town.plots_of("woodcutter")[0]]
+	assert_null(farm.get_node_or_null("PlotDressing"))
+	assert_null(world.get_node_or_null("WornRoadVerge"))
+	assert_false(env.fog_enabled)
+	assert_false(env.glow_enabled)
+	assert_false(env.adjustment_enabled)
+
+	Settings.set_option("graphics_quality", Settings.GraphicsQuality.MEDIUM)
+	var field_detail: MeshInstance3D = farm.get_node("PlotDressing")
+	var log_detail: MeshInstance3D = wood.get_node("PlotDressing")
+	assert_ne(field_detail.mesh, log_detail.mesh)
+	assert_eq(field_detail.visibility_range_end, 85.0)
+	assert_true(world.get_node("WornRoadVerge").visible)
+	assert_true(world.get_node("ShallowWater").visible)
+	assert_true(world.get_node("River").material_override is ShaderMaterial)
+	assert_true(world.get_node("Ground").material_override is ShaderMaterial)
+	assert_true(env.fog_enabled)
+	assert_true(env.adjustment_enabled)
+	assert_false(env.glow_enabled)
+
+	Settings.set_option("graphics_quality", Settings.GraphicsQuality.HIGH)
+	assert_true(env.glow_enabled)
+	assert_eq(field_detail.visibility_range_end, 125.0)
+	main.atmosphere.set_winter_amount(1.0)
+	assert_gt(float(world._ground_finish.get_shader_parameter("snow_mix")), 0.0)
+	Settings.set_option("reduce_motion", true)
+	assert_eq(world._water_finish.get_shader_parameter("flow_speed"), 0.0)
+
+	Settings.set_option("graphics_quality", Settings.GraphicsQuality.LOW)
+	assert_false(field_detail.visible)
+	assert_false(world.get_node("WornRoadVerge").visible)
+	assert_false(world.get_node("ShallowWater").visible)
+	assert_null(world.get_node("River").material_override)
+	assert_true(world.get_node("Ground").material_override is StandardMaterial3D)
+	assert_false(env.fog_enabled)
+	assert_false(env.glow_enabled)
+	assert_false(env.adjustment_enabled)
+
+
+func test_army_label_size_stays_bounded_and_fades_at_zoom_extremes() -> void:
+	assert_eq(ArmyVisual.label_pixels(70.0, true), ArmyVisual.label_pixels(190.0, true))
+	assert_gte(ArmyVisual.label_pixels(32.0, true), 12.0)
+	assert_lte(ArmyVisual.label_pixels(70.0, true), 17.0)
+	assert_lt(ArmyVisual.label_pixels(320.0, true), ArmyVisual.label_pixels(190.0, true))
+	assert_lt(ArmyVisual.label_alpha(40.0), ArmyVisual.label_alpha(120.0))
+	assert_eq(ArmyVisual.label_alpha(365.0), 0.0)
+
+
+func test_march_dust_reuses_a_slot_and_disables_at_low() -> void:
+	var rig: CameraRig = _camera()
+	var layer := Node3D.new()
+	rig.get_parent().add_child(layer)
+	var first := Army.new()
+	first.id = 27
+	first.units = {"footman": 8}
+	first.state = Army.State.MARCHING
+	var next := Army.new()
+	next.id = 28
+	next.units = {"footman": 4}
+	next.state = Army.State.MARCHING
+	Game.armies.append(first)
+	Game.armies.append(next)
+	var visual := Node3D.new()
+	layer.add_child(visual)
+	var visuals: Dictionary = {first.id: visual}
+	Game.paused = false
+	var dust := MarchDust.new()
+	dust.update(layer, visuals, 0.1)
+	assert_eq(dust._pool.size(), 1)
+	var emitter: CPUParticles3D = dust._pool[0]
+	assert_true(emitter.emitting)
+	assert_lt(emitter.global_position.z, visual.global_position.z)
+
+	first.state = Army.State.IDLE
+	visuals = {next.id: visual}
+	dust.update(layer, visuals, 0.1)
+	assert_eq(dust._assigned, [next.id])
+	assert_same(dust._pool[0], emitter)
+	visual.position.z = -450.0
+	dust.update(layer, visuals, 0.1)
+	assert_false(emitter.emitting, "distant march is culled")
+
+	visual.position.z = 0.0
+	dust.update(layer, visuals, 0.1)
+	assert_true(emitter.emitting)
+	Settings.set_option("graphics_quality", Settings.GraphicsQuality.LOW)
+	dust.update(layer, visuals, 0.0)
+	assert_false(emitter.emitting, "Low disables existing trails")
+	assert_false(emitter.visible)
+	Game.paused = true

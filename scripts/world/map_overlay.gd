@@ -141,10 +141,6 @@ func build() -> void:
 		s.visible = false
 		add_child(s)
 		icons.append(s)
-	for landmark: Dictionary in Game.map_data.get("landmarks", []):
-		var label := SiteLabel.new(String(landmark["name"]), 26, Color("#e8d5a6"), SiteLabel.Priority.LANDMARK)
-		label.position = MapGen.point(landmark["pos"]) + Vector3.UP * 7.5
-		add_child(label)
 	if bool(cfg().get("node_labels", true)):
 		for id: String in Game.roads.nodes:
 			var entry: Dictionary = Game.roads.nodes[id]
