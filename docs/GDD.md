@@ -533,3 +533,28 @@ Tuning lives in `data/commanders.json` (commanders, veterancy, morale, callouts)
   - `Game.preview_order` returns `terrain`, `route_terrain` and `terrain_text`. The attack hint and the intercept picker show it. `best_intercept_node` picks a hill, ford or bridge in reach before the first reachable spot.
 - **Morale cascades** (all live map fights): a *group* is one unit type of one army. A group with at least 3 soldiers routs when its alive share falls to 30% + its army's shock, but only while its side still has another group standing. Wall defenders and Fight-to-the-last armies never rout. Routed soldiers turn and run, take free hits for 3 s and then leave the field alive. Every friendly army with a standing group within 14 m takes a +0.12 shock. Iron Will or Shieldbearer cut that shock by their resist (gone once the commander falls), and Shield Wall cuts it by a further 35%. Shock is capped at 0.45. Half of an army's shock is added to its retreat strength. Each rout shows a "ROUT!" callout and the routed soldiers turn pale as they run. When a commander falls, the fight shows COMMANDER FALLS! or COMMANDER WOUNDED.
 - **Battle reports** add the terrain, each side's commander (level, traits, fate), the side's veterancy and its routed groups, plus a "Commanders" section with falls, wounds, level-ups and trait picks.
+
+## 26. Match arc: crowns, world events, AI rivalry, end screen (issue #164)
+
+Every match now has a goal, rising tension and a finish. Tuning lives in `data/victory.json` (crowns) and `data/events.json` (events + `rivalry`). The arc runs in the match scene and the playtest harness (`Game.arc_enabled`); unit tests that drive `Game` directly keep the classic rules unless they turn it on.
+
+**Crowns** (`Crowns`, `scripts/sim/crowns.gd`), rescored every second:
+- each town held: 2; each fort held: 1; each held town with Town Hall L2 / L3 / L4: +1 each;
+- 1 per 2 battles won (max 4); 1 per 3 raids into enemy outskirts (max 2);
+- milestones, first lord only, +1 each: Great Walls (Wall L3), Grand Market (Market L3), Royal Treasury (1500 gold), Great Host (40 units).
+
+Every lord starts with 2. **Win**: first to **12** crowns, or last lord holding a town, or the most crowns when the time limit (New Game: 30 / 45 / 60 min / unlimited, default 45) runs out. The classic "hold 3 of 4 towns" win and "last town lost" defeat stay. An AI win is a defeat; the end screen offers *Continue watching*. "Crown in danger" fires when a rival reaches 10 (target - 2).
+
+**World events** (`WorldEvents`, own seeded RNG): first at 5:00, then every 3-5 min, weighted pick, never two of a kind at once.
+| Event | Weight | Duration | Effect |
+| --- | --- | --- | --- |
+| Bandit warband | 3 | until gone (max 240 s) | 6 footmen, 3 spearmen, 3 bowmen (+6%/min of match time) spawn at the waypoint nearest the weakest town (player skipped in the grace period) and raid it; the town gets a normal attack warning. Owner `bandits`. |
+| Harvest festival | 2 | 150 s | +30 grain/min to every town |
+| Plague | 1 | 180 s | one random town loses 1 citizen every 45 s (not below 3) |
+| Iron vein | 2 | 300 s | +25 iron/min to one random town |
+| Mercenary company | 2 | 120 s | 6 footmen, 4 spearmen, 4 bowmen + a commander for 400 gold; AIs take it after 40 s with 200 gold to spare |
+| Winter | 1 | 210 s | marches x0.7, +0.15 grain/min per unit |
+
+**Rivalry** (`Rivalry`): grudges per victim/culprit (raid 1, battle 1.5, capture 5, -0.05/min); 0.5 goodwill per completed trade. At grudge 4 an AI "swears vengeance". Every 120 s each AI declares a target (highest grudge - goodwill/2) and its attack score for that lord is x1.6; trade partners are scored lower. When the crown leader reaches 10, all other active AIs form a coalition against them for 240 s (x2 score against the leader, x0.3 against each other; 300 s cooldown).
+
+**End screen**: crowns-over-time chart (30 s samples), verdict + reason, three biggest battles (battle reports), best commander (most XP), battles and units trained / lost, gold earned, events, coalitions and oaths.

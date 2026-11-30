@@ -1,27 +1,84 @@
 extends PanelContainer
-## Victory / defeat screen with match stats, Play again and Main menu.
+## Victory / defeat screen (issue #164): verdict, crowns-over-time chart,
+## key battles, best commander, units trained / lost, gold earned, and
+## Play again / Continue watching / Main menu. Built from MatchSummary.
 
 const MENU_SCENE := "res://scenes/menu.tscn"
 const MAIN_SCENE := "res://scenes/main.tscn"
 
 var _title: Label
+var _subtitle: Label
 var _stats: Label
+var chart: Control
+var summary: Dictionary = {}
+var continue_button: Button
+
+
+class CrownChart extends Control:
+	## {owner: Array[Vector2(t, crowns)]}
+	var series: Dictionary = {}
+	var target: int = 12
+
+	func _draw() -> void:
+		var r := Rect2(Vector2(28, 6), size - Vector2(36, 20))
+		draw_rect(r, Color(0, 0, 0, 0.25))
+		var t_max: float = 60.0
+		var c_max: float = float(target)
+		for o: String in series:
+			for p: Vector2 in (series[o] as Array):
+				t_max = maxf(t_max, p.x)
+				c_max = maxf(c_max, p.y)
+		var font: Font = get_theme_default_font()
+		var ty: float = r.position.y + r.size.y * (1.0 - float(target) / c_max)
+		draw_dashed_line(Vector2(r.position.x, ty), Vector2(r.end.x, ty), UiTheme.GOLD, 1.0, 4.0)
+		draw_string(font, Vector2(2, ty + 4), str(target), HORIZONTAL_ALIGNMENT_LEFT, -1, 10, UiTheme.GOLD)
+		draw_string(font, Vector2(r.end.x - 40, size.y - 2), Game.format_clock(t_max), HORIZONTAL_ALIGNMENT_LEFT, -1, 10)
+		for o: String in series:
+			var pts: PackedVector2Array = []
+			for p: Vector2 in (series[o] as Array):
+				pts.append(r.position + Vector2(p.x / t_max * r.size.x, r.size.y * (1.0 - p.y / c_max)))
+			if pts.size() >= 2:
+				draw_polyline(pts, CrownChart.color_of(o), 2.0 if o == Game.PLAYER_TOWN else 1.5)
+
+	static func color_of(o: String) -> Color:
+		if o == Game.PLAYER_TOWN:
+			return Color(0.35, 0.6, 1.0)
+		var t: Town = Game.town(o)
+		return t.color if t != null else Color.GRAY
 
 
 func _ready() -> void:
 	name = "EndScreen"
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 10)
+	col.add_theme_constant_override("separation", 8)
 	add_child(col)
 	_title = Label.new()
 	_title.add_theme_font_size_override("font_size", 34)
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(_title)
+	_subtitle = Label.new()
+	_subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_subtitle.add_theme_font_size_override("font_size", 15)
+	col.add_child(_subtitle)
+	var head := Label.new()
+	head.text = "Crowns over time"
+	head.add_theme_font_size_override("font_size", 13)
+	head.add_theme_color_override("font_color", UiTheme.GOLD)
+	col.add_child(head)
+	chart = CrownChart.new()
+	chart.name = "CrownChart"
+	chart.custom_minimum_size = Vector2(520, 140)
+	col.add_child(chart)
 	_stats = Label.new()
-	_stats.add_theme_font_size_override("font_size", 15)
+	_stats.name = "Stats"
+	_stats.add_theme_font_size_override("font_size", 13)
+	_stats.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_stats.custom_minimum_size.x = 520
 	col.add_child(_stats)
 	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 8)
 	col.add_child(row)
 	var again := Button.new()
 	again.name = "PlayAgain"
@@ -32,6 +89,14 @@ func _ready() -> void:
 		Game.paused = false
 		get_tree().change_scene_to_file(MAIN_SCENE))
 	row.add_child(again)
+	continue_button = Button.new()
+	continue_button.name = "ContinueWatching"
+	continue_button.text = "Continue watching"
+	continue_button.tooltip_text = "Close this screen and let the world play on"
+	continue_button.pressed.connect(func() -> void:
+		Game.continue_watching()
+		hide())
+	row.add_child(continue_button)
 	var menu := Button.new()
 	menu.name = "MainMenu"
 	menu.text = "Main menu"
@@ -47,14 +112,48 @@ func _exit_tree() -> void:
 
 
 func show_result(won: bool) -> void:
+	summary = MatchSummary.build(Game)
 	_title.text = "Victory!" if won else "Defeat"
 	_title.add_theme_color_override("font_color", Color(1, 0.85, 0.3) if won else Color(0.9, 0.3, 0.25))
-	var s: Dictionary = Game.stats
-	_stats.text = "\n".join([
-		"Match time: %s" % Game.format_clock(Game.clock),
-		"Towns held: %d of 4" % Game.towns_held(Game.PLAYER_TOWN),
-		"Battles won / lost: %d / %d" % [int(s["battles_won"]), int(s["battles_lost"])],
-		"Units trained / lost: %d / %d" % [int(s["units_trained"]), int(s["units_lost"])],
-		"Resources gathered: %d" % int(s["gathered"]),
-	])
+	var who: String = "You" if won else String(summary.get("winner_name", ""))
+	var why: String = MatchSummary.reason_text(String(summary.get("reason", "")))
+	_subtitle.text = "%s won: %s" % [who, why] if who != "" and why != "" else ""
+	chart.set("series", summary["series"])
+	chart.set("target", Crowns.target())
+	chart.queue_redraw()
+	_stats.text = stats_text(summary)
+	# Watching on only makes sense while some lord still plays.
+	continue_button.visible = Game.arc_enabled
 	show()
+
+
+static func stats_text(s: Dictionary) -> String:
+	var lines: PackedStringArray = []
+	lines.append("Match time: %s    Crowns: %s" % [Game.format_clock(float(s.get("time", 0.0))), _crowns_line(s.get("crowns", {}))])
+	lines.append("Battles won / lost: %d / %d    Units trained / lost: %d / %d    Gold earned: %d" % [
+		int(s["battles_won"]), int(s["battles_lost"]), int(s["units_trained"]), int(s["units_lost"]), int(s["gold_earned"])])
+	var bc: Dictionary = s.get("best_commander", {})
+	if not bc.is_empty():
+		lines.append("Best commander: %s (L%d, %d victories, %d kills%s)" % [String(bc["name"]), int(bc["level"]),
+			int(bc["victories"]), int(bc["kills"]), ", fell" if bool(bc["fallen"]) else ""])
+	var battles: Array = s.get("key_battles", [])
+	if not battles.is_empty():
+		lines.append("Key battles:")
+		for b: Dictionary in battles:
+			lines.append("  [%s] %s (%d units) %s" % [Game.format_clock(float(b["time"])), String(b["title"]), int(b["size"]), String(b["verdict"])])
+	var ev: Dictionary = s.get("events", {})
+	if not ev.is_empty():
+		var parts: PackedStringArray = []
+		for k: String in ev:
+			parts.append("%s x%d" % [String(WorldEvents.def(k).get("name", k)), int(ev[k])])
+		lines.append("World events: " + ", ".join(parts))
+	if int(s.get("coalitions", 0)) > 0 or int(s.get("oaths", 0)) > 0:
+		lines.append("Coalitions formed: %d    Vengeance oaths: %d" % [int(s["coalitions"]), int(s["oaths"])])
+	return "\n".join(lines)
+
+
+static func _crowns_line(c: Dictionary) -> String:
+	var parts: PackedStringArray = []
+	for o: String in c:
+		parts.append("%s %d" % [Game.owner_name(o).trim_prefix("The "), int(c[o])])
+	return ", ".join(parts)

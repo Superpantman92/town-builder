@@ -1,0 +1,160 @@
+extends VBoxContainer
+## Issue #164 match-arc HUD, top-right under the top bar: the compact Crown
+## standings strip (crowns per lord, target, time left), a "Crown in danger"
+## flash when a rival nears the target, and the world-event banner (with a
+## Hire button while a mercenary company is for hire). Event starts also ping
+## the minimap.
+
+## Set by main.gd so events can ping the minimap.
+var minimap: Control
+## Toast column pushed down below this HUD.
+var toasts: Control
+
+var strip: PanelContainer
+var standings: Label
+var clock_label: Label
+var danger: Label
+var event_panel: PanelContainer
+var event_label: Label
+var hire_button: Button
+var _danger_left: float = 0.0
+var _refresh_left: float = 0.0
+
+
+func _ready() -> void:
+	name = "ArcHud"
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_theme_constant_override("separation", 4)
+	strip = PanelContainer.new()
+	strip.name = "CrownStrip"
+	strip.tooltip_text = "Crowns: towns, forts, Town Hall levels, battle wins and milestones. First to %d wins." % Crowns.target()
+	add_child(strip)
+	var row := VBoxContainer.new()
+	row.add_theme_constant_override("separation", 0)
+	strip.add_child(row)
+	var head := HBoxContainer.new()
+	row.add_child(head)
+	var ic := TextureRect.new()
+	ic.texture = UiTheme.icon("crest")
+	ic.modulate = UiTheme.GOLD
+	ic.custom_minimum_size = Vector2(16, 16)
+	ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	head.add_child(ic)
+	var title := Label.new()
+	title.text = "Crowns (first to %d)" % Crowns.target()
+	title.add_theme_font_size_override("font_size", 12)
+	title.add_theme_color_override("font_color", UiTheme.GOLD)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(title)
+	clock_label = Label.new()
+	clock_label.name = "TimeLeft"
+	clock_label.add_theme_font_size_override("font_size", 12)
+	head.add_child(clock_label)
+	standings = Label.new()
+	standings.name = "Standings"
+	standings.add_theme_font_size_override("font_size", 13)
+	row.add_child(standings)
+	danger = Label.new()
+	danger.name = "Danger"
+	danger.add_theme_font_size_override("font_size", 13)
+	danger.add_theme_color_override("font_color", Color(1.0, 0.45, 0.35))
+	danger.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	danger.hide()
+	row.add_child(danger)
+	event_panel = PanelContainer.new()
+	event_panel.name = "EventBanner"
+	add_child(event_panel)
+	var ecol := VBoxContainer.new()
+	event_panel.add_child(ecol)
+	event_label = Label.new()
+	event_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	event_label.add_theme_font_size_override("font_size", 12)
+	ecol.add_child(event_label)
+	hire_button = Button.new()
+	hire_button.name = "HireMercenaries"
+	hire_button.theme_type_variation = "GoldButton"
+	hire_button.focus_mode = Control.FOCUS_NONE
+	hire_button.pressed.connect(func() -> void:
+		Game.hire_mercenaries(Game.player_town_id())
+		refresh())
+	ecol.add_child(hire_button)
+	event_panel.hide()
+	Game.crown_danger.connect(_on_danger)
+	Game.world_event_started.connect(_on_event_started)
+	Game.world_event_ended.connect(func(_e: Dictionary) -> void: refresh())
+	Game.crowns_changed.connect(func(_o: String, _a: int, _b: int) -> void: refresh())
+	refresh()
+
+
+func _exit_tree() -> void:
+	if Game.crown_danger.is_connected(_on_danger):
+		Game.crown_danger.disconnect(_on_danger)
+	if Game.world_event_started.is_connected(_on_event_started):
+		Game.world_event_started.disconnect(_on_event_started)
+
+
+## "You 4 · Baron 3 · ..." with the leader first.
+static func standings_text() -> String:
+	var parts: PackedStringArray = []
+	var order: Array[String] = Game.lords()
+	order.sort_custom(func(a: String, b: String) -> bool: return Game.crowns_of(a) > Game.crowns_of(b))
+	for o: String in order:
+		if Game.towns_held(o) == 0 and Game.crowns_of(o) == 0:
+			continue
+		parts.append("%s %d" % [Game.owner_name(o).trim_prefix("The "), Game.crowns_of(o)])
+	return "  |  ".join(parts)
+
+
+static func events_text() -> String:
+	var lines: PackedStringArray = []
+	for e: Dictionary in Game.world_events.active:
+		lines.append("%s (%ds): %s" % [String(e["name"]), maxi(roundi(float(e["until"]) - Game.clock), 0), String(e.get("text", ""))])
+	return "\n".join(lines)
+
+
+func refresh() -> void:
+	standings.text = standings_text()
+	var left: float = Game.time_left()
+	clock_label.text = "No time limit" if left < 0.0 else "%s left" % Game.format_clock(left)
+	var text: String = events_text()
+	event_panel.visible = text != ""
+	event_label.text = text
+	var offer: Dictionary = Game.mercenary_offer()
+	hire_button.visible = not offer.is_empty()
+	if not offer.is_empty():
+		var why: String = Game.mercenary_block_reason(Game.player_town_id())
+		hire_button.text = "Hire mercenaries (%d gold)" % int(offer.get("cost", 0))
+		hire_button.disabled = why != ""
+		hire_button.tooltip_text = why if why != "" else "A ready army with a commander joins your town"
+
+
+func _process(delta: float) -> void:
+	_refresh_left -= delta
+	if _refresh_left <= 0.0:
+		_refresh_left = 0.5
+		refresh()
+	if _danger_left > 0.0:
+		_danger_left -= delta
+		danger.modulate.a = 0.6 + 0.4 * sin(_danger_left * 6.0)
+		if _danger_left <= 0.0:
+			danger.hide()
+	if toasts != null:
+		toasts.offset_top = offset_top + size.y + 6.0
+
+
+func _on_danger(owner: String, crowns: int) -> void:
+	danger.text = "CROWN IN DANGER: %s has %d of %d crowns. Take their towns!" % [Game.owner_name(owner), crowns, Crowns.target()]
+	danger.show()
+	_danger_left = 12.0
+
+
+func _on_event_started(e: Dictionary) -> void:
+	refresh()
+	if minimap == null:
+		return
+	var at: Vector3 = Vector3.ZERO
+	var tid: String = String(e.get("town", ""))
+	if tid != "" and Game.roads.nodes.has(tid):
+		at = Game.roads.position_of(tid)
+	(minimap.get("pings") as Array).append({"pos": at, "age": 0.0, "color": UiTheme.GOLD})

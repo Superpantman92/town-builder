@@ -13,6 +13,9 @@ var _seeds: int = 6
 var _minutes: float = 30.0
 var _seed_base: int = 1000
 var _player_ai: bool = true
+## Issue #164: match arc on by default; --time-limit <min> (0 = none), --no-arc.
+var _arc: bool = true
+var _time_limit: int = 45
 var _difficulty: String = "normal"
 
 
@@ -42,6 +45,13 @@ func _initialize() -> void:
 			_seed_base = int(value)
 		elif arg == "--player-idle":
 			_player_ai = false
+		elif arg == "--no-arc":
+			_arc = false
+		elif arg == "--time-limit":
+			if value == "" and i + 1 < args.size():
+				i += 1
+				value = args[i]
+			_time_limit = maxi(0, int(value))
 		elif arg == "--difficulty":
 			if value == "" and i + 1 < args.size():
 				i += 1
@@ -71,6 +81,8 @@ func _run() -> void:
 	runner.seed_base = seed_base
 	runner.player_ai = player_ai
 	runner.difficulty = difficulty
+	runner.match_arc = _arc
+	runner.time_limit_min = _time_limit
 	print("Playtest: %d seed(s) x %.0f min, player AI: %s" % [seeds, minutes, player_ai])
 	var started: int = Time.get_ticks_msec()
 	var report: Dictionary = runner.run(seeds, minutes)

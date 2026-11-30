@@ -520,6 +520,8 @@ func attack_plans(t: Town, force: Dictionary) -> Array[Dictionary]:
 		if mode == Army.Mode.RAID and float(c.get("raid_score", 0.0)) <= 0.0:
 			continue
 		var score: float = float(c.get("raid_score", 0.0)) if mode == Army.Mode.RAID else float(c["ratio"])
+		# Issue #164: grudges, declared targets and coalitions bias the pick.
+		score *= Game.ai_target_bias(owner, s.owner)
 		out.append({"mode": mode, "target": String(c["id"]), "score": score, "ratio": float(c["ratio"])})
 	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["score"]) > float(b["score"]))
 	return out

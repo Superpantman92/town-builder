@@ -16,6 +16,9 @@ const DEFAULT_SEED_BASE := 1000
 var sample_every_s: float = 60.0
 var player_ai: bool = true
 var difficulty: String = "normal"
+## Issue #164: run crowns / world events / rivalry, and the crown time limit (min, 0 = none).
+var match_arc: bool = true
+var time_limit_min: int = 45
 var seed_base: int = DEFAULT_SEED_BASE
 
 var _role_cache: Dictionary = {}
@@ -97,6 +100,9 @@ func _connect() -> void:
 # --- One seed -------------------------------------------------------------
 
 func _run_seed(seed_value: int, minutes: float) -> Dictionary:
+	# Issue #164: run the match arc (crowns, events, rivalry) like the real game.
+	_g().arc_enabled = match_arc
+	_g().time_limit_min = time_limit_min
 	_g().new_game(seed_value, difficulty)
 	_g().paused = true
 	_g().ai_enabled = true
@@ -134,6 +140,7 @@ func _run_seed(seed_value: int, minutes: float) -> Dictionary:
 	_cur["summary"] = _run_summary()
 	_cur["towns"] = _town_summaries()
 	_g().ai_enabled = false
+	_g().arc_enabled = false
 	_g().paused = false
 	_g().match_over = false
 	return _cur
@@ -486,6 +493,7 @@ func _run_summary() -> Dictionary:
 		"desertions": _cur["desertions"],
 		"trained": _cur["trained"],
 		"builds": _cur["builds"],
+		"arc": _arc_summary(),
 	}
 	var owners: Array[String] = ["player", "baron", "warlord", "merchant"]
 	var best_owner: String = ""
@@ -589,6 +597,23 @@ func _town_summaries() -> Dictionary:
 	return out
 
 
+## Issue #164: crowns, verdict, world events and rivalry for one run.
+func _arc_summary() -> Dictionary:
+	var g: Node = _g()
+	return {
+		"crowns": (g.crowns as Crowns).current.duplicate(),
+		"crown_winner": String(g.match_winner),
+		"reason": String(g.match_reason),
+		"milestones": (g.crowns as Crowns).milestones.duplicate(),
+		"events": (g.world_events as WorldEvents).counts(),
+		"coalitions": int(g.arc_stats.get("coalitions", 0)),
+		"oaths": int(g.arc_stats.get("oaths", 0)),
+		"mercenaries": int(g.arc_stats.get("mercenaries", 0)),
+		"bandit_raids": int(g.arc_stats.get("bandit_raids", 0)),
+		"crown_changes": int(g.arc_stats.get("crown_changes", 0)),
+	}
+
+
 func _aggregate() -> Dictionary:
 	var agg: Dictionary = {
 		"runs": 0, "match_length_avg_s": 0.0, "winners": {}, "match_over": 0,
@@ -600,6 +625,8 @@ func _aggregate() -> Dictionary:
 		"unit_trained": {}, "unit_peak": {}, "unit_final": {}, "counter_roles": {}, "tags": {},
 		"stances_armies": {}, "stances_units": {}, "winner_stances": {},
 		"ask_ratios": {}, "grain_negative_town_samples": 0, "grain_town_samples": 0,
+		"crown_winners": {}, "crown_reasons": {}, "events": {}, "coalitions": 0, "oaths": 0,
+		"mercenaries": 0, "bandit_raids": 0,
 	}
 	var runs: Array = _report["runs"]
 	var n: int = runs.size()
@@ -636,6 +663,15 @@ func _aggregate() -> Dictionary:
 		agg["bank_units"] = int(agg["bank_units"]) + int(m["bank_units"])
 		agg["board_trades"] = int(agg["board_trades"]) + int(m["board_trades"])
 		_add_counts(agg["counter_roles"], s["combat"]["counter_hits_by_role"])
+		var arc: Dictionary = s.get("arc", {})
+		if not arc.is_empty():
+			var cw: String = String(arc["crown_winner"]) if String(arc["crown_winner"]) != "" else "-"
+			agg["crown_winners"][cw] = int(agg["crown_winners"].get(cw, 0)) + 1
+			var why: String = String(arc["reason"]) if String(arc["reason"]) != "" else "running"
+			agg["crown_reasons"][why] = int(agg["crown_reasons"].get(why, 0)) + 1
+			_add_counts(agg["events"], arc["events"])
+			for k: String in ["coalitions", "oaths", "mercenaries", "bandit_raids"]:
+				agg[k] = int(agg[k]) + int(arc[k])
 		_add_counts(agg["tags"], s["combat"]["tags"])
 		_add_counts(agg["stances_armies"], s["stances"]["armies"])
 		_add_counts(agg["stances_units"], s["stances"]["units"])
@@ -742,8 +778,20 @@ static func markdown(report: Dictionary) -> String:
 	lines.append("Side stances (armies): %s. Counter hits by role: %s. Tags: %s." % [
 		_json_inline(agg["stances_armies"]), _json_inline(agg["counter_roles"]), _json_inline(agg["tags"])])
 	lines.append("Units trained: %s." % _json_inline(agg["unit_trained"]))
+	lines.append("Crowns: winners %s, reasons %s. Final crowns per run: %s." % [
+		_json_inline(agg["crown_winners"]), _json_inline(agg["crown_reasons"]), _crowns_runs(report["runs"])])
+	lines.append("World events: %s. Bandit raids: %d. Mercenaries hired: %d. Coalitions: %d. Vengeance oaths: %d." % [
+		_json_inline(agg["events"]), int(agg["bandit_raids"]), int(agg["mercenaries"]), int(agg["coalitions"]), int(agg["oaths"])])
 	lines.append("Ask ratios: %s." % _json_inline(agg["ask_ratios"]))
 	return "\n".join(lines)
+
+
+static func _crowns_runs(runs: Array) -> String:
+	var parts: PackedStringArray = []
+	for run: Dictionary in runs:
+		var arc: Dictionary = (run["summary"] as Dictionary).get("arc", {})
+		parts.append("%d %s" % [int(run["seed"]), _json_inline(arc.get("crowns", {}))])
+	return "; ".join(parts)
 
 
 static func _avg(values: Array[float]) -> float:

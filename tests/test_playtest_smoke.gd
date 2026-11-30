@@ -32,5 +32,11 @@ func test_playtest_report_has_expected_keys() -> void:
 		assert_true(summary.has(key), "summary has %s" % key)
 	for key: String in ["count", "kinds", "winner_units", "loser_units"]:
 		assert_true((summary["battles"] as Dictionary).has(key), "battle summary has %s" % key)
+	# Issue #164: the summary carries crowns, the verdict and world events.
+	assert_true(summary.has("arc"), "summary has arc")
+	for key: String in ["crowns", "crown_winner", "reason", "events", "coalitions", "oaths", "bandit_raids"]:
+		assert_true((summary["arc"] as Dictionary).has(key), "arc summary has %s" % key)
+	assert_eq((summary["arc"]["crowns"] as Dictionary).size(), 4, "crowns for all four lords")
+	assert_true((report["aggregate"] as Dictionary).has("crown_winners"), "aggregate has crown winners")
 	for key: String in ["trades", "bank_fills", "by_resource"]:
 		assert_true((summary["market"] as Dictionary).has(key), "market summary has %s" % key)
