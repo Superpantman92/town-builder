@@ -409,3 +409,111 @@ func test_live_ai_match_uses_diplomacy3_without_errors() -> void:
 	assert_true(Game.accords.stats.has("peace_terms"))
 	for v: String in Game.accords.vassals:
 		assert_gt(Game.towns_held(v), 0, "vassals hold their town")
+
+
+# --- the human-like bot, replays and the harness -------------------------------------
+
+func _bot() -> HumanLikePlayer:
+	var bot := HumanLikePlayer.new(Game.PLAYER_TOWN, Game.PLAYER_TOWN)
+	Game.ai[Game.PLAYER_TOWN] = bot
+	return bot
+
+
+func test_bot_sues_for_peace_when_losing() -> void:
+	var bot: HumanLikePlayer = _bot()
+	_war("player", "warlord", 4.0)
+	Game.town("player").units = {}
+	Game.town("player").stock["gold"] = 1000
+	Game.town("warlord").units = {"footman": 40, "bowman": 20}
+	assert_lt(Game.war_score("player", "warlord"), -0.3)
+	bot._peace()
+	assert_eq(int(bot.stats.get("peace_tries", 0)), 1, "the losing bot offers peace")
+	assert_eq(Game.at_peace("player", "warlord"), int(bot.stats.get("peace_deals", 0)) == 1)
+
+
+func test_bot_keeps_marching_when_winning() -> void:
+	var bot: HumanLikePlayer = _bot()
+	_war("player", "warlord", 4.0)
+	Game.town("warlord").units = {"footman": 5}
+	Game.town("player").units = {"footman": 12}
+	assert_gt(Game.war_score("player", "warlord"), -0.3)
+	bot._peace()
+	assert_eq(int(bot.stats.get("peace_tries", 0)), 0)
+
+
+func test_bot_demands_fealty_from_a_beaten_lord() -> void:
+	var bot: HumanLikePlayer = _bot()
+	_war("player", "merchant", 4.0)
+	Game.town("merchant").units = {}
+	Game.town("player").units = {"footman": 40, "bowman": 20}
+	for id: String in Game.forts:
+		Game.forts[id].owner = "player"
+	assert_eq(bot._peace(), "fealty:merchant")
+	assert_eq(Game.accords.liege_of("merchant"), "player")
+	assert_eq(int(bot.stats["vassals_won"]), 1)
+	assert_eq(bot._peace(), "", "one demand per match")
+
+
+func test_bot_buys_its_freedom_as_a_vassal() -> void:
+	var bot: HumanLikePlayer = _bot()
+	Game.swear_fealty("player", "warlord")
+	Game.clock += Accords.sec("vassal", "buyout_min_s", 180.0) + 1.0
+	Game.town("player").stock["gold"] = 1000
+	assert_eq(bot._accords(), "bought_freedom")
+	assert_false(Game.accords.is_vassal("player"))
+	assert_eq(int(bot.stats["independence"]), 1)
+
+
+func test_bot_releases_a_hostage_it_has_held_a_while() -> void:
+	var bot: HumanLikePlayer = _bot()
+	_war("player", "warlord")
+	Game._begin_treaty("peace", "warlord", "player", {"hostage_from": "warlord"})
+	assert_eq(Game.accords.held_by("player").size(), 1)
+	bot._next_peace_try = 1.0e9
+	bot._next_marriage_try = 1.0e9
+	assert_eq(bot._accords(), "", "kept at first")
+	Game.clock += bot._num("hostage_keep_s", 300.0) + 1.0
+	assert_eq(bot._accords(), "released")
+	assert_eq(Game.accords.held_by("player").size(), 0)
+	assert_true(Game.chronicle.stats["by_kind"].has("hostage_released"))
+
+
+func test_bot_arranges_a_marriage_with_its_best_friend() -> void:
+	var bot: HumanLikePlayer = _bot()
+	Game.diplomacy.change("player", "baron", 60)
+	var out: String = bot._marriage()
+	assert_true(out.ends_with(":baron"), out)
+	assert_eq(int(bot.stats["marriage_tries"]), 1)
+	if out.begins_with("marriage"):
+		assert_eq(Game.accords.spouse_of("player"), "baron")
+
+
+func test_new_player_commands_are_recorded_for_replays() -> void:
+	Game.recorder = Replay.new()
+	Game.swear_fealty("player", "warlord")
+	Game.clock += Accords.sec("vassal", "buyout_min_s", 180.0) + 1.0
+	Game.town("player").stock["gold"] = 1000
+	assert_true(Game.buy_independence("player"))
+	_war("player", "warlord")
+	Game._begin_treaty("peace", "warlord", "player", {"hostage_from": "warlord"})
+	var h: Dictionary = Game.accords.held_by("player")[0]
+	assert_true(Game.release_hostage("player", int(h["id"])))
+	var cmds: Array[String] = []
+	for c: Dictionary in Game.recorder.commands:
+		cmds.append(String(c["cmd"]))
+	assert_has(cmds, "buy_independence")
+	assert_has(cmds, "release_hostage")
+
+
+func test_harness_line_sums_accords_and_eliminations() -> void:
+	var runs: Array = [
+		{"summary": {"winner": "baron", "eliminated_owners": ["merchant"],
+			"accords": {"peace_deals": 2, "vassals": 1, "marriages": 1, "peace_terms": {"tribute": 2, "hostage": 1}}}},
+		{"summary": {"winner": "", "eliminated_owners": [],
+			"accords": {"peace_deals": 1, "rebellions": 1, "peace_terms": {"tribute": 1}}}},
+	]
+	var line: String = PlaytestRunner.accords_line(runs)
+	assert_string_contains(line, "deals 3")
+	assert_string_contains(line, "\"tribute\":3")
+	assert_string_contains(line, "rebellions 1")
+	assert_string_contains(line, "Eliminations 1 (0.50 per match), decisive matches 1/2")
