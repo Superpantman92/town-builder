@@ -33,7 +33,9 @@ const MAGIC := "LUMBRIA_SAVE"
 ## saves get a fresh `sieges` (no camps, undamaged walls).
 ## Version 9 (issue #214) adds the living chronicle (moments, heroes,
 ## grievances); older saves get a fresh, empty `chronicle`.
-const VERSION := 9
+## Version 10 (issue #219) adds Diplomacy 3 (vassals, marriages, hostages,
+## claims); older saves get a fresh, empty `accords`.
+const VERSION := 10
 const DIR := "user://saves"
 const MANUAL_SLOTS := 3
 const AUTOSAVE_SLOTS := 2
@@ -210,6 +212,10 @@ static func restore(game: Object, snap: Dictionary, version: int = VERSION) -> S
 		sw.reset()
 		sw.rng.seed = int(game.get("match_seed")) * 31 + 212
 		game.set("sieges", sw)
+	if not root.has("accords"):
+		var ac := Accords.new()
+		ac.reset(int(game.get("match_seed")))
+		game.set("accords", ac)
 	if not root.has("chronicle"):
 		var ch := Chronicle.new()
 		ch.reset(int(game.get("match_seed")))
@@ -390,7 +396,7 @@ static func read_header(slot: String) -> Dictionary:
 		return {"error": "Could not read the save"}
 	var h: Variant = f.get_var()
 	if typeof(h) != TYPE_DICTIONARY or String((h as Dictionary).get("magic", "")) != MAGIC \
-			or int((h as Dictionary).get("version", -1)) not in [1, 2, 3, 4, 5, 6, 7, 8, VERSION]:
+			or int((h as Dictionary).get("version", -1)) not in [1, 2, 3, 4, 5, 6, 7, 8, 9, VERSION]:
 		return {"error": INCOMPATIBLE}
 	return h
 

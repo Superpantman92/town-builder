@@ -10,11 +10,16 @@ extends RefCounted
 ## Terms: tribute {"payer", "payee", "gold_per_min"}; trade_deal {"a_gives",
 ## "b_gives", "per_min"}; joint_attack {"target"}.
 
-const KINDS: Array[String] = ["pact", "alliance", "tribute", "trade_deal", "joint_attack", "ceasefire", "trade_pact"]
+const KINDS: Array[String] = ["pact", "alliance", "tribute", "trade_deal", "joint_attack", "ceasefire", "trade_pact",
+	"peace", "marriage"]
 const NAMES: Dictionary = {"pact": "Non-aggression pact", "alliance": "Alliance", "tribute": "Tribute",
-	"trade_deal": "Trade deal", "joint_attack": "Joint attack", "ceasefire": "Ceasefire", "trade_pact": "Trade pact"}
+	"trade_deal": "Trade deal", "joint_attack": "Joint attack", "ceasefire": "Ceasefire", "trade_pact": "Trade pact",
+	"peace": "Peace treaty", "marriage": "Marriage pact"}
 ## Kinds that mean "we do not attack each other".
-const PEACE: Array[String] = ["pact", "alliance", "tribute", "ceasefire"]
+const PEACE: Array[String] = ["pact", "alliance", "tribute", "ceasefire", "peace", "marriage"]
+## Issue #219: peace kinds that count toward max_peace_partners (a peace
+## treaty that ends a war and a marriage do not).
+const CAPPED: Array[String] = ["pact", "alliance", "tribute", "ceasefire"]
 const PATH := "res://data/diplomacy_ai.json"
 
 static var _cfg: Dictionary = {}
@@ -85,7 +90,8 @@ func bump(key: String, by: int = 1) -> void:
 
 static func _stat_key(kind: String) -> String:
 	return {"pact": "pacts", "alliance": "alliances", "tribute": "tributes", "trade_deal": "trade_deals",
-		"joint_attack": "joint_attacks", "ceasefire": "ceasefires", "trade_pact": "trade_pacts"}.get(kind, kind)
+		"joint_attack": "joint_attacks", "ceasefire": "ceasefires", "trade_pact": "trade_pacts",
+		"peace": "peace_deals", "marriage": "marriages"}.get(kind, kind)
 
 
 ## Adds a treaty between `a` (proposer) and `b`. Returns it.
@@ -143,11 +149,11 @@ func at_peace(a: String, b: String) -> bool:
 	return false
 
 
-## Lords `o` is at peace with through treaties.
+## Lords `o` is at peace with through treaties that count toward the cap.
 func peace_partners(o: String) -> Array[String]:
 	var out: Array[String] = []
 	for t: Dictionary in active:
-		if PEACE.has(String(t["kind"])) and involves(t, o):
+		if CAPPED.has(String(t["kind"])) and involves(t, o):
 			var p: String = partner(t, o)
 			if not out.has(p):
 				out.append(p)
@@ -252,4 +258,24 @@ static func describe(kind: String, terms: Dictionary, a: String, b: String, name
 		"trade_pact":
 			return "a trade pact for %d min (safe passage for caravans, %d%% toll share)" % [mins,
 				roundi(100.0 * TradeRoads.sub("pact", "toll_share", 0.05))]
+		"peace":
+			return "peace for %d min%s" % [mins, describe_terms(terms, name_of)]
+		"marriage":
+			return "a marriage pact for %d min (peace, +%d crown each, inheritance claims)" % [mins,
+				int(Accords.sec("marriage", "crowns", 1))]
 	return kind
+
+
+## Issue #219: the terms of a peace treaty as text (", X pays ...").
+static func describe_terms(terms: Dictionary, name_of: Callable) -> String:
+	var parts: PackedStringArray = []
+	if int(terms.get("gold_per_min", 0)) > 0:
+		parts.append("%s pays %s %d gold/min" % [String(name_of.call(String(terms.get("payer", "")))),
+			String(name_of.call(String(terms.get("payee", "")))), int(terms.get("gold_per_min", 0))])
+	if String(terms.get("cede", "")) != "":
+		parts.append("%s cedes %s" % [String(name_of.call(String(terms.get("cede_from", "")))), String(terms.get("cede_name", terms.get("cede", "")))])
+	if String(terms.get("lift_by", "")) != "":
+		parts.append("%s lifts the embargo" % String(name_of.call(String(terms.get("lift_by", "")))))
+	if String(terms.get("hostage_from", "")) != "":
+		parts.append("%s gives a hostage" % String(name_of.call(String(terms.get("hostage_from", "")))))
+	return "" if parts.is_empty() else ": " + "; ".join(parts)

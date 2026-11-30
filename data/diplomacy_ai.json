@@ -13,7 +13,9 @@
 		"trade_deal": 300,
 		"joint_attack": 240,
 		"ceasefire": 120,
-		"trade_pact": 420
+		"trade_pact": 420,
+		"peace": 720,
+		"marriage": 1500
 	},
 	"tribute_gold_per_min": 3,
 	"tribute_ratio": 1.6,

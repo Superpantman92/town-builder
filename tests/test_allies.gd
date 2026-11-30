@@ -130,6 +130,8 @@ func test_two_small_allied_legs_can_take_a_town_together() -> void:
 	var w: Town = Game.town("warlord")
 	w.units = {}
 	w.set_level("wall", 0)
+	# Issue #219: no fealty here, this test is about the capture itself.
+	Game.accords.kneels["warlord"] = 99
 	var need: int = int(Defs.mil("capture_min_units"))
 	var each: int = need - 2
 	assert_lt(each, need, "neither leg could capture alone")
@@ -348,7 +350,7 @@ func test_old_save_loose_units_migrate_into_armies() -> void:
 	Game._after_load()
 	assert_eq(Game.unassigned_units(), 0, "migration assigns loose units")
 	assert_false(Game.ops.stats.is_empty(), "fresh joint-op state")
-	assert_eq(SaveGame.VERSION, 9)
+	assert_eq(SaveGame.VERSION, 10)
 
 
 # --- UI ---
