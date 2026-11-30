@@ -209,6 +209,11 @@ static func batch_size(shift: bool, ctrl: bool, max_n: int) -> int:
 	return 5 if shift else 1
 
 
+## Units of type `u` the town owns: garrison plus those out with its armies.
+static func owned_count(t: Town, u: String) -> int:
+	return int(t.units.get(u, 0)) + int(t.away.get(u, 0))
+
+
 ## Largest batch the town can queue right now (0 when even 1 is blocked).
 func max_affordable(u: String) -> int:
 	var t: Town = Game.town(town_id)
@@ -318,7 +323,9 @@ func refresh() -> void:
 		var d: Dictionary = Defs.unit(u)
 		var req: String = Military.requirement_reason(t, u)
 		var most: int = max_affordable(u)
-		(row["label"] as Label).text = "%s  (%d)  %s each" % [d["name"], int(t.units.get(u, 0)), cost_short(Military.batch_cost(u, 1))]
+		# Issue #150: recruits join the army, so show every one this town owns
+		# (garrison + out with its armies), not just the garrison (always 0).
+		(row["label"] as Label).text = "%s  (%d)  %s each" % [d["name"], owned_count(t, u), cost_short(Military.batch_cost(u, 1))]
 		(row["label"] as Label).tooltip_text = unit_tooltip(t, u)
 		(row["label"] as Label).modulate = Color(1, 1, 1, 0.5) if req != "" else Color.WHITE
 		var reason: String = Military.train_block_reason(t, u, 1)

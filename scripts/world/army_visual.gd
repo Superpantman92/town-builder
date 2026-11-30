@@ -7,6 +7,8 @@ extends Node3D
 
 ## Most figures drawn per army; the token shows the real count.
 const MAX_FIGURES := 24
+## Siege figures drawn individually before the cap applies to the rest.
+const MAX_SIEGE_FIGURES := 6
 ## Camera distance beyond which the army is drawn as a token.
 const STRATEGIC_DISTANCE := 150.0
 const BANNER_MODEL_HEIGHT := 3.2
@@ -78,11 +80,7 @@ static func column_slots(count: int) -> Array[Vector2]:
 func _rebuild(a: Army) -> void:
 	for c: Node in _column.get_children():
 		c.queue_free()
-	var kinds: Array[String] = []
-	for u: String in a.units:
-		for i: int in int(a.units[u]):
-			if kinds.size() < MAX_FIGURES:
-				kinds.append(u)
+	var kinds: Array[String] = figure_kinds(a.units)
 	var slots: Array[Vector2] = column_slots(kinds.size())
 	_column.add_child(_make_banner(BANNER_MODEL_HEIGHT))
 	for i: int in kinds.size():
@@ -93,6 +91,42 @@ func _rebuild(a: Army) -> void:
 		fig.rotation.y = PI
 		_apply_owner_colour(fig)
 		_column.add_child(fig)
+
+
+## Unit type per drawn figure (at most MAX_FIGURES). Issue #150: every type
+## present gets at least one figure and siege engines are drawn one by one
+## (up to MAX_SIEGE_FIGURES), so a 3rd catapult joining a 30-man army shows up
+## instead of falling past the cap. Siege marches at the back of the column.
+static func figure_kinds(units: Dictionary) -> Array[String]:
+	var types: Array[String] = []
+	var siege: Array[String] = []
+	var total: int = 0
+	for u: String in units:
+		var n: int = int(units[u])
+		if n <= 0:
+			continue
+		total += n
+		if String(Defs.unit(u).get("class", "")) == "siege":
+			siege.append(u)
+		else:
+			types.append(u)
+	var counts: Dictionary = {}
+	var used: int = 0
+	for u: String in siege:
+		counts[u] = mini(int(units[u]), MAX_SIEGE_FIGURES)
+		used += int(counts[u])
+	var room: int = maxi(MAX_FIGURES - used, types.size())
+	var rest: int = 0
+	for u: String in types:
+		rest += int(units[u])
+	for u: String in types:
+		var share: int = int(units[u]) if rest <= room else maxi(1, int(floor(float(units[u]) * room / float(rest))))
+		counts[u] = share
+	var out: Array[String] = []
+	for u: String in types + siege:
+		for i: int in int(counts[u]):
+			out.append(u)
+	return out
 
 
 func _make_banner(height: float) -> Node3D:
