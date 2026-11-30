@@ -4326,6 +4326,8 @@ func _arc_captured(site_id: String, old_owner: String, new_owner: String) -> voi
 
 
 func _arc_raided(victim: String, raider: String, place: String) -> void:
+	if victim != raider and not diplomacy.allied(victim, raider):
+		crowns.note_raid(raider)
 	if raider == "bandits":
 		arc_stats["bandit_raids"] = int(arc_stats.get("bandit_raids", 0)) + 1
 	_arc_hurt(victim, raider, "raid", place)

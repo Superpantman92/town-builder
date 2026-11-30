@@ -11,6 +11,8 @@ static var _cfg: Dictionary = {}
 
 ## Battle wins per owner this match.
 var battle_wins: Dictionary = {}
+## Raids launched into enemy outskirts per owner this match.
+var raid_wins: Dictionary = {}
 ## milestone id -> owner who claimed it first.
 var milestones: Dictionary = {}
 ## Last scored crowns per owner.
@@ -48,8 +50,14 @@ func note_battle(winner: String) -> void:
 	battle_wins[winner] = int(battle_wins.get(winner, 0)) + 1
 
 
-## Crowns for `owner` from `sites` (towns and forts) and `army_units` (units
-## in the field + garrisons) under the current milestones.
+func note_raid(raider: String) -> void:
+	if raider == "" or raider == "neutral" or raider == "bandits":
+		return
+	raid_wins[raider] = int(raid_wins.get(raider, 0)) + 1
+
+
+## Crowns for `owner` from `sites` (towns and forts), battle and raid wins
+## and the milestones it claimed.
 func score(owner: String, sites: Array[Town]) -> int:
 	var src: Dictionary = cfg().get("sources", {})
 	var n: int = 0
@@ -65,6 +73,8 @@ func score(owner: String, sites: Array[Town]) -> int:
 				n += 1
 	var per: int = maxi(int(src.get("battles_per_crown", 4)), 1)
 	n += mini(int(battle_wins.get(owner, 0)) / per, int(src.get("battle_crowns_max", 3)))
+	var rper: int = maxi(int(src.get("raids_per_crown", 3)), 1)
+	n += mini(int(raid_wins.get(owner, 0)) / rper, int(src.get("raid_crowns_max", 2)))
 	for m: Dictionary in (cfg().get("milestones", []) as Array):
 		if String(milestones.get(String(m["id"]), "")) == owner:
 			n += int(m.get("crowns", 1))

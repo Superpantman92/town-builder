@@ -38,8 +38,8 @@ func test_crown_sources_towns_forts_town_hall_battles() -> void:
 
 
 func test_milestone_first_claim_only() -> void:
-	Game.player_town().set_level("wall", 5)
-	Game.town("baron").set_level("wall", 5)
+	Game.player_town().set_level("wall", 4)
+	Game.town("baron").set_level("wall", 4)
 	Game._arc_check_crowns()
 	assert_eq(String(Game.crowns.milestones.get("great_walls", "")), "player")
 	assert_eq(Game.crowns_of("player"), 3)
