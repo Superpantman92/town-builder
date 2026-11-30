@@ -17,6 +17,11 @@ var plot_pick_stream: AudioStreamWAV
 ## a low, long war horn when the player is the target.
 var party_alert_stream: AudioStreamWAV
 var party_horn_stream: AudioStreamWAV
+var clash_stream: AudioStreamWAV
+var arrow_volley_stream: AudioStreamWAV
+var sling_whoosh_stream: AudioStreamWAV
+var battle_win_stream: AudioStreamWAV
+var battle_lose_stream: AudioStreamWAV
 var _players: Dictionary[AudioStreamWAV, AudioStreamPlayer] = {}
 ## Counts, for tests.
 var clicks: int = 0
@@ -32,6 +37,11 @@ var build_modes: int = 0
 var plot_picks: int = 0
 var party_alerts: int = 0
 var party_horns: int = 0
+var clashes: int = 0
+var arrow_volleys: int = 0
+var sling_whooshes: int = 0
+var battle_wins: int = 0
+var battle_losses: int = 0
 
 
 func _ready() -> void:
@@ -51,11 +61,17 @@ func _ready() -> void:
 	plot_pick_stream = chord([220.0, 660.0], 0.08, 0.38, 40.0)
 	party_alert_stream = chord([659.25, 987.77], 0.16, 0.16, 18.0)
 	party_horn_stream = chord([110.0, 164.81, 220.0, 329.63], 0.9, 0.95, 2.6)
+	clash_stream = _combat_burst(0.13, 1010.0, 830.0, 0.33, true)
+	arrow_volley_stream = _combat_burst(0.20, 2750.0, 1280.0, 0.18, false)
+	sling_whoosh_stream = _combat_burst(0.25, 440.0, 180.0, 0.26, false)
+	battle_win_stream = _battle_sting([392.0, 523.25, 659.25, 783.99])
+	battle_lose_stream = _battle_sting([349.23, 293.66, 233.08, 174.61])
 	# Independent voices let a mechanical click and an outcome cue overlap.
 	for stream: AudioStreamWAV in [click_stream, thunk_stream, trade_stream, coin_stream, hover_stream,
 			confirm_stream, error_stream, build_placed_stream, unit_trained_stream,
 			build_mode_on_stream, build_mode_off_stream, plot_pick_stream,
-			party_alert_stream, party_horn_stream]:
+			party_alert_stream, party_horn_stream,
+			clash_stream, arrow_volley_stream, sling_whoosh_stream, battle_win_stream, battle_lose_stream]:
 		var player := AudioStreamPlayer.new()
 		player.bus = &"Master"
 		player.stream = stream
@@ -165,6 +181,83 @@ func party_alert(about_player: bool) -> void:
 	else:
 		party_alerts += 1
 		_play(party_alert_stream)
+
+
+func clash() -> void:
+	clashes += 1
+	_play(clash_stream)
+
+
+func arrow_volley() -> void:
+	arrow_volleys += 1
+	_play(arrow_volley_stream)
+
+
+func sling_whoosh() -> void:
+	sling_whooshes += 1
+	_play(sling_whoosh_stream)
+
+
+func battle_win() -> void:
+	battle_wins += 1
+	_play(battle_win_stream)
+
+
+func battle_lose() -> void:
+	battle_losses += 1
+	_play(battle_lose_stream)
+
+
+static func _combat_burst(seconds: float, start_hz: float, end_hz: float,
+		gain: float, metallic: bool) -> AudioStreamWAV:
+	const RATE := 22050.0
+	var frames: int = int(seconds * RATE)
+	var stream := AudioStreamWAV.new()
+	stream.format = AudioStreamWAV.FORMAT_16_BITS
+	stream.mix_rate = int(RATE)
+	var samples := PackedByteArray()
+	samples.resize(frames * 2)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 149
+	var phase: float = 0.0
+	var air: float = 0.0
+	for i: int in frames:
+		var k: float = float(i) / frames
+		phase += TAU * lerpf(start_hz, end_hz, k) / RATE
+		air = lerpf(air, rng.randf_range(-1.0, 1.0), 0.70 if start_hz > 800.0 else 0.16)
+		var sample: float
+		if metallic:
+			var ring: float = sin(phase) + 0.45 * sin(phase * 2.67) + 0.25 * sin(phase * 4.18)
+			sample = (0.48 * ring + 0.52 * air) * minf(k * 60.0, 1.0) * exp(-k * 6.5)
+		else:
+			sample = (0.35 * sin(phase) + 0.65 * air) * sin(PI * k) * (1.0 - k)
+		samples.encode_s16(i * 2, int(sample * gain * 32767.0))
+	stream.data = samples
+	return stream
+
+
+static func _battle_sting(notes: Array[float]) -> AudioStreamWAV:
+	const RATE := 22050.0
+	const SPACING := 0.115
+	var frames: int = int((SPACING * (notes.size() - 1) + 0.44) * RATE)
+	var stream := AudioStreamWAV.new()
+	stream.format = AudioStreamWAV.FORMAT_16_BITS
+	stream.mix_rate = int(RATE)
+	var samples := PackedByteArray()
+	samples.resize(frames * 2)
+	for i: int in frames:
+		var t: float = float(i) / RATE
+		var sample: float = 0.0
+		for n: int in notes.size():
+			var age: float = t - SPACING * n
+			if age >= 0.0:
+				var phase: float = TAU * notes[n] * age
+				var envelope: float = minf(age * 55.0, 1.0) * exp(-age * 9.5)
+				sample += (sin(phase) + 0.25 * sin(phase * 2.0)) * envelope * 0.14
+		var tail: float = minf(float(frames - i) / (0.06 * RATE), 1.0)
+		samples.encode_s16(i * 2, int(sample * tail * 32767.0))
+	stream.data = samples
+	return stream
 
 
 func _play(stream: AudioStreamWAV) -> void:

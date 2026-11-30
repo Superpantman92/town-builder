@@ -1,43 +1,48 @@
 extends Node3D
-## Draws the real-time map battles (docs/REDESIGN_ARMIES_UI.md 1.6-1.8): the
-## 40 m engagement ring on the ground, a pulsing crossed-swords marker, a
-## tug-of-war strength bar, every soldier in one MultiMesh per unit type per
-## team (hit flash white, the dead tip over and sink away; archers stand on
-## the wall top in a siege, rams lunge at the gate), pooled projectiles on a
-## ballistic arc (hidden for far / 5 Hz fights), breach dust, the Town Hall
-## capture ring, plus the raid progress ring over looted fields and the faint
-## outskirts border of each town in the owner's tint.
-## Reads Game and holds no game state.
+## Draws battles, siege and raid progress, and the outskirts borders.
+## Close-up combat reads the existing soldier clocks and projectile/impact hooks.
 
 const SOLDIER_SIZE := Vector3(0.6, 1.7, 0.6)
 const MODEL_TURN := Basis(Vector3.UP, PI)
 ## Crowds can use their imported lower-detail meshes closer to the camera.
 const COMBAT_MODEL_LOD_BIAS := 0.25
 const COMBAT_MODEL_SHADOW_DISTANCE := 60.0
-const FLASH_TIME := 0.12
-const TIP_TIME := 0.4
-const FADE_START := 1.5
-const FADE_TIME := 2.0
-## Camera farther than this from a battle: no soldiers, just marker and bar.
+const FLASH_TIME := 0.20
 const LOD_DISTANCE := 230.0
+const MAX_HIT_BURSTS := 6
 
-## engagement id -> {"root", "ring", "marker", "bar_a", "bar_b", "units", "proj", ...}
+## Set before adding the layer to the tree. Headless still draws markers and bars.
+var combat_fx_enabled: bool = DisplayServer.get_name() != "headless"
+var _fx: CombatFx
 var _views: Dictionary = {}
+var _unit_meshes: Dictionary[String, Mesh] = {}
+var _player_sieges: Dictionary[int, bool] = {}
 ## army id -> Label3D raid progress
 var _raid_labels: Dictionary = {}
 var _borders: Node3D
 
 
 func _ready() -> void:
+	if combat_fx_enabled:
+		_fx = CombatFx.new()
+		_fx.name = "CombatFx"
+		add_child(_fx)
 	_build_borders()
 	Game.site_captured.connect(func(_s: String, _o: String) -> void: _build_borders())
+	Game.match_started.connect(_reset_battles)
+	Game.engagement_started.connect(_remember_defender)
+	Game.engagement_ended.connect(_on_engagement_ended)
+	for e: Engagement in Game.engagements:
+		_remember_defender(e)
 
 
-func _process(_delta: float) -> void:
-	sync()
+func _process(delta: float) -> void:
+	sync(delta)
 
 
-func sync() -> void:
+func sync(delta: float = 0.0) -> void:
+	if _fx != null:
+		_fx.begin_frame(delta)
 	var live: Dictionary = {}
 	for e: Engagement in Game.engagements:
 		if not Game.engagement_visible(e, Game.PLAYER_TOWN):
@@ -48,11 +53,83 @@ func sync() -> void:
 		_update_view(e, _views[e.id])
 	for id: int in _views.keys():
 		if not live.has(id):
-			var root: Node3D = _views[id]["root"]
-			root.hide()
-			root.queue_free()
-			_views.erase(id)
+			if _fx != null:
+				_fx.clear_battle(id)
+			_remove_view(id)
+	if _fx != null:
+		_fx.end_frame()
 	_sync_raids()
+
+
+func _remove_view(id: int) -> void:
+	if _views.has(id):
+		var root: Node3D = _views[id]["root"]
+		remove_child(root)
+		root.queue_free()
+		_views.erase(id)
+
+
+func _reset_battles() -> void:
+	for id: int in _views.keys():
+		_remove_view(id)
+	_player_sieges.clear()
+	if _fx != null:
+		_fx.clear_battle()
+
+
+func _remember_defender(e: Engagement) -> void:
+	if e.siege:
+		var site: Town = Game.site(e.site_id)
+		if site != null and site.owner == Game.PLAYER_TOWN:
+			_player_sieges[e.id] = true
+
+
+func _player_side(e: Engagement) -> int:
+	if _player_sieges.has(e.id):
+		return BattleSim.DEFENDER
+	for side: int in 2:
+		for a: Army in e.sides[side]:
+			if a.owner == Game.PLAYER_TOWN:
+				return side
+	return -1
+
+
+func _on_engagement_ended(e: Engagement) -> void:
+	var player_side: int = _player_side(e)
+	_player_sieges.erase(e.id)
+	var winner: int = e.winner_side()
+	if winner >= 0:
+		if winner == player_side:
+			Sfx.battle_win()
+		elif player_side >= 0:
+			Sfx.battle_lose()
+	if _fx != null:
+		var in_sight: bool = player_side >= 0 or Game.engagement_visible(e, Game.PLAYER_TOWN)
+		if winner >= 0 and in_sight and _near_battle(e):
+			if not e.sim.far:
+				var view: Dictionary = _views.get(e.id, {})
+				_sample_combat(e, view)
+			_fx.resolve(_side_position(e, winner), _side_position(e, 1 - winner), side_color(e, winner))
+		else:
+			_fx.clear_battle(e.id)
+	_remove_view(e.id)
+
+
+static func _side_position(e: Engagement, side: int) -> Vector3:
+	var sum: Vector3 = Vector3.ZERO
+	var count: int = 0
+	for s: BattleSim.Soldier in e.sim.soldiers:
+		if s.team == side and not s.left_field and (s.alive or s.since_death < e.sim.tick):
+			sum += e.soldier_world(s)
+			count += 1
+	if count > 0:
+		return sum / float(count)
+	return e.center + e.fwd * (-4.0 if side == BattleSim.ATTACKER else 4.0)
+
+
+func _near_battle(e: Engagement) -> bool:
+	var cam: Camera3D = get_viewport().get_camera_3d()
+	return cam == null or cam.global_position.distance_squared_to(e.center) < LOD_DISTANCE * LOD_DISTANCE
 
 
 static func side_color(e: Engagement, side: int) -> Color:
@@ -108,23 +185,8 @@ func _make_view(e: Engagement) -> Dictionary:
 	MeshKit.box(bar, Vector3(10.4, 0.8, 0.2), Vector3.ZERO, Color(0.05, 0.05, 0.07))
 	var bar_a: MeshInstance3D = MeshKit.box(bar, Vector3(10, 0.6, 0.3), Vector3.ZERO, side_color(e, 0))
 	var bar_b: MeshInstance3D = MeshKit.box(bar, Vector3(10, 0.6, 0.3), Vector3.ZERO, side_color(e, 1))
-	# Pooled projectiles: one MultiMesh per kind, drawn on a ballistic arc.
-	var proj: Dictionary = {}
-	for kind: String in PROJECTILE_KINDS:
-		var pm := MultiMeshInstance3D.new()
-		pm.name = "Projectiles_" + kind
-		var pmulti := MultiMesh.new()
-		pmulti.transform_format = MultiMesh.TRANSFORM_3D
-		pmulti.mesh = _projectile_mesh(kind)
-		pm.multimesh = pmulti
-		var mat := StandardMaterial3D.new()
-		mat.albedo_color = PROJECTILE_KINDS[kind]
-		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		pm.material_override = mat
-		root.add_child(pm)
-		proj[kind] = pm
-	var v: Dictionary = {"root": root, "ring": ring, "marker": marker, "bar": bar, "bar_a": bar_a,
-		"bar_b": bar_b, "units": {}, "proj": proj, "dust_done": false}
+	var v: Dictionary = {"root": root, "marker": marker, "bar": bar, "bar_a": bar_a,
+		"bar_b": bar_b, "units": {}, "sample_time": maxf(0.0, e.sim.time - e.sim.tick), "sample_hp": {}}
 	if e.siege and e.sim.capture_mode:
 		var cring := MeshInstance3D.new()
 		cring.name = "CaptureRing"
@@ -154,22 +216,6 @@ func _make_view(e: Engagement) -> Dictionary:
 		v["capture_ring"] = cring
 		v["capture_label"] = cl
 	return v
-
-
-const PROJECTILE_KINDS := {"arrow": Color(0.95, 0.9, 0.7), "bolt": Color(0.8, 0.8, 0.85), "stone": Color(0.42, 0.4, 0.37)}
-
-
-static func _projectile_mesh(kind: String) -> Mesh:
-	if kind == "stone":
-		var sp := SphereMesh.new()
-		sp.radius = 0.35
-		sp.height = 0.7
-		sp.radial_segments = 6
-		sp.rings = 4
-		return sp
-	var b := BoxMesh.new()
-	b.size = Vector3(0.08, 0.08, 1.4 if kind == "arrow" else 1.0)
-	return b
 
 
 ## Mesh per unit type (origin at the feet): a ModelLibrary model
@@ -214,7 +260,7 @@ func _unit_multimesh(v: Dictionary, team: int, unit_id: String) -> MultiMesh:
 		var multi := MultiMesh.new()
 		multi.transform_format = MultiMesh.TRANSFORM_3D
 		multi.use_colors = true
-		multi.mesh = unit_mesh(unit_id)
+		multi.mesh = _mesh_for(unit_id)
 		if multi.mesh is ArrayMesh:
 			mm.lod_bias = COMBAT_MODEL_LOD_BIAS
 		mm.multimesh = multi
@@ -226,8 +272,10 @@ func _unit_multimesh(v: Dictionary, team: int, unit_id: String) -> MultiMesh:
 	return (units[key] as MultiMeshInstance3D).multimesh
 
 
-static func _height_of(m: Mesh) -> float:
-	return m.get_aabb().size.y if m != null else SOLDIER_SIZE.y
+func _mesh_for(unit_id: String) -> Mesh:
+	if not _unit_meshes.has(unit_id):
+		_unit_meshes[unit_id] = unit_mesh(unit_id)
+	return _unit_meshes[unit_id]
 
 
 func _update_view(e: Engagement, v: Dictionary) -> void:
@@ -255,118 +303,138 @@ func _update_view(e: Engagement, v: Dictionary) -> void:
 	ba.position.x = -5.0 + 5.0 * bal
 	bb.scale = Vector3(maxf(1.0 - bal, 0.01), 1, 1)
 	bb.position.x = 5.0 * bal
-	# LOD: from far away the marker, bar and army tokens tell the story.
-	var distance: float = cam.global_position.distance_to(e.center) if cam != null else 0.0
-	var near: bool = distance < LOD_DISTANCE
-	_update_soldiers(e, v, near, distance < COMBAT_MODEL_SHADOW_DISTANCE)
-	_update_projectiles(e, v, near and not e.sim.far)
-	_update_siege(e, v)
+	if _fx != null:
+		var distance: float = cam.global_position.distance_to(e.center) if cam != null else 0.0
+		var near: bool = distance < LOD_DISTANCE
+		# The time between simulation ticks keeps windups and projectile arcs smooth.
+		var tick_offset: float = minf(e.sim._accum, e.sim.tick)
+		_update_soldiers(e, v, near, distance < COMBAT_MODEL_SHADOW_DISTANCE, tick_offset)
+		if near and not e.sim.far:
+			_sample_combat(e, v)
+			_fx.add_projectiles(e, tick_offset)
+		v["sample_time"] = e.sim.time
+	e.sim.impacts.clear()
+	_update_capture(e, v)
 
 
-func _update_soldiers(e: Engagement, v: Dictionary, near: bool, model_shadows: bool) -> void:
+func _update_soldiers(e: Engagement, v: Dictionary, near: bool, model_shadows: bool, tick_offset: float) -> void:
+	var units: Dictionary = v["units"]
+	if not near:
+		for mmi: MultiMeshInstance3D in units.values():
+			mmi.hide()
+		return
 	var colors: Array[Color] = [side_color(e, 0), side_color(e, 1)]
 	var buckets: Dictionary = {}
 	for s: BattleSim.Soldier in e.sim.soldiers:
+		if not s.alive or s.left_field:
+			continue
 		var key: String = "%d|%s" % [s.team, s.unit]
 		if not buckets.has(key):
 			buckets[key] = []
 		(buckets[key] as Array).append(s)
-	for key: String in (v["units"] as Dictionary).keys():
+	for key: String in units:
 		if not buckets.has(key):
-			((v["units"] as Dictionary)[key] as MultiMeshInstance3D).multimesh.visible_instance_count = 0
+			(units[key] as MultiMeshInstance3D).hide()
 	for key: String in buckets:
 		var list: Array = buckets[key]
 		var first: BattleSim.Soldier = list[0]
 		var multi: MultiMesh = _unit_multimesh(v, first.team, first.unit)
-		var mmi: MultiMeshInstance3D = (v["units"] as Dictionary)[key]
-		mmi.visible = near
-		if not near:
-			continue
-		if multi.mesh is ArrayMesh:
-			mmi.cast_shadow = (GeometryInstance3D.SHADOW_CASTING_SETTING_ON if model_shadows
-					else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+		var mmi: MultiMeshInstance3D = units[key]
+		mmi.show()
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if model_shadows \
+				else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if multi.instance_count < list.size():
 			multi.instance_count = list.size() + 8
 		multi.visible_instance_count = list.size()
-		var h: float = _height_of(multi.mesh)
 		var from_feet: bool = not (multi.mesh is BoxMesh)
+		var height: float = 0.0 if from_feet else multi.mesh.get_aabb().size.y * 0.5
 		for i: int in list.size():
 			var s: BattleSim.Soldier = list[i]
-			multi.set_instance_transform(i, _soldier_xform(e, s, h, from_feet))
+			var heading: Basis = _heading(e, s)
+			var p: Vector3 = e.soldier_world(s)
+			var pose: Transform3D = UnitAnimator.combat(s, e.sim.time + tick_offset, tick_offset)
+			var basis: Basis = heading * pose.basis
+			if from_feet:
+				basis *= MODEL_TURN
+			var pos: Vector3 = p + heading * pose.origin + Vector3.UP * height
+			multi.set_instance_transform(i, Transform3D(basis, pos))
 			var col: Color = colors[s.team]
-			if not s.alive:
-				col = col.darkened(0.5)
-			elif s.since_hit < FLASH_TIME:
-				col = Color.WHITE
-			elif s.retreating:
+			if s.retreating:
 				col = col.lerp(Color(0.9, 0.9, 0.6), 0.4)
-			elif s.siege:
+			if s.siege:
 				col = col.lerp(Palette.WOOD_DARK, 0.55)
-			multi.set_instance_color(i, col)
+			var flash: float = 1.0 - smoothstep(0.06, FLASH_TIME, s.since_hit + tick_offset)
+			multi.set_instance_color(i, col.lerp(Color(1.0, 0.94, 0.76), flash))
 
 
-func _soldier_xform(e: Engagement, s: BattleSim.Soldier, h: float, from_feet: bool) -> Transform3D:
-	var p: Vector3 = e.soldier_world(s)
-	if s.left_field:
-		return Transform3D(Basis().scaled(Vector3.ZERO), p)
+static func _heading(e: Engagement, s: BattleSim.Soldier) -> Basis:
 	var dir: Vector3 = e.right * s.facing.x + e.fwd * s.facing.y
-	var basis := Basis(Vector3.UP, atan2(dir.x, dir.z))
-	var y: float = 0.0 if from_feet else h * 0.5
-	if s.alive and s.siege and s.since_attack < 0.35:
-		# Ram swing / catapult recoil: a visible lunge on every blow.
-		p += dir.normalized() * 0.9 * (1.0 - s.since_attack / 0.35) * (1.0 if s.structures_only else -0.4)
-	if not s.alive:
-		var tip: float = clampf(s.since_death / TIP_TIME, 0.0, 1.0) * PI * 0.5
-		basis = basis * Basis(Vector3.RIGHT, tip)
-		y = lerpf(y, 0.3, tip / (PI * 0.5))
-		var fade: float = clampf((s.since_death - FADE_START) / FADE_TIME, 0.0, 1.0)
-		y -= fade * 0.8
-		if fade >= 1.0:
-			basis = basis.scaled(Vector3.ZERO)
-	if from_feet:
-		# Imported figures face -Z; the unturned battle basis points along +Z.
-		basis = basis * MODEL_TURN
-	return Transform3D(basis, p + Vector3(0, y, 0))
+	return Basis(Vector3.UP, atan2(dir.x, dir.z))
 
 
-func _update_projectiles(e: Engagement, v: Dictionary, show: bool) -> void:
-	var by_kind: Dictionary = {}
-	if show:
-		for pr: BattleSim.Projectile in e.sim.projectiles:
-			if not by_kind.has(pr.kind):
-				by_kind[pr.kind] = []
-			(by_kind[pr.kind] as Array).append(pr)
-	for kind: String in v["proj"]:
-		var mmi: MultiMeshInstance3D = (v["proj"] as Dictionary)[kind]
-		var pmulti: MultiMesh = mmi.multimesh
-		var list: Array = by_kind.get(kind, [])
-		mmi.visible = show and not list.is_empty()
-		if pmulti.instance_count < list.size():
-			pmulti.instance_count = list.size() + 16
-		pmulti.visible_instance_count = list.size()
-		for i: int in list.size():
-			var pr: BattleSim.Projectile = list[i]
-			var k: float = pr.progress()
-			var a3: Vector3 = e.to_world(pr.from) + Vector3(0, e.wall_height if pr.from_wall else 1.4, 0)
-			var b3: Vector3 = e.to_world(pr.to) + Vector3(0, 1.0, 0)
-			var arc: float = 0.5 + a3.distance_to(b3) * (0.2 if kind == "stone" else 0.12)
-			var pos: Vector3 = a3.lerp(b3, k) + Vector3(0, 4.0 * arc * k * (1.0 - k), 0)
-			var dir: Vector3 = (b3 - a3) + Vector3(0, 4.0 * arc * (1.0 - 2.0 * k), 0)
-			var basis := Basis.looking_at(dir.normalized() if dir.length() > 0.01 else Vector3.FORWARD, Vector3.UP)
-			pmulti.set_instance_transform(i, Transform3D(basis, pos))
-
-
-## Capture ring progress, breach dust and impact puffs on the gate.
-func _update_siege(e: Engagement, v: Dictionary) -> void:
-	var puffs: int = 0
-	for imp: Dictionary in e.sim.impacts:
-		var kind: String = imp["kind"]
-		if kind == "gate_broken" or kind == "wall_breach":
-			spawn_dust(v["root"], e.to_world(imp["pos"]), 90, 4.0)
-		elif kind == "wall_hit" and puffs < 3 and e.siege and not e.sim.far:
-			puffs += 1
-			spawn_dust(v["root"], e.to_world(imp["pos"]) + Vector3(0, 1.5, 0), 10, 1.0)
+func _sample_combat(e: Engagement, view: Dictionary) -> void:
+	var wall_puffs: int = 0
+	for impact: Dictionary in e.sim.impacts:
+		var kind: String = impact["kind"]
+		var at: Vector3 = e.to_world(impact["pos"])
+		match kind:
+			"gate_broken", "wall_breach":
+				_fx.dust(e.id, at + Vector3.UP * 1.4, 24, 3.8)
+			"wall_hit", "stone", "arrow", "bolt":
+				if wall_puffs < 3:
+					wall_puffs += 1
+					var size: float = 1.4 if kind == "stone" or kind == "wall_hit" else 0.7
+					_fx.dust(e.id, at + Vector3.UP * 0.4, 4, size)
 	e.sim.impacts.clear()
+	var time_span: float = e.sim.time - float(view.get("sample_time", maxf(0.0, e.sim.time - e.sim.tick)))
+	if time_span <= 0.0:
+		return
+	var melee_at: Vector3 = Vector3.ZERO
+	var strikes: int = 0
+	var hits: int = 0
+	var colors: Array[Color] = [side_color(e, 0), side_color(e, 1)]
+	var sampled_hp: Dictionary = view.get("sample_hp", {})
+	for s: BattleSim.Soldier in e.sim.soldiers:
+		if s.left_field:
+			continue
+		# A victim processed after its attacker can already have aged one tick.
+		# Comparing HP avoids both dropping that impact and replaying it next tick.
+		var recent: bool = s.since_hit <= time_span + 0.00001
+		var before: float = sampled_hp.get(s.id, s.max_hp if recent else s.hp)
+		sampled_hp[s.id] = s.hp
+		var hurt: bool = recent and s.hp < before
+		var hit: bool = hurt and hits < MAX_HIT_BURSTS
+		var fell: bool = hurt and not s.alive
+		var attacked: bool = s.alive and s.since_attack < time_span - 0.00001
+		if not (hit or fell or attacked):
+			continue
+		var at: Vector3 = e.soldier_world(s)
+		if hit:
+			hits += 1
+			_fx.hit(e.id, at + Vector3.UP * 1.0)
+		if fell:
+			var mesh: Mesh = _mesh_for(s.unit)
+			var heading: Basis = _heading(e, s)
+			if not mesh is BoxMesh:
+				heading *= MODEL_TURN
+			_fx.fall(e.id, mesh, at, heading, colors[s.team])
+		if not attacked:
+			continue
+		if s.unit == "slinger":
+			_fx.cue(CombatFx.Cue.SLING)
+		elif s.ranged:
+			if not s.siege:
+				_fx.cue(CombatFx.Cue.ARROW)
+		else:
+			strikes += 1
+			melee_at += at
+	if strikes > 0:
+		_fx.cue(CombatFx.Cue.CLASH)
+		_fx.dust(e.id, melee_at / float(strikes) + Vector3.UP * 0.32, mini(3 + strikes, 10), 2.0)
+
+
+## Capture ring progress at the Town Hall.
+func _update_capture(e: Engagement, v: Dictionary) -> void:
 	if not v.has("capture_ring"):
 		return
 	var cring: MeshInstance3D = v["capture_ring"]
@@ -382,7 +450,7 @@ func _update_siege(e: Engagement, v: Dictionary) -> void:
 	m.albedo_color = Color(0.6, 0.6, 0.6) if e.sim.capture_paused else Color(0.89, 0.71, 0.29)
 
 
-## One-shot dust cloud (breach / stone hits). Frees itself.
+## Construction dust used by the match scene. Frees itself.
 static func spawn_dust(parent: Node, at: Vector3, amount: int, size: float) -> CPUParticles3D:
 	var p := CPUParticles3D.new()
 	p.name = "Dust"

@@ -29,6 +29,7 @@ MODELS = {
     "bld_watchtower": buildings.watchtower,
     "bld_barracks": buildings.barracks,
     "bld_archery_range": buildings.archery_range,
+    "bld_military": buildings.military,
     "bld_siege_workshop": buildings.siege_workshop,
     "bld_blacksmith": buildings.blacksmith,
     "bld_market": buildings.market,
@@ -41,6 +42,7 @@ MODELS = {
     "wall_breach": defenses.wall_breach,
     "unit_footman": units.footman,
     "unit_spearman": units.spearman,
+    "unit_slinger": units.slinger,
     "unit_bowman": units.bowman,
     "army_banner": units.army_banner,
 }
