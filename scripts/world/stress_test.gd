@@ -104,6 +104,10 @@ func _ready() -> void:
 			if c.get_script() == Tutorial:
 				(c as Control).hide()
 	if _sample_target > 0:
+		# Compare renders at the configured preset. Opt in separately to test
+		# the web fallback under the same workload.
+		var rig: CameraRig = get_parent().get_node("CameraRig")
+		rig.sample_web_quality = _web_option("auto") == "1"
 		# Equal simulated work in every measured frame, independent of the renderer's FPS.
 		_game_was_processing = Game.is_processing()
 		_driving_clock = true
@@ -111,8 +115,9 @@ func _ready() -> void:
 		process_priority = Game.process_priority - 1
 	_started_ms = Time.get_ticks_msec()
 	_last_frame_ms = _started_ms
-	print("[stress] towns=%d armies=%d battles=%d soldiers=%d" %
-		[Game.town_order.size(), Game.armies.size(), Game.engagements.size(), soldier_count()])
+	print("[stress] towns=%d armies=%d battles=%d soldiers=%d quality=%s" %
+		[Game.town_order.size(), Game.armies.size(), Game.engagements.size(), soldier_count(),
+		Settings.GRAPHICS_LABELS[Settings.graphics_quality]])
 
 
 func _prepare_towns() -> void:
@@ -238,8 +243,9 @@ func _process(_delta: float) -> void:
 		_reported = true
 		_restore_clock()
 		var n: float = maxf(sampled_frames, 1)
-		print("[stress] summary frames=%d mean_frame=%.2fms mean_draws=%.1f mean_nodes=%.1f mean_objects=%.1f" %
-			[sampled_frames, _frame_ms / n, _draw_calls / n, _nodes / n, _objects / n])
+		print("[stress] summary frames=%d mean_frame=%.2fms mean_draws=%.1f mean_nodes=%.1f mean_objects=%.1f quality=%s" %
+			[sampled_frames, _frame_ms / n, _draw_calls / n, _nodes / n, _objects / n,
+			Settings.GRAPHICS_LABELS[Settings.graphics_quality]])
 		if not OS.has_feature("web"):
 			get_tree().quit()
 	if _driving_clock and not Game.paused:

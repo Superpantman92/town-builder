@@ -260,6 +260,7 @@ func _build_walls(town: Town) -> void:
 			wall_model_id("tower", wall_level), timber)
 		if wall_level >= 3 and i % 2 == 1:
 			MeshKit.banner(_walls, corner + Vector3(0, (tower_h + 0.5) * 1.11, 0), town.color, 2.5)
+	MeshKit.batch_wall_parts(_walls)
 
 
 func _build_gatehouse(mid: Vector3, side_len: float, h: float, color: Color, wall_level: int, breach: String) -> void:

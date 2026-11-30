@@ -68,3 +68,52 @@ static func sphere(parent: Node3D, radius: float, pos: Vector3, color: Color) ->
 static func banner(parent: Node3D, pos: Vector3, color: Color, height: float = 4.0) -> void:
 	cylinder(parent, 0.08, height, pos + Vector3(0, height / 2.0, 0), Color(0.35, 0.25, 0.15), 5)
 	box(parent, Vector3(1.4, 0.9, 0.06), pos + Vector3(0.7, height - 0.55, 0), color)
+
+
+## Plain imported models can be instanced without dropping scripts, alternate
+## surfaces, or other children from a custom replacement.
+static func rigid_mesh(model: Node3D) -> MeshInstance3D:
+	if model.get_script() != null or not model.visible:
+		return null
+	var part: MeshInstance3D
+	if model is MeshInstance3D and model.get_child_count() == 0:
+		part = model
+	elif model.get_child_count() == 1 and model.get_child(0) is MeshInstance3D:
+		part = model.get_child(0)
+	if part == null or part.get_child_count() != 0 or part.get_script() != null or not part.visible:
+		return null
+	if part.mesh == null or part.mesh.get_surface_count() != 1 or part.get_surface_override_material(0) != null:
+		return null
+	return part
+
+
+## Batch matching rigid wall panels and towers while leaving the gatehouse
+## and primitive/custom replacements as regular scene nodes.
+static func batch_wall_parts(parent: Node3D) -> void:
+	var groups: Dictionary[Mesh, Array] = {}
+	for model: Node3D in parent.get_children():
+		if not model.has_meta("model_id"):
+			continue
+		var part: MeshInstance3D = rigid_mesh(model)
+		if part == null or part.material_override != null:
+			continue
+		if not groups.has(part.mesh):
+			groups[part.mesh] = []
+		groups[part.mesh].append(model)
+	for mesh: Mesh in groups:
+		var models: Array = groups[mesh]
+		if models.size() < 2:
+			continue
+		var instance := MultiMeshInstance3D.new()
+		instance.name = "WallBatch"
+		instance.multimesh = MultiMesh.new()
+		instance.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+		instance.multimesh.mesh = mesh
+		instance.multimesh.instance_count = models.size()
+		for i: int in models.size():
+			var model: Node3D = models[i]
+			var part: MeshInstance3D = rigid_mesh(model)
+			var part_transform: Transform3D = Transform3D.IDENTITY if part == model else part.transform
+			instance.multimesh.set_instance_transform(i, model.transform * part_transform)
+			model.free()
+		parent.add_child(instance, true)

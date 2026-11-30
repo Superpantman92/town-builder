@@ -137,7 +137,7 @@ Data lives in `data/units.json` (`military`). Code: `scripts/sim/battle_sim.gd` 
 - Breach: the gate (or a segment) at 0 hp swaps the town's gate for `wall_gate_broken` (or the segment for `wall_breach`, ModelLibrary ids with primitive fallbacks) with dust, and melee from both sides fight through the 5 m gap.
 - Capture ring (ATTACK only): once the gate is open and no defender is left inside the walls (wall archers don't count), or attackers stand in the 8 m ring on the Town Hall (`capture_radius`), a 60 s banner ring starts (`capture_time`). It only runs while attackers are in the ring and pauses while any defender is in it. When it completes the town flips (section 13: the strongest attacking army needs >= 10 survivors, every building -1, stock halved). An AI lord's survivors become the garrison; the player's formed army stays a selectable army stationed in the captured site on Defend Walls (its units stay on its home town's books, issue #150). The old owner's armies raised in a captured town are re-homed to its nearest remaining town. Otherwise the army walks home. The broken gate is repaired when the siege ends.
 - Far sim: an engagement more than 140 m from the camera focus (`far_view_distance`) runs the same rules on a 0.2 s (5 Hz) tick (`far_tick`) and draws no projectiles. GUT checks near vs far win rates over 200 seeds stay within 10%.
-- Rendering: one MultiMesh per unit type per team per battle (ModelLibrary `unit_<id>` meshes when present), pooled projectile MultiMeshes per kind on a ballistic arc; beyond 230 m only the marker, strength bar and army tokens are drawn.
+- Rendering: one MultiMesh per unit type per team per battle (ModelLibrary `unit_<id>` meshes when present), pooled projectile MultiMeshes per kind on a ballistic arc. See section 23 for the battle detail distances.
 - Stress test: main menu "Stress test" (small debug button), `?stress=1` on the web build (auto-starts from the main menu once per session) or `-- --stress` opens a 300-soldier wall assault and logs FPS once a second (`[stress] ...`).
 
 ## 15. Prototype numbers added in phase 4
@@ -443,8 +443,8 @@ report with the intel level available when it arrived.
   over 250 ms. An accepted card flashes green for 80 ms before closing. Cards that move
   into the vacated slot get the same 500 ms lock.
 - The short procedural cues use 22.05 kHz mono audio. Volume defaults to 80%.
-  Mute and Reduce UI motion default to off. Reduce UI motion skips UI tweens and keeps
-  trade-card input locks in place. All three settings persist.
+  Mute and Reduce motion default to off. Reduce motion skips UI tweens, disables battle
+  shake, and keeps trade-card input locks in place. All three settings persist.
 
 ## 22. Army UX pass: one early-game army (issue #144)
 
@@ -453,3 +453,22 @@ report with the intel level available when it arrived.
 - **Training only at military buildings.** Barracks trains footmen, Archery Range archers, Siege Workshop siege. The town centre and the empty HUD have no Train; `Game.request_training(..., at_building)` refuses any other building's unit.
 - **Town centre** has only Build Population (hotkey 6) and Upgrade. One citizen costs 25 grain and a town holds at most 50 (`data/economy.json` `population`). Citizens are a workforce: each adds +2% (`bonus_per_pop`) to wood, stone, iron and grain production, on top of the fort bonus, and eats 0.5 grain per minute (`grain_upkeep_per_min`). So 10 citizens give +20% and eat 5 grain/min, and 50 give +100% and eat 25 grain/min (about one Farm L3). You can feed a big workforce, or farm surplus grain and sell it. Units eat first. With the granary empty, citizens get only the grain left over, the bonus falls to that share (solved so grain in equals grain eaten), and while the shortage lasts one citizen starves every 120 s (`starve_interval_s`). Unit desertion only counts unit upkeep, so citizens never make it worse. The top bar shows population, the applied bonus and food in vs needed (amber when short, red with no food).
 - **Selecting the army.** Space (or the HUD Army button) selects your army and centres on it; with several armies it cycles. Period (.) jumps to the latest battle. Your army is clickable within 7 map units close up and 16 zoomed out (others 60% of that); the strategic token is 1.6x larger and a selected army shows a pulsing gold plate and a gold label. Selecting never issues an order, so Return / Retreat stay on the panel for a raiding army.
+
+
+## 23. Graphics quality and battle camera (issue #157)
+
+- Graphics quality persists in Settings. Low / Medium / High allow 1 / 2 / 3 ambient actors per town,
+  use 35% / 70% / 100% of the normal particle counts and use 0× / 2× / 4× 3D MSAA.
+  Low disables sun shadows. Medium uses two splits out to 120 m. High uses four splits out to 300 m.
+  With a fresh web profile, skip the first second of active match frames and sample three seconds.
+  Select Low if the average is under 40 FPS. A saved preset takes precedence.
+- Chimney smoke and town actor detail update at 12 Hz. Ambient actors, smoke, construction workers
+  and fire effects are visible within 125 m of the camera and when their area overlaps the view.
+  Marching armies retain their normal column and use the strategic banner beyond 150 m.
+- Within 120 m, visible battles retain their detailed soldier animation, projectiles and impact FX.
+  From 120 to 165 m soldiers update at up to 12 Hz without individual combat poses.
+  Beyond 165 m the battle ring, marker and bars remain. Detail outside the camera view is culled.
+- A visible siege impact, breach or battle resolution can shake the camera for up to 420 ms.
+  Camera offsets are capped at 0.30 m, attenuate with zoom, and fall to zero 105 m from the
+  camera's focus. Double-click a battle marker to frame it at 85 m over 450 ms. Reduce motion
+  disables shake and makes that camera move immediate.

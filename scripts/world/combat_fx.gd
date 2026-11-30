@@ -182,11 +182,11 @@ func end_frame() -> void:
 
 
 func hit(battle_id: int, at: Vector3) -> void:
-	_sparks.emit(battle_id, at, _time, 4, 1.05, 4.5, 0.35, Color(1.0, 0.82, 0.38, 0.95))
+	_sparks.emit(battle_id, at, _time, Settings.particle_count(4), 1.05, 4.5, 0.35, Color(1.0, 0.82, 0.38, 0.95))
 
 
 func dust(battle_id: int, at: Vector3, amount: int, size: float) -> void:
-	_dust.emit(battle_id, at, _time, amount, size, 1.0, 1.25, Color(0.64, 0.54, 0.39, 0.60))
+	_dust.emit(battle_id, at, _time, Settings.particle_count(amount), size, 1.0, 1.25, Color(0.64, 0.54, 0.39, 0.60))
 
 
 func fall(battle_id: int, mesh: Mesh, at: Vector3, heading: Basis, tint: Color) -> void:
@@ -206,7 +206,7 @@ func fall(battle_id: int, mesh: Mesh, at: Vector3, heading: Basis, tint: Color) 
 
 
 func resolve(winner_at: Vector3, loser_at: Vector3, tint: Color) -> void:
-	_smoke.emit(-1, loser_at, _time, 16, 2.5, 4.6, FLAG_LIFETIME, Color(0.23, 0.22, 0.20, 0.78))
+	_smoke.emit(-1, loser_at, _time, Settings.particle_count(16), 2.5, 4.6, FLAG_LIFETIME, Color(0.23, 0.22, 0.20, 0.78))
 	for f: Flag in _flags:
 		if f.root.visible:
 			continue
