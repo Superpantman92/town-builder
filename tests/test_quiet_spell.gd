@@ -3,6 +3,8 @@ extends GutTest
 ## happening (advisor goal, caravan, envoy, bandit probe). QuietSpell keeps
 ## the timers and the goal; Game applies the effects. data/events.json "quiet".
 
+const ARC_HUD := preload("res://scripts/ui/arc_hud.gd")
+
 
 func before_each() -> void:
 	Game.time_limit_min = 0
@@ -156,3 +158,14 @@ func test_plain_ai_player_town_gets_no_quiet_spells() -> void:
 func test_envoy_line_for_every_lord() -> void:
 	for o: String in ["baron", "warlord", "merchant"]:
 		assert_gt(LordVoice.lines(o, "envoy").size(), 0, o)
+
+
+func test_arc_hud_shows_open_goal() -> void:
+	assert_eq(ARC_HUD.goal_text({}, 0.0), "")
+	var q := QuietSpell.new()
+	q.reset(1)
+	var g: Dictionary = q.open_goal("train", 4, 0.0)
+	q.progress("train", 1)
+	var text: String = ARC_HUD.goal_text(g, 30.0)
+	assert_string_contains(text, "1/4")
+	assert_string_contains(text, "%d gold" % int(g["reward"]))

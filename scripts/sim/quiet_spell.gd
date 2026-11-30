@@ -6,7 +6,7 @@ extends RefCounted
 ## player-focused happening: an advisor goal with a gold reward, a merchant
 ## caravan, a lord's envoy, or (after the grace period) a small bandit probe.
 ## This class keeps the timers, the seeded pick and the open goal; Game applies
-## the effects. Tuning: data/events.json "quiet". GDD section 26.
+## the effects. Tuning: data/events.json "quiet". GDD section 34.
 
 ## Last time something meaningful happened to the player.
 var last_activity: float = 0.0
