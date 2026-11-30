@@ -49,6 +49,9 @@ const ACTIONS := {
 	"merge": ["Merge", "Me", KEY_M, "Merge into an army standing here"],
 	"burn_fields": ["Burn Fields", "Bu", KEY_4, "Toggle: raids set looted fields on fire"],
 	"fight_to_last": ["Fight to the Last", "Fi", KEY_5, "Toggle: never retreat on its own (normally at 25%)"],
+	"stance_aggressive": ["Aggressive", "Ag", KEY_7, "Stance toggle: +15% damage dealt, +10% taken, faster to engage, retreats later. Off = Balanced"],
+	"stance_defensive": ["Shield Wall", "Sh", KEY_8, "Stance toggle: -35% ranged and -15% melee damage taken, -10% dealt, slower, never pursues. Off = Balanced"],
+	"stance_skirmish": ["Skirmish", "Sk", KEY_9, "Stance toggle: archers kite back from melee and loose 15% faster; retreats at 35%. Off = Balanced"],
 	"disband": ["Disband", "Di", KEY_DELETE, "Send the units back into the garrison"],
 	"intercept": ["Intercept", "In", KEY_J, "Pick one of your armies to halt on the road ahead of it"],
 }
@@ -62,7 +65,8 @@ const SETS := {
 	"fort": ["capture", "intel"],
 	"exchange": ["trade", "info"],
 	"own_army": ["attack", "raid", "defend_outskirts", "defend_walls", "halt", "return", "retreat",
-		"split", "merge", "burn_fields", "fight_to_last", "disband"],
+		"split", "merge", "burn_fields", "fight_to_last", "disband",
+		"stance_aggressive", "stance_defensive", "stance_skirmish"],
 	"enemy_army": ["intel", "intercept"],
 }
 
@@ -268,6 +272,8 @@ static func is_active(sel: Dictionary, id: String) -> bool:
 			return a.burn_fields
 		"fight_to_last":
 			return a.fight_to_last
+		"stance_aggressive", "stance_defensive", "stance_skirmish":
+			return a.stance == id.trim_prefix("stance_")
 	return false
 
 
@@ -417,6 +423,11 @@ static func disabled_reason(sel: Dictionary, id: String) -> String:
 				return "No army selected"
 			if free_armies().is_empty():
 				return "No army available"
+		"stance_aggressive", "stance_defensive", "stance_skirmish":
+			if a == null:
+				return "No army selected"
+			if a.owner != Game.PLAYER_TOWN:
+				return "Not your army"
 	return ""
 
 
@@ -607,10 +618,19 @@ static func run(sel: Dictionary, id: String) -> String:
 			Game.set_burn_fields(a.id, not a.burn_fields)
 		"fight_to_last":
 			Game.set_fight_to_last(a.id, not a.fight_to_last)
+		"stance_aggressive", "stance_defensive", "stance_skirmish":
+			toggle_stance(a, id.trim_prefix("stance_"))
 		"disband":
 			Game.disband_army(a.id)
 			return "deselect"
 	return ""
+
+
+## Stance toggle: pressing the active stance drops back to Balanced.
+static func toggle_stance(a: Army, stance_id: String) -> void:
+	var next: String = Combat.BALANCED if a.stance == stance_id else stance_id
+	if Game.set_army_stance(a.id, next) and a.owner == Game.PLAYER_TOWN:
+		Game.log_event("%s: %s stance" % [a.name if a.name != "" else "Army", Combat.stance_name(next)])
 
 
 ## Own town "Defend Walls (all garrison)": every free army at home and the

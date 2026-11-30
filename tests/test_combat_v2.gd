@@ -354,3 +354,81 @@ func test_ai_chooses_stances() -> void:
 	assert_eq(Combat.choose_stance({"footman": 10}, 3.0), "aggressive", "weak target: charge")
 	assert_eq(Combat.choose_stance({"footman": 10}, 1.2), "balanced")
 	assert_eq(Combat.choose_stance({"bowman": 8, "footman": 2}, 1.2), "skirmish", "ranged-heavy kites")
+
+
+# --- UI glue -----------------------------------------------------------------
+
+func test_stance_buttons_toggle_the_army_stance() -> void:
+	Game.new_game(33)
+	Game.ai_enabled = false
+	Game.player_town().units = {"footman": 10}
+	var a: Army = Game.create_army("player", {"footman": 5})
+	var sel: Dictionary = ActionCatalog.sel_army(a.id)
+	var ids: Array[String] = ActionCatalog.actions_for(sel)
+	for id: String in ["stance_aggressive", "stance_defensive", "stance_skirmish"]:
+		assert_true(ids.has(id), id)
+	assert_eq(ActionCatalog.disabled_reason(sel, "stance_defensive"), "")
+	ActionCatalog.run(sel, "stance_defensive")
+	assert_eq(a.stance, "defensive")
+	assert_true(ActionCatalog.is_active(sel, "stance_defensive"))
+	assert_false(ActionCatalog.is_active(sel, "stance_aggressive"))
+	ActionCatalog.run(sel, "stance_defensive")
+	assert_eq(a.stance, "balanced", "pressing the active stance turns it off")
+	Game.town("baron").units = {"footman": 10}
+	var e: Army = Game.create_army("baron", {"footman": 5})
+	assert_false(ActionCatalog.actions_for(ActionCatalog.sel_army(e.id)).has("stance_defensive"))
+
+
+func test_live_stance_change_reaches_soldiers() -> void:
+	var a := Army.new()
+	a.id = 4
+	a.units = {"footman": 6}
+	var b := Army.new()
+	b.id = 5
+	b.units = {"footman": 6}
+	var e := Engagement.create(1, a, Vector3(0, 0, -10), null, b, Vector3(0, 0, 10), null, 3)
+	a.stance = "defensive"
+	e.apply_stance(a)
+	for s: BattleSim.Soldier in e.soldiers_of(a):
+		assert_eq(s.stance, "defensive")
+	for s: BattleSim.Soldier in e.soldiers_of(b):
+		assert_eq(s.stance, "balanced")
+	assert_eq(e.stance_of(a.id), "defensive")
+
+
+func test_callouts_text_colour_and_pool() -> void:
+	var Callouts: GDScript = load("res://scripts/world/combat_callouts.gd")
+	assert_eq(Callouts.text_for("counter", 18.4), "COUNTER! 18")
+	assert_eq(Callouts.text_for("shield_wall", 4.0), "SHIELD WALL 4")
+	assert_eq(Callouts.text_for("", 12.0), "12")
+	assert_ne(Callouts.color_for("counter"), Callouts.color_for("shield_wall"))
+	var c: Node3D = Callouts.new()
+	add_child_autofree(c)
+	var pool: int = int(Combat.callout_cfg()["pool"])
+	for i: int in pool + 5:
+		c.show_callout(Vector3.ZERO, "x", Color.WHITE, false)
+	assert_eq(c.active_count(), pool, "pooled: never more labels than the pool")
+	assert_eq(c.get_child_count(), pool)
+
+
+func test_report_toast_and_panel() -> void:
+	Game.new_game(33)
+	var r: Dictionary = BattleReport.build(_report_input())
+	Game.battle_reports.append(r)
+	var toasts: VBoxContainer = load("res://scripts/ui/toasts.gd").new()
+	add_child_autofree(toasts)
+	var got: Array = []
+	toasts.connect("report_clicked", func(rep: Dictionary) -> void: got.append(rep))
+	var t: PanelContainer = toasts.push_report(r)
+	var click := InputEventMouseButton.new()
+	click.pressed = true
+	click.button_index = MOUSE_BUTTON_LEFT
+	t.gui_input.emit(click)
+	assert_eq(got.size(), 1, "clicking the toast opens the report")
+	var panel: Control = load("res://scripts/ui/battle_report_panel.gd").new()
+	add_child_autofree(panel)
+	get_tree().call_group("battle_reports", "open_list")
+	assert_eq(int(panel.get("shown_id")), 7)
+	var body: RichTextLabel = panel.find_child("Body", true, false)
+	assert_string_contains(body.text, "Spearmen: 20 -> 17")
+	Game.battle_reports.clear()

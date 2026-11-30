@@ -4,6 +4,10 @@ extends VBoxContainer
 
 const LIFETIME := 5.0
 const MAX_SHOWN := 4
+## Battle report toasts stay a little longer and open the report on click.
+const REPORT_LIFETIME := 9.0
+
+signal report_clicked(report: Dictionary)
 
 
 func _ready() -> void:
@@ -33,6 +37,38 @@ func push(line: String) -> void:
 		var old: Node = get_child(0)
 		remove_child(old)
 		old.queue_free()
+
+
+## Combat v2: a clickable battle report toast (gold edge for a win, red
+## for a defeat).
+func push_report(report: Dictionary) -> PanelContainer:
+	var p := PanelContainer.new()
+	p.name = "ReportToast"
+	p.mouse_filter = Control.MOUSE_FILTER_STOP
+	p.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	p.tooltip_text = "Open the battle report"
+	var l := Label.new()
+	l.text = BattleReport.toast_text(report) + "  [Open report]"
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size.x = 300
+	l.add_theme_font_size_override("font_size", 12)
+	match int(report.get("won", -1)):
+		1:
+			l.add_theme_color_override("font_color", UiTheme.GOLD)
+		0:
+			l.add_theme_color_override("font_color", Color(1.0, 0.55, 0.5))
+	p.add_child(l)
+	p.set_meta("age", LIFETIME - REPORT_LIFETIME)
+	p.gui_input.connect(func(ev: InputEvent) -> void:
+		var mb := ev as InputEventMouseButton
+		if mb != null and mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
+			report_clicked.emit(report))
+	add_child(p)
+	while get_child_count() > MAX_SHOWN:
+		var old: Node = get_child(0)
+		remove_child(old)
+		old.queue_free()
+	return p
 
 
 func _process(delta: float) -> void:

@@ -26,6 +26,8 @@ var grid: GridContainer
 var minimap: Control
 var queue_chips: HBoxContainer
 var toasts: VBoxContainer
+## Combat v2 battle report list / panel.
+var report_panel: Control
 var hint: PanelContainer
 var modal: PanelContainer
 var picker: PanelContainer
@@ -134,7 +136,7 @@ func _exit_tree() -> void:
 
 ## True while the pause menu or any centred modal / pop-up is open.
 func overlay_open() -> bool:
-	return modal.visible or picker.visible or form.visible or menu_popup.visible or place_trade_panel.visible or advisor_panel.visible
+	return modal.visible or picker.visible or form.visible or menu_popup.visible or place_trade_panel.visible or advisor_panel.visible or (report_panel != null and report_panel.visible)
 
 
 # --- Layout -----------------------------------------------------------------
@@ -438,6 +440,12 @@ func _build_advisor() -> void:
 	layer.add_child(advisor_panel)
 	advisor_panel.visibility_changed.connect(func() -> void: backdrop.visible = advisor_panel.visible)
 	Game.match_ended.connect(func(_won: bool) -> void: advisor_panel.close())
+	# Combat v2 battle reports (issue #153) share the advisor layer.
+	report_panel = preload("res://scripts/ui/battle_report_panel.gd").new()
+	report_panel.theme = UiTheme.get_theme()
+	layer.add_child(report_panel)
+	Game.battle_report_filed.connect(toasts.push_report)
+	toasts.report_clicked.connect(report_panel.show_report)
 
 
 func _build_menu() -> void:
@@ -718,6 +726,9 @@ func back_out() -> bool:
 		return true
 	if advisor_panel.visible:
 		advisor_panel.close()
+		return true
+	if report_panel.visible:
+		report_panel.close()
 		return true
 	if place_trade_panel.visible:
 		close_place_trade()
