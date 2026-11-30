@@ -4,13 +4,28 @@ var roads: RoadGraph
 
 
 func before_each() -> void:
-	roads = RoadGraph.from_dict(Defs.map)
+	# default: forts off
+
+	roads = RoadGraph.from_dict(MapGen.generate(1, MapGen.CLASSIC))
 
 
-func test_map_has_towns_forts_and_exchange() -> void:
+
+func after_each() -> void:
+	MapGen.set_forts_enabled(false)
+
+func test_map_has_towns_and_exchange_but_no_forts() -> void:
 	assert_eq(roads.ids_of_kind("town").size(), 4)
-	assert_eq(roads.ids_of_kind("fort").size(), 2)
+	assert_eq(roads.ids_of_kind("fort").size(), 0)
 	assert_eq(roads.ids_of_kind("exchange").size(), 1)
+	assert_true(roads.nodes.has("fort_west"), "old fort nodes stay as waypoints")
+	assert_eq(String(roads.nodes["fort_west"].get("kind", "")), "waypoint")
+
+
+func test_forts_return_when_reenabled() -> void:
+	MapGen.set_forts_enabled(true)
+	var with_forts := RoadGraph.from_dict(MapGen.generate(1, MapGen.CLASSIC))
+	assert_eq(with_forts.ids_of_kind("fort").size(), 2)
+	MapGen.set_forts_enabled(false)
 
 
 func test_one_town_per_quadrant_player_south_west() -> void:

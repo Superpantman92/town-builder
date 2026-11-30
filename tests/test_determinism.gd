@@ -7,10 +7,12 @@ const MINUTES := 15.0
 
 
 func before_each() -> void:
+	MapGen.set_forts_enabled(true)
 	Game.paused = true
 
 
 func after_each() -> void:
+	MapGen.set_forts_enabled(false)
 	Game.ai_enabled = false
 	Game.arc_enabled = false
 	Game.stop_replay()

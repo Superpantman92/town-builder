@@ -4,9 +4,14 @@ const CombatAlert := preload("res://scripts/ui/combat_alert.gd")
 
 
 func before_each() -> void:
+	MapGen.set_forts_enabled(true)
 	Game.new_game(3)
 	watch_signals(AlertBus)
 
+
+
+func after_each() -> void:
+	MapGen.set_forts_enabled(false)
 
 func test_incoming_alerts_only_for_watched_towns_and_offensive_modes() -> void:
 	var army := Army.new()

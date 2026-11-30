@@ -2,9 +2,6 @@
 	"first_at_s": 300,
 	"interval_s": [180, 300],
 	"events": {
-		"bandits": {"name": "Bandit warband", "weight": 3, "duration_s": 240,
-			"units": {"footman": 6, "spearman": 3, "bowman": 3}, "per_minute_growth": 0.06,
-			"text": "A bandit warband gathers near %s!"},
 		"harvest": {"name": "Harvest festival", "weight": 2, "duration_s": 150, "grain_per_min": 30,
 			"text": "Harvest festival: every town gathers extra grain."},
 		"plague": {"name": "Plague", "weight": 1, "duration_s": 180, "kill_every_s": 45, "min_population": 3,
@@ -27,8 +24,7 @@
 		"kinds": {
 			"goal": 3,
 			"caravan": 2,
-			"envoy": 2,
-			"probe": 2
+			"envoy": 2
 		},
 		"goal": {
 			"time_s": 180,
@@ -41,14 +37,6 @@
 		},
 		"caravan": {
 			"amount": 50
-		},
-		"probe": {
-			"min_clock_s": 360,
-			"per_minute_growth": 0.02,
-			"units": {
-				"footman": 2,
-				"bowman": 1
-			}
 		}
 	},
 	"rivalry": {

@@ -11,6 +11,7 @@ var _saved: Array = []
 
 
 func before_each() -> void:
+	MapGen.set_forts_enabled(true)
 	_saved = [Settings.path, Settings.volume, Settings.ui_scale, Settings.edge_scroll, Settings.show_hotkeys, Settings.muted, Settings.reduce_motion]
 	Settings.path = TEST_CFG
 	Game.new_game(3, "normal", 3)
@@ -18,6 +19,7 @@ func before_each() -> void:
 
 
 func after_each() -> void:
+	MapGen.set_forts_enabled(false)
 	Settings.volume = _saved[1]
 	Settings.ui_scale = _saved[2]
 	Settings.edge_scroll = _saved[3]

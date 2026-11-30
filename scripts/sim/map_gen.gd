@@ -23,6 +23,26 @@ const LANDMARKS := {
 }
 const NEUTRAL_NAMES: Array[String] = ["Briarholt", "Rook's Rest"]
 
+## When false (data/map.json `forts_enabled`), generated and classic maps keep
+## the old fort road nodes as waypoints but spawn no fort sites. The placement
+## and capture code stays in place so forts can be turned back on later.
+static func forts_enabled() -> bool:
+	return bool(Defs.map.get("forts_enabled", true))
+
+
+static func set_forts_enabled(on: bool) -> void:
+	Defs.map["forts_enabled"] = on
+
+
+static func apply_fort_flag(map: Dictionary) -> Dictionary:
+	if forts_enabled():
+		return map
+	map["forts"] = []
+	for node: Dictionary in map.get("nodes", []):
+		if String(node.get("kind", "")) == "fort":
+			node["kind"] = "waypoint"
+	return map
+
 
 static func generate(seed_value: int, style: String = CLASSIC, map_size: String = NORMAL,
 		ai_count: int = 3, roster: Dictionary = {}) -> Dictionary:
@@ -34,7 +54,7 @@ static func generate(seed_value: int, style: String = CLASSIC, map_size: String 
 					t["owner"] = "neutral"
 					t["capital"] = false
 					t["color"] = "#a79a79"
-		return classic
+		return apply_fort_flag(classic)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
 	var radius: float = float(TOWN_RADII.get(map_size, TOWN_RADII[NORMAL])) + rng.randf_range(-4.0, 4.0)
@@ -119,9 +139,12 @@ static func generate(seed_value: int, style: String = CLASSIC, map_size: String 
 			_link(map, towns[0]["id"], bypass)
 			_link(map, bypass, towns[1]["id"])
 
-	_add_forts(map, approaches, radius, rotation)
+	if forts_enabled():
+		_add_forts(map, approaches, radius, rotation)
+	else:
+		map["forts"] = []
 	_add_scenery(map, rng, approaches, rotation)
-	return map
+	return apply_fort_flag(map)
 
 
 static func _towns(map_size: String, ai_count: int, roster: Dictionary) -> Array:

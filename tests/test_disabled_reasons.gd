@@ -8,12 +8,14 @@ extends GutTest
 
 
 func before_each() -> void:
+	MapGen.set_forts_enabled(true)
 	Game.new_game(17)
 	Game.paused = true
 	Game.ai_enabled = false
 
 
 func after_each() -> void:
+	MapGen.set_forts_enabled(false)
 	Game.paused = false
 
 

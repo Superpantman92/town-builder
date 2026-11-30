@@ -1,7 +1,7 @@
 class_name WorldEvents
 extends RefCounted
-## Issue #164 world events: every few minutes a data-driven event (bandits,
-## harvest festival, plague, iron vein, mercenary company, winter) with a
+## Issue #164 world events: every few minutes a data-driven event (harvest
+## festival, plague, iron vein, mercenary company, winter) with a
 ## timer. This class schedules and tracks them with its own seeded RNG so
 ## the main match RNG stays untouched; Game applies the effects.
 ## Tuning: data/events.json.

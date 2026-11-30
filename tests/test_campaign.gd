@@ -280,17 +280,14 @@ func test_timeout_defeat_keeps_progress_locked() -> void:
 	assert_true(Game.voice.feed.is_empty())
 
 
-func test_alliance_and_fort_finish_the_same_mission() -> void:
+func test_alliance_and_battles_finish_the_same_mission() -> void:
 	_start(4)
 	var t: Town = Game.player_town()
 	assert_true(Game.propose_alliance(t.owner, "merchant"))
-	var a: Army = _rally_army()
-	if a == null:
-		return
-	assert_true(Game.issue_order(a.id, Army.Order.ATTACK, "fort_west"))
-	_step_for(360)
-	assert_eq(Game.site("fort_west").owner, Game.PLAYER_TOWN)
+	Game.stats["battles_won"] = 2
+	Game.step(1.0)
 	assert_eq(Game.match_winner, Game.PLAYER_TOWN)
+	assert_eq(Game.forts.size(), 0)
 
 
 func test_campaign_crowns_take_priority_over_skirmish_conditions() -> void:
@@ -298,11 +295,12 @@ func test_campaign_crowns_take_priority_over_skirmish_conditions() -> void:
 	assert_eq(Game.crown_target_for(Game.PLAYER_TOWN), 10)
 	assert_eq(Game.crown_target_for("baron"), Crowns.target())
 	var t: Town = Game.player_town()
-	t.set_level("town_hall", 3)
-	for fort: String in Game.forts:
-		Game.site(fort).owner = Game.PLAYER_TOWN
+	t.set_level("town_hall", 5)
+	Game.crowns.milestones = {"great_walls": Game.PLAYER_TOWN, "grand_market": Game.PLAYER_TOWN,
+		"royal_treasury": Game.PLAYER_TOWN, "great_host": Game.PLAYER_TOWN}
 	Game.step(1.0)
 	assert_eq(Game.crowns_of(Game.PLAYER_TOWN), 10)
+	assert_eq(Game.forts.size(), 0)
 	assert_eq(Game.match_reason, "objectives")
 	assert_eq(Game.campaign.stars(), 1)
 

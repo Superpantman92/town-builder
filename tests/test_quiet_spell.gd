@@ -1,6 +1,6 @@
 extends GutTest
 ## Issue #187 quiet spells: after a quiet stretch the player gets one
-## happening (advisor goal, caravan, envoy, bandit probe). QuietSpell keeps
+## happening (advisor goal, caravan, envoy). QuietSpell keeps
 ## the timers and the goal; Game applies the effects. data/events.json "quiet".
 
 const ARC_HUD := preload("res://scripts/ui/arc_hud.gd")
@@ -123,24 +123,12 @@ func test_caravan_gives_the_scarcest_resource() -> void:
 	assert_almost_eq(float(t.stock["stone"]), 10.0 + float(QuietSpell.sub("caravan")["amount"]), 0.001)
 
 
-func test_probe_waits_for_grace_and_min_clock() -> void:
-	Game.difficulty = "hard"
-	Game.clock = 10.0
-	assert_false(Game._quiet_can("probe"), "never in the opening")
-	Game.clock = maxf(float(QuietSpell.sub("probe")["min_clock_s"]), Difficulty.player_grace_s("hard")) + 1.0
-	assert_true(Game._quiet_can("probe"))
-	var text: String = Game._quiet_fire("probe")
-	assert_ne(text, "")
-	var scouts: int = 0
+func test_bandit_probes_are_gone() -> void:
+	assert_false((QuietSpell.cfg().get("kinds", {}) as Dictionary).has("probe"))
+	assert_true(QuietSpell.sub("probe").is_empty())
+	assert_eq(Game._quiet_fire("probe"), "")
 	for a: Army in Game.armies:
-		if a.owner == "bandits":
-			scouts = Town.count_units(a.units)
-	var want: int = 0
-	for u: String in (QuietSpell.sub("probe")["units"] as Dictionary):
-		want += int(QuietSpell.sub("probe")["units"][u])
-	assert_between(scouts, want, want * 2, "a small band, not a warband")
-	assert_false(Game._quiet_can("probe"), "one bandit band at a time")
-	Game.difficulty = "normal"
+		assert_ne(a.owner, "bandits")
 
 
 func test_plain_ai_player_town_gets_no_quiet_spells() -> void:

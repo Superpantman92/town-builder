@@ -8,6 +8,7 @@ var map: Control
 
 
 func before_each() -> void:
+	MapGen.set_forts_enabled(true)
 	Game.new_game(41)
 	Game.paused = true
 	Game.ai_enabled = false
@@ -19,6 +20,7 @@ func before_each() -> void:
 
 
 func after_each() -> void:
+	MapGen.set_forts_enabled(false)
 	Game.paused = false
 
 

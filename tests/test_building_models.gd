@@ -8,7 +8,12 @@ const FORT_SCENE := preload("res://scenes/art/fort.tscn")
 const TownVisual := preload("res://scripts/world/town_visual.gd")
 
 
+
+func before_each() -> void:
+	MapGen.set_forts_enabled(true)
+
 func after_each() -> void:
+	MapGen.set_forts_enabled(false)
 	ModelLibrary.reload()
 
 
@@ -169,6 +174,7 @@ func test_gate_model_scales_to_the_door_opening() -> void:
 
 
 func test_fort_replaces_the_gate_when_breached() -> void:
+	Game.new_game(3)
 	var site: Town = Game.site("fort_west")
 	var previous_breach: String = site.breach
 	site.breach = ""

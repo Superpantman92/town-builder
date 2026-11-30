@@ -5,12 +5,14 @@ var _saved: Array = []
 
 
 func before_each() -> void:
+	MapGen.set_forts_enabled(true)
 	_saved = [Settings.graphics_quality, Settings.day_night, Settings.reduce_motion]
 	Game.new_game(3, "normal", 3)
 	Game.paused = true
 
 
 func after_each() -> void:
+	MapGen.set_forts_enabled(false)
 	Settings.graphics_quality = _saved[0]
 	Settings.day_night = _saved[1]
 	Settings.reduce_motion = _saved[2]

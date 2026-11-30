@@ -1,6 +1,6 @@
 {
 	"loop_interval": 15.0,
-	"player_grace_period": 360.0,
+	"player_grace_period": 1200.0,
 	"difficulty": {
 		"easy": 0.8,
 		"normal": 1.0,

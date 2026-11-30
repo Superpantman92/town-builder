@@ -5,12 +5,17 @@ const Runner := preload("res://tests/sim_runner.gd")
 
 
 func before_each() -> void:
+	MapGen.set_forts_enabled(true)
 	Game.new_game(7)
 	# These tests were written for a 6-footman garrison (E1 starts with 4).
 	for id: String in Game.town_order:
 		(Game.towns[id] as Town).units = {"footman": 6}
 	Game.paused = true
 
+
+
+func after_each() -> void:
+	MapGen.set_forts_enabled(false)
 
 func after_all() -> void:
 	Game.paused = false

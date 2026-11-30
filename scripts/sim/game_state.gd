@@ -263,7 +263,7 @@ func new_game(seed_value: int = -1, p_difficulty: String = "", p_ai_count: int =
 	forts.clear()
 	armies.clear()
 	_next_army_id = 1
-	for f: Dictionary in map_data["forts"]:
+	for f: Dictionary in (map_data["forts"] if MapGen.forts_enabled() else []):
 		var node: Dictionary = roads.nodes[f["id"]]
 		var fort: Dictionary = mission.get("fort_start", {}).get(f["id"], {})
 		forts[f["id"]] = Town.create_fort(f["id"], node["name"],
@@ -4989,13 +4989,6 @@ func _player_run_by_plain_ai() -> bool:
 
 func _quiet_can(kind: String) -> bool:
 	match kind:
-		"probe":
-			if Difficulty.in_grace(clock, difficulty) or clock < float(QuietSpell.sub("probe").get("min_clock_s", 360.0)):
-				return false
-			for a: Army in armies:
-				if a.owner == "bandits":
-					return false
-			return true
 		"goal":
 			return quiet.goal.is_empty()
 		"envoy":
@@ -5046,13 +5039,6 @@ func _quiet_fire(kind: String) -> String:
 			treaties.next_player_proposal = minf(treaties.next_player_proposal, clock)
 			_ai_propose(lord, PLAYER_TOWN)
 			return "%s sends an envoy to %s" % [owner_name(lord), t.display_name]
-		"probe":
-			var p: Dictionary = QuietSpell.sub("probe")
-			var a: Army = _spawn_bandits(t.id, {"units": p.get("units", {"footman": 2}), "per_minute_growth": float(p.get("per_minute_growth", 0.0))})
-			if a == null:
-				return ""
-			a.name = "Bandit scouts"
-			return "Bandit scouts probe the fields of %s" % t.display_name
 	return ""
 
 
@@ -5083,13 +5069,6 @@ func start_world_event(kind: String, town_id: String = "", overrides: Dictionary
 	var place: String = town(town_id).display_name if town(town_id) != null else ""
 	var text: String = String(d.get("text", e["name"]))
 	match kind:
-		"bandits":
-			var a: Army = _spawn_bandits(town_id, d)
-			if a == null:
-				world_events.active.erase(e)
-				return {}
-			e["army"] = a.id
-			text = text % place
 		"plague", "iron_vein":
 			text = text % place
 		"mercenaries":
@@ -5101,26 +5080,25 @@ func start_world_event(kind: String, town_id: String = "", overrides: Dictionary
 	return e
 
 
-## Town an event hits: bandits pick the weakest held town, plague and the
-## iron vein a random one.
-func _event_town(kind: String) -> String:
+## Town an event hits (plague, iron vein): a random held town.
+func _event_town(_kind: String) -> String:
 	var ids: Array[String] = []
 	for id: String in town_order:
-		var t: Town = towns[id]
-		if t.owner == PLAYER_TOWN and Difficulty.in_grace(clock, difficulty) and kind == "bandits":
-			continue
 		ids.append(id)
 	if ids.is_empty():
 		return ""
-	if kind == "bandits":
-		ids.sort_custom(func(a: String, b: String) -> bool:
-			return AiController.defence(towns[a]) < AiController.defence(towns[b]))
-		return ids[0]
 	return ids[world_events.rng.randi() % ids.size()]
 
 
 ## `far` (issue #195 invasions): land at the farthest waypoint instead.
+## Used for late-game peasant revolts and foreign hosts (owner stays "bandits"
+## so old saves that stored that owner still load; the army's display name is
+## "Peasant rebels" or "Foreign host"). Not used for the removed bandit events.
 func _spawn_bandits(town_id: String, d: Dictionary, far: bool = false) -> Army:
+	return _spawn_raiding_host(town_id, d, "bandits", far)
+
+
+func _spawn_raiding_host(town_id: String, d: Dictionary, p_owner: String = "bandits", far: bool = false, display_name: String = "") -> Army:
 	if not towns.has(town_id):
 		return null
 	var at: Vector3 = roads.position_of(town_id)
@@ -5134,15 +5112,20 @@ func _spawn_bandits(town_id: String, d: Dictionary, far: bool = false) -> Army:
 	if spawn == "":
 		return null
 	var grow: float = 1.0 + float(d.get("per_minute_growth", 0.0)) * clock / 60.0
-	# Issue #167: difficulty event harshness scales the warband (never the AI's).
+	# Issue #167: difficulty event harshness scales a wave aimed at the player.
 	if towns[town_id].owner == PLAYER_TOWN:
 		grow *= Difficulty.mult("event_harshness", difficulty)
 	var units: Dictionary = {}
 	for u: String in (d.get("units", {}) as Dictionary):
 		units[u] = maxi(1, roundi(float(d["units"][u]) * grow))
-	var a := Army.create(_next_army_id, "bandits", spawn, town_id, Army.Mode.RAID, units, roads)
+	var a := Army.create(_next_army_id, p_owner, spawn, town_id, Army.Mode.RAID, units, roads)
 	_next_army_id += 1
-	a.name = "Bandit warband"
+	if display_name != "":
+		a.name = display_name
+	elif p_owner == "bandits":
+		a.name = "Hostile host"
+	else:
+		a.name = "%s's raid" % owner_name(p_owner)
 	a.disband_on_return = true
 	a.order = Army.Order.RAID
 	a.order_target = town_id
@@ -5198,9 +5181,6 @@ func _apply_world_event(e: Dictionary, dt: float) -> void:
 		"mercenaries":
 			if ai_enabled and clock - float(e["started"]) >= float(d.get("ai_take_after_s", 40)):
 				_ai_hire_mercenaries(e, d)
-		"bandits":
-			if army(int(e.get("army", -1))) == null:
-				e["until"] = clock
 
 
 static func _event_add(t: Town, res: String, amount: float) -> void:
@@ -5294,6 +5274,25 @@ func load_match(slot: String) -> String:
 
 ## Called by SaveGame.restore after every object is back.
 func _after_load() -> void:
+	# Old saves may still hold fort sites, "fort" road nodes, or a bandit
+	# warband. Honour the current flags: drop forts when they are disabled,
+	# and ignore leftover bandit raids (late-game rebels / invasions stay).
+	if not map_data.is_empty():
+		map_data = MapGen.apply_fort_flag(map_data.duplicate(true))
+	if not MapGen.forts_enabled():
+		for id: String in roads.nodes:
+			var n: Dictionary = roads.nodes[id]
+			if String(n.get("kind", "")) == "fort":
+				n["kind"] = "waypoint"
+		forts.clear()
+	if world_events != null:
+		for ev: Dictionary in world_events.active.duplicate():
+			if String(ev.get("kind", "")) == "bandits":
+				world_events.active.erase(ev)
+	for a: Army in armies.duplicate():
+		if a.owner == "bandits" and String(a.name).begins_with("Bandit"):
+			armies.erase(a)
+			warnings.erase(a.id)
 	for e: Engagement in engagements:
 		_wire_combat(e)
 	update_production_bonuses()
@@ -8107,12 +8106,15 @@ func _campaign_step() -> void:
 
 func _campaign_raids(mission: Dictionary) -> void:
 	var times: Array = mission.get("raid_times_s", [])
+	var lord: String = String(mission.get("raid_owner", mission.get("lord", "warlord")))
+	var wave_name: String = String(mission.get("raid_name", ""))
 	while campaign.next_raid < times.size() and clock >= float(times[campaign.next_raid]):
-		var e: Dictionary = start_world_event("bandits", PLAYER_TOWN, mission.get("raid_force", {}))
-		if e.is_empty():
+		var a: Army = _spawn_raiding_host(PLAYER_TOWN, mission.get("raid_force", {}), lord, false, wave_name)
+		if a == null:
 			break
-		campaign.raid_armies.append(int(e["army"]))
+		campaign.raid_armies.append(a.id)
 		campaign.next_raid += 1
+		log_event("%s approaches %s" % [a.name, player_town().display_name if player_town() != null else "your town"])
 	for id: int in campaign.raid_armies.duplicate():
 		var raider: Army = army(id)
 		if raider == null or raider.mode == Army.Mode.RETURN:
