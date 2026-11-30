@@ -83,7 +83,7 @@
 		"invest_bias": {"baron": 0.8, "merchant": 0.85, "warlord": 0.45, "player": 0.6},
 		"assault_now_ratio": 2.2,
 		"invest_below_ratio": 1.6,
-		"assault_ready_ratio": {"baron": 1.4, "merchant": 1.6, "warlord": 1.05, "player": 1.3},
+		"assault_ready_ratio": {"baron": 1.8, "merchant": 2.0, "warlord": 1.3, "player": 1.5},
 		"sally_ratio": 0.8,
 		"desperate_sally_ratio": 0.45,
 		"aid_once": true,
