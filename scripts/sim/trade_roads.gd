@@ -346,6 +346,8 @@ func ship_block_reason(seller_id: String, buyer_id: String) -> String:
 	var b: Town = Game.town(buyer_id)
 	if s == null or b == null:
 		return "No such town"
+	if Game.invested(seller_id) or Game.invested(buyer_id):
+		return "%s is under siege" % (s.display_name if Game.invested(seller_id) else b.display_name)
 	if embargoed(s.owner, b.owner):
 		return "Embargo between %s and %s" % [Game.owner_name(s.owner), Game.owner_name(b.owner)]
 	if route(seller_id, buyer_id, b.owner, s.owner).is_empty():
