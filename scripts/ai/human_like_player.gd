@@ -449,6 +449,10 @@ func _allies() -> String:
 			var target: String = Game._joint_site(owner, ally)
 			if target == "" or Game.joint_block_reason(owner, ally, target) != "":
 				continue
+			# Round 8: like a player reading the scout report, only when both
+			# armies together outmatch the target.
+			if Game._joint_strength(owner, ally, target) < AllianceOps.c("joint_ops", "propose_ratio", 0.0):
+				continue
 			# Like a human: "in half a minute", leaving time to get ready.
 			var r: Dictionary = Game.propose_joint_attack(owner, ally, target, now + 30.0)
 			if bool(r.get("accepted", false)):
