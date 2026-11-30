@@ -23,7 +23,12 @@ func test_layout_hooks() -> void:
 	assert_false(ui.build_button.get_global_rect().intersects(main.arc_hud.get_global_rect()))
 	assert_not_null(ui.get_node("CommandPanel/Zones/Portrait/TownCard"), "bottom-left town card")
 	assert_not_null(ui.get_node("CommandPanel/Zones/Portrait/QueueBar"), "queue bar under the card")
-	assert_not_null(ui.get_node("CommandPanel/Zones/MinimapZone/Frame"), "framed minimap")
+	var frame: Control = ui.get_node("CommandPanel/Zones/MinimapZone/Frame")
+	var viewport_frame: Control = ui.get_node("ViewportFrame")
+	assert_eq(frame.mouse_filter, Control.MOUSE_FILTER_IGNORE)
+	assert_eq(viewport_frame.mouse_filter, Control.MOUSE_FILTER_IGNORE)
+	assert_eq(frame.get_global_rect(), ui.minimap.get_global_rect())
+	assert_eq(viewport_frame.get_global_rect(), ui.get_viewport_rect())
 	var crest: TextureRect = ui.find_child("Crest", true, false)
 	assert_not_null(crest.texture, "crest is an SVG icon, not a glyph")
 	for n: String in ["ArmiesButton", "DiplomacyButton", "LogButton", "MenuButton"]:
@@ -265,3 +270,20 @@ func test_plot_opens_the_build_grid_with_reasons() -> void:
 	assert_false(tab._rows.has("woodcutter"), "production goes outside: not offered inside")
 	assert_string_starts_with((tab._rows["siege_workshop"]["button"] as Button).tooltip_text, "Plots 8/8")
 	Game.paused = false
+
+
+func test_toasts_stay_on_one_line_and_cap_the_stack() -> void:
+	var toasts: VBoxContainer = preload("res://scripts/ui/toasts.gd").new()
+	add_child_autofree(toasts)
+	toasts.size.x = 180.0
+	for i: int in 7:
+		toasts.push("Build finished\n%s" % "More detail. ".repeat(i + 1))
+	await wait_process_frames(2)
+	assert_eq(toasts.get_child_count(), 4)
+	assert_eq(toasts.size.x, 180.0)
+	for panel: PanelContainer in toasts.get_children():
+		var label: Label = panel.get_child(0)
+		assert_eq(label.get_line_count(), 1)
+		assert_false(label.text.contains("\n"))
+		assert_eq(label.mouse_filter, Control.MOUSE_FILTER_IGNORE)
+		assert_eq(panel.mouse_filter, Control.MOUSE_FILTER_IGNORE)

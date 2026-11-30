@@ -20,7 +20,6 @@ var _want_amt: SpinBox
 var _swap_give: OptionButton
 var _swap_want: OptionButton
 var _swap_amt: SpinBox
-var _rate_info: Label
 var _route_pref: OptionButton
 var _escort: SpinBox
 var _roads_info: Label
@@ -147,11 +146,6 @@ func _ready() -> void:
 	_roads_info.add_theme_font_size_override("font_size", 11)
 	_roads_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	roads_row.add_child(_roads_info)
-	_rate_info = _lbl("")
-	_rate_info.name = "OrderBookRates"
-	_rate_info.add_theme_font_size_override("font_size", 11)
-	_rate_info.add_theme_color_override("font_color", Color(UiTheme.TEXT, 0.75))
-	col.add_child(_rate_info)
 	_status = _lbl("")
 	outer.add_child(_status)
 	Game.diplomacy_changed.connect(refresh)
@@ -193,18 +187,6 @@ func _break_treaty(o: String) -> void:
 	if not list.is_empty():
 		Game.break_treaty(Game.PLAYER_TOWN, int(list[0]["id"]))
 		_say(true, "Treaty broken. Every lord will remember.", "")
-
-
-func _process(_delta: float) -> void:
-	if visible and _rate_info != null:
-		var parts: PackedStringArray = []
-		for r: String in RES:
-			var rate: Dictionary = Game.market_rate(r)
-			if int(rate["ratio"]) > 0:
-				parts.append("%s %d:1 (%s)" % [r.capitalize(), int(rate["ratio"]), String(rate["seller_name"])])
-			else:
-				parts.append("%s no asks" % r.capitalize())
-		_rate_info.text = "Order book: " + " · ".join(parts) + " · Bank fallback 1g/8"
 
 
 ## Trade with a rival from its town card: preselects it as the partner.

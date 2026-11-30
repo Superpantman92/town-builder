@@ -12,6 +12,7 @@ signal select_army_requested
 
 const GRID_COLS := 5
 const GRID_SLOTS := 15
+const Frame := preload("res://scripts/ui/hud_frame.gd")
 
 var selection: Dictionary = ActionCatalog.sel_none()
 ## "attack" / "raid" while waiting for a target click, else "".
@@ -94,6 +95,10 @@ func _ready() -> void:
 	top_bar.log_pressed.connect(func() -> void: _toggle(log_panel))
 	top_bar.menu_pressed.connect(func() -> void: _toggle(menu_popup))
 	_build_panel()
+	var hud_frame: Control = Frame.new()
+	hud_frame.name = "ViewportFrame"
+	hud_frame.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(hud_frame)
 	toasts = preload("res://scripts/ui/toasts.gd").new()
 	(toast_parent if toast_parent != null else self).add_child(toasts)
 	_build_hint()
@@ -273,12 +278,16 @@ func _build_panel() -> void:
 	right.size_flags_vertical = Control.SIZE_SHRINK_END
 	right.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(right)
-	var frame := Panel.new()
-	frame.name = "Frame"
-	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	right.add_child(frame)
+	var backing := Panel.new()
+	backing.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	right.add_child(backing)
 	minimap = preload("res://scripts/ui/minimap.gd").new()
 	right.add_child(minimap)
+	var frame: Control = Frame.new()
+	frame.name = "Frame"
+	frame.span = 22.0
+	frame.rim = 4.0
+	right.add_child(frame)
 	# Issue #150: clicking the player's party on the minimap selects it.
 	minimap.connect("army_clicked", func(id: int) -> void: select(ActionCatalog.sel_army(id)))
 	minimap.connect("battle_clicked", open_battle_panel)
