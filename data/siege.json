@@ -1,0 +1,92 @@
+{
+	"_doc": "Issue #212 siege warfare (GDD section 46). Read via SiegeWarfare.cfg(). Times in game seconds, wood/stone/gold in stock units, HP in wall hit points.",
+	"enabled": true,
+	"camp": {
+		"tick_s": 1.0,
+		"camp_distance": 26.0,
+		"food_drain_share_per_s": 0.0065,
+		"food_drain_min_per_s": 0.6,
+		"food_drain_per_unit_per_s": 0.01,
+		"fort_store_s": 110.0,
+		"starve_morale_per_s": 0.0125,
+		"fed_morale_per_s": 0.0008,
+		"morale_floor_fed": 0.55,
+		"morale_damage_min": 0.55,
+		"surrender_morale": 0.0,
+		"max_camp_s": 330.0,
+		"sally_win_morale": 0.15,
+		"sally_loss_morale": -0.12,
+		"relief_win_morale": 0.25
+	},
+	"engines": {
+		"ladders": {"name": "Ladders", "cost": {"wood": 30}, "time_s": 14.0},
+		"ram": {"name": "Ram", "cost": {"wood": 60}, "time_s": 30.0},
+		"tower": {"name": "Siege tower", "cost": {"wood": 110}, "time_s": 50.0},
+		"catapult": {"name": "Catapult", "cost": {"wood": 80, "stone": 20}, "time_s": 40.0}
+	},
+	"engine_order": ["ladders", "ram", "tower", "catapult"],
+	"needs": {
+		"0": [[]],
+		"1": [["ladders"], ["ram"]],
+		"2": [["ram"], ["ladders", "tower"]],
+		"3": [["ram", "tower"], ["ram", "catapult"]],
+		"4": [["ram", "tower", "catapult"]],
+		"5": [["ram", "tower", "catapult"]]
+	},
+	"assault": {
+		"ladder_share": 0.3,
+		"ladder_loss": 0.35,
+		"ram_gate_share": 0.65,
+		"tower_wall_accuracy_mult": 0.55,
+		"catapult_gate_share": 0.2,
+		"oil_kill_share": 0.12
+	},
+	"walls": {
+		"sections": 4,
+		"catapult_dps": 9.0,
+		"engine_catapult_dps": 14.0,
+		"stone_wall_level": 3,
+		"stone_wall_mult": 0.5,
+		"repair_hp_per_s": 18.0,
+		"repair_stone_per_hp": 0.06
+	},
+	"defence": {
+		"sally_share": 0.65,
+		"sally_shock": 0.35,
+		"sally_cooldown_s": 60.0,
+		"oil_cost": {"wood": 30, "gold": 15},
+		"archers_food_mult": 1.4,
+		"archer_attrition_per_s": 0.0018,
+		"archer_min_ranged": 3
+	},
+	"lord_lines": {
+		"baron": {
+			"camp": ["My tents ring {place}. We can wait longer than your granary.", "{place} is invested. Open the gates and spare your people."],
+			"starved": ["{place} opened its gates to hunger, not to steel.", "A siege won without a charge. The Baron's way."],
+			"broken": ["{place} holds - for now.", "The siege of {place} is lifted. This is not over."],
+			"relief": ["My banners ride to break the siege of {place}!"]
+		},
+		"warlord": {
+			"camp": ["Dig in around {place}. Build the ram.", "{place} is surrounded. Starve, or face the ladders."],
+			"starved": ["{place} starved like a cornered rat.", "Hunger took {place}. My axes will take the rest."],
+			"broken": ["Fine. {place} lives another day.", "Bah! The camp at {place} is broken."],
+			"relief": ["Ride for {place}! Smash their camp!"]
+		},
+		"merchant": {
+			"camp": ["No grain goes in or out of {place} without my say.", "My camp at {place} costs less than a battle."],
+			"starved": ["{place} could not pay the price of bread.", "Hunger is a fine negotiator. {place} is mine."],
+			"broken": ["The siege of {place} was a poor investment.", "We withdraw from {place}. For now."],
+			"relief": ["My hired swords march to free {place}."]
+		}
+	},
+	"ai": {
+		"invest_bias": {"baron": 0.8, "merchant": 0.85, "warlord": 0.45, "player": 0.6},
+		"assault_now_ratio": 2.2,
+		"invest_below_ratio": 1.6,
+		"assault_ready_ratio": {"baron": 1.8, "merchant": 2.0, "warlord": 1.3, "player": 1.5},
+		"sally_ratio": 0.8,
+		"desperate_sally_ratio": 0.45,
+		"aid_once": true,
+		"aid_after_s": 95.0
+	}
+}

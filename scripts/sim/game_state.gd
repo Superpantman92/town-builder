@@ -1083,6 +1083,7 @@ func _step_world(dt: float) -> void:
 		resources_changed.emit(id)
 	_assign_step()
 	_life_step(dt)
+	_siege_step(dt)
 	_step_trade_maintenance()
 	trade_roads.step(dt)
 	if ai_enabled and campaign.allows("diplomacy"):
@@ -1245,6 +1246,8 @@ func _remove_away(home: Town, owner: String, units: Dictionary) -> void:
 func _on_arrival(a: Army) -> void:
 	if a.reinforce_target >= 0:
 		_step_walker(a, 0.0)
+		return
+	if _siege_relief_arrival(a):
 		return
 	if a.order != Army.Order.NONE and a.order != Army.Order.ATTACK and a.order != Army.Order.RAID:
 		_on_order_reached(a)
@@ -3078,7 +3081,18 @@ func _order_battle(a: Army, home: Town, dest: Town) -> void:
 		else:
 			a.turn_home()
 		return
-	_start_siege(a, home, dest)
+	# Issue #212: friends of a siege camp join it; a new attacker may invest.
+	var camp: Dictionary = siege_camp(dest.id)
+	if not camp.is_empty() and (String(camp["owner"]) == a.owner or diplomacy.allied(String(camp["owner"]), a.owner)):
+		_camp_add_army(camp, a, dest)
+		return
+	if camp.is_empty() and _siege_wants_camp(a, dest):
+		_siege_open_camp(a, dest)
+		return
+	var e: Engagement = _start_siege(a, home, dest)
+	if a.mode == Army.Mode.CAPTURE:
+		sieges.assault_start[e.id] = clock
+		sieges.bump("assaults")
 
 
 ## The live siege at `site_id`, or null.
@@ -3435,6 +3449,8 @@ func _end_engagement(e: Engagement) -> void:
 	if first[0] != null and first[1] != null:
 		road_battle_resolved.emit(first[0], first[1], result)
 	_file_report(e, win, {"loot": pool if win >= 0 else {}})
+	if sieges.field_battles.has(e.id):
+		_siege_field_done(e, win)
 	engagement_ended.emit(e)
 
 
@@ -3557,9 +3573,19 @@ func _end_siege(e: Engagement) -> void:
 			else:
 				var why: String = " (%s)" % result.note if result.note != "" else ""
 				log_event("Siege of %s failed%s: attackers lost %d units" % [dest.display_name, why, Town.count_units(result.attacker_losses)])
-	if dest.breach != "":
-		dest.breach = ""
+	# Issue #212: a wall brought down stays breached until repaired; a broken
+	# gate is rebuilt after the fight.
+	if e.sim.wall_breached and not SiegeWarfare.breached(dest):
+		SiegeWarfare.break_section(dest)
+		sieges.bump("breaches")
+	var breach_now: String = "wall" if SiegeWarfare.breached(dest) else ""
+	if dest.breach != breach_now:
+		dest.breach = breach_now
 		walls_changed.emit(dest.id)
+	if sieges.assault_start.has(e.id):
+		sieges.note_length(clock - float(sieges.assault_start[e.id]))
+		sieges.assault_start.erase(e.id)
+		sieges.bump("assault_captures" if captured else ("assault_wins" if win == BattleSim.ATTACKER else "assault_fails"))
 	if lead != null:
 		battle_resolved.emit(lead, dest.id, result)
 	var carried: Dictionary = {}
@@ -4495,6 +4521,7 @@ func _arc_reset() -> void:
 	_diplo_reset()
 	_late_reset()
 	_life_reset()
+	_siege_reset()
 	crowns.rescore(lords(), _arc_sites())
 	crowns.sample(0.0, true)
 	if not trade_completed.is_connected(_arc_on_trade):
@@ -7092,13 +7119,16 @@ func _ops_step() -> void:
 			# Round 9: a joint-raid leg is busy until it turns home with its loot.
 			if String(o.get("mode", "attack")) == "raid" and ar.mode == Army.Mode.RAID:
 				standing = false
+			# Issue #212: a leg in a siege camp is still attacking.
+			if not camp_of_army(ar.id).is_empty():
+				standing = false
 			if not AllianceOps.leg_done(ar.mode == Army.Mode.RETURN, ar.engagement_id >= 0, standing):
 				all_arrived = false
 		if not AllianceOps.is_open(o):
 			continue
 		if all_arrived and not any_fighting and siege_at(String(o["target"])) == null:
 			_finish_op(o, AllianceOps.op_won(o, s.owner))
-		elif clock > float(o["arrive_at"]) + AllianceOps.c("joint_ops", "timeout_s", 300.0):
+		elif clock > float(o["arrive_at"]) + AllianceOps.c("joint_ops", "timeout_s", 300.0) and not invested(String(o["target"])):
 			_finish_op(o, AllianceOps.op_won(o, s.owner))
 
 
@@ -7473,8 +7503,12 @@ func _send_aid(by: String, to: String, town_id: String, kind: String) -> bool:
 		return false
 	match kind:
 		"gold":
+			if invested(dest.id) or invested(town_id):
+				return false
 			return gift(home.id, to, "gold", AllianceOps.c("aid", "gold", 40.0))
 		"grain":
+			if invested(dest.id) or invested(town_id):
+				return false
 			return gift(home.id, to, "grain", AllianceOps.c("aid", "grain", 60.0))
 		"army":
 			# Round 8: a free field army goes first (AI lords too), else a
@@ -8271,3 +8305,903 @@ func _life_ai_step() -> void:
 		if o == PLAYER_TOWN and ai.get(PLAYER_TOWN) is HumanLikePlayer:
 			continue
 		EdictAi.think_if_due(self, o)
+
+
+# --- Issue #212: siege camps, engines, sallies, breaches, starvation ----------
+# Bookkeeping and rules live in SiegeWarfare (scripts/sim/siege_warfare.gd);
+# this section invests sites, builds engines, starves towns, runs sallies and
+# relief battles and launches the assault from a camp. Tuning: data/siege.json,
+# GDD section 46.
+
+## A camp opened / changed / closed at `site_id` (siege panel, map camp).
+signal siege_changed(site_id: String)
+
+var sieges := SiegeWarfare.new()
+
+
+func _siege_reset() -> void:
+	sieges = SiegeWarfare.new()
+	sieges.reset()
+	sieges.rng.seed = match_seed * 31 + 212
+
+
+## The camp at `site_id` ({} when not invested).
+func siege_camp(site_id: String) -> Dictionary:
+	return sieges.camp(site_id)
+
+
+func invested(site_id: String) -> bool:
+	return sieges.camps.has(site_id)
+
+
+## The camp army `army_id` belongs to ({} when none).
+func camp_of_army(army_id: int) -> Dictionary:
+	for id: String in sieges.camps:
+		if (sieges.camps[id]["armies"] as Array).has(army_id):
+			return sieges.camps[id]
+	return {}
+
+
+## "assault" / "invest" / "" (AI default: by personality and strength).
+func set_siege_plan(army_id: int, plan: String) -> bool:
+	var a: Army = army(army_id)
+	if a == null or plan not in ["", "assault", "invest"]:
+		return false
+	a.siege_plan = plan
+	return true
+
+
+func _siege_personality(owner: String) -> String:
+	return owner if owner in ["baron", "warlord", "merchant"] else "player"
+
+
+## Attacker power over the site's defence (garrison, wall armies, walls).
+func _siege_ratio(units: Dictionary, t: Town, morale: float = 1.0) -> float:
+	var def: float = AiController.defence(t)
+	for w: Army in stationed_defenders(t.id, "", false):
+		def += AiController.power(w.units) * AiController.wall_mult(t.level("wall"))
+	def *= SiegeWarfare.morale_damage(morale)
+	return AiController.power(units) / maxf(def, 1.0)
+
+
+func _siege_wants_camp(a: Army, dest: Town) -> bool:
+	if not SiegeWarfare.enabled() or a.mode != Army.Mode.CAPTURE:
+		return false
+	if a.siege_plan == "invest":
+		return true
+	if a.siege_plan == "assault":
+		return false
+	if a.owner == PLAYER_TOWN and not _player_is_ai():
+		return false
+	if not ai_enabled and a.owner != PLAYER_TOWN:
+		return false
+	var have: Dictionary = SiegeWarfare.engines_with_units({}, a.units)
+	var ok: bool = SiegeWarfare.is_ready(dest.level("wall"), have, SiegeWarfare.breached(dest))
+	var plan: String = SiegeWarfare.choose_plan(_siege_personality(a.owner), _siege_ratio(a.units, dest), ok, sieges.rng.randf())
+	return plan == "invest"
+
+
+## Where camp army number `i` pitches its tents outside `t`.
+func camp_position(t: Town, i: int = 0) -> Vector3:
+	var f: Dictionary = Engagement.site_frame(roads.position_of(t.id), t.is_fort)
+	var inward: Vector3 = f["inward"]
+	var side := Vector3(inward.z, 0.0, -inward.x)
+	var spread: float = float((i + 1) / 2) * 7.0 * (1.0 if i % 2 == 1 else -1.0)
+	return (f["gate"] as Vector3) - inward * SiegeWarfare.sub("camp", "camp_distance", 26.0) + side * spread
+
+
+func _camp_place(a: Army, t: Town, i: int) -> void:
+	warnings.erase(a.id)
+	a.station(t.id, Army.State.DEPLOYED)
+	a.off_road = true
+	a.world_pos = camp_position(t, i)
+
+
+## `a` invests `dest`: it pitches a camp instead of storming the walls.
+func _siege_open_camp(a: Army, dest: Town) -> void:
+	var food0: float = 0.0 if dest.is_fort else float(dest.stock.get("grain", 0.0))
+	var c: Dictionary = SiegeWarfare.new_camp(dest.id, a.owner, [a.id], clock, food0, dest.is_fort)
+	var here: Array = []
+	for w: Army in armies:
+		if w.location() == dest.id and w.owner != a.owner:
+			here.append(w.id)
+	c["garrison_armies"] = here
+	sieges.camps[dest.id] = c
+	_camp_place(a, dest, 0)
+	sieges.bump("camps")
+	if dest.owner == PLAYER_TOWN or a.owner == PLAYER_TOWN:
+		log_event("SIEGE CAMP: %s invests %s - caravans and aid are cut off" % [owner_name(a.owner), dest.display_name])
+	_siege_say(a.owner, "camp", dest.display_name)
+	siege_changed.emit(dest.id)
+	resources_changed.emit(dest.id)
+
+
+## A friendly army reaching an invested site joins the camp.
+func _camp_add_army(c: Dictionary, a: Army, dest: Town) -> void:
+	var ids: Array = c["armies"]
+	if not ids.has(a.id):
+		ids.append(a.id)
+	_camp_place(a, dest, ids.size() - 1)
+	if a.owner == PLAYER_TOWN:
+		log_event("%s joins the siege camp at %s" % [a.name if a.name != "" else "Army", dest.display_name])
+	siege_changed.emit(dest.id)
+
+
+## Camp armies still at the site (in camp or fighting a sally / relief there).
+func camp_armies(c: Dictionary, idle_only: bool = false) -> Array[Army]:
+	var out: Array[Army] = []
+	for id: Variant in c["armies"]:
+		var a: Army = army(int(id))
+		if a == null or a.size() <= 0:
+			continue
+		if a.engagement_id >= 0:
+			if not idle_only and sieges.field_battles.has(a.engagement_id):
+				out.append(a)
+			continue
+		if a.location() == String(c["site"]) and a.state == Army.State.DEPLOYED and a.order == Army.Order.ATTACK:
+			out.append(a)
+	return out
+
+
+func _camp_units(c: Dictionary) -> Dictionary:
+	var u: Dictionary = {}
+	for a: Army in camp_armies(c):
+		Town.add_units(u, a.units)
+	return u
+
+
+## Engines the camp has, its armies' siege units included.
+func camp_engines(c: Dictionary) -> Dictionary:
+	return SiegeWarfare.engines_with_units(c.get("engines", {}), _camp_units(c))
+
+
+## True when the camp has what the wall needs to storm it.
+func camp_ready(site_id: String) -> bool:
+	var c: Dictionary = siege_camp(site_id)
+	var t: Town = site(site_id)
+	if c.is_empty() or t == null:
+		return false
+	return SiegeWarfare.is_ready(t.level("wall"), camp_engines(c), SiegeWarfare.breached(t))
+
+
+## Siege panel data for `site_id` ({} when not invested).
+func siege_info(site_id: String) -> Dictionary:
+	var c: Dictionary = siege_camp(site_id)
+	var t: Town = site(site_id)
+	if c.is_empty() or t == null:
+		return {}
+	var have: Dictionary = camp_engines(c)
+	var food: float = float(c["store"]) if bool(c["fort"]) else float(t.stock.get("grain", 0.0))
+	return {
+		"site": site_id, "name": t.display_name, "attacker": String(c["owner"]), "defender": t.owner,
+		"age": clock - float(c["start"]), "food": food, "starving": bool(c["starving"]),
+		"morale": float(c["morale"]), "engines": have, "queue": (c["queue"] as Array).duplicate(true),
+		"missing": SiegeWarfare.missing(t.level("wall"), have, SiegeWarfare.breached(t)),
+		"ready": SiegeWarfare.is_ready(t.level("wall"), have, SiegeWarfare.breached(t)),
+		"wall": t.level("wall"), "sections": SiegeWarfare.section_hp(t), "breaches": SiegeWarfare.broken_sections(t),
+		"oil": bool(c["oil"]), "archers": bool(c["archers"]), "armies": camp_armies(c).size(),
+		"units": Town.count_units(_camp_units(c)), "repairing": sieges.repairing.has(site_id),
+		"sally_in": maxf(0.0, float(c["last_sally"]) + SiegeWarfare.sub("defence", "sally_cooldown_s", 60.0) - clock),
+		"ratio": _siege_ratio(_camp_units(c), t, float(c["morale"])),
+	}
+
+
+## The camp's home town that pays for engines (its lead army's origin).
+func _camp_payer(c: Dictionary) -> Town:
+	for a: Army in camp_armies(c):
+		var h: Town = town(a.origin)
+		if h != null and h.owner == a.owner:
+			return h
+	return _first_town_of(String(c["owner"]))
+
+
+func _siege_pay(t: Town, cost: Dictionary) -> bool:
+	if t == null or not t.can_afford(cost):
+		return false
+	if not Treasury.pay_cost(t, cost):
+		return false
+	for r: String in cost:
+		if not Town.is_currency(r):
+			t.stock[r] = float(t.stock.get(r, 0.0)) - float(cost[r])
+	resources_changed.emit(t.id)
+	return true
+
+
+## "" when the camp at `site_id` may build `engine` for `owner`.
+func engine_block_reason(site_id: String, engine: String, owner: String = PLAYER_TOWN) -> String:
+	var c: Dictionary = siege_camp(site_id)
+	if c.is_empty():
+		return "No siege camp here"
+	if String(c["owner"]) != owner and not diplomacy.allied(String(c["owner"]), owner):
+		return "Not your camp"
+	if SiegeWarfare.engine_def(engine).is_empty():
+		return "Unknown engine"
+	if SiegeWarfare.queued(c, engine):
+		return "Already being built"
+	var payer: Town = _camp_payer(c)
+	if payer == null or not payer.can_afford(SiegeWarfare.engine_cost(engine)):
+		return "Needs %s" % _cost_text(SiegeWarfare.engine_cost(engine))
+	return ""
+
+
+func _cost_text(cost: Dictionary) -> String:
+	var parts: PackedStringArray = []
+	for r: String in cost:
+		parts.append("%d %s" % [int(cost[r]), r])
+	return ", ".join(parts)
+
+
+## Queues a siege engine at the camp (paid by the camp's home town).
+func build_engine(site_id: String, engine: String, owner: String = PLAYER_TOWN) -> bool:
+	if engine_block_reason(site_id, engine, owner) != "":
+		return false
+	var c: Dictionary = siege_camp(site_id)
+	if not _siege_pay(_camp_payer(c), SiegeWarfare.engine_cost(engine)):
+		return false
+	SiegeWarfare.queue_engine(c, engine)
+	sieges.bump("engines_" + engine)
+	if owner == PLAYER_TOWN:
+		log_event("Siege camp at %s: building %s" % [site(site_id).display_name, SiegeWarfare.engine_name(engine)])
+	siege_changed.emit(site_id)
+	return true
+
+
+## "" when the camp at `site_id` may storm now.
+func assault_block_reason(site_id: String, owner: String = PLAYER_TOWN) -> String:
+	var c: Dictionary = siege_camp(site_id)
+	if c.is_empty():
+		return "No siege camp here"
+	if String(c["owner"]) != owner:
+		return "Not your camp"
+	if camp_armies(c, true).is_empty():
+		return "The camp is fighting"
+	return ""
+
+
+## Storms the walls from the camp: one live SIEGE engagement with every camp
+## army, the engines, breaches and the garrison's morale applied.
+func siege_assault(site_id: String, owner: String = PLAYER_TOWN) -> bool:
+	if assault_block_reason(site_id, owner) != "":
+		return false
+	var c: Dictionary = siege_camp(site_id)
+	var t: Town = site(site_id)
+	var live: Array[Army] = camp_armies(c, true)
+	var lead: Army = live[0]
+	for a: Army in live:
+		if a.size() > lead.size():
+			lead = a
+	sieges.camps.erase(site_id)
+	var e: Engagement = _start_siege(lead, town(lead.origin), t)
+	for a: Army in live:
+		if a == lead:
+			continue
+		var at: Vector3 = e.center - e.fwd * float(Defs.mil("siege_deploy_distance"))
+		a.off_road = true
+		a.world_pos = at
+		e.add_army(a, BattleSim.ATTACKER, at, town(a.origin))
+		a.engagement_id = e.id
+	_siege_apply_assault(e, c, t)
+	sieges.assault_start[e.id] = float(c["start"])
+	sieges.bump("assaults")
+	sieges.bump("camp_assaults")
+	if owner == PLAYER_TOWN or t.owner == PLAYER_TOWN:
+		log_event("ASSAULT on %s from the siege camp%s" % [t.display_name, " through the breach" if SiegeWarfare.breached(t) else ""])
+	siege_changed.emit(site_id)
+	return true
+
+
+## Engines, breaches, oil and garrison morale shape the assault's BattleSim.
+func _siege_apply_assault(e: Engagement, c: Dictionary, t: Town) -> void:
+	var sim: BattleSim = e.sim
+	var have: Dictionary = SiegeWarfare.engines_with_units(c.get("engines", {}), {})
+	var walled: bool = sim.has_wall()
+	if walled and SiegeWarfare.breached(t):
+		sim.wall_hp = 0.0
+		sim.wall_breached = true
+	if walled and int(have.get("ram", 0)) > 0:
+		sim.ram_engine = true
+		sim.gate_hp *= 1.0 - SiegeWarfare.sub("assault", "ram_gate_share", 0.65)
+	if walled and int(have.get("catapult", 0)) > 0:
+		sim.gate_hp *= 1.0 - SiegeWarfare.sub("assault", "catapult_gate_share", 0.2)
+	var m: float = SiegeWarfare.morale_damage(float(c["morale"]))
+	var tower: bool = walled and int(have.get("tower", 0)) > 0
+	var climbers: Array[BattleSim.Soldier] = []
+	var oil_targets: Array[BattleSim.Soldier] = []
+	for s: BattleSim.Soldier in sim.soldiers:
+		if not s.alive:
+			continue
+		if s.team == BattleSim.DEFENDER:
+			s.dmin *= m
+			s.dmax *= m
+			if tower and s.on_wall:
+				s.accuracy *= SiegeWarfare.sub("assault", "tower_wall_accuracy_mult", 0.55)
+		elif not s.ranged and not s.structures_only:
+			climbers.append(s)
+			oil_targets.append(s)
+	if bool(c["oil"]) and walled:
+		var kill: int = int(round(float(oil_targets.size()) * SiegeWarfare.sub("assault", "oil_kill_share", 0.12)))
+		for i: int in mini(kill, oil_targets.size()):
+			sim._hurt(oil_targets[i], oil_targets[i].hp + 1.0, "boiling_oil", BattleSim.DEFENDER)
+		sieges.bump("oil_used")
+	if walled and int(have.get("ladders", 0)) > 0 and not sim.gate_open():
+		var n: int = int(round(float(climbers.size()) * SiegeWarfare.sub("assault", "ladder_share", 0.3)))
+		var loss: float = SiegeWarfare.sub("assault", "ladder_loss", 0.35)
+		var placed: int = 0
+		for s: BattleSim.Soldier in climbers:
+			if placed >= n:
+				break
+			if not s.alive:
+				continue
+			placed += 1
+			if sieges.rng.randf() < loss:
+				sim._hurt(s, s.hp + 1.0, "ladders", BattleSim.DEFENDER)
+				continue
+			s.pos = Vector2(sieges.rng.randf_range(-sim.gate_half * 3.0, sim.gate_half * 3.0), sieges.rng.randf_range(0.8, 2.5))
+			s.retarget_in = 0.0
+		sieges.bump("ladder_climbers", placed)
+
+
+## The garrison of `site_id` sallies out against the camp. Its biggest wall
+## army goes, else a share of the garrison forms one.
+func sally_block_reason(site_id: String, owner: String = PLAYER_TOWN) -> String:
+	var c: Dictionary = siege_camp(site_id)
+	var t: Town = site(site_id)
+	if c.is_empty() or t == null:
+		return "Not under siege"
+	if t.owner != owner:
+		return "Not your town"
+	if clock < float(c["last_sally"]) + SiegeWarfare.sub("defence", "sally_cooldown_s", 60.0):
+		return "The garrison is still recovering"
+	if camp_armies(c, true).is_empty():
+		return "The camp is already fighting"
+	if _sally_army(t, false) == null and Town.count_units(_sally_units(t)) < 3:
+		return "Too few soldiers to sally"
+	return ""
+
+
+func _sally_units(t: Town) -> Dictionary:
+	var out: Dictionary = {}
+	var share: float = SiegeWarfare.sub("defence", "sally_share", 0.65)
+	for u: String in t.units:
+		if AiController.SIEGE.has(u):
+			continue
+		var n: int = int(floor(int(t.units[u]) * share))
+		if n > 0:
+			out[u] = n
+	return out
+
+
+func _sally_army(t: Town, make: bool) -> Army:
+	var best: Army = null
+	for w: Army in stationed_defenders(t.id, "", false):
+		if w.owner == t.owner and w.engagement_id < 0 and w.size() >= 3 and (best == null or w.size() > best.size()):
+			best = w
+	if best != null or not make:
+		return best
+	var a: Army = create_army(t.id, _sally_units(t))
+	if a != null:
+		a.disband_on_return = true
+	return a
+
+
+func siege_sally(site_id: String, owner: String = PLAYER_TOWN) -> bool:
+	if sally_block_reason(site_id, owner) != "":
+		return false
+	var c: Dictionary = siege_camp(site_id)
+	var t: Town = site(site_id)
+	var s: Army = _sally_army(t, true)
+	if s == null:
+		return false
+	var e: Engagement = _camp_field_battle(c, t, s, "sally")
+	if e == null:
+		return false
+	c["last_sally"] = clock
+	c["sallies"] = int(c["sallies"]) + 1
+	var done: Dictionary = c.get("relief_done", {})
+	done[s.id] = true
+	c["relief_done"] = done
+	sieges.bump("sallies")
+	if owner == PLAYER_TOWN or String(c["owner"]) == PLAYER_TOWN:
+		log_event("SALLY! The garrison of %s charges the siege camp" % t.display_name)
+	siege_changed.emit(site_id)
+	return true
+
+
+## A field fight at the camp: `a` (sally or relief) against every camp army.
+func _camp_field_battle(c: Dictionary, t: Town, a: Army, kind: String) -> Engagement:
+	var live: Array[Army] = camp_armies(c, true)
+	if live.is_empty():
+		return null
+	var lead: Army = live[0]
+	for o: Army in live:
+		if o.size() > lead.size():
+			lead = o
+	var f: Dictionary = Engagement.site_frame(roads.position_of(t.id), t.is_fort)
+	var from: Vector3 = (f["gate"] as Vector3) - (f["inward"] as Vector3) * 4.0 if kind == "sally" else a.position(roads)
+	a.off_road = true
+	a.world_pos = from
+	var e: Engagement = _start_engagement(a, from, lead, lead.world_pos, t.id)
+	for o: Army in live:
+		if o != lead:
+			e.add_army(o, 1, o.world_pos, town(o.origin))
+			o.engagement_id = e.id
+	if kind == "sally":
+		e.sim.add_shock(1, lead.id, SiegeWarfare.sub("defence", "sally_shock", 0.35))
+	sieges.field_battles[e.id] = {"site": t.id, "kind": kind, "army": a.id}
+	return e
+
+
+## A sally or relief battle at a camp ended (`win` = winning side; side 0 is
+## the town's side).
+func _siege_field_done(e: Engagement, win: int) -> void:
+	var info: Dictionary = sieges.field_battles.get(e.id, {})
+	sieges.field_battles.erase(e.id)
+	var site_id: String = String(info.get("site", ""))
+	var kind: String = String(info.get("kind", ""))
+	var c: Dictionary = siege_camp(site_id)
+	var t: Town = site(site_id)
+	var s: Army = army(int(info.get("army", -1)))
+	if s != null and kind == "relief" and s.engagement_id < 0 and s.location() == s.origin and armies.has(s):
+		if s.disband_on_return or s.name == "":
+			_remove_away(town(s.origin), s.owner, s.units)
+			Town.add_units(town(s.origin).units, s.units)
+			_remove_army(s)
+		else:
+			s.off_road = false
+			s.order = Army.Order.NONE
+			s.mode = Army.Mode.REINFORCE
+			s.station(s.origin)
+	if s != null and kind == "sally" and s.engagement_id < 0:
+		if s.disband_on_return and s.location() == s.origin:
+			disband_army(s.id)
+		elif s.mode != Army.Mode.RETURN and s.location() != s.origin:
+			s.turn_home()
+		else:
+			s.off_road = false
+	if c.is_empty() or t == null:
+		return
+	var town_won: bool = win == 0
+	if town_won:
+		sieges.bump(kind + "_wins")
+		c["beaten"] = true
+		c["engines"] = {}
+		c["queue"] = []
+		c["morale"] = minf(1.0, float(c["morale"]) + SiegeWarfare.sub("camp", "relief_win_morale" if kind == "relief" else "sally_win_morale", 0.15))
+	elif kind == "sally":
+		c["morale"] = maxf(0.0, float(c["morale"]) + SiegeWarfare.sub("camp", "sally_loss_morale", -0.12))
+	if t.owner == PLAYER_TOWN or String(c["owner"]) == PLAYER_TOWN:
+		if town_won:
+			log_event("The %s at %s wins: the siege engines burn" % ["sally" if kind == "sally" else "relief army", t.display_name])
+		else:
+			log_event("The %s at %s is thrown back" % ["sally" if kind == "sally" else "relief army", t.display_name])
+	siege_changed.emit(site_id)
+
+
+## The defender's choice: boiling oil over the gate for the next assault.
+func oil_block_reason(site_id: String, owner: String = PLAYER_TOWN) -> String:
+	var c: Dictionary = siege_camp(site_id)
+	var t: Town = site(site_id)
+	if c.is_empty() or t == null:
+		return "Not under siege"
+	if t.owner != owner:
+		return "Not your town"
+	if bool(c["oil"]):
+		return "The oil is already hot"
+	if t.level("wall") <= 0:
+		return "Needs a wall"
+	var cost: Dictionary = SiegeWarfare.cfg()["defence"]["oil_cost"]
+	if t.is_fort or not t.can_afford(cost):
+		return "Needs %s" % _cost_text(cost)
+	return ""
+
+
+func prepare_oil(site_id: String, owner: String = PLAYER_TOWN) -> bool:
+	if oil_block_reason(site_id, owner) != "":
+		return false
+	var t: Town = site(site_id)
+	if not _siege_pay(t, SiegeWarfare.cfg()["defence"]["oil_cost"]):
+		return false
+	siege_camp(site_id)["oil"] = true
+	sieges.bump("oil_prepared")
+	if owner == PLAYER_TOWN:
+		log_event("%s: cauldrons of oil heat over the gate" % t.display_name)
+	siege_changed.emit(site_id)
+	return true
+
+
+## Archers on the walls pick off camp soldiers but eat more grain.
+func set_wall_archers(site_id: String, on: bool, owner: String = PLAYER_TOWN) -> bool:
+	var c: Dictionary = siege_camp(site_id)
+	var t: Town = site(site_id)
+	if c.is_empty() or t == null or t.owner != owner:
+		return false
+	c["archers"] = on
+	siege_changed.emit(site_id)
+	return true
+
+
+func _ranged_of(units: Dictionary) -> int:
+	var n: int = 0
+	for u: String in units:
+		if Combat.role_of(u) in ["archer", "crossbow"]:
+			n += int(units[u])
+	return n
+
+
+## "" when `owner` may repair the breached / damaged wall of `site_id`.
+func repair_block_reason(site_id: String, owner: String = PLAYER_TOWN) -> String:
+	var t: Town = site(site_id)
+	if t == null or t.owner != owner:
+		return "Not your town"
+	if not SiegeWarfare.damaged(t):
+		return "The wall is whole"
+	if float(t.stock.get("stone", 0.0)) < 1.0:
+		return "Needs stone"
+	return ""
+
+
+## Starts (or stops) repairing the wall: stone is spent as the masons work.
+func repair_breach(site_id: String, owner: String = PLAYER_TOWN, on: bool = true) -> bool:
+	if not on:
+		sieges.repairing.erase(site_id)
+		siege_changed.emit(site_id)
+		return true
+	if repair_block_reason(site_id, owner) != "":
+		return false
+	sieges.repairing[site_id] = true
+	if owner == PLAYER_TOWN:
+		log_event("Masons repair the wall of %s" % site(site_id).display_name)
+	siege_changed.emit(site_id)
+	return true
+
+
+## The defender calls its allies through the aid system.
+func _siege_call_aid(site_id: String) -> int:
+	var t: Town = site(site_id)
+	var c: Dictionary = siege_camp(site_id)
+	if t == null or c.is_empty() or t.owner == "neutral":
+		return 0
+	c["aid_called"] = true
+	var asked: int = 0
+	for ally: String in diplomacy.allies_of(t.owner):
+		if ally == String(c["owner"]):
+			continue
+		var r: Dictionary = request_aid(t.owner, ally, site_id)
+		if not bool(r.get("blocked", false)):
+			asked += 1
+	if asked > 0:
+		sieges.bump("aid_calls")
+	return asked
+
+
+## Player button: ask every ally to break the siege of `site_id`.
+func call_siege_aid(site_id: String) -> int:
+	var t: Town = site(site_id)
+	if t == null or t.owner != PLAYER_TOWN or not invested(site_id):
+		return 0
+	return _siege_call_aid(site_id)
+
+
+## Attacker gives up: camp armies march home.
+func lift_siege(site_id: String, owner: String = PLAYER_TOWN) -> bool:
+	var c: Dictionary = siege_camp(site_id)
+	if c.is_empty() or String(c["owner"]) != owner:
+		return false
+	for a: Army in camp_armies(c, true):
+		a.turn_home()
+	_siege_close(site_id, "lifted")
+	return true
+
+
+func _siege_close(site_id: String, why: String) -> void:
+	var c: Dictionary = siege_camp(site_id)
+	if c.is_empty():
+		return
+	sieges.camps.erase(site_id)
+	sieges.bump("ended_" + why)
+	if why != "assault":
+		sieges.note_length(clock - float(c["start"]))
+	var t: Town = site(site_id)
+	if t != null and (t.owner == PLAYER_TOWN or String(c["owner"]) == PLAYER_TOWN) and why != "surrender":
+		log_event("The siege of %s is over (%s)" % [t.display_name, why])
+	if t != null and why in ["lifted", "broken"]:
+		_siege_say(t.owner, "broken", t.display_name)
+	siege_changed.emit(site_id)
+
+
+func _siege_say(owner: String, kind: String, place: String) -> void:
+	if owner == PLAYER_TOWN or owner == "neutral" or owner == "bandits" or not arc_enabled:
+		return
+	var pool: Array = ((SiegeWarfare.cfg().get("lord_lines", {}) as Dictionary).get(owner, {}) as Dictionary).get(kind, [])
+	if pool.is_empty():
+		return
+	var text: String = String(pool[sieges.rng.randi() % pool.size()]).replace("{place}", place)
+	var m: Dictionary = voice.speak(owner, "siege_" + kind, clock, text)
+	if not m.is_empty():
+		lord_message.emit(m)
+
+
+## The town starved: the garrison surrenders and the camp's lead army takes it.
+func _siege_surrender(site_id: String) -> void:
+	var c: Dictionary = siege_camp(site_id)
+	var t: Town = site(site_id)
+	var live: Array[Army] = camp_armies(c, true)
+	var lead: Army = null
+	for a: Army in live:
+		if lead == null or a.size() > lead.size():
+			lead = a
+	sieges.bump("starvations")
+	_siege_close(site_id, "surrender")
+	if lead == null or not War.can_capture(lead.units):
+		return
+	var def_owner: String = t.owner
+	var att_owner: String = lead.owner
+	# The starving garrison lays down its arms; the town's wall armies with it.
+	t.units = {}
+	for w: Army in armies.duplicate():
+		if w.location() != site_id or w.engagement_id >= 0 or w.owner == att_owner:
+			continue
+		if w.origin == site_id:
+			w.units = {}
+			_remove_army(w)
+		elif not diplomacy.allied(w.owner, att_owner):
+			w.turn_home()
+	var home: Town = town(lead.origin)
+	var keep_army: bool = _keeps_army_on_capture(lead)
+	if not keep_army:
+		_remove_away(home, lead.owner, lead.units)
+	War.apply_capture(t, lead.owner, home.color if home != null else t.color,
+		{} if keep_army else lead.units, production_mult_for(lead.owner))
+	update_production_bonuses()
+	_rehome_orphans(site_id, def_owner)
+	_arc_captured(site_id, def_owner, att_owner)
+	if keep_army:
+		_garrison_with_army(lead, site_id)
+	else:
+		_remove_army(lead)
+	for a: Army in live:
+		if a != lead and armies.has(a):
+			a.turn_home()
+	site_captured.emit(site_id, att_owner)
+	player_town_id()
+	if def_owner == PLAYER_TOWN or att_owner == PLAYER_TOWN:
+		log_event("%s STARVED into surrender: %s takes it" % [t.display_name, owner_name(att_owner)])
+	_siege_say(att_owner, "starved", t.display_name)
+	walls_changed.emit(site_id)
+	resources_changed.emit(site_id)
+	check_match_end()
+
+
+func _siege_step(dt: float) -> void:
+	var s: float = sieges.tick_due(dt)
+	if s <= 0.0:
+		return
+	_siege_repairs(s)
+	for site_id: String in sieges.camps.keys():
+		if not sieges.camps.has(site_id):
+			continue
+		var c: Dictionary = sieges.camps[site_id]
+		var t: Town = site(site_id)
+		var live: Array[Army] = camp_armies(c)
+		var keep: Array = []
+		for a: Army in live:
+			keep.append(a.id)
+		c["armies"] = keep
+		if t == null or live.is_empty() or t.owner == String(c["owner"]) or diplomacy.allied(t.owner, String(c["owner"])):
+			var why: String = "taken" if t == null or t.owner == String(c["owner"]) or diplomacy.allied(t.owner, String(c["owner"])) \
+				else ("broken" if bool(c.get("beaten", false)) else "abandoned")
+			_siege_close(site_id, why)
+			continue
+		_siege_tick_camp(c, t, live, s)
+		if not sieges.camps.has(site_id) or match_over:
+			continue
+		if float(c["morale"]) <= SiegeWarfare.sub("camp", "surrender_morale", 0.0):
+			_siege_surrender(site_id)
+			continue
+		_siege_relief(c, t)
+		if sieges.camps.has(site_id):
+			_siege_ai(c, t)
+		siege_changed.emit(site_id)
+
+
+func _siege_tick_camp(c: Dictionary, t: Town, live: Array[Army], s: float) -> void:
+	for eng: String in SiegeWarfare.advance_queue(c, s):
+		if String(c["owner"]) == PLAYER_TOWN:
+			log_event("Siege camp at %s: %s ready" % [t.display_name, SiegeWarfare.engine_name(eng)])
+	var unit_cats: int = 0
+	for a: Army in live:
+		if a.engagement_id < 0:
+			unit_cats += int(a.units.get("catapult", 0))
+	var dps: float = SiegeWarfare.bombard_dps(t.level("wall"), unit_cats, int((c["engines"] as Dictionary).get("catapult", 0)))
+	if dps > 0.0 and SiegeWarfare.bombard(t, dps * s):
+		sieges.bump("breaches")
+		t.breach = "wall"
+		walls_changed.emit(t.id)
+		if t.owner == PLAYER_TOWN or String(c["owner"]) == PLAYER_TOWN:
+			log_event("BREACH at %s: the catapults bring a wall section down" % t.display_name)
+	var garrison: int = Town.count_units(t.units)
+	if bool(c["fort"]):
+		c["store"] = maxf(0.0, float(c["store"]) - s * (SiegeWarfare.sub("defence", "archers_food_mult", 1.4) if bool(c["archers"]) else 1.0))
+		c["starving"] = float(c["store"]) <= 0.0
+	else:
+		var prod_s: float = float(Economy.production(t).get("grain", 0.0)) / 60.0
+		var drain: float = SiegeWarfare.food_drain(float(c["food0"]), garrison, prod_s, bool(c["archers"]))
+		t.stock["grain"] = maxf(0.0, float(t.stock.get("grain", 0.0)) - drain * s)
+		c["starving"] = float(t.stock["grain"]) < 1.0
+	if bool(c["starving"]) and not bool(c["warned_starving"]):
+		c["warned_starving"] = true
+		if t.owner == PLAYER_TOWN or String(c["owner"]) == PLAYER_TOWN:
+			log_event("%s is STARVING: the garrison's morale is falling" % t.display_name)
+	c["morale"] = SiegeWarfare.step_morale(float(c["morale"]), bool(c["starving"]), s)
+	if bool(c["archers"]):
+		var ranged: int = _ranged_of(t.units)
+		for w: Army in stationed_defenders(t.id, String(c["owner"]), false):
+			ranged += _ranged_of(w.units)
+		c["attrition"] = float(c.get("attrition", 0.0)) + float(ranged) * SiegeWarfare.sub("defence", "archer_attrition_per_s", 0.0018) * s
+		while float(c["attrition"]) >= 1.0:
+			c["attrition"] = float(c["attrition"]) - 1.0
+			_camp_lose_unit(c)
+
+
+## Wall archers shoot one camp soldier (the biggest idle army's most numerous unit).
+func _camp_lose_unit(c: Dictionary) -> void:
+	var live: Array[Army] = camp_armies(c, true)
+	var big: Army = null
+	for a: Army in live:
+		if big == null or a.size() > big.size():
+			big = a
+	if big == null:
+		return
+	var pick: String = ""
+	for u: String in big.units:
+		if pick == "" or int(big.units[u]) > int(big.units[pick]):
+			pick = u
+	if pick == "":
+		return
+	big.units[pick] = int(big.units[pick]) - 1
+	if int(big.units[pick]) <= 0:
+		big.units.erase(pick)
+	_remove_away(town(big.origin), big.owner, {pick: 1})
+	sieges.bump("archer_kills")
+	if big.size() <= 0:
+		_remove_army(big)
+
+
+## Masons mend damaged walls (stone per HP) while the site's owner pays.
+func _siege_repairs(s: float) -> void:
+	for site_id: String in sieges.repairing.keys():
+		var t: Town = site(site_id)
+		if t == null or not SiegeWarfare.damaged(t) or siege_at(site_id) != null:
+			if t == null or not SiegeWarfare.damaged(t):
+				sieges.repairing.erase(site_id)
+			continue
+		var per_hp: float = SiegeWarfare.sub("walls", "repair_stone_per_hp", 0.06)
+		var hp: float = SiegeWarfare.sub("walls", "repair_hp_per_s", 18.0) * s
+		if per_hp > 0.0:
+			hp = minf(hp, float(t.stock.get("stone", 0.0)) / per_hp)
+		if hp <= 0.0:
+			continue
+		var was: bool = SiegeWarfare.breached(t)
+		var real: float = SiegeWarfare.repair(t, hp)
+		t.stock["stone"] = maxf(0.0, float(t.stock.get("stone", 0.0)) - real * per_hp)
+		if was and not SiegeWarfare.breached(t):
+			sieges.bump("breaches_repaired")
+			t.breach = ""
+			walls_changed.emit(site_id)
+			if t.owner == PLAYER_TOWN:
+				log_event("The breach at %s is closed" % t.display_name)
+		if not SiegeWarfare.damaged(t):
+			sieges.repairing.erase(site_id)
+
+
+## Armies friendly to the town that stand at the invested site (aid / relief
+## from another town) attack the camp.
+func _siege_relief(c: Dictionary, t: Town) -> void:
+	var done: Dictionary = c.get("relief_done", {})
+	for a: Army in armies.duplicate():
+		if a.engagement_id >= 0 or a.size() <= 0 or a.location() != t.id or done.has(a.id) \
+				or (c.get("garrison_armies", []) as Array).has(a.id):
+			continue
+		if a.state != Army.State.IDLE and a.state != Army.State.DEPLOYED:
+			continue
+		if not (a.owner == t.owner or diplomacy.allied(a.owner, t.owner)) or a.owner == String(c["owner"]) \
+				or diplomacy.allied(a.owner, String(c["owner"])):
+			continue
+		done[a.id] = true
+		c["relief_done"] = done
+		if _camp_field_battle(c, t, a, "relief") != null:
+			sieges.bump("reliefs")
+			if t.owner == PLAYER_TOWN or String(c["owner"]) == PLAYER_TOWN or a.owner == PLAYER_TOWN:
+				log_event("RELIEF ARMY: %s attacks the siege camp at %s" % [owner_name(a.owner), t.display_name])
+			_siege_say(a.owner, "relief", t.display_name)
+		return
+
+
+## Issue #212: one of the town's own armies (or an ally's) coming home to an
+## invested town fights its way through the camp first.
+func _siege_relief_arrival(a: Army) -> bool:
+	var t: Town = site(a.target)
+	if t == null or a.size() <= 0 or not invested(t.id) or a.order == Army.Order.RETREAT or a.mode == Army.Mode.INTERCEPT:
+		return false
+	var c: Dictionary = siege_camp(t.id)
+	var foe: String = String(c["owner"])
+	if a.owner == foe or diplomacy.allied(a.owner, foe) or not (a.owner == t.owner or diplomacy.allied(a.owner, t.owner)):
+		return false
+	var done: Dictionary = c.get("relief_done", {})
+	if done.has(a.id) or camp_armies(c, true).is_empty():
+		return false
+	done[a.id] = true
+	c["relief_done"] = done
+	a.station(t.id, Army.State.IDLE)
+	if _camp_field_battle(c, t, a, "relief") == null:
+		return false
+	sieges.bump("reliefs")
+	if t.owner == PLAYER_TOWN or foe == PLAYER_TOWN or a.owner == PLAYER_TOWN:
+		log_event("RELIEF: %s fights through the siege camp at %s" % [a.name if a.name != "" else owner_name(a.owner), t.display_name])
+	_siege_say(a.owner, "relief", t.display_name)
+	return true
+
+
+## AI (and the human-like bot) on both sides of a camp.
+func _siege_ai(c: Dictionary, t: Town) -> void:
+	if not ai_enabled:
+		return
+	var att: String = String(c["owner"])
+	if att != PLAYER_TOWN or _player_is_ai():
+		_siege_ai_attacker(c, t, att)
+	if not sieges.camps.has(t.id):
+		return
+	if t.owner != "neutral" and (t.owner != PLAYER_TOWN or _player_is_ai()):
+		_siege_ai_defender(c, t)
+
+
+func _siege_ai_attacker(c: Dictionary, t: Town, att: String) -> void:
+	var have: Dictionary = camp_engines(c)
+	var miss: Array[String] = SiegeWarfare.missing(t.level("wall"), have, SiegeWarfare.breached(t))
+	if (c["queue"] as Array).is_empty():
+		for eng: String in miss:
+			if build_engine(t.id, eng, att):
+				break
+		if miss.is_empty() and t.level("wall") >= 2 and int(have.get("catapult", 0)) <= 0 and not SiegeWarfare.breached(t):
+			build_engine(t.id, "catapult", att)
+	var ok: bool = SiegeWarfare.is_ready(t.level("wall"), have, SiegeWarfare.breached(t))
+	var ratio: float = _siege_ratio(_camp_units(c), t, float(c["morale"]))
+	var age: float = clock - float(c["start"])
+	if SiegeWarfare.assault_now(_siege_personality(att), ratio, ok) \
+			or (age >= SiegeWarfare.sub("camp", "max_camp_s", 330.0) and ok and ratio >= 0.9):
+		siege_assault(t.id, att)
+	elif age >= SiegeWarfare.sub("camp", "max_camp_s", 330.0) + 60.0:
+		lift_siege(t.id, att)
+
+
+func _siege_ai_defender(c: Dictionary, t: Town) -> void:
+	var me: String = t.owner
+	if not bool(c["archers"]) and _ranged_of(t.units) >= int(SiegeWarfare.sub("defence", "archer_min_ranged", 3)) \
+			and not bool(c["starving"]):
+		set_wall_archers(t.id, true, me)
+	elif bool(c["archers"]) and float(t.stock.get("grain", 0.0)) < float(c["food0"]) * 0.25 and not bool(c["fort"]):
+		set_wall_archers(t.id, false, me)
+	if not bool(c["oil"]) and oil_block_reason(t.id, me) == "":
+		prepare_oil(t.id, me)
+	if SiegeWarfare.damaged(t) and not sieges.repairing.has(t.id):
+		repair_breach(t.id, me)
+	if not bool(c.get("summoned", false)):
+		c["summoned"] = true
+		for w: Army in armies_of(me):
+			if w.engagement_id >= 0 or w.location() == t.id or w.size() < 5 or w.order_locked() \
+					or not ops.op_of_army(w.id).is_empty() or not camp_of_army(w.id).is_empty():
+				continue
+			if w.state in [Army.State.IDLE, Army.State.HALTED, Army.State.DEPLOYED] and w.mode != Army.Mode.RETURN:
+				if order_block_reason(w.id, Army.Order.DEFEND_WALLS, t.id) == "":
+					issue_order(w.id, Army.Order.DEFEND_WALLS, t.id)
+	# The warning already asked for aid; ask again once that cooldown is over.
+	if not bool(c["aid_called"]) and clock - float(c["start"]) >= SiegeWarfare.sub("ai", "aid_after_s", 95.0):
+		_siege_call_aid(t.id)
+	if sally_block_reason(t.id, me) == "":
+		var mine: Dictionary = _sally_units(t)
+		var w: Army = _sally_army(t, false)
+		if w != null:
+			mine = w.units
+		var ratio: float = AiController.power(mine) / maxf(AiController.power(_camp_units(c)), 1.0)
+		if SiegeWarfare.sally_now(ratio, float(c["morale"]), bool(c["starving"])):
+			siege_sally(t.id, me)

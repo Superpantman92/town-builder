@@ -233,6 +233,8 @@ var _morale_check_in: float = 0.0
 ## Issue #170 Focus target: army id -> true. Its melee rate ranged / siege
 ## enemies as closer (Tactics.focus_sq_mult) when picking a target.
 var focus_armies: Dictionary = {}
+## Issue #212: a ram built at the siege camp batters the gate like a Siege Engine.
+var ram_engine: bool = false
 
 
 func _init(p_context: Context = Context.ROAD, p_wall_level: int = 0, seed_value: int = 1) -> void:
@@ -818,6 +820,8 @@ func _damage_wall(dmg: float, at: Vector2) -> void:
 
 
 func _siege_engine_alive() -> bool:
+	if ram_engine:
+		return true
 	for s: Soldier in soldiers:
 		if s.alive and s.team == ATTACKER and s.structures_only:
 			return true
@@ -1131,7 +1135,7 @@ func _finish(team: int) -> void:
 	winner = team
 	projectiles.clear()
 	if team == DEFENDER and has_wall() and not gate_open() and context != Context.RAID \
-			and wall_level >= 3 and int(attacker_units.get("siege_engine", 0)) <= 0:
+			and wall_level >= 3 and int(attacker_units.get("siege_engine", 0)) <= 0 and not ram_engine:
 		note = "Wall L%d needs a Siege Engine" % wall_level
 
 

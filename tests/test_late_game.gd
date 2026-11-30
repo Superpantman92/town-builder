@@ -349,4 +349,4 @@ func test_old_save_gets_a_fresh_late_game() -> void:
 	Game.late_game.claim("marshal", "baron", 5.0)
 	assert_eq(SaveGame.restore(Game, snap, 3), "")
 	assert_eq(Game.late_game.holder("marshal"), "", "a version 3 save starts with no titles")
-	assert_eq(SaveGame.VERSION, 7)
+	assert_eq(SaveGame.VERSION, 8)

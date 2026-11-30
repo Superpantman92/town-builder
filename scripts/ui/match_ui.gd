@@ -34,6 +34,7 @@ var toasts: VBoxContainer
 var report_panel: Control
 ## Issue #170: live battle panel (click a battle, the minimap X or ".").
 var battle_panel: BattlePanel
+var siege_panel: SiegePanel
 ## Issue #170: ? / F1 shortcut overlay.
 var hotkey_overlay: HotkeyOverlay
 ## Issue #170: event log filter buttons and the shown category.
@@ -133,6 +134,12 @@ func _ready() -> void:
 	battle_panel.theme = UiTheme.get_theme()
 	add_child(battle_panel)
 	move_child(battle_panel, modal.get_index())
+	# Issue #212: siege camp / invested town panel.
+	siege_panel = SiegePanel.new()
+	siege_panel.theme = UiTheme.get_theme()
+	siege_panel.match_ui = self
+	add_child(siege_panel)
+	move_child(siege_panel, modal.get_index())
 	# Modal dialogs sit above the map HUD even while a combat alert is animating.
 	for popup: Control in [modal, picker, form, log_panel, armies_popup, menu_popup, place_trade_panel]:
 		popup.z_index = 10
