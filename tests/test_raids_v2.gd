@@ -213,11 +213,11 @@ func test_placement_rules_for_player_and_ai() -> void:
 	var outside: int = t.outside_plots()[0]
 	var inside: int = 0
 	t.stock = {"wood": 500.0, "stone": 500.0, "iron": 500.0, "grain": 500.0, "gold": 500}
-	assert_eq(t.build_block_reason(outside, "barracks"), "Inside the walls only")
+	assert_eq(t.build_block_reason(outside, "military"), "Inside the walls only")
 	assert_eq(t.build_block_reason(inside, "woodcutter"), "Outside only")
 	assert_eq(t.build_block_reason(outside, "woodcutter"), "")
-	assert_eq(t.build_block_reason(inside, "barracks"), "")
-	assert_false(Game.request_build("player", outside, "barracks"))
+	assert_eq(t.build_block_reason(inside, "military"), "")
+	assert_false(Game.request_build("player", outside, "military"))
 	assert_true(Game.request_build("player", outside, "quarry"))
 	assert_true(Game.request_build("player", inside, "market"))
 	t.advance_queue(1000.0)
@@ -285,7 +285,7 @@ func test_wall_level_bonus_and_defend_outskirts_archers_add_damage() -> void:
 func test_ai_trains_and_keeps_bowmen_after_two_raids() -> void:
 	var t: Town = Game.town("baron")
 	t.units = {}
-	t.set_level("archery_range", 1)
+	t.set_level("military", 1)
 	t.set_level("farm", 3)
 	t.stock["grain"] = 300.0
 	t.stock["wood"] = 500.0
@@ -295,7 +295,7 @@ func test_ai_trains_and_keeps_bowmen_after_two_raids() -> void:
 	Game._note_raid_suffered("baron")
 	var ai: AiController = Game.ai["baron"]
 	assert_eq(ai.spend_train(t), "bowman", "two recent raids prioritise bowmen")
-	var queued: Array = t.training.get("archery_range", [])
+	var queued: Array = t.training.get("military", [])
 	assert_false(queued.is_empty(), "the bowman batch is queued")
 	assert_eq(String(queued[0]["unit"]), "bowman")
 	t.units = {"footman": 20, "bowman": 8}

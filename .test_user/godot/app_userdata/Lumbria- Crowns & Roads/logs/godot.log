@@ -13,65 +13,65 @@ res://tests/test_advisor_report.gd
 * test_report_uses_five_minute_old_scores_and_alliances
 * test_match_delivers_toast_and_modal_and_reopens_original_from_log
     122 Orphans
-        * [@PanelContainer@1396:<PanelContainer#553681687805>] + 1
-        * [@PanelContainer@1394:<PanelContainer#553614578949>] + 1
-        * [@PanelContainer@1392:<PanelContainer#553547470093>] + 1
-        * [@PanelContainer@1390:<PanelContainer#553480361237>] + 1
-        * [@PanelContainer@1388:<PanelContainer#553413252381>] + 1
-        * [@PanelContainer@1386:<PanelContainer#553346143525>] + 1
-        * [@PanelContainer@1372:<PanelContainer#550963781443>] + 1
-        * [@PanelContainer@1373:<PanelContainer#551030890311>] + 3
-        * [@PanelContainer@1377:<PanelContainer#551165108047>] + 3
-        * [@PanelContainer@1384:<PanelContainer#553279037271>] + 1
-        * [@PanelContainer@1382:<PanelContainer#553211928471>] + 1
-        * [@PanelContainer@1398:<PanelContainer#553748799389>] + 1
-        * [@PanelContainer@1400:<PanelContainer#553815908257>] + 1
-        * [@PanelContainer@1402:<PanelContainer#553883017125>] + 1
-        * [@PanelContainer@1404:<PanelContainer#553950125993>] + 1
-        * [@PanelContainer@1406:<PanelContainer#554017234861>] + 1
-        * [@PanelContainer@1408:<PanelContainer#554084343729>] + 1
-        * [@PanelContainer@1410:<PanelContainer#554151452597>] + 1
-        * [@PanelContainer@1412:<PanelContainer#554218561465>] + 1
-        * [@PanelContainer@1414:<PanelContainer#554285670333>] + 1
-        * [@PanelContainer@1416:<PanelContainer#554352779201>] + 1
-        * [@PanelContainer@1418:<PanelContainer#554419888069>] + 1
-        * [@PanelContainer@1420:<PanelContainer#554486996937>] + 1
-        * [@PanelContainer@1422:<PanelContainer#554554105805>] + 1
-        * [@PanelContainer@1424:<PanelContainer#554621214673>] + 1
-        * [@PanelContainer@1426:<PanelContainer#554688323541>] + 1
-        * [@PanelContainer@1428:<PanelContainer#554755432409>] + 1
-        * [@PanelContainer@1430:<PanelContainer#554822541277>] + 1
-        * [@PanelContainer@1432:<PanelContainer#554889650145>] + 1
-        * [@PanelContainer@1434:<PanelContainer#554956759013>] + 1
-        * [@PanelContainer@1436:<PanelContainer#555023867881>] + 1
-        * [@PanelContainer@1438:<PanelContainer#555090976749>] + 1
-        * [@PanelContainer@1440:<PanelContainer#555158085617>] + 1
-        * [@PanelContainer@1442:<PanelContainer#555225194485>] + 1
-        * [@PanelContainer@1444:<PanelContainer#555292303353>] + 1
-        * [@PanelContainer@1446:<PanelContainer#555359412221>] + 1
-        * [@PanelContainer@1448:<PanelContainer#555426521089>] + 1
-        * [@PanelContainer@1450:<PanelContainer#555493629957>] + 1
-        * [@PanelContainer@1452:<PanelContainer#555560738825>] + 1
-        * [@PanelContainer@1454:<PanelContainer#555627847693>] + 1
-        * [@PanelContainer@1456:<PanelContainer#555694956561>] + 1
-        * [@PanelContainer@1458:<PanelContainer#555762065429>] + 1
-        * [@PanelContainer@1460:<PanelContainer#555829174297>] + 1
-        * [@PanelContainer@1462:<PanelContainer#555896283165>] + 1
-        * [@PanelContainer@1464:<PanelContainer#555963392033>] + 1
-        * [@PanelContainer@1466:<PanelContainer#556030500901>] + 1
-        * [@PanelContainer@1468:<PanelContainer#556097609769>] + 1
-        * [@PanelContainer@1470:<PanelContainer#556164718637>] + 1
-        * [@PanelContainer@1472:<PanelContainer#556231827505>] + 1
-        * [@PanelContainer@1474:<PanelContainer#556298936373>] + 1
-        * [@PanelContainer@1476:<PanelContainer#556366045241>] + 1
-        * [@PanelContainer@1478:<PanelContainer#556433154109>] + 1
-        * [@PanelContainer@1480:<PanelContainer#556500262977>] + 1
-        * [@PanelContainer@1482:<PanelContainer#556567371845>] + 1
-        * [@PanelContainer@1484:<PanelContainer#556634480713>] + 1
-        * [@PanelContainer@1486:<PanelContainer#556701589581>] + 1
-        * [@PanelContainer@1488:<PanelContainer#556768698449>] + 1
-        * [@PanelContainer@1490:<PanelContainer#556835807317>] + 1
-        * [@PanelContainer@1492:<PanelContainer#556902916185>] + 1
+        * [@PanelContainer@1396:<PanelContainer#553815905533>] + 1
+        * [@PanelContainer@1394:<PanelContainer#553748796677>] + 1
+        * [@PanelContainer@1392:<PanelContainer#553681687821>] + 1
+        * [@PanelContainer@1390:<PanelContainer#553614578965>] + 1
+        * [@PanelContainer@1388:<PanelContainer#553547470109>] + 1
+        * [@PanelContainer@1386:<PanelContainer#553480361253>] + 1
+        * [@PanelContainer@1372:<PanelContainer#551097999171>] + 1
+        * [@PanelContainer@1373:<PanelContainer#551165108039>] + 3
+        * [@PanelContainer@1377:<PanelContainer#551299325775>] + 3
+        * [@PanelContainer@1384:<PanelContainer#553413254999>] + 1
+        * [@PanelContainer@1382:<PanelContainer#553346146199>] + 1
+        * [@PanelContainer@1398:<PanelContainer#553883017117>] + 1
+        * [@PanelContainer@1400:<PanelContainer#553950125985>] + 1
+        * [@PanelContainer@1402:<PanelContainer#554017234853>] + 1
+        * [@PanelContainer@1404:<PanelContainer#554084343721>] + 1
+        * [@PanelContainer@1406:<PanelContainer#554151452589>] + 1
+        * [@PanelContainer@1408:<PanelContainer#554218561457>] + 1
+        * [@PanelContainer@1410:<PanelContainer#554285670325>] + 1
+        * [@PanelContainer@1412:<PanelContainer#554352779193>] + 1
+        * [@PanelContainer@1414:<PanelContainer#554419888061>] + 1
+        * [@PanelContainer@1416:<PanelContainer#554486996929>] + 1
+        * [@PanelContainer@1418:<PanelContainer#554554105797>] + 1
+        * [@PanelContainer@1420:<PanelContainer#554621214665>] + 1
+        * [@PanelContainer@1422:<PanelContainer#554688323533>] + 1
+        * [@PanelContainer@1424:<PanelContainer#554755432401>] + 1
+        * [@PanelContainer@1426:<PanelContainer#554822541269>] + 1
+        * [@PanelContainer@1428:<PanelContainer#554889650137>] + 1
+        * [@PanelContainer@1430:<PanelContainer#554956759005>] + 1
+        * [@PanelContainer@1432:<PanelContainer#555023867873>] + 1
+        * [@PanelContainer@1434:<PanelContainer#555090976741>] + 1
+        * [@PanelContainer@1436:<PanelContainer#555158085609>] + 1
+        * [@PanelContainer@1438:<PanelContainer#555225194477>] + 1
+        * [@PanelContainer@1440:<PanelContainer#555292303345>] + 1
+        * [@PanelContainer@1442:<PanelContainer#555359412213>] + 1
+        * [@PanelContainer@1444:<PanelContainer#555426521081>] + 1
+        * [@PanelContainer@1446:<PanelContainer#555493629949>] + 1
+        * [@PanelContainer@1448:<PanelContainer#555560738817>] + 1
+        * [@PanelContainer@1450:<PanelContainer#555627847685>] + 1
+        * [@PanelContainer@1452:<PanelContainer#555694956553>] + 1
+        * [@PanelContainer@1454:<PanelContainer#555762065421>] + 1
+        * [@PanelContainer@1456:<PanelContainer#555829174289>] + 1
+        * [@PanelContainer@1458:<PanelContainer#555896283157>] + 1
+        * [@PanelContainer@1460:<PanelContainer#555963392025>] + 1
+        * [@PanelContainer@1462:<PanelContainer#556030500893>] + 1
+        * [@PanelContainer@1464:<PanelContainer#556097609761>] + 1
+        * [@PanelContainer@1466:<PanelContainer#556164718629>] + 1
+        * [@PanelContainer@1468:<PanelContainer#556231827497>] + 1
+        * [@PanelContainer@1470:<PanelContainer#556298936365>] + 1
+        * [@PanelContainer@1472:<PanelContainer#556366045233>] + 1
+        * [@PanelContainer@1474:<PanelContainer#556433154101>] + 1
+        * [@PanelContainer@1476:<PanelContainer#556500262969>] + 1
+        * [@PanelContainer@1478:<PanelContainer#556567371837>] + 1
+        * [@PanelContainer@1480:<PanelContainer#556634480705>] + 1
+        * [@PanelContainer@1482:<PanelContainer#556701589573>] + 1
+        * [@PanelContainer@1484:<PanelContainer#556768698441>] + 1
+        * [@PanelContainer@1486:<PanelContainer#556835807309>] + 1
+        * [@PanelContainer@1488:<PanelContainer#556902916177>] + 1
+        * [@PanelContainer@1490:<PanelContainer#556970025045>] + 1
+        * [@PanelContainer@1492:<PanelContainer#557037133913>] + 1
 122 orphans
 5/5 passed.
 
@@ -90,9 +90,7 @@ res://tests/test_ai.gd
 * test_ai_alliance_needs_an_embassy_slot_like_the_player
 * test_every_personality_will_build_a_market
 * test_build_target_obeys_zoning
-    [Failed]:  barracks
-      at line 195
-11/12 passed.
+12/12 passed.
 
 
 res://tests/test_ai_solvency.gd
@@ -116,454 +114,391 @@ res://tests/test_armies.gd
 * test_storehouse_level_1_is_not_a_hideout
 * test_hideout_protects_15_percent
 * test_burn_hits_outside_buildings_only_and_repair_costs_half
-SCRIPT ERROR: Out of bounds get index '0' (on base: 'Array[int]')
-   at: test_burn_hits_outside_buildings_only_and_repair_costs_half (res://tests/test_armies.gd:144)
-   GDScript backtrace (most recent call first):
-       [0] test_burn_hits_outside_buildings_only_and_repair_costs_half (res://tests/test_armies.gd:144)
-       [1] _run_test (res://addons/gut/gut.gd:622)
-       [2] _test_the_scripts (res://addons/gut/gut.gd:835)
-    [Failed]:  Unexpected Errors:
-    [1] <engine-2>Out of bounds get index '0' (on base: 'Array[int]')
-      at line -1
 * test_capture_lowers_every_building_one_level_to_l1
-    [Failed]:  [0] expected to equal [2]:  
-      at line 180
 * test_raid_end_to_end_with_burn
 * test_capture_transfers_ownership_with_penalty
-    [Failed]:  [0] expected to equal [2]:  
-      at line 237
 * test_capture_clears_old_owner_away_and_resets_production
 * test_capture_with_too_few_survivors_walks_home
 * test_forts_have_garrison_and_give_production_bonus
 * test_resolver_interface_and_wall_bonus
 * test_capture_against_wall_3_needs_siege_engine
-17/20 passed.
+20/20 passed.
 
 
 res://tests/test_army_reinforce.gd
 * test_single_army_auto_joins_instead_of_garrison
-    [Failed] 
-      at line 47
-ERROR: Can't take value from empty array.
-   at: back (core/variant/array.cpp:360)
-   GDScript backtrace (most recent call first):
-       [0] _last_batch (res://tests/test_army_reinforce.gd:33)
-       [1] test_single_army_auto_joins_instead_of_garrison (res://tests/test_army_reinforce.gd:48)
-       [2] _run_test (res://addons/gut/gut.gd:622)
-       [3] _test_the_scripts (res://addons/gut/gut.gd:835)
-SCRIPT ERROR: Trying to return a value of type "Nil" from a function whose return type is "Dictionary".
-   at: _last_batch (res://tests/test_army_reinforce.gd:33)
-   GDScript backtrace (most recent call first):
-       [0] _last_batch (res://tests/test_army_reinforce.gd:33)
-       [1] test_single_army_auto_joins_instead_of_garrison (res://tests/test_army_reinforce.gd:48)
-       [2] _run_test (res://addons/gut/gut.gd:622)
-       [3] _test_the_scripts (res://addons/gut/gut.gd:835)
-SCRIPT ERROR: Invalid access to property or key 'spawn_to' on a base object of type 'Dictionary'.
-   at: test_single_army_auto_joins_instead_of_garrison (res://tests/test_army_reinforce.gd:48)
-   GDScript backtrace (most recent call first):
-       [0] test_single_army_auto_joins_instead_of_garrison (res://tests/test_army_reinforce.gd:48)
-       [1] _run_test (res://addons/gut/gut.gd:622)
-       [2] _test_the_scripts (res://addons/gut/gut.gd:835)
-    [Failed]:  Unexpected Errors:
-    [1] <engine-0>Condition "_p->array.is_empty()" is true. Returning: Variant()
-    [2] <engine-2>Trying to return a value of type "Nil" from a function whose return type is "Dictionary".
-    [3] <engine-2>Invalid access to property or key 'spawn_to' on a base object of type 'Dictionary'.
-      at line -1
 * test_no_army_auto_creates_the_first_one
-    [Failed] 
-      at line 57
-ERROR: Can't take value from empty array.
-   at: back (core/variant/array.cpp:360)
-   GDScript backtrace (most recent call first):
-       [0] _last_batch (res://tests/test_army_reinforce.gd:33)
-       [1] test_no_army_auto_creates_the_first_one (res://tests/test_army_reinforce.gd:58)
-       [2] _run_test (res://addons/gut/gut.gd:622)
-       [3] _test_the_scripts (res://addons/gut/gut.gd:835)
-SCRIPT ERROR: Trying to return a value of type "Nil" from a function whose return type is "Dictionary".
-   at: _last_batch (res://tests/test_army_reinforce.gd:33)
-   GDScript backtrace (most recent call first):
-       [0] _last_batch (res://tests/test_army_reinforce.gd:33)
-       [1] test_no_army_auto_creates_the_first_one (res://tests/test_army_reinforce.gd:58)
-       [2] _run_test (res://addons/gut/gut.gd:622)
-       [3] _test_the_scripts (res://addons/gut/gut.gd:835)
-SCRIPT ERROR: Invalid access to property or key 'spawn_to' on a base object of type 'Dictionary'.
-   at: test_no_army_auto_creates_the_first_one (res://tests/test_army_reinforce.gd:58)
-   GDScript backtrace (most recent call first):
-       [0] test_no_army_auto_creates_the_first_one (res://tests/test_army_reinforce.gd:58)
-       [1] _run_test (res://addons/gut/gut.gd:622)
-       [2] _test_the_scripts (res://addons/gut/gut.gd:835)
-    [Failed]:  Unexpected Errors:
-    [1] <engine-0>Condition "_p->array.is_empty()" is true. Returning: Variant()
-    [2] <engine-2>Trying to return a value of type "Nil" from a function whose return type is "Dictionary".
-    [3] <engine-2>Invalid access to property or key 'spawn_to' on a base object of type 'Dictionary'.
-      at line -1
 * test_spawn_to_routes_each_batch_and_garrison_stays_home
-    [Failed] 
-      at line 72
-ERROR: Can't take value from empty array.
-   at: back (core/variant/array.cpp:360)
-   GDScript backtrace (most recent call first):
-       [0] _last_batch (res://tests/test_army_reinforce.gd:33)
-       [1] test_spawn_to_routes_each_batch_and_garrison_stays_home (res://tests/test_army_reinforce.gd:73)
-       [2] _run_test (res://addons/gut/gut.gd:622)
-       [3] _test_the_scripts (res://addons/gut/gut.gd:835)
-SCRIPT ERROR: Trying to return a value of type "Nil" from a function whose return type is "Dictionary".
-   at: _last_batch (res://tests/test_army_reinforce.gd:33)
-   GDScript backtrace (most recent call first):
-       [0] _last_batch (res://tests/test_army_reinforce.gd:33)
-       [1] test_spawn_to_routes_each_batch_and_garrison_stays_home (res://tests/test_army_reinforce.gd:73)
-       [2] _run_test (res://addons/gut/gut.gd:622)
-       [3] _test_the_scripts (res://addons/gut/gut.gd:835)
-SCRIPT ERROR: Invalid access to property or key 'spawn_to' on a base object of type 'Dictionary'.
-   at: test_spawn_to_routes_each_batch_and_garrison_stays_home (res://tests/test_army_reinforce.gd:73)
-   GDScript backtrace (most recent call first):
-       [0] test_spawn_to_routes_each_batch_and_garrison_stays_home (res://tests/test_army_reinforce.gd:73)
-       [1] _run_test (res://addons/gut/gut.gd:622)
-       [2] _test_the_scripts (res://addons/gut/gut.gd:835)
-    [Failed]:  Unexpected Errors:
-    [1] <engine-0>Condition "_p->array.is_empty()" is true. Returning: Variant()
-    [2] <engine-2>Trying to return a value of type "Nil" from a function whose return type is "Dictionary".
-    [3] <engine-2>Invalid access to property or key 'spawn_to' on a base object of type 'Dictionary'.
-      at line -1
 * test_changing_spawn_to_does_not_reroute_queued_batches
-    [Failed] 
-      at line 92
-    [Failed] 
-      at line 93
-    [Failed]:  [3] expected to equal [4]:  
-      at line 95
-    [Failed]:  [2] expected to equal [3]:  
-      at line 96
 * test_garrison_choice_keeps_recruits_in_town
-    [Failed] 
-      at line 101
-    [Failed]:  [8] expected to equal [9]:  
-      at line 104
 * test_walking_reinforcement_joins_a_raiding_army
-    [Failed] 
-      at line 111
-    [Failed]:  [0] expected to equal [1]:  a real unnamed army walks the road
-      at line 115
-SCRIPT ERROR: Out of bounds get index '0' (on base: 'Array[Army]')
-   at: test_walking_reinforcement_joins_a_raiding_army (res://tests/test_army_reinforce.gd:116)
-   GDScript backtrace (most recent call first):
-       [0] test_walking_reinforcement_joins_a_raiding_army (res://tests/test_army_reinforce.gd:116)
-       [1] _run_test (res://addons/gut/gut.gd:622)
-       [2] _test_the_scripts (res://addons/gut/gut.gd:835)
-    [Failed]:  Unexpected Errors:
-    [1] <engine-2>Out of bounds get index '0' (on base: 'Array[Army]')
-      at line -1
 * test_fallback_when_destination_dies_before_completion
-    [Failed] 
-      at line 133
-    [Failed]:  [10] expected to equal [11]:  the recruit fell back to the garrison
-      at line 137
 * test_walking_reinforcement_falls_back_when_target_dies
-    [Failed] 
-      at line 145
-    [Failed]:  [0] expected to equal [1]:  
-      at line 149
-SCRIPT ERROR: Out of bounds get index '0' (on base: 'Array[Army]')
-   at: test_walking_reinforcement_falls_back_when_target_dies (res://tests/test_army_reinforce.gd:150)
-   GDScript backtrace (most recent call first):
-       [0] test_walking_reinforcement_falls_back_when_target_dies (res://tests/test_army_reinforce.gd:150)
-       [1] _run_test (res://addons/gut/gut.gd:622)
-       [2] _test_the_scripts (res://addons/gut/gut.gd:835)
-    [Failed]:  Unexpected Errors:
-    [1] <engine-2>Out of bounds get index '0' (on base: 'Array[Army]')
-      at line -1
 * test_train_panel_spawn_selector_appears_only_with_two_armies
-    [Failed] 
-      at line 176
-ERROR: Can't take value from empty array.
-   at: back (core/variant/array.cpp:360)
-   GDScript backtrace (most recent call first):
-       [0] _last_batch (res://tests/test_army_reinforce.gd:33)
-       [1] test_train_panel_spawn_selector_appears_only_with_two_armies (res://tests/test_army_reinforce.gd:177)
-       [2] _run_test (res://addons/gut/gut.gd:622)
-       [3] _test_the_scripts (res://addons/gut/gut.gd:835)
-SCRIPT ERROR: Trying to return a value of type "Nil" from a function whose return type is "Dictionary".
-   at: _last_batch (res://tests/test_army_reinforce.gd:33)
-   GDScript backtrace (most recent call first):
-       [0] _last_batch (res://tests/test_army_reinforce.gd:33)
-       [1] test_train_panel_spawn_selector_appears_only_with_two_armies (res://tests/test_army_reinforce.gd:177)
-       [2] _run_test (res://addons/gut/gut.gd:622)
-       [3] _test_the_scripts (res://addons/gut/gut.gd:835)
-SCRIPT ERROR: Invalid access to property or key 'spawn_to' on a base object of type 'Dictionary'.
-   at: test_train_panel_spawn_selector_appears_only_with_two_armies (res://tests/test_army_reinforce.gd:177)
-   GDScript backtrace (most recent call first):
-       [0] test_train_panel_spawn_selector_appears_only_with_two_armies (res://tests/test_army_reinforce.gd:177)
-       [1] _run_test (res://addons/gut/gut.gd:622)
-       [2] _test_the_scripts (res://addons/gut/gut.gd:835)
-    [Failed]:  Unexpected Errors:
-    [1] <engine-0>Condition "_p->array.is_empty()" is true. Returning: Variant()
-    [2] <engine-2>Trying to return a value of type "Nil" from a function whose return type is "Dictionary".
-    [3] <engine-2>Invalid access to property or key 'spawn_to' on a base object of type 'Dictionary'.
-      at line -1
-0/9 passed.
+9/9 passed.
 
 
 res://tests/test_army_ui.gd
 * test_new_army_form_then_raid_in_two_clicks
-SCRIPT ERROR: Out of bounds get index '0' (on base: 'Array[int]')
-   at: test_new_army_form_then_raid_in_two_clicks (res://tests/test_army_ui.gd:26)
-   GDScript backtrace (most recent call first):
-       [0] test_new_army_form_then_raid_in_two_clicks (res://tests/test_army_ui.gd:26)
-       [1] _end_wait (res://addons/gut/awaiter.gd:126)
-       [2] _on_tree_process_frame (res://addons/gut/awaiter.gd:68)
-    [Failed]:  Unexpected Errors:
-    [1] <engine-2>Out of bounds get index '0' (on base: 'Array[int]')
-      at line 26
+    202 Orphans
+        * [Act_build:<Button#685332500563>(action_button.gd)] + 4
+        * [Act_research:<Button#685550604383>(action_button.gd)] + 4
+        * [Act_trade:<Button#685768708203>(action_button.gd)] + 4
+        * [Act_place_trade:<Button#685986812023>(action_button.gd)] + 4
+        * [Act_diplomacy:<Button#686204915843>(action_button.gd)] + 4
+        * [Act_upgrade:<Button#688989933711>(action_button.gd)] + 4
+        * [Act_research:<Button#689895903455>(action_button.gd)] + 4
+        * [Act_new_army:<Button#690114007275>(action_button.gd)] + 4
+        * [Act_demolish:<Button#690332111095>(action_button.gd)] + 4
+        * [Act_info:<Button#689459697101>(action_button.gd)] + 4
+        * [Act_train:<Button#689677803592>(action_button.gd)] + 4
+        * [@MeshInstance3D@3006:<MeshInstance3D#698502619459>]
+        * [@MeshInstance3D@3007:<MeshInstance3D#698552951110>]
+        * [@MeshInstance3D@3008:<MeshInstance3D#698586505544>]
+        * [@MeshInstance3D@3009:<MeshInstance3D#698620059978>]
+        * [@MeshInstance3D@3010:<MeshInstance3D#698653614412>]
+        * [@MeshInstance3D@3011:<MeshInstance3D#698687168846>]
+        * [@MeshInstance3D@3012:<MeshInstance3D#698720723280>]
+        * [@MeshInstance3D@3013:<MeshInstance3D#698754277714>]
+        * [@MeshInstance3D@3014:<MeshInstance3D#698787832148>]
+        * [@MeshInstance3D@3015:<MeshInstance3D#698821386582>]
+        * [@MeshInstance3D@3016:<MeshInstance3D#698854941016>]
+        * [@MeshInstance3D@3017:<MeshInstance3D#698888495450>]
+        * [@MeshInstance3D@3018:<MeshInstance3D#698922049884>]
+        * [@MeshInstance3D@3019:<MeshInstance3D#698955604318>]
+        * [@MeshInstance3D@3020:<MeshInstance3D#698989158752>]
+        * [@MeshInstance3D@3021:<MeshInstance3D#699022713186>]
+        * [@MeshInstance3D@3022:<MeshInstance3D#699056267620>]
+        * [@MeshInstance3D@3023:<MeshInstance3D#699089822054>]
+        * [@MeshInstance3D@3024:<MeshInstance3D#699123376488>]
+        * [@MeshInstance3D@3025:<MeshInstance3D#699156930922>]
+        * [@MeshInstance3D@3026:<MeshInstance3D#699190485356>]
+        * [@MeshInstance3D@3027:<MeshInstance3D#699224039790>]
+        * [@MeshInstance3D@3028:<MeshInstance3D#699257594224>]
+        * [@MeshInstance3D@3029:<MeshInstance3D#699291148658>]
+        * [@MeshInstance3D@3030:<MeshInstance3D#699324703092>]
+        * [@MeshInstance3D@3031:<MeshInstance3D#699358257526>]
+        * [@MeshInstance3D@3032:<MeshInstance3D#699391811960>]
+        * [@MeshInstance3D@3033:<MeshInstance3D#699425366394>]
+        * [@MeshInstance3D@3034:<MeshInstance3D#699458920828>]
+        * [@MeshInstance3D@3035:<MeshInstance3D#699492475262>]
+        * [@MeshInstance3D@3036:<MeshInstance3D#699526029696>]
+        * [@MeshInstance3D@3037:<MeshInstance3D#699559584130>]
+        * [@MeshInstance3D@3038:<MeshInstance3D#699593138564>]
+        * [@MeshInstance3D@3039:<MeshInstance3D#699626692998>]
+        * [@MeshInstance3D@3040:<MeshInstance3D#699660247432>]
+        * [@MeshInstance3D@3041:<MeshInstance3D#699693801866>]
+        * [@MeshInstance3D@3042:<MeshInstance3D#699727356300>]
+        * [@MeshInstance3D@3043:<MeshInstance3D#699760910734>]
+        * [@MeshInstance3D@3044:<MeshInstance3D#699794465168>]
+        * [@MeshInstance3D@3045:<MeshInstance3D#699828019602>]
+        * [@MeshInstance3D@3046:<MeshInstance3D#699861574036>]
+        * [@MeshInstance3D@3047:<MeshInstance3D#699895128470>]
+        * [@MeshInstance3D@3048:<MeshInstance3D#699928682904>]
+        * [@MeshInstance3D@3049:<MeshInstance3D#699962237338>]
+        * [@MeshInstance3D@3050:<MeshInstance3D#699995791772>]
+        * [@MeshInstance3D@3051:<MeshInstance3D#700029346206>]
+        * [@MeshInstance3D@3052:<MeshInstance3D#700062900640>]
+        * [@MeshInstance3D@3053:<MeshInstance3D#700096455074>]
+        * [@MeshInstance3D@3054:<MeshInstance3D#700130009508>]
+        * [@MeshInstance3D@3059:<MeshInstance3D#700398444979>]
+        * [@MeshInstance3D@3060:<MeshInstance3D#700431999413>]
+        * [@MeshInstance3D@3061:<MeshInstance3D#700465553847>]
+        * [@MeshInstance3D@3062:<MeshInstance3D#700499108281>]
+        * [@MeshInstance3D@3063:<MeshInstance3D#700532662715>]
+        * [@MeshInstance3D@3064:<MeshInstance3D#700566217149>]
+        * [@MeshInstance3D@3065:<MeshInstance3D#700599771583>]
+        * [@MeshInstance3D@3066:<MeshInstance3D#700633326017>]
+        * [@MeshInstance3D@3067:<MeshInstance3D#700666880451>]
+        * [@MeshInstance3D@3068:<MeshInstance3D#700700434885>]
+        * [@MeshInstance3D@3069:<MeshInstance3D#700733989319>]
+        * [@MeshInstance3D@3070:<MeshInstance3D#700767543753>]
+        * [@MeshInstance3D@3071:<MeshInstance3D#700801098187>]
+        * [@MeshInstance3D@3072:<MeshInstance3D#700834652621>]
+        * [@MeshInstance3D@3073:<MeshInstance3D#700868207055>]
+        * [@MeshInstance3D@3074:<MeshInstance3D#700901761489>]
+        * [@MeshInstance3D@3075:<MeshInstance3D#700935315923>]
+        * [@MeshInstance3D@3076:<MeshInstance3D#700968870357>]
+        * [@MeshInstance3D@3077:<MeshInstance3D#701002424791>]
+        * [@MeshInstance3D@3078:<MeshInstance3D#701035979225>]
+        * [@MeshInstance3D@3079:<MeshInstance3D#701069533659>]
+        * [@MeshInstance3D@3080:<MeshInstance3D#701103088093>]
+        * [@MeshInstance3D@3081:<MeshInstance3D#701136642527>]
+        * [@MeshInstance3D@3082:<MeshInstance3D#701170196961>]
+        * [@MeshInstance3D@3083:<MeshInstance3D#701203751395>]
+        * [@MeshInstance3D@3084:<MeshInstance3D#701237305829>]
+        * [@MeshInstance3D@3085:<MeshInstance3D#701270860263>]
+        * [@MeshInstance3D@3086:<MeshInstance3D#701304414697>]
+        * [@MeshInstance3D@3087:<MeshInstance3D#701337969131>]
+        * [@MeshInstance3D@3088:<MeshInstance3D#701371523565>]
+        * [@MeshInstance3D@3089:<MeshInstance3D#701405077999>]
+        * [@MeshInstance3D@3090:<MeshInstance3D#701438632433>]
+        * [@MeshInstance3D@3091:<MeshInstance3D#701472186867>]
+        * [@MeshInstance3D@3092:<MeshInstance3D#701505741301>]
+        * [@MeshInstance3D@3093:<MeshInstance3D#701539295735>]
+        * [@MeshInstance3D@3094:<MeshInstance3D#701572850169>]
+        * [@MeshInstance3D@3095:<MeshInstance3D#701606404603>]
+        * [@MeshInstance3D@3096:<MeshInstance3D#701639959037>]
+        * [@MeshInstance3D@3097:<MeshInstance3D#701673513471>]
+        * [@MeshInstance3D@3098:<MeshInstance3D#701707067905>]
+        * [@MeshInstance3D@3099:<MeshInstance3D#701740622339>]
+        * [@MeshInstance3D@3100:<MeshInstance3D#701774176773>]
+        * [@MeshInstance3D@3101:<MeshInstance3D#701807731207>]
+        * [@MeshInstance3D@3102:<MeshInstance3D#701841285641>]
+        * [@MeshInstance3D@3103:<MeshInstance3D#701874840075>]
+        * [@MeshInstance3D@3104:<MeshInstance3D#701908394509>]
+        * [@MeshInstance3D@3105:<MeshInstance3D#701941948943>]
+        * [@MeshInstance3D@3106:<MeshInstance3D#701975503377>]
+        * [@MeshInstance3D@3107:<MeshInstance3D#702009057811>]
+        * [@MeshInstance3D@3108:<MeshInstance3D#702042612245>]
+        * [@MeshInstance3D@3109:<MeshInstance3D#702076166679>]
+        * [@MeshInstance3D@3110:<MeshInstance3D#702109721113>]
+        * [@MeshInstance3D@3111:<MeshInstance3D#702143275547>]
+        * [@MeshInstance3D@3112:<MeshInstance3D#702176829981>]
+        * [@MeshInstance3D@3113:<MeshInstance3D#702210384415>]
+        * [@MeshInstance3D@3114:<MeshInstance3D#702243938849>]
+        * [@MeshInstance3D@3115:<MeshInstance3D#702277493283>]
+        * [@MeshInstance3D@3116:<MeshInstance3D#702311047717>]
+        * [@MeshInstance3D@3117:<MeshInstance3D#702344602151>]
+        * [@MeshInstance3D@3118:<MeshInstance3D#702378156585>]
+        * [@MeshInstance3D@3119:<MeshInstance3D#702411711019>]
+        * [@MeshInstance3D@3120:<MeshInstance3D#702445265453>]
+        * [@MeshInstance3D@3121:<MeshInstance3D#702478819887>]
+        * [@MeshInstance3D@3122:<MeshInstance3D#702512374321>]
+        * [@MeshInstance3D@3123:<MeshInstance3D#702545928755>]
+        * [@MeshInstance3D@3124:<MeshInstance3D#702579483189>]
+        * [@MeshInstance3D@3125:<MeshInstance3D#702613037623>]
+        * [@MeshInstance3D@3126:<MeshInstance3D#702646592057>]
+        * [@MeshInstance3D@3127:<MeshInstance3D#702680146491>]
+        * [@MeshInstance3D@3128:<MeshInstance3D#702713700925>]
+        * [@MeshInstance3D@3129:<MeshInstance3D#702747255359>]
+        * [@MeshInstance3D@3130:<MeshInstance3D#702780809793>]
+        * [@MeshInstance3D@3131:<MeshInstance3D#702814364227>]
+        * [@MeshInstance3D@3132:<MeshInstance3D#702847918661>]
+        * [@MeshInstance3D@3133:<MeshInstance3D#702881473095>]
+        * [@MeshInstance3D@3134:<MeshInstance3D#702915027529>]
+        * [@MeshInstance3D@3135:<MeshInstance3D#702948581963>]
+        * [@MeshInstance3D@3136:<MeshInstance3D#702982136397>]
+        * [@MeshInstance3D@3137:<MeshInstance3D#703015690831>]
+        * [@MeshInstance3D@3138:<MeshInstance3D#703049245265>]
+        * [@MeshInstance3D@3139:<MeshInstance3D#703082799699>]
+        * [@MeshInstance3D@3140:<MeshInstance3D#703116354133>]
+        * [@MeshInstance3D@3141:<MeshInstance3D#703149908567>]
+        * [@MeshInstance3D@3142:<MeshInstance3D#703183463001>]
+        * [@MeshInstance3D@3143:<MeshInstance3D#703217017435>]
+        * [@MeshInstance3D@3144:<MeshInstance3D#703250571869>]
+        * [@MeshInstance3D@3145:<MeshInstance3D#703284126303>]
+        * [@MeshInstance3D@3146:<MeshInstance3D#703317680737>]
+        * [@MeshInstance3D@3147:<MeshInstance3D#703351235171>]
+        * [@MeshInstance3D@3148:<MeshInstance3D#703384789605>]
+        * [@MeshInstance3D@3149:<MeshInstance3D#703418344039>]
+        * [@MeshInstance3D@3150:<MeshInstance3D#703451898473>]
+        * [@MeshInstance3D@3151:<MeshInstance3D#703485452907>]
+        * [@MeshInstance3D@3152:<MeshInstance3D#703519007341>]
+        * [@MeshInstance3D@3153:<MeshInstance3D#703552561775>]
+        * [@MeshInstance3D@3154:<MeshInstance3D#703586116209>]
+        * [@MeshInstance3D@3155:<MeshInstance3D#703619670643>]
+        * [@MeshInstance3D@3156:<MeshInstance3D#703653225077>]
 * test_esc_cancels_target_mode_then_deselects
     100 Orphans
-        * [Act_build:<Button#771282178660>(action_button.gd)] + 4
-        * [Act_research:<Button#771500282480>(action_button.gd)] + 4
-        * [Act_trade:<Button#771718386300>(action_button.gd)] + 4
-        * [Act_place_trade:<Button#771936490120>(action_button.gd)] + 4
-        * [Act_diplomacy:<Button#772154593940>(action_button.gd)] + 4
-        * [Act_attack:<Button#774939615309>(action_button.gd)] + 4
-        * [Act_raid:<Button#775157719184>(action_button.gd)] + 4
-        * [Act_defend_outskirts:<Button#775627481244>(action_button.gd)] + 4
-        * [Act_defend_walls:<Button#776097243306>(action_button.gd)] + 4
-        * [Act_halt:<Button#776567005368>(action_button.gd)] + 4
-        * [Act_recall:<Button#777036767430>(action_button.gd)] + 4
-        * [Act_return:<Button#777506529492>(action_button.gd)] + 4
-        * [Act_retreat:<Button#777976291554>(action_button.gd)] + 4
-        * [Act_split:<Button#778446053616>(action_button.gd)] + 4
-        * [Act_merge:<Button#778915815678>(action_button.gd)] + 4
-        * [Act_fight_to_last:<Button#779385577740>(action_button.gd)] + 4
-        * [Act_disband:<Button#779855339802>(action_button.gd)] + 4
-        * [Act_stance_aggressive:<Button#780325101864>(action_button.gd)] + 4
-        * [Act_stance_defensive:<Button#780794863926>(action_button.gd)] + 4
-        * [Act_stance_skirmish:<Button#781264625988>(action_button.gd)] + 4
+        * [Act_merge:<Button#795844022162>(action_button.gd)] + 4
+        * [Act_fight_to_last:<Button#796313784237>(action_button.gd)] + 4
+        * [Act_disband:<Button#796783546301>(action_button.gd)] + 4
+        * [Act_stance_aggressive:<Button#797253308365>(action_button.gd)] + 4
+        * [Act_stance_defensive:<Button#797723070428>(action_button.gd)] + 4
+        * [Act_stance_skirmish:<Button#798192832490>(action_button.gd)] + 4
+        * [Act_attack:<Button#791867822109>(action_button.gd)] + 4
+        * [Act_raid:<Button#792085925929>(action_button.gd)] + 4
+        * [Act_defend_outskirts:<Button#792555687989>(action_button.gd)] + 4
+        * [Act_defend_walls:<Button#793025450052>(action_button.gd)] + 4
+        * [Act_halt:<Button#793495212179>(action_button.gd)] + 4
+        * [Act_recall:<Button#793964974242>(action_button.gd)] + 4
+        * [Act_return:<Button#794434736303>(action_button.gd)] + 4
+        * [Act_retreat:<Button#794904498368>(action_button.gd)] + 4
+        * [Act_split:<Button#795374260431>(action_button.gd)] + 4
+        * [Act_build:<Button#788092952233>(action_button.gd)] + 4
+        * [Act_research:<Button#788311056053>(action_button.gd)] + 4
+        * [Act_trade:<Button#788529159936>(action_button.gd)] + 4
+        * [Act_place_trade:<Button#788747263756>(action_button.gd)] + 4
+        * [Act_diplomacy:<Button#788965367576>(action_button.gd)] + 4
 * test_right_click_repeats_attack_on_enemies_only
     116 Orphans
-        * [@MeshInstance3D@5726:<MeshInstance3D#876240442018>]
-        * [Act_build:<Button#864966152875>(action_button.gd)] + 4
-        * [Act_research:<Button#865184256692>(action_button.gd)] + 4
-        * [Act_trade:<Button#865402360513>(action_button.gd)] + 4
-        * [Act_place_trade:<Button#865620464336>(action_button.gd)] + 4
-        * [@MeshInstance3D@5714:<MeshInstance3D#875821011881>]
-        * [@MeshInstance3D@5715:<MeshInstance3D#875871343532>]
-        * [@MeshInstance3D@5716:<MeshInstance3D#875904897966>]
-        * [@MeshInstance3D@5717:<MeshInstance3D#875938452400>]
-        * [@MeshInstance3D@5718:<MeshInstance3D#875972006835>]
-        * [@MeshInstance3D@5719:<MeshInstance3D#876005561269>]
-        * [@MeshInstance3D@5720:<MeshInstance3D#876039115703>]
-        * [@MeshInstance3D@5721:<MeshInstance3D#876072670137>]
-        * [@MeshInstance3D@5722:<MeshInstance3D#876106224571>]
-        * [@MeshInstance3D@5723:<MeshInstance3D#876139779005>]
-        * [@MeshInstance3D@5724:<MeshInstance3D#876173333439>]
-        * [@MeshInstance3D@5725:<MeshInstance3D#876206887873>]
-        * [Act_diplomacy:<Button#865838569015>(action_button.gd)] + 4
-        * [@MeshInstance3D@5727:<MeshInstance3D#876274000278>]
-        * [@MeshInstance3D@5728:<MeshInstance3D#876307554712>]
-        * [@MeshInstance3D@5729:<MeshInstance3D#876341109146>]
-        * [@MeshInstance3D@5730:<MeshInstance3D#876374663580>]
-        * [@MeshInstance3D@5731:<MeshInstance3D#876408218014>]
-        * [@MeshInstance3D@5732:<MeshInstance3D#876441772448>]
-        * [@MeshInstance3D@5733:<MeshInstance3D#876475326882>]
-        * [@MeshInstance3D@5734:<MeshInstance3D#876508881316>]
-        * [@MeshInstance3D@5735:<MeshInstance3D#876542435750>]
-        * [@MeshInstance3D@5736:<MeshInstance3D#876575990184>]
-        * [@MeshInstance3D@5737:<MeshInstance3D#876609544618>]
-        * [@MeshInstance3D@5738:<MeshInstance3D#876643099052>]
-        * [@MeshInstance3D@5739:<MeshInstance3D#876676653486>]
-        * [@MeshInstance3D@5740:<MeshInstance3D#876710207920>]
-        * [@MeshInstance3D@5741:<MeshInstance3D#876743762354>]
-        * [@MeshInstance3D@5742:<MeshInstance3D#876777316788>]
-        * [@MeshInstance3D@5743:<MeshInstance3D#876810871222>]
-        * [@MeshInstance3D@5744:<MeshInstance3D#876844425656>]
-        * [@MeshInstance3D@5745:<MeshInstance3D#876877980090>]
-        * [@MeshInstance3D@5746:<MeshInstance3D#876911534524>]
-        * [@MeshInstance3D@5747:<MeshInstance3D#876945088958>]
-        * [@MeshInstance3D@5748:<MeshInstance3D#876978643392>]
-        * [@MeshInstance3D@5749:<MeshInstance3D#877012197826>]
-        * [@MeshInstance3D@5750:<MeshInstance3D#877045752260>]
-        * [@MeshInstance3D@5751:<MeshInstance3D#877079306694>]
-        * [@MeshInstance3D@5752:<MeshInstance3D#877112861128>]
-        * [@MeshInstance3D@5753:<MeshInstance3D#877146415562>]
-        * [@MeshInstance3D@5754:<MeshInstance3D#877179969996>]
-        * [@MeshInstance3D@5755:<MeshInstance3D#877213524430>]
-        * [@MeshInstance3D@5756:<MeshInstance3D#877247078864>]
-        * [@MeshInstance3D@5757:<MeshInstance3D#877280633298>]
-        * [@MeshInstance3D@5758:<MeshInstance3D#877314187732>]
-        * [@MeshInstance3D@5759:<MeshInstance3D#877347742166>]
-        * [@MeshInstance3D@5760:<MeshInstance3D#877381296600>]
-        * [@MeshInstance3D@5761:<MeshInstance3D#877414851034>]
-        * [@MeshInstance3D@5762:<MeshInstance3D#877448405468>]
-        * [@MeshInstance3D@5763:<MeshInstance3D#877481959902>]
-        * [@MeshInstance3D@5764:<MeshInstance3D#877515514336>]
-        * [@MeshInstance3D@5765:<MeshInstance3D#877549068770>]
-        * [@MeshInstance3D@5766:<MeshInstance3D#877582623204>]
-        * [@MeshInstance3D@5767:<MeshInstance3D#877616177638>]
-        * [@MeshInstance3D@5768:<MeshInstance3D#877649732072>]
-        * [@MeshInstance3D@5769:<MeshInstance3D#877683286506>]
-        * [@MeshInstance3D@5770:<MeshInstance3D#877716840940>]
-        * [@MeshInstance3D@5771:<MeshInstance3D#877750395374>]
-        * [@MeshInstance3D@5772:<MeshInstance3D#877783949808>]
-        * [@MeshInstance3D@5773:<MeshInstance3D#877817504242>]
-        * [@MeshInstance3D@5774:<MeshInstance3D#877851058676>]
-        * [@MeshInstance3D@5775:<MeshInstance3D#877884613110>]
-        * [@MeshInstance3D@5776:<MeshInstance3D#877918167544>]
-        * [@MeshInstance3D@5777:<MeshInstance3D#877951721978>]
-        * [@MeshInstance3D@5778:<MeshInstance3D#877985276412>]
-        * [@MeshInstance3D@5779:<MeshInstance3D#878018830846>]
-        * [@MeshInstance3D@5780:<MeshInstance3D#878052385280>]
-        * [@MeshInstance3D@5781:<MeshInstance3D#878085939714>]
-        * [@MeshInstance3D@5782:<MeshInstance3D#878119494148>]
-        * [@MeshInstance3D@5783:<MeshInstance3D#878153048582>]
-        * [@MeshInstance3D@5784:<MeshInstance3D#878186603016>]
-        * [@MeshInstance3D@5785:<MeshInstance3D#878220157450>]
-        * [@MeshInstance3D@5786:<MeshInstance3D#878253711884>]
-        * [@MeshInstance3D@5787:<MeshInstance3D#878287266318>]
-        * [@MeshInstance3D@5788:<MeshInstance3D#878320820752>]
-        * [@MeshInstance3D@5789:<MeshInstance3D#878354375186>]
-        * [@MeshInstance3D@5790:<MeshInstance3D#878387929620>]
-        * [@MeshInstance3D@5791:<MeshInstance3D#878421484054>]
-        * [@MeshInstance3D@5792:<MeshInstance3D#878455038488>]
-        * [@MeshInstance3D@5793:<MeshInstance3D#878488592922>]
-        * [@MeshInstance3D@5794:<MeshInstance3D#878522147356>]
-        * [@MeshInstance3D@5795:<MeshInstance3D#878555701790>]
-        * [@MeshInstance3D@5796:<MeshInstance3D#878589256224>]
-        * [@MeshInstance3D@5797:<MeshInstance3D#878622810658>]
-        * [@MeshInstance3D@5798:<MeshInstance3D#878656365092>]
-        * [@MeshInstance3D@5799:<MeshInstance3D#878689919526>]
-        * [@MeshInstance3D@5800:<MeshInstance3D#878723473960>]
-        * [@MeshInstance3D@5801:<MeshInstance3D#878757028394>]
-        * [@MeshInstance3D@5802:<MeshInstance3D#878790582828>]
-        * [@MeshInstance3D@5803:<MeshInstance3D#878824137262>]
-        * [@MeshInstance3D@5804:<MeshInstance3D#878857691696>]
+        * [Act_trade:<Button#882313793521>(action_button.gd)] + 4
+        * [Act_place_trade:<Button#882531897341>(action_button.gd)] + 4
+        * [Act_diplomacy:<Button#882750001161>(action_button.gd)] + 4
+        * [@MeshInstance3D@5953:<MeshInstance3D#893202207156>]
+        * [@MeshInstance3D@5954:<MeshInstance3D#893235761590>]
+        * [@MeshInstance3D@5955:<MeshInstance3D#893269316025>]
+        * [@MeshInstance3D@5956:<MeshInstance3D#893302870461>]
+        * [@MeshInstance3D@5957:<MeshInstance3D#893336424894>]
+        * [@MeshInstance3D@5958:<MeshInstance3D#893369979327>]
+        * [@MeshInstance3D@5959:<MeshInstance3D#893403533761>]
+        * [@MeshInstance3D@5960:<MeshInstance3D#893437088195>]
+        * [@MeshInstance3D@5961:<MeshInstance3D#893470642631>]
+        * [@MeshInstance3D@5962:<MeshInstance3D#893504197064>]
+        * [@MeshInstance3D@5963:<MeshInstance3D#893537751497>]
+        * [@MeshInstance3D@5964:<MeshInstance3D#893571305931>]
+        * [@MeshInstance3D@5965:<MeshInstance3D#893604860365>]
+        * [@MeshInstance3D@5966:<MeshInstance3D#893638414799>]
+        * [@MeshInstance3D@5968:<MeshInstance3D#893705523665>]
+        * [@MeshInstance3D@5969:<MeshInstance3D#893739078099>]
+        * [@MeshInstance3D@5970:<MeshInstance3D#893772632535>]
+        * [@MeshInstance3D@5971:<MeshInstance3D#893806186969>]
+        * [@MeshInstance3D@5972:<MeshInstance3D#893839741403>]
+        * [@MeshInstance3D@5973:<MeshInstance3D#893873295837>]
+        * [@MeshInstance3D@5974:<MeshInstance3D#893906850271>]
+        * [@MeshInstance3D@5975:<MeshInstance3D#893940404705>]
+        * [@MeshInstance3D@5976:<MeshInstance3D#893973959139>]
+        * [@MeshInstance3D@5977:<MeshInstance3D#894007513573>]
+        * [@MeshInstance3D@5978:<MeshInstance3D#894041068007>]
+        * [@MeshInstance3D@5979:<MeshInstance3D#894074622441>]
+        * [@MeshInstance3D@5980:<MeshInstance3D#894108176875>]
+        * [@MeshInstance3D@5981:<MeshInstance3D#894141731309>]
+        * [@MeshInstance3D@5982:<MeshInstance3D#894175285743>]
+        * [@MeshInstance3D@5983:<MeshInstance3D#894208840178>]
+        * [@MeshInstance3D@5984:<MeshInstance3D#894242394611>]
+        * [@MeshInstance3D@5985:<MeshInstance3D#894275949045>]
+        * [@MeshInstance3D@5986:<MeshInstance3D#894309503479>]
+        * [@MeshInstance3D@5987:<MeshInstance3D#894343057913>]
+        * [@MeshInstance3D@5988:<MeshInstance3D#894376612347>]
+        * [@MeshInstance3D@5989:<MeshInstance3D#894410166783>]
+        * [@MeshInstance3D@5990:<MeshInstance3D#894443721216>]
+        * [@MeshInstance3D@5991:<MeshInstance3D#894477275649>]
+        * [@MeshInstance3D@5992:<MeshInstance3D#894510830084>]
+        * [@MeshInstance3D@5993:<MeshInstance3D#894544384518>]
+        * [@MeshInstance3D@5994:<MeshInstance3D#894577938952>]
+        * [@MeshInstance3D@5995:<MeshInstance3D#894611493386>]
+        * [@MeshInstance3D@5996:<MeshInstance3D#894645047820>]
+        * [@MeshInstance3D@5997:<MeshInstance3D#894678602255>]
+        * [@MeshInstance3D@5998:<MeshInstance3D#894712156689>]
+        * [@MeshInstance3D@5999:<MeshInstance3D#894745711126>]
+        * [@MeshInstance3D@6000:<MeshInstance3D#894779265560>]
+        * [@MeshInstance3D@6001:<MeshInstance3D#894812819994>]
+        * [@MeshInstance3D@6002:<MeshInstance3D#894846374428>]
+        * [@MeshInstance3D@6003:<MeshInstance3D#894879928863>]
+        * [@MeshInstance3D@6004:<MeshInstance3D#894913483296>]
+        * [@MeshInstance3D@6005:<MeshInstance3D#894947037730>]
+        * [@MeshInstance3D@6006:<MeshInstance3D#894980592164>]
+        * [@MeshInstance3D@6007:<MeshInstance3D#895014146599>]
+        * [@MeshInstance3D@6008:<MeshInstance3D#895047701033>]
+        * [@MeshInstance3D@6009:<MeshInstance3D#895081255467>]
+        * [@MeshInstance3D@6010:<MeshInstance3D#895114809901>]
+        * [@MeshInstance3D@6011:<MeshInstance3D#895148364335>]
+        * [@MeshInstance3D@6012:<MeshInstance3D#895181918769>]
+        * [@MeshInstance3D@6013:<MeshInstance3D#895215473204>]
+        * [@MeshInstance3D@6014:<MeshInstance3D#895249027638>]
+        * [@MeshInstance3D@6015:<MeshInstance3D#895282582072>]
+        * [@MeshInstance3D@6016:<MeshInstance3D#895316136506>]
+        * [@MeshInstance3D@6017:<MeshInstance3D#895349690940>]
+        * [@MeshInstance3D@6018:<MeshInstance3D#895383245374>]
+        * [@MeshInstance3D@6019:<MeshInstance3D#895416799809>]
+        * [@MeshInstance3D@6020:<MeshInstance3D#895450354243>]
+        * [@MeshInstance3D@6021:<MeshInstance3D#895483908677>]
+        * [@MeshInstance3D@6022:<MeshInstance3D#895517463112>]
+        * [@MeshInstance3D@6023:<MeshInstance3D#895551017546>]
+        * [@MeshInstance3D@6024:<MeshInstance3D#895584571981>]
+        * [@MeshInstance3D@6025:<MeshInstance3D#895618126415>]
+        * [@MeshInstance3D@6026:<MeshInstance3D#895651680849>]
+        * [@MeshInstance3D@6027:<MeshInstance3D#895685235291>]
+        * [@MeshInstance3D@6028:<MeshInstance3D#895718789725>]
+        * [@MeshInstance3D@5940:<MeshInstance3D#892765999728>]
+        * [@MeshInstance3D@5941:<MeshInstance3D#892799554162>]
+        * [@MeshInstance3D@5942:<MeshInstance3D#892833108595>]
+        * [@MeshInstance3D@5943:<MeshInstance3D#892866663030>]
+        * [@MeshInstance3D@5944:<MeshInstance3D#892900217464>]
+        * [@MeshInstance3D@5945:<MeshInstance3D#892933771898>]
+        * [@MeshInstance3D@5946:<MeshInstance3D#892967326332>]
+        * [@MeshInstance3D@5947:<MeshInstance3D#893000880766>]
+        * [@MeshInstance3D@5948:<MeshInstance3D#893034435200>]
+        * [@MeshInstance3D@5949:<MeshInstance3D#893067989636>]
+        * [@MeshInstance3D@5950:<MeshInstance3D#893101544069>]
+        * [@MeshInstance3D@5951:<MeshInstance3D#893135098502>]
+        * [@MeshInstance3D@5967:<MeshInstance3D#893671969532>]
+        * [@MeshInstance3D@5952:<MeshInstance3D#893168656166>]
+        * [Act_build:<Button#881877589804>(action_button.gd)] + 4
+        * [Act_research:<Button#882095693626>(action_button.gd)] + 4
+        * [@MeshInstance3D@5938:<MeshInstance3D#892698894348>]
+        * [@MeshInstance3D@5939:<MeshInstance3D#892732448815>]
 * test_picker_adds_raid_tiles_up_to_the_cap
     76 Orphans
-        * [@MeshInstance3D@7294:<MeshInstance3D#976534636297>]
-        * [@MeshInstance3D@7293:<MeshInstance3D#976501081868>]
-        * [Option0:<Button#968917782232>]
-        * [Option1:<Button#968968113881>]
-        * [@MeshInstance3D@7280:<MeshInstance3D#976064876501>]
-        * [@MeshInstance3D@7281:<MeshInstance3D#976098430934>]
-        * [@MeshInstance3D@7282:<MeshInstance3D#976131985369>]
-        * [@MeshInstance3D@7283:<MeshInstance3D#976165539803>]
-        * [@MeshInstance3D@7284:<MeshInstance3D#976199094237>]
-        * [@MeshInstance3D@7285:<MeshInstance3D#976232648671>]
-        * [@MeshInstance3D@7286:<MeshInstance3D#976266203105>]
-        * [@MeshInstance3D@7287:<MeshInstance3D#976299757540>]
-        * [@MeshInstance3D@7288:<MeshInstance3D#976333311973>]
-        * [@MeshInstance3D@7292:<MeshInstance3D#976467529705>]
-        * [@MeshInstance3D@7289:<MeshInstance3D#976366866411>]
-        * [@MeshInstance3D@7290:<MeshInstance3D#976400420845>]
-        * [@MeshInstance3D@7291:<MeshInstance3D#976433975279>]
-        * [@MeshInstance3D@7295:<MeshInstance3D#976568193332>]
-        * [@MeshInstance3D@7296:<MeshInstance3D#976601747820>]
-        * [@MeshInstance3D@7297:<MeshInstance3D#976635302255>]
-        * [@MeshInstance3D@7298:<MeshInstance3D#976668856690>]
-        * [@MeshInstance3D@7299:<MeshInstance3D#976702411124>]
-        * [@MeshInstance3D@7300:<MeshInstance3D#976735965558>]
-        * [@MeshInstance3D@7301:<MeshInstance3D#976769519992>]
-        * [@MeshInstance3D@7303:<MeshInstance3D#976836628861>]
-        * [@MeshInstance3D@7302:<MeshInstance3D#976803074431>]
-        * [@MeshInstance3D@7306:<MeshInstance3D#976937292165>]
-        * [Act_build:<Button#965159686699>(action_button.gd)] + 4
-        * [Act_research:<Button#965377790520>(action_button.gd)] + 4
-        * [Act_trade:<Button#965595894341>(action_button.gd)] + 4
-        * [Act_place_trade:<Button#965813998170>(action_button.gd)] + 4
-        * [Act_diplomacy:<Button#966032102052>(action_button.gd)] + 4
-        * [@MeshInstance3D@7309:<MeshInstance3D#977037956035>]
-        * [@MeshInstance3D@7310:<MeshInstance3D#977071510469>]
-        * [@MeshInstance3D@7311:<MeshInstance3D#977105064902>]
-        * [@MeshInstance3D@7312:<MeshInstance3D#977138619337>]
-        * [@MeshInstance3D@7313:<MeshInstance3D#977172173771>]
-        * [@MeshInstance3D@7314:<MeshInstance3D#977205728205>]
-        * [@MeshInstance3D@7315:<MeshInstance3D#977239282639>]
-        * [@MeshInstance3D@7316:<MeshInstance3D#977272837073>]
-        * [@MeshInstance3D@7317:<MeshInstance3D#977306391507>]
-        * [@MeshInstance3D@7305:<MeshInstance3D#976903741345>]
-        * [@MeshInstance3D@7308:<MeshInstance3D#977004404646>]
-        * [@MeshInstance3D@7304:<MeshInstance3D#976870186919>]
-        * [@MeshInstance3D@7307:<MeshInstance3D#976970850314>]
-        * [@MeshInstance3D@7318:<MeshInstance3D#977339949617>]
-        * [@MeshInstance3D@7319:<MeshInstance3D#977373504051>]
-        * [@MeshInstance3D@7320:<MeshInstance3D#977407058485>]
-        * [@MeshInstance3D@7321:<MeshInstance3D#977440612919>]
-        * [@MeshInstance3D@7322:<MeshInstance3D#977474167353>]
-        * [@MeshInstance3D@7323:<MeshInstance3D#977507721787>]
-        * [@MeshInstance3D@7324:<MeshInstance3D#977541276221>]
-        * [@MeshInstance3D@7325:<MeshInstance3D#977574830655>]
-        * [@MeshInstance3D@7326:<MeshInstance3D#977608385089>]
-        * [@MeshInstance3D@7327:<MeshInstance3D#977641939523>]
-        * [@MeshInstance3D@7328:<MeshInstance3D#977675493957>]
+        * [Option1:<Button#985829215534>]
+        * [Option0:<Button#985778883887>]
+        * [@MeshInstance3D@7504:<MeshInstance3D#992925978153>]
+        * [@MeshInstance3D@7505:<MeshInstance3D#992959532592>]
+        * [@MeshInstance3D@7506:<MeshInstance3D#992993087025>]
+        * [@MeshInstance3D@7507:<MeshInstance3D#993026641458>]
+        * [@MeshInstance3D@7508:<MeshInstance3D#993060195894>]
+        * [@MeshInstance3D@7509:<MeshInstance3D#993093750327>]
+        * [@MeshInstance3D@7510:<MeshInstance3D#993127304760>]
+        * [@MeshInstance3D@7511:<MeshInstance3D#993160859195>]
+        * [@MeshInstance3D@7512:<MeshInstance3D#993194413629>]
+        * [@MeshInstance3D@7513:<MeshInstance3D#993227968062>]
+        * [@MeshInstance3D@7514:<MeshInstance3D#993261522498>]
+        * [@MeshInstance3D@7515:<MeshInstance3D#993295076931>]
+        * [@MeshInstance3D@7516:<MeshInstance3D#993328631364>]
+        * [@MeshInstance3D@7517:<MeshInstance3D#993362185800>]
+        * [@MeshInstance3D@7518:<MeshInstance3D#993395740233>]
+        * [@MeshInstance3D@7519:<MeshInstance3D#993429294666>]
+        * [@MeshInstance3D@7520:<MeshInstance3D#993462849102>]
+        * [@MeshInstance3D@7521:<MeshInstance3D#993496403535>]
+        * [@MeshInstance3D@7522:<MeshInstance3D#993529957968>]
+        * [@MeshInstance3D@7523:<MeshInstance3D#993563512404>]
+        * [@MeshInstance3D@7524:<MeshInstance3D#993597066837>]
+        * [@MeshInstance3D@7525:<MeshInstance3D#993630621270>]
+        * [@MeshInstance3D@7526:<MeshInstance3D#993664175703>]
+        * [@MeshInstance3D@7530:<MeshInstance3D#993798393436>]
+        * [@MeshInstance3D@7527:<MeshInstance3D#993697730144>]
+        * [@MeshInstance3D@7528:<MeshInstance3D#993731284577>]
+        * [@MeshInstance3D@7529:<MeshInstance3D#993764839010>]
+        * [@MeshInstance3D@7551:<MeshInstance3D#994503037074>]
+        * [@MeshInstance3D@7542:<MeshInstance3D#994201047646>]
+        * [@MeshInstance3D@7543:<MeshInstance3D#994234602080>]
+        * [@MeshInstance3D@7544:<MeshInstance3D#994268156514>]
+        * [@MeshInstance3D@7545:<MeshInstance3D#994301710948>]
+        * [@MeshInstance3D@7546:<MeshInstance3D#994335265382>]
+        * [@MeshInstance3D@7547:<MeshInstance3D#994368819816>]
+        * [@MeshInstance3D@7548:<MeshInstance3D#994402374250>]
+        * [@MeshInstance3D@7549:<MeshInstance3D#994435928684>]
+        * [@MeshInstance3D@7550:<MeshInstance3D#994469483118>]
+        * [@MeshInstance3D@7534:<MeshInstance3D#993932612233>]
+        * [@MeshInstance3D@7535:<MeshInstance3D#993966166668>]
+        * [@MeshInstance3D@7537:<MeshInstance3D#994033275533>]
+        * [@MeshInstance3D@7536:<MeshInstance3D#993999721102>]
+        * [@MeshInstance3D@7538:<MeshInstance3D#994066829967>]
+        * [@MeshInstance3D@7539:<MeshInstance3D#994100384403>]
+        * [@MeshInstance3D@7540:<MeshInstance3D#994133938837>]
+        * [@MeshInstance3D@7541:<MeshInstance3D#994167493271>]
+        * [Act_research:<Button#982238895750>(action_button.gd)] + 4
+        * [Act_trade:<Button#982456999570>(action_button.gd)] + 4
+        * [Act_place_trade:<Button#982675103390>(action_button.gd)] + 4
+        * [Act_diplomacy:<Button#982893207337>(action_button.gd)] + 4
+        * [Act_build:<Button#982020792441>(action_button.gd)] + 4
+        * [@MeshInstance3D@7533:<MeshInstance3D#993899061868>]
+        * [@MeshInstance3D@7532:<MeshInstance3D#993865507438>]
+        * [@MeshInstance3D@7531:<MeshInstance3D#993831953008>]
+        * [@MeshInstance3D@7552:<MeshInstance3D#994536596094>]
 * test_column_two_abreast_banner_leading
 * test_army_visual_label_shows_order_icon
-5/6 passed.
+6/6 passed.
 
 
 res://tests/test_balance_pass.gd
 * test_slinger_cost_train_time_and_combat_stats
-SCRIPT ERROR: Invalid access to property or key 'barracks' on a base object of type 'Dictionary'.
-   at: test_slinger_cost_train_time_and_combat_stats (res://tests/test_balance_pass.gd:46)
-   GDScript backtrace (most recent call first):
-       [0] test_slinger_cost_train_time_and_combat_stats (res://tests/test_balance_pass.gd:46)
-       [1] _run_test (res://addons/gut/gut.gd:622)
-       [2] _test_the_scripts (res://addons/gut/gut.gd:835)
-    [Failed]:  Unexpected Errors:
-    [1] <engine-2>Invalid access to property or key 'barracks' on a base object of type 'Dictionary'.
-      at line -1
 * test_slinger_counts_for_wall_and_outskirts_archer_fire
 * test_grain_upkeep_charges_the_garrison_and_field_armies
 * test_a_formed_army_away_eats_its_home_towns_grain
 * test_twenty_unit_army_eats_at_least_twelve_grain_per_minute
 * test_town_hall_2_and_3_costs_and_times
 * test_l2_and_l3_costs_and_times_follow_the_multipliers
-    [Failed]:  DICTIONARY({  }) != DICTIONARY({ "wood": 180.0, "stone": 180.0, "iron": 45.0, "gold": 5.0 }).
-    {  } != { "wood": 180.0, "stone": 180.0, "iron":...ld": 5.0 }  4 of 4 keys do not match.  barracks L2 cost
-      at line 150
-    [Failed]:  [0.00000000000000000000] expected to equal [90.0] +/- [0.001]:  barracks L2 time
-      at line 151
-    [Failed]:  DICTIONARY({  }) != DICTIONARY({ "wood": 203.0, "stone": 135.0, "iron": 57.0, "gold": 5.0 }).
-    {  } != { "wood": 203.0, "stone": 135.0, "iron":...ld": 5.0 }  4 of 4 keys do not match.  archery_range L2 cost
-      at line 150
-    [Failed]:  [0.00000000000000000000] expected to equal [90.0] +/- [0.001]:  archery_range L2 time
-      at line 151
-    [Failed]:  DICTIONARY({  }) != DICTIONARY({ "wood": 512.0, "stone": 512.0, "iron": 205.0, "gold": 15.0 }).
-    {  } != { "wood": 512.0, "stone": 512.0, "iron":...d": 15.0 }  4 of 4 keys do not match.  barracks L3 cost
-      at line 170
-    [Failed]:  [0.00000000000000000000] expected to equal [204.0] +/- [0.001]:  barracks L3 time
-      at line 171
-    [Failed]:  DICTIONARY({  }) != DICTIONARY({ "wood": 512.0, "stone": 384.0, "iron": 205.0, "gold": 15.0 }).
-    {  } != { "wood": 512.0, "stone": 384.0, "iron":...d": 15.0 }  4 of 4 keys do not match.  archery_range L3 cost
-      at line 170
-    [Failed]:  [0.00000000000000000000] expected to equal [204.0] +/- [0.001]:  archery_range L3 time
-      at line 171
-    [Failed]:  DICTIONARY({  }) != DICTIONARY({ "wood": 10.0, "stone": 30.0 }).
-    {  } != { "wood": 10.0, "stone": 30.0 }  2 of 2 keys do not match.  
-      at line 175
-    [Failed]:  [0.0] expected to equal [30.0]:  
-      at line 176
 * test_raid_downtime_still_follows_the_town_hall_build_time
 * test_twenty_plots_and_the_new_caps
 * test_the_extra_plots_exist_and_are_zoned
-    [Failed]:  inside 0 takes a building
-      at line 205
-    [Failed]:  inside 1 takes a building
-      at line 205
-    [Failed]:  inside 2 takes a building
-      at line 205
-    [Failed]:  inside 3 takes a building
-      at line 205
-    [Failed]:  inside 4 takes a building
-      at line 205
-    [Failed]:  inside 5 takes a building
-      at line 205
-    [Failed]:  inside 6 takes a building
-      at line 205
-    [Failed]:  inside 7 takes a building
-      at line 205
 * test_town_layout_places_all_twenty_plots_on_their_rings
 * test_cheap_unit_cost_table
 * test_trained_skilled_and_siege_costs_are_125_percent_in_gold
 * test_income_values_are_back_to_10_20_40_and_10_20
 * test_ai_grain_rich_town_posts_a_resource_offer_and_keeps_a_reserve
-12/15 passed.
+15/15 passed.
 
 
 res://tests/test_battle_sim.gd
@@ -592,163 +527,126 @@ res://tests/test_build_mode.gd
 * test_hud_button_enters_and_done_leaves
 * test_q_toggles_and_esc_cancels
     144 Orphans
-        * [Act_build_population:<Button#1268172982026>(action_button.gd)] + 4
-        * [Plot6:<Node3D#1270790230212>] + 6
-        * [Plot0:<Node3D#1269280281578>] + 6
-        * [Plot1:<Node3D#1269531939832>] + 6
-        * [Plot2:<Node3D#1269783598085>] + 6
-        * [Plot3:<Node3D#1270035256342>] + 6
-        * [Plot5:<Node3D#1270538572845>] + 6
-        * [Act_upgrade:<Button#1268391089248>(action_button.gd)] + 4
-        * [Act_diplomacy:<Button#1265354413246>(action_button.gd)] + 4
-        * [Act_place_trade:<Button#1265136309449>(action_button.gd)] + 4
-        * [Act_trade:<Button#1264918205653>(action_button.gd)] + 4
-        * [Act_research:<Button#1264700101856>(action_button.gd)] + 4
-        * [Act_build:<Button#1264481998056>(action_button.gd)] + 4
-        * [Plot4:<Node3D#1270286914793>] + 6
-        * [Act_bank:<Button#1268860854605>(action_button.gd)] + 4
-        * [Plot7:<Node3D#1271041892943>] + 6
-        * [Plot8:<Node3D#1271293551197>] + 3
-        * [Plot9:<Node3D#1271444546150>] + 3
-        * [Plot10:<Node3D#1271595541103>] + 3
-        * [Plot11:<Node3D#1271746536056>] + 3
-        * [Plot12:<Node3D#1271897531009>] + 3
-        * [Plot13:<Node3D#1272048525962>] + 3
-        * [Plot14:<Node3D#1272199520915>] + 3
-        * [Plot15:<Node3D#1272350515868>] + 3
-        * [Plot16:<Node3D#1272501510821>] + 3
-        * [Plot17:<Node3D#1272652505789>] + 3
-        * [Plot18:<Node3D#1272803500744>] + 3
-        * [Plot19:<Node3D#1272954495695>] + 3
+        * [Plot1:<Node3D#1285403185240>] + 6
+        * [Plot0:<Node3D#1285151527006>] + 6
+        * [Act_bank:<Button#1284732096634>(action_button.gd)] + 4
+        * [Plot8:<Node3D#1287164793300>] + 3
+        * [Act_build_population:<Button#1284044231316>(action_button.gd)] + 4
+        * [Plot2:<Node3D#1285654844058>] + 6
+        * [Plot3:<Node3D#1285906502314>] + 6
+        * [Plot4:<Node3D#1286158160570>] + 6
+        * [Plot5:<Node3D#1286409818830>] + 6
+        * [Plot6:<Node3D#1286661477081>] + 6
+        * [Plot9:<Node3D#1287315788546>] + 3
+        * [Plot10:<Node3D#1287466783504>] + 3
+        * [Act_diplomacy:<Button#1281242436439>(action_button.gd)] + 4
+        * [Act_place_trade:<Button#1281024332646>(action_button.gd)] + 4
+        * [Act_trade:<Button#1280806228849>(action_button.gd)] + 4
+        * [Act_research:<Button#1280588125053>(action_button.gd)] + 4
+        * [Act_build:<Button#1280370021257>(action_button.gd)] + 4
+        * [Plot7:<Node3D#1286913135542>] + 6
+        * [Act_upgrade:<Button#1284262338255>(action_button.gd)] + 4
+        * [Plot11:<Node3D#1287617782403>] + 3
+        * [Plot12:<Node3D#1287768777356>] + 3
+        * [Plot13:<Node3D#1287919772309>] + 3
+        * [Plot14:<Node3D#1288070767262>] + 3
+        * [Plot15:<Node3D#1288221762215>] + 3
+        * [Plot16:<Node3D#1288372757168>] + 3
+        * [Plot17:<Node3D#1288523752133>] + 3
+        * [Plot18:<Node3D#1288674747086>] + 3
+        * [Plot19:<Node3D#1288825742039>] + 3
 * test_camera_frames_the_town_and_comes_back
     --- Awaiting 0.6 seconds  ---
     --- Awaiting 0.6 seconds  ---
 * test_markers_distinguish_zones_and_the_cap
-    [Failed]:  [14] expected to equal [13]:  
-      at line 110
-    [Failed]:  ["open"] expected to equal ["locked"]:  
-      at line 112
-    [Failed]:  ["open"] expected to equal ["locked"]:  
-      at line 112
-    [Failed]:  ["open"] expected to equal ["locked"]:  
-      at line 112
-    [Failed]:  ["open"] expected to equal ["locked"]:  
-      at line 112
-    [Failed]:  ["open"] expected to equal ["locked"]:  
-      at line 112
-    [Failed]:  ["open"] expected to equal ["locked"]:  
-      at line 112
-    [Failed]:  ["open"] expected to equal ["locked"]:  
-      at line 112
-    [Failed]:  ["open"] expected to equal ["locked"]:  
-      at line 112
-    [Failed]:  ["open"] expected to equal ["locked"]:  
-      at line 112
-    [Failed]:  ["open"] expected to equal ["locked"]:  
-      at line 112
-    [Failed]:  ["open"] expected to equal ["locked"]:  
-      at line 112
-    [Failed]:  ["open"] expected to equal ["locked"]:  
-      at line 112
-    [Failed]:  ["open"] expected to equal ["locked"]:  
-      at line 112
-    [Failed]:  ["open"] expected to equal ["locked"]:  
-      at line 112
     104 Orphans
-        * [Plot0:<Node3D#1455004061106>] + 6
-        * [Plot1:<Node3D#1455255719367>] + 6
-        * [Plot2:<Node3D#1455507377609>] + 6
-        * [Plot3:<Node3D#1455759035876>] + 6
-        * [Plot17:<Node3D#1458376281861>] + 3
-        * [Plot16:<Node3D#1458225286919>] + 3
-        * [Plot5:<Node3D#1456262353112>] + 6
-        * [Plot4:<Node3D#1456010694873>] + 6
-        * [Plot6:<Node3D#1456514011379>] + 6
-        * [Plot15:<Node3D#1458074292998>] + 3
-        * [Plot7:<Node3D#1456765670460>] + 6
-        * [Plot9:<Node3D#1457168323651>] + 3
-        * [Plot8:<Node3D#1457017328714>] + 3
-        * [Plot10:<Node3D#1457319318615>] + 3
-        * [Plot19:<Node3D#1458678274029>] + 3
-        * [Plot18:<Node3D#1458527279103>] + 3
-        * [Plot11:<Node3D#1457470315803>] + 3
-        * [Plot14:<Node3D#1457923301477>] + 3
-        * [Plot12:<Node3D#1457621311591>] + 3
-        * [Plot13:<Node3D#1457772306537>] + 3
+        * [Plot11:<Node3D#1473341558501>] + 3
+        * [Plot14:<Node3D#1473794543334>] + 3
+        * [Plot12:<Node3D#1473492553449>] + 3
+        * [Plot13:<Node3D#1473643548397>] + 3
+        * [Plot15:<Node3D#1473945538294>] + 3
+        * [Plot17:<Node3D#1474247528210>] + 3
+        * [Plot16:<Node3D#1474096533275>] + 3
+        * [Plot6:<Node3D#1472385258065>] + 6
+        * [Plot7:<Node3D#1472636916507>] + 6
+        * [Plot9:<Node3D#1473039569702>] + 3
+        * [Plot8:<Node3D#1472888574767>] + 3
+        * [Plot19:<Node3D#1474549519731>] + 3
+        * [Plot18:<Node3D#1474398524892>] + 3
+        * [Plot10:<Node3D#1473190567620>] + 3
+        * [Plot5:<Node3D#1472133603730>] + 6
+        * [Plot4:<Node3D#1471881945492>] + 6
+        * [Plot3:<Node3D#1471630287285>] + 6
+        * [Plot2:<Node3D#1471378629069>] + 6
+        * [Plot1:<Node3D#1471126970830>] + 6
+        * [Plot0:<Node3D#1470875312609>] + 6
 * test_tooltip_explains_the_plot
-    [Failed]:  Expected '[b][color=#8fd06a]Outside the walls[/color][/b]  ·  Plot 20
-    +25% output  ·  Raiders can burn it
-    For: Woodcutter, Quarry, Iron Mine, Farm
-    [color=#f0d48a]Click to build[/color]' to contain 'Locked', match_case=true
-      at line 129
 * test_hover_shows_the_tooltip_only_in_build_mode
 * test_picking_plots_opens_a_filtered_grid
-    [Failed] 
-      at line 164
     181 Orphans
-        * [farm:<PanelContainer#1642690776384>] + 5
-        * [iron_mine:<PanelContainer#1642472672591>] + 5
-        * [quarry:<PanelContainer#1642254568797>] + 5
-        * [woodcutter:<PanelContainer#1642036465006>] + 5
-        * [plot_5:<PanelContainer#1585363030747>] + 5
-        * [Act_build:<Button#1633949849297>(action_button.gd)] + 4
-        * [Act_research:<Button#1634167953118>(action_button.gd)] + 4
-        * [Act_trade:<Button#1634386056937>(action_button.gd)] + 4
-        * [Act_place_trade:<Button#1634604160757>(action_button.gd)] + 4
-        * [Act_diplomacy:<Button#1634822264578>(action_button.gd)] + 4
-        * [plot_3:<PanelContainer#1584926824389>] + 5
-        * [town_hall:<PanelContainer#1583836305575>] + 5
-        * [wall:<PanelContainer#1584054409394>] + 5
-        * [plot_0:<PanelContainer#1584272513209>] + 5
-        * [plot_1:<PanelContainer#1584490617029>] + 5
-        * [plot_2:<PanelContainer#1584708720861>] + 5
-        * [plot_4:<PanelContainer#1585144928491>] + 5
-        * [plot_6:<PanelContainer#1585581136233>] + 5
-        * [plot_7:<PanelContainer#1585799240053>] + 5
-        * [plot_8:<PanelContainer#1586017343869>] + 5
-        * [plot_9:<PanelContainer#1586235447688>] + 5
-        * [plot_10:<PanelContainer#1586453551517>] + 5
-        * [plot_12:<PanelContainer#1586889759152>] + 5
-        * [plot_11:<PanelContainer#1586671655355>] + 5
-        * [plot_13:<PanelContainer#1587107862978>] + 5
-        * [plot_14:<PanelContainer#1587325966798>] + 5
-        * [plot_15:<PanelContainer#1587544070612>] + 5
-        * [plot_16:<PanelContainer#1587762174431>] + 5
-        * [plot_17:<PanelContainer#1587980278264>] + 5
-        * [plot_19:<PanelContainer#1588416485908>] + 5
-        * [plot_18:<PanelContainer#1588198382111>] + 5
+        * [plot_5:<PanelContainer#1599959207495>] + 5
+        * [Act_build:<Button#1648546026517>(action_button.gd)] + 4
+        * [Act_trade:<Button#1648982234155>(action_button.gd)] + 4
+        * [Act_place_trade:<Button#1649200337976>(action_button.gd)] + 4
+        * [Act_diplomacy:<Button#1649418441834>(action_button.gd)] + 4
+        * [plot_0:<PanelContainer#1598868690160>] + 5
+        * [Act_research:<Button#1648764130566>(action_button.gd)] + 4
+        * [town_hall:<PanelContainer#1598432482898>] + 5
+        * [wall:<PanelContainer#1598650586718>] + 5
+        * [plot_1:<PanelContainer#1599086794357>] + 5
+        * [plot_2:<PanelContainer#1599304898176>] + 5
+        * [plot_3:<PanelContainer#1599523001996>] + 5
+        * [plot_4:<PanelContainer#1599741105818>] + 5
+        * [plot_6:<PanelContainer#1600177313554>] + 5
+        * [plot_7:<PanelContainer#1600395417373>] + 5
+        * [plot_8:<PanelContainer#1600613521193>] + 5
+        * [plot_9:<PanelContainer#1600831625014>] + 5
+        * [plot_10:<PanelContainer#1601049728836>] + 5
+        * [plot_11:<PanelContainer#1601267832657>] + 5
+        * [plot_12:<PanelContainer#1601485936480>] + 5
+        * [plot_13:<PanelContainer#1601704040301>] + 5
+        * [plot_14:<PanelContainer#1601922144120>] + 5
+        * [plot_15:<PanelContainer#1602140247943>] + 5
+        * [plot_16:<PanelContainer#1602358351764>] + 5
+        * [plot_17:<PanelContainer#1602576455583>] + 5
+        * [plot_18:<PanelContainer#1602794559406>] + 5
+        * [plot_19:<PanelContainer#1603012663227>] + 5
+        * [woodcutter:<PanelContainer#1656632648214>] + 5
+        * [quarry:<PanelContainer#1656850752041>] + 5
+        * [iron_mine:<PanelContainer#1657068855863>] + 5
+        * [farm:<PanelContainer#1657286959688>] + 5
 * test_placing_closes_the_grid_and_stays_in_build_mode
 * test_map_clicks_in_build_mode
     157 Orphans
-        * [Act_place_trade:<Button#1836098523326>(action_button.gd)] + 4
-        * [Act_trade:<Button#1835880419530>(action_button.gd)] + 4
-        * [Act_diplomacy:<Button#1836316628007>(action_button.gd)] + 4
-        * [plot_7:<PanelContainer#1787293603799>] + 5
-        * [plot_10:<PanelContainer#1787947915935>] + 5
-        * [plot_8:<PanelContainer#1787511708331>] + 5
-        * [plot_13:<PanelContainer#1788602227403>] + 5
-        * [plot_14:<PanelContainer#1788820331213>] + 5
-        * [plot_12:<PanelContainer#1788384123603>] + 5
-        * [plot_9:<PanelContainer#1787729812185>] + 5
-        * [plot_11:<PanelContainer#1788166019803>] + 5
-        * [plot_17:<PanelContainer#1789474642668>] + 5
-        * [plot_15:<PanelContainer#1789038435056>] + 5
-        * [plot_16:<PanelContainer#1789256538881>] + 5
-        * [plot_18:<PanelContainer#1789692746529>] + 5
-        * [plot_19:<PanelContainer#1789910850387>] + 5
-        * [Act_research:<Button#1835662320214>(action_button.gd)] + 4
-        * [Act_build:<Button#1835444216419>(action_button.gd)] + 4
-        * [town_hall:<PanelContainer#1785330673182>] + 5
-        * [wall:<PanelContainer#1785548777002>] + 5
-        * [plot_0:<PanelContainer#1785766880822>] + 5
-        * [plot_1:<PanelContainer#1785984984642>] + 5
-        * [plot_2:<PanelContainer#1786203088462>] + 5
-        * [plot_3:<PanelContainer#1786421192282>] + 5
-        * [plot_4:<PanelContainer#1786639296102>] + 5
-        * [plot_5:<PanelContainer#1786857399922>] + 5
-        * [plot_6:<PanelContainer#1787075503742>] + 5
+        * [Act_place_trade:<Button#1850644370121>(action_button.gd)] + 4
+        * [Act_diplomacy:<Button#1850862473948>(action_button.gd)] + 4
+        * [Act_trade:<Button#1850426266337>(action_button.gd)] + 4
+        * [Act_research:<Button#1850208162552>(action_button.gd)] + 4
+        * [Act_build:<Button#1849990058751>(action_button.gd)] + 4
+        * [plot_9:<PanelContainer#1802275657757>] + 5
+        * [plot_8:<PanelContainer#1802057553982>] + 5
+        * [plot_7:<PanelContainer#1801839450175>] + 5
+        * [plot_10:<PanelContainer#1802493761619>] + 5
+        * [plot_11:<PanelContainer#1802711865437>] + 5
+        * [plot_12:<PanelContainer#1802929969250>] + 5
+        * [plot_13:<PanelContainer#1803148073064>] + 5
+        * [plot_14:<PanelContainer#1803366176883>] + 5
+        * [plot_16:<PanelContainer#1803802384543>] + 5
+        * [plot_15:<PanelContainer#1803584280742>] + 5
+        * [plot_18:<PanelContainer#1804238592171>] + 5
+        * [plot_17:<PanelContainer#1804020488396>] + 5
+        * [plot_19:<PanelContainer#1804456696067>] + 5
+        * [town_hall:<PanelContainer#1799876519429>] + 5
+        * [wall:<PanelContainer#1800094623249>] + 5
+        * [plot_0:<PanelContainer#1800312727069>] + 5
+        * [plot_1:<PanelContainer#1800530830889>] + 5
+        * [plot_2:<PanelContainer#1800748934709>] + 5
+        * [plot_3:<PanelContainer#1800967038529>] + 5
+        * [plot_4:<PanelContainer#1801185142349>] + 5
+        * [plot_5:<PanelContainer#1801403246169>] + 5
+        * [plot_6:<PanelContainer#1801621349989>] + 5
 157 orphans
-7/10 passed.
+10/10 passed.
 
 
 res://tests/test_building_models.gd
@@ -764,7 +662,7 @@ res://tests/test_building_models.gd
 * test_gate_model_scales_to_the_door_opening
 * test_fort_replaces_the_gate_when_breached
     2 Orphans
-        * [Gate:<Node3D#1866968603373>] + 1
+        * [Gate:<Node3D#1881514449074>] + 1
 * test_model_grows_with_level
 * test_unmapped_building_still_uses_primitives
 13/13 passed.
@@ -775,14 +673,7 @@ res://tests/test_buildings.gd
 * test_plot_caps_by_town_hall_level
 * test_build_costs_time_and_holds_the_plot
 * test_level_costs_and_times_match_spec
-    [Failed]:  DICTIONARY({  }) != DICTIONARY({ "wood": 10.0, "stone": 30.0 }).
-    {  } != { "wood": 10.0, "stone": 30.0 }  2 of 2 keys do not match.  tuned from 30/30 so section 9 plays out
-      at line 87
 * test_plot_cap_blocks_the_eighth_building
-    [Failed]:  ["Unknown building"] expected to equal ["Plots 7/7"]:  
-      at line 102
-    [Failed]:  ["Unknown building"] expected to equal [""]:  
-      at line 104
 * test_no_building_above_the_town_hall
 * test_one_upgrade_per_target_at_a_time
 * test_town_hall_requirements_for_siege_and_embassy
@@ -795,50 +686,20 @@ res://tests/test_buildings.gd
     [Failed]:  ["Empty plot"] expected to equal ["Max level"]:  
       at line 160
 * test_unique_buildings_only_once
-    [Failed]:  ["Unknown building"] expected to equal ["Already built"]:  
-      at line 166
 * test_queue_slots_by_town_hall
 * test_not_enough_resources
-    [Failed]:  ["Unknown building"] expected to equal ["Not enough resources"]:  
-      at line 183
 * test_cancel_new_building_refunds_and_frees_the_plot
 * test_demolish_refunds_half_wood_and_stone_and_frees_the_plot
 * test_cancel_refund_parks_overflow_instead_of_destroying_it
 * test_demolish_blocked_while_building
-    [Failed]:  ["Empty plot"] expected to equal ["Busy: cancel its build first"]:  
-      at line 237
 * test_set_level_places_producers_outside_and_others_inside
-SCRIPT ERROR: Out of bounds get index '0' (on base: 'Array[int]')
-   at: test_set_level_places_producers_outside_and_others_inside (res://tests/test_buildings.gd:244)
-   GDScript backtrace (most recent call first):
-       [0] test_set_level_places_producers_outside_and_others_inside (res://tests/test_buildings.gd:244)
-       [1] _run_test (res://addons/gut/gut.gd:622)
-       [2] _test_the_scripts (res://addons/gut/gut.gd:835)
-    [Failed]:  Unexpected Errors:
-    [1] <engine-2>Out of bounds get index '0' (on base: 'Array[int]')
-      at line -1
 * test_zone_follows_building_kind
 * test_production_is_rejected_on_inside_plots
 * test_civic_and_economic_are_rejected_outside
-    [Failed]:  ["Unknown building"] expected to equal ["Inside the walls only"]:  barracks
-      at line 280
 * test_legal_placements_still_succeed
-    [Failed] 
-      at line 288
-    [Failed]:  [""] expected to equal ["barracks"]:  
-      at line 290
 * test_free_plot_for_picks_the_legal_side
 * test_set_level_obeys_zoning
-SCRIPT ERROR: Out of bounds get index '0' (on base: 'Array[int]')
-   at: test_set_level_obeys_zoning (res://tests/test_buildings.gd:308)
-   GDScript backtrace (most recent call first):
-       [0] test_set_level_obeys_zoning (res://tests/test_buildings.gd:308)
-       [1] _run_test (res://addons/gut/gut.gd:622)
-       [2] _test_the_scripts (res://addons/gut/gut.gd:835)
-    [Failed]:  Unexpected Errors:
-    [1] <engine-2>Out of bounds get index '0' (on base: 'Array[int]')
-      at line -1
-12/22 passed.
+21/22 passed.
 
 
 res://tests/test_capture_army.gd
@@ -863,118 +724,118 @@ res://tests/test_combat_alerts.gd
 * test_new_alert_interrupts_dismissal_and_restarts_its_hold
 * test_match_alerts_cover_incoming_warnings_and_formed_and_garrison_orders
     137 Orphans
-        * [@MeshInstance3D@20966:<MeshInstance3D#2003082153432>]
-        * [@MeshInstance3D@20955:<MeshInstance3D#2002713054753>]
-        * [@MeshInstance3D@20954:<MeshInstance3D#2002679500322>]
-        * [@MeshInstance3D@20957:<MeshInstance3D#2002780163624>]
-        * [@MeshInstance3D@20944:<MeshInstance3D#2002343956014>]
-        * [@MeshInstance3D@20945:<MeshInstance3D#2002377510450>]
-        * [@MeshInstance3D@20946:<MeshInstance3D#2002411064883>]
-        * [@MeshInstance3D@20949:<MeshInstance3D#2002511728184>]
-        * [@MeshInstance3D@20947:<MeshInstance3D#2002444619322>]
-        * [@MeshInstance3D@20950:<MeshInstance3D#2002545282620>]
-        * [@MeshInstance3D@20948:<MeshInstance3D#2002478173757>]
-        * [Option2:<Button#2002058743358>]
-        * [@MeshInstance3D@20952:<MeshInstance3D#2002612391504>]
-        * [Act_diplomacy:<Button#1988737634376>(action_button.gd)] + 4
-        * [@MeshInstance3D@20976:<MeshInstance3D#2003417698919>]
-        * [@MeshInstance3D@20975:<MeshInstance3D#2003384144488>]
-        * [@MeshInstance3D@20974:<MeshInstance3D#2003350590062>]
-        * [@MeshInstance3D@20967:<MeshInstance3D#2003115709040>]
-        * [@MeshInstance3D@20980:<MeshInstance3D#2003551916664>]
-        * [@MeshInstance3D@20977:<MeshInstance3D#2003451253370>]
-        * [@MeshInstance3D@20978:<MeshInstance3D#2003484807803>]
-        * [@MeshInstance3D@20979:<MeshInstance3D#2003518362237>]
-        * [@MeshInstance3D@20970:<MeshInstance3D#2003216372350>]
-        * [@MeshInstance3D@20972:<MeshInstance3D#2003283481217>]
-        * [@MeshInstance3D@20969:<MeshInstance3D#2003182817922>]
-        * [@MeshInstance3D@20968:<MeshInstance3D#2003149263493>]
-        * [@MeshInstance3D@20971:<MeshInstance3D#2003249926790>]
-        * [@MeshInstance3D@20960:<MeshInstance3D#2002880828044>]
-        * [@MeshInstance3D@20958:<MeshInstance3D#2002813719186>]
-        * [@MeshInstance3D@20963:<MeshInstance3D#2002981491354>]
-        * [@MeshInstance3D@20962:<MeshInstance3D#2002947936924>]
-        * [@MeshInstance3D@20961:<MeshInstance3D#2002914382494>]
-        * [@MeshInstance3D@20953:<MeshInstance3D#2002645947080>]
-        * [@PanelContainer@20885:<PanelContainer#1999928038299>] + 1
-        * [@PanelContainer@20830:<PanelContainer#1990683792580>] + 1
-        * [@MeshInstance3D@20973:<MeshInstance3D#2003317036840>]
-        * [@MeshInstance3D@20984:<MeshInstance3D#2003686135651>]
-        * [@PanelContainer@20838:<PanelContainer#1993015827534>] + 1
-        * [@MeshInstance3D@20959:<MeshInstance3D#2002847276385>]
-        * [@MeshInstance3D@20964:<MeshInstance3D#2003015048548>]
-        * [@MeshInstance3D@20965:<MeshInstance3D#2003048603074>]
-        * [@MeshInstance3D@20956:<MeshInstance3D#2002746613763>]
-        * [Option0:<Button#2001958084647>]
-        * [@MeshInstance3D@20935:<MeshInstance3D#2001723203624>]
-        * [@MeshInstance3D@20936:<MeshInstance3D#2001756758078>]
-        * [@MeshInstance3D@20951:<MeshInstance3D#2002578841742>]
-        * [@MeshInstance3D@20937:<MeshInstance3D#2001790312600>]
-        * [Act_build:<Button#1987865223585>(action_button.gd)] + 4
-        * [Act_research:<Button#1988083327404>(action_button.gd)] + 4
-        * [Act_trade:<Button#1988301431224>(action_button.gd)] + 4
-        * [Act_place_trade:<Button#1988519535042>(action_button.gd)] + 4
-        * [@MeshInstance3D@20992:<MeshInstance3D#2003954574080>]
-        * [@MeshInstance3D@20990:<MeshInstance3D#2003887465217>]
-        * [@MeshInstance3D@20991:<MeshInstance3D#2003921019651>]
-        * [@MeshInstance3D@20985:<MeshInstance3D#2003719693063>]
-        * [@MeshInstance3D@20986:<MeshInstance3D#2003753247496>]
-        * [@MeshInstance3D@20987:<MeshInstance3D#2003786801932>]
-        * [@MeshInstance3D@20988:<MeshInstance3D#2003820356365>]
-        * [@MeshInstance3D@20989:<MeshInstance3D#2003853910798>]
-        * [@MeshInstance3D@20983:<MeshInstance3D#2003652584210>]
-        * [@MeshInstance3D@20981:<MeshInstance3D#2003585475347>]
-        * [@MeshInstance3D@20982:<MeshInstance3D#2003619029780>]
-        * [@PanelContainer@20939:<PanelContainer#2001890976787>] + 1
-        * [Option1:<Button#2002008417305>]
-        * [@MeshInstance3D@20927:<MeshInstance3D#2001454769178>]
-        * [@MeshInstance3D@20928:<MeshInstance3D#2001488323611>]
-        * [@MeshInstance3D@20929:<MeshInstance3D#2001521878047>]
-        * [@MeshInstance3D@20930:<MeshInstance3D#2001555432481>]
-        * [@MeshInstance3D@20931:<MeshInstance3D#2001588986915>]
-        * [@MeshInstance3D@20932:<MeshInstance3D#2001622541349>]
-        * [@MeshInstance3D@20933:<MeshInstance3D#2001656095782>]
-        * [@MeshInstance3D@20934:<MeshInstance3D#2001689650216>]
-        * [@MeshInstance3D@20925:<MeshInstance3D#2001387660331>]
-        * [@MeshInstance3D@20923:<MeshInstance3D#2001320551468>]
-        * [@MeshInstance3D@20924:<MeshInstance3D#2001354105901>]
-        * [@MeshInstance3D@20926:<MeshInstance3D#2001421214768>]
-        * [@MeshInstance3D@20918:<MeshInstance3D#2001152779314>]
-        * [@MeshInstance3D@20919:<MeshInstance3D#2001186333747>]
-        * [@MeshInstance3D@20920:<MeshInstance3D#2001219888183>]
-        * [@MeshInstance3D@20921:<MeshInstance3D#2001253442616>]
-        * [@MeshInstance3D@20922:<MeshInstance3D#2001286997050>]
-        * [@MeshInstance3D@20916:<MeshInstance3D#2001085670461>]
-        * [@MeshInstance3D@20914:<MeshInstance3D#2001018561598>]
-        * [@MeshInstance3D@20915:<MeshInstance3D#2001052116031>]
-        * [@MeshInstance3D@20917:<MeshInstance3D#2001119224898>]
-        * [@MeshInstance3D@20909:<MeshInstance3D#2000850789444>]
-        * [@MeshInstance3D@20910:<MeshInstance3D#2000884343877>]
-        * [@MeshInstance3D@20911:<MeshInstance3D#2000917898313>]
-        * [@MeshInstance3D@20912:<MeshInstance3D#2000951452746>]
-        * [@MeshInstance3D@20913:<MeshInstance3D#2000985007180>]
-        * [@MeshInstance3D@20907:<MeshInstance3D#2000783680591>]
-        * [@MeshInstance3D@20905:<MeshInstance3D#2000716571728>]
-        * [@MeshInstance3D@20906:<MeshInstance3D#2000750126161>]
-        * [@MeshInstance3D@20908:<MeshInstance3D#2000817235028>]
-        * [@MeshInstance3D@20900:<MeshInstance3D#2000548799574>]
-        * [@MeshInstance3D@20901:<MeshInstance3D#2000582354007>]
-        * [@MeshInstance3D@20902:<MeshInstance3D#2000615908443>]
-        * [@MeshInstance3D@20903:<MeshInstance3D#2000649462876>]
-        * [@MeshInstance3D@20904:<MeshInstance3D#2000683017310>]
-        * [@MeshInstance3D@20898:<MeshInstance3D#2000481690721>]
-        * [@MeshInstance3D@20896:<MeshInstance3D#2000414581858>]
-        * [@MeshInstance3D@20897:<MeshInstance3D#2000448136291>]
-        * [@MeshInstance3D@20899:<MeshInstance3D#2000515245158>]
-        * [@MeshInstance3D@20891:<MeshInstance3D#2000246809704>]
-        * [@MeshInstance3D@20892:<MeshInstance3D#2000280364137>]
-        * [@MeshInstance3D@20893:<MeshInstance3D#2000313918573>]
-        * [@MeshInstance3D@20894:<MeshInstance3D#2000347473006>]
-        * [@MeshInstance3D@20895:<MeshInstance3D#2000381027440>]
-        * [@MeshInstance3D@20889:<MeshInstance3D#2000179700851>]
-        * [@MeshInstance3D@20888:<MeshInstance3D#2000146146421>]
-        * [@MeshInstance3D@20890:<MeshInstance3D#2000213255288>]
-        * [@PanelContainer@20887:<PanelContainer#2000045483137>] + 1
+        * [@PanelContainer@21035:<PanelContainer#2004776652193>] + 1
+        * [@PanelContainer@21043:<PanelContainer#2007108685615>] + 1
+        * [@PanelContainer@21090:<PanelContainer#2014020898700>] + 1
+        * [@MeshInstance3D@21187:<MeshInstance3D#2017711886330>]
+        * [@MeshInstance3D@21188:<MeshInstance3D#2017745440800>]
+        * [@MeshInstance3D@21189:<MeshInstance3D#2017778995234>]
+        * [@MeshInstance3D@21186:<MeshInstance3D#2017678331946>]
+        * [@MeshInstance3D@21179:<MeshInstance3D#2017443450923>]
+        * [@MeshInstance3D@21183:<MeshInstance3D#2017577668653>]
+        * [@MeshInstance3D@21178:<MeshInstance3D#2017409896497>]
+        * [@MeshInstance3D@21190:<MeshInstance3D#2017812549683>]
+        * [@MeshInstance3D@21192:<MeshInstance3D#2017879658548>]
+        * [@MeshInstance3D@21170:<MeshInstance3D#2017141461045>]
+        * [@MeshInstance3D@21191:<MeshInstance3D#2017846104118>]
+        * [@MeshInstance3D@21184:<MeshInstance3D#2017611223097>]
+        * [@MeshInstance3D@21180:<MeshInstance3D#2017477005376>]
+        * [@MeshInstance3D@21181:<MeshInstance3D#2017510559809>]
+        * [@MeshInstance3D@21182:<MeshInstance3D#2017544114247>]
+        * [@MeshInstance3D@21173:<MeshInstance3D#2017242124360>]
+        * [@MeshInstance3D@21172:<MeshInstance3D#2017208569931>]
+        * [@MeshInstance3D@21150:<MeshInstance3D#2016470372508>]
+        * [@MeshInstance3D@21153:<MeshInstance3D#2016571035884>]
+        * [@MeshInstance3D@21158:<MeshInstance3D#2016738808054>]
+        * [@MeshInstance3D@21157:<MeshInstance3D#2016705253624>]
+        * [@MeshInstance3D@21159:<MeshInstance3D#2016772362489>]
+        * [@MeshInstance3D@21161:<MeshInstance3D#2016839471360>]
+        * [@MeshInstance3D@21162:<MeshInstance3D#2016873025793>]
+        * [@MeshInstance3D@21160:<MeshInstance3D#2016805916932>]
+        * [Act_build:<Button#2001958080971>(action_button.gd)] + 4
+        * [Act_research:<Button#2002176184794>(action_button.gd)] + 4
+        * [Act_diplomacy:<Button#2002830496247>(action_button.gd)] + 4
+        * [@MeshInstance3D@21149:<MeshInstance3D#2016436818893>]
+        * [Act_trade:<Button#2002394289513>(action_button.gd)] + 4
+        * [Act_place_trade:<Button#2002612393323>(action_button.gd)] + 4
+        * [@MeshInstance3D@21171:<MeshInstance3D#2017175018330>]
+        * [@MeshInstance3D@21155:<MeshInstance3D#2016638147430>]
+        * [@MeshInstance3D@21165:<MeshInstance3D#2016973691753>]
+        * [@MeshInstance3D@21194:<MeshInstance3D#2017946771213>]
+        * [@MeshInstance3D@21193:<MeshInstance3D#2017913216784>]
+        * [@MeshInstance3D@21185:<MeshInstance3D#2017644781337>]
+        * [@MeshInstance3D@21197:<MeshInstance3D#2018047434527>]
+        * [@MeshInstance3D@21195:<MeshInstance3D#2017980325667>]
+        * [@MeshInstance3D@21196:<MeshInstance3D#2018013880100>]
+        * [@MeshInstance3D@21156:<MeshInstance3D#2016671703369>]
+        * [@MeshInstance3D@21169:<MeshInstance3D#2017107910991>]
+        * [@MeshInstance3D@21167:<MeshInstance3D#2017040802128>]
+        * [@MeshInstance3D@21166:<MeshInstance3D#2017007247700>]
+        * [@MeshInstance3D@21164:<MeshInstance3D#2016940138838>]
+        * [@MeshInstance3D@21168:<MeshInstance3D#2017074356573>]
+        * [@MeshInstance3D@21163:<MeshInstance3D#2016906584414>]
+        * [@MeshInstance3D@21177:<MeshInstance3D#2017376346466>]
+        * [@MeshInstance3D@21175:<MeshInstance3D#2017309237605>]
+        * [@MeshInstance3D@21176:<MeshInstance3D#2017342792038>]
+        * [@MeshInstance3D@21174:<MeshInstance3D#2017275683177>]
+        * [@MeshInstance3D@21151:<MeshInstance3D#2016503931892>]
+        * [@MeshInstance3D@21152:<MeshInstance3D#2016537486325>]
+        * [@MeshInstance3D@21154:<MeshInstance3D#2016604595192>]
+        * [Option1:<Button#2016101278713>]
+        * [Option2:<Button#2016151610366>]
+        * [@MeshInstance3D@21142:<MeshInstance3D#2015883174921>]
+        * [@PanelContainer@21144:<PanelContainer#2015983838218>] + 1
+        * [Option0:<Button#2016050947084>]
+        * [@MeshInstance3D@21140:<MeshInstance3D#2015816066074>]
+        * [@MeshInstance3D@21138:<MeshInstance3D#2015748957211>]
+        * [@MeshInstance3D@21139:<MeshInstance3D#2015782511644>]
+        * [@MeshInstance3D@21141:<MeshInstance3D#2015849620511>]
+        * [@MeshInstance3D@21133:<MeshInstance3D#2015581185057>]
+        * [@MeshInstance3D@21134:<MeshInstance3D#2015614739490>]
+        * [@MeshInstance3D@21135:<MeshInstance3D#2015648293926>]
+        * [@MeshInstance3D@21136:<MeshInstance3D#2015681848359>]
+        * [@MeshInstance3D@21137:<MeshInstance3D#2015715402793>]
+        * [@MeshInstance3D@21131:<MeshInstance3D#2015514076204>]
+        * [@MeshInstance3D@21129:<MeshInstance3D#2015446967341>]
+        * [@MeshInstance3D@21130:<MeshInstance3D#2015480521774>]
+        * [@MeshInstance3D@21132:<MeshInstance3D#2015547630641>]
+        * [@MeshInstance3D@21124:<MeshInstance3D#2015279195187>]
+        * [@MeshInstance3D@21125:<MeshInstance3D#2015312749620>]
+        * [@MeshInstance3D@21126:<MeshInstance3D#2015346304056>]
+        * [@MeshInstance3D@21127:<MeshInstance3D#2015379858489>]
+        * [@MeshInstance3D@21128:<MeshInstance3D#2015413412923>]
+        * [@MeshInstance3D@21122:<MeshInstance3D#2015212086334>]
+        * [@MeshInstance3D@21120:<MeshInstance3D#2015144977471>]
+        * [@MeshInstance3D@21121:<MeshInstance3D#2015178531904>]
+        * [@MeshInstance3D@21123:<MeshInstance3D#2015245640771>]
+        * [@MeshInstance3D@21115:<MeshInstance3D#2014977205317>]
+        * [@MeshInstance3D@21116:<MeshInstance3D#2015010759750>]
+        * [@MeshInstance3D@21117:<MeshInstance3D#2015044314186>]
+        * [@MeshInstance3D@21118:<MeshInstance3D#2015077868619>]
+        * [@MeshInstance3D@21119:<MeshInstance3D#2015111423053>]
+        * [@MeshInstance3D@21113:<MeshInstance3D#2014910096464>]
+        * [@MeshInstance3D@21111:<MeshInstance3D#2014842987601>]
+        * [@MeshInstance3D@21112:<MeshInstance3D#2014876542034>]
+        * [@MeshInstance3D@21114:<MeshInstance3D#2014943650901>]
+        * [@MeshInstance3D@21106:<MeshInstance3D#2014675215447>]
+        * [@MeshInstance3D@21107:<MeshInstance3D#2014708769880>]
+        * [@MeshInstance3D@21108:<MeshInstance3D#2014742324316>]
+        * [@MeshInstance3D@21109:<MeshInstance3D#2014775878749>]
+        * [@MeshInstance3D@21110:<MeshInstance3D#2014809433183>]
+        * [@MeshInstance3D@21104:<MeshInstance3D#2014608106594>]
+        * [@MeshInstance3D@21102:<MeshInstance3D#2014540997731>]
+        * [@MeshInstance3D@21103:<MeshInstance3D#2014574552164>]
+        * [@MeshInstance3D@21105:<MeshInstance3D#2014641661031>]
+        * [@MeshInstance3D@21099:<MeshInstance3D#2014440334446>]
+        * [@MeshInstance3D@21100:<MeshInstance3D#2014473888879>]
+        * [@MeshInstance3D@21101:<MeshInstance3D#2014507443313>]
+        * [@PanelContainer@21092:<PanelContainer#2014138344713>] + 1
+        * [@MeshInstance3D@21093:<MeshInstance3D#2014239008014>]
+        * [@MeshInstance3D@21094:<MeshInstance3D#2014272562448>]
+        * [@MeshInstance3D@21097:<MeshInstance3D#2014373225747>]
+        * [@MeshInstance3D@21095:<MeshInstance3D#2014306116886>]
+        * [@MeshInstance3D@21096:<MeshInstance3D#2014339671319>]
+        * [@MeshInstance3D@21098:<MeshInstance3D#2014406780186>]
 137 orphans
 5/5 passed.
 
@@ -1029,28 +890,11 @@ res://tests/test_combat_v2.gd
 res://tests/test_defs.gd
 * test_resources_load
 * test_every_building_is_defined_with_a_cost_and_time_per_level
-    [Failed]:  [17] expected to equal [18]:  
-      at line 17
-    [Failed]:  barracks
-      at line 20
-    [Failed]:  archery_range
-      at line 20
 * test_only_town_hall_and_wall_skip_plots
-    [Failed]:  [15] expected to equal [16]:  
-      at line 31
 * test_speeds_are_1_2_4
 * test_all_eleven_units_load_and_validate
 * test_unit_stats_match_gdd
-SCRIPT ERROR: Invalid access to property or key 'archery_range' on a base object of type 'Dictionary'.
-   at: test_unit_stats_match_gdd (res://tests/test_defs.gd:60)
-   GDScript backtrace (most recent call first):
-       [0] test_unit_stats_match_gdd (res://tests/test_defs.gd:60)
-       [1] _run_test (res://addons/gut/gut.gd:622)
-       [2] _test_the_scripts (res://addons/gut/gut.gd:835)
-    [Failed]:  Unexpected Errors:
-    [1] <engine-2>Invalid access to property or key 'archery_range' on a base object of type 'Dictionary'.
-      at line -1
-3/6 passed.
+6/6 passed.
 
 
 res://tests/test_economy.gd
@@ -1129,20 +973,17 @@ res://tests/test_intel.gd
 * test_warning_banner_observes_level_gates
 * test_map_applies_fog_to_army_picking_and_battle_markers
     35 Orphans
-        * [Act_intercept:<Button#2623553933133>(action_button.gd)] + 4
-        * [Act_intel:<Button#2623084171101>(action_button.gd)] + 4
-        * [Act_diplomacy:<Button#2620752138811>(action_button.gd)] + 4
-        * [Act_place_trade:<Button#2620534035014>(action_button.gd)] + 4
-        * [Act_trade:<Button#2620315931918>(action_button.gd)] + 4
-        * [Act_build:<Button#2619879725684>(action_button.gd)] + 4
-        * [Act_research:<Button#2620097829495>(action_button.gd)] + 4
+        * [Act_diplomacy:<Button#2634727560408>(action_button.gd)] + 4
+        * [Act_place_trade:<Button#2634509459093>(action_button.gd)] + 4
+        * [Act_intel:<Button#2637059596739>(action_button.gd)] + 4
+        * [Act_intercept:<Button#2637529358807>(action_button.gd)] + 4
+        * [Act_build:<Button#2633855149784>(action_button.gd)] + 4
+        * [Act_research:<Button#2634073253604>(action_button.gd)] + 4
+        * [Act_trade:<Button#2634291357419>(action_button.gd)] + 4
 * test_watchtower_costs_resources_at_each_level
 * test_town_visual_keeps_inner_plots_private_until_capture
-    [Failed]:  DICTIONARY({ "town_hall": 3, "market": 1 }) != DICTIONARY({ "town_hall": 3, "barracks": 1, "market": 1 }).
-    { "town_hall": 3, "market": 1 } != { "town_hall": 3, "barracks": 1, "market...rket": 1 }  1 of 3 keys do not match.  
-      at line 240
 * test_allies_cannot_attack_each_other
-15/16 passed.
+16/16 passed.
 
 
 res://tests/test_intel_e3b.gd
@@ -1154,10 +995,6 @@ res://tests/test_intel_e3b.gd
 * test_l5_reports_every_five_minutes_live_with_intent
 * test_l5_mid_cycle_switches_to_live_cadence
 * test_massing_intent_line
-    [Failed] 
-      at line 184
-    [Failed] 
-      at line 185
 * test_visible_road_nodes_safe_at_l4_and_l5
 * test_ai_below_l4_does_not_see_true_garrisons
 * test_ai_at_l4_uses_exact_counts
@@ -1165,7 +1002,7 @@ res://tests/test_intel_e3b.gd
 * test_capital_loss_switches_managed_town
 * test_town_list_and_advisor_panel_show_e3b_data
 * test_research_tab_opens_from_a_watchtower_l3
-14/15 passed.
+15/15 passed.
 
 
 res://tests/test_live_fights.gd
@@ -1184,59 +1021,46 @@ res://tests/test_main_scene.gd
 * test_main_scene_builds_world_and_ui
 * test_no_legacy_ui_nodes
 * test_clicks_select_and_fill_the_panel
-    [Failed]:  ["plot"] expected to equal ["building"]:  
-      at line 64
-    [Failed] 
-      at line 66
-    [Failed] 
-      at line 67
-    [Failed] 
-      at line 68
-    [Failed]:  Expected 'Empty plot' to contain 'Barracks', match_case=true
-      at line 69
-    65 Orphans
-        * [Act_research:<Button#2930593762716>(action_button.gd)] + 4
-        * [Act_trade:<Button#2930811866962>(action_button.gd)] + 4
-        * [Act_diplomacy:<Button#2931248074649>(action_button.gd)] + 4
-        * [Act_place_trade:<Button#2931029970853>(action_button.gd)] + 4
-        * [Act_intel:<Button#2936868442801>(action_button.gd)] + 4
-        * [Act_trade:<Button#2936180576964>(action_button.gd)] + 4
-        * [Act_gift:<Button#2936398680779>(action_button.gd)] + 4
-        * [Act_build:<Button#2934083426544>(action_button.gd)] + 4
-        * [Act_raid:<Button#2934771293426>(action_button.gd)] + 4
-        * [Act_build:<Button#2930375663734>(action_button.gd)] + 4
-        * [Act_alliance:<Button#2935710819053>(action_button.gd)] + 4
-        * [Act_capture:<Button#2935241057015>(action_button.gd)] + 4
-        * [Act_info:<Button#2934301532933>(action_button.gd)] + 4
+    95 Orphans
+        * [Act_research:<Button#2949367467446>(action_button.gd)] + 4
+        * [Act_info:<Button#2948209839564>(action_button.gd)] + 4
+        * [Act_intel:<Button#2952471252990>(action_button.gd)] + 4
+        * [Act_gift:<Button#2952001490966>(action_button.gd)] + 4
+        * [Act_diplomacy:<Button#2945156387097>(action_button.gd)] + 4
+        * [Act_place_trade:<Button#2944938283295>(action_button.gd)] + 4
+        * [Act_alliance:<Button#2951313625723>(action_button.gd)] + 4
+        * [Act_new_army:<Button#2949585572504>(action_button.gd)] + 4
+        * [Act_build:<Button#2947991738287>(action_button.gd)] + 4
+        * [Act_upgrade:<Button#2948461500918>(action_button.gd)] + 4
+        * [Act_info:<Button#2948931263055>(action_button.gd)] + 4
+        * [Act_train:<Button#2949149366875>(action_button.gd)] + 4
+        * [Act_trade:<Button#2951783390004>(action_button.gd)] + 4
+        * [Act_research:<Button#2944502078449>(action_button.gd)] + 4
+        * [Act_build:<Button#2944283974655>(action_button.gd)] + 4
+        * [Act_trade:<Button#2944720182281>(action_button.gd)] + 4
+        * [Act_capture:<Button#2950843867900>(action_button.gd)] + 4
+        * [Act_raid:<Button#2950374105861>(action_button.gd)] + 4
+        * [Act_demolish:<Button#2949803680521>(action_button.gd)] + 4
 * test_upgrade_button_queues_build_in_one_click
     25 Orphans
-        * [Act_place_trade:<Button#3020704190462>(action_button.gd)] + 4
-        * [Act_diplomacy:<Button#3020922294289>(action_button.gd)] + 4
-        * [Act_build:<Button#3020049881304>(action_button.gd)] + 4
-        * [Act_trade:<Button#3020486090257>(action_button.gd)] + 4
-        * [Act_research:<Button#3020267986750>(action_button.gd)] + 4
+        * [Act_place_trade:<Button#3036390888174>(action_button.gd)] + 4
+        * [Act_trade:<Button#3036172786413>(action_button.gd)] + 4
+        * [Act_research:<Button#3035954684015>(action_button.gd)] + 4
+        * [Act_diplomacy:<Button#3036608995667>(action_button.gd)] + 4
+        * [Act_build:<Button#3035736580595>(action_button.gd)] + 4
 * test_train_modal_trains_and_cancels
-SCRIPT ERROR: Out of bounds get index '0' (on base: 'Array[int]')
-   at: test_train_modal_trains_and_cancels (res://tests/test_main_scene.gd:126)
-   GDScript backtrace (most recent call first):
-       [0] test_train_modal_trains_and_cancels (res://tests/test_main_scene.gd:126)
-       [1] _end_wait (res://addons/gut/awaiter.gd:126)
-       [2] _on_tree_process_frame (res://addons/gut/awaiter.gd:68)
-    [Failed]:  Unexpected Errors:
-    [1] <engine-2>Out of bounds get index '0' (on base: 'Array[int]')
-      at line 126
 * test_enemy_town_raid_via_picker_three_clicks
     25 Orphans
-        * [Act_build:<Button#3194415485425>(action_button.gd)] + 4
-        * [Act_place_trade:<Button#3195069796886>(action_button.gd)] + 4
-        * [Act_trade:<Button#3194851693082>(action_button.gd)] + 4
-        * [Act_research:<Button#3194633589477>(action_button.gd)] + 4
-        * [Act_diplomacy:<Button#3195287902186>(action_button.gd)] + 4
+        * [Act_build:<Button#3213541511406>(action_button.gd)] + 4
+        * [Act_place_trade:<Button#3214195823512>(action_button.gd)] + 4
+        * [Act_trade:<Button#3213977720727>(action_button.gd)] + 4
+        * [Act_research:<Button#3213759617785>(action_button.gd)] + 4
+        * [Act_diplomacy:<Button#3214413929865>(action_button.gd)] + 4
 * test_place_trade_is_visible_from_the_start_and_esc_closes_it
 * test_trade_tab_has_a_place_trade_button
 * test_offer_strip_click_buys_one_lot
     --- Awaiting 0.58 seconds  ---
-7/9 passed.
+9/9 passed.
 
 
 res://tests/test_map_combat.gd
@@ -1261,13 +1085,13 @@ res://tests/test_map_combat.gd
 * test_speeds_are_1_2_4
 * test_main_scene_draws_battles_and_banner_buttons_order
     29 Orphans
-        * [@PanelContainer@43161:<PanelContainer#3572825591930>] + 1
-        * [Act_build:<Button#3569134605193>(action_button.gd)] + 4
-        * [@PanelContainer@43163:<PanelContainer#3573362465337>] + 1
-        * [Act_trade:<Button#3569570815637>(action_button.gd)] + 4
-        * [Act_research:<Button#3569352712341>(action_button.gd)] + 4
-        * [Act_diplomacy:<Button#3570007024199>(action_button.gd)] + 4
-        * [Act_place_trade:<Button#3569788921484>(action_button.gd)] + 4
+        * [Act_trade:<Button#3588512288793>(action_button.gd)] + 4
+        * [Act_research:<Button#3588294186158>(action_button.gd)] + 4
+        * [Act_diplomacy:<Button#3588948497592>(action_button.gd)] + 4
+        * [@PanelContainer@43402:<PanelContainer#3591800626359>] + 1
+        * [@PanelContainer@43404:<PanelContainer#3592337497365>] + 1
+        * [Act_build:<Button#3588076085542>(action_button.gd)] + 4
+        * [Act_place_trade:<Button#3588730398418>(action_button.gd)] + 4
 29 orphans
 20/20 passed.
 
@@ -1289,11 +1113,11 @@ res://tests/test_menus_settings.gd
 * test_settings_persist_and_clamp
 * test_settings_reach_the_match
     25 Orphans
-        * [Act_trade:<Button#3669042925085>(action_button.gd)] + 4
-        * [Act_place_trade:<Button#3669261028988>(action_button.gd)] + 4
-        * [Act_research:<Button#3668824821387>(action_button.gd)] + 4
-        * [Act_diplomacy:<Button#3669479134858>(action_button.gd)] + 4
-        * [Act_build:<Button#3668606721452>(action_button.gd)] + 4
+        * [Act_diplomacy:<Button#3688403832151>(action_button.gd)] + 4
+        * [Act_trade:<Button#3687967628466>(action_button.gd)] + 4
+        * [Act_research:<Button#3687749525023>(action_button.gd)] + 4
+        * [Act_place_trade:<Button#3688185732644>(action_button.gd)] + 4
+        * [Act_build:<Button#3687531423465>(action_button.gd)] + 4
 * test_volume_zero_and_mute_route_through_master_and_persist
 * test_legacy_audio_settings_load_unmuted
 * test_ui_scale_layouts_fit
@@ -1305,242 +1129,68 @@ res://tests/test_menus_settings.gd
 * test_fonts_bundled_with_licences
 * test_button_sounds
 * test_build_training_and_trade_sounds_follow_results
-    [Failed] 
-      at line 302
-    [Failed]:  [4] expected to equal [5]:  the accepted recruit order is confirmed
-      at line 303
-    [Failed]:  [5] expected to equal [6]:  finishing construction plays the confirm cue
-      at line 306
-    [Failed]:  [0] expected to equal [1]:  the trained cue waits for the recruit to finish
-      at line 307
-    191 Orphans
-        * [plot_18:<PanelContainer#3949339872759>] + 5
-        * [plot_19:<PanelContainer#3949557976782>] + 5
-        * [plot_16:<PanelContainer#3948903666128>] + 5
-        * [plot_10:<PanelContainer#3947595043387>] + 5
-        * [quarry:<PanelContainer#3998564225681>] + 5
-        * [Act_diplomacy:<Button#3995963758298>(action_button.gd)] + 4
-        * [Act_place_trade:<Button#3995745654637>(action_button.gd)] + 4
-        * [plot_15:<PanelContainer#3948685563898>] + 5
-        * [Act_trade:<Button#3995527551122>(action_button.gd)] + 4
-        * [plot_11:<PanelContainer#3947813149084>] + 5
-        * [plot_5:<PanelContainer#3946504526331>] + 5
-        * [plot_14:<PanelContainer#3948467460727>] + 5
-        * [plot_6:<PanelContainer#3946722630328>] + 5
-        * [town_hall:<PanelContainer#3944977799993>] + 5
-        * [plot_13:<PanelContainer#3948249357179>] + 5
-        * [wall:<PanelContainer#3945195903932>] + 5
-        * [plot_0:<PanelContainer#3945414007743>] + 5
-        * [plot_2:<PanelContainer#3945850215399>] + 5
-        * [plot_3:<PanelContainer#3946068319240>] + 5
-        * [plot_7:<PanelContainer#3946940734610>] + 5
-        * [plot_8:<PanelContainer#3947158838423>] + 5
-        * [plot_9:<PanelContainer#3947376942296>] + 5
-        * [plot_12:<PanelContainer#3948031253730>] + 5
-        * [plot_17:<PanelContainer#3949121773793>] + 5
-        * [plot_4:<PanelContainer#3946286424887>] + 5
-        * [Act_research:<Button#3995309450048>(action_button.gd)] + 4
-        * [Act_build:<Button#3995091346264>(action_button.gd)] + 4
-        * [iron_mine:<PanelContainer#3998782333876>] + 5
-        * [farm:<PanelContainer#3999000437709>] + 5
-        * [Act_info:<Button#3998111245305>(action_button.gd)] + 4
-        * [Act_build:<Button#3997893141501>(action_button.gd)] + 4
-        * [plot_1:<PanelContainer#3945632114186>] + 5
-        * [woodcutter:<PanelContainer#3998346126989>] + 5
+    193 Orphans
+        * [Act_info:<Button#4017052716518>(action_button.gd)] + 4
+        * [plot_2:<PanelContainer#3964791689685>] + 5
+        * [wall:<PanelContainer#3964137378802>] + 5
+        * [farm:<PanelContainer#4017941911523>] + 5
+        * [iron_mine:<PanelContainer#4017723807734>] + 5
+        * [town_hall:<PanelContainer#3963919276050>] + 5
+        * [plot_12:<PanelContainer#3966972729418>] + 5
+        * [plot_18:<PanelContainer#3968281352337>] + 5
+        * [plot_17:<PanelContainer#3968063248559>] + 5
+        * [plot_7:<PanelContainer#3965882210573>] + 5
+        * [plot_5:<PanelContainer#3965446002995>] + 5
+        * [plot_9:<PanelContainer#3966318418247>] + 5
+        * [plot_10:<PanelContainer#3966536522081>] + 5
+        * [plot_11:<PanelContainer#3966754625890>] + 5
+        * [plot_8:<PanelContainer#3966100314488>] + 5
+        * [plot_14:<PanelContainer#3967408937358>] + 5
+        * [plot_15:<PanelContainer#3967627041246>] + 5
+        * [plot_19:<PanelContainer#3968499456530>] + 5
+        * [Act_build:<Button#4016834616308>(action_button.gd)] + 4
+        * [plot_6:<PanelContainer#3965664107596>] + 5
+        * [plot_0:<PanelContainer#3964355486039>] + 5
+        * [Act_place_trade:<Button#4014687134569>(action_button.gd)] + 4
+        * [Act_diplomacy:<Button#4014905238383>(action_button.gd)] + 4
+        * [Act_trade:<Button#4014469030769>(action_button.gd)] + 4
+        * [Act_research:<Button#4014250926975>(action_button.gd)] + 4
+        * [Act_build:<Button#4014032823184>(action_button.gd)] + 4
+        * [plot_16:<PanelContainer#3967845147701>] + 5
+        * [plot_1:<PanelContainer#3964573590729>] + 5
+        * [plot_3:<PanelContainer#3965009798408>] + 5
+        * [plot_13:<PanelContainer#3967190836561>] + 5
+        * [woodcutter:<PanelContainer#4017287603625>] + 5
+        * [plot_4:<PanelContainer#3965227902387>] + 5
+        * [quarry:<PanelContainer#4017505707487>] + 5
+        * [@PanelContainer@49729:<PanelContainer#4025156118350>] + 1
 * test_keybind_list_covers_every_key
 * test_site_labels_fade_when_zoomed_in
 * test_fort_gate_breaks_on_breach
 * test_site_labels_hide_while_a_modal_or_the_pause_menu_is_open
 * test_stress_camera_starts_on_the_battle
 [stress] 300-unit wall assault started: 300 soldiers on the map
-17/18 passed.
+18/18 passed.
 
 
 res://tests/test_military.gd
 * test_every_unit_has_a_training_building
-    [Failed]:  [0] expected to equal [5]:  
-      at line 19
-    [Failed]:  [0] expected to equal [4]:  
-      at line 20
 * test_requirements_gate_units
-    [Failed]:  ["Needs Military 1"] expected to equal [""]:  
-      at line 25
-    [Failed]:  ["Needs Military 1"] expected to equal [""]:  
-      at line 26
-    [Failed]:  ["Needs Military 1"] expected to equal [""]:  
-      at line 27
-    [Failed]:  ["Needs Military 2"] expected to equal ["Needs Barracks 2"]:  
-      at line 28
-    [Failed]:  ["Needs Military 1"] expected to equal ["Needs Archery Range 1"]:  
-      at line 29
-    [Failed]:  ["Needs Military 3"] expected to equal ["Needs Archery Range 2"]:  
-      at line 31
-    [Failed]:  ["Needs Military 3"] expected to equal [""]:  
-      at line 33
-    [Failed]:  ["Needs Military 2"] expected to equal [""]:  
-      at line 34
-    [Failed]:  ["Needs Military 4"] expected to equal ["Needs Archery Range 3"]:  
-      at line 35
 * test_cost_deducted_on_queue_and_refunded_on_cancel
-    [Failed] 
-      at line 46
-    [Failed]:  [300.00000000000000000000] expected to equal [279.0] +/- [0.01]:  
-      at line 47
-    [Failed]:  [300.00000000000000000000] expected to equal [291.0] +/- [0.01]:  
-      at line 48
-    [Failed] 
-      at line 50
 * test_cancel_refunds_only_untrained_part
-    [Failed]:  [4] expected to equal [9]:  five of six footmen trained in parallel
+    [Failed]:  [10] expected to equal [9]:  five of six footmen trained in parallel
       at line 60
-    [Failed]:  [300.00000000000000000000] expected to equal [265.0] +/- [0.01]:  the one waiting unit's 7g refunded
+    [Failed]:  [258.00000000000000000000] expected to equal [265.0] +/- [0.01]:  the one waiting unit's 7g refunded
       at line 62
-    [Failed]:  [300.00000000000000000000] expected to equal [285.0] +/- [0.01]:  
+    [Failed]:  [282.00000000000000000000] expected to equal [285.0] +/- [0.01]:  
       at line 63
 * test_queue_completes_in_train_time
-SCRIPT ERROR: Invalid access to property or key 'spearman' on a base object of type 'Dictionary'.
-   at: test_queue_completes_in_train_time (res://tests/test_military.gd:71)
-   GDScript backtrace (most recent call first):
-       [0] test_queue_completes_in_train_time (res://tests/test_military.gd:71)
-       [1] _run_test (res://addons/gut/gut.gd:622)
-       [2] _test_the_scripts (res://addons/gut/gut.gd:835)
-    [Failed]:  Unexpected Errors:
-    [1] <engine-2>Invalid access to property or key 'spearman' on a base object of type 'Dictionary'.
-      at line -1
 * test_one_unit_batches_can_fill_l2_and_l3_slots
-    [Failed]:  L2 accepts 10 one-unit batches
-      at line 83
-    [Failed]:  L2 accepts 10 one-unit batches
-      at line 83
-    [Failed]:  L2 accepts 10 one-unit batches
-      at line 83
-    [Failed]:  L2 accepts 10 one-unit batches
-      at line 83
-    [Failed]:  L2 accepts 10 one-unit batches
-      at line 83
-    [Failed]:  L2 accepts 10 one-unit batches
-      at line 83
-    [Failed]:  L2 accepts 10 one-unit batches
-      at line 83
-    [Failed]:  L2 accepts 10 one-unit batches
-      at line 83
-    [Failed]:  L2 accepts 10 one-unit batches
-      at line 83
-    [Failed]:  L2 accepts 10 one-unit batches
-      at line 83
-    [Failed]:  [4] expected to equal [14]:  all 10 L2 slots ran at once
-      at line 86
-    [Failed]:  L3 accepts 15 one-unit batches
-      at line 91
-    [Failed]:  L3 accepts 15 one-unit batches
-      at line 91
-    [Failed]:  L3 accepts 15 one-unit batches
-      at line 91
-    [Failed]:  L3 accepts 15 one-unit batches
-      at line 91
-    [Failed]:  L3 accepts 15 one-unit batches
-      at line 91
-    [Failed]:  L3 accepts 15 one-unit batches
-      at line 91
-    [Failed]:  L3 accepts 15 one-unit batches
-      at line 91
-    [Failed]:  L3 accepts 15 one-unit batches
-      at line 91
-    [Failed]:  L3 accepts 15 one-unit batches
-      at line 91
-    [Failed]:  L3 accepts 15 one-unit batches
-      at line 91
-    [Failed]:  L3 accepts 15 one-unit batches
-      at line 91
-    [Failed]:  L3 accepts 15 one-unit batches
-      at line 91
-    [Failed]:  L3 accepts 15 one-unit batches
-      at line 91
-    [Failed]:  L3 accepts 15 one-unit batches
-      at line 91
-    [Failed]:  L3 accepts 15 one-unit batches
-      at line 91
-    [Failed]:  [4] expected to equal [19]:  all 15 L3 slots ran at once
-      at line 94
-    [Failed]:  ["Needs Military 1"] expected to equal [""]:  cap 30 is not yet full
-      at line 96
 * test_batch_waiting_list_cap_is_thirty
-    [Failed] 
-      at line 101
-    [Failed] 
-      at line 101
-    [Failed] 
-      at line 101
-    [Failed] 
-      at line 101
-    [Failed] 
-      at line 101
-    [Failed] 
-      at line 101
-    [Failed] 
-      at line 101
-    [Failed] 
-      at line 101
-    [Failed] 
-      at line 101
-    [Failed] 
-      at line 101
-    [Failed] 
-      at line 101
-    [Failed] 
-      at line 101
-    [Failed] 
-      at line 101
-    [Failed] 
-      at line 101
-    [Failed] 
-      at line 101
-    [Failed] 
-      at line 101
-    [Failed] 
-      at line 101
-    [Failed] 
-      at line 101
-    [Failed] 
-      at line 101
-    [Failed] 
-      at line 101
-    [Failed] 
-      at line 101
-    [Failed] 
-      at line 101
-    [Failed] 
-      at line 101
-    [Failed] 
-      at line 101
-    [Failed] 
-      at line 101
-    [Failed] 
-      at line 101
-    [Failed] 
-      at line 101
-    [Failed] 
-      at line 101
-    [Failed] 
-      at line 101
-    [Failed] 
-      at line 101
-    [Failed]:  ["Needs Military 1"] expected to equal ["Queue full"]:  
-      at line 102
 * test_halved_train_times_live_in_data
 * test_parallel_slots_are_data_driven_by_building_level
-    [Failed]:  [0] expected to equal [5]:  Barracks L1
-      at line 117
-    [Failed]:  [0] expected to equal [10]:  Barracks L2
-      at line 119
-    [Failed]:  [0] expected to equal [15]:  Barracks L3
-      at line 121
-    [Failed]:  [0] expected to equal [10]:  
-      at line 123
-    [Failed]:  [0] expected to equal [15]:  building queues do not share slots
-      at line 126
 * test_sixth_unit_waits_for_a_free_slot
-    [Failed]:  [4] expected to equal [9]:  5 slots at L1
+    [Failed]:  [10] expected to equal [9]:  5 slots at L1
       at line 132
     [Failed]:  [0] expected to equal [1]:  
       at line 134
@@ -1554,40 +1204,15 @@ SCRIPT ERROR: Out of bounds get index '0' (on base: 'Array')
     [1] <engine-2>Out of bounds get index '0' (on base: 'Array')
       at line -1
 * test_higher_building_level_trains_faster
-    [Failed]:  [4.00000000000000000000] expected to equal [3.0] +/- [0.001]:  Barracks L3: -25%
-      at line 144
-    [Failed]:  [8.00000000000000000000] expected to equal [6.0] +/- [0.001]:  
-      at line 145
-* test_no_barracks_no_training
-    [Failed]:  ["Needs Military 1"] expected to equal ["Needs Barracks 1"]:  
-      at line 150
-    [Failed]:  ["Needs Military 1"] expected to equal [""]:  no population cap any more
-      at line 152
+* test_no_military_no_training
 * test_grain_upkeep_rises_with_army
-    [Failed]:  [2.39999999999999991118] expected to equal [3.6] +/- [0.001]:  
-      at line 159
-    [Failed]:  [4.40000000000000035527] expected to equal [5.6] +/- [0.001]:  catapult: 2 grain/min
-      at line 161
 * test_gold_wages_only_on_skilled_and_siege_units
 * test_gold_at_zero_blocks_training_and_lowers_wage_damage
-    [Failed]:  ["Needs Military 1"] expected to equal [""]:  
-      at line 183
-    [Failed]:  ["Needs Military 1"] expected to equal ["No money"]:  
-      at line 185
 * test_research_needs_blacksmith_level_and_costs_scale
 * test_tools_research_sets_tool_tiers
-* test_burned_barracks_cannot_train
-SCRIPT ERROR: Out of bounds get index '0' (on base: 'Array[int]')
-   at: test_burned_barracks_cannot_train (res://tests/test_military.gd:211)
-   GDScript backtrace (most recent call first):
-       [0] test_burned_barracks_cannot_train (res://tests/test_military.gd:211)
-       [1] _run_test (res://addons/gut/gut.gd:622)
-       [2] _test_the_scripts (res://addons/gut/gut.gd:835)
-    [Failed]:  Unexpected Errors:
-    [1] <engine-2>Out of bounds get index '0' (on base: 'Array[int]')
-      at line -1
+* test_burned_military_cannot_train
 * test_upgrades_change_effective_stats
-5/19 passed.
+17/19 passed.
 
 
 res://tests/test_minimap_parties.gd
@@ -1600,33 +1225,25 @@ res://tests/test_minimap_parties.gd
 * test_click_selects_own_party_and_only_centres_on_others
 * test_minimap_click_selects_the_army_in_the_match_ui
     25 Orphans
-        * [Act_place_trade:<Button#4456162790793>(action_button.gd)] + 4
-        * [Act_research:<Button#4455726585763>(action_button.gd)] + 4
-        * [Act_trade:<Button#4455944691049>(action_button.gd)] + 4
-        * [Act_build:<Button#4455508485329>(action_button.gd)] + 4
-        * [Act_diplomacy:<Button#4456380900607>(action_button.gd)] + 4
+        * [Act_research:<Button#4472067591646>(action_button.gd)] + 4
+        * [Act_place_trade:<Button#4472503801136>(action_button.gd)] + 4
+        * [Act_diplomacy:<Button#4472721905030>(action_button.gd)] + 4
+        * [Act_trade:<Button#4472285700488>(action_button.gd)] + 4
+        * [Act_build:<Button#4471849493805>(action_button.gd)] + 4
 25 orphans
 8/8 passed.
 
 
 res://tests/test_model_library.gd
 * test_models_json_has_the_spec_ids
-    [Failed]:  bld_barracks_l1
-      at line 20
-    [Failed]:  bld_barracks_l1
-      at line 21
 * test_every_unit_has_a_model_id
 * test_defence_and_inner_plot_assets_are_imported
-    [Failed]:  bld_barracks
-      at line 33
-    [Failed]:  bld_archery_range
-      at line 33
 * test_generated_models_share_the_vertex_colour_material
 * test_missing_model_falls_back_to_the_primitive
 * test_battle_models_are_single_surface_meshes_at_the_feet
 * test_pointing_an_id_at_a_dummy_glb_needs_no_code
 * test_mapping_file_swap
-6/8 passed.
+8/8 passed.
 
 
 res://tests/test_order_book.gd
@@ -1646,18 +1263,8 @@ res://tests/test_order_book.gd
 res://tests/test_orders.gd
 * test_create_army_forms_up_in_the_square
 * test_create_refuses_more_than_the_garrison
-* test_army_cap_by_barracks_level
-    [Failed]:  [2] expected to equal [3]:  barracks L3
-      at line 45
-    [Failed]:  [2] expected to equal [4]:  barracks L4
-      at line 45
-    [Failed]:  [2] expected to equal [4]:  barracks L5
-      at line 45
-    [Failed]:  [2] expected to equal [4]:  barracks L8
-      at line 45
+* test_army_cap_by_military_level
 * test_cap_blocks_a_third_army
-    [Failed]:  Expected [<null>] to be anything but NULL:  
-      at line 55
 * test_names_reuse_the_lowest_free_ordinal
 * test_split_and_merge
 * test_merge_needs_co_location
@@ -1679,33 +1286,15 @@ res://tests/test_orders.gd
 * test_two_armies_raid_and_defend_outskirts
 * test_outskirts_defenders_fight_raiders_first
 * test_wall_defenders_join_the_garrison
-22/24 passed.
+24/24 passed.
 
 
 res://tests/test_pacing.gd
 * test_first_five_minutes
-    [Failed]:  ["Unknown building"] expected to equal [""]:  barracks at 04:30
-      at line 104
-    [Failed] 
-      at line 104
-    [Failed]:  [4] expected to equal [5]:  
-      at line 105
-    [Failed]:  [0] expected to equal [1]:  
-      at line 111
-    [Failed]:  ["Needs Military 1"] expected to equal [""]:  
-      at line 112
-    [Failed]:  ["Needs Military 1"] expected to equal [""]:  four 7g footmen cost 28g and fit the opening
-      at line 113
-    [Failed] 
-      at line 114
-    [Failed]:  [4] expected to equal [8]:  all four trained together
-      at line 117
-    [Failed]:  [4] expected to equal [8]:  nobody deserted: grain stayed positive
-      at line 119
 * test_town_hall_2_and_3_windows
     TH2 start 13.99 min, done 16.99 min
     TH3 start 39.99 min, done 45.99 min
-1/2 passed.
+2/2 passed.
 
 
 res://tests/test_phase4_flow.gd
@@ -1726,122 +1315,91 @@ res://tests/test_phase4_flow.gd
 res://tests/test_phase_d_ui.gd
 * test_layout_hooks
     25 Orphans
-        * [Act_diplomacy:<Button#4691748457904>(action_button.gd)] + 4
-        * [Act_build:<Button#4690876043410>(action_button.gd)] + 4
-        * [Act_trade:<Button#4691312252543>(action_button.gd)] + 4
-        * [Act_research:<Button#4691094148736>(action_button.gd)] + 4
-        * [Act_place_trade:<Button#4691530360886>(action_button.gd)] + 4
+        * [Act_research:<Button#4707099612178>(action_button.gd)] + 4
+        * [Act_build:<Button#4706881508776>(action_button.gd)] + 4
+        * [Act_trade:<Button#4707317720495>(action_button.gd)] + 4
+        * [Act_place_trade:<Button#4707535824727>(action_button.gd)] + 4
+        * [Act_diplomacy:<Button#4707753928546>(action_button.gd)] + 4
 * test_queue_bar_shows_training
 * test_build_window_tabs_and_cards
-SCRIPT ERROR: Out of bounds get index '0' (on base: 'Array[int]')
-   at: test_build_window_tabs_and_cards (res://tests/test_phase_d_ui.gd:89)
-   GDScript backtrace (most recent call first):
-       [0] test_build_window_tabs_and_cards (res://tests/test_phase_d_ui.gd:89)
-       [1] _end_wait (res://addons/gut/awaiter.gd:126)
-       [2] _on_tree_process_frame (res://addons/gut/awaiter.gd:68)
-    [Failed]:  Unexpected Errors:
-    [1] <engine-2>Out of bounds get index '0' (on base: 'Array[int]')
-      at line 89
-    25 Orphans
-        * [Act_build:<Button#4862439854171>(action_button.gd)] + 4
-        * [Act_diplomacy:<Button#4863312269615>(action_button.gd)] + 4
-        * [Act_place_trade:<Button#4863094166502>(action_button.gd)] + 4
-        * [Act_trade:<Button#4862876064126>(action_button.gd)] + 4
-        * [Act_research:<Button#4862657962600>(action_button.gd)] + 4
+    40 Orphans
+        * [Act_bank:<Button#4882824172709>(action_button.gd)] + 4
+        * [Act_upgrade:<Button#4882354410669>(action_button.gd)] + 4
+        * [Act_place_trade:<Button#4879099634869>(action_button.gd)] + 4
+        * [Act_trade:<Button#4878881531120>(action_button.gd)] + 4
+        * [Act_research:<Button#4878663427381>(action_button.gd)] + 4
+        * [Act_build:<Button#4878445323640>(action_button.gd)] + 4
+        * [Act_build_population:<Button#4882136311833>(action_button.gd)] + 4
+        * [Act_diplomacy:<Button#4879317739575>(action_button.gd)] + 4
 * test_banner_headline_and_buttons
 * test_tab_fade_updates_the_active_action_and_reopening_interrupts_close
 * test_parallel_training_progress_reuses_visible_bars
-    [Failed] 
-      at line 140
-SCRIPT ERROR: Invalid access to property or key 'barracks' on a base object of type 'Dictionary'.
-   at: test_parallel_training_progress_reuses_visible_bars (res://tests/test_phase_d_ui.gd:143)
-   GDScript backtrace (most recent call first):
-       [0] test_parallel_training_progress_reuses_visible_bars (res://tests/test_phase_d_ui.gd:143)
-       [1] _run_test (res://addons/gut/gut.gd:622)
-       [2] _test_the_scripts (res://addons/gut/gut.gd:835)
-    [Failed]:  Unexpected Errors:
-    [1] <engine-2>Invalid access to property or key 'barracks' on a base object of type 'Dictionary'.
-      at line -1
 * test_trade_board_place_and_dismiss
     --- Awaiting 0.58 seconds  ---
     --- Awaiting 0.58 seconds  ---
 * test_tutorial_covers_the_one_army_and_the_real_banner_buttons
-    [Failed]:  Expected 'Welcome to Ashford! Nothing produces yet: press Build (Q): your free plots glow. Click a green field plot outside the walls for a Woodcutter and a Quarry.
-    Town Hall 1 gives 5 plots (top bar: Plots 0/5). Outside plots give +25% but raiders can burn them. Upgrade the Town Hall for more plots and levels.
-    Build a Military, click it, then Train (E): footmen, spearmen and archers all train there (catapults at the Siege Workshop, once the Town Hall is maxed). Your first recruits form your army. Watch your grain upkeep.
-    Arrows, screen edge or middle-drag pan; wheel zooms. Click a rival town for Raid, Capture, Alliance and Trade.
-    Press Space (or the HUD Army button) to select your army, then RAID (R) or ATTACK (A) and click a target. Every new recruit walks to join it, wherever it is. Return (B) recalls it; recall is free until 75% of the march. Military Intelligence (Military 2) unlocks Split and New Army (N) for more armies.
-    A red banner means an attack is coming. Build a Watchtower for better intel, then answer with Defend Outskirts, Defend Walls or Meet on road.
-    A cheap Market L1 (15 wood, 10 stone, 10s, buildable at Town Hall 1) unlocks trade; L2 adds price trends, L3 adds Bulk Sell. Embassy is only needed for alliances. Trade is T, Place Trade is K, Diplomacy is D. P pauses.
-    Goal: hold 3 of the 4 towns. AIs leave you alone for the first 6 minutes. Good luck!' to contain 'Barracks', match_case=training at the Barracks is taught
-      at line 208
 * test_toasts_wait_while_hidden_by_a_modal
     2 Orphans
-        * [@PanelContainer@67730:<PanelContainer#5216908875053>] + 1
+        * [@PanelContainer@67997:<PanelContainer#5237075087452>] + 1
 * test_plot_opens_the_build_grid_with_reasons
-    [Failed]:  Expected '+300/+700/+1500 storage. From L2 it is also the Hideout (15% of stock safe from raids).' to start with 'Plots 7/7', match_case=true
-      at line 261
-    [Failed]:  Expected 'Needs Town Hall 3
-    Needs the Town Hall at its max level (3). L1 Catapult, L2 Siege Engine.' to start with 'Plots 7/7', match_case=true
-      at line 263
     323 Orphans
-        * [plot_2:<PanelContainer#5305291247046>] + 5
-        * [plot_18:<PanelContainer#5252560457552>] + 5
-        * [plot_19:<PanelContainer#5252778561364>] + 5
-        * [plot_14:<PanelContainer#5251688042406>] + 5
-        * [plot_3:<PanelContainer#5249288900618>] + 5
-        * [plot_1:<PanelContainer#5248852693033>] + 5
-        * [plot_2:<PanelContainer#5249070796850>] + 5
-        * [plot_4:<PanelContainer#5249507004563>] + 5
-        * [plot_17:<PanelContainer#5252342354227>] + 5
-        * [plot_5:<PanelContainer#5249725108916>] + 5
-        * [plot_7:<PanelContainer#5250161316551>] + 5
-        * [iron_mine:<PanelContainer#5302908883792>] + 5
-        * [quarry:<PanelContainer#5302690780172>] + 5
-        * [plot_3:<PanelContainer#5305509352516>] + 5
-        * [Act_build:<Button#5302002914605>(action_button.gd)] + 4
-        * [plot_8:<PanelContainer#5306599871798>] + 5
-        * [plot_11:<PanelContainer#5251033732410>] + 5
-        * [plot_5:<PanelContainer#5305945560736>] + 5
-        * [plot_0:<PanelContainer#5248634590884>] + 5
-        * [plot_6:<PanelContainer#5306163664828>] + 5
-        * [plot_15:<PanelContainer#5251906148611>] + 5
-        * [farm:<PanelContainer#5303126989324>] + 5
-        * [wall:<PanelContainer#5248416487953>] + 5
-        * [Act_place_trade:<Button#5298966239779>(action_button.gd)] + 4
-        * [Act_diplomacy:<Button#5299184344460>(action_button.gd)] + 4
-        * [Act_info:<Button#5302221020634>(action_button.gd)] + 4
-        * [Act_research:<Button#5298530033185>(action_button.gd)] + 4
-        * [Act_trade:<Button#5298748137009>(action_button.gd)] + 4
-        * [plot_0:<PanelContainer#5304855043635>] + 5
-        * [plot_1:<PanelContainer#5305073147468>] + 5
-        * [wall:<PanelContainer#5304636939890>] + 5
-        * [woodcutter:<PanelContainer#5302472679155>] + 5
-        * [town_hall:<PanelContainer#5304418836959>] + 5
-        * [Act_build:<Button#5298311930489>(action_button.gd)] + 4
-        * [plot_6:<PanelContainer#5249943216869>] + 5
-        * [plot_8:<PanelContainer#5250379424492>] + 5
-        * [plot_13:<PanelContainer#5251469943547>] + 5
-        * [plot_16:<PanelContainer#5252124254980>] + 5
-        * [town_hall:<PanelContainer#5248198386462>] + 5
-        * [plot_12:<PanelContainer#5251251840166>] + 5
-        * [plot_7:<PanelContainer#5306381772095>] + 5
-        * [plot_4:<PanelContainer#5305727460843>] + 5
-        * [plot_10:<PanelContainer#5250815633427>] + 5
-        * [plot_9:<PanelContainer#5250597529623>] + 5
-        * [plot_9:<PanelContainer#5306817980553>] + 5
-        * [plot_10:<PanelContainer#5307036084374>] + 5
-        * [plot_11:<PanelContainer#5307254188195>] + 5
-        * [plot_12:<PanelContainer#5307472292016>] + 5
-        * [plot_13:<PanelContainer#5307690395837>] + 5
-        * [plot_14:<PanelContainer#5307908499658>] + 5
-        * [plot_15:<PanelContainer#5308126603479>] + 5
-        * [plot_16:<PanelContainer#5308344707300>] + 5
-        * [plot_17:<PanelContainer#5308562811121>] + 5
-        * [plot_18:<PanelContainer#5308780914942>] + 5
-        * [plot_19:<PanelContainer#5308999018763>] + 5
+        * [iron_mine:<PanelContainer#5323075096064>] + 5
+        * [plot_9:<PanelContainer#5270763736803>] + 5
+        * [plot_10:<PanelContainer#5270981840646>] + 5
+        * [plot_4:<PanelContainer#5269673217849>] + 5
+        * [Act_build:<Button#5322169127004>(action_button.gd)] + 4
+        * [plot_17:<PanelContainer#5328729018518>] + 5
+        * [plot_19:<PanelContainer#5272944775402>] + 5
+        * [plot_3:<PanelContainer#5269455114484>] + 5
+        * [plot_6:<PanelContainer#5270109426117>] + 5
+        * [plot_4:<PanelContainer#5325893669543>] + 5
+        * [plot_16:<PanelContainer#5272290464510>] + 5
+        * [plot_14:<PanelContainer#5271854256916>] + 5
+        * [plot_0:<PanelContainer#5325021254487>] + 5
+        * [town_hall:<PanelContainer#5268364596197>] + 5
+        * [plot_19:<PanelContainer#5329165227027>] + 5
+        * [plot_15:<PanelContainer#5328292811840>] + 5
+        * [plot_14:<PanelContainer#5328074708037>] + 5
+        * [plot_1:<PanelContainer#5269018908037>] + 5
+        * [wall:<PanelContainer#5324803151251>] + 5
+        * [plot_17:<PanelContainer#5272508569132>] + 5
+        * [farm:<PanelContainer#5323293202003>] + 5
+        * [plot_15:<PanelContainer#5272072361760>] + 5
+        * [plot_13:<PanelContainer#5327856605056>] + 5
+        * [plot_16:<PanelContainer#5328510916537>] + 5
+        * [plot_8:<PanelContainer#5270545635359>] + 5
+        * [plot_2:<PanelContainer#5325457463442>] + 5
+        * [plot_1:<PanelContainer#5325239359643>] + 5
+        * [Act_diplomacy:<Button#5319350557247>(action_button.gd)] + 4
+        * [Act_build:<Button#5318478142159>(action_button.gd)] + 4
+        * [plot_9:<PanelContainer#5326984191069>] + 5
+        * [plot_11:<PanelContainer#5327420398760>] + 5
+        * [plot_6:<PanelContainer#5326329879818>] + 5
+        * [plot_12:<PanelContainer#5271418051950>] + 5
+        * [Act_research:<Button#5318696246711>(action_button.gd)] + 4
+        * [Act_trade:<Button#5318914350552>(action_button.gd)] + 4
+        * [plot_5:<PanelContainer#5269891325486>] + 5
+        * [plot_8:<PanelContainer#5326766087802>] + 5
+        * [plot_18:<PanelContainer#5328947125890>] + 5
+        * [plot_3:<PanelContainer#5325675568788>] + 5
+        * [quarry:<PanelContainer#5322856996610>] + 5
+        * [plot_12:<PanelContainer#5327638503504>] + 5
+        * [Act_info:<Button#5322387234931>(action_button.gd)] + 4
+        * [town_hall:<PanelContainer#5324585050228>] + 5
+        * [wall:<PanelContainer#5268582703353>] + 5
+        * [plot_2:<PanelContainer#5269237014783>] + 5
+        * [plot_0:<PanelContainer#5268800807337>] + 5
+        * [plot_10:<PanelContainer#5327202296300>] + 5
+        * [plot_11:<PanelContainer#5271199949399>] + 5
+        * [plot_18:<PanelContainer#5272726676488>] + 5
+        * [Act_place_trade:<Button#5319132456168>(action_button.gd)] + 4
+        * [plot_7:<PanelContainer#5270327535131>] + 5
+        * [plot_7:<PanelContainer#5326547985953>] + 5
+        * [woodcutter:<PanelContainer#5322638894665>] + 5
+        * [plot_13:<PanelContainer#5271636158147>] + 5
+        * [plot_5:<PanelContainer#5326111778609>] + 5
 323 orphans
-6/10 passed.
+10/10 passed.
 
 
 res://tests/test_population.gd
@@ -1874,30 +1432,13 @@ res://tests/test_raids_v2.gd
 * test_multi_target_raid_visits_two_towns_and_burns_both
 * test_archers_shoot_raiders_without_a_wall_and_a_raid_without_archers_loses_nothing
 * test_placement_rules_for_player_and_ai
-    [Failed]:  ["Unknown building"] expected to equal ["Inside the walls only"]:  
-      at line 216
-    [Failed]:  ["Unknown building"] expected to equal [""]:  
-      at line 219
 * test_repair_time_is_the_remaining_share_of_the_town_hall_downtime
 * test_ai_pays_send_costs_and_skips_unprofitable_raids
 * test_wall_level_bonus_and_defend_outskirts_archers_add_damage
 * test_ai_trains_and_keeps_bowmen_after_two_raids
-    [Failed]:  [""] expected to equal ["bowman"]:  two recent raids prioritise bowmen
-      at line 297
-    [Failed]:  the bowman batch is queued
-      at line 299
-SCRIPT ERROR: Out of bounds get index '0' (on base: 'Array')
-   at: test_ai_trains_and_keeps_bowmen_after_two_raids (res://tests/test_raids_v2.gd:300)
-   GDScript backtrace (most recent call first):
-       [0] test_ai_trains_and_keeps_bowmen_after_two_raids (res://tests/test_raids_v2.gd:300)
-       [1] _run_test (res://addons/gut/gut.gd:622)
-       [2] _test_the_scripts (res://addons/gut/gut.gd:835)
-    [Failed]:  Unexpected Errors:
-    [1] <engine-2>Out of bounds get index '0' (on base: 'Array')
-      at line -1
 * test_reinforcements_walking_to_a_raiding_army_pay_nothing
 * test_gold_does_not_consume_carry_capacity
-13/15 passed.
+15/15 passed.
 
 
 res://tests/test_raids_v3.gd
@@ -1937,68 +1478,20 @@ res://tests/test_roads.gd
 
 res://tests/test_selection_actions.gd
 * test_selection_kinds
-SCRIPT ERROR: Out of bounds get index '0' (on base: 'Array[int]')
-   at: _sel_of (res://tests/test_selection_actions.gd:20)
-   GDScript backtrace (most recent call first):
-       [0] _sel_of (res://tests/test_selection_actions.gd:20)
-       [1] test_selection_kinds (res://tests/test_selection_actions.gd:29)
-       [2] _run_test (res://addons/gut/gut.gd:622)
-       [3] _test_the_scripts (res://addons/gut/gut.gd:835)
-SCRIPT ERROR: Invalid access to property or key 'kind' on a base object of type 'Dictionary'.
-   at: test_selection_kinds (res://tests/test_selection_actions.gd:29)
-   GDScript backtrace (most recent call first):
-       [0] test_selection_kinds (res://tests/test_selection_actions.gd:29)
-       [1] _run_test (res://addons/gut/gut.gd:622)
-       [2] _test_the_scripts (res://addons/gut/gut.gd:835)
-    [Failed]:  Unexpected Errors:
-    [1] <engine-2>Out of bounds get index '0' (on base: 'Array[int]')
-    [2] <engine-2>Invalid access to property or key 'kind' on a base object of type 'Dictionary'.
-      at line -1
 * test_button_sets_per_selection
-SCRIPT ERROR: Out of bounds get index '0' (on base: 'Array[int]')
-   at: _sel_of (res://tests/test_selection_actions.gd:20)
-   GDScript backtrace (most recent call first):
-       [0] _sel_of (res://tests/test_selection_actions.gd:20)
-       [1] test_button_sets_per_selection (res://tests/test_selection_actions.gd:50)
-       [2] _run_test (res://addons/gut/gut.gd:622)
-       [3] _test_the_scripts (res://addons/gut/gut.gd:835)
-    [Failed]:  ARRAY(["build", "research", "trade", "place_trade", "diplomacy"]) != ARRAY(["upgrade", "info", "train", "new_army", "demolish"]).
-    ["build", "research", "trade", "place_tr...iplomacy"] != ["upgrade", "info", "train", "new_army",...demolish"]  5 of 5 indexes do not match.  Barracks: Train, New Army, Demolish
-      at line 51
-    [Failed]:  Unexpected Errors:
-    [1] <engine-2>Out of bounds get index '0' (on base: 'Array[int]')
-      at line -1
 * test_every_set_fits_the_grid_and_has_tooltips_with_hotkeys
 * test_repair_shows_only_when_burned
 * test_plot_build_reasons
-    [Failed]:  [6] expected to equal [7]:  
-      at line 95
-    [Failed]:  [""] expected to equal ["Plots 7/7"]:  
-      at line 96
 * test_demolish_action
 * test_disabled_reasons
-    [Failed]:  ["Needs Blacksmith 1, Watchtower 2 or Military 2"] expected to equal ["Needs Blacksmith 1 or Watchtower 2"]:  
-      at line 133
 * test_outcome_band_uses_the_data_wall_bonus
 * test_army_reasons
 * test_run_actions
-SCRIPT ERROR: Out of bounds get index '0' (on base: 'Array[int]')
-   at: _sel_of (res://tests/test_selection_actions.gd:20)
-   GDScript backtrace (most recent call first):
-       [0] _sel_of (res://tests/test_selection_actions.gd:20)
-       [1] test_run_actions (res://tests/test_selection_actions.gd:174)
-       [2] _run_test (res://addons/gut/gut.gd:622)
-       [3] _test_the_scripts (res://addons/gut/gut.gd:835)
-    [Failed]:  ["blocked"] expected to equal ["modal:train"]:  the Barracks trains
-      at line 174
-    [Failed]:  Unexpected Errors:
-    [1] <engine-2>Out of bounds get index '0' (on base: 'Array[int]')
-      at line -1
 * test_picker_sends_army_or_garrison_with_eta_and_band
 * test_intercept_halts_ahead_of_the_enemy
 * test_defend_walls_all_garrison
 * test_cancel_upgrade_refunds
-9/14 passed.
+14/14 passed.
 
 
 res://tests/test_siege.gd
@@ -2033,236 +1526,126 @@ res://tests/test_siege_training.gd
 
 res://tests/test_single_army.gd
 * test_locked_research_allows_exactly_one_formed_army
-SCRIPT ERROR: Out of bounds get index '0' (on base: 'Array[int]')
-   at: _sel_of (res://tests/test_single_army.gd:38)
-   GDScript backtrace (most recent call first):
-       [0] _sel_of (res://tests/test_single_army.gd:38)
-       [1] test_locked_research_allows_exactly_one_formed_army (res://tests/test_single_army.gd:57)
-       [2] _run_test (res://addons/gut/gut.gd:622)
-       [3] _test_the_scripts (res://addons/gut/gut.gd:835)
-SCRIPT ERROR: Out of bounds get index '0' (on base: 'Array[int]')
-   at: _sel_of (res://tests/test_single_army.gd:38)
-   GDScript backtrace (most recent call first):
-       [0] _sel_of (res://tests/test_single_army.gd:38)
-       [1] test_locked_research_allows_exactly_one_formed_army (res://tests/test_single_army.gd:58)
-       [2] _run_test (res://addons/gut/gut.gd:622)
-       [3] _test_the_scripts (res://addons/gut/gut.gd:835)
-    [Failed]:  Unexpected Errors:
-    [1] <engine-2>Out of bounds get index '0' (on base: 'Array[int]')
-    [2] <engine-2>Out of bounds get index '0' (on base: 'Array[int]')
-      at line -1
 * test_ai_lords_are_not_gated
 * test_recruits_join_the_one_army_in_town_and_never_the_garrison
-    [Failed]:  a garrison request still trains
-      at line 74
-ERROR: Can't take value from empty array.
-   at: back (core/variant/array.cpp:360)
-   GDScript backtrace (most recent call first):
-       [0] test_recruits_join_the_one_army_in_town_and_never_the_garrison (res://tests/test_single_army.gd:75)
-       [1] _run_test (res://addons/gut/gut.gd:622)
-       [2] _test_the_scripts (res://addons/gut/gut.gd:835)
-SCRIPT ERROR: Invalid access to property or key 'spawn_to' on a base object of type 'Nil'.
-   at: test_recruits_join_the_one_army_in_town_and_never_the_garrison (res://tests/test_single_army.gd:75)
-   GDScript backtrace (most recent call first):
-       [0] test_recruits_join_the_one_army_in_town_and_never_the_garrison (res://tests/test_single_army.gd:75)
-       [1] _run_test (res://addons/gut/gut.gd:622)
-       [2] _test_the_scripts (res://addons/gut/gut.gd:835)
-    [Failed]:  Unexpected Errors:
-    [1] <engine-0>Condition "_p->array.is_empty()" is true. Returning: Variant()
-    [2] <engine-2>Invalid access to property or key 'spawn_to' on a base object of type 'Nil'.
-      at line -1
 * test_first_recruits_form_the_army_then_later_ones_join_it
-    [Failed] 
-      at line 85
-    [Failed]:  [0] expected to equal [1]:  one army, never two
-      at line 88
-SCRIPT ERROR: Out of bounds get index '0' (on base: 'Array[Army]')
-   at: test_first_recruits_form_the_army_then_later_ones_join_it (res://tests/test_single_army.gd:89)
-   GDScript backtrace (most recent call first):
-       [0] test_first_recruits_form_the_army_then_later_ones_join_it (res://tests/test_single_army.gd:89)
-       [1] _run_test (res://addons/gut/gut.gd:622)
-       [2] _test_the_scripts (res://addons/gut/gut.gd:835)
-    [Failed]:  Unexpected Errors:
-    [1] <engine-2>Out of bounds get index '0' (on base: 'Array[Army]')
-      at line -1
 * test_recruits_walk_to_the_army_when_it_is_away
-    [Failed] 
-      at line 95
-    [Failed]:  [0] expected to equal [1]:  an unnamed walker heads for the army
-      at line 99
-SCRIPT ERROR: Out of bounds get index '0' (on base: 'Array[Army]')
-   at: test_recruits_walk_to_the_army_when_it_is_away (res://tests/test_single_army.gd:100)
-   GDScript backtrace (most recent call first):
-       [0] test_recruits_walk_to_the_army_when_it_is_away (res://tests/test_single_army.gd:100)
-       [1] _run_test (res://addons/gut/gut.gd:622)
-       [2] _test_the_scripts (res://addons/gut/gut.gd:835)
-    [Failed]:  Unexpected Errors:
-    [1] <engine-2>Out of bounds get index '0' (on base: 'Array[Army]')
-      at line -1
 * test_town_centre_and_empty_hud_have_no_train
-SCRIPT ERROR: Out of bounds get index '0' (on base: 'Array[int]')
-   at: _sel_of (res://tests/test_single_army.gd:38)
-   GDScript backtrace (most recent call first):
-       [0] _sel_of (res://tests/test_single_army.gd:38)
-       [1] test_town_centre_and_empty_hud_have_no_train (res://tests/test_single_army.gd:116)
-       [2] _run_test (res://addons/gut/gut.gd:622)
-       [3] _test_the_scripts (res://addons/gut/gut.gd:835)
-    [Failed]:  ["blocked"] expected to equal ["modal:train"]:  
-      at line 116
-    [Failed]:  Unexpected Errors:
-    [1] <engine-2>Out of bounds get index '0' (on base: 'Array[int]')
-      at line -1
 * test_request_training_needs_the_right_building
-    [Failed] 
-      at line 122
-    [Failed] 
-      at line 123
-* test_train_screen_from_the_archery_range_only_offers_archers
-SCRIPT ERROR: Out of bounds get index '0' (on base: 'Array[int]')
-   at: _sel_of (res://tests/test_single_army.gd:38)
-   GDScript backtrace (most recent call first):
-       [0] _sel_of (res://tests/test_single_army.gd:38)
-       [1] test_train_screen_from_the_archery_range_only_offers_archers (res://tests/test_single_army.gd:131)
-       [2] _run_test (res://addons/gut/gut.gd:622)
-       [3] _test_the_scripts (res://addons/gut/gut.gd:835)
-    [Failed]:  [""] expected to equal ["archery_range"]:  
-      at line 132
-    [Failed]:  [true] expected to equal [false]:  military
-      at line 135
-    [Failed]:  [true] expected to equal [false]:  siege_workshop
-      at line 135
-    [Failed] 
-      at line 137
-    [Failed]:  Unexpected Errors:
-    [1] <engine-2>Out of bounds get index '0' (on base: 'Array[int]')
-      at line -1
+* test_train_screen_from_the_military_offers_every_ground_unit
 * test_town_centre_is_build_population_and_upgrade
 * test_build_population_spends_grain_and_is_blocked_when_short
 * test_primary_army_cycles_formed_armies
 * test_space_selects_and_focuses_the_army_and_return_stays_available
     186 Orphans
-        * [Act_attack:<Button#6749339788802>(action_button.gd)] + 4
-        * [Act_raid:<Button#6749557893212>(action_button.gd)] + 4
-        * [Act_build:<Button#6745313258569>(action_button.gd)] + 4
-        * [Act_research:<Button#6745531362389>(action_button.gd)] + 4
-        * [Act_trade:<Button#6745749466209>(action_button.gd)] + 4
-        * [Act_place_trade:<Button#6745967570029>(action_button.gd)] + 4
-        * [Act_diplomacy:<Button#6746185673849>(action_button.gd)] + 4
-        * [Act_defend_outskirts:<Button#6750027656409>(action_button.gd)] + 4
-        * [Act_defend_walls:<Button#6750497418471>(action_button.gd)] + 4
-        * [Act_halt:<Button#6750967180533>(action_button.gd)] + 4
-        * [Act_recall:<Button#6751436942595>(action_button.gd)] + 4
-        * [Act_return:<Button#6751906704657>(action_button.gd)] + 4
-        * [Act_retreat:<Button#6752376466719>(action_button.gd)] + 4
-        * [Act_split:<Button#6752846228781>(action_button.gd)] + 4
-        * [Act_merge:<Button#6753315990843>(action_button.gd)] + 4
-        * [Act_fight_to_last:<Button#6753785752905>(action_button.gd)] + 4
-        * [Act_disband:<Button#6754255514967>(action_button.gd)] + 4
-        * [Act_stance_aggressive:<Button#6754725277029>(action_button.gd)] + 4
-        * [Act_stance_defensive:<Button#6755195039091>(action_button.gd)] + 4
-        * [Act_stance_skirmish:<Button#6755664801153>(action_button.gd)] + 4
-        * [@MeshInstance3D@70711:<MeshInstance3D#6756168117651>]
-        * [@MeshInstance3D@70712:<MeshInstance3D#6756201672084>]
-        * [@MeshInstance3D@70713:<MeshInstance3D#6756235226518>]
-        * [@MeshInstance3D@70714:<MeshInstance3D#6756268780952>]
-        * [@MeshInstance3D@70715:<MeshInstance3D#6756302335386>]
-        * [@MeshInstance3D@70716:<MeshInstance3D#6756335889820>]
-        * [@MeshInstance3D@70717:<MeshInstance3D#6756369444254>]
-        * [@MeshInstance3D@70718:<MeshInstance3D#6756402998688>]
-        * [@MeshInstance3D@70719:<MeshInstance3D#6756436553122>]
-        * [@MeshInstance3D@70720:<MeshInstance3D#6756470107556>]
-        * [@MeshInstance3D@70721:<MeshInstance3D#6756503661990>]
-        * [@MeshInstance3D@70722:<MeshInstance3D#6756537216424>]
-        * [@MeshInstance3D@70723:<MeshInstance3D#6756570770858>]
-        * [@MeshInstance3D@70724:<MeshInstance3D#6756604325292>]
-        * [@MeshInstance3D@70725:<MeshInstance3D#6756637879726>]
-        * [@MeshInstance3D@70726:<MeshInstance3D#6756671434160>]
-        * [@MeshInstance3D@70727:<MeshInstance3D#6756704988594>]
-        * [@MeshInstance3D@70728:<MeshInstance3D#6756738543028>]
-        * [@MeshInstance3D@70729:<MeshInstance3D#6756772097462>]
-        * [@MeshInstance3D@70730:<MeshInstance3D#6756805651896>]
-        * [@MeshInstance3D@70731:<MeshInstance3D#6756839206330>]
-        * [@MeshInstance3D@70732:<MeshInstance3D#6756872760764>]
-        * [@MeshInstance3D@70733:<MeshInstance3D#6756906315198>]
-        * [@MeshInstance3D@70734:<MeshInstance3D#6756939869632>]
-        * [@MeshInstance3D@70735:<MeshInstance3D#6756973424066>]
-        * [@MeshInstance3D@70736:<MeshInstance3D#6757006978500>]
-        * [@MeshInstance3D@70737:<MeshInstance3D#6757040532934>]
-        * [@MeshInstance3D@70738:<MeshInstance3D#6757074087368>]
-        * [@MeshInstance3D@70739:<MeshInstance3D#6757107641802>]
-        * [@MeshInstance3D@70740:<MeshInstance3D#6757141196236>]
-        * [@MeshInstance3D@70741:<MeshInstance3D#6757174750670>]
-        * [@MeshInstance3D@70742:<MeshInstance3D#6757208305104>]
-        * [@MeshInstance3D@70743:<MeshInstance3D#6757241859538>]
-        * [@MeshInstance3D@70744:<MeshInstance3D#6757275413972>]
-        * [@MeshInstance3D@70745:<MeshInstance3D#6757308968406>]
-        * [@MeshInstance3D@70746:<MeshInstance3D#6757342522840>]
-        * [@MeshInstance3D@70747:<MeshInstance3D#6757376077274>]
-        * [@MeshInstance3D@70748:<MeshInstance3D#6757409631708>]
-        * [@MeshInstance3D@70749:<MeshInstance3D#6757443186142>]
-        * [@MeshInstance3D@70750:<MeshInstance3D#6757476740576>]
-        * [@MeshInstance3D@70751:<MeshInstance3D#6757510295010>]
-        * [@MeshInstance3D@70752:<MeshInstance3D#6757543849444>]
-        * [@MeshInstance3D@70753:<MeshInstance3D#6757577403878>]
-        * [@MeshInstance3D@70754:<MeshInstance3D#6757610958312>]
-        * [@MeshInstance3D@70755:<MeshInstance3D#6757644512746>]
-        * [@MeshInstance3D@70756:<MeshInstance3D#6757678067180>]
-        * [@MeshInstance3D@70757:<MeshInstance3D#6757711621614>]
-        * [@MeshInstance3D@70758:<MeshInstance3D#6757745176048>]
-        * [@MeshInstance3D@70759:<MeshInstance3D#6757778730482>]
-        * [@MeshInstance3D@70760:<MeshInstance3D#6757812284916>]
-        * [@MeshInstance3D@70761:<MeshInstance3D#6757845839350>]
-        * [@MeshInstance3D@70762:<MeshInstance3D#6757879393784>]
-        * [@MeshInstance3D@70763:<MeshInstance3D#6757912948218>]
-        * [@MeshInstance3D@70764:<MeshInstance3D#6757946502652>]
-        * [@MeshInstance3D@70765:<MeshInstance3D#6757980057086>]
-        * [@MeshInstance3D@70766:<MeshInstance3D#6758013611520>]
-        * [@MeshInstance3D@70767:<MeshInstance3D#6758047165954>]
-        * [@MeshInstance3D@70768:<MeshInstance3D#6758080720388>]
-        * [@MeshInstance3D@70769:<MeshInstance3D#6758114274822>]
-        * [@MeshInstance3D@70770:<MeshInstance3D#6758147829256>]
-        * [@MeshInstance3D@70771:<MeshInstance3D#6758181383690>]
-        * [@MeshInstance3D@70772:<MeshInstance3D#6758214938124>]
-        * [@MeshInstance3D@70773:<MeshInstance3D#6758248492558>]
-        * [@MeshInstance3D@70774:<MeshInstance3D#6758282046992>]
-        * [@MeshInstance3D@70775:<MeshInstance3D#6758315601426>]
-        * [@MeshInstance3D@70776:<MeshInstance3D#6758349155860>]
-        * [@MeshInstance3D@70777:<MeshInstance3D#6758382710294>]
-        * [@MeshInstance3D@70778:<MeshInstance3D#6758416264728>]
-        * [@MeshInstance3D@70779:<MeshInstance3D#6758449819162>]
-        * [@MeshInstance3D@70780:<MeshInstance3D#6758483373596>]
-        * [@MeshInstance3D@70781:<MeshInstance3D#6758516928030>]
-        * [@MeshInstance3D@70782:<MeshInstance3D#6758550482464>]
-        * [@MeshInstance3D@70783:<MeshInstance3D#6758584036898>]
-        * [@MeshInstance3D@70784:<MeshInstance3D#6758617591332>]
-        * [@MeshInstance3D@70785:<MeshInstance3D#6758651145766>]
-        * [@MeshInstance3D@70786:<MeshInstance3D#6758684700200>]
-        * [@MeshInstance3D@70787:<MeshInstance3D#6758718254634>]
-        * [@MeshInstance3D@70788:<MeshInstance3D#6758751809068>]
-        * [@MeshInstance3D@70789:<MeshInstance3D#6758785363502>]
-        * [@MeshInstance3D@70790:<MeshInstance3D#6758818917936>]
-        * [@MeshInstance3D@70791:<MeshInstance3D#6758852472370>]
-        * [@MeshInstance3D@70792:<MeshInstance3D#6758886026804>]
-        * [@MeshInstance3D@70793:<MeshInstance3D#6758919581238>]
-        * [@MeshInstance3D@70794:<MeshInstance3D#6758953135672>]
-        * [@MeshInstance3D@70795:<MeshInstance3D#6758986690106>]
-        * [@MeshInstance3D@70796:<MeshInstance3D#6759020244540>]
+        * [Act_attack:<Button#6768583255522>(action_button.gd)] + 4
+        * [Act_build:<Button#6764607056536>(action_button.gd)] + 4
+        * [Act_research:<Button#6764825160356>(action_button.gd)] + 4
+        * [Act_trade:<Button#6765043264176>(action_button.gd)] + 4
+        * [Act_place_trade:<Button#6765261367996>(action_button.gd)] + 4
+        * [Act_diplomacy:<Button#6765479471816>(action_button.gd)] + 4
+        * [Act_raid:<Button#6768801360672>(action_button.gd)] + 4
+        * [Act_defend_outskirts:<Button#6769271122732>(action_button.gd)] + 4
+        * [Act_defend_walls:<Button#6769740884794>(action_button.gd)] + 4
+        * [Act_halt:<Button#6770210646856>(action_button.gd)] + 4
+        * [Act_recall:<Button#6770680408918>(action_button.gd)] + 4
+        * [Act_return:<Button#6771150170980>(action_button.gd)] + 4
+        * [Act_retreat:<Button#6771619933042>(action_button.gd)] + 4
+        * [Act_split:<Button#6772089695104>(action_button.gd)] + 4
+        * [Act_merge:<Button#6772559457166>(action_button.gd)] + 4
+        * [Act_fight_to_last:<Button#6773029219228>(action_button.gd)] + 4
+        * [Act_disband:<Button#6773498981290>(action_button.gd)] + 4
+        * [Act_stance_aggressive:<Button#6773968743352>(action_button.gd)] + 4
+        * [Act_stance_defensive:<Button#6774438505414>(action_button.gd)] + 4
+        * [Act_stance_skirmish:<Button#6774908267476>(action_button.gd)] + 4
+        * [@MeshInstance3D@70978:<MeshInstance3D#6775411583974>]
+        * [@MeshInstance3D@70979:<MeshInstance3D#6775445138407>]
+        * [@MeshInstance3D@70980:<MeshInstance3D#6775478692841>]
+        * [@MeshInstance3D@70981:<MeshInstance3D#6775512247275>]
+        * [@MeshInstance3D@70982:<MeshInstance3D#6775545801709>]
+        * [@MeshInstance3D@70983:<MeshInstance3D#6775579356143>]
+        * [@MeshInstance3D@70984:<MeshInstance3D#6775612910577>]
+        * [@MeshInstance3D@70985:<MeshInstance3D#6775646465011>]
+        * [@MeshInstance3D@70986:<MeshInstance3D#6775680019445>]
+        * [@MeshInstance3D@70987:<MeshInstance3D#6775713573879>]
+        * [@MeshInstance3D@70988:<MeshInstance3D#6775747128313>]
+        * [@MeshInstance3D@70989:<MeshInstance3D#6775780682747>]
+        * [@MeshInstance3D@70990:<MeshInstance3D#6775814237181>]
+        * [@MeshInstance3D@70991:<MeshInstance3D#6775847791615>]
+        * [@MeshInstance3D@70992:<MeshInstance3D#6775881346049>]
+        * [@MeshInstance3D@70993:<MeshInstance3D#6775914900483>]
+        * [@MeshInstance3D@70994:<MeshInstance3D#6775948454917>]
+        * [@MeshInstance3D@70995:<MeshInstance3D#6775982009351>]
+        * [@MeshInstance3D@70996:<MeshInstance3D#6776015563785>]
+        * [@MeshInstance3D@70997:<MeshInstance3D#6776049118219>]
+        * [@MeshInstance3D@70998:<MeshInstance3D#6776082672653>]
+        * [@MeshInstance3D@70999:<MeshInstance3D#6776116227087>]
+        * [@MeshInstance3D@71000:<MeshInstance3D#6776149781521>]
+        * [@MeshInstance3D@71001:<MeshInstance3D#6776183335955>]
+        * [@MeshInstance3D@71002:<MeshInstance3D#6776216890389>]
+        * [@MeshInstance3D@71003:<MeshInstance3D#6776250444823>]
+        * [@MeshInstance3D@71004:<MeshInstance3D#6776283999257>]
+        * [@MeshInstance3D@71005:<MeshInstance3D#6776317553691>]
+        * [@MeshInstance3D@71006:<MeshInstance3D#6776351108125>]
+        * [@MeshInstance3D@71007:<MeshInstance3D#6776384662559>]
+        * [@MeshInstance3D@71008:<MeshInstance3D#6776418216993>]
+        * [@MeshInstance3D@71009:<MeshInstance3D#6776451771427>]
+        * [@MeshInstance3D@71010:<MeshInstance3D#6776485325861>]
+        * [@MeshInstance3D@71011:<MeshInstance3D#6776518880295>]
+        * [@MeshInstance3D@71012:<MeshInstance3D#6776552434729>]
+        * [@MeshInstance3D@71013:<MeshInstance3D#6776585989163>]
+        * [@MeshInstance3D@71014:<MeshInstance3D#6776619543597>]
+        * [@MeshInstance3D@71015:<MeshInstance3D#6776653098031>]
+        * [@MeshInstance3D@71016:<MeshInstance3D#6776686652465>]
+        * [@MeshInstance3D@71017:<MeshInstance3D#6776720206899>]
+        * [@MeshInstance3D@71018:<MeshInstance3D#6776753761333>]
+        * [@MeshInstance3D@71019:<MeshInstance3D#6776787315767>]
+        * [@MeshInstance3D@71020:<MeshInstance3D#6776820870201>]
+        * [@MeshInstance3D@71021:<MeshInstance3D#6776854424635>]
+        * [@MeshInstance3D@71022:<MeshInstance3D#6776887979069>]
+        * [@MeshInstance3D@71023:<MeshInstance3D#6776921533503>]
+        * [@MeshInstance3D@71024:<MeshInstance3D#6776955087937>]
+        * [@MeshInstance3D@71025:<MeshInstance3D#6776988642371>]
+        * [@MeshInstance3D@71026:<MeshInstance3D#6777022196805>]
+        * [@MeshInstance3D@71027:<MeshInstance3D#6777055751239>]
+        * [@MeshInstance3D@71028:<MeshInstance3D#6777089305673>]
+        * [@MeshInstance3D@71029:<MeshInstance3D#6777122860107>]
+        * [@MeshInstance3D@71030:<MeshInstance3D#6777156414541>]
+        * [@MeshInstance3D@71031:<MeshInstance3D#6777189968975>]
+        * [@MeshInstance3D@71032:<MeshInstance3D#6777223523409>]
+        * [@MeshInstance3D@71033:<MeshInstance3D#6777257077843>]
+        * [@MeshInstance3D@71034:<MeshInstance3D#6777290632277>]
+        * [@MeshInstance3D@71035:<MeshInstance3D#6777324186711>]
+        * [@MeshInstance3D@71036:<MeshInstance3D#6777357741145>]
+        * [@MeshInstance3D@71037:<MeshInstance3D#6777391295579>]
+        * [@MeshInstance3D@71038:<MeshInstance3D#6777424850013>]
+        * [@MeshInstance3D@71039:<MeshInstance3D#6777458404447>]
+        * [@MeshInstance3D@71040:<MeshInstance3D#6777491958881>]
+        * [@MeshInstance3D@71041:<MeshInstance3D#6777525513315>]
+        * [@MeshInstance3D@71042:<MeshInstance3D#6777559067749>]
+        * [@MeshInstance3D@71043:<MeshInstance3D#6777592622183>]
+        * [@MeshInstance3D@71044:<MeshInstance3D#6777626176617>]
+        * [@MeshInstance3D@71045:<MeshInstance3D#6777659731051>]
+        * [@MeshInstance3D@71046:<MeshInstance3D#6777693285485>]
+        * [@MeshInstance3D@71047:<MeshInstance3D#6777726839919>]
+        * [@MeshInstance3D@71048:<MeshInstance3D#6777760394353>]
+        * [@MeshInstance3D@71049:<MeshInstance3D#6777793948787>]
+        * [@MeshInstance3D@71050:<MeshInstance3D#6777827503221>]
+        * [@MeshInstance3D@71051:<MeshInstance3D#6777861057655>]
+        * [@MeshInstance3D@71052:<MeshInstance3D#6777894612089>]
+        * [@MeshInstance3D@71053:<MeshInstance3D#6777928166523>]
+        * [@MeshInstance3D@71054:<MeshInstance3D#6777961720957>]
+        * [@MeshInstance3D@71055:<MeshInstance3D#6777995275391>]
+        * [@MeshInstance3D@71056:<MeshInstance3D#6778028829825>]
+        * [@MeshInstance3D@71057:<MeshInstance3D#6778062384259>]
+        * [@MeshInstance3D@71058:<MeshInstance3D#6778095938693>]
+        * [@MeshInstance3D@71059:<MeshInstance3D#6778129493127>]
+        * [@MeshInstance3D@71060:<MeshInstance3D#6778163047561>]
+        * [@MeshInstance3D@71061:<MeshInstance3D#6778196601995>]
+        * [@MeshInstance3D@71062:<MeshInstance3D#6778230156429>]
+        * [@MeshInstance3D@71063:<MeshInstance3D#6778263710863>]
 * test_military_intelligence_research_unlocks_split_within_the_cap
-    [Failed]:  ["Needs Military 2"] expected to equal ["Needs Watchtower 2"]:  mid-game, not a start unlock
-      at line 217
-    [Failed] 
-      at line 222
-    [Failed] 
-      at line 224
-    [Failed] 
-      at line 225
-    [Failed]:  Expected [<null>] to be anything but NULL:  Split works now
-      at line 228
-    [Failed]:  [1] expected to equal [2]:  
-      at line 229
-    [Failed]:  [1] expected to equal [2]:  the normal cap applies on top
-      at line 230
-5/13 passed.
+13/13 passed.
 
 
 res://tests/test_trade_tiles.gd
@@ -2327,199 +1710,7 @@ res://tests/test_zoning.gd
 = Run Summary
 ==============================================
 
-res://tests/test_ai.gd
-- test_build_target_obeys_zoning
-    [Failed]:  barracks
-          at line 195
-
-res://tests/test_armies.gd
-- test_burn_hits_outside_buildings_only_and_repair_costs_half
-    [Failed]:  Unexpected Errors:
-    [1] <engine-2>Out of bounds get index '0' (on base: 'Array[int]')
-          at line -1
-- test_capture_lowers_every_building_one_level_to_l1
-    [Failed]:  [0] expected to equal [2]:  
-          at line 180
-- test_capture_transfers_ownership_with_penalty
-    [Failed]:  [0] expected to equal [2]:  
-          at line 237
-
-res://tests/test_army_reinforce.gd
-- test_single_army_auto_joins_instead_of_garrison
-    [Failed]:  
-          at line 47
-    [Failed]:  Unexpected Errors:
-    [1] <engine-0>Condition "_p->array.is_empty()" is true. Returning: Variant()
-    [2] <engine-2>Trying to return a value of type "Nil" from a function whose return type is "Dictionary".
-    [3] <engine-2>Invalid access to property or key 'spawn_to' on a base object of type 'Dictionary'.
-          at line -1
-- test_no_army_auto_creates_the_first_one
-    [Failed]:  
-          at line 57
-    [Failed]:  Unexpected Errors:
-    [1] <engine-0>Condition "_p->array.is_empty()" is true. Returning: Variant()
-    [2] <engine-2>Trying to return a value of type "Nil" from a function whose return type is "Dictionary".
-    [3] <engine-2>Invalid access to property or key 'spawn_to' on a base object of type 'Dictionary'.
-          at line -1
-- test_spawn_to_routes_each_batch_and_garrison_stays_home
-    [Failed]:  
-          at line 72
-    [Failed]:  Unexpected Errors:
-    [1] <engine-0>Condition "_p->array.is_empty()" is true. Returning: Variant()
-    [2] <engine-2>Trying to return a value of type "Nil" from a function whose return type is "Dictionary".
-    [3] <engine-2>Invalid access to property or key 'spawn_to' on a base object of type 'Dictionary'.
-          at line -1
-- test_changing_spawn_to_does_not_reroute_queued_batches
-    [Failed]:  
-          at line 92
-    [Failed]:  
-          at line 93
-    [Failed]:  [3] expected to equal [4]:  
-          at line 95
-    [Failed]:  [2] expected to equal [3]:  
-          at line 96
-- test_garrison_choice_keeps_recruits_in_town
-    [Failed]:  
-          at line 101
-    [Failed]:  [8] expected to equal [9]:  
-          at line 104
-- test_walking_reinforcement_joins_a_raiding_army
-    [Failed]:  
-          at line 111
-    [Failed]:  [0] expected to equal [1]:  a real unnamed army walks the road
-          at line 115
-    [Failed]:  Unexpected Errors:
-    [1] <engine-2>Out of bounds get index '0' (on base: 'Array[Army]')
-          at line -1
-- test_fallback_when_destination_dies_before_completion
-    [Failed]:  
-          at line 133
-    [Failed]:  [10] expected to equal [11]:  the recruit fell back to the garrison
-          at line 137
-- test_walking_reinforcement_falls_back_when_target_dies
-    [Failed]:  
-          at line 145
-    [Failed]:  [0] expected to equal [1]:  
-          at line 149
-    [Failed]:  Unexpected Errors:
-    [1] <engine-2>Out of bounds get index '0' (on base: 'Array[Army]')
-          at line -1
-- test_train_panel_spawn_selector_appears_only_with_two_armies
-    [Failed]:  
-          at line 176
-    [Failed]:  Unexpected Errors:
-    [1] <engine-0>Condition "_p->array.is_empty()" is true. Returning: Variant()
-    [2] <engine-2>Trying to return a value of type "Nil" from a function whose return type is "Dictionary".
-    [3] <engine-2>Invalid access to property or key 'spawn_to' on a base object of type 'Dictionary'.
-          at line -1
-
-res://tests/test_army_ui.gd
-- test_new_army_form_then_raid_in_two_clicks
-    [Failed]:  Unexpected Errors:
-    [1] <engine-2>Out of bounds get index '0' (on base: 'Array[int]')
-          at line 26
-
-res://tests/test_balance_pass.gd
-- test_slinger_cost_train_time_and_combat_stats
-    [Failed]:  Unexpected Errors:
-    [1] <engine-2>Invalid access to property or key 'barracks' on a base object of type 'Dictionary'.
-          at line -1
-- test_l2_and_l3_costs_and_times_follow_the_multipliers
-    [Failed]:  DICTIONARY({  }) != DICTIONARY({ "wood": 180.0, "stone": 180.0, "iron": 45.0, "gold": 5.0 }).
-    {  } != { "wood": 180.0, "stone": 180.0, "iron":...ld": 5.0 }  4 of 4 keys do not match.  barracks L2 cost
-          at line 150
-    [Failed]:  [0.00000000000000000000] expected to equal [90.0] +/- [0.001]:  barracks L2 time
-          at line 151
-    [Failed]:  DICTIONARY({  }) != DICTIONARY({ "wood": 203.0, "stone": 135.0, "iron": 57.0, "gold": 5.0 }).
-    {  } != { "wood": 203.0, "stone": 135.0, "iron":...ld": 5.0 }  4 of 4 keys do not match.  archery_range L2 cost
-          at line 150
-    [Failed]:  [0.00000000000000000000] expected to equal [90.0] +/- [0.001]:  archery_range L2 time
-          at line 151
-    [Failed]:  DICTIONARY({  }) != DICTIONARY({ "wood": 512.0, "stone": 512.0, "iron": 205.0, "gold": 15.0 }).
-    {  } != { "wood": 512.0, "stone": 512.0, "iron":...d": 15.0 }  4 of 4 keys do not match.  barracks L3 cost
-          at line 170
-    [Failed]:  [0.00000000000000000000] expected to equal [204.0] +/- [0.001]:  barracks L3 time
-          at line 171
-    [Failed]:  DICTIONARY({  }) != DICTIONARY({ "wood": 512.0, "stone": 384.0, "iron": 205.0, "gold": 15.0 }).
-    {  } != { "wood": 512.0, "stone": 384.0, "iron":...d": 15.0 }  4 of 4 keys do not match.  archery_range L3 cost
-          at line 170
-    [Failed]:  [0.00000000000000000000] expected to equal [204.0] +/- [0.001]:  archery_range L3 time
-          at line 171
-    [Failed]:  DICTIONARY({  }) != DICTIONARY({ "wood": 10.0, "stone": 30.0 }).
-    {  } != { "wood": 10.0, "stone": 30.0 }  2 of 2 keys do not match.  
-          at line 175
-    [Failed]:  [0.0] expected to equal [30.0]:  
-          at line 176
-- test_the_extra_plots_exist_and_are_zoned
-    [Failed]:  inside 0 takes a building
-          at line 205
-    [Failed]:  inside 1 takes a building
-          at line 205
-    [Failed]:  inside 2 takes a building
-          at line 205
-    [Failed]:  inside 3 takes a building
-          at line 205
-    [Failed]:  inside 4 takes a building
-          at line 205
-    [Failed]:  inside 5 takes a building
-          at line 205
-    [Failed]:  inside 6 takes a building
-          at line 205
-    [Failed]:  inside 7 takes a building
-          at line 205
-
-res://tests/test_build_mode.gd
-- test_markers_distinguish_zones_and_the_cap
-    [Failed]:  [14] expected to equal [13]:  
-          at line 110
-    [Failed]:  ["open"] expected to equal ["locked"]:  
-          at line 112
-    [Failed]:  ["open"] expected to equal ["locked"]:  
-          at line 112
-    [Failed]:  ["open"] expected to equal ["locked"]:  
-          at line 112
-    [Failed]:  ["open"] expected to equal ["locked"]:  
-          at line 112
-    [Failed]:  ["open"] expected to equal ["locked"]:  
-          at line 112
-    [Failed]:  ["open"] expected to equal ["locked"]:  
-          at line 112
-    [Failed]:  ["open"] expected to equal ["locked"]:  
-          at line 112
-    [Failed]:  ["open"] expected to equal ["locked"]:  
-          at line 112
-    [Failed]:  ["open"] expected to equal ["locked"]:  
-          at line 112
-    [Failed]:  ["open"] expected to equal ["locked"]:  
-          at line 112
-    [Failed]:  ["open"] expected to equal ["locked"]:  
-          at line 112
-    [Failed]:  ["open"] expected to equal ["locked"]:  
-          at line 112
-    [Failed]:  ["open"] expected to equal ["locked"]:  
-          at line 112
-    [Failed]:  ["open"] expected to equal ["locked"]:  
-          at line 112
-- test_tooltip_explains_the_plot
-    [Failed]:  Expected '[b][color=#8fd06a]Outside the walls[/color][/b]  ·  Plot 20
-    +25% output  ·  Raiders can burn it
-    For: Woodcutter, Quarry, Iron Mine, Farm
-    [color=#f0d48a]Click to build[/color]' to contain 'Locked', match_case=true
-          at line 129
-- test_picking_plots_opens_a_filtered_grid
-    [Failed]:  
-          at line 164
-
 res://tests/test_buildings.gd
-- test_level_costs_and_times_match_spec
-    [Failed]:  DICTIONARY({  }) != DICTIONARY({ "wood": 10.0, "stone": 30.0 }).
-    {  } != { "wood": 10.0, "stone": 30.0 }  2 of 2 keys do not match.  tuned from 30/30 so section 9 plays out
-          at line 87
-- test_plot_cap_blocks_the_eighth_building
-    [Failed]:  ["Unknown building"] expected to equal ["Plots 7/7"]:  
-          at line 102
-    [Failed]:  ["Unknown building"] expected to equal [""]:  
-          at line 104
 - test_town_hall_requirements_for_siege_and_embassy
     [Failed]:  ["Needs Town Hall 3"] expected to equal ["Needs Town Hall 2"]:  
           at line 150
@@ -2529,493 +1720,33 @@ res://tests/test_buildings.gd
           at line 156
     [Failed]:  ["Empty plot"] expected to equal ["Max level"]:  
           at line 160
-- test_unique_buildings_only_once
-    [Failed]:  ["Unknown building"] expected to equal ["Already built"]:  
-          at line 166
-- test_not_enough_resources
-    [Failed]:  ["Unknown building"] expected to equal ["Not enough resources"]:  
-          at line 183
-- test_demolish_blocked_while_building
-    [Failed]:  ["Empty plot"] expected to equal ["Busy: cancel its build first"]:  
-          at line 237
-- test_set_level_places_producers_outside_and_others_inside
-    [Failed]:  Unexpected Errors:
-    [1] <engine-2>Out of bounds get index '0' (on base: 'Array[int]')
-          at line -1
-- test_civic_and_economic_are_rejected_outside
-    [Failed]:  ["Unknown building"] expected to equal ["Inside the walls only"]:  barracks
-          at line 280
-- test_legal_placements_still_succeed
-    [Failed]:  
-          at line 288
-    [Failed]:  [""] expected to equal ["barracks"]:  
-          at line 290
-- test_set_level_obeys_zoning
-    [Failed]:  Unexpected Errors:
-    [1] <engine-2>Out of bounds get index '0' (on base: 'Array[int]')
-          at line -1
-
-res://tests/test_defs.gd
-- test_every_building_is_defined_with_a_cost_and_time_per_level
-    [Failed]:  [17] expected to equal [18]:  
-          at line 17
-    [Failed]:  barracks
-          at line 20
-    [Failed]:  archery_range
-          at line 20
-- test_only_town_hall_and_wall_skip_plots
-    [Failed]:  [15] expected to equal [16]:  
-          at line 31
-- test_unit_stats_match_gdd
-    [Failed]:  Unexpected Errors:
-    [1] <engine-2>Invalid access to property or key 'archery_range' on a base object of type 'Dictionary'.
-          at line -1
-
-res://tests/test_intel.gd
-- test_town_visual_keeps_inner_plots_private_until_capture
-    [Failed]:  DICTIONARY({ "town_hall": 3, "market": 1 }) != DICTIONARY({ "town_hall": 3, "barracks": 1, "market": 1 }).
-    { "town_hall": 3, "market": 1 } != { "town_hall": 3, "barracks": 1, "market...rket": 1 }  1 of 3 keys do not match.  
-          at line 240
-
-res://tests/test_intel_e3b.gd
-- test_massing_intent_line
-    [Failed]:  
-          at line 184
-    [Failed]:  
-          at line 185
-
-res://tests/test_main_scene.gd
-- test_clicks_select_and_fill_the_panel
-    [Failed]:  ["plot"] expected to equal ["building"]:  
-          at line 64
-    [Failed]:  
-          at line 66
-    [Failed]:  
-          at line 67
-    [Failed]:  
-          at line 68
-    [Failed]:  Expected 'Empty plot' to contain 'Barracks', match_case=true
-          at line 69
-- test_train_modal_trains_and_cancels
-    [Failed]:  Unexpected Errors:
-    [1] <engine-2>Out of bounds get index '0' (on base: 'Array[int]')
-          at line 126
-
-res://tests/test_menus_settings.gd
-- test_build_training_and_trade_sounds_follow_results
-    [Failed]:  
-          at line 302
-    [Failed]:  [4] expected to equal [5]:  the accepted recruit order is confirmed
-          at line 303
-    [Failed]:  [5] expected to equal [6]:  finishing construction plays the confirm cue
-          at line 306
-    [Failed]:  [0] expected to equal [1]:  the trained cue waits for the recruit to finish
-          at line 307
 
 res://tests/test_military.gd
-- test_every_unit_has_a_training_building
-    [Failed]:  [0] expected to equal [5]:  
-          at line 19
-    [Failed]:  [0] expected to equal [4]:  
-          at line 20
-- test_requirements_gate_units
-    [Failed]:  ["Needs Military 1"] expected to equal [""]:  
-          at line 25
-    [Failed]:  ["Needs Military 1"] expected to equal [""]:  
-          at line 26
-    [Failed]:  ["Needs Military 1"] expected to equal [""]:  
-          at line 27
-    [Failed]:  ["Needs Military 2"] expected to equal ["Needs Barracks 2"]:  
-          at line 28
-    [Failed]:  ["Needs Military 1"] expected to equal ["Needs Archery Range 1"]:  
-          at line 29
-    [Failed]:  ["Needs Military 3"] expected to equal ["Needs Archery Range 2"]:  
-          at line 31
-    [Failed]:  ["Needs Military 3"] expected to equal [""]:  
-          at line 33
-    [Failed]:  ["Needs Military 2"] expected to equal [""]:  
-          at line 34
-    [Failed]:  ["Needs Military 4"] expected to equal ["Needs Archery Range 3"]:  
-          at line 35
-- test_cost_deducted_on_queue_and_refunded_on_cancel
-    [Failed]:  
-          at line 46
-    [Failed]:  [300.00000000000000000000] expected to equal [279.0] +/- [0.01]:  
-          at line 47
-    [Failed]:  [300.00000000000000000000] expected to equal [291.0] +/- [0.01]:  
-          at line 48
-    [Failed]:  
-          at line 50
 - test_cancel_refunds_only_untrained_part
-    [Failed]:  [4] expected to equal [9]:  five of six footmen trained in parallel
+    [Failed]:  [10] expected to equal [9]:  five of six footmen trained in parallel
           at line 60
-    [Failed]:  [300.00000000000000000000] expected to equal [265.0] +/- [0.01]:  the one waiting unit's 7g refunded
+    [Failed]:  [258.00000000000000000000] expected to equal [265.0] +/- [0.01]:  the one waiting unit's 7g refunded
           at line 62
-    [Failed]:  [300.00000000000000000000] expected to equal [285.0] +/- [0.01]:  
+    [Failed]:  [282.00000000000000000000] expected to equal [285.0] +/- [0.01]:  
           at line 63
-- test_queue_completes_in_train_time
-    [Failed]:  Unexpected Errors:
-    [1] <engine-2>Invalid access to property or key 'spearman' on a base object of type 'Dictionary'.
-          at line -1
-- test_one_unit_batches_can_fill_l2_and_l3_slots
-    [Failed]:  L2 accepts 10 one-unit batches
-          at line 83
-    [Failed]:  L2 accepts 10 one-unit batches
-          at line 83
-    [Failed]:  L2 accepts 10 one-unit batches
-          at line 83
-    [Failed]:  L2 accepts 10 one-unit batches
-          at line 83
-    [Failed]:  L2 accepts 10 one-unit batches
-          at line 83
-    [Failed]:  L2 accepts 10 one-unit batches
-          at line 83
-    [Failed]:  L2 accepts 10 one-unit batches
-          at line 83
-    [Failed]:  L2 accepts 10 one-unit batches
-          at line 83
-    [Failed]:  L2 accepts 10 one-unit batches
-          at line 83
-    [Failed]:  L2 accepts 10 one-unit batches
-          at line 83
-    [Failed]:  [4] expected to equal [14]:  all 10 L2 slots ran at once
-          at line 86
-    [Failed]:  L3 accepts 15 one-unit batches
-          at line 91
-    [Failed]:  L3 accepts 15 one-unit batches
-          at line 91
-    [Failed]:  L3 accepts 15 one-unit batches
-          at line 91
-    [Failed]:  L3 accepts 15 one-unit batches
-          at line 91
-    [Failed]:  L3 accepts 15 one-unit batches
-          at line 91
-    [Failed]:  L3 accepts 15 one-unit batches
-          at line 91
-    [Failed]:  L3 accepts 15 one-unit batches
-          at line 91
-    [Failed]:  L3 accepts 15 one-unit batches
-          at line 91
-    [Failed]:  L3 accepts 15 one-unit batches
-          at line 91
-    [Failed]:  L3 accepts 15 one-unit batches
-          at line 91
-    [Failed]:  L3 accepts 15 one-unit batches
-          at line 91
-    [Failed]:  L3 accepts 15 one-unit batches
-          at line 91
-    [Failed]:  L3 accepts 15 one-unit batches
-          at line 91
-    [Failed]:  L3 accepts 15 one-unit batches
-          at line 91
-    [Failed]:  L3 accepts 15 one-unit batches
-          at line 91
-    [Failed]:  [4] expected to equal [19]:  all 15 L3 slots ran at once
-          at line 94
-    [Failed]:  ["Needs Military 1"] expected to equal [""]:  cap 30 is not yet full
-          at line 96
-- test_batch_waiting_list_cap_is_thirty
-    [Failed]:  
-          at line 101
-    [Failed]:  
-          at line 101
-    [Failed]:  
-          at line 101
-    [Failed]:  
-          at line 101
-    [Failed]:  
-          at line 101
-    [Failed]:  
-          at line 101
-    [Failed]:  
-          at line 101
-    [Failed]:  
-          at line 101
-    [Failed]:  
-          at line 101
-    [Failed]:  
-          at line 101
-    [Failed]:  
-          at line 101
-    [Failed]:  
-          at line 101
-    [Failed]:  
-          at line 101
-    [Failed]:  
-          at line 101
-    [Failed]:  
-          at line 101
-    [Failed]:  
-          at line 101
-    [Failed]:  
-          at line 101
-    [Failed]:  
-          at line 101
-    [Failed]:  
-          at line 101
-    [Failed]:  
-          at line 101
-    [Failed]:  
-          at line 101
-    [Failed]:  
-          at line 101
-    [Failed]:  
-          at line 101
-    [Failed]:  
-          at line 101
-    [Failed]:  
-          at line 101
-    [Failed]:  
-          at line 101
-    [Failed]:  
-          at line 101
-    [Failed]:  
-          at line 101
-    [Failed]:  
-          at line 101
-    [Failed]:  
-          at line 101
-    [Failed]:  ["Needs Military 1"] expected to equal ["Queue full"]:  
-          at line 102
-- test_parallel_slots_are_data_driven_by_building_level
-    [Failed]:  [0] expected to equal [5]:  Barracks L1
-          at line 117
-    [Failed]:  [0] expected to equal [10]:  Barracks L2
-          at line 119
-    [Failed]:  [0] expected to equal [15]:  Barracks L3
-          at line 121
-    [Failed]:  [0] expected to equal [10]:  
-          at line 123
-    [Failed]:  [0] expected to equal [15]:  building queues do not share slots
-          at line 126
 - test_sixth_unit_waits_for_a_free_slot
-    [Failed]:  [4] expected to equal [9]:  5 slots at L1
+    [Failed]:  [10] expected to equal [9]:  5 slots at L1
           at line 132
     [Failed]:  [0] expected to equal [1]:  
           at line 134
     [Failed]:  Unexpected Errors:
     [1] <engine-2>Out of bounds get index '0' (on base: 'Array')
           at line -1
-- test_higher_building_level_trains_faster
-    [Failed]:  [4.00000000000000000000] expected to equal [3.0] +/- [0.001]:  Barracks L3: -25%
-          at line 144
-    [Failed]:  [8.00000000000000000000] expected to equal [6.0] +/- [0.001]:  
-          at line 145
-- test_no_barracks_no_training
-    [Failed]:  ["Needs Military 1"] expected to equal ["Needs Barracks 1"]:  
-          at line 150
-    [Failed]:  ["Needs Military 1"] expected to equal [""]:  no population cap any more
-          at line 152
-- test_grain_upkeep_rises_with_army
-    [Failed]:  [2.39999999999999991118] expected to equal [3.6] +/- [0.001]:  
-          at line 159
-    [Failed]:  [4.40000000000000035527] expected to equal [5.6] +/- [0.001]:  catapult: 2 grain/min
-          at line 161
-- test_gold_at_zero_blocks_training_and_lowers_wage_damage
-    [Failed]:  ["Needs Military 1"] expected to equal [""]:  
-          at line 183
-    [Failed]:  ["Needs Military 1"] expected to equal ["No money"]:  
-          at line 185
-- test_burned_barracks_cannot_train
-    [Failed]:  Unexpected Errors:
-    [1] <engine-2>Out of bounds get index '0' (on base: 'Array[int]')
-          at line -1
-
-res://tests/test_model_library.gd
-- test_models_json_has_the_spec_ids
-    [Failed]:  bld_barracks_l1
-          at line 20
-    [Failed]:  bld_barracks_l1
-          at line 21
-- test_defence_and_inner_plot_assets_are_imported
-    [Failed]:  bld_barracks
-          at line 33
-    [Failed]:  bld_archery_range
-          at line 33
-
-res://tests/test_orders.gd
-- test_army_cap_by_barracks_level
-    [Failed]:  [2] expected to equal [3]:  barracks L3
-          at line 45
-    [Failed]:  [2] expected to equal [4]:  barracks L4
-          at line 45
-    [Failed]:  [2] expected to equal [4]:  barracks L5
-          at line 45
-    [Failed]:  [2] expected to equal [4]:  barracks L8
-          at line 45
-- test_cap_blocks_a_third_army
-    [Failed]:  Expected [<null>] to be anything but NULL:  
-          at line 55
-
-res://tests/test_pacing.gd
-- test_first_five_minutes
-    [Failed]:  ["Unknown building"] expected to equal [""]:  barracks at 04:30
-          at line 104
-    [Failed]:  
-          at line 104
-    [Failed]:  [4] expected to equal [5]:  
-          at line 105
-    [Failed]:  [0] expected to equal [1]:  
-          at line 111
-    [Failed]:  ["Needs Military 1"] expected to equal [""]:  
-          at line 112
-    [Failed]:  ["Needs Military 1"] expected to equal [""]:  four 7g footmen cost 28g and fit the opening
-          at line 113
-    [Failed]:  
-          at line 114
-    [Failed]:  [4] expected to equal [8]:  all four trained together
-          at line 117
-    [Failed]:  [4] expected to equal [8]:  nobody deserted: grain stayed positive
-          at line 119
-
-res://tests/test_phase_d_ui.gd
-- test_build_window_tabs_and_cards
-    [Failed]:  Unexpected Errors:
-    [1] <engine-2>Out of bounds get index '0' (on base: 'Array[int]')
-          at line 89
-- test_parallel_training_progress_reuses_visible_bars
-    [Failed]:  
-          at line 140
-    [Failed]:  Unexpected Errors:
-    [1] <engine-2>Invalid access to property or key 'barracks' on a base object of type 'Dictionary'.
-          at line -1
-- test_tutorial_covers_the_one_army_and_the_real_banner_buttons
-    [Failed]:  Expected 'Welcome to Ashford! Nothing produces yet: press Build (Q): your free plots glow. Click a green field plot outside the walls for a Woodcutter and a Quarry.
-    Town Hall 1 gives 5 plots (top bar: Plots 0/5). Outside plots give +25% but raiders can burn them. Upgrade the Town Hall for more plots and levels.
-    Build a Military, click it, then Train (E): footmen, spearmen and archers all train there (catapults at the Siege Workshop, once the Town Hall is maxed). Your first recruits form your army. Watch your grain upkeep.
-    Arrows, screen edge or middle-drag pan; wheel zooms. Click a rival town for Raid, Capture, Alliance and Trade.
-    Press Space (or the HUD Army button) to select your army, then RAID (R) or ATTACK (A) and click a target. Every new recruit walks to join it, wherever it is. Return (B) recalls it; recall is free until 75% of the march. Military Intelligence (Military 2) unlocks Split and New Army (N) for more armies.
-    A red banner means an attack is coming. Build a Watchtower for better intel, then answer with Defend Outskirts, Defend Walls or Meet on road.
-    A cheap Market L1 (15 wood, 10 stone, 10s, buildable at Town Hall 1) unlocks trade; L2 adds price trends, L3 adds Bulk Sell. Embassy is only needed for alliances. Trade is T, Place Trade is K, Diplomacy is D. P pauses.
-    Goal: hold 3 of the 4 towns. AIs leave you alone for the first 6 minutes. Good luck!' to contain 'Barracks', match_case=training at the Barracks is taught
-          at line 208
-- test_plot_opens_the_build_grid_with_reasons
-    [Failed]:  Expected '+300/+700/+1500 storage. From L2 it is also the Hideout (15% of stock safe from raids).' to start with 'Plots 7/7', match_case=true
-          at line 261
-    [Failed]:  Expected 'Needs Town Hall 3
-    Needs the Town Hall at its max level (3). L1 Catapult, L2 Siege Engine.' to start with 'Plots 7/7', match_case=true
-          at line 263
-
-res://tests/test_raids_v2.gd
-- test_placement_rules_for_player_and_ai
-    [Failed]:  ["Unknown building"] expected to equal ["Inside the walls only"]:  
-          at line 216
-    [Failed]:  ["Unknown building"] expected to equal [""]:  
-          at line 219
-- test_ai_trains_and_keeps_bowmen_after_two_raids
-    [Failed]:  [""] expected to equal ["bowman"]:  two recent raids prioritise bowmen
-          at line 297
-    [Failed]:  the bowman batch is queued
-          at line 299
-    [Failed]:  Unexpected Errors:
-    [1] <engine-2>Out of bounds get index '0' (on base: 'Array')
-          at line -1
-
-res://tests/test_selection_actions.gd
-- test_selection_kinds
-    [Failed]:  Unexpected Errors:
-    [1] <engine-2>Out of bounds get index '0' (on base: 'Array[int]')
-    [2] <engine-2>Invalid access to property or key 'kind' on a base object of type 'Dictionary'.
-          at line -1
-- test_button_sets_per_selection
-    [Failed]:  ARRAY(["build", "research", "trade", "place_trade", "diplomacy"]) != ARRAY(["upgrade", "info", "train", "new_army", "demolish"]).
-    ["build", "research", "trade", "place_tr...iplomacy"] != ["upgrade", "info", "train", "new_army",...demolish"]  5 of 5 indexes do not match.  Barracks: Train, New Army, Demolish
-          at line 51
-    [Failed]:  Unexpected Errors:
-    [1] <engine-2>Out of bounds get index '0' (on base: 'Array[int]')
-          at line -1
-- test_plot_build_reasons
-    [Failed]:  [6] expected to equal [7]:  
-          at line 95
-    [Failed]:  [""] expected to equal ["Plots 7/7"]:  
-          at line 96
-- test_disabled_reasons
-    [Failed]:  ["Needs Blacksmith 1, Watchtower 2 or Military 2"] expected to equal ["Needs Blacksmith 1 or Watchtower 2"]:  
-          at line 133
-- test_run_actions
-    [Failed]:  ["blocked"] expected to equal ["modal:train"]:  the Barracks trains
-          at line 174
-    [Failed]:  Unexpected Errors:
-    [1] <engine-2>Out of bounds get index '0' (on base: 'Array[int]')
-          at line -1
-
-res://tests/test_single_army.gd
-- test_locked_research_allows_exactly_one_formed_army
-    [Failed]:  Unexpected Errors:
-    [1] <engine-2>Out of bounds get index '0' (on base: 'Array[int]')
-    [2] <engine-2>Out of bounds get index '0' (on base: 'Array[int]')
-          at line -1
-- test_recruits_join_the_one_army_in_town_and_never_the_garrison
-    [Failed]:  a garrison request still trains
-          at line 74
-    [Failed]:  Unexpected Errors:
-    [1] <engine-0>Condition "_p->array.is_empty()" is true. Returning: Variant()
-    [2] <engine-2>Invalid access to property or key 'spawn_to' on a base object of type 'Nil'.
-          at line -1
-- test_first_recruits_form_the_army_then_later_ones_join_it
-    [Failed]:  
-          at line 85
-    [Failed]:  [0] expected to equal [1]:  one army, never two
-          at line 88
-    [Failed]:  Unexpected Errors:
-    [1] <engine-2>Out of bounds get index '0' (on base: 'Array[Army]')
-          at line -1
-- test_recruits_walk_to_the_army_when_it_is_away
-    [Failed]:  
-          at line 95
-    [Failed]:  [0] expected to equal [1]:  an unnamed walker heads for the army
-          at line 99
-    [Failed]:  Unexpected Errors:
-    [1] <engine-2>Out of bounds get index '0' (on base: 'Array[Army]')
-          at line -1
-- test_town_centre_and_empty_hud_have_no_train
-    [Failed]:  ["blocked"] expected to equal ["modal:train"]:  
-          at line 116
-    [Failed]:  Unexpected Errors:
-    [1] <engine-2>Out of bounds get index '0' (on base: 'Array[int]')
-          at line -1
-- test_request_training_needs_the_right_building
-    [Failed]:  
-          at line 122
-    [Failed]:  
-          at line 123
-- test_train_screen_from_the_archery_range_only_offers_archers
-    [Failed]:  [""] expected to equal ["archery_range"]:  
-          at line 132
-    [Failed]:  [true] expected to equal [false]:  military
-          at line 135
-    [Failed]:  [true] expected to equal [false]:  siege_workshop
-          at line 135
-    [Failed]:  
-          at line 137
-    [Failed]:  Unexpected Errors:
-    [1] <engine-2>Out of bounds get index '0' (on base: 'Array[int]')
-          at line -1
-- test_military_intelligence_research_unlocks_split_within_the_cap
-    [Failed]:  ["Needs Military 2"] expected to equal ["Needs Watchtower 2"]:  mid-game, not a start unlock
-          at line 217
-    [Failed]:  
-          at line 222
-    [Failed]:  
-          at line 224
-    [Failed]:  
-          at line 225
-    [Failed]:  Expected [<null>] to be anything but NULL:  Split works now
-          at line 228
-    [Failed]:  [1] expected to equal [2]:  
-          at line 229
-    [Failed]:  [1] expected to equal [2]:  the normal cap applies on top
-          at line 230
 
 Totals
 ------
 Scripts              52
 Tests               547
-Passing Tests       471
-Failing Tests        76
-Asserts           7637/7890
-Time              41.684s
+Passing Tests       544
+Failing Tests         3
+Asserts           7996/8006
+Time              42.348s
 
 
----- 76 failing tests ----
+---- 3 failing tests ----
 

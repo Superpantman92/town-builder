@@ -107,7 +107,7 @@ func test_match_alerts_cover_incoming_warnings_and_formed_and_garrison_orders() 
 	var player: String = Game.PLAYER_TOWN
 	# Several player armies at once need Military Intelligence (single-army rule).
 	Game.player_town().research[Game.MILITARY_INTEL] = 1
-	Game.player_town().set_level("barracks", 4)  # room for three armies
+	Game.player_town().set_level("military", 4)  # room for three armies
 	Game.player_town().stock["gold"] = 500.0
 	var warning: PanelContainer = main.get_node("UI/WarningBanner")
 	var alert: CombatAlert = main.get_node("UI/CombatAlert")

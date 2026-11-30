@@ -21,6 +21,7 @@
 		"grain_train_threshold": 0.6,
 		"batch_grain_divisor": 0.6,
 		"military_plot_reserve": 1,
+		"train_min_class_share": 0.4,
 		"max_producers_by_town_hall": [
 			4,
 			6,
