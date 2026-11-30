@@ -9,7 +9,7 @@ extends VBoxContainer
 var minimap: Control
 
 var strip: PanelContainer
-var standings: Label
+var standings: RichTextLabel
 var title: Label
 var clock_label: Label
 var danger: Label
@@ -67,10 +67,14 @@ func _ready() -> void:
 	clock_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	clock_label.add_theme_font_size_override("font_size", 12)
 	head.add_child(clock_label)
-	standings = Label.new()
+	standings = RichTextLabel.new()
 	standings.name = "Standings"
+	standings.bbcode_enabled = true
+	standings.fit_content = true
+	standings.scroll_active = false
+	standings.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	standings.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	standings.add_theme_font_size_override("font_size", 13)
+	standings.add_theme_font_size_override("normal_font_size", 13)
 	row.add_child(standings)
 	row.add_child(realm_button)
 	danger = Label.new()
@@ -102,6 +106,7 @@ func _ready() -> void:
 	Game.world_event_started.connect(_on_event_started)
 	Game.world_event_ended.connect(func(_e: Dictionary) -> void: refresh())
 	Game.crowns_changed.connect(func(_o: String, _a: int, _b: int) -> void: refresh())
+	Game.late_game_changed.connect(refresh)
 	refresh()
 
 
@@ -113,14 +118,16 @@ func _exit_tree() -> void:
 
 
 ## "You 4 · Baron 3 · ..." with the leader first.
-static func standings_text() -> String:
+static func standings_text(crests: bool = false) -> String:
 	var parts: PackedStringArray = []
 	var order: Array[String] = Game.lords()
 	order.sort_custom(func(a: String, b: String) -> bool: return Game.crowns_of(a) > Game.crowns_of(b))
 	for o: String in order:
 		if Game.towns_held(o) == 0 and Game.crowns_of(o) == 0:
 			continue
-		parts.append("%s %d" % [Game.owner_name(o).trim_prefix("The "), Game.crowns_of(o)])
+		var title_id: String = Game.title_of(o) if crests else ""
+		var crest: String = UiTheme.icon_bb(TitleCeremony.icon_id(title_id), 14) + " " if title_id != "" else ""
+		parts.append("%s%s %d" % [crest, Game.owner_name(o).trim_prefix("The "), Game.crowns_of(o)])
 	return "  |  ".join(parts)
 
 
@@ -151,7 +158,9 @@ static func goal_text(goal: Dictionary, clock: float) -> String:
 
 func refresh() -> void:
 	strip.visible = Game.campaign.allows("crowns")
-	standings.text = standings_text()
+	var crown_line: String = standings_text(true)
+	if standings.text != crown_line:
+		standings.text = crown_line
 	var left: float = Game.time_left()
 	clock_label.visible = not Game.campaign.active()
 	clock_label.text = "No limit" if left < 0.0 else "%s left" % Game.format_clock(left)

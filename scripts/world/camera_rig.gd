@@ -27,6 +27,8 @@ var distance: float = 110.0
 var sample_web_quality: bool = true
 const DEFAULT_DISTANCE := 110.0
 var _dragging: bool = false
+var presentation_active: bool = false
+var _presentation_fov: float
 var _glide: Tween
 var _shake_strength: float = 0.0
 var _shake_age: float = SHAKE_SECONDS
@@ -58,6 +60,8 @@ const PAN_KEYS: Array[int] = [KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT]
 
 
 func _process(delta: float) -> void:
+	if presentation_active:
+		return
 	_update_shake(delta)
 	if sample_web_quality:
 		Settings.sample_web_graphics(not Game.paused and DisplayServer.window_is_focused())
@@ -101,6 +105,8 @@ func _notification(what: int) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if presentation_active:
+		return
 	if event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
 		if mb.button_index == MOUSE_BUTTON_WHEEL_UP and mb.pressed:
@@ -224,7 +230,7 @@ func _pan(screen: Vector2) -> void:
 
 
 func _apply() -> void:
-	if camera == null:
+	if camera == null or presentation_active:
 		return
 	var yaw: float = deg_to_rad(yaw_deg)
 	var pitch: float = deg_to_rad(pitch_deg)
@@ -232,6 +238,29 @@ func _apply() -> void:
 	camera.position = back * distance
 	camera.look_at(global_position, Vector3.UP)
 	_update_shadow_range()
+
+
+## Cinematics and photo mode temporarily drive the existing world camera.
+func begin_presentation() -> bool:
+	if presentation_active:
+		return false
+	_cancel_glide()
+	_dragging = false
+	_shake_age = SHAKE_SECONDS
+	camera.h_offset = 0.0
+	camera.v_offset = 0.0
+	_presentation_fov = camera.fov
+	presentation_active = true
+	return true
+
+
+func end_presentation() -> void:
+	if not presentation_active:
+		return
+	presentation_active = false
+	camera.fov = _presentation_fov
+	mouse_seen = false
+	_apply()
 
 
 ## Ground point (y = 0) under a screen position.

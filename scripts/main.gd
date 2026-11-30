@@ -2,7 +2,7 @@ extends Node3D
 ## Main scene glue: map clicks select things for the command panel, hotkeys,
 ## and the world layers. All UI lives in MatchUI (scripts/ui/match_ui.gd).
 
-@onready var camera_rig: Node3D = $CameraRig
+@onready var camera_rig: CameraRig = $CameraRig
 @onready var world: Node3D = $World
 @onready var armies: Node3D = $Armies
 
@@ -28,7 +28,10 @@ var combat_alert: Control
 var tut: Control
 var tips_card: Control
 var arc_hud: Control
+var title_ceremony: TitleCeremony
 var campaign_result: ScreenPanel
+var campaign_cinematic: CampaignCinematic
+var photo_mode: PhotoMode
 var lord_feed: LordFeed
 var _left_rail: ScrollContainer
 var _right_rail: ScrollContainer
@@ -67,6 +70,7 @@ func _ready() -> void:
 	# Issue #195: wonders rise next to their towns.
 	wonders = WonderLayer.new()
 	add_child(wonders)
+	wonders.completed.connect(_on_wonder_completed)
 	crises = CrisisLayer.new()
 	crises.world = world
 	add_child(crises)
@@ -89,6 +93,7 @@ func _ready() -> void:
 	ui.route_preview = route_preview
 	$UI.add_child(ui)
 	ui.minimap.set("camera_rig", camera_rig)
+	ui.menu_popup.photo_requested.connect(_open_photo)
 	ui.army_selected.connect(func(id: int) -> void: armies.selected_id = id)
 	ui.select_army_requested.connect(func() -> void: select_army())
 	highlights = BuildHighlights.new()
@@ -108,6 +113,11 @@ func _ready() -> void:
 		_left_cards.add_child(CampaignGoals.new())
 		campaign_result = preload("res://scripts/ui/campaign_result.gd").new()
 		$UI.add_child(campaign_result)
+		campaign_cinematic = CampaignCinematic.new()
+		campaign_cinematic.rig = camera_rig
+		campaign_cinematic.hud = $UI
+		add_child(campaign_cinematic)
+		campaign_cinematic.finished.connect(_on_campaign_cinematic_finished)
 	else:
 		tut = Tutorial.new()
 		_left_cards.add_child(tut)
@@ -132,6 +142,8 @@ func _ready() -> void:
 	var realm := RealmPanel.new()
 	realm.theme = UiTheme.get_theme()
 	$UI.add_child(realm)
+	title_ceremony = TitleCeremony.new()
+	$UI.add_child(title_ceremony)
 	arc_hud = preload("res://scripts/ui/arc_hud.gd").new()
 	arc_hud.set("minimap", ui.minimap)
 	_right_cards.add_child(arc_hud)
@@ -148,6 +160,12 @@ func _ready() -> void:
 	focus_player()
 	camera_rig.edge_pan = Settings.edge_scroll
 	Settings.changed.connect(_on_settings_changed)
+	if campaign_result != null:
+		if Game.match_over:
+			_on_match_ended(Game.match_winner == Game.PLAYER_TOWN, false)
+		elif not Game.loaded_from_save:
+			_touch.cancel()
+			campaign_cinematic.play(Game.campaign.definition(), false)
 	if Game.loaded_from_save:
 		Game.loaded_from_save = false
 		Game.log_event("Match loaded (%s)" % Game.format_clock(Game.clock))
@@ -213,11 +231,39 @@ func managed_plot_at(ground: Vector3) -> int:
 	return Town.plot_index(target) if Town.is_plot_target(target) else -1
 
 
-func _on_match_ended(_won: bool) -> void:
+func _on_match_ended(won: bool, animate: bool = true) -> void:
 	Game.paused = true
-	if Game.campaign.active():
-		ui.top_bar.close_popovers()
-		ui.mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_DISABLED
+	if campaign_result == null:
+		return
+	ui.top_bar.close_popovers()
+	ui.mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_DISABLED
+	if campaign_cinematic.active:
+		campaign_cinematic.skip()
+	if won and animate and campaign_cinematic.play(Game.campaign.definition(), true):
+		return
+	campaign_result.show_result(won)
+
+
+func _on_campaign_cinematic_finished(victory: bool) -> void:
+	if victory:
+		campaign_result.show_result(true)
+
+
+func _open_photo() -> void:
+	if photo_mode == null:
+		photo_mode = PhotoMode.new()
+		photo_mode.rig = camera_rig
+		photo_mode.atmosphere = atmosphere
+		photo_mode.hud = $UI
+		add_child(photo_mode)
+	_touch.cancel()
+	photo_mode.open()
+
+
+func _on_wonder_completed(at: Vector3, owner: String) -> void:
+	if owner == Game.PLAYER_TOWN and Settings.wonder_camera and not Settings.reduce_motion \
+			and not Game.paused and not Game.match_over and not ui.overlay_open() and not camera_rig.presentation_active:
+		camera_rig.glide(at, 63.0, 1.55)
 
 
 func focus_player() -> void:
@@ -268,7 +314,7 @@ func _process(delta: float) -> void:
 	Game.view_point = camera_rig.position
 	Game.has_view = true
 	layout_overlays()
-	if ui.overlay_open() or Game.match_over:
+	if camera_rig.presentation_active or ui.overlay_open() or Game.match_over:
 		_touch.cancel()
 	else:
 		_touch.tick(delta)
@@ -339,6 +385,10 @@ func layout_overlays() -> Rect2:
 	banner.size = Vector2(banner_rect.size.x, 0.0)
 	var r: Rect2 = banner.get_rect()
 	var below_banner: float = r.end.y + gap if banner.visible and not modals else top
+	if title_ceremony.visible:
+		var ceremony_width: float = minf(440.0, maxf(center_width, minf(view.x - 2.0 * gap, 320.0)))
+		title_ceremony.size = Vector2(ceremony_width, 0.0)
+		title_ceremony.position = Vector2((view.x - ceremony_width) * 0.5, below_banner)
 	var left_top: float = top
 	if combat_alert.visible:
 		var needs_room: bool = ui.battle_panel.visible and bottom - below_banner < 200.0
@@ -496,6 +546,8 @@ static func road_edge_at(ground: Vector3) -> Array:
 # Catch the rest of a map gesture before GUI picking, even if a finger crosses a card.
 # Contacts that start on controls stay with Godot's native UI touch handling.
 func _input(event: InputEvent) -> void:
+	if camera_rig.presentation_active:
+		return
 	if event is InputEventScreenDrag and _touch.active(event.index):
 		_touch.drag(event.index, event.position)
 		get_viewport().set_input_as_handled()
@@ -505,7 +557,7 @@ func _input(event: InputEvent) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if campaign_result != null and campaign_result.visible:
+	if camera_rig.presentation_active or (campaign_result != null and campaign_result.visible):
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		var input: InputEventKey = event
@@ -556,7 +608,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _map_click(at: Vector2, button: MouseButton) -> void:
-	if ui.overlay_open() or Game.match_over or button not in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
+	if camera_rig.presentation_active or ui.overlay_open() or Game.match_over or button not in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
 		return
 	var ground: Vector3 = camera_rig.ground_at(at)
 	if ui.build_mode:

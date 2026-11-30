@@ -30,6 +30,8 @@ var _base_ambient_color: Color = Color(1, 0.95, 0.85)
 var _base_ambient_energy: float = 0.3
 var _base_sky: Array[Color] = []
 var _lights_dirty: bool = true
+var _preview_phase: float = -1.0
+var _base_sun_rotation: Vector3
 
 const TownVisual := preload("res://scripts/world/town_visual.gd")
 const BLOOM_DISTANCE := 135.0
@@ -47,6 +49,7 @@ func _ready() -> void:
 	if sun != null:
 		_base_sun_color = sun.light_color
 		_base_sun_energy = sun.light_energy
+		_base_sun_rotation = sun.rotation
 	if environment != null:
 		_base_ambient_color = environment.ambient_light_color
 		_base_ambient_energy = environment.ambient_light_energy
@@ -160,11 +163,30 @@ func _process(delta: float) -> void:
 		apply_now()
 
 
+## A camera preview owns the lighting until cleared with a negative phase.
+func set_preview_phase(value: float) -> void:
+	var was_previewing: bool = _preview_phase >= 0.0
+	_preview_phase = value
+	if sun != null:
+		sun.rotation = _base_sun_rotation
+		if value >= 0.0:
+			sun.rotation.x = -lerpf(9.0, 65.0, pow(maxf(0.0, -cos(TAU * value)), 0.6)) * PI / 180.0
+			sun.rotation.y += lerpf(-1.2, 1.2, value)
+	if was_previewing and value < 0.0 and sky_material != null and Settings.graphics_quality == Settings.GraphicsQuality.LOW:
+		sky_material.sky_top_color = _base_sky[0]
+		sky_material.sky_horizon_color = _base_sky[1]
+		sky_material.ground_horizon_color = _base_sky[1]
+	apply_now()
+
+
 ## Lighting for the current clock, quality and winter (also from tests).
 func apply_now() -> void:
 	var low: bool = Settings.graphics_quality == Settings.GraphicsQuality.LOW
-	var p: Dictionary = DayNight.params(DayNight.phase(Game.clock)) if Settings.day_night else {}
-	var night: float = DayNight.night_amount(Game.clock)
+	var preview: bool = _preview_phase >= 0.0
+	var phase: float = _preview_phase if preview else DayNight.phase(Game.clock)
+	var p: Dictionary = DayNight.params(phase) if preview or Settings.day_night else {}
+	var night: float = DayNight.night_at(phase) if preview else DayNight.night_amount(Game.clock)
+	var change_sky: bool = sky_material != null and (preview or not low)
 	var w: Dictionary = DayNight.section("winter")
 	var sun_energy: float = float(p.get("sun", _base_sun_energy)) * lerpf(1.0, float(w.get("sun_mult", 0.92)), winter_amount)
 	var sun_color: Color = p.get("sun_color", _base_sun_color)
@@ -185,17 +207,17 @@ func apply_now() -> void:
 	var top: Color = p.get("sky_top", _base_sky[0] if not _base_sky.is_empty() else Color.SKY_BLUE)
 	var horizon: Color = p.get("sky_horizon", _base_sky[1] if _base_sky.size() > 1 else Color.WHITE)
 	# Low keeps the sky as authored (no per-update sky change).
-	if sky_material != null and not low:
+	if change_sky:
 		sky_material.sky_top_color = top.lerp(sky_tint, sky_mix)
 		sky_material.sky_horizon_color = horizon.lerp(sky_tint, sky_mix)
 		sky_material.ground_horizon_color = sky_material.sky_horizon_color
-	var lit: bool = DayNight.lights_on(Game.clock) and light_count() > 0
+	var lit: bool = night >= float(DayNight.section("day_night").get("lights_on_below", 0.45)) and light_count() > 0
 	if _lights_dirty and lit:
 		rebuild_lights()
 	lights.visible = lit
 	lights_material.albedo_color.a = clampf((night - 0.3) * 2.0, 0.0, 0.95)
 	applied = {"sun": sun_energy, "sun_color": sun_color, "ambient": amb_energy, "night": night,
-		"lights": lit, "winter": winter_amount, "sky_changed": sky_material != null and not low}
+		"lights": lit, "winter": winter_amount, "sky_changed": change_sky}
 
 
 ## Glow points per town for the preset (windows + torches; 0 on Low).
