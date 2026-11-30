@@ -36,6 +36,8 @@ var _left_cards: VBoxContainer
 var _right_cards: VBoxContainer
 ## Issue #177: day / night + winter look, ambient soundscape, map overlay.
 var atmosphere: Atmosphere
+var wonders: WonderLayer
+var crises: CrisisLayer
 var soundscape: Soundscape
 var map_overlay: MapOverlay
 var hover_card: HoverCard
@@ -63,7 +65,11 @@ func _ready() -> void:
 	soundscape.camera_rig = camera_rig
 	add_child(soundscape)
 	# Issue #195: wonders rise next to their towns.
-	add_child(WonderLayer.new())
+	wonders = WonderLayer.new()
+	add_child(wonders)
+	crises = CrisisLayer.new()
+	crises.world = world
+	add_child(crises)
 	# Issue #202: caravans on the trade roads.
 	add_child(CaravanLayer.new())
 	map_overlay = MapOverlay.new()

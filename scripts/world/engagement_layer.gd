@@ -214,6 +214,9 @@ func _battle_at_marker(camera: Camera3D, point: Vector2) -> Engagement:
 
 
 static func side_color(e: Engagement, side: int) -> Color:
+	for army: Army in e.sides[side]:
+		if CrisisLayer.is_foreign(army):
+			return CrisisLayer.FOREIGN_COLOR
 	if e.siege and side == BattleSim.DEFENDER:
 		# The garrison fights in the town's colours.
 		var site: Town = Game.site(e.site_id)

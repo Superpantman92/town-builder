@@ -24,6 +24,7 @@ static var _owner_materials: Dictionary[Color, StandardMaterial3D] = {}
 
 var army_id: int = -1
 var color: Color = Color.WHITE
+var foreign_host: bool = false
 var _label: Label3D
 ## Red marker under armies the player is warned about (phase 4).
 var _alert: Node3D
@@ -235,6 +236,8 @@ static func figure_kinds(units: Dictionary) -> Array[String]:
 
 
 func _make_banner(height: float) -> Node3D:
+	if foreign_host:
+		return CrisisLayer.foreign_banner(height)
 	var banner: Node3D = ModelLibrary.instance("army_banner", func() -> Node3D:
 		var fallback := Node3D.new()
 		MeshKit.banner(fallback, Vector3.ZERO, color, height)
