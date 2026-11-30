@@ -8742,6 +8742,7 @@ func _siege_field_done(e: Engagement, win: int) -> void:
 	var town_won: bool = win == 0
 	if town_won:
 		sieges.bump(kind + "_wins")
+		c["beaten"] = true
 		c["engines"] = {}
 		c["queue"] = []
 		c["morale"] = minf(1.0, float(c["morale"]) + SiegeWarfare.sub("camp", "relief_win_morale" if kind == "relief" else "sally_win_morale", 0.15))
@@ -8966,7 +8967,9 @@ func _siege_step(dt: float) -> void:
 			keep.append(a.id)
 		c["armies"] = keep
 		if t == null or live.is_empty() or t.owner == String(c["owner"]) or diplomacy.allied(t.owner, String(c["owner"])):
-			_siege_close(site_id, "broken" if t != null and t.owner != String(c["owner"]) else "lifted")
+			var why: String = "taken" if t == null or t.owner == String(c["owner"]) or diplomacy.allied(t.owner, String(c["owner"])) \
+				else ("broken" if bool(c.get("beaten", false)) else "abandoned")
+			_siege_close(site_id, why)
 			continue
 		_siege_tick_camp(c, t, live, s)
 		if not sieges.camps.has(site_id) or match_over:
