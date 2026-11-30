@@ -49,12 +49,20 @@ var pings: Array[Dictionary] = []
 ## {"text": String, "age": float, "color": Color}
 var notices: Array[Dictionary] = []
 var _notice_label: Label
+## Issue #177: the legend overlay shows while the mouse is over the minimap.
+var show_legend: bool = false
 
 
 func _ready() -> void:
 	name = "Minimap"
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	tooltip_text = "Minimap: click to jump the camera, click a party to select / follow it"
+	tooltip_text = "Minimap: click to jump the camera, click a party to select / follow it (hover for the legend)"
+	mouse_entered.connect(func() -> void:
+		show_legend = true
+		queue_redraw())
+	mouse_exited.connect(func() -> void:
+		show_legend = false
+		queue_redraw())
 	clip_contents = true
 	_notice_label = Label.new()
 	_notice_label.name = "Notices"
@@ -412,7 +420,51 @@ func _draw() -> void:
 		draw_line(p + Vector2(-5, 5), p + Vector2(5, -5), UiTheme.RED, 2.0)
 	_draw_pings()
 	_draw_frustum()
+	if show_legend:
+		_draw_legend()
 	draw_rect(Rect2(Vector2.ZERO, size), UiTheme.BORDER, false, 1.0)
+
+
+## Issue #177: legend rows: every lord's colour, then the party marker
+## shapes, the battle X and the camera frame. [{"label", "color", "shape"}]
+static func legend_entries() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for o: String in Game.lords():
+		if Game._first_town_of(o) == null and o != Game.PLAYER_TOWN:
+			continue
+		out.append({"label": "You" if o == Game.PLAYER_TOWN else Game.owner_name(o), "color": owner_color(o), "shape": "dot"})
+	out.append({"label": "Neutral fort", "color": Palette.NEUTRAL, "shape": "dot"})
+	out.append({"label": "Raid", "color": Color.WHITE, "shape": "triangle"})
+	out.append({"label": "Capture", "color": Color.WHITE, "shape": "diamond"})
+	out.append({"label": "Reinforce", "color": Color.WHITE, "shape": "circle"})
+	out.append({"label": "Returning", "color": Color.WHITE, "shape": "square"})
+	out.append({"label": "Battle", "color": UiTheme.RED, "shape": "battle"})
+	return out
+
+
+func _draw_legend() -> void:
+	var rows: Array[Dictionary] = legend_entries()
+	var font: Font = UiTheme.font(false)
+	var fs: int = 10
+	var row_h: float = 12.0
+	var cols: int = 2
+	var per_col: int = ceili(rows.size() / float(cols))
+	var col_w: float = size.x / cols
+	var box := Rect2(Vector2(0, size.y - per_col * row_h - 6.0), Vector2(size.x, per_col * row_h + 6.0))
+	draw_rect(box, Color(0.05, 0.06, 0.08, 0.82))
+	for i: int in rows.size():
+		var r: Dictionary = rows[i]
+		var p := Vector2(box.position.x + 4.0 + col_w * (i / per_col), box.position.y + 3.0 + row_h * (i % per_col))
+		var c: Vector2 = p + Vector2(5, row_h * 0.5)
+		match String(r["shape"]):
+			"dot":
+				draw_circle(c, 4.0, r["color"])
+			"battle":
+				draw_line(c + Vector2(-4, -4), c + Vector2(4, 4), r["color"], 2.0)
+				draw_line(c + Vector2(-4, 4), c + Vector2(4, -4), r["color"], 2.0)
+			_:
+				_draw_marker(c, String(r["shape"]), r["color"], 3.5)
+		draw_string(font, p + Vector2(13, row_h - 2.0), String(r["label"]), HORIZONTAL_ALIGNMENT_LEFT, col_w - 16.0, fs, Color(0.92, 0.9, 0.84))
 
 
 func _draw_frustum() -> void:

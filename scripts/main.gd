@@ -32,6 +32,8 @@ var lord_feed: LordFeed
 ## Issue #177: day / night + winter look, ambient soundscape, map overlay.
 var atmosphere: Atmosphere
 var soundscape: Soundscape
+var map_overlay: MapOverlay
+var hover_card: HoverCard
 ## Issue #170: real seconds of unpaused play since the last autosave.
 var autosave_timer: float = 0.0
 var _js_visibility: Variant = null
@@ -52,6 +54,9 @@ func _ready() -> void:
 	soundscape = Soundscape.new()
 	soundscape.camera_rig = camera_rig
 	add_child(soundscape)
+	map_overlay = MapOverlay.new()
+	map_overlay.camera_rig = camera_rig
+	add_child(map_overlay)
 	route_preview = RoutePreview.new()
 	route_preview.name = "RoutePreview"
 	add_child(route_preview)
@@ -126,6 +131,9 @@ func _ready() -> void:
 	lord_feed.offset_right = 10.0 + UiTheme.CARD_W + 30.0
 	lord_feed.theme = UiTheme.get_theme()
 	$UI.add_child(lord_feed)
+	hover_card = HoverCard.new()
+	hover_card.theme = UiTheme.get_theme()
+	$UI.add_child(hover_card)
 	focus_player()
 	camera_rig.edge_pan = Settings.edge_scroll
 	Settings.changed.connect(_on_settings_changed)
@@ -397,6 +405,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if run_hotkey(key):
 			get_viewport().set_input_as_handled()
 	elif ui.overlay_open():
+		hover_card.visible = false
 		# A centred modal / picker / pause menu owns the screen: do not let a
 		# stray map click change the selection (and the form's target) behind it.
 		return
@@ -407,6 +416,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		ui.hover_plot(i, mm.position)
 	elif event is InputEventMouseMotion and ui.pending != "":
 		ui.hover_target(world.site_at(camera_rig.ground_at((event as InputEventMouseMotion).position)))
+	elif event is InputEventMouseMotion:
+		# Issue #177: hover card over enemy / neutral towns and forts.
+		var pos: Vector2 = (event as InputEventMouseMotion).position
+		hover_card.show_for(world.site_at(camera_rig.ground_at(pos), 20.0), pos)
 	elif event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
 		if not mb.pressed:

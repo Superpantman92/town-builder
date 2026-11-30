@@ -1,5 +1,5 @@
 {
-	"_comment": "Issue #177 atmosphere audio: adaptive music (MusicDirector + Music autoload) and the ambient soundscape (Soundscape). Volumes are linear 0-1; times in seconds. GDD section 28.",
+	"_comment": "Issue #177 atmosphere audio: adaptive music (MusicDirector + Music autoload) and the ambient soundscape (Soundscape). Volumes are linear 0-1; times in seconds. GDD section 33.",
 	"music": {
 		"rate": 11025,
 		"bpm": 84,
