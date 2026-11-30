@@ -189,6 +189,7 @@ func new_game(seed_value: int = -1, p_difficulty: String = "", p_ai_count: int =
 		rng.randomize()
 		seed_value = rng.randi() % 1000000
 	match_seed = seed_value
+	allow_loose_units = false
 	map_style = p_map_style if p_map_style in MapGen.STYLES else MapGen.CLASSIC
 	map_size = p_map_size if map_style != MapGen.CLASSIC and p_map_size in MapGen.SIZES else MapGen.NORMAL
 	map_data = MapGen.generate(match_seed, map_style, map_size, ai_count)
@@ -540,9 +541,10 @@ func send_block_reason(from_town: String, target: String, p_units: Dictionary, m
 	if from_town == target:
 		return "Already there"
 	var n: int = 0
+	var pool: Dictionary = _formable_units(t)
 	for u: String in p_units:
 		var c: int = int(p_units[u])
-		if c < 0 or c > int(t.units.get(u, 0)):
+		if c < 0 or c > int(pool.get(u, 0)):
 			return "Not enough units"
 		n += c
 	if n <= 0:
@@ -576,6 +578,7 @@ func send_army(from_town: String, target: String, p_units: Dictionary, mode: Arm
 	for u: String in p_units:
 		if int(p_units[u]) > 0:
 			picked[u] = int(p_units[u])
+	_pull_home_units(t, picked)
 	Town.add_units(t.units, picked, -1)
 	Town.add_units(t.away, picked)
 	var a := Army.create(_next_army_id, t.owner, from_town, target, mode, picked, roads)
@@ -2571,9 +2574,10 @@ func create_block_reason(town_id: String, p_units: Dictionary) -> String:
 	if t == null:
 		return "Unknown town"
 	var n: int = 0
+	var pool: Dictionary = _formable_units(t)
 	for u: String in p_units:
 		var c: int = int(p_units[u])
-		if c < 0 or c > int(t.units.get(u, 0)):
+		if c < 0 or c > int(pool.get(u, 0)):
 			return "Not enough units in the garrison"
 		n += c
 	if n <= 0:
@@ -2587,6 +2591,7 @@ func create_army(town_id: String, p_units: Dictionary) -> Army:
 		return null
 	var t: Town = town(town_id)
 	var picked: Dictionary = _clean_units(p_units)
+	_pull_home_units(t, picked)
 	Town.add_units(t.units, picked, -1)
 	Town.add_units(t.away, picked)
 	var a := Army.create(_next_army_id, t.owner, town_id, town_id, Army.Mode.REINFORCE, picked, roads)
@@ -5548,6 +5553,11 @@ func joint_partners(a: String, b: String) -> bool:
 	return a != b and diplomacy.allied(a, b)
 
 
+## True when a hostile army marches on one of `owner`'s own sites.
+func threatened(owner: String) -> bool:
+	return _attacked_site(owner) != ""
+
+
 func _is_human(owner: String) -> bool:
 	return owner == PLAYER_TOWN and not _player_is_ai()
 
@@ -5630,7 +5640,7 @@ func _joint_ctx(me: String, from: String, target: String, a: Army) -> Dictionary
 	return {"relation": diplomacy.relation(me, from), "grudge": rivalry.grudge(me, tgt_owner),
 		"target_is_leader": tgt_owner == crown_leader(), "target_near_victory": near_victory(tgt_owner),
 		"ratio": _op_ratio(me, target, a), "betrayed_me": treaties.betrayals_by(from, me),
-		"threatened": not warnings_for(me).is_empty(),
+		"threatened": threatened(me),
 		"trust_bonus": AllianceOps.c("joint_ops", "player_trust_bonus", 0.2) if from == PLAYER_TOWN else 0.0}
 
 
@@ -5907,7 +5917,7 @@ func _ai_joint_step() -> void:
 		if clock < float(ops.next_joint.get(me, 0.0)):
 			continue
 		ops.next_joint[me] = clock + AllianceOps.c("joint_ops", "every_s", 150.0) * (0.75 + treaties.rng.randf() * 0.5)
-		if not warnings_for(me).is_empty() or near_victory(me):
+		if threatened(me) or near_victory(me):
 			continue
 		for ally: String in diplomacy.allies_of(me):
 			if ops.has_open_between(me, ally) or towns_held(ally) == 0:
@@ -5977,7 +5987,7 @@ func aid_block_reason(from: String, to: String, town_id: String = "") -> String:
 		return "You asked %s recently" % owner_name(to)
 	if town_id != "" and site(town_id) == null:
 		return "No such town"
-	if warnings_for(from).is_empty() and town_id == "":
+	if not threatened(from) and town_id == "":
 		return "You are not under attack"
 	return ""
 
@@ -6038,7 +6048,7 @@ func _judge_aid(me: String, from: String, town_id: String, attacker_id: int) -> 
 	var home: Town = _first_town_of(me)
 	var att: Army = army(attacker_id)
 	var att_pow: float = AiController.power(att.units) if att != null else 10.0
-	var ctx: Dictionary = {"relation": diplomacy.relation(me, from), "threatened": not warnings_for(me).is_empty(),
+	var ctx: Dictionary = {"relation": diplomacy.relation(me, from), "threatened": threatened(me),
 		"ratio": (AiController.power(home.units) / maxf(att_pow, 1.0)) if home != null else 0.0,
 		"gold": Treasury.gold(home) if home != null else 0, "grain": float(home.stock.get("grain", 0.0)) if home != null else 0.0,
 		"betrayed_me": treaties.betrayals_by(from, me), "roll": treaties.rng.randf()}
@@ -6148,7 +6158,58 @@ func _ops_expire_card(p: Dictionary) -> void:
 ## True when `owner`'s trained units must always be in an army (the human
 ## player; AI lords keep a garrison pool their controllers form armies from).
 func always_assigned(owner: String) -> bool:
-	return _is_human(owner) and not stress_test
+	return _is_human(owner) and not stress_test and not allow_loose_units
+
+
+## Test hook: turns the always-assigned rule off (legacy garrison tests).
+var allow_loose_units: bool = false
+
+
+## Units a new army can be formed from: the garrison, plus (always-assigned
+## owners) the units of armies standing idle in the town.
+func _formable_units(t: Town) -> Dictionary:
+	var pool: Dictionary = t.units.duplicate()
+	if always_assigned(t.owner):
+		for a: Army in _home_pool_armies(t):
+			Town.add_units(pool, a.units)
+	return pool
+
+
+func _home_pool_armies(t: Town) -> Array[Army]:
+	var out: Array[Army] = []
+	for a: Army in armies_of_town(t.id):
+		if _can_join_army_now(a, t.id) and a.state == Army.State.IDLE and ops.op_of_army(a.id).is_empty():
+			out.append(a)
+	# Take from the newest first so the home army keeps its core.
+	out.reverse()
+	return out
+
+
+## Moves the units `picked` needs (beyond the garrison) out of idle home
+## armies back into the garrison, so a new army can be formed from them.
+func _pull_home_units(t: Town, picked: Dictionary) -> void:
+	if not always_assigned(t.owner):
+		return
+	for u: String in picked:
+		var need: int = int(picked[u]) - int(t.units.get(u, 0))
+		for a: Army in _home_pool_armies(t):
+			if need <= 0:
+				break
+			var take: int = mini(need, int(a.units.get(u, 0)))
+			if take <= 0:
+				continue
+			Town.add_units(a.units, {u: take}, -1)
+			a.units = _clean_units(a.units)
+			Town.add_units(t.away, {u: take}, -1)
+			Town.add_units(t.units, {u: take})
+			need -= take
+			if a.size() <= 0:
+				if a.commander != null:
+					a.commander.army_id = -1
+					a.commander = null
+				_remove_army(a)
+			else:
+				a.speed = Army.march_speed(a.units)
 
 
 ## The rally army of `town_id` (new recruits join it), or null.

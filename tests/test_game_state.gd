@@ -40,6 +40,7 @@ func test_request_upgrade_finishes_with_signal() -> void:
 
 
 func test_desertion_is_written_to_the_event_log() -> void:
+	Game.allow_loose_units = true  # legacy garrison test (issue #191)
 	Game.ai_enabled = false
 	var t: Town = Game.player_town()
 	t.units = {"footman": 2}

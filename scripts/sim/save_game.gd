@@ -32,7 +32,7 @@ const AUTOSAVE_INTERVAL_S := 120.0
 const INCOMPATIBLE := "Incompatible save (made by another version of the game)"
 
 ## Game variables that are per-session, not match state.
-const SKIP_GAME_VARS: Array[String] = ["SPEEDS", "paused", "stress_test", "loaded_from_save"]
+const SKIP_GAME_VARS: Array[String] = ["SPEEDS", "paused", "stress_test", "loaded_from_save", "allow_loose_units"]
 
 const _REF := "\u0001ref"
 const _ARR := "\u0001arr"
