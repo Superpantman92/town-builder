@@ -195,10 +195,21 @@ func test_asks_and_buys_need_no_market() -> void:
 
 func test_list_surplus_sets_asks_without_selling() -> void:
 	var t: Town = _give("player", "wood", 400.0)
-	t.stock["stone"] = 120.0
+	t.stock["stone"] = 20.0
 	var listed: int = Game.list_surplus("player", "wood")
 	assert_eq(listed, 1)
 	assert_eq(int(Game.ask_of("player", "wood")["ratio"]), 5, "big surplus lists cheap")
 	assert_almost_eq(float(t.stock["wood"]), 400.0, 0.001, "listing does not sell")
 	assert_eq(int(Game.ask_of("player", "stone")["ratio"]), 3, "the other resource was untouched")
 	assert_eq(Game.list_surplus("player", "stone"), 0, "stone is below its reserve")
+
+
+## Issue #187: List surplus keeps the AI's small buffer on wood / stone / iron.
+func test_list_surplus_uses_player_ask_reserve() -> void:
+	var t: Town = _give("player", "stone", 0.0)
+	var reserve: int = int(OrderBook.config()["player_ask_reserve"])
+	assert_eq(reserve, int(OrderBook.config()["ai_ask_reserve"]), "same buffer as the AI lords")
+	t.stock["stone"] = float(reserve + 40)
+	assert_eq(Game.list_surplus("player", "stone"), 1, "stone above the small reserve lists")
+	assert_eq(int(Game.ask_of("player", "stone")["reserve"]), reserve)
+	assert_eq(Game.list_reserve(t, "grain"), -1, "grain keeps its automatic upkeep reserve")

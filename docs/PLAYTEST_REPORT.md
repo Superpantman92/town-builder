@@ -934,3 +934,96 @@ The AI-vs-AI baseline matches the Round 5 numbers exactly, so the harness is rep
 - `tests/test_human_like_player.gd`: two 8-minute runs on the same seed give identical actions and crowns curves,
   the report carries the player metrics and markdown section, the action budget allows about 20 actions per minute, and reaction delays fall within 5–15 s.
 - `tests/test_difficulty.gd`: the Easy AI income is now 0.7.
+
+# Round 7: player gold, survivability and quiet stretches (issue #187)
+
+Godot 4.7.2, 45 minutes, seeds 1000–1011 (the issue's command). Cycles 5–7 also ran seeds 1012–1023 ("B"), because 12 seeds
+are noisy: in cycle 4 a change that only affected envoys moved Normal from 5/12 to 2/12. Four 12-seed jobs run in parallel in about 1 minute.
+The analysis script reads the harness JSON. **Gold rate** is the net gold per minute at 20:00 (`gold_balance`), player vs the median AI lord.
+**Trained** is units trained per match, player vs the median AI lord. **Early losses** counts player towns lost before 25 minutes.
+**Boring** is stretches of 4 minutes or more per match without a meaningful player event. Quiet-spell happenings and world events that touch
+the player now count as events.
+
+## Cycles (human-like player)
+
+| Cycle | Change | Easy wins | Normal wins | Hard wins | Normal gold rate (player / AI) | Normal trained (player / AI) | Boring / match (E / N / H) | Early losses |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0 baseline | Round 6 final | 5/12 | 1/12 | 0/12 | 1.33 / 1.58 | 3.9 / 18.7 | 4.00 / 3.75 / 3.50 | 0 |
+| 1 | List surplus keeps `player_ask_reserve` 30 (was the 50 / 25%-of-cap default) | 9/12 | 2/12 | 2/12 | 1.92 / 1.42 | 22.5 / 17.4 | 4.00 / 3.42 / 3.67 | 0 |
+| 2 | Quiet spells (goal 3 g/unit, caravan 50, envoy, probe) | 10/12 | 5/12 | 1/12 | 2.00 / 1.67 | 28.4 / 19.3 | 0.00 / 0.00 / 0.00 | 1 (Hard, 22.6m) |
+| 3 | reserve 40, goal 2 g/unit, build goal 8 g, Easy `ai_income` 0.75 | 7/12 | 5/12 | 0/12 | 1.88 / 1.55 | 19.7 / 17.6 | 0.00 / 0.00 / 0.00 | 0 |
+| 4 | Envoy proposes only to the player | 7/12 (B 7) | 2/12 (B 1) | 0/12 (B 0) | 1.96 / 1.55 | 21.2 / 20.8 | 0.00 / 0.00 / 0.00 | 0 |
+| 5 | reserve back to 30, Hard `ai_income` 1.15, no quiet spells for a plain-AI player town | 9/12 (B 9) | 4/12 (B 4) | 2/12 (B 2) | 2.08 / 1.67 (B 1.79 / 1.58) | 25.8 / 18.7 (B 15.8 / 21.0) | 0.00 / 0.00 / 0.00 | 0 |
+| 7 final | Cycle 6 code (AI-run player town lists surplus), 24 seeds | 9/12 + 9/12 | 4/12 + 4/12 | 2/12 + 2/12 | 2.08 / 1.67 and 1.79 / 1.58 | 25.8 / 18.7 and 15.8 / 21.0 | 0.00 / 0.00 / 0.00 | 0 |
+
+Final detail (A + B seeds, 24 matches each):
+
+| Run | Wins | Results | Gold rate @20m (player / AI med) | Trained (player / AI med) | Longest quiet (avg / max) | Player town lost at (min) |
+| --- | ---: | --- | ---: | ---: | ---: | --- |
+| Easy | 18/24 | 18 win, 5 loss, 1 elim | 2.00 / 0.97 | 26.8 / 10.7 | 2.8 / 3.2m | 40, 45 |
+| Normal | 8/24 | 8 win, 14 loss, 2 elim | 1.94 / 1.63 (+19%) | 20.8 / 19.9 (+5%) | 2.9 / 3.2m | 35, 38, 39, 42 |
+| Hard | 4/24 | 4 win, 14 loss, 6 elim | 1.25 / 1.60 | 28.7 / 27.3 | 2.9 / 3.2m | 35, 36, 37, 40, 42, 43 |
+
+Easy's AI lords earn x0.75, so the player's lead over them on Easy is by design. The gold and training targets are judged on Normal.
+
+## AI-vs-AI (Normal)
+
+| Run | Battles / match | Attacker / defender | Winners | Verdicts | Avg length | Player-AI trained / AI med |
+| --- | ---: | ---: | --- | --- | ---: | ---: |
+| Baseline A | 5.2 | 33 / 29 (53%) | baron 4, merchant 3, warlord 5 | crowns 3, defeat 6, time 3 | 40.1m | 12.2 / 22.1 |
+| Baseline B | 5.8 | 26 / 44 (37%) | baron 3, merchant 3, player 2, warlord 4 | crowns 3, defeat 1, time 8 | 43.4m | 13.6 / 22.0 |
+| Cycles 2–4 (quiet spells also on for the AI player) | 4.9–5.6 | 51–53% | warlord 7–8 of 12 | | 42m | 11–13.5 / 23 |
+| Cycle 5 (quiet spells off for a plain AI) | 5.2 | 33 / 29 (53%) | = baseline | | 40.1m | 12.2 / 22.1 |
+| Final A | 6.6 | 38 / 41 (48%) | merchant 5, player 5, warlord 2 | crowns 4, time 8 | 42.2m | 25.0 / 21.4 |
+| Final B | 6.6 | 36 / 43 (46%) | baron 1, merchant 6, player 3, warlord 2 | crowns 3, defeat 3, time 6 | 41.2m | 19.8 / 19.6 |
+
+In AI-vs-AI the player town is now as strong as an AI lord: it trains about as many units and is eliminated in 3 of 24 matches (6 of 12 before).
+Battles rise to 6.6 per match, the attacker share is 46–48% on both seed sets (Baseline B was 37%), and 20 of 24 matches go the full 45 minutes
+or end on crowns. The winners now include the player-AI but lean towards the Merchant (11 of 24), and the Baron wins only 1 of 24. That is the follow-up below.
+
+## Targets
+
+| Target | Result |
+| --- | --- |
+| Human-like wins Easy 7–9, Normal 3–5, Hard 1–3 (of 12) | 9 / 4 / 2 on both seed sets: met (Easy at the top edge) |
+| Player gold at 20 min within ~25% of the median AI (Normal) | +19% (+25% A, +13% B): met |
+| Units trained within ~30% of the AI lords (Normal) | +5% over 24 seeds (A +38%, B -25%): met on average |
+| One capture rarely eliminates the player before 25 min | 0 of 72 final matches, 1 of 360 over the round; earliest final loss at 35 min. No last-stand rule needed (GDD §36) |
+| Boring stretches ≤ 1 per match | 0.00 (was 3.5–4.0); the longest quiet stretch averages 2.8 min (was 7–11) |
+| AI-vs-AI: attackers 40–60%, 4–7 battles, spread winners, few early endings | 46–48%, 6.6 battles, 4 different winners; Baron is weak (1/24) |
+
+## What we learned
+
+- **Player gold was a listing problem, not an income problem.** The player's List surplus kept a 50-unit (or 25%-of-cap) reserve and the AI's asks kept 30, so lords
+  sold several times more. With the same buffer the player trains as many units as a lord. Raising it to 40 overshot the other way.
+- **Quiet stretches need player-focused content, not more war.** About 30% of quiet-spell happenings are advisor goals (the bot meets about a third of them),
+  and the rest are split between caravans, envoys and small bandit probes. That alone removed every 4-minute gap. Probes never come in the grace period.
+- **Quiet spells must not run for the plain-AI player town.** The AI-vs-AI harness drives the player town with `AiController`. Caravans and goals made it stronger, and the
+  Warlord then won 8 of 12. Skipping quiet spells for a plain AI (the human-like stand-in keeps them) brought the AI-vs-AI baseline back exactly.
+- **Envoys should only propose to the player.** `_ai_propose(lord)` also sent offers between AI lords, which changed AI diplomacy.
+- **Early eliminations** were mostly a side effect of the gold gap: once the player trains about 20 units, captures of its town move to minute 35 or later.
+
+## Changes (before -> after)
+
+- `data/economy.json` `order_book.player_ask_reserve`: new, **30** (List surplus on wood / stone / iron; grain keeps the upkeep reserve).
+- `scripts/sim/game_state.gd`: `list_surplus` uses `list_reserve()`. An AI-run player town lists through `ai_set_asks` with the same reserve. `_ai_propose(me, only_to)`.
+- New `QuietSpell` (`scripts/sim/quiet_spell.gd`) + `data/events.json` `quiet` (after 150 s, first at 120 s, cooldown 90 s; goal 3, caravan 2, envoy 2, probe 2;
+  goal 3–5 soldiers in 180 s for 2 gold each or one build for 8 gold; caravan +50; probe 2 Footmen + 1 Bowman from 6:00, outside grace).
+- `data/diplomacy_ai.json`: `envoy` lines for each lord. `scripts/ui/arc_hud.gd`: the open advisor goal shows with its countdown.
+- `data/difficulty.json`: Easy `ai_income` 0.7 -> **0.75**, Hard 1.25 -> **1.15**.
+- `AiController.human_stand_in` (true for `HumanLikePlayer`).
+- Harness: `quiet_event` and player-relevant `world_event_started` count as player events.
+
+## Open (next round, suited to DeepSeek)
+
+1. **Baron in AI-vs-AI** (1 of 24 wins after the player-AI got stronger): tune its personality weights or `trade_bias` in `data/ai.json`.
+2. **Hard gold rate** is 22% below the AI (1.25 vs 1.60). That fits Hard, but watch it if Hard wins drop below 1/12.
+3. **Advisor goal completion** is about 33% for the bot. Try `train_units` [2, 4] or `time_s` 240 if human testers find the goals too tight.
+4. Run more seeds (24+) as the standard for difficulty targets. The 12-seed win counts swing by ±2.
+
+## Tests
+
+- New `tests/test_quiet_spell.gd`: timer and note, no repeats and cooldown, deterministic picks, goal progress / reward / expiry, Game fires one happening after a quiet stretch,
+  a crown change resets the timer, a train goal pays gold, caravan picks the scarcest resource, probes wait for grace and stay small, no quiet spells for a plain-AI player town,
+  envoy lines exist, the arc HUD goal text.
+- `tests/test_order_book.gd`: List surplus uses `player_ask_reserve`. `tests/test_difficulty.gd`, `tests/test_ai.gd`: new Easy / Hard income.
