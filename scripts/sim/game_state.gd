@@ -3543,6 +3543,7 @@ func _end_siege(e: Engagement) -> void:
 		captured = true
 		_rehome_orphans(dest.id, def_owner)
 		_arc_captured(dest.id, def_owner, att_owner)
+		_chron_siege(e, dest, att_owner, def_owner, true)
 		if keep_army:
 			_garrison_with_army(lead, dest.id)
 		else:
@@ -3557,6 +3558,7 @@ func _end_siege(e: Engagement) -> void:
 			log_event("%s captured by %s after holding the Town Hall for %ds" % [dest.display_name, owner_name(att_owner), roundi(e.sim.capture_time)])
 		check_match_end()
 	else:
+		_chron_siege(e, dest, att_owner, def_owner, false)
 		Town.add_units(dest.units, garrison_left)
 		for a: Army in e.sides[0]:
 			if not armies.has(a) or a.engagement_id >= 0:
@@ -4389,6 +4391,7 @@ func _after_battle_v3(e: Engagement, a: Army) -> void:
 	var c: Commander = a.commander if e.commanders_in.has(a.id) else null
 	a.veterancy = Commander.vet_after_battle(a.veterancy, won, killed, c.effect("xp_mult") if c != null else 1.0)
 	if c == null or not c.is_alive():
+		_chron_battle(e, a, null, won, killed, "", battle_place(e))
 		return
 	var place: String = battle_place(e)
 	c.battles += 1
@@ -4411,10 +4414,10 @@ func _after_battle_v3(e: Engagement, a: Army) -> void:
 		var gained: int = c.add_xp(c.battle_xp(won, killed))
 		if fate == "wounded":
 			c.wound()
-			notes.append("%s was wounded at %s; %s fights without a commander for %s" % [c.name, place,
+			notes.append("%s was wounded at %s; %s fights without a commander for %s" % [c.hero_name(), place,
 				a.name if a.name != "" else "the army", format_clock(c.wounded_left)])
 		if gained > 0:
-			notes.append("%s rose to level %d" % [c.name, c.level])
+			notes.append("%s rose to level %d" % [c.hero_name(), c.level])
 		if c.trait_pick_pending and c.owner != PLAYER_TOWN:
 			var t: String = c.auto_pick(rng)
 			if t != "":
@@ -4423,6 +4426,7 @@ func _after_battle_v3(e: Engagement, a: Army) -> void:
 			notes.append("%s can learn a new trait (Military > Commanders)" % c.name)
 	if fate != "":
 		e.commander_fate[a.id] = fate
+	_chron_battle(e, a, c, won, killed, fate, place)
 	for n: String in notes:
 		e.commander_notes.append(n)
 		if a.owner == PLAYER_TOWN:
@@ -4445,7 +4449,7 @@ func _on_commander_down(engagement_id: int, army_id: int, killed: bool, world_po
 	var e: Engagement = engagement(engagement_id)
 	var mine: bool = a.owner == PLAYER_TOWN
 	if mine or (e != null and engagement_visible(e, PLAYER_TOWN)):
-		log_event("%s%s is %s!" % ["" if mine else "Enemy commander ", a.commander.name, "struck down" if killed else "wounded"])
+		log_event("%s%s is %s!" % ["" if mine else "Enemy commander ", a.commander.hero_name(), "struck down" if killed else "wounded"])
 
 
 ## Combat v3 pre-attack preview: terrain at the target and along the route.
@@ -4522,6 +4526,7 @@ func _arc_reset() -> void:
 	_late_reset()
 	_life_reset()
 	_siege_reset()
+	_chron_reset()
 	crowns.rescore(lords(), _arc_sites())
 	crowns.sample(0.0, true)
 	if not trade_completed.is_connected(_arc_on_trade):
@@ -4691,6 +4696,8 @@ func _arc_battle(winner: String, loser: String, place: String = "") -> void:
 	crowns.note_battle(winner)
 	late_game.note_battle(winner, loser)
 	town_life.note_defeat(loser, clock)
+	if _chron_real(winner) and _chron_real(loser) and not chronicle.firsts.has("first_blood"):
+		chron("first_blood", winner, loser, {"place": place if place != "" else "the field"})
 	_arc_hurt(loser, winner, "battle", place)
 	_diplo_battle(winner, loser, place)
 
@@ -5610,6 +5617,8 @@ func propose_treaty(from: String, to: String, kind: String, terms: Dictionary = 
 		treaties_changed.emit()
 		return {"accepted": false, "pending": p, "reason": "Waiting for your answer", "counter": {}}
 	var v: Dictionary = judge_proposal(from, to, kind, t)
+	if not bool(v["accept"]) and from == PLAYER_TOWN:
+		v["reason"] = _chron_reason(String(v["reason"]), to, from)
 	var out: Dictionary = {"accepted": bool(v["accept"]), "reason": String(v["reason"]), "score": float(v["score"]),
 		"counter": _resolve_counter(v["counter"], from, to)}
 	if bool(v["accept"]):
@@ -5733,6 +5742,8 @@ func break_treaty(by: String, treaty_id: int) -> bool:
 	if kind == "alliance":
 		diplomacy.break_alliance(by, victim)
 	treaties.record_betrayal(by, victim, kind, clock)
+	chron("betrayal", by, victim, {"thing": Treaties.kind_name(kind).to_lower()})
+	_chron_grieve(victim, by, "betrayal", {"thing": Treaties.kind_name(kind).to_lower()})
 	_life_rep(by, "betrayal")
 	if late_game.has_title(by, "chancellor"):
 		late_game.strip("chancellor", clock)
@@ -5767,6 +5778,7 @@ func _lord_say(owner: String, kind: String, vars: Dictionary = {}, force: bool =
 		v["place"] = "the field"
 	var m: Dictionary = voice.say(owner, kind, clock, v, force)
 	if not m.is_empty():
+		_chron_memory(m)
 		lord_message.emit(m)
 
 
@@ -6052,6 +6064,7 @@ func _late_step(dt: float) -> void:
 				log_event(line)
 				late_game_changed.emit()
 			"built":
+				chron("wonder_built", o, "", {"thing": wname, "place": _site_name(String(p["town"]))})
 				_late_say("wonder_built", o, "WONDER: %s %s the %s at %s (+%d crowns)" % [_them_name(o).capitalize(),
 					"complete" if o == PLAYER_TOWN else "completes", wname, _site_name(String(p["town"])),
 					int(LateGame.wonder_def(w).get("crowns", 2))], "wonder")
@@ -6231,6 +6244,9 @@ func _late_captured(site_id: String, old_owner: String, new_owner: String) -> vo
 	if not p.is_empty():
 		var wname: String = String(LateGame.wonder_def(String(p["wonder"])).get("name", ""))
 		var kept: bool = late_game.projects.has(p)
+		if kept:
+			chron("wonder_taken", new_owner, old_owner, {"thing": wname, "place": _site_name(site_id)})
+			_chron_grieve(old_owner, new_owner, "wonder_taken", {"thing": wname})
 		_late_say("wonder_taken", new_owner, "%s %s the %s works at %s" % [_them_name(new_owner).capitalize(),
 			("seize" if new_owner == PLAYER_TOWN else "seizes") if kept else ("raze" if new_owner == PLAYER_TOWN else "razes"), wname, _site_name(site_id)])
 	for w: String in late_game.built:
@@ -6307,6 +6323,7 @@ func claim_title(owner: String, title: String) -> bool:
 	if title_claim_reason(owner, title) != "":
 		return false
 	late_game.claim(title, owner, clock)
+	chron("title_claimed", owner, "", {"thing": String(LateGame.title_def(title).get("name", title))})
 	if title == "treasurer":
 		late_game.next_levy = 0.0
 	_late_say("title_claimed", owner, "%s %s the title of %s (+1 crown)" % [_them_name(owner).capitalize(),
@@ -6384,6 +6401,9 @@ func _late_titles_step() -> void:
 		var w: String = String(r["winner"])
 		var l: String = String(r["loser"])
 		var score: String = "%s-%s" % [str(snappedf(float(t.get(w, 0.0)), 0.1)), str(snappedf(float(t.get(l, 0.0)), 0.1))]
+		if w != String(r.get("holder", w)):
+			chron("title_stolen", w, l, {"thing": tname})
+			_chron_grieve(l, w, "title_stolen", {"thing": tname})
 		_late_say("title_result", w, "%s %s the vote for %s (%s)" % [_them_name(w).capitalize(), "win" if w == PLAYER_TOWN else "wins", tname, score])
 	# Holders who lost every town lose their titles.
 	for title: String in late_game.titles.keys():
@@ -6469,6 +6489,7 @@ func start_crisis(kind: String, town_id: String = "") -> Dictionary:
 		_:
 			return {}
 	c["text"] = text
+	chron("crisis", String(c.get("target", "")), "", {"thing": text})
 	_late_say("crisis", String(c.get("target", "")), "CRISIS: %s" % text)
 	for o: String in lords():
 		if o != PLAYER_TOWN and towns_held(o) > 0:
@@ -6900,6 +6921,7 @@ func propose_joint_attack(from: String, to: String, target: String, at_clock: fl
 		if theirs != null and theirs.disband_on_return and theirs.location() == theirs.origin:
 			disband_army(theirs.id)
 		if from == PLAYER_TOWN:
+			v["reason"] = _chron_reason(String(v["reason"]), to, from)
 			_lord_say(to, "refuse", {}, true)
 			log_event("%s refuses the joint attack: %s" % [owner_name(to), String(v["reason"])])
 		if not _is_human(from) and mine.disband_on_return and mine.location() == mine.origin:
@@ -7001,6 +7023,8 @@ func _break_op(o: Dictionary, by: String, why: String) -> void:
 	var other: String = String(o["b"]) if String(o["a"]) == by else String(o["a"])
 	diplomacy.change(by, other, int(AllianceOps.c("joint_ops", "break_relation", -30)))
 	rivalry.hurt_by(other, by, AllianceOps.c("joint_ops", "break_grudge", 3.0))
+	chron("joint_broken", by, other, {"place": _op_place(o)})
+	_chron_grieve(other, by, "joint_broken", {"place": _op_place(o)})
 	if by == PLAYER_TOWN or other == PLAYER_TOWN:
 		log_event("Joint attack on %s %s by %s: trust with %s falls" % [_op_place(o), why, _them_name(by), _them_name(other)])
 	if other != PLAYER_TOWN:
@@ -8180,6 +8204,7 @@ func _life_event(t: Town, ev: String) -> void:
 			text = "The strike in %s is over" % t.display_name
 		"revolt":
 			text = "%s rises in revolt against %s!" % [t.display_name, _them_name(t.owner)]
+			chron("revolt", t.owner, "", {"place": t.display_name})
 			_life_revolt(t)
 	if t.owner == PLAYER_TOWN:
 		log_event(text)
@@ -8311,7 +8336,7 @@ func _life_ai_step() -> void:
 # Bookkeeping and rules live in SiegeWarfare (scripts/sim/siege_warfare.gd);
 # this section invests sites, builds engines, starves towns, runs sallies and
 # relief battles and launches the assault from a camp. Tuning: data/siege.json,
-# GDD section 46.
+# GDD section 47.
 
 ## A camp opened / changed / closed at `site_id` (siege panel, map camp).
 signal siege_changed(site_id: String)
@@ -9205,3 +9230,234 @@ func _siege_ai_defender(c: Dictionary, t: Town) -> void:
 		var ratio: float = AiController.power(mine) / maxf(AiController.power(_camp_units(c)), 1.0)
 		if SiegeWarfare.sally_now(ratio, float(c["morale"]), bool(c["starving"])):
 			siege_sally(t.id, me)
+# --- Issue #214: living chronicle (moments, named heroes, grievances) ---
+# Bookkeeping lives in Chronicle (scripts/sim/chronicle.gd); this section turns
+# match events into chronicle moments. Event-driven only: no per-tick cost.
+# Tuning: data/chronicle.json, GDD section 47.
+
+## A moment was recorded: {"id", "t", "kind", "drama", "text", "owners", ...}.
+signal chronicle_moment(entry: Dictionary)
+## A commander or company earned a name (hero record, see Chronicle.add_hero).
+signal hero_named(hero: Dictionary)
+
+var chronicle := Chronicle.new()
+
+
+func _chron_reset() -> void:
+	chronicle = Chronicle.new()
+	chronicle.reset(match_seed)
+	for o: String in lords():
+		chronicle.note_held(o, towns_held(o))
+	if not match_finished.is_connected(_chron_end):
+		match_finished.connect(_chron_end)
+	if not caravan_ambushed.is_connected(_chron_caravan):
+		caravan_ambushed.connect(_chron_caravan)
+	if not engagement_ended.is_connected(_chron_engagement):
+		engagement_ended.connect(_chron_engagement)
+
+
+## Great battles: every fight with at least great_battle_units soldiers.
+func _chron_engagement(e: Engagement) -> void:
+	var n: int = 0
+	for k: Variant in e.joined_units:
+		for u: String in (e.joined_units[k] as Dictionary):
+			n += int(e.joined_units[k][u])
+	var cfg: Dictionary = Chronicle.cfg()
+	if n < int(cfg.get("great_battle_units", 40)) or e.sides[0].is_empty():
+		return
+	var att: String = (e.sides[0][0] as Army).owner
+	var s: Town = site(e.site_id)
+	var def: String = (e.sides[1][0] as Army).owner if not e.sides[1].is_empty() else (s.owner if s != null else "")
+	if e.siege and s != null and s.owner == att and def == att:
+		def = ""
+	var w: int = e.winner_side()
+	if w < 0:
+		return
+	var a: String = att if w == BattleSim.ATTACKER else def
+	var b: String = def if w == BattleSim.ATTACKER else att
+	if not _chron_real(a) and not _chron_real(b):
+		return
+	var bonus: float = float(n - int(cfg.get("great_battle_units", 40))) / 10.0 * float(cfg.get("great_battle_bonus_per_10", 2))
+	chron("great_battle", a, b, {"n": n, "place": battle_place(e)}, minf(bonus, 40.0))
+
+
+static func _chron_real(o: String) -> bool:
+	return o != "" and o != "neutral" and o != "bandits"
+
+
+## Name of a lord inside a chronicle line ("the Baron", "the Lord of Ashford").
+func chron_name(o: String) -> String:
+	if o == PLAYER_TOWN:
+		var home: Town = town(PLAYER_TOWN)
+		return "the Lord of %s" % home.display_name if home != null else "the Lord"
+	if o == "bandits":
+		return "bandits"
+	var n: String = owner_name(o)
+	return "the " + n.substr(4) if n.begins_with("The ") else n
+
+
+## Records a moment with `a` as actor and `b` as the other lord.
+func chron(kind: String, a: String, b: String = "", vars: Dictionary = {}, bonus: float = 0.0) -> Dictionary:
+	var v: Dictionary = vars.duplicate()
+	v["a"] = chron_name(a)
+	v["b"] = chron_name(b) if b != "" else "their foes"
+	var owners: Array = []
+	for o: String in [a, b]:
+		if _chron_real(o) and not owners.has(o):
+			owners.append(o)
+	var e: Dictionary = chronicle.record(kind, clock, v, owners, bonus, PLAYER_TOWN)
+	if not e.is_empty():
+		chronicle_moment.emit(e)
+	return e
+
+
+## Grievance `victim` holds against `culprit` (AI lords only remember).
+func _chron_grieve(victim: String, culprit: String, kind: String, vars: Dictionary = {}) -> void:
+	if victim == PLAYER_TOWN or not _chron_real(victim) or not _chron_real(culprit):
+		return
+	chronicle.grieve(victim, culprit, kind, clock, vars)
+
+
+## Adds a remembered grievance to an AI lord's line to the player.
+func _chron_memory(m: Dictionary) -> void:
+	if not String(m.get("kind", "")) in ["threat", "taunt", "refuse", "betrayed"]:
+		return
+	var line: String = chronicle.memory_line(String(m["owner"]), PLAYER_TOWN)
+	if line != "":
+		m["text"] = "%s %s" % [String(m["text"]), line]
+		m["memory"] = true
+
+
+## "...; and you broke our joint attack at Redmoor" for a refusal reason.
+func _chron_reason(reason: String, by: String, against: String) -> String:
+	var g: String = chronicle.grievance(by, against)
+	return reason if g == "" else "%s; and %s" % [reason, g]
+
+
+## Hero speech: AI heroes in the lord feed, the player's in the event log.
+func _chron_herald(owner: String, text: String) -> void:
+	if owner == PLAYER_TOWN:
+		log_event(text)
+	elif _chron_real(owner) and arc_enabled:
+		lord_message.emit(voice.speak(owner, "hero", clock, text))
+
+
+## Heroes: deeds after a battle; epithets, company names and hero deaths.
+func _chron_battle(e: Engagement, a: Army, c: Commander, won: bool, killed: int, fate: String, place: String) -> void:
+	var side: int = e.side_of(a)
+	var enemy: String = ""
+	for o: Army in e.sides[1 - side]:
+		enemy = o.owner
+		break
+	if enemy == "" and side == 0:
+		var s: Town = site(e.site_id)
+		enemy = s.owner if s != null else ""
+	if not Rivalry._real(a.owner):
+		return
+	var rank: int = Commander.vet_rank(a.veterancy)
+	if rank >= Chronicle.company_rank() and chronicle.hero("a%d" % a.id).is_empty():
+		var home: Town = site(a.origin)
+		var cname: String = Chronicle.company_name(a.id, home.display_name if home != null else "the realm")
+		var h: Dictionary = chronicle.add_hero("a%d" % a.id, cname, "", a.owner,
+			"%s company of %s" % [Commander.vet_rank_name(a.veterancy), a.name if a.name != "" else "the army"], "company", clock)
+		chron("company_named", a.owner, "", {"army": a.name if a.name != "" else "army", "hero": cname, "place": place})
+		hero_named.emit(h)
+	if c == null:
+		return
+	var key: String = "c%d" % c.id
+	if fate == "killed":
+		if chronicle.hero_fell(key, c.fate):
+			chron("hero_fell", c.owner, enemy, {"hero": c.hero_name(), "place": place})
+			_chron_grieve(c.owner, enemy, "hero_fell", {"hero": c.hero_name(), "place": place})
+			_chron_herald(c.owner, "%s has fallen at %s." % [c.hero_name(), place])
+		return
+	var mine: int = 0
+	var theirs: int = 0
+	for s: int in 2:
+		var n: int = 0
+		for o: Army in e.sides[s]:
+			for u: String in (e.joined_units.get(o.id, {}) as Dictionary):
+				n += int(e.joined_units[o.id][u])
+		if s == BattleSim.DEFENDER:
+			for u: String in (e.joined_units.get(Engagement.GARRISON_KEY, {}) as Dictionary):
+				n += int(e.joined_units[Engagement.GARRISON_KEY][u])
+		if s == side:
+			mine = n
+		else:
+			theirs = n
+	var ratio: float = float((Chronicle.cfg().get("heroes", {}) as Dictionary).get("outnumbered_ratio", 1.6))
+	var outnumbered: bool = mine > 0 and float(theirs) >= float(mine) * ratio
+	var captured: bool = won and side == BattleSim.ATTACKER and e.siege and e.sim.captured
+	var got: Dictionary = chronicle.note_deeds(c.id, won, side == BattleSim.DEFENDER and e.siege, place, killed,
+		outnumbered, captured, fate == "wounded")
+	if got.is_empty() or c.epithet != "":
+		return
+	c.epithet = String(got["epithet"])
+	var h2: Dictionary = chronicle.add_hero(key, c.name, c.epithet, c.owner, String(got["deed"]), "commander", clock)
+	chron("hero_named", c.owner, "", {"hero": c.hero_name(), "deed": String(got["deed"]), "place": place})
+	e.commander_notes.append("%s is now called %s, %s" % [c.name, c.hero_name(), String(got["deed"])])
+	_chron_herald(c.owner, "Songs begin of %s, %s." % [c.hero_name(), String(got["deed"])])
+	hero_named.emit(h2)
+
+
+## Siege outcome: a town captured (or a lord's last), or a siege broken.
+func _chron_siege(e: Engagement, dest: Town, att_owner: String, def_owner: String, captured: bool) -> void:
+	if captured:
+		chron("town_captured", att_owner, def_owner, {"place": dest.display_name})
+		_chron_grieve(def_owner, att_owner, "town_captured", {"place": dest.display_name})
+		if _chron_real(def_owner) and towns_held(def_owner) == 0:
+			chron("lord_falls", def_owner, att_owner, {"place": dest.display_name})
+		for o: String in [def_owner, att_owner]:
+			if not _chron_real(o):
+				continue
+			var held: int = towns_held(o)
+			var k: String = chronicle.note_held(o, held)
+			if k != "":
+				chron(k, o, "", {"n": held, "place": dest.display_name})
+		return
+	if e.winner_side() != BattleSim.DEFENDER or not _chron_real(def_owner):
+		return
+	var relief: bool = false
+	for a: Army in e.sides[1]:
+		if a.owner != def_owner or a.origin != dest.id:
+			relief = true
+	var broke: bool = relief or e.breach_age >= 0.0
+	if not broke:
+		return
+	if relief:
+		chron("relief", att_owner, def_owner, {"place": dest.display_name})
+	else:
+		chron("siege_broken", def_owner, att_owner, {"place": dest.display_name})
+
+
+func _chron_caravan(c: Dictionary, by: String, place: String, taken: bool) -> void:
+	var gold: int = int(c.get("gold", 0))
+	if not taken or gold < int(Chronicle.cfg().get("caravan_min_gold", 150)):
+		return
+	var owner: String = String(c.get("owner", ""))
+	chron("caravan_lost", owner, by, {"gold": gold, "place": place}, minf(30.0, float(gold) / 50.0))
+	_chron_grieve(owner, by, "caravan_lost", {"place": place})
+
+
+func _chron_end(winner: String, reason: String) -> void:
+	var how: Dictionary = {"crowns": "claims the crown of Lumbria", "last_lord": "stands alone as the last lord",
+		"time": "holds the most crowns when time runs out", "defeat": "outlasts every rival", "towns": "holds the realm"}
+	if winner == "":
+		return
+	chron("match_end", winner, "", {"thing": String(how.get(reason, "wins the realm")), "place": "minute %d" % int(clock / 60.0)})
+
+
+## One line on how the realm ended (end-screen scroll and shared text).
+func realm_fate() -> String:
+	var parts: PackedStringArray = []
+	for o: String in lords():
+		parts.append("%s %d town%s" % [owner_name(o), towns_held(o), "" if towns_held(o) == 1 else "s"])
+	var who: String = owner_name(match_winner) if match_winner != "" else ""
+	var head: String = ("%s rule%s Lumbria after %s." % [who, "" if match_winner == PLAYER_TOWN else "s", format_clock(clock)]) \
+		if who != "" else "The realm is still contested after %s." % format_clock(clock)
+	return "%s Held: %s." % [head, ", ".join(parts)]
+
+
+## Clipboard text of this match's chronicle.
+func chronicle_text() -> String:
+	return chronicle.share_text("The Chronicle of Lumbria", realm_fate())

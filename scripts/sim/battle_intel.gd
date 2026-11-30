@@ -74,7 +74,7 @@ static func panel_data(game: Node, e: Engagement, viewer: String) -> Dictionary:
 static func army_row(game: Node, e: Engagement, a: Army, side: int, groups: Dictionary, viewer: String) -> Dictionary:
 	var cmd: String = ""
 	if a.commander != null:
-		cmd = "%s (L%d)" % [a.commander.name, a.commander.level]
+		cmd = "%s (L%d)" % [a.commander.hero_name(), a.commander.level]
 	elif e.commanders_in.has(a.id):
 		var c: Dictionary = e.commanders_in[a.id]
 		cmd = "%s (L%d, fallen)" % [String(c["name"]), int(c["level"])]

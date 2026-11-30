@@ -26,6 +26,8 @@ var victories: int = 0
 var kills: int = 0
 ## Where and how this commander fell ("" while alive).
 var fate: String = ""
+## Issue #214: epithet earned from deeds ("the Unbroken"), "" until named.
+var epithet: String = ""
 ## A trait pick is owed (reached trait_level; the AI / auto pick resolves it).
 var trait_pick_pending: bool = false
 
@@ -213,7 +215,12 @@ func wound(seconds: float = -1.0) -> void:
 func kill(where: String) -> void:
 	status = Status.DEAD
 	wounded_left = 0.0
-	fate = "%s fell at %s" % [name, where]
+	fate = "%s fell at %s" % [hero_name(), where]
+
+
+## Issue #214: "Edric the Unbroken" once named, else "Edric".
+func hero_name() -> String:
+	return "%s %s" % [name, epithet] if epithet != "" else name
 
 
 ## Ticks the wound timer. True on the step the commander is fit again.
@@ -237,7 +244,7 @@ func traits_text() -> String:
 
 ## "Sir Aldric · L2 · Iron Will, Hawkeye" (+ "wounded 1:20" / "fallen").
 func summary() -> String:
-	var s: String = "%s · L%d · %s" % [name, level, traits_text()]
+	var s: String = "%s · L%d · %s" % [hero_name(), level, traits_text()]
 	match status:
 		Status.WOUNDED:
 			s += " · wounded"

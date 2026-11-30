@@ -478,7 +478,7 @@ func resolve_contests(clock: float, weight_of: Callable) -> Array[Dictionary]:
 		if won:
 			titles[title] = {"owner": ch, "since": clock}
 			bump("titles_won_by_contest")
-		out.append({"title": title, "winner": ch if won else h, "loser": h if won else ch, "tally": t})
+		out.append({"title": title, "winner": ch if won else h, "loser": h if won else ch, "tally": t, "holder": h})
 	return out
 
 

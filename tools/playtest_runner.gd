@@ -717,6 +717,7 @@ func _run_summary() -> Dictionary:
 		"trade_roads": _trade_roads_summary(),
 		"town_life": (_g().town_life.stats as Dictionary).duplicate(true),
 		"sieges": _g().sieges.summary(),
+		"chronicle": _chronicle_summary(),
 	}
 	var owners: Array[String] = _g().lords()
 	var most_towns: int = 0
@@ -735,6 +736,43 @@ func _run_summary() -> Dictionary:
 		if t != null and t.owner != String(original[id]):
 			(summary["changed_towns"] as Array).append({"town": id, "from": original[id], "to": t.owner})
 	return summary
+
+
+## Issue #214: chronicle entries, drama histogram and heroes of this run.
+func _chronicle_summary() -> Dictionary:
+	var ch: Chronicle = _g().chronicle
+	var out: Dictionary = (ch.stats as Dictionary).duplicate(true)
+	var top: Array = []
+	for e: Dictionary in ch.top(3):
+		top.append("%s %d" % [String(e["kind"]), int(e["drama"])])
+	out["top"] = top
+	return out
+
+
+## Issue #214: one summary line over every run's chronicle stats.
+static func chronicle_line(runs: Array) -> String:
+	var n: int = maxi(1, runs.size())
+	var tot: Dictionary = {"recorded": 0, "heroes": 0, "companies": 0, "hero_deaths": 0, "grievances": 0, "memories": 0}
+	var kinds: Dictionary = {}
+	var buckets: Array = []
+	for run: Dictionary in runs:
+		var c: Dictionary = (run.get("summary", {}) as Dictionary).get("chronicle", {})
+		for k: String in tot:
+			tot[k] = int(tot[k]) + int(c.get(k, 0))
+		for k: String in (c.get("by_kind", {}) as Dictionary):
+			kinds[k] = int(kinds.get(k, 0)) + int(c["by_kind"][k])
+		var b: Array = c.get("buckets", [])
+		if buckets.size() < b.size():
+			buckets.resize(b.size())
+			for i: int in buckets.size():
+				if buckets[i] == null:
+					buckets[i] = 0
+		for i: int in b.size():
+			buckets[i] = int(buckets[i]) + int(b[i])
+	return "Chronicle: %.1f entries per match (%d total), drama buckets %s (edges %s), by kind %s. Heroes named %d (%.1f per match), companies %d, hero deaths %d. Grievances %d, recalled in lord lines %d." % [
+		float(tot["recorded"]) / float(n), int(tot["recorded"]), JSON.stringify(buckets),
+		JSON.stringify(Chronicle.cfg().get("drama_buckets", [])), JSON.stringify(kinds), int(tot["heroes"]),
+		float(tot["heroes"]) / float(n), int(tot["companies"]), int(tot["hero_deaths"]), int(tot["grievances"]), int(tot["memories"])]
 
 
 ## Issue #202: caravans, ambushes, tolls and embargoes of this run.
@@ -1271,6 +1309,7 @@ static func markdown(report: Dictionary) -> String:
 	lines.append("Ask ratios: %s." % _json_inline(agg["ask_ratios"]))
 	lines.append(trade_roads_line(report["runs"], dip))
 	lines.append(sieges_line(report["runs"]))
+	lines.append(chronicle_line(report["runs"]))
 	if String(meta.get("player_mode", "ai")) == "human_like":
 		lines.append_array(human_markdown(report))
 	return "\n".join(lines)

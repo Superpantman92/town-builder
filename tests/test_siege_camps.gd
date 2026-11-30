@@ -294,7 +294,7 @@ func test_old_save_gets_fresh_sieges() -> void:
 	Game.sieges.camps["x"] = {}
 	assert_eq(SaveGame.restore(Game, snap, 7), "")
 	assert_true(Game.sieges.camps.is_empty())
-	assert_eq(SaveGame.VERSION, 8)
+	assert_eq(SaveGame.VERSION, 9)
 
 
 func test_siege_panel_shows_camp_and_plan() -> void:
