@@ -103,6 +103,8 @@ func refresh() -> void:
 
 func save_slot(slot: String) -> String:
 	var err: String = Game.save_match(slot)
+	if err.is_empty() and is_inside_tree():
+		get_tree().call_group("context_hints", "save_progress", slot)
 	status.text = err if err != "" else "Saved to %s." % slot_title(slot)
 	refresh()
 	return err
@@ -115,5 +117,6 @@ func load_slot(slot: String) -> String:
 		return err
 	loaded.emit(slot)
 	if change_scene_on_load and is_inside_tree():
+		Game.set_meta(ContextHints.LOAD_SLOT, slot)
 		get_tree().change_scene_to_file(MAIN_SCENE)
 	return ""

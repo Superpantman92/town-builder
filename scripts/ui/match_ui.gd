@@ -35,7 +35,7 @@ var report_panel: Control
 ## Issue #170: live battle panel (click a battle, the minimap X or ".").
 var battle_panel: BattlePanel
 var siege_panel: SiegePanel
-## Issue #170: ? / F1 shortcut overlay.
+## Keyboard shortcut reference (F1 by default).
 var hotkey_overlay: HotkeyOverlay
 ## Issue #170: event log filter buttons and the shown category.
 var log_filters: HBoxContainer

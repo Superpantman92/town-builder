@@ -632,7 +632,7 @@ The 30/45/60-minute AI harness drove round 3; the full before/after tables and r
 - **Live battle panel**: click a battle on the map (inside the 40 m engagement ring), its minimap X, or press **.**. Shows both sides (commander + level, stance, veterancy rank), terrain, gate / capture %, live counts per unit type with health and morale bars, the last **6** COUNTER! / shield-wall / volley lines (repeats within **3 s** merge as "x3"), and a projected outcome bar = share of remaining fighting power (Σ hp × mean damage / interval × stance dealt).
 - **Mid-battle commands** (your armies): stance, **Retreat**, **Commit reserves** (nearest idle army within **140** map units: Attack for an enemy siege, Defend Walls for your own, Halt at the nearest road point for a road battle), **Focus target** (melee treat enemy ranged / siege as **0.4×** as far when choosing a target). Tuning: `data/tactics.json`.
 - A siege's garrison now counts as the defending side when a second army arrives, so reserves can join an assault on a garrison-only town (before, they turned home).
-- **UX**: **F1 / ?** opens a shortcut overlay grouped by context (Anywhere, each selection's grid, battle panel, camera). Event log filters All / Combat / Economy / Diplomacy / Events; the same line again within **30 s** folds into "(x3)" without a new toast. Every blocked command-panel action names its reason (audit test); shortfalls name the numbers ("Short 40 wood"), board limits show counts ("Trade board full (12/12)").
+- **UX**: **F1** opens a shortcut overlay grouped by context (Anywhere, each selection's grid, battle panel, camera). Event log filters All / Combat / Economy / Diplomacy / Events; the same line again within **30 s** folds into "(x3)" without a new toast. Every blocked command-panel action names its reason (audit test); shortfalls name the numbers ("Short 40 wood"), board limits show counts ("Trade board full (12/12)").
 
 ## 31. Balance round 4
 
@@ -1110,3 +1110,10 @@ The Diplomacy panel has a peace terms builder per lord at war (tribute slider, c
 ### Human-like player
 
 The harness bot (`data/ai.json` `human_like_player`) sues for peace at war score **-0.3** or lower (every **2 min**, conceding the counter-terms if the first ones are blocked). It demands fealty once at **0.6+**, buys its freedom or rebels when it can, releases hostages after **5 min** and tries one marriage every **4 min** from minute **7** with the lord it likes best.
+
+
+## 49. Onboarding and encyclopedia (issue #216)
+
+- **How to Play** in the title and pause menus introduces the current systems with illustrated cards linked to the encyclopedia. In a match, **?** opens the encyclopedia and pauses play. The pause menu also lists it. **F1** by default opens the keyboard shortcuts.
+- The encyclopedia searches across categories and shows the current definitions for units, buildings, roads, combat, diplomacy, trade, and the late game.
+- First encounters such as caravan ambushes, joint attack requests, crises, and title contests show dismissible links to their articles. The hint history follows the save slot in `user://onboarding.cfg`. **Don't show hints** in Settings turns off these cards.

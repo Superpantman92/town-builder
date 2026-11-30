@@ -27,6 +27,7 @@ var banner: Control
 var combat_alert: Control
 var tut: Control
 var tips_card: Control
+var context_hints: ContextHints
 var arc_hud: Control
 var title_ceremony: TitleCeremony
 var campaign_result: ScreenPanel
@@ -159,6 +160,10 @@ func _ready() -> void:
 	_right_cards.move_child(arc_hud, 0)
 	lord_feed = LordFeed.new()
 	_left_cards.add_child(lord_feed)
+	context_hints = ContextHints.new()
+	context_hints.article_requested.connect(ui.menu_popup.open_encyclopedia)
+	_left_cards.add_child(context_hints)
+	_left_cards.move_child(context_hints, 0)
 	_left_cards.move_child(ui.toasts, -1)
 	hover_card = HoverCard.new()
 	hover_card.theme = UiTheme.get_theme()
@@ -294,7 +299,10 @@ func autosave_now() -> String:
 	autosave_timer = 0.0
 	if Game.match_over:
 		return ""
-	return SaveGame.autosave(Game)
+	var slot: String = SaveGame.autosave(Game)
+	if not slot.is_empty() and context_hints != null:
+		context_hints.save_progress(slot)
+	return slot
 
 
 ## Autosave when the window loses focus or the browser tab is hidden.
@@ -484,7 +492,7 @@ func focus_selection() -> void:
 		focus_player()
 
 
-## F1 / ?: the hotkey overlay (issue #170).
+## F1 by default opens the keyboard shortcut list.
 func toggle_hotkeys() -> void:
 	ui.toggle_hotkey_overlay()
 
@@ -595,8 +603,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		var key: int = input.keycode
 		if input.alt_pressed or input.ctrl_pressed or input.meta_pressed:
 			return
-		if (key == KEY_QUESTION or (key == KEY_SLASH and input.shift_pressed)) and not ui.menu_popup.visible:
-			toggle_hotkeys()
+		if key == KEY_QUESTION or (key == KEY_SLASH and input.shift_pressed):
+			ui.hotkey_overlay.close()
+			ui.menu_popup.encyclopedia_shortcut()
 			get_viewport().set_input_as_handled()
 			return
 		if input.shift_pressed and key != KEY_ESCAPE:

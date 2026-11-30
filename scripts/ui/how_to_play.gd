@@ -1,52 +1,107 @@
+class_name HowToPlay
 extends ScreenPanel
-## How to Play cheat sheet (C3): the rules in a few lines, then every key.
+## A short illustrated tour with links into the reference.
 
-var _keys: GridContainer
+signal article_requested(id: String)
 
 const TOPICS: Array = [
-	[Color(0.55, 0.38, 0.2), "Economy", "Nothing produces until you build it. Press Build: the camera frames your town and the free plots glow. Green outside plots take Woodcutter, Quarry, Iron Mine and Farm; gold plots inside the walls take Sawmill / Stonemason / Foundry / Mill (gold income) and every civic building. Esc or right-click leaves build mode. Gold is the only currency; every resource has a market price shown under it in the top bar. Town Hall 1/2/3 allows 7/11/15 plots and caps building levels. Outside plots give +25%, but every raided outer tile burns; repair it to produce again. Keep grain positive or units desert."],
-	[Color(0.7, 0.7, 0.72), "Select, then act", "Left-click anything: the bottom panel shows its portrait and its buttons. Click a building, then Upgrade. Click an empty plot, then Build. Every action is a button; right-click only repeats one."],
-	[Color(0.2, 0.4, 0.85), "Training", "Select the Military and press Train: every footman, spearman, slinger and archer trains there in one shared queue, grouped Infantry / Ranged with each unit's counters; higher Military levels unlock the better units. Catapults train at the Siege Workshop, which needs the Town Hall at its max level. Click a unit card for 1, Shift for 5, Ctrl for as many as you can afford. Every recruit joins your army wherever it is. The town centre only does Build Population (grain for citizens: each adds +2% output and eats 2 grain/min) and Upgrade."],
-	[Color(0.85, 0.6, 0.2), "Armies and orders", "Early on you have one army. The Army button selects it and centres the camera. Choose Attack or Raid and click a town. Military Intelligence (Military 2 research) unlocks Split and New Army. The Select Army shortcut then cycles your armies."],
-	[Color(0.75, 0.3, 0.2), "Combat", "Counters matter: footmen cut down archers in melee, archers and slingers shred footmen at range, spearmen guard catapults and stop charges, crossbows pierce armour, catapults smash walls but barely scratch troops. Archers get free volleys while the enemy closes, so put a melee screen in front. Stances on the army panel: Aggressive hits harder and takes more, Shield Wall shrugs off arrows but is slow and never chases, Skirmish lets archers back off from melee. Press the active stance again for Balanced. Every battle you fight or see files a report (click the toast, or Military tab > Battle Reports)."],
-	[Color(0.85, 0.15, 0.1), "Enemy towns", "Click a rival: Raid, Capture (pick an army, then Send), Offer Alliance, Trade, Send Gift, View Intel. A red banner warns you of incoming attacks."],
-	[Color(0.85, 0.6, 0.2), "Intel", "Enemy armies disappear outside your territory and the roads you can see. Build a Watchtower to see farther and learn more from attack warnings and advisor reports. The first report arrives at 10:00. Reopen it from the Log."],
-	[Color(0.88, 0.66, 0.16), "Trade and alliances", "Every town posts a standing ask per resource from minute one: N units for 1 gold, N 1..5. Hover a top-bar resource chip to set your ask, see the stock-market arrow and reserve, and List surplus. Hover Gold to buy from the cheapest seller first; a bid of K units per gold accepts sellers at K:1 or better, while Any price allows the Bank's 1.5g/unit fallback. The Bank always buys at 1g per 8 units. Market L1 (15 wood, 10 stone, 10s at Town Hall 1) unlocks posting and taking player-to-player resource-for-resource trades (no gold): 25/250/1000 units per offer, 3/4/5 active slots, no expiry, Take 1 or Take all, and a 10/12/15% seller / 5/6/8% taker gold bonus capped at 4/8/15g per rolling minute. The Bank matches compatible offers automatically. Embassy: allies share intel and can't attack each other."],
-	[Color(0.55, 0.25, 0.7), "Win", "Hold at least three quarters of the towns to win. You lose when your last town falls. No AI attacks you in the first 6 minutes."],
+	["maps", "terrain_ford", "Choose your map",
+		"Preview the layout in New Game. Classic has fixed capitals and alternate roads, Riverlands has contested crossings, Highlands has passes, and Crossroads has loops. Copy the seed to share a layout."],
+	["campaign", "crest", "Learn through play",
+		"Launch The Road to the Crown from Campaign, or enable Guided match in New Game for a skippable checklist. Campaign missions unlock in order, and optional objectives award stars."],
+	["economy", "town_hall", "Build a town",
+		"Select Build and choose a highlighted plot. Outside plots boost harvests and are exposed to raids. Inside plots house workshops and civic buildings. Upgrade the Town Hall for more space. Keep grain coming in to feed citizens and troops."],
+	["armies", "military", "Train and organize armies",
+		"Train soldiers at the Military and siege units at the Siege Workshop. Recruits are assigned automatically. Open Armies in the top bar to set a rally army, transfer stacks, split or merge. Research Military Intelligence to field more than one army."],
+	["routes", "terrain_forest", "Plan a march",
+		"Select an army, choose Attack or Raid, then select a target. Click a road junction first to preview a detour and its ETA. Fords slow armies, passes and bridges narrow the front, and marching on a forest track charts it on the minimap."],
+	["stances", "stance_defensive", "Fight and review",
+		"Mix melee and ranged units to cover their weaknesses. Choose a stance, then use terrain and commanders to protect your line. Select a battle to give live orders. Open its report for the outcome, counters and morale swings."],
+	["sieges", "siege_engine", "Take or defend a town",
+		"Raid exposed plots to plunder resources. To take a defended site, assault when you can breach it, or invest it to build siege engines and starve the garrison. Defenders can repair, sally, or send relief."],
+	["intel", "watchtower", "See enemies coming",
+		"Watchtower upgrades reveal more of the roads and improve warnings and advisor reports. Allies share sightings. Reopen an advisor report from the Log."],
+	["diplomacy", "embassy", "Make agreements",
+		"Open Diplomacy to propose a pact or alliance and answer requests from the lord feed. Use Together to stage a joint attack, or Ask aid when under threat. Negotiate terms to end a war."],
+	["market", "market", "Trade and earn gold",
+		"Use the top-bar resource controls to set reserves, sell surplus and buy with gold. Construct a Market to post or take barter offers. The Bank provides instant trades at its own rates."],
+	["caravans", "trader", "Protect trade on the road",
+		"Standing-ask purchases travel on caravans. Show their routes with Trade on the minimap. Set your route preference and escorts under Diplomacy → Trade, negotiate safe passage with a trade pact, or embargo a rival."],
+	["edicts", "build_population", "Manage town mood",
+		"Open Edicts & Mood to see what affects your people. Issue an edict to change production, trade or defence for a time. Your actions also shape your reputation with other lords."],
+	["wonders", "build", "Raise wonders and claim titles",
+		"Open Wonders & Titles from the crown strip. Pay for a wonder in stages, or claim a title when you are eligible. Titles bring bonuses and duties. Other lords can contest them and eligible lords can vote."],
+	["crises", "alert", "Respond to crises",
+		"An invasion, revolt, famine or succession dispute can change the late game. Follow the alert in the crown strip, then open Wonders & Titles to see who is affected and how you can respond."],
+	["winning", "crest", "Win the match",
+		"Use the crown strip to track the target and see who is ahead. Build up towns, take forts, win fights and reach milestones to earn crowns. Holding enough towns can also win. The end screen shares your match chronicle."],
+	["settings", "info", "Make the game easier to read",
+		"Settings offers text size, UI scale, high contrast, a color-blind palette, Reduce Motion and shortcut rebinding. Turn on Don't show hints there to hide first-time system hints."],
+	["photo_mode", "intel", "Take a photo",
+		"Open Photo from the pause menu to fly the camera, preview lighting and capture a PNG with the interface hidden."],
 ]
+
+var _keys: GridContainer
+var _article_button: Button
 
 
 func _init() -> void:
-	super("How to Play", Vector2(720, 520))
+	super("How to Play", Vector2(720, 560))
 	name = "HowToPlay"
-	for t: Array in TOPICS:
-		var row := HBoxContainer.new()
-		var chip := ColorRect.new()
-		chip.color = t[0]
-		chip.custom_minimum_size = Vector2(16, 16)
-		chip.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-		row.add_child(chip)
-		var l := RichTextLabel.new()
-		l.bbcode_enabled = true
-		l.fit_content = true
-		l.scroll_active = false
-		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		l.text = "[b][color=#E2B54A]%s[/color][/b]  %s" % [t[1], t[2]]
-		row.add_child(l)
-		content.add_child(row)
+	for topic: Array in TOPICS:
+		_add_card(topic)
 	add_heading("Touch controls")
-	add_text("Tap the map to select. Drag with one finger to pan, and pinch with two to zoom. Hold a site or road to use the selected army’s context order. While choosing a target or building plot, hold the map to cancel.")
-	add_heading("Keys")
-	_refresh_keys()
+	add_text("Tap to select, drag with one finger to pan and pinch to zoom. Hold a site or road to give the selected army a context order. Hold the map while choosing a target or plot to cancel.")
+	add_heading("Keyboard shortcuts")
+
+
+func _add_card(topic: Array) -> void:
+	var card := PanelContainer.new()
+	card.theme_type_variation = "Card"
+	content.add_child(card)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", UiTheme.GAP)
+	card.add_child(row)
+	var icon: TextureRect = UiTheme.icon_rect(topic[1], 48)
+	icon.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	row.add_child(icon)
+	var copy := VBoxContainer.new()
+	copy.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(copy)
+	var heading := Label.new()
+	heading.theme_type_variation = "Heading"
+	heading.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	heading.text = topic[2]
+	copy.add_child(heading)
+	var body := Label.new()
+	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	body.text = topic[3]
+	copy.add_child(body)
+	var more := Button.new()
+	more.name = "Read_" + String(topic[0])
+	more.text = "Read more"
+	more.accessibility_name = "Read more about " + heading.text.to_lower()
+	more.theme_type_variation = "TextLink"
+	more.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	more.custom_minimum_size.y = TouchMap.CONTROL_TARGET if TouchMap.available() else 28.0
+	more.pressed.connect(_open_article.bind(topic[0], more))
+	copy.add_child(more)
+
+
+func _open_article(id: String, button: Button) -> void:
+	_article_button = button
+	article_requested.emit(id)
+
+
+func return_from_article() -> void:
+	UiMotion.reveal(self)
+	if _article_button != null:
+		_article_button.grab_focus()
 
 
 func open() -> void:
-	_refresh_keys()
-	super()
-
-
-func _refresh_keys() -> void:
 	if _keys != null:
 		_keys.free()
 	_keys = Keybinds.build_grid()
 	content.add_child(_keys)
+	super()
