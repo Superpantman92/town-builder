@@ -78,7 +78,7 @@ Propose at Embassy for 10 gold; slots 1/2/2 by Embassy level. AI relations -100.
 - The Warlord (red): early raider; targets weakest/least-defended town, burns fields, rarely allies.
 - The Merchant (gold): trade economy; allies easily, mixed armies, goes after neutral forts.
 Loop every 15 s: 1) fix biggest economic deficit, keep grain surplus positive; 2) spend on personality priorities; 3) target by power ratio (own army / target's estimated defence): raid if > 1.05 or target outskirts undefended; capture if > 1.7 and has siege; 4) when warned: meet on road if own army >= attacker estimate, else hold at town.
-Difficulty (data/difficulty.json, section 27) multiplies AI production 0.8 / 1.0 / 1.25 and scales AI aggression, starting troops and event harshness. No AI attacks the player in the first 6 minutes (Easy 6, Normal 6, Hard 4).
+Difficulty (data/difficulty.json, section 27) multiplies AI production 0.7 / 0.9 / 1.25 and scales AI aggression, starting troops and event harshness. No AI attacks the player in its grace period (Easy 10 min, Normal 6, Hard 4; balance round 6).
 (Note: player's team is blue in art; give the Baron a different colour in-game if it clashes, e.g. purple/green.)
 
 ## 9. Win condition and start
@@ -147,7 +147,7 @@ Data lives in `data/ai.json` (AI, diplomacy, trade) and `data/units.json` (`mili
 - Intel and army visibility now follow the Phase E3a rules in section 20.
 - Meet on road: the banner offers all or half of the threatened town's garrison and an intercept node from the attacker's remaining path (nearest to the town first). Uses `Game.intercept`. Hold at town is the default.
 - AI loop every 15 s game time: defend (meet on road if own garrison power >= attacker estimate; estimate by its own intel level, see section 20), fix the lowest-stock resource field (grain first when grain net <= +0.1/min), one weighted build pick, one weighted train batch (only while grain net >= +0.3/min, batch 1–5, sized grain_net / 0.2), then attack. Power = sum count x hp x average damage; defence = garrison power x (1 + 10% per wall level), as far as its intel shows it (section 20). Strike force = army_share of the garrison (Baron 0.7, Warlord 0.9, Merchant 0.7), at least 5 units, one army out at a time. Raid if ratio > max(1.05, personality attack ratio) or its intel (L4+) shows the target has no garrison; capture if ratio > 1.7 (and > the personality ratio) and it has siege (forts are only captured). Personality attack ratios: Baron 1.8, Warlord 1.1, Merchant 1.3. Warlord targets the lowest defence and burns fields; the Merchant goes after forts. No AI target is the player before 300 s.
-- Difficulty multiplies AI production: Easy 0.8, Normal 1.0, Hard 1.25 (`Town.production_mult`).
+- Difficulty multiplies AI production: Easy 0.7, Normal 0.9, Hard 1.25 (`Town.production_mult`; balance round 6).
 - AI diplomacy: relations between AIs drift by sign(sum of their ally biases) each loop (Baron +10, Warlord -20, Merchant +25); two positive-bias AIs ally at >= +30. AI rivals post fair-ish board offers from surplus for their deficit (chance `ai_offer_chance` per loop) and buy one lot from a player offer when they want it (`ai_buy_chance`). The old pop-up 150-for-120 AI offer is retired; the trade board replaces it.
 - Market: 2 merchants per level x 50 carry caps a direct offer. Prototype: trades are delivered instantly (no walking carts yet). A Market is needed for direct offers. AI accepts a direct offer when relations >= 0, it keeps 5 spare of what it gives, the offer is fair (give value >= 0.8 x want value at Exchange base prices), and it needs what it gets (its deficit or it has less of it). A fair trade gives +5 relation. Fixed swap 3:1 (2:1 at Market L3). The trade board (section 7) is the primary path; its offers use escrow.
 - Exchange: uses the shared market mid in `Market` (docs/REDESIGN_ECONOMY_SLOTS.md section 11), clamped 0.7–1.5x base; buy = mid x (1 + spread/2) rounded up, sell = mid x (1 - spread/2) rounded down, with spread 5/3/1% at Market L1/L2/L3. There is no instant fee; buying never clamps goods away, it fills the room left and charges only for that amount. L3 Bulk Sell uses the mid price for up to 50 units once per 60s.
@@ -166,7 +166,7 @@ Data lives in `data/ai.json` (AI, diplomacy, trade) and `data/units.json` (`mili
 - Incoming-attack banner: [Defend Outskirts] [Defend Walls] [Meet on road] send the threatened town's garrison (formed into a new army) or the nearest free home army. Meet on road halts at the first node on the attacker's path the defender reaches 2 s before it, else at the town.
 
 ## 17. Phase C-b numbers (menus, settings, polish)
-- New Game: difficulty Easy / Normal / Hard (AI production x0.8 / x1.0 / x1.25), AI rivals 1-3 (Baron, then Warlord, then Merchant are active; the rest stay dormant: they grow and hold their walls but never form armies), seed (blank = random; Restart replays the same seed, difficulty and rival count).
+- New Game: difficulty Easy / Normal / Hard (AI production x0.7 / x0.9 / x1.25), AI rivals 1-3 (Baron, then Warlord, then Merchant are active; the rest stay dormant: they grow and hold their walls but never form armies), seed (blank = random; Restart replays the same seed, difficulty and rival count).
 - Settings: volume 0-100% (Master bus), UI scale 80-150% in 5% steps (root content scale; every panel, menu and button), edge scroll on/off, hotkey letters on buttons on/off. Saved to `user://settings.cfg`.
 - Train cards: click = 1, Shift-click = 5, Ctrl-click = the largest batch you can afford; +5 and Max buttons do the same.
 - Site name labels keep a constant on-screen size and fade from full at 95 m camera distance to hidden at 55 m, so they never cover the town view.
@@ -594,13 +594,13 @@ are in `docs/PLAYTEST_REPORT.md`.
 
 | key | Easy | Normal | Hard |
 | --- | --- | --- | --- |
-| `ai_income` (production) | 0.8 | 1.0 | 1.25 |
-| `ai_attack_ratio` (power ratio needed to attack) | x1.35 | x1.0 | x0.85 |
+| `ai_income` (production) | 0.7 | 0.9 | 1.25 |
+| `ai_attack_ratio` (power ratio needed to attack) | x1.5 | x1.0 | x0.85 |
 | `ai_min_army` (smallest strike force) | x1.5 | x1.0 | x0.8 |
 | `ai_think_interval` (AI loop) | x1.25 | x1.0 | x0.85 |
 | `ai_start_units` (AI starting garrison) | x0.5 | x1.0 | x1.5 |
 | `event_harshness` (bandits on you, plague speed, winter grain) | 0.6 | 1.0 | 1.3 |
-| `player_grace_s` (no AI / bandit attack on you) | 360 | ai.json 360 | 240 |
+| `player_grace_s` (no AI / bandit attack on you) | 600 | ai.json 360 | 240 |
 
 - The difficulty shows in New Game (one-line blurb), the end screen and the playtest summary (`--difficulty easy|normal|hard`).
 - Guided first match (`scripts/ui/tutorial.gd`): 10 objectives, each completed from game state or signals (`army_stance_changed`, `raid_launched`, `ask_changed`, `ui_milestone("report_read")`, `commanders_changed`, builds, training): Farm/Woodcutter, Town Hall upgrade, Military, two unit types, a stance, a raid, read a battle report, set a sell price, hire a second commander or reach commander L2, then the crown strip (Got it). The matching HUD control pulses gold. Skip step / End tutorial always work. Runs on the first match (Settings `guided_done`) and from New Game's "Guided match" box.

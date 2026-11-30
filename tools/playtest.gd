@@ -17,6 +17,8 @@ var _player_ai: bool = true
 var _arc: bool = true
 var _time_limit: int = 45
 var _difficulty: String = "normal"
+## Issue #182: --player ai | idle | human_like.
+var _player_mode: String = "ai"
 
 
 func _initialize() -> void:
@@ -45,6 +47,12 @@ func _initialize() -> void:
 			_seed_base = int(value)
 		elif arg == "--player-idle":
 			_player_ai = false
+		elif arg == "--player":
+			if value == "" and i + 1 < args.size():
+				i += 1
+				value = args[i]
+			_player_mode = value.replace("-", "_")
+			_player_ai = _player_mode != "idle"
 		elif arg == "--no-arc":
 			_arc = false
 		elif arg == "--time-limit":
@@ -80,10 +88,11 @@ func _run() -> void:
 	var runner: RefCounted = runner_script.new()
 	runner.seed_base = seed_base
 	runner.player_ai = player_ai
+	runner.player_mode = _player_mode
 	runner.difficulty = difficulty
 	runner.match_arc = _arc
 	runner.time_limit_min = _time_limit
-	print("Playtest: %d seed(s) x %.0f min, player AI: %s, difficulty: %s" % [seeds, minutes, player_ai, difficulty])
+	print("Playtest: %d seed(s) x %.0f min, player: %s, difficulty: %s" % [seeds, minutes, _player_mode if player_ai else "idle", difficulty])
 	var started: int = Time.get_ticks_msec()
 	var report: Dictionary = runner.run(seeds, minutes)
 	runner.shutdown()
@@ -91,7 +100,7 @@ func _run() -> void:
 
 	var dir_path: String = "user://playtest"
 	DirAccess.make_dir_recursive_absolute(dir_path)
-	var stamp: String = Time.get_datetime_string_from_system().replace(":", "-")
+	var stamp: String = "%s_%d" % [Time.get_datetime_string_from_system().replace(":", "-"), OS.get_process_id()]
 	var path: String = "%s/playtest_%s.json" % [dir_path, stamp]
 	var file: FileAccess = FileAccess.open(path, FileAccess.WRITE)
 	if file == null:

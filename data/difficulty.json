@@ -1,22 +1,26 @@
 {
 	"default": "normal",
-	"order": ["easy", "normal", "hard"],
+	"order": [
+		"easy",
+		"normal",
+		"hard"
+	],
 	"levels": {
 		"easy": {
 			"name": "Easy",
-			"blurb": "Rivals earn less, wait 6 minutes before attacking you and strike only when clearly stronger. Gentler events.",
-			"ai_income": 0.8,
-			"ai_attack_ratio": 1.35,
+			"blurb": "Rivals earn less, wait 10 minutes before attacking you and strike only when clearly stronger. Gentler events.",
+			"ai_income": 0.7,
+			"ai_attack_ratio": 1.5,
 			"ai_min_army": 1.5,
 			"ai_think_interval": 1.25,
 			"ai_start_units": 0.5,
 			"event_harshness": 0.6,
-			"player_grace_s": 360
+			"player_grace_s": 600
 		},
 		"normal": {
 			"name": "Normal",
 			"blurb": "The intended match: rivals play by the same rules as you.",
-			"ai_income": 1.0,
+			"ai_income": 0.9,
 			"ai_attack_ratio": 1.0,
 			"ai_min_army": 1.0,
 			"ai_think_interval": 1.0,
