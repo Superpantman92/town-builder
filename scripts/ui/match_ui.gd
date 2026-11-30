@@ -883,7 +883,7 @@ func _show_current_route() -> void:
 		return
 	var a: Army = selected_army()
 	if a != null and a.state == Army.State.MARCHING:
-		route_preview.call("show_route", a.path, a.travelled, a.eta())
+		route_preview.call("show_route", a.path, a.travelled, Game.army_eta(a))
 	else:
 		route_preview.call("clear")
 

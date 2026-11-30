@@ -1,6 +1,13 @@
 {
 	"_comment": "Combat v3 (issue #161): terrain at battle sites. Road edges ('a|b', either order) and nodes get a type; unlisted = open field. A battle on a node (a halted interceptor, a town's outskirts) uses the node's type, else the edge's. Sieges fight at the wall and ignore terrain. GDD section 25.",
 	"default": "open",
+	"routes": {
+		"road": {"name": "Main road", "march_speed": 1.0},
+		"ford": {"name": "Ford", "march_speed": 0.75, "chokepoint": true},
+		"pass": {"name": "Pass", "march_speed": 1.0, "chokepoint": true},
+		"track": {"name": "Forest track", "march_speed": 1.0},
+		"bridge": {"name": "Bridge", "march_speed": 1.0, "chokepoint": true}
+	},
 	"types": {
 		"open": {"name": "Open field", "short": "No modifiers"},
 		"forest": {"name": "Forest", "short": "Ranged accuracy -30%, no Skirmish kiting", "ranged_accuracy": 0.7, "no_kite": true},
@@ -16,7 +23,9 @@
 		"wp_n_in": "ford",
 		"wp_nw": "forest",
 		"wp_se": "forest",
-		"exchange": "bridge"
+		"exchange": "bridge",
+		"grey_pass": "pass", "red_pass": "pass",
+		"ashwood": "forest", "gold_track": "forest"
 	},
 	"edges": {
 		"player|wp_sw": "forest",
@@ -30,6 +39,11 @@
 		"exchange|wp_e": "bridge",
 		"player|wp_s": "open",
 		"baron|wp_n": "hill",
-		"wp_ne|fort_east": "hill"
+		"wp_ne|fort_east": "hill",
+		"player|ashwood": "forest", "ashwood|crossroads": "forest",
+		"east_cross|gold_track": "forest", "gold_track|merchant": "forest",
+		"baron|grey_pass": "pass", "grey_pass|north_cross": "pass",
+		"east_north|red_pass": "pass", "red_pass|warlord": "pass",
+		"crossroads|wp_s_in": "ford", "north_cross|wp_n_in": "ford"
 	}
 }

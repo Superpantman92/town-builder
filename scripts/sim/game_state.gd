@@ -599,7 +599,7 @@ func send_army(from_town: String, target: String, p_units: Dictionary, mode: Arm
 	army_sent.emit(a)
 	resources_changed.emit(from_town)
 	if t.owner == "player":
-		log_event("%s sent: %d units to %s, ETA %s" % [a.mode_name(), a.size(), site(target).display_name, format_clock(a.eta())])
+		log_event("%s sent: %d units to %s, ETA %s" % [a.mode_name(), a.size(), site(target).display_name, format_clock(army_eta(a))])
 	return a
 
 
@@ -755,6 +755,7 @@ func intel_report(army_id: int, viewer: String) -> Dictionary:
 	var w: Dictionary = warnings[army_id]
 	var t: Town = site(w["town"])
 	var r: Dictionary = Intel.report(a, intel_level(viewer), t.unit_count(), float(w["skew"]))
+	r["eta"] = army_eta(a) * (1.0 if intel_level(viewer) >= 1 else float(w["skew"]))
 	r["town"] = w["town"]
 	return r
 
@@ -2502,7 +2503,7 @@ func _step_walker(a: Army, dt: float) -> void:
 		if not a.off_road:
 			var goal: String = _reinforce_goal(dest)
 			_route_walker(a, goal)
-			if a.advance(dt):
+			if _advance_on_roads(a, dt):
 				var here: Vector3 = a.position(roads)
 				a.off_road = true
 				a.world_pos = here
@@ -2511,7 +2512,7 @@ func _step_walker(a: Army, dt: float) -> void:
 		_walk_off_road(a, dest, dt)
 		return
 	_route_walker(a, _reinforce_goal(dest))
-	a.advance(dt)
+	_advance_on_roads(a, dt)
 
 
 func _route_walker(a: Army, goal: String) -> void:
@@ -2766,7 +2767,9 @@ func preview_order(army_id: int, order: Army.Order, target: String = "") -> Dict
 	var r: Dictionary = a.route_to(target, roads)
 	var left: float = float(r["length"]) - float(r["travelled"])
 	var mult: float = float(Defs.mil("retreat_speed_mult")) if order == Army.Order.RETREAT else 1.0
-	var out: Dictionary = {"path": r["path"], "length": left, "eta": Army.eta_for(left, a.units, mult), "target": target, "route": r}
+	var march: float = roads.march_length(r["path"], float(r["travelled"]))
+	var eta: float = a.reform_left + Army.eta_for(march, a.units, mult * a.stance_march_mult())
+	var out: Dictionary = {"path": r["path"], "length": left, "eta": eta, "target": target, "route": r}
 	_preview_terrain(out, target)
 	return out
 
@@ -2836,7 +2839,7 @@ func issue_order(army_id: int, order: Army.Order, target: String = "") -> bool:
 	if a.owner == PLAYER_TOWN:
 		var where: String = site(target).display_name if site(target) != null else String(roads.nodes.get(target, {}).get("name", target))
 		log_event("%s: %s %s%s" % [a.name if a.name != "" else "Army", a.order_name(), where,
-			", ETA %s" % format_clock(a.eta()) if a.state == Army.State.MARCHING else ""])
+			", ETA %s" % format_clock(army_eta(a)) if a.state == Army.State.MARCHING else ""])
 	return true
 
 
@@ -3022,6 +3025,25 @@ func engagement(engagement_id: int) -> Engagement:
 
 ## Moves armies, starts / joins / steps battles and raids. Long steps are cut
 ## into slices (map_sim_step) so armies can't walk through each other.
+func _advance_on_roads(a: Army, dt: float) -> bool:
+	if roads.march_speeds.is_empty() or a.off_road or a.state != Army.State.MARCHING \
+			or a.engagement_id >= 0 or dt <= a.reform_left:
+		return a.advance(dt)
+	var budget: float = (dt - a.reform_left) * a.speed * a.speed_mult * a.stance_march_mult()
+	a.reform_left = 0.0
+	a.travelled += roads.march_distance(a.path, a.travelled, budget)
+	if is_equal_approx(a.travelled, a.path_length):
+		a.travelled = a.path_length
+	return a.arrived()
+
+
+func army_eta(a: Army) -> float:
+	if a.state != Army.State.MARCHING or a.engagement_id >= 0:
+		return 0.0
+	var march: float = roads.march_length(a.path, a.travelled)
+	return a.reform_left + march / maxf(a.speed * a.speed_mult * a.stance_march_mult(), 0.001)
+
+
 func _step_armies(dt: float) -> void:
 	var slice: float = float(Defs.mil("map_sim_step"))
 	var left: float = dt
@@ -3034,7 +3056,7 @@ func _step_armies(dt: float) -> void:
 			if a.reinforce_target >= 0:
 				_step_walker(a, h)
 				continue
-			if a.advance(h):
+			if _advance_on_roads(a, h):
 				_on_arrival(a)
 			elif armies.has(a) and a.state == Army.State.MARCHING and a.engagement_id < 0:
 				_check_raid_entry(a)

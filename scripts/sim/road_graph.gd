@@ -10,6 +10,9 @@ var adjacency: Dictionary = {}
 var edges: Array = []
 ## Generated terrain assignments. An empty dictionary uses Classic terrain.
 var terrain: Dictionary = {}
+## Explicit route types and their cached march speeds, keyed by undirected edge.
+var routes: Dictionary = {}
+var march_speeds: Dictionary = {}
 
 
 static func from_dict(data: Dictionary) -> RoadGraph:
@@ -20,7 +23,19 @@ static func from_dict(data: Dictionary) -> RoadGraph:
 		g.add_node(n["id"], Vector3(float(p[0]), float(p[1]), float(p[2])), n.get("kind", "waypoint"), n.get("name", ""))
 	for e: Array in data.get("edges", []):
 		g.add_edge(e[0], e[1])
+	for key: String in data.get("routes", {}):
+		var ab: PackedStringArray = key.split("|")
+		var id: String = edge_key(ab[0], ab[1])
+		var type: String = data["routes"][key]
+		g.routes[id] = type
+		var speed: float = Terrain.route_speed(type)
+		if speed != 1.0:
+			g.march_speeds[id] = speed
 	return g
+
+
+static func edge_key(a: String, b: String) -> String:
+	return a + "|" + b if a < b else b + "|" + a
 
 
 func add_node(id: String, pos: Vector3, kind: String = "waypoint", display_name: String = "") -> void:
@@ -72,7 +87,7 @@ func nodes_within(origins: Array[String], hops: int) -> Dictionary:
 
 
 ## Dijkstra. Returns node ids from `from` to `to`, or [] if unreachable.
-func shortest_path(from: String, to: String) -> Array[String]:
+func shortest_path(from: String, to: String, excluded: Dictionary = {}) -> Array[String]:
 	var result: Array[String] = []
 	if not nodes.has(from) or not nodes.has(to):
 		return result
@@ -91,9 +106,9 @@ func shortest_path(from: String, to: String) -> Array[String]:
 			break
 		closed[cur] = true
 		for nb: String in adjacency[cur]:
-			if closed.has(nb):
+			if closed.has(nb) or (not excluded.is_empty() and excluded.has(edge_key(cur, nb))):
 				continue
-			var d: float = float(dist[cur]) + edge_length(cur, nb)
+			var d: float = float(dist[cur]) + edge_length(cur, nb) / march_speed(cur, nb)
 			if not dist.has(nb) or d < float(dist[nb]):
 				dist[nb] = d
 				prev[nb] = cur
@@ -114,6 +129,37 @@ func path_length(path: Array[String]) -> float:
 	for i: int in range(1, path.size()):
 		total += edge_length(path[i - 1], path[i])
 	return total
+
+
+func march_speed(a: String, b: String) -> float:
+	return 1.0 if march_speeds.is_empty() else float(march_speeds.get(edge_key(a, b), 1.0))
+
+
+## Remaining march distance expressed in metres at full speed.
+func march_length(path: Array[String], travelled: float = 0.0) -> float:
+	var total: float = 0.0
+	for i: int in range(1, path.size()):
+		var length: float = edge_length(path[i - 1], path[i])
+		if travelled < length:
+			total += (length - travelled) / march_speed(path[i - 1], path[i])
+		travelled = maxf(travelled - length, 0.0)
+	return total
+
+
+## Converts a full-speed movement budget to physical distance along the route.
+func march_distance(path: Array[String], travelled: float, budget: float) -> float:
+	var distance: float = 0.0
+	for i: int in range(1, path.size()):
+		var length: float = edge_length(path[i - 1], path[i])
+		if travelled < length:
+			var speed: float = march_speed(path[i - 1], path[i])
+			var step: float = minf(budget * speed, length - travelled)
+			distance += step
+			budget -= step / speed
+			if budget <= 0.0:
+				break
+		travelled = maxf(travelled - length, 0.0)
+	return distance
 
 
 ## World position after walking `distance` metres along `path` (clamped).

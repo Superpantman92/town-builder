@@ -215,3 +215,41 @@ func test_main_menu_continue_appears_with_a_save() -> void:
 	assert_true(menu.continue_button.visible)
 	assert_true(menu.load_button.visible)
 	assert_string_contains(menu.continue_button.tooltip_text, "Autosave 1")
+
+
+func test_v2_classic_migration_keeps_a_marching_army_on_its_original_edge() -> void:
+	var legacy: Dictionary = Defs.map.duplicate(true)
+	var legacy_nodes: Array = ["player", "baron", "warlord", "merchant", "fort_west", "fort_east",
+		"exchange", "wp_sw", "wp_nw", "wp_ne", "wp_se", "wp_w", "wp_e", "wp_s", "wp_n", "wp_s_in", "wp_n_in"]
+	legacy["nodes"] = (legacy["nodes"] as Array).filter(func(n: Dictionary) -> bool: return n["id"] in legacy_nodes)
+	legacy["edges"] = (legacy["edges"] as Array).filter(func(e: Array) -> bool: return e[0] in legacy_nodes and e[1] in legacy_nodes)
+	legacy.erase("routes")
+	legacy.erase("classic_revision")
+	Game.new_game(190, "normal", 3)
+	Game.map_data = legacy
+	Game.roads = RoadGraph.from_dict(legacy)
+	Game.player_town().units = {"footman": 8}
+	var a: Army = Game.send_army("player", "fort_west", {"footman": 8}, Army.Mode.CAPTURE)
+	assert_not_null(a)
+	a.travelled = 5.0
+	var position: Vector3 = a.position(Game.roads)
+	var path: Array[String] = a.path.duplicate()
+	var snap: Dictionary = SaveGame.snapshot(Game)
+	for entry: Dictionary in snap["objects"]:
+		if entry.get("class") == "RoadGraph":
+			entry["props"].erase("routes")
+			entry["props"].erase("march_speeds")
+	DirAccess.make_dir_recursive_absolute(SaveGame.DIR)
+	var file := FileAccess.open(SaveGame.slot_path("slot1"), FileAccess.WRITE)
+	file.store_var({"magic": SaveGame.MAGIC, "version": 2, "info": {"seed": 190}})
+	file.store_var(snap)
+	file.close()
+	Game.new_game(42, "easy", 2, MapGen.HIGHLANDS, "small")
+	assert_eq(Game.load_match("slot1"), "")
+	var loaded: Army = Game.army(a.id)
+	assert_eq(loaded._roads_ref, Game.roads)
+	assert_eq(loaded.path, path)
+	assert_eq(loaded.position(Game.roads), position)
+	assert_true(Game.roads.nodes.has("crossroads"))
+	assert_eq(Game.map_data, Defs.map)
+	assert_true(Game._advance_on_roads(loaded, 200.0))

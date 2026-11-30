@@ -729,7 +729,7 @@ New Game previews the road network, towns, terrain, outskirts and landmarks for 
 
 | Style | Layout and play |
 | --- | --- |
-| Classic | The original four-town layout and terrain. Reducing AI rivals leaves the other capitals dormant. |
+| Classic | The fixed four-capital layout, expanded with fords, passes and forest tracks in §36. Reducing AI rivals leaves the other capitals dormant. |
 | Riverlands | A 12 m river divides the map. A central crossing reaches the Exchange, with additional bridge routes around it. Bridge terrain uses the existing 4 m battle front. |
 | Highlands | Radial roads through hills converge on the Exchange. Mountain-pass terrain combines the ford's 6 m battle front with the hill's +15% defender damage and archer range. |
 | Crossroads | Inner and outer road loops offer alternate routes. Each lord with a Market gets one additional live barter offer slot, under the shared board cap. |
@@ -745,3 +745,11 @@ Each lord starts with one capital. Extra generated towns start neutral with the 
 The seed rotates and varies the positions of the towns, roads and terrain. Every town connects by road to every site. The shortest road distance to the Exchange stays within 15% of the town average. Every town has the same 12 build-anywhere outskirts plots at the existing 30 m ring radius, giving equal access to wood, stone, iron and grain. These plots keep normal build and raid behavior.
 
 Standing Stones, Ruined Tower, Windmill Hill and Lake Shrine occupy free space clear of roads, settlements and outskirts. Each has a model and minimap label for orientation. Locations and visual details have no game-rule effects. See [MAPS.md](MAPS.md) for the headless playtest comparison.
+
+## 36. Classic roads (issue #190)
+
+Classic keeps all four capitals, both forts, the Exchange and the original roads. Ashwood Track and Goldwood Track give the southern capitals an inland approach through King's Crossroads. Greywatch Pass and Redmoor Pass lead into the northern junctions. The original western and eastern highways still pass through their respective forts. Every pair of capitals has at least three routes with no shared edges.
+
+On Classic, fords slow marching to 75% of normal speed. Their battle front is 6 m wide and attackers deal 5% less damage. Passes keep normal march speed and use a 6 m battle front. Defenders deal 15% more damage and their archers have 15% more range. Forest tracks keep normal march speed and use the forest's 30% ranged accuracy penalty and restriction on Skirmish kiting. Bridges keep normal march speed and have a 4 m battle front.
+
+Save format 3 upgrades older Classic saves to the expanded layout. Existing marches keep their path and position. Generated maps keep their stored layouts.

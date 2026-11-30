@@ -36,6 +36,22 @@ static func default_type() -> String:
 	return String(cfg().get("default", OPEN))
 
 
+static func route_def(type_id: String) -> Dictionary:
+	return cfg().get("routes", {}).get(type_id, {})
+
+
+static func route_speed(type_id: String) -> float:
+	return float(route_def(type_id).get("march_speed", 1.0))
+
+
+static func route_type(a: String, b: String, roads: RoadGraph) -> String:
+	var key: String = RoadGraph.edge_key(a, b)
+	if roads.routes.has(key):
+		return roads.routes[key]
+	var terrain: String = of_edge(a, b, roads)
+	return terrain if terrain in ["ford", "pass", "bridge"] else "road"
+
+
 ## Terrain at a road node (town, fort, waypoint).
 static func of_node(node_id: String, roads: RoadGraph = null) -> String:
 	var sites: Dictionary = roads.terrain if roads != null and not roads.terrain.is_empty() else cfg()
