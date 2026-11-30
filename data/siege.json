@@ -1,5 +1,5 @@
 {
-	"_doc": "Issue #212 siege warfare (GDD section 45). Read via SiegeWarfare.cfg(). Times in game seconds, wood/stone/gold in stock units, HP in wall hit points.",
+	"_doc": "Issue #212 siege warfare (GDD section 46). Read via SiegeWarfare.cfg(). Times in game seconds, wood/stone/gold in stock units, HP in wall hit points.",
 	"enabled": true,
 	"camp": {
 		"tick_s": 1.0,

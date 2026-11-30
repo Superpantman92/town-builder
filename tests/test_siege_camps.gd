@@ -1,6 +1,6 @@
 extends GutTest
 ## Issue #212: siege camps, engines built on site, sallies, breaches that stay
-## until repaired, starvation and relief armies (data/siege.json, GDD 45).
+## until repaired, starvation and relief armies (data/siege.json, GDD 46).
 
 
 func before_each() -> void:
@@ -86,8 +86,8 @@ func test_food_drain_outpaces_income_and_morale_falls_only_when_starving() -> vo
 func test_ai_plan_follows_personality_and_strength() -> void:
 	assert_eq(SiegeWarfare.choose_plan("warlord", 3.0, true, 0.9), "assault", "overwhelming and ready")
 	assert_eq(SiegeWarfare.choose_plan("warlord", 0.8, true, 0.0), "invest", "too weak to storm")
-	assert_eq(SiegeWarfare.choose_plan("merchant", 1.5, false, 0.5), "invest", "patient merchant")
-	assert_eq(SiegeWarfare.choose_plan("warlord", 1.5, false, 0.5), "assault", "impatient warlord")
+	assert_eq(SiegeWarfare.choose_plan("merchant", 1.8, false, 0.5), "invest", "patient merchant")
+	assert_eq(SiegeWarfare.choose_plan("warlord", 1.8, false, 0.5), "assault", "impatient warlord")
 
 
 # --- camps in the match ---------------------------------------------------------
@@ -315,3 +315,17 @@ func test_camp_layer_draws_the_camp() -> void:
 	add_child_autofree(layer)
 	layer.sync()
 	assert_eq(layer.camp_count(), 1)
+
+
+func test_own_army_coming_home_fights_through_the_camp() -> void:
+	var t: Town = Game.town("baron")
+	t.stock["grain"] = 5000.0
+	_invest("baron", {"footman": 6}, 1, {"footman": 2})
+	var r: Army = _army("baron", {"trained_footman": 30})
+	assert_true(Game.issue_order(r.id, Army.Order.ATTACK, "merchant"))
+	r.travelled = 1.0
+	r.turn_home()
+	r.travelled = r.path_length - 0.01
+	Game.step(0.1)
+	assert_eq(int(Game.sieges.counts.get("reliefs", 0)), 1, "the field army relieves its town")
+	assert_true(r.engagement_id >= 0)

@@ -7,7 +7,7 @@ extends RefCounted
 ## counters, and offers static rules (engine needs per wall level, wall
 ## sections, food drain, morale, AI choices). `Game` (the "Issue #212"
 ## section of game_state.gd) moves armies, starts battles and captures.
-## Tuning: data/siege.json, GDD section 45.
+## Tuning: data/siege.json, GDD section 46.
 
 const PATH := "res://data/siege.json"
 const ENGINES: Array[String] = ["ladders", "ram", "tower", "catapult"]

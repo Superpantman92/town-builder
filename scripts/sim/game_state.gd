@@ -1247,6 +1247,8 @@ func _on_arrival(a: Army) -> void:
 	if a.reinforce_target >= 0:
 		_step_walker(a, 0.0)
 		return
+	if _siege_relief_arrival(a):
+		return
 	if a.order != Army.Order.NONE and a.order != Army.Order.ATTACK and a.order != Army.Order.RAID:
 		_on_order_reached(a)
 		return
@@ -8309,7 +8311,7 @@ func _life_ai_step() -> void:
 # Bookkeeping and rules live in SiegeWarfare (scripts/sim/siege_warfare.gd);
 # this section invests sites, builds engines, starves towns, runs sallies and
 # relief battles and launches the assault from a camp. Tuning: data/siege.json,
-# GDD section 45.
+# GDD section 46.
 
 ## A camp opened / changed / closed at `site_id` (siege panel, map camp).
 signal siege_changed(site_id: String)
@@ -8399,6 +8401,11 @@ func _camp_place(a: Army, t: Town, i: int) -> void:
 func _siege_open_camp(a: Army, dest: Town) -> void:
 	var food0: float = 0.0 if dest.is_fort else float(dest.stock.get("grain", 0.0))
 	var c: Dictionary = SiegeWarfare.new_camp(dest.id, a.owner, [a.id], clock, food0, dest.is_fort)
+	var here: Array = []
+	for w: Army in armies:
+		if w.location() == dest.id and w.owner != a.owner:
+			here.append(w.id)
+	c["garrison_armies"] = here
 	sieges.camps[dest.id] = c
 	_camp_place(a, dest, 0)
 	sieges.bump("camps")
@@ -8690,6 +8697,9 @@ func siege_sally(site_id: String, owner: String = PLAYER_TOWN) -> bool:
 		return false
 	c["last_sally"] = clock
 	c["sallies"] = int(c["sallies"]) + 1
+	var done: Dictionary = c.get("relief_done", {})
+	done[s.id] = true
+	c["relief_done"] = done
 	sieges.bump("sallies")
 	if owner == PLAYER_TOWN or String(c["owner"]) == PLAYER_TOWN:
 		log_event("SALLY! The garrison of %s charges the siege camp" % t.display_name)
@@ -8731,6 +8741,16 @@ func _siege_field_done(e: Engagement, win: int) -> void:
 	var c: Dictionary = siege_camp(site_id)
 	var t: Town = site(site_id)
 	var s: Army = army(int(info.get("army", -1)))
+	if s != null and kind == "relief" and s.engagement_id < 0 and s.location() == s.origin and armies.has(s):
+		if s.disband_on_return or s.name == "":
+			_remove_away(town(s.origin), s.owner, s.units)
+			Town.add_units(town(s.origin).units, s.units)
+			_remove_army(s)
+		else:
+			s.off_road = false
+			s.order = Army.Order.NONE
+			s.mode = Army.Mode.REINFORCE
+			s.station(s.origin)
 	if s != null and kind == "sally" and s.engagement_id < 0:
 		if s.disband_on_return and s.location() == s.origin:
 			disband_army(s.id)
@@ -9079,7 +9099,8 @@ func _siege_repairs(s: float) -> void:
 func _siege_relief(c: Dictionary, t: Town) -> void:
 	var done: Dictionary = c.get("relief_done", {})
 	for a: Army in armies.duplicate():
-		if a.engagement_id >= 0 or a.size() <= 0 or a.location() != t.id or a.origin == t.id or done.has(a.id):
+		if a.engagement_id >= 0 or a.size() <= 0 or a.location() != t.id or done.has(a.id) \
+				or (c.get("garrison_armies", []) as Array).has(a.id):
 			continue
 		if a.state != Army.State.IDLE and a.state != Army.State.DEPLOYED:
 			continue
@@ -9094,6 +9115,31 @@ func _siege_relief(c: Dictionary, t: Town) -> void:
 				log_event("RELIEF ARMY: %s attacks the siege camp at %s" % [owner_name(a.owner), t.display_name])
 			_siege_say(a.owner, "relief", t.display_name)
 		return
+
+
+## Issue #212: one of the town's own armies (or an ally's) coming home to an
+## invested town fights its way through the camp first.
+func _siege_relief_arrival(a: Army) -> bool:
+	var t: Town = site(a.target)
+	if t == null or a.size() <= 0 or not invested(t.id) or a.order == Army.Order.RETREAT or a.mode == Army.Mode.INTERCEPT:
+		return false
+	var c: Dictionary = siege_camp(t.id)
+	var foe: String = String(c["owner"])
+	if a.owner == foe or diplomacy.allied(a.owner, foe) or not (a.owner == t.owner or diplomacy.allied(a.owner, t.owner)):
+		return false
+	var done: Dictionary = c.get("relief_done", {})
+	if done.has(a.id) or camp_armies(c, true).is_empty():
+		return false
+	done[a.id] = true
+	c["relief_done"] = done
+	a.station(t.id, Army.State.IDLE)
+	if _camp_field_battle(c, t, a, "relief") == null:
+		return false
+	sieges.bump("reliefs")
+	if t.owner == PLAYER_TOWN or foe == PLAYER_TOWN or a.owner == PLAYER_TOWN:
+		log_event("RELIEF: %s fights through the siege camp at %s" % [a.name if a.name != "" else owner_name(a.owner), t.display_name])
+	_siege_say(a.owner, "relief", t.display_name)
+	return true
 
 
 ## AI (and the human-like bot) on both sides of a camp.
@@ -9139,6 +9185,15 @@ func _siege_ai_defender(c: Dictionary, t: Town) -> void:
 		prepare_oil(t.id, me)
 	if SiegeWarfare.damaged(t) and not sieges.repairing.has(t.id):
 		repair_breach(t.id, me)
+	if not bool(c.get("summoned", false)):
+		c["summoned"] = true
+		for w: Army in armies_of(me):
+			if w.engagement_id >= 0 or w.location() == t.id or w.size() < 5 or w.order_locked() \
+					or not ops.op_of_army(w.id).is_empty() or not camp_of_army(w.id).is_empty():
+				continue
+			if w.state in [Army.State.IDLE, Army.State.HALTED, Army.State.DEPLOYED] and w.mode != Army.Mode.RETURN:
+				if order_block_reason(w.id, Army.Order.DEFEND_WALLS, t.id) == "":
+					issue_order(w.id, Army.Order.DEFEND_WALLS, t.id)
 	# The warning already asked for aid; ask again once that cooldown is over.
 	if not bool(c["aid_called"]) and clock - float(c["start"]) >= SiegeWarfare.sub("ai", "aid_after_s", 95.0):
 		_siege_call_aid(t.id)
