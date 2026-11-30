@@ -75,6 +75,7 @@ func _init() -> void:
 func _ready() -> void:
 	super()
 	Settings.changed.connect(_refresh)
+	scroll.resized.connect(_keep_binding_visible)
 
 
 func _slider(key: String, title: String, lo: float, hi: float, tooltip: String = "") -> HSlider:
@@ -160,13 +161,15 @@ func _refresh() -> void:
 
 
 func _begin_capture(action: String) -> void:
-	if _capturing != "":
-		_binding_buttons[_capturing].tooltip_text = ""
 	_capturing = action
 	_binding_status.show()
 	_binding_status.text = "Press a new key for %s. Escape cancels." % Keybinds.description(action)
-	_binding_buttons[action].tooltip_text = _binding_status.text
 	_refresh()
+
+
+func _keep_binding_visible() -> void:
+	if not _capturing.is_empty():
+		scroll.ensure_control_visible.call_deferred(_binding_buttons[_capturing])
 
 
 func _input(event: InputEvent) -> void:
@@ -185,12 +188,9 @@ func _input(event: InputEvent) -> void:
 		_finish_capture("Shortcut saved.")
 	else:
 		_binding_status.text = error
-		_binding_buttons[_capturing].tooltip_text = error
 
 
 func _finish_capture(message: String) -> void:
-	if not _capturing.is_empty():
-		_binding_buttons[_capturing].tooltip_text = ""
 	_capturing = ""
 	_binding_status.text = message
 	_binding_status.visible = not message.is_empty()
