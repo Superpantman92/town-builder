@@ -19,6 +19,9 @@ const SHAKE_MAX := 0.30
 const BATTLE_VIEW_DISTANCE := 85.0
 const MEDIUM_SHADOW_DISTANCE := 120.0
 const HIGH_SHADOW_DISTANCE := 300.0
+const STRATEGIC_SHADOW_DISTANCE := 180.0
+const SHADOW_FADE_START := 150.0
+const SHADOW_FADE_END := 215.0
 
 var distance: float = 110.0
 var sample_web_quality: bool = true
@@ -170,7 +173,16 @@ func _apply_quality() -> void:
 	_sun.shadow_enabled = Settings.graphics_quality != Settings.GraphicsQuality.LOW
 	_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if high \
 		else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	_sun.directional_shadow_max_distance = HIGH_SHADOW_DISTANCE if high else MEDIUM_SHADOW_DISTANCE
+	_update_shadow_range()
+
+
+func _update_shadow_range() -> void:
+	if _sun == null:
+		return
+	var strategic: float = smoothstep(SHADOW_FADE_START, SHADOW_FADE_END, distance)
+	var high_range: float = lerpf(HIGH_SHADOW_DISTANCE, STRATEGIC_SHADOW_DISTANCE, strategic)
+	_sun.directional_shadow_max_distance = high_range if Settings.graphics_quality == Settings.GraphicsQuality.HIGH \
+		else MEDIUM_SHADOW_DISTANCE
 
 
 func _set_distance(d: float) -> void:
@@ -204,6 +216,7 @@ func _apply() -> void:
 	var back := Vector3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch))
 	camera.position = back * distance
 	camera.look_at(global_position, Vector3.UP)
+	_update_shadow_range()
 
 
 ## Ground point (y = 0) under a screen position.

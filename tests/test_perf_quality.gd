@@ -67,6 +67,10 @@ func test_presets_update_existing_ambience_particles_shadows_and_msaa() -> void:
 	assert_eq(life.get_child_count(), 3)
 	assert_true(sun.shadow_enabled)
 	assert_eq(get_tree().root.msaa_3d, Viewport.MSAA_4X)
+	assert_eq(sun.directional_shadow_max_distance, CameraRig.HIGH_SHADOW_DISTANCE)
+	rig.zoom(2.0)
+	assert_eq(sun.directional_shadow_max_distance, CameraRig.STRATEGIC_SHADOW_DISTANCE)
+	rig.zoom(-2.0 / 3.0)
 	var high_flames: int = fire.flames.amount
 
 	Settings.set_option("graphics_quality", Settings.GraphicsQuality.MEDIUM)

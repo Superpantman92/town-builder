@@ -459,7 +459,8 @@ report with the intel level available when it arrived.
 
 - Graphics quality persists in Settings. Low / Medium / High allow 1 / 2 / 3 ambient actors per town,
   use 35% / 70% / 100% of the normal particle counts and set 3D MSAA to off / 2× / 4×.
-  Low disables sun shadows. Medium uses two splits out to 120 m. High uses four splits out to 300 m.
+  Low disables sun shadows. Medium uses two splits out to 120 m. High uses four splits with a
+  300 m range that tapers to 180 m between camera distances of 150 m and 215 m.
   With a fresh web profile, skip the first second of active match frames and sample three seconds.
   Select Low if the average is under 40 FPS. A saved preset takes precedence.
 - Chimney smoke and town actor detail update at 12 Hz. Ambient actors, smoke, construction workers
@@ -469,6 +470,7 @@ report with the intel level available when it arrived.
   From 120 to 165 m soldiers update at up to 12 Hz without individual combat poses.
   Beyond 165 m the battle ring, marker and bars remain. Detail outside the camera view is culled.
 - A visible siege impact, breach or battle resolution can shake the camera for up to 420 ms.
-  Camera offsets are capped at 0.30 m, attenuate with zoom, and fall to zero 105 m from the
-  camera's focus. Double-click a battle marker to frame it at 85 m over 450 ms. Reduce motion
+  Siege hits use a 0.14 m impulse, breaches 0.30 m, and battle resolution 0.25 m. Offsets
+  attenuate beyond the default 110 m zoom and fall to zero 105 m from the camera's focus.
+  Double-click a battle marker to frame it at 85 m over 450 ms. Reduce motion
   disables shake and makes that camera move immediate.
