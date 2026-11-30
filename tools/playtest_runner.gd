@@ -730,9 +730,9 @@ static func markdown(report: Dictionary) -> String:
 	var meta: Dictionary = report["meta"]
 	lines.append("# Playtest summary")
 	lines.append("")
-	lines.append("%d seeds x %d min, sampled every %ds. Player town AI: %s." % [
+	lines.append("%d seeds x %d min, sampled every %ds. Player town AI: %s. Difficulty: %s." % [
 		(meta["seeds"] as Array).size(), int(meta["minutes"]), int(meta["sample_every_s"]),
-		"yes" if bool(meta["player_ai"]) else "no (idle)"])
+		"yes" if bool(meta["player_ai"]) else "no (idle)", String(meta.get("difficulty", "normal")).capitalize()])
 	lines.append("")
 	var agg: Dictionary = report["aggregate"]
 	lines.append("| seed | length | winner | battles | raids | tiles | loot g | captures | market | bank | starved | deserters | TH2 avg | TH3 avg |")

@@ -1,0 +1,39 @@
+{
+	"default": "normal",
+	"order": ["easy", "normal", "hard"],
+	"levels": {
+		"easy": {
+			"name": "Easy",
+			"blurb": "Rivals earn less, wait 6 minutes before attacking you and strike only when clearly stronger. Gentler events.",
+			"ai_income": 0.8,
+			"ai_attack_ratio": 1.35,
+			"ai_min_army": 1.5,
+			"ai_think_interval": 1.25,
+			"ai_start_units": 0.5,
+			"event_harshness": 0.6,
+			"player_grace_s": 360
+		},
+		"normal": {
+			"name": "Normal",
+			"blurb": "The intended match: rivals play by the same rules as you.",
+			"ai_income": 1.0,
+			"ai_attack_ratio": 1.0,
+			"ai_min_army": 1.0,
+			"ai_think_interval": 1.0,
+			"ai_start_units": 1.0,
+			"event_harshness": 1.0,
+			"player_grace_s": -1
+		},
+		"hard": {
+			"name": "Hard",
+			"blurb": "Rivals earn more, start with more troops, attack sooner and more often. Harsher events.",
+			"ai_income": 1.25,
+			"ai_attack_ratio": 0.85,
+			"ai_min_army": 0.8,
+			"ai_think_interval": 0.85,
+			"ai_start_units": 1.5,
+			"event_harshness": 1.3,
+			"player_grace_s": 240
+		}
+	}
+}

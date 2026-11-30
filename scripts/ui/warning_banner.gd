@@ -63,7 +63,7 @@ func _ready() -> void:
 	_text.add_theme_font_size_override("font_size", 14)
 	_text.add_theme_color_override("font_color", Color("#FFE3D2"))
 	_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_text.custom_minimum_size = Vector2(480, 0)
+	_text.custom_minimum_size = Vector2(260, 0)
 	_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(_text)
 	var row := HBoxContainer.new()

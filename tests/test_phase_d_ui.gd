@@ -199,10 +199,10 @@ func test_trade_board_place_and_dismiss() -> void:
 
 
 func test_tutorial_covers_the_one_army_and_the_real_banner_buttons() -> void:
-	var hints: Array = preload("res://scripts/ui/tutorial.gd").HINTS
+	var steps: Array = preload("res://scripts/ui/tutorial.gd").STEPS
 	var parts: PackedStringArray = []
-	for h: Variant in hints:
-		parts.append(String(h))
+	for h: Dictionary in steps:
+		parts.append(String(h["text"]))
 	var text: String = "\n".join(parts)
 	assert_string_contains(text, "Press Space", "selecting the army is taught")
 	assert_string_contains(text, "Military", "training at the Military is taught")

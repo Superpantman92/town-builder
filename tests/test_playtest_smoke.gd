@@ -7,13 +7,18 @@ func test_playtest_report_has_expected_keys() -> void:
 	var runner := PlaytestRunner.new()
 	runner.seed_base = 4242
 	runner.sample_every_s = 60.0
+	runner.difficulty = "easy"
 	var report: Dictionary = runner.run(1, 3.0)
 	runner.shutdown()
 	Game.ai_enabled = false
 	Game.paused = false
 	Game.match_over = false
 
+	Game.difficulty = "normal"
 	assert_true(report.has("meta"), "report has meta")
+	# Issue #167: the printed summary names the difficulty.
+	assert_eq(report["meta"]["difficulty"], "easy")
+	assert_string_contains(PlaytestRunner.markdown(report), "Difficulty: Easy")
 	assert_true(report.has("aggregate"), "report has aggregate")
 	assert_true(report.has("runs"), "report has runs")
 	assert_eq((report["runs"] as Array).size(), 1, "one seed ran")

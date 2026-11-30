@@ -60,6 +60,11 @@ signal capture_launched(army_id: int, target_town_id: String)
 signal tile_raided(town_id: String, plot: int, gold: int)
 ## A siege broke a town's gate or wall (Town.breach) or the breach was repaired.
 signal walls_changed(town_id: String)
+## Issue #167 (guided match / tips): an army's stance changed, a town's
+## standing ask changed, and UI-only milestones ("report_read", ...).
+signal army_stance_changed(army_id: int, stance_id: String)
+signal ask_changed(town_id: String, resource: String)
+signal ui_milestone(id: String)
 
 ## Time controls 1x / 2x / 3x (P pauses). docs/REDESIGN_ARMIES_UI.md 1.8.
 ## Game speeds on keys 1 / 2 / 3 (data/economy.json "speeds": 1x, 2x, 4x).
@@ -128,6 +133,8 @@ var _raid_events: Dictionary = {}
 var stress_test: bool = false
 ## Tutorial hints already shown this session.
 var tutorial_done: bool = false
+## Issue #167: the next match runs the guided objective chain (menu "Guided Match").
+var guided_match: bool = false
 ## Real-time battles on the map (Phase B1).
 var engagements: Array[Engagement] = []
 var _next_engagement_id: int = 1
@@ -158,7 +165,7 @@ func _ready() -> void:
 func production_mult_for(owner: String) -> float:
 	if owner == PLAYER_TOWN:
 		return 1.0
-	return float(Defs.ai["difficulty"].get(difficulty, 1.0))
+	return Difficulty.ai_income(difficulty)
 
 
 func new_game(seed_value: int = -1, p_difficulty: String = "", p_ai_count: int = -1) -> void:
@@ -214,6 +221,7 @@ func new_game(seed_value: int = -1, p_difficulty: String = "", p_ai_count: int =
 		var t: Town = towns[id]
 		t.production_mult = production_mult_for(t.owner)
 		if t.owner != PLAYER_TOWN:
+			_scale_start_units(t)
 			# New Game "AI count": rivals past the count stay dormant (they
 			# grow and hold their walls but never form armies or march).
 			if active < ai_count:
@@ -229,6 +237,17 @@ func new_game(seed_value: int = -1, p_difficulty: String = "", p_ai_count: int =
 	_arc_reset()
 	match_started.emit()
 	trade_board_changed.emit()
+
+
+## Issue #167: difficulty scales an AI town's starting garrison (at least 1 of each).
+func _scale_start_units(t: Town) -> void:
+	var m: float = Difficulty.mult("ai_start_units", difficulty)
+	if is_equal_approx(m, 1.0):
+		return
+	for u: String in t.units.keys():
+		var n: int = int(t.units[u])
+		if n > 0:
+			t.units[u] = maxi(1, roundi(n * m))
 
 
 func town(id: String) -> Town:
@@ -1274,7 +1293,10 @@ func market_swap_block_reason(town_id: String, give: String, want: String, amoun
 ## Sets a town's standing ask: N units for 1 gold. `reserve` < 0 keeps the
 ## automatic max(50, 25% of the storage cap) / grain upkeep reserve.
 func set_ask(town_id: String, resource: String, ratio: int, reserve: int = -1) -> Dictionary:
-	return order_book.set_ask(town_id, resource, ratio, reserve)
+	var out: Dictionary = order_book.set_ask(town_id, resource, ratio, reserve)
+	if not out.is_empty():
+		ask_changed.emit(town_id, resource)
+	return out
 
 
 ## Live ask for one town and resource: ratio, reserve, stock, available.
@@ -3866,6 +3888,7 @@ func set_army_stance(army_id: int, stance_id: String) -> bool:
 	var e: Engagement = engagement(a.engagement_id) if a.engagement_id >= 0 else null
 	if e != null:
 		e.apply_stance(a)
+	army_stance_changed.emit(army_id, stance_id)
 	return true
 
 
@@ -4443,7 +4466,7 @@ func _event_town(kind: String) -> String:
 	var ids: Array[String] = []
 	for id: String in town_order:
 		var t: Town = towns[id]
-		if t.owner == PLAYER_TOWN and clock < float(Defs.ai.get("player_grace_period", 0.0)) and kind == "bandits":
+		if t.owner == PLAYER_TOWN and Difficulty.in_grace(clock, difficulty) and kind == "bandits":
 			continue
 		ids.append(id)
 	if ids.is_empty():
@@ -4469,6 +4492,9 @@ func _spawn_bandits(town_id: String, d: Dictionary) -> Army:
 	if spawn == "":
 		return null
 	var grow: float = 1.0 + float(d.get("per_minute_growth", 0.0)) * clock / 60.0
+	# Issue #167: difficulty event harshness scales the warband (never the AI's).
+	if towns[town_id].owner == PLAYER_TOWN:
+		grow *= Difficulty.mult("event_harshness", difficulty)
 	var units: Dictionary = {}
 	for u: String in (d.get("units", {}) as Dictionary):
 		units[u] = maxi(1, roundi(float(d["units"][u]) * grow))
@@ -4500,7 +4526,10 @@ func _apply_world_event(e: Dictionary, dt: float) -> void:
 		"plague":
 			var t: Town = town(String(e["town"]))
 			e["acc"] = float(e["acc"]) + dt
-			if t != null and float(e["acc"]) >= float(d.get("kill_every_s", 45)):
+			var every: float = float(d.get("kill_every_s", 45))
+			if t != null and t.owner == PLAYER_TOWN:
+				every /= maxf(Difficulty.mult("event_harshness", difficulty), 0.1)
+			if t != null and float(e["acc"]) >= every:
 				e["acc"] = 0.0
 				if t.population > int(d.get("min_population", 3)):
 					t.population -= 1
@@ -4515,7 +4544,8 @@ func _apply_world_event(e: Dictionary, dt: float) -> void:
 			for id: String in town_order:
 				var t: Town = towns[id]
 				var n: int = Town.count_units(t.units) + Town.count_units(t.away)
-				t.stock["grain"] = maxf(float(t.stock.get("grain", 0.0)) - per * n, 0.0)
+				var harsh: float = Difficulty.mult("event_harshness", difficulty) if t.owner == PLAYER_TOWN else 1.0
+				t.stock["grain"] = maxf(float(t.stock.get("grain", 0.0)) - per * n * harsh, 0.0)
 		"mercenaries":
 			if ai_enabled and clock - float(e["started"]) >= float(d.get("ai_take_after_s", 40)):
 				_ai_hire_mercenaries(e, d)

@@ -85,7 +85,7 @@ func _ready() -> void:
 	again.theme_type_variation = "GoldButton"
 	again.text = "Play again"
 	again.pressed.connect(func() -> void:
-		Game.new_game(-1, Game.difficulty)
+		Game.new_game(-1, Game.difficulty, Game.ai_count)
 		Game.paused = false
 		get_tree().change_scene_to_file(MAIN_SCENE))
 	row.add_child(again)
@@ -129,7 +129,9 @@ func show_result(won: bool) -> void:
 
 static func stats_text(s: Dictionary) -> String:
 	var lines: PackedStringArray = []
-	lines.append("Match time: %s    Crowns: %s" % [Game.format_clock(float(s.get("time", 0.0))), _crowns_line(s.get("crowns", {}))])
+	lines.append("Difficulty: %s    Rivals: %d    Match time: %s" % [Difficulty.display_name(String(s.get("difficulty", Game.difficulty))),
+		int(s.get("ai_count", Game.ai_count)), Game.format_clock(float(s.get("time", 0.0)))])
+	lines.append("Crowns: %s" % _crowns_line(s.get("crowns", {})))
 	lines.append("Battles won / lost: %d / %d    Units trained / lost: %d / %d    Gold earned: %d" % [
 		int(s["battles_won"]), int(s["battles_lost"]), int(s["units_trained"]), int(s["units_lost"]), int(s["gold_earned"])])
 	var bc: Dictionary = s.get("best_commander", {})

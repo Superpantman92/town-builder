@@ -25,6 +25,10 @@ var ui_scale: float = 1.0
 var edge_scroll: bool = true
 var show_hotkeys: bool = true
 var reduce_motion: bool = false
+## Issue #167: contextual advisor tips (the grain warning always shows).
+var tips: bool = true
+## Issue #167: the guided first match was finished or skipped once.
+var guided_done: bool = false
 var graphics_quality: GraphicsQuality = GraphicsQuality.HIGH
 var _graphics_chosen: bool = false
 var _graphics_sample_complete: bool = false
@@ -51,6 +55,8 @@ func load_settings() -> void:
 	edge_scroll = bool(cfg.get_value("ui", "edge_scroll", edge_scroll))
 	show_hotkeys = bool(cfg.get_value("ui", "show_hotkeys", show_hotkeys))
 	reduce_motion = bool(cfg.get_value("ui", "reduce_motion", false))
+	tips = bool(cfg.get_value("ui", "tips", true))
+	guided_done = bool(cfg.get_value("ui", "guided_done", false))
 	_graphics_chosen = cfg.has_section_key("graphics", "quality")
 	graphics_quality = clampi(int(cfg.get_value("graphics", "quality", GraphicsQuality.HIGH)),
 		GraphicsQuality.LOW, GraphicsQuality.HIGH) as GraphicsQuality
@@ -64,6 +70,8 @@ func save_settings() -> void:
 	cfg.set_value("ui", "edge_scroll", edge_scroll)
 	cfg.set_value("ui", "show_hotkeys", show_hotkeys)
 	cfg.set_value("ui", "reduce_motion", reduce_motion)
+	cfg.set_value("ui", "tips", tips)
+	cfg.set_value("ui", "guided_done", guided_done)
 	if _graphics_chosen:
 		cfg.set_value("graphics", "quality", graphics_quality)
 	cfg.save(path)
@@ -84,6 +92,10 @@ func set_option(key: String, value: Variant) -> void:
 			show_hotkeys = bool(value)
 		"reduce_motion":
 			reduce_motion = bool(value)
+		"tips":
+			tips = bool(value)
+		"guided_done":
+			guided_done = bool(value)
 		"graphics_quality":
 			graphics_quality = clampi(int(value), GraphicsQuality.LOW, GraphicsQuality.HIGH) as GraphicsQuality
 			_graphics_chosen = true

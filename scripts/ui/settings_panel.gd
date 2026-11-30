@@ -9,6 +9,7 @@ var scale_slider: HSlider
 var edge_check: CheckButton
 var hotkeys_check: CheckButton
 var motion_check: CheckButton
+var tips_check: CheckButton
 var graphics_menu: OptionButton
 var _scale_label: Label
 var _volume_label: Label
@@ -70,6 +71,14 @@ func _init() -> void:
 	motion_check.set_pressed_no_signal(Settings.reduce_motion)
 	motion_check.toggled.connect(func(on: bool) -> void: Settings.set_option("reduce_motion", on))
 	content.add_child(motion_check)
+	tips_check = CheckButton.new()
+	tips_check.name = "Tips"
+	tips_check.text = "Advisor tips"
+	tips_check.tooltip_text = "One-time advisor tips for armies, terrain, the market and more (the grain warning always shows)"
+	tips_check.focus_mode = Control.FOCUS_NONE
+	tips_check.set_pressed_no_signal(Settings.tips)
+	tips_check.toggled.connect(func(on: bool) -> void: Settings.set_option("tips", on))
+	content.add_child(tips_check)
 	var graphics_label := Label.new()
 	graphics_label.text = "Graphics quality"
 	grid.add_child(graphics_label)
@@ -114,6 +123,7 @@ func open() -> void:
 	edge_check.set_pressed_no_signal(Settings.edge_scroll)
 	hotkeys_check.set_pressed_no_signal(Settings.show_hotkeys)
 	motion_check.set_pressed_no_signal(Settings.reduce_motion)
+	tips_check.set_pressed_no_signal(Settings.tips)
 	graphics_menu.select(Settings.graphics_quality)
 	_refresh_labels()
 	super()
