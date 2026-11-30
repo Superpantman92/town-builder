@@ -208,6 +208,10 @@
 		"bank": {
 			"fallback_buy_ratio": 8,
 			"fallback_sell_gold_per_unit": 1.5
+		},
+		"desk": {
+			"lot": 10,
+			"sell_share": 0.5
 		}
 	},
 	"buildings": [

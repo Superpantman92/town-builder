@@ -49,8 +49,6 @@ var advisor_panel: ScreenPanel
 var armies_popup: PanelContainer
 var army_cards: ArmyCards
 var menu_popup: Control
-var place_trade_panel: Control
-var _return_to_market: bool = false
 var buttons: Dictionary = {}
 var _grid_ids: Array[String] = []
 var _portrait_title: Label
@@ -94,6 +92,7 @@ func _ready() -> void:
 	top_bar.diplomacy_pressed.connect(func() -> void: open_modal("diplomacy"))
 	top_bar.log_pressed.connect(func() -> void: _toggle(log_panel))
 	top_bar.menu_pressed.connect(func() -> void: _toggle(menu_popup))
+	top_bar.market_pressed.connect(func() -> void: open_modal("trade"))
 	_build_panel()
 	var hud_frame: Control = Frame.new()
 	hud_frame.name = "ViewportFrame"
@@ -104,7 +103,6 @@ func _ready() -> void:
 	_build_hint()
 	_build_build_mode_ui()
 	modal = preload("res://scripts/ui/sub_modal.gd").new()
-	modal.connect("place_trade_requested", open_place_trade)
 	add_child(modal)
 	modal.visibility_changed.connect(_refresh_action_buttons)
 	modal.tabs.tab_changed.connect(func(_index: int) -> void: _refresh_action_buttons())
@@ -117,9 +115,6 @@ func _ready() -> void:
 	form = preload("res://scripts/ui/army_form.gd").new()
 	add_child(form)
 	form.formed.connect(func(a: Army) -> void: select(ActionCatalog.sel_army(a.id)))
-	place_trade_panel = preload("res://scripts/ui/place_trade_panel.gd").new()
-	add_child(place_trade_panel)
-	place_trade_panel.connect("closed", _on_place_trade_closed)
 	_build_log()
 	_build_armies_popup()
 	_build_menu()
@@ -139,7 +134,7 @@ func _ready() -> void:
 	add_child(siege_panel)
 	move_child(siege_panel, modal.get_index())
 	# Modal dialogs sit above the map HUD even while a combat alert is animating.
-	for popup: Control in [modal, picker, form, log_panel, armies_popup, menu_popup, place_trade_panel]:
+	for popup: Control in [modal, picker, form, log_panel, armies_popup, menu_popup]:
 		popup.z_index = 10
 	PurchaseFeedback.new().setup(self, top_bar.chips["gold"], top_bar.refresh)
 	Game.army_removed.connect(_on_army_removed)
@@ -155,7 +150,7 @@ func _exit_tree() -> void:
 
 ## True while the pause menu or any centred modal / pop-up is open.
 func overlay_open() -> bool:
-	return (hotkey_overlay != null and hotkey_overlay.visible) or modal.visible or picker.visible or form.visible or menu_popup.visible or place_trade_panel.visible or advisor_panel.visible or (report_panel != null and report_panel.visible)
+	return (hotkey_overlay != null and hotkey_overlay.visible) or modal.visible or picker.visible or form.visible or menu_popup.visible or advisor_panel.visible or (report_panel != null and report_panel.visible)
 
 
 # --- Layout -----------------------------------------------------------------
@@ -528,8 +523,6 @@ func _build_menu() -> void:
 
 
 func _toggle(p: Control) -> void:
-	_return_to_market = false
-	close_place_trade()
 	if p == menu_popup:
 		log_panel.hide()
 		armies_popup.hide()
@@ -641,7 +634,7 @@ func _process(delta: float) -> void:
 	SiteLabel.hidden_by_ui = overlay_open()
 	_queue_scroll.visible = not SiteLabel.hidden_by_ui and queue_chips.get_combined_minimum_size().x > 0.0
 	# Toasts share the top-right corner with the centred pop-ups: hide them meanwhile.
-	toasts.visible = advisor_panel.visible or not (modal.visible or picker.visible or form.visible or log_panel.visible or armies_popup.visible or menu_popup.visible or place_trade_panel.visible)
+	toasts.visible = advisor_panel.visible or not (modal.visible or picker.visible or form.visible or log_panel.visible or armies_popup.visible or menu_popup.visible)
 	_timer += delta
 	if _timer >= 0.25:
 		_timer = 0.0
@@ -742,8 +735,6 @@ func press(id: String, via_hotkey: bool = false) -> String:
 			picker.call("open", kind, String(selection["site"]))
 	elif result.begins_with("form:"):
 		form.call("open", result.substr(5), int(selection.get("army", -1)))
-	elif result.begins_with("panel:"):
-		open_place_trade()
 	elif result.begins_with("select_army:"):
 		select(ActionCatalog.sel_army(int(result.substr(12))))
 	elif result == "deselect":
@@ -756,34 +747,8 @@ func press(id: String, via_hotkey: bool = false) -> String:
 func open_modal(tab: String) -> void:
 	if not Game.campaign.allows(ActionCatalog.feature_for(tab)):
 		return
-	_return_to_market = false
-	close_place_trade()
 	top_bar.close_popovers()
 	modal.call("open", tab, selection)
-
-
-## Opens the offer form. Return to the Market when it launched the form.
-func open_place_trade() -> void:
-	if not Game.campaign.allows("market"):
-		return
-	_return_to_market = modal.visible and modal.current() in ["trade", "trade_tools"]
-	if modal.visible:
-		modal.call("close")
-	top_bar.close_popovers()
-	for p: Control in [advisor_panel, picker, form, log_panel, armies_popup]:
-		p.hide()
-	place_trade_panel.call("open")
-
-
-func close_place_trade() -> void:
-	if place_trade_panel != null and place_trade_panel.visible:
-		place_trade_panel.hide()
-		_on_place_trade_closed()
-
-
-func _on_place_trade_closed() -> void:
-	if _return_to_market:
-		open_modal("trade")
 
 
 ## Hotkeys for the current selection's buttons. True when handled.
@@ -821,9 +786,6 @@ func back_out() -> bool:
 		return true
 	if report_panel.visible:
 		report_panel.close()
-		return true
-	if place_trade_panel.visible:
-		close_place_trade()
 		return true
 	if hotkey_overlay != null and hotkey_overlay.visible:
 		hotkey_overlay.close()

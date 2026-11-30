@@ -151,7 +151,7 @@ func _buildings() -> void:
 		"military": "Trains non-siege units in one shared queue and offers Military Intelligence research.",
 		"siege_workshop": "Trains siege units once your Town Hall reaches its highest level.",
 		"blacksmith": "Research weapons, armour and tools.",
-		"market": "Unlocks the trade board and access to the Lumbria Exchange.",
+		"market": "Its building is where you open the Market screen: Sell 10 or Buy 10 of any resource.",
 		"embassy": "Opens formal diplomacy and provides alliance slots.",
 		"watchtower": "Improves road visibility, advisor reports and incoming attack warnings.",
 		"storehouse": "Adds storage capacity. The hideout protects part of your stock from raids.",
@@ -381,9 +381,9 @@ func _trade_roads() -> void:
 	_section = "Trade"
 	var market: Dictionary = Defs.econ("market")
 	var bank: Dictionary = market["bank"]
-	_add("market", "Market, Bank and standing asks", "market",
-		"Use the top-bar resource controls to set how much stock to keep and list your surplus. Buy with gold from the ask book or use the instant Bank fallback. Build a Market to post and take resource-for-resource offers on the trade board.\n\nThe Bank buys %s units for 1 gold. The fallback purchase price is %s gold per unit." % [
-			_amount(bank["fallback_buy_ratio"]), _amount(bank["fallback_sell_gold_per_unit"])],
+	_add("market", "The Market", "market",
+		"\n".join(MarketDesk.EXPLAIN) + "\n\nSell 10 pays %s of the going price (never less than %s units per gold). Buy 10 takes the cheapest lord's goods first." % [
+			_percent(MarketDesk.sell_share()), _amount(bank["fallback_buy_ratio"])],
 		["building_market", "resource_gold", "caravans", "trade_pacts"], "market bank trade barter reserve sell")
 	_add("caravans", "Caravans and trade routes", "trader",
 		"Gold changes hands when a standing ask fills. The resources travel from the seller to the buyer and reserve space in the buyer’s stores until they arrive. Use Trade on the minimap to see routes, and hover over a cart to inspect its cargo, escort and ETA. In Diplomacy → Trade, choose Safest or Fastest.\n\nBase speed: %s m/s. Each cart carries up to %d units, with up to %d carts per fill." % [

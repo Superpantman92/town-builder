@@ -1,7 +1,7 @@
 extends PanelContainer
 ## Issue #167: the guided first match. A short, skippable objective chain
 ## (top-left card) that teaches the economy, the army, stances, raids,
-## battle reports, the market sell price, commanders and crowns. Each step
+## battle reports, the Market, commanders and crowns. Each step
 ## completes from game signals / state, never from the Next button (only the
 ## last, "watch", step has a Got it button). The matching HUD control pulses
 ## gold while its step is active. Runs on a player's first match and again
@@ -22,8 +22,8 @@ const STEPS: Array[Dictionary] = [
 		"text": "With the army selected press Raid ({raid}) and click a weak rival town (the Advisor Report ranks Military Power). Return ({return}) recalls it. Military Intelligence (Military 2) unlocks Split and New Army ({new_army}) for more armies."},
 	{"id": "report", "title": "Read the battle report", "highlight": "Toasts",
 		"text": "After a fight a report toast appears: click it to see who countered whom. A red banner means an attack is coming: answer with Defend Outskirts, Defend Walls or Meet on road."},
-	{"id": "sell_price", "title": "Set a sell price", "highlight": "Resources",
-		"text": "Build a Market, then click a resource in the top bar. Set its price and amount, then press Sell to list it."},
+	{"id": "sell_price", "title": "Trade at the Market", "highlight": "Resources",
+		"text": "Click a resource in the top bar to open the Market. Sell 10 turns spare goods into gold at once; Buy 10 spends gold and the goods arrive by cart. Prices move: plenty makes a resource cheap, shortage makes it dear."},
 	{"id": "commander", "title": "Hire or level a commander", "highlight": "Actions",
 		"text": "Your first army came with a commander. Click the Military and open Commanders to hire a second, or win battles to level one up (level 3 picks a trait)."},
 	{"id": "crowns", "title": "Watch the crown strip", "highlight": "CrownStrip", "manual": true,
@@ -80,7 +80,7 @@ func _ready() -> void:
 		sig.connect(_on_any)
 	Game.army_stance_changed.connect(func(_id: int, _s: String) -> void: _flag("stance"))
 	Game.raid_launched.connect(_on_raid)
-	Game.ask_changed.connect(func(town_id: String, _r: String) -> void:
+	Game.market_traded.connect(func(town_id: String) -> void:
 		var t: Town = Game.town(town_id)
 		if t != null and t.owner == Game.PLAYER_TOWN:
 			_flag("sell_price"))
@@ -231,7 +231,7 @@ func _show_step() -> void:
 
 static func step_text(step: Dictionary) -> String:
 	var labels: Dictionary = {"select_army": OS.get_keycode_string(Keybinds.code_for("select_army", KEY_SPACE))}
-	for action: String in ["build", "upgrade", "train", "raid", "return", "new_army", "trade", "place_trade"]:
+	for action: String in ["build", "upgrade", "train", "raid", "return", "new_army", "trade"]:
 		labels[action] = ActionCatalog.key_label(action)
 	return String(step["text"]).format(labels)
 

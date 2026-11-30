@@ -30,9 +30,7 @@ const ACTIONS := {
 	"train": ["Train", "Tr", KEY_E, "Train this building's units: they join your army wherever it is"],
 	"build_population": ["Build Population", "Po", KEY_6, "Spend grain on a new citizen: a workforce that raises output and eats grain"],
 	"research": ["Research", "Re", KEY_Y, "Blacksmith tiers, Military Intelligence (Military 2) and Watchtower intel (Spy Network, Royal Cartographers)"],
-	"trade": ["Trade", "Tr", KEY_T, "Trade board, Market swaps, offers and the Exchange"],
-	"bank": ["Bank", "Ba", KEY_4, "Buy or sell wood, stone, iron and grain at the town-centre Bank (needs Market L1)"],
-	"place_trade": ["Place Trade", "Pl", KEY_K, "Post an offer on the trade board (needs a Market)"],
+	"trade": ["Market", "Mk", KEY_T, "Open the Market: Sell 10 or Buy 10 of any resource"],
 	"diplomacy": ["Diplomacy", "Di", KEY_D, "Relations, gifts and alliances"],
 	"new_army": ["New Army", "Ne", KEY_N, "Form another army from the garrison (needs Military Intelligence)"],
 	"defend_walls": ["Defend Walls", "De", KEY_W, "Man the walls (wall bonus)"],
@@ -59,10 +57,10 @@ const ACTIONS := {
 
 ## Button set per selection kind, in grid order (5 x 3 = 15 max).
 const SETS := {
-	"none": ["build", "research", "trade", "place_trade", "diplomacy"],
-	"own_town": ["build_population", "upgrade", "bank"],
+	"none": ["build", "research", "trade", "diplomacy"],
+	"own_town": ["build_population", "upgrade", "trade"],
 	"plot": ["build", "info"],
-	"enemy_town": ["raid", "capture", "alliance", "trade", "gift", "intel"],
+	"enemy_town": ["raid", "capture", "alliance", "gift", "intel"],
 	"fort": ["capture", "intel"],
 	"exchange": ["trade", "info"],
 	"own_army": ["attack", "raid", "defend_outskirts", "defend_walls", "halt", "recall", "return", "retreat",
@@ -76,7 +74,7 @@ const SETS := {
 ## Intelligence is researched).
 const BUILDING_SPECIALS := {
 	"military": ["train", "research", "new_army"], "siege_workshop": ["train", "new_army"],
-	"market": ["trade", "bank", "place_trade"], "embassy": ["diplomacy"], "watchtower": ["intel", "research"], "blacksmith": ["research"],
+	"market": ["trade"], "embassy": ["diplomacy"], "watchtower": ["intel", "research"], "blacksmith": ["research"],
 }
 
 const ORDERS := {
@@ -157,7 +155,7 @@ static func feature_for(action: String) -> String:
 	if action.begins_with("stance_"):
 		return "stances"
 	match action:
-		"bank", "trade", "place_trade":
+		"trade":
 			return "market"
 		"alliance", "gift", "diplomacy":
 			return "diplomacy"
@@ -359,21 +357,6 @@ static func disabled_reason(sel: Dictionary, id: String) -> String:
 		"trade":
 			if me == null:
 				return "No town"
-		"bank":
-			if me == null:
-				return "No town"
-			if me.level("market") < 1:
-				return "Build a Market"
-		"place_trade":
-			if me == null:
-				return "No town"
-			if me.level("market") < 1:
-				return "Build a Market"
-			if Game.trade_offers.size() >= TradeBoard.board_cap():
-				return "Trade board full (%d/%d)" % [Game.trade_offers.size(), TradeBoard.board_cap()]
-			var cap_offers: int = Game.trade_offer_limit(Game.trader_level(Game.PLAYER_TOWN))
-			if Game.trade_offers_of(Game.PLAYER_TOWN).size() >= cap_offers:
-				return "You already have offers up (%d/%d)" % [Game.trade_offers_of(Game.PLAYER_TOWN).size(), cap_offers]
 		"new_army":
 			var cap_why: String = Game.army_cap_reason(Game.player_town_id())
 			if cap_why == Game.NEEDS_MILITARY_INTEL:
@@ -623,12 +606,10 @@ static func run(sel: Dictionary, id: String) -> String:
 		"build_population":
 			if not Game.build_population(String(sel["site"])):
 				return "blocked"
-		"train", "research", "diplomacy", "bank", "info":
+		"train", "research", "diplomacy", "info":
 			return "modal:" + id
 		"trade":
 			return "modal:trade"
-		"place_trade":
-			return "panel:place_trade"
 		"intel":
 			if a != null:
 				return "modal:info"
