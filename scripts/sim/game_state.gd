@@ -3554,6 +3554,7 @@ func _end_siege(e: Engagement) -> void:
 		for a: Army in e.sides[0]:
 			for r: String in a.loot:
 				carried[r] = float(carried.get(r, 0.0)) + float(a.loot[r])
+	_ops_note_siege(e, win == BattleSim.ATTACKER, captured)
 	_file_report(e, win, {"captured": captured, "loot": carried, "defender_owner": def_owner})
 	resources_changed.emit(dest.id)
 	engagement_ended.emit(e)
@@ -6929,6 +6930,14 @@ func _break_op(o: Dictionary, by: String, why: String) -> void:
 	joint_op_changed.emit(o)
 
 
+## Garrison + wall-defender power x wall bonus at `s` (joint-op telemetry).
+func _site_defence(s: Town) -> float:
+	var u: Dictionary = s.units.duplicate()
+	for w: Army in stationed_defenders(s.id, "", false):
+		Town.add_units(u, w.units)
+	return AiController.power(u) * AiController.wall_mult(s.level("wall"))
+
+
 func _op_place(o: Dictionary) -> String:
 	var s: Town = site(String(o["target"]))
 	return s.display_name if s != null else String(o["target"])
@@ -6991,6 +7000,11 @@ func _ops_step() -> void:
 					march_cost_mult = 1.0
 					if went:
 						leg["departed"] = true
+						leg["power"] = AiController.power(ar.units)
+						leg["size"] = ar.size()
+						if not o.has("def_power"):
+							o["def_power"] = _site_defence(s)
+							o["wall"] = s.level("wall")
 						o["state"] = "marching"
 					elif s.owner != String(o["target_owner"]) or (s.owner != "neutral" and at_peace(k, s.owner)):
 						# The target changed hands or made peace: no one's fault.
@@ -7013,14 +7027,46 @@ func _ops_step() -> void:
 					leg["arrived_at"] = clock
 				elif ar.mode == Army.Mode.RETURN:
 					leg["arrived_at"] = clock
-				else:
-					all_arrived = false
+			# Round 8 fix: reaching the ring is not the end of the attack. A leg
+			# is done once it has fought and turned home (or is gone); until
+			# then the op stays open so the siege it starts is credited.
+			if not AllianceOps.leg_done(ar.mode == Army.Mode.RETURN, ar.engagement_id >= 0,
+					ar.state == Army.State.IDLE or ar.state == Army.State.HALTED or ar.state == Army.State.DEPLOYED):
+				all_arrived = false
 		if not AllianceOps.is_open(o):
 			continue
-		if all_arrived and not any_fighting:
-			_finish_op(o, s.owner == String(o["a"]) or s.owner == String(o["b"]))
+		if all_arrived and not any_fighting and siege_at(String(o["target"])) == null:
+			_finish_op(o, AllianceOps.op_won(o, s.owner))
 		elif clock > float(o["arrive_at"]) + AllianceOps.c("joint_ops", "timeout_s", 300.0):
-			_finish_op(o, false)
+			_finish_op(o, AllianceOps.op_won(o, s.owner))
+
+
+## A siege ended: joint ops whose legs fought in it remember the outcome
+## and how many of their legs were in the same fight.
+func _ops_note_siege(e: Engagement, attacker_won: bool, captured: bool) -> void:
+	for o: Dictionary in ops.open_ops():
+		if String(o["target"]) != e.site_id:
+			continue
+		var in_fight: int = 0
+		for k: String in o["legs"]:
+			if _engaged_ids(e).has(int(o["legs"][k]["army"])):
+				in_fight += 1
+		if in_fight == 0:
+			continue
+		o["sieges"] = int(o.get("sieges", 0)) + 1
+		o["legs_together"] = maxi(int(o.get("legs_together", 0)), in_fight)
+		if attacker_won:
+			o["siege_won"] = true
+		if captured:
+			o["captured"] = true
+
+
+func _engaged_ids(e: Engagement) -> Array[int]:
+	var out: Array[int] = []
+	for side: Array in e.sides:
+		for a: Army in side:
+			out.append(a.id)
+	return out
 
 
 func _finish_op(o: Dictionary, won: bool) -> void:
@@ -7049,6 +7095,7 @@ func _finish_op(o: Dictionary, won: bool) -> void:
 		ops.stats["joint_spread_max"] = maxi(int(ops.stats.get("joint_spread_max", 0)), roundi(sp))
 	if won:
 		ops.bump("joint_won")
+	ops.note_finished(o)
 	diplomacy.change(String(o["a"]), String(o["b"]), int(AllianceOps.c("joint_ops", "keep_relation", 8)))
 	if String(o["a"]) == PLAYER_TOWN or String(o["b"]) == PLAYER_TOWN:
 		log_event("Joint attack on %s %s (arrivals %ds apart)" % [_op_place(o), "won" if won else "ended", maxi(roundi(sp), 0)])
