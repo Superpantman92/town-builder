@@ -1061,3 +1061,52 @@ The end screen opens on a parchment scroll with the **8** most dramatic moments 
 ### Harness
 
 The playtest report adds a Chronicle line: entries per match, the drama histogram, entries by kind, heroes, companies, hero deaths, grievances and recalled grievances. A unit test checks that recording an entry costs well under a millisecond.
+
+## 48. Diplomacy 3: peace terms, vassalage, marriages and hostages (issue #219)
+
+`Accords` (`scripts/sim/accords.gd`, tuning in `data/accords.json`, `Game.accords`) keeps vassals, marriages, hostages and inheritance claims and does the judgement maths. `Game` applies the effects. Saved with the match (save version **10**; older saves start with empty accords). New player commands (`execute_hostage`, `release_hostage`, `buy_independence`, `declare_independence`, `demand_fealty`) are recorded for replays.
+
+### War score
+
+A lord's war score against another runs from **-1** (losing badly) to **1** (winning): **0.45** × power (army ratio, clamped), **0.25** × towns difference, **0.08** × crowns difference and **0.05** × hurt dealt (grudge difference).
+
+### Peace with terms
+
+A `peace` treaty (**12 min**) needs a war and ends it. It does not count toward the pact cap. It can carry these terms:
+
+| Term | Value to the receiver (judge points) |
+| --- | --- |
+| Tribute | **0.18** × gold/min × greed (the payer loses the average of 1 and greed). Default **3**, max **12** gold/min |
+| Cede a fort / town | **1.4** / **3.2**. A lord never cedes its last town |
+| Lift an embargo | **0.6** (half that to the lifter) |
+| Hostage | **0.9** (half that to the giver) |
+
+The judge adds base **-0.4**, the personality's peace trait (Baron **+0.6**, Merchant **+0.4**, Warlord **-0.6**), **-2.2** × its war score, **0.8** × the proposer's reputation / 100, **0.8** × relation / 100, **-0.25** × grudge (max 8) and **-2.0** per betrayal of the judge by the proposer. A score of 0 or more accepts. Within **3** points it counters with more tribute (and a hostage from an oathbreaker). The winner asks for tribute (**3 + 4 × war score**), a hostage if the loser betrayed it or it is the Warlord, and a fort (or a spare town) at war score **0.6+**. The loser offers tribute and a hostage.
+
+A ceded site changes hands with its buildings. The garrison walks home. On peace, both sides' grudges are halved. Breaking a peace costs **2×** the betrayal reputation, a grudge of **8** and **-40** relation with every other lord. AI lords look for peace every **90 s** (±25%) from minute **5** and offer it when their desire is above **0.3**.
+
+### Vassalage
+
+When an AI lord would take another lord's **last** town, the beaten lord may swear fealty instead. The victor accepts with its personality's chance (Baron **85%**, Merchant **80%**, Warlord **55%**). A lord kneels at most **2** times. The player always takes the town when it captures one, but the player's own last town can be spared. A lord at war with another may also **demand fealty** at war score **0.5+**. The AI demands it at **2.5 : 1** power. The target accepts at war score **-0.6** or worse, or at **-0.4** when it is down to one town.
+
+A vassal pays **4 gold/min** to its liege and gives it **+1** crown per vassal (max **+2**). It signs no treaties with its liege, joins the liege's wars (target bias **1.6**) and can only be attacked by lords at war with its liege. Vassals do not count as standing lords for the crown victory. It breaks free in one of these ways:
+
+- **Buy freedom:** **400** gold, from **3 min** after kneeling.
+- **Rebel:** needs **90%** of the liege's power or a liege with reputation **-25** or lower. AI vassals check every **60 s** from **4 min** after kneeling, with a **25%** chance × the rebel trait (Warlord **1.4**, Merchant **1.0**, Baron **0.6**). The chance is ×1.5 against a hated liege. A rebellion costs **-40** relation and a grudge of **4**.
+- **The liege falls:** the vassal is freed.
+
+### Marriages
+
+A `marriage` treaty (**25 min**) needs peace and relation **+15**, one marriage per lord. It gives each spouse **+1** crown. AI lords consider one every **150 s** from minute **6** (personality trait: Baron **+0.8**, Merchant **+0.5**, Warlord **-0.3**). When a spouse lord is eliminated, the other inherits its forts and a claim on the lost town. The claim gives target bias **1.8** and a **claim won** moment when the town is taken. Breaking a marriage costs **1.5×** the betrayal reputation.
+
+### Hostages
+
+A hostage (named from a list) guarantees a peace. It goes home when the treaty ends. When the giver breaks the treaty, an AI holder executes the hostage with its personality's chance (Warlord **75%**, Merchant **30%**, Baron **15%**) or releases it. The player is asked in Diplomacy. An execution costs **-10** reputation. A release gives **+6** reputation and **+5** relation. Executing a hostage under a live treaty breaks the treaty. A lord holds at most **3** hostages. Peace signed and broken, fealty, rebellion, independence, marriage, inheritance, claim won and hostage executed / released are all chronicle moments.
+
+### UI
+
+The Diplomacy panel has a peace terms builder per lord at war (tribute slider, cede, lift embargo, hostage, with the AI's verdict and counter), a vassal list (liege, vassals, tribute, Buy freedom / Rebel with reasons), hostage rows (Execute / Release), marriages and the Demand fealty button. Lord-feed messages use the `d3_*` lines in `data/accords.json`.
+
+### Human-like player
+
+The harness bot (`data/ai.json` `human_like_player`) sues for peace at war score **-0.3** or lower (every **2 min**, conceding the counter-terms if the first ones are blocked). It demands fealty once at **0.6+**, buys its freedom or rebels when it can, releases hostages after **5 min** and tries one marriage every **4 min** from minute **7** with the lord it likes best.
