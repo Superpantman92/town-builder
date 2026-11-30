@@ -142,7 +142,7 @@ static func toast_text(r: Dictionary) -> String:
 
 
 ## Multi-line BBCode body for the report panel.
-static func bbcode(r: Dictionary) -> String:
+static func bbcode(r: Dictionary, icon: Callable = Callable()) -> String:
 	var lines: Array[String] = []
 	lines.append("[b]%s[/b]" % String(r.get("title", "Battle")))
 	lines.append(String(r.get("verdict", "")))
@@ -163,9 +163,10 @@ static func bbcode(r: Dictionary) -> String:
 			if int(before.get(u, 0)) <= 0:
 				continue
 			var after: int = int((sd.get("after", {}) as Dictionary).get(u, 0))
-			lines.append("  %s: %d -> %d" % [plural(u), int(before[u]), after])
+			var picture: String = String(icon.call(u, 20)) + " " if icon.is_valid() else ""
+			lines.append("  %s%s: %d -> %d" % [picture, plural(u), int(before[u]), after])
 		lines.append("  Total: %d -> %d (lost %d)" % [int(sd.get("before_total", 0)), int(sd.get("after_total", 0)), int(sd.get("lost_total", 0))])
-		for cl: String in side_lines(sd):
+		for cl: String in side_lines(sd, icon):
 			lines.append("  " + cl)
 	var cnotes: Array = r.get("commander_notes", [])
 	if not cnotes.is_empty():
@@ -183,7 +184,8 @@ static func bbcode(r: Dictionary) -> String:
 	var loot_parts: Array[String] = []
 	for res: String in loot:
 		if float(loot[res]) >= 1.0:
-			loot_parts.append("%d %s" % [roundi(float(loot[res])), res])
+			var picture: String = String(icon.call(res, 16)) + " " if icon.is_valid() else ""
+			loot_parts.append("%s%d %s" % [picture, roundi(float(loot[res])), res])
 	if not loot_parts.is_empty():
 		lines.append("")
 		lines.append("Loot: " + ", ".join(PackedStringArray(loot_parts)))
@@ -276,19 +278,21 @@ static func terrain_text(r: Dictionary) -> String:
 
 
 ## Combat v3 lines for one side: commander, veterancy, routs.
-static func side_lines(sd: Dictionary) -> Array[String]:
+static func side_lines(sd: Dictionary, icon: Callable = Callable()) -> Array[String]:
 	var out: Array[String] = []
 	for c: Dictionary in sd.get("commanders", []):
 		var names: PackedStringArray = []
 		for t: Variant in c.get("traits", []):
-			names.append(Commander.trait_name(String(t)))
+			var picture: String = String(icon.call(String(t), 18)) + " " if icon.is_valid() else ""
+			names.append(picture + Commander.trait_name(String(t)))
 		var fate: String = String(c.get("fate", ""))
 		var tail: String = ""
 		if fate == "killed":
 			tail = " · fell"
 		elif fate == "wounded":
 			tail = " · wounded"
-		out.append("Commander: %s (L%d, %s)%s" % [String(c.get("name", "?")), int(c.get("level", 1)), ", ".join(names), tail])
+		var portrait: String = String(icon.call("commander", 20)) + " " if icon.is_valid() else ""
+		out.append("%sCommander: %s (L%d, %s)%s" % [portrait, String(c.get("name", "?")), int(c.get("level", 1)), ", ".join(names), tail])
 	var vet: float = float(sd.get("veterancy", 0.0))
 	out.append("Veterancy: %s %s" % [Commander.vet_rank_name(vet), Commander.chevrons(vet)])
 	var routed: Array = sd.get("routed", [])

@@ -39,13 +39,15 @@ func _ready() -> void:
 	col.add_child(head)
 	title = Label.new()
 	title.name = "Title"
+	title.theme_type_variation = "Heading"
 	title.add_theme_font_size_override("font_size", 14)
+	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	title.add_theme_color_override("font_color", UiTheme.GOLD)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(title)
 	dismiss_button = Button.new()
 	dismiss_button.name = "Dismiss"
-	dismiss_button.text = "x"
+	UiTheme.set_button_icon(dismiss_button, "close", 14)
 	dismiss_button.tooltip_text = "Dismiss this tip"
 	dismiss_button.focus_mode = Control.FOCUS_NONE
 	dismiss_button.pressed.connect(dismiss)
@@ -55,7 +57,7 @@ func _ready() -> void:
 	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	body.add_theme_font_size_override("font_size", 12)
 	col.add_child(body)
-	var row := HBoxContainer.new()
+	var row := HFlowContainer.new()
 	row.add_theme_constant_override("separation", 6)
 	col.add_child(row)
 	buy_button = Button.new()

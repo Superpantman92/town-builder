@@ -73,6 +73,7 @@ func test_presets_update_existing_ambience_particles_shadows_and_msaa() -> void:
 	assert_eq(sun.directional_shadow_max_distance, CameraRig.HIGH_SHADOW_DISTANCE)
 	rig.zoom(2.0)
 	assert_eq(sun.directional_shadow_max_distance, CameraRig.STRATEGIC_SHADOW_DISTANCE)
+	assert_eq(sun.directional_shadow_mode, DirectionalLight3D.SHADOW_ORTHOGONAL)
 	rig.zoom(-2.0 / 3.0)
 	var high_flames: int = fire.flames.amount
 
@@ -83,6 +84,14 @@ func test_presets_update_existing_ambience_particles_shadows_and_msaa() -> void:
 	assert_eq(sun.directional_shadow_mode, DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS)
 	assert_eq(get_tree().root.msaa_3d, Viewport.MSAA_2X)
 	var medium_flames: int = fire.flames.amount
+	rig.zoom(2.0)
+	assert_false(sun.shadow_enabled, "Medium skips the strategic shadow pass")
+	fire._update_visibility()
+	assert_false(fire.flames.emitting, "off-camera plots stop spawning particles")
+	rig.reset_distance()
+	assert_true(sun.shadow_enabled, "Medium restores shadows at town zoom")
+	fire._update_visibility()
+	assert_true(fire.flames.emitting)
 
 	Settings.set_option("graphics_quality", Settings.GraphicsQuality.LOW)
 	assert_eq(Settings.ambient_actor_cap(), 1)
@@ -93,6 +102,13 @@ func test_presets_update_existing_ambience_particles_shadows_and_msaa() -> void:
 	Settings.graphics_quality = Settings.GraphicsQuality.HIGH
 	Settings.load_settings()
 	assert_eq(Settings.graphics_quality, Settings.GraphicsQuality.LOW, "the selected preset persists")
+
+
+func test_stress_recognizes_each_explicit_graphics_preset() -> void:
+	assert_eq(StressTest.quality_id("low"), Settings.GraphicsQuality.LOW)
+	assert_eq(StressTest.quality_id("Medium"), Settings.GraphicsQuality.MEDIUM)
+	assert_eq(StressTest.quality_id("HIGH"), Settings.GraphicsQuality.HIGH)
+	assert_eq(StressTest.quality_id("auto"), -1)
 
 
 func test_web_sampler_uses_the_average_after_warmup() -> void:

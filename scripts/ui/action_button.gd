@@ -18,7 +18,8 @@ var _active: bool = false
 func _init(p_action: String = "") -> void:
 	action_id = p_action
 	name = "Act_" + p_action
-	custom_minimum_size = Vector2(UiTheme.BUTTON, UiTheme.BUTTON)
+	var target: float = TouchMap.ACTION_TARGET if TouchMap.available() else UiTheme.BUTTON
+	custom_minimum_size = Vector2(target, target)
 	focus_mode = Control.FOCUS_NONE
 	clip_contents = true
 	_glyph = Label.new()
@@ -65,8 +66,8 @@ func _init(p_action: String = "") -> void:
 	_key.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_key)
 	pressed.connect(func() -> void: action_pressed.emit(action_id))
-	_key.visible = Settings.show_hotkeys
-	Settings.changed.connect(func() -> void: _key.visible = Settings.show_hotkeys)
+	_key.visible = Settings.show_hotkeys and not TouchMap.available()
+	Settings.changed.connect(func() -> void: _key.visible = Settings.show_hotkeys and not TouchMap.available())
 	if p_action != "":
 		_icon.texture = UiTheme.icon(p_action)
 		# Flat SVG icon; the text glyph is only a fallback.

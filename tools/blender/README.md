@@ -21,3 +21,18 @@ The bowman, slinger, spearman and catapult export a second UV layer, `BattleMoti
 The generator prints triangle counts and checks the mesh budgets. The existing Town Hall is a separate asset. After regenerating, run `./tools/run_tests.sh` to import the GLBs and check scene wiring. Commit the GLBs with the corresponding Godot `.import` metadata.
 
 For a new model, open its Godot Advanced Import Settings and set the `Lumbria Palette` material to use the external `res://assets/models/lumbria_palette.tres`. Godot uses that shared material to display the embedded vertex colours. Existing models already have this setting in their `.import` files.
+
+## Inventory icons and commander portrait
+
+Run from the repository root with Blender 5.0.1. The renderer reads the existing
+unit, building, resource, and commander-trait IDs and writes 96 × 96 transparent
+PNGs to `assets/icons/rendered/`. Building renders share the model generators and
+use the shipped GLB for the Town Hall. Unit variants and trait emblems use the
+same low-poly geometry helpers. To update just a few images, put their IDs after `--`.
+
+```sh
+blender -b -t 4 --python-exit-code 1 --python tools/blender/render_icons.py
+blender -b -t 4 --python-exit-code 1 --python tools/blender/render_icons.py -- siege_engine hawkeye
+```
+
+Reimport in Godot and commit the matching `.png.import` files with the images.

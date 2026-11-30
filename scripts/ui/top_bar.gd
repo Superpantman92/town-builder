@@ -24,7 +24,7 @@ const POP_GRACE := 0.35
 var chips: Dictionary = {}
 ## Produced resource -> the small market-price label under its chip.
 var prices: Dictionary = {}
-var row: HBoxContainer
+var row: BoxContainer
 ## True when narrow: chips drop the storage cap.
 var compact: bool = false
 var _coin_stacks: CoinStacks
@@ -64,8 +64,10 @@ var _pop_pinned: bool = false
 func _ready() -> void:
 	name = "TopBar"
 	set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-	offset_bottom = UiTheme.TOP_BAR_H
-	custom_minimum_size.y = UiTheme.TOP_BAR_H
+	var touch: bool = TouchMap.available()
+	var bar_height: float = UiTheme.TOP_BAR_H + TouchMap.CONTROL_TARGET if touch else UiTheme.TOP_BAR_H
+	offset_bottom = bar_height
+	custom_minimum_size.y = bar_height
 	var sb := UiTheme.panel_box()
 	sb.set_corner_radius_all(0)
 	sb.bg_color = Color(0.03, 0.035, 0.04, 0.9)
@@ -82,17 +84,20 @@ func _ready() -> void:
 	var holder := Control.new()
 	holder.name = "Holder"
 	holder.clip_contents = true
-	holder.custom_minimum_size.y = UiTheme.TOP_BAR_H - 4.0
+	holder.custom_minimum_size.y = bar_height - 4.0
 	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(holder)
 	holder.resized.connect(fit_row)
-	row = HBoxContainer.new()
+	row = BoxContainer.new()
+	row.vertical = touch
 	row.name = "Row"
 	row.minimum_size_changed.connect(fit_row, CONNECT_DEFERRED)
+	row.add_theme_constant_override("separation", 3 if touch else UiTheme.GAP)
 	holder.add_child(row)
 	var left := HBoxContainer.new()
 	left.name = "Resources"
 	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	left.alignment = BoxContainer.ALIGNMENT_CENTER if touch else BoxContainer.ALIGNMENT_BEGIN
 	left.add_theme_constant_override("separation", 6)
 	row.add_child(left)
 	for r: String in SHOWN:
@@ -101,6 +106,8 @@ func _ready() -> void:
 		cell.add_theme_constant_override("separation", -3)
 		cell.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		cell.mouse_filter = Control.MOUSE_FILTER_STOP
+		if touch:
+			cell.custom_minimum_size = Vector2(TouchMap.CONTROL_TARGET, 32)
 		_chip_cells[r] = cell
 		if r == "gold":
 			cell.tooltip_text = "Gold: hover or click to buy resources from the order book"
@@ -143,7 +150,7 @@ func _ready() -> void:
 	_sell_grain.text = "Sell grain"
 	_sell_grain.theme_type_variation = "BarButton"
 	_sell_grain.focus_mode = Control.FOCUS_NONE
-	_sell_grain.custom_minimum_size = Vector2(72, 24)
+	_sell_grain.custom_minimum_size = Vector2(72, 32 if touch else 24)
 	_sell_grain.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_sell_grain.tooltip_text = "Sell surplus grain to the Bank at 1g per 8 units, keeping max(50, 25% of storage) and 2 minutes of upkeep"
 	_sell_grain.pressed.connect(_sell_surplus_grain)
@@ -175,10 +182,14 @@ func _ready() -> void:
 	_food.add_theme_font_size_override("font_size", 9)
 	pop_cell.add_child(_food)
 	left.add_child(pop_cell)
+	var nav: BoxContainer = row
+	if touch:
+		nav = HBoxContainer.new()
+		row.add_child(nav)
 	var mid := HBoxContainer.new()
 	mid.name = "Clock"
 	mid.add_theme_constant_override("separation", 6)
-	row.add_child(mid)
+	nav.add_child(mid)
 	_clock = Label.new()
 	_clock.name = "Time"
 	_clock.custom_minimum_size.x = 110
@@ -204,7 +215,7 @@ func _ready() -> void:
 	right.name = "Menus"
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	right.alignment = BoxContainer.ALIGNMENT_END
-	row.add_child(right)
+	nav.add_child(right)
 	right.add_theme_constant_override("separation", 4)
 	# Mockup: plain text links split by thin gold rules.
 	_link(right, "ArmiesButton", "Armies", "Your armies: click one to select it").pressed.connect(func() -> void: armies_pressed.emit())
@@ -681,7 +692,7 @@ func _place_popover(pop: PanelContainer, anchor: Control, width: float) -> void:
 	var a: Rect2 = anchor.get_global_rect() if anchor != null else Rect2(base, Vector2(60, 20))
 	var vp: Vector2 = get_viewport_rect().size
 	var x: float = clampf(a.position.x - base.x, 6.0, maxf(6.0, vp.x - width - 6.0))
-	pop.position = Vector2(x, UiTheme.TOP_BAR_H + 4.0)
+	pop.position = Vector2(x, size.y + 4.0)
 
 
 ## Lay the row out at full width, or scale it down to fit a narrow bar.
@@ -720,6 +731,8 @@ func _text_button(parent: Control, p_name: String, text: String, tip: String) ->
 	b.tooltip_text = tip
 	b.focus_mode = Control.FOCUS_NONE
 	b.theme_type_variation = "BarButton"
+	if TouchMap.available():
+		b.custom_minimum_size = Vector2.ONE * TouchMap.CONTROL_TARGET
 	parent.add_child(b)
 	return b
 

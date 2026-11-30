@@ -1,12 +1,8 @@
 extends Node3D
-## Main menu (docs/PHASE_C_ADDENDUM.md C3): full-screen title over the map
-## with a slowly orbiting camera, large stacked 280x56 buttons: New Game,
-## How to Play, Settings, Credits, Quit (hidden on web). Issue #170:
-## Continue (newest save) and Load sit on top once a save exists. `?stress=1` (web) or `-- --stress` starts
-## the stress test straight away; a small debug button starts it too.
+## The title screen also routes saved matches and the debug stress shortcut.
 
 const MAIN_SCENE := "res://scenes/main.tscn"
-const MapBuilder := preload("res://scripts/world/map_builder.gd")
+const TitleBackdrop := preload("res://scripts/world/title_backdrop.gd")
 const StressTest := preload("res://scripts/world/stress_test.gd")
 
 var ui: Control
@@ -18,36 +14,23 @@ var credits: ScreenPanel
 var load_panel: ScreenPanel
 var continue_button: Button
 var load_button: Button
-var _camera: Camera3D
-var _angle: float = 0.0
+var backdrop: Node3D
+var _front: ScrollContainer
+var _columns: BoxContainer
+var _title: Label
+var _news: PanelContainer
 
 
 func _ready() -> void:
+	TouchMap.configure_view(get_tree().root)
 	Game.paused = true
-	var env := WorldEnvironment.new()
-	env.environment = Environment.new()
-	env.environment.background_mode = Environment.BG_COLOR
-	env.environment.background_color = Color(0.55, 0.68, 0.85)
-	env.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.environment.ambient_light_color = Color(1, 0.95, 0.85)
-	env.environment.ambient_light_energy = 0.4
-	add_child(env)
-	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-50, 30, 0)
-	add_child(sun)
-	var world := Node3D.new()
-	world.set_script(MapBuilder)
-	add_child(world)
-	_camera = Camera3D.new()
-	_camera.fov = 40.0
-	_camera.far = 1000.0
-	add_child(_camera)
-	_camera.current = true
-	_place_camera()
-	_build_ui()
 	if StressTest.should_auto_start():
 		start_stress_test.call_deferred()
-
+		return
+	backdrop = TitleBackdrop.new()
+	backdrop.name = "TitleBackdrop"
+	add_child(backdrop)
+	_build_ui()
 
 func _build_ui() -> void:
 	var layer := CanvasLayer.new()
@@ -58,54 +41,80 @@ func _build_ui() -> void:
 	ui.theme = UiTheme.get_theme()
 	ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(ui)
-	# Soft vignette so the title and buttons read over the map.
-	var shade := ColorRect.new()
+	var shade := TextureRect.new()
 	shade.name = "Shade"
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	shade.color = Color(0.03, 0.04, 0.06, 0.35)
 	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	shade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	var ramp := GradientTexture2D.new()
+	ramp.fill_from = Vector2(0, 0)
+	ramp.fill_to = Vector2(1, 0)
+	ramp.gradient = Gradient.new()
+	ramp.gradient.offsets = PackedFloat32Array([0.0, 0.31, 0.65, 1.0])
+	ramp.gradient.colors = PackedColorArray([Color("#111820"), Color(0.06, 0.08, 0.11, 0.88),
+		Color(0.06, 0.08, 0.11, 0.04), Color(0.06, 0.08, 0.11, 0.22)])
+	shade.texture = ramp
 	ui.add_child(shade)
+	_front = ScrollContainer.new()
+	_front.name = "Front"
+	_front.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_front.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	ui.add_child(_front)
+	var inset := MarginContainer.new()
+	inset.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	inset.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	for edge: String in ["left", "right", "top", "bottom"]:
+		inset.add_theme_constant_override("margin_" + edge, 24)
+	_front.add_child(inset)
+	_columns = BoxContainer.new()
+	_columns.add_theme_constant_override("separation", 24)
+	inset.add_child(_columns)
 	var col := VBoxContainer.new()
-	col.name = "Front"
-	col.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	col.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	col.grow_vertical = Control.GROW_DIRECTION_BOTH
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	col.alignment = BoxContainer.ALIGNMENT_CENTER
-	col.add_theme_constant_override("separation", 6)
-	ui.add_child(col)
-	var title := Label.new()
-	title.name = "Title"
-	title.text = "Lumbria"
-	title.theme_type_variation = "Title"
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	col.add_child(title)
+	col.add_theme_constant_override("separation", UiTheme.GAP)
+	_columns.add_child(col)
+	var crest := TextureRect.new()
+	crest.texture = UiTheme.icon("crest")
+	crest.modulate = UiTheme.GOLD_LIGHT
+	crest.custom_minimum_size = Vector2(34, 34)
+	crest.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	crest.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	crest.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	col.add_child(crest)
+	_title = Label.new()
+	_title.name = "Title"
+	_title.text = "Lumbria"
+	_title.theme_type_variation = "Title"
+	_title.add_theme_color_override("font_color", UiTheme.GOLD_LIGHT)
+	col.add_child(_title)
 	var sub := Label.new()
 	sub.name = "Subtitle"
 	sub.text = "Crowns & Roads"
 	sub.theme_type_variation = "Heading"
-	sub.add_theme_font_size_override("font_size", 22)
 	sub.add_theme_color_override("font_color", UiTheme.TEXT)
-	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(sub)
-	var gap := Control.new()
-	gap.custom_minimum_size.y = 12
-	col.add_child(gap)
+	var rule := HSeparator.new()
+	rule.custom_minimum_size.x = UiTheme.MENU_BUTTON.x
+	rule.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	col.add_child(rule)
 	menu = VBoxContainer.new()
 	menu.name = "Menu"
 	menu.add_theme_constant_override("separation", UiTheme.GAP)
-	menu.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	menu.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	col.add_child(menu)
+	_build_news()
 	new_game = preload("res://scripts/ui/new_game_panel.gd").new()
 	how_to_play = preload("res://scripts/ui/how_to_play.gd").new()
 	settings = preload("res://scripts/ui/settings_panel.gd").new()
 	credits = preload("res://scripts/ui/credits_panel.gd").new()
 	load_panel = preload("res://scripts/ui/save_load_panel.gd").new("load")
 	continue_button = _button("Continue", "Continue", "Resume your newest save", continue_game)
+	_button("NewGame", "New Game", "Pick difficulty, rivals and seed, then start", func() -> void: _open(new_game))
 	load_button = _button("LoadButton", "Load", "Load a saved match or an autosave", func() -> void: _open(load_panel))
 	refresh_continue()
-	_button("NewGame", "New Game", "Pick difficulty, rivals and seed, then start", func() -> void: _open(new_game))
-	_button("HowToPlayButton", "How to Play", "The rules and every key on one page", func() -> void: _open(how_to_play))
 	_button("SettingsButton", "Settings", "Volume, UI scale, edge scroll, hotkeys", func() -> void: _open(settings))
+	_button("HowToPlayButton", "How to Play", "Learn the rules and controls", func() -> void: _open(how_to_play))
 	_button("CreditsButton", "Credits", "Who made this, fonts and licences", func() -> void: _open(credits))
 	var quit := _button("Quit", "Quit", "Close the game", func() -> void: get_tree().quit())
 	quit.visible = not OS.has_feature("web")
@@ -128,7 +137,41 @@ func _build_ui() -> void:
 	stress.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	stress.pressed.connect(start_stress_test)
 	ui.add_child(stress)
-	UiMotion.fade_in(col)
+	stress.visible = OS.is_debug_build()
+	ui.resized.connect(_fit_front)
+	_fit_front()
+	UiMotion.fade_in(_front)
+
+
+func _build_news() -> void:
+	_news = PanelContainer.new()
+	_news.name = "WhatsNew"
+	_news.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_news.size_flags_vertical = Control.SIZE_SHRINK_END
+	var stack := VBoxContainer.new()
+	stack.add_theme_constant_override("separation", UiTheme.GAP)
+	_news.add_child(stack)
+	var heading := Label.new()
+	heading.text = "What’s new"
+	heading.theme_type_variation = "Heading"
+	stack.add_child(heading)
+	for feature: String in ["Combat stances & counters", "Commanders and veterancy",
+		"Crown victory", "World events", "Diplomacy and treaties", "Save, load and autosave"]:
+		var line := Label.new()
+		line.text = feature
+		line.add_theme_color_override("font_color", UiTheme.TEXT)
+		stack.add_child(line)
+	_columns.add_child(_news)
+
+
+func _fit_front() -> void:
+	var size: Vector2 = ui.size
+	_columns.vertical = size.x < 680.0 or size.x < size.y
+	_title.add_theme_font_size_override("font_size", 52 if _columns.vertical else 70)
+	_news.custom_minimum_size.x = minf(272.0, maxf(0.0, size.x - 64.0))
+	for b: Button in menu.get_children():
+		b.custom_minimum_size = Vector2(minf(UiTheme.MENU_BUTTON.x, maxf(0.0, size.x - 64.0)),
+			60.0 if TouchMap.available() else (48.0 if size.y < 560.0 else UiTheme.MENU_BUTTON.y))
 
 
 func _button(n: String, text: String, tip: String, cb: Callable) -> Button:
@@ -136,7 +179,7 @@ func _button(n: String, text: String, tip: String, cb: Callable) -> Button:
 	b.name = n
 	b.text = text
 	b.tooltip_text = tip
-	b.theme_type_variation = "BigGold" if n in ["NewGame", "Resume"] else "BigButton"
+	b.theme_type_variation = "BigGold" if n == "NewGame" else "BigButton"
 	b.custom_minimum_size = UiTheme.MENU_BUTTON
 	b.focus_mode = Control.FOCUS_NONE
 	b.pressed.connect(cb)
@@ -145,17 +188,17 @@ func _button(n: String, text: String, tip: String, cb: Callable) -> Button:
 
 
 func _open(p: ScreenPanel) -> void:
-	ui.get_node("Front").hide()
+	_front.hide()
 	p.open()
 
 
 func _show_menu() -> void:
-	UiMotion.reveal(ui.get_node("Front"))
+	UiMotion.reveal(_front)
 
 
 ## Esc closes the open screen.
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and (event as InputEventKey).keycode == KEY_ESCAPE:
+	if ui != null and event is InputEventKey and event.pressed and (event as InputEventKey).keycode == KEY_ESCAPE:
 		for p: ScreenPanel in [new_game, how_to_play, settings, credits, load_panel]:
 			if p.visible:
 				p.close()
@@ -163,11 +206,12 @@ func _unhandled_input(event: InputEvent) -> void:
 				return
 
 
-## Continue / Load show only when a readable save exists.
+## Continue uses the newest readable slot; Load can display empty slots.
 func refresh_continue() -> void:
 	var latest: String = SaveGame.latest()
 	continue_button.visible = latest != ""
-	load_button.visible = latest != ""
+	continue_button.disabled = false
+	continue_button.text = "Continue"
 	if latest != "":
 		continue_button.tooltip_text = "Resume %s (%s)" % [SaveLoadPanel.slot_title(latest), SaveLoadPanel.slot_summary(latest)]
 
@@ -181,13 +225,14 @@ func continue_game() -> String:
 	if err != "":
 		continue_button.tooltip_text = err
 		continue_button.disabled = true
+		continue_button.text = "Continue unavailable"
 		return err
 	get_tree().change_scene_to_file(MAIN_SCENE)
 	return ""
 
 
 func difficulty() -> String:
-	return new_game.call("chosen_difficulty")
+	return new_game.call("chosen_difficulty") if new_game != null else "normal"
 
 
 func start_game(seed_value: int = -1, p_difficulty: String = "", ai_count: int = 3,
@@ -209,13 +254,3 @@ func start_stress_test() -> void:
 	Game.stress_test = true
 	Game.paused = false
 	get_tree().change_scene_to_file(MAIN_SCENE)
-
-
-func _process(delta: float) -> void:
-	_angle += delta * 0.05
-	_place_camera()
-
-
-func _place_camera() -> void:
-	_camera.position = Vector3(cos(_angle) * 170.0, 110.0, sin(_angle) * 170.0)
-	_camera.look_at(Vector3.ZERO, Vector3.UP)

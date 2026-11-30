@@ -121,8 +121,12 @@ func _make_card(key: String) -> Control:
 	var text := VBoxContainer.new()
 	text.add_theme_constant_override("separation", 4)
 	card.add_child(text)
+	var head := HBoxContainer.new()
+	var picture: TextureRect = UiTheme.icon_rect(key, 32)
+	head.add_child(picture)
 	var title := Label.new()
 	title.name = "Title"
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.add_theme_font_size_override("font_size", 15)
 	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	var info := Label.new()
@@ -136,7 +140,8 @@ func _make_card(key: String) -> Control:
 	cost.add_theme_font_size_override("font_size", 11)
 	cost.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	cost.add_theme_color_override("font_color", Color("#D9B97A"))
-	text.add_child(title)
+	head.add_child(title)
+	text.add_child(head)
 	text.add_child(info)
 	text.add_child(cost)
 	var progress: ProgressBar = null
@@ -153,13 +158,14 @@ func _make_card(key: String) -> Control:
 		text.add_child(progress)
 	var button := Button.new()
 	button.name = "Action"
+	UiTheme.illustrate_tooltip(button, key)
 	button.theme_type_variation = "GoldButton"
 	button.custom_minimum_size = Vector2(0, 32)
 	button.focus_mode = Control.FOCUS_NONE
 	button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	button.pressed.connect(_on_pressed.bind(key))
 	text.add_child(button)
-	_rows[key] = {"card": card, "title": title, "info": info, "cost": cost, "button": button,
+	_rows[key] = {"card": card, "picture": picture, "title": title, "info": info, "cost": cost, "button": button,
 		"progress": progress, "bar": progress}
 	return card
 
@@ -254,6 +260,11 @@ func _refresh_overview(t: Town) -> void:
 	for key: String in _rows:
 		var row: Dictionary = _rows[key]
 		var btn: Button = row["button"]
+		var id: String = t.building_of(key)
+		var picture: TextureRect = row["picture"]
+		picture.texture = UiTheme.icon(id)
+		picture.visible = picture.texture != null
+		btn.set("icon_id", id)
 		if Town.is_plot_target(key) and t.building_of(key) == "":
 			var i: int = Town.plot_index(key)
 			(row["title"] as Label).text = "Empty plot %d" % (i + 1)

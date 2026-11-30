@@ -109,7 +109,7 @@ func _init() -> void:
 	start_button.focus_mode = Control.FOCUS_NONE
 	start_button.pressed.connect(start)
 	seed_edit.text_submitted.connect(func(_t: String) -> void: start())
-	content.add_child(start_button)
+	scroll.get_parent().add_child(start_button)
 
 
 func _row(grid: GridContainer, text: String, field: Control) -> void:

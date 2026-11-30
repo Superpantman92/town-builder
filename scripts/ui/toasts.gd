@@ -1,5 +1,5 @@
 extends VBoxContainer
-## Toasts top-right below the top bar (C1): each event-log line pops in and
+## Toasts in the map HUD (C1): each event-log line pops in and
 ## fades after a few seconds. The top bar's Log button opens the full log.
 
 const LIFETIME := 5.0
@@ -28,7 +28,6 @@ func push(line: String) -> void:
 	var l := Label.new()
 	l.text = line
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.custom_minimum_size.x = 300
 	l.add_theme_font_size_override("font_size", 12)
 	p.add_child(l)
 	p.set_meta("age", 0.0)
@@ -50,7 +49,6 @@ func push_report(report: Dictionary) -> PanelContainer:
 	var l := Label.new()
 	l.text = BattleReport.toast_text(report) + "  [Open report]"
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.custom_minimum_size.x = 300
 	l.add_theme_font_size_override("font_size", 12)
 	match int(report.get("won", -1)):
 		1:
@@ -74,7 +72,7 @@ func push_report(report: Dictionary) -> PanelContainer:
 func _process(delta: float) -> void:
 	# A modal hides the stack; freezing the ages keeps short-lived events
 	# (training done, outbid, attack warning) readable when it closes.
-	if not visible:
+	if not is_visible_in_tree():
 		return
 	for c: Node in get_children():
 		var p := c as Control
