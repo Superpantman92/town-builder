@@ -1087,6 +1087,7 @@ func _step_world(dt: float) -> void:
 		var prod: Dictionary = Economy.production(pt)
 		for r: String in prod:
 			stats["gathered"] = float(stats["gathered"]) + float(prod[r]) * dt / 60.0
+	var _t: int = SimProfiler.now()
 	for id: String in town_order:
 		var t: Town = towns[id]
 		var pop_before: int = t.population
@@ -1123,6 +1124,9 @@ func _step_world(dt: float) -> void:
 					and _next_advisor_sample != _next_advisor_report:
 				_schedule_live_reports(clock)
 		resources_changed.emit(id)
+	if SimProfiler.enabled:
+		SimProfiler.lap("towns_economy_queues", _t)
+	_t = SimProfiler.now()
 	_assign_step()
 	_life_step(dt)
 	_siege_step(dt)
@@ -1130,15 +1134,26 @@ func _step_world(dt: float) -> void:
 	trade_roads.step(dt)
 	if ai_enabled and campaign.allows("diplomacy"):
 		trade_roads.ai_step(lords(), _is_ai_lord)
+	if SimProfiler.enabled:
+		SimProfiler.lap("life_siege_trade", _t)
+	_t = SimProfiler.now()
 	_step_armies(dt)
 	for id: int in warnings.keys():
 		var w: Army = army(id)
 		if w == null or w.mode == Army.Mode.RETURN:
 			warnings.erase(id)
+	if SimProfiler.enabled:
+		SimProfiler.lap("armies_battles", _t)
+	_t = SimProfiler.now()
 	if ai_enabled:
 		for id: String in ai:
 			(ai[id] as AiController).update(dt)
+	if SimProfiler.enabled:
+		SimProfiler.lap("ai_controllers", _t)
+	_t = SimProfiler.now()
 	_arc_step(dt)
+	if SimProfiler.enabled:
+		SimProfiler.lap("arc_events_crowns", _t)
 	if campaign.active():
 		_campaign_step()
 
@@ -3275,8 +3290,9 @@ func _scout_tracks(path: Array[String], from: float, to: float) -> void:
 		offset += roads.edge_length(path[i - 1], path[i])
 		if offset > from:
 			var key: String = RoadGraph.edge_key(path[i - 1], path[i])
-			if roads.routes.get(key, "") == "track":
+			if roads.routes.get(key, "") == "track" and not scouted_tracks.has(key):
 				scouted_tracks[key] = true
+				roads.invalidate_routes("scouted_track")
 
 
 func army_eta(a: Army) -> float:
@@ -3622,6 +3638,8 @@ func _end_siege(e: Engagement) -> void:
 		var keep_army: bool = _keeps_army_on_capture(lead)
 		if not keep_army:
 			_remove_away(home, lead.owner, lead.units)
+		if roads != null:
+			roads.invalidate_routes("capture")
 		War.apply_capture(dest, lead.owner, home.color if home != null else dest.color,
 			{} if keep_army else lead.units, production_mult_for(lead.owner))
 		# Every capture can change who earns the fort production bonus.
@@ -8152,6 +8170,8 @@ func declare_embargo(by: String, against: String) -> bool:
 		_trade_say(against, "embargoed", "An embargo? You will regret strangling the roads, my lord.")
 	embargo_changed.emit(by, against, true)
 	diplomacy_changed.emit()
+	if roads != null:
+		roads.invalidate_routes("embargo")
 	return true
 
 
@@ -8162,6 +8182,8 @@ func lift_embargo(by: String, against: String) -> bool:
 	if by == PLAYER_TOWN or against == PLAYER_TOWN:
 		log_event("%s lifts the embargo on %s" % [_them_name(by).capitalize(), _them_name(against)])
 	embargo_changed.emit(by, against, false)
+	if roads != null:
+		roads.invalidate_routes("embargo")
 	diplomacy_changed.emit()
 	return true
 
@@ -9147,6 +9169,8 @@ func _siege_surrender(site_id: String) -> void:
 	var keep_army: bool = _keeps_army_on_capture(lead)
 	if not keep_army:
 		_remove_away(home, lead.owner, lead.units)
+	if roads != null:
+		roads.invalidate_routes("capture")
 	War.apply_capture(t, lead.owner, home.color if home != null else t.color,
 		{} if keep_army else lead.units, production_mult_for(lead.owner))
 	update_production_bonuses()
@@ -9832,6 +9856,8 @@ func _accords_cede(site_id: String, from: String, to: String) -> void:
 	var back: Dictionary = s.units.duplicate()
 	var home: Town = _first_town_of(to)
 	s.owner = to
+	if roads != null:
+		roads.invalidate_routes("ownership")
 	s.color = home.color if home != null else s.color
 	s.units = {}
 	s.away = {}

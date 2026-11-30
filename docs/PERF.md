@@ -104,3 +104,67 @@ The strategic samples ran in Chromium 158 at 1280 × 720 with WebGL 2 and ANGLE 
 The added scenario drew 14 more calls per frame than the standard workload on the same build, including the crisis HUD. The wonder completion effect ended during warm-up. A separate close siege run with revolt rendered the town fires and crowd alongside the three existing battles and an additional rebel army.
 
 Each wonder uses one baked surface per stage at either distance. A host town reuses its display as its project advances. The close and silhouette meshes switch at 135 m, and one light shaft serves the completion queue. Town ground tint instances share one mesh and material. Revolt torches and fires share a static mesh, the crowd uses one MultiMesh, and its pose updates cap at 12 Hz within 132 m. Revolt and invasion emitters use the graphics preset's particle budget and stop outside their range or camera frustum. Photo mode reads back the viewport once per capture.
+
+## Simulation route A* and cache (Challenge 2)
+
+`tools/profile_sim.gd` runs a seeded 45-minute, four-lord Crossroads match on the Large map through the real autoloads and AI, timing `Game._step_world` sub-steps and every `RoadGraph.shortest_path` call. `--mode before` forces the original Dijkstra scan and disables the route cache; `--mode after` uses A* and the LRU route cache. Both runs use one fixed seed cadence, so the tables are directly comparable. The rows are nested: road queries happen inside the army and AI rows.
+
+```bash
+GODOT=$HOME/bin/godot
+$GODOT --headless --path . --script res://tools/profile_sim.gd -- \
+  --map crossroads --size large --minutes 45 --seed 1000 --mode before
+$GODOT --headless --path . --script res://tools/profile_sim.gd -- \
+  --map crossroads --size large --minutes 45 --seed 1000 --mode after
+```
+
+| Crossroads Large, seed 1000, 45 min | Before (Dijkstra, no cache) | After (A* + LRU) | Change |
+| --- | ---: | ---: | ---: |
+| Sim CPU per game-minute (ms) | 123.0 | 124.8 | +1.5% (run noise) |
+| Sim CPU total (ms) | 5536.8 | 5614.1 | +1.4% (run noise) |
+| Road shortest-path calls | 293 | 293 | same |
+| Road query cache hits | 0 | 218 (74.4%) | +218 |
+| Road query CPU (ms) | 12.1 | 3.6 | **−70.2%** |
+| Average road query (ms) | 0.0412 | 0.0123 | **−70.1%** |
+
+Top 10 sub-steps, before:
+
+| Rank | Sub-step | Total (ms) | Calls | Avg (ms) |
+| ---: | --- | ---: | ---: | ---: |
+| 1 | life_siege_trade | 1406.7 | 2700 | 0.5210 |
+| 2 | arc_events_crowns | 1277.9 | 2700 | 0.4733 |
+| 3 | towns_economy_queues | 1118.1 | 2700 | 0.4141 |
+| 4 | ai_controllers | 1092.5 | 2700 | 0.4046 |
+| 5 | armies_battles | 494.3 | 2700 | 0.1831 |
+| 6 | road_shortest_path | 12.1 | 293 | 0.0412 |
+
+Top 10 sub-steps, after:
+
+| Rank | Sub-step | Total (ms) | Calls | Avg (ms) |
+| ---: | --- | ---: | ---: | ---: |
+| 1 | life_siege_trade | 1430.6 | 2700 | 0.5298 |
+| 2 | arc_events_crowns | 1312.1 | 2700 | 0.4860 |
+| 3 | towns_economy_queues | 1128.2 | 2700 | 0.4179 |
+| 4 | ai_controllers | 1083.0 | 2700 | 0.4011 |
+| 5 | armies_battles | 509.8 | 2700 | 0.1888 |
+| 6 | road_shortest_path | 3.6 | 293 | 0.0123 |
+
+The route layer is now about 70% cheaper and the LRU removes three quarters of the path searches, but in this build road queries were only 0.2% of simulation CPU. The overall ≥40% sim-CPU target is therefore not reached by this change alone; the remaining cost is town life, the match arc and AI thinking. The fixed-tick time-slice for low-priority AI work (challenge item 3) was deliberately not landed because the determinism contract requires every decision to happen on its recorded tick. The next safe step is to measure `_life_step`, `_arc_step` and `AiController.update` internally and move pure presentation/telemetry work out of the fixed tick, not to throttle decisions.
+
+## Determinism check
+
+The match harness was run twice on the same checkout, before and after the route change:
+
+```bash
+./tools/playtest.sh --seeds 4 --minutes 45
+```
+
+All four seeds (1000–1003) kept the same winner, battle count, battle winners and final crowns:
+
+| Seed | Winner | Battles | Crowns (baron/merchant/player/warlord) |
+| ---: | --- | ---: | --- |
+| 1000 | Baron | 6 | 8 / 6 / 8 / 8 |
+| 1001 | Warlord | 11 | 9 / 9 / 10 / 10 |
+| 1002 | Player | 2 | 5 / 5 / 8 / 4 |
+| 1003 | Merchant | 7 | 5 / 8 / 6 / 5 |
+
+`tests/test_road_graph_astar.gd` checks A* against Dijkstra on 200 random queries per map style (Classic, Riverlands, Highlands, Crossroads), cache invalidation and key separation, and a cold-query perf ceiling of 25 ms/query on the generated Crossroads Large graph.
