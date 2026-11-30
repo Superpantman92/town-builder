@@ -115,18 +115,22 @@
 			"footman": 4
 		}
 	},
+	"order_book": {
+		"default_ratio": 3,
+		"ratio_min": 1,
+		"ratio_max": 5,
+		"reserve_base": 50.0,
+		"reserve_cap_share": 0.25,
+		"grain_reserve_upkeep_minutes": 2.0,
+		"ai_ask_interval_s": 30.0,
+		"ai_big_surplus": 200.0,
+		"ai_medium_surplus": 100.0,
+		"ai_small_surplus": 40.0,
+		"ai_buy_bid": 3,
+		"ai_buy_max": 20.0,
+		"ai_buy_gold_reserve": 15.0
+	},
 	"market": {
-		"base_prices": {
-			"wood": 1.0,
-			"stone": 1.0,
-			"iron": 2.0,
-			"grain": 1.0
-		},
-		"clamp_min": 0.7,
-		"clamp_max": 1.5,
-		"nudge_per_unit": 0.002,
-		"max_nudge_per_trade": 0.04,
-		"mean_reversion_per_min": 0.1,
 		"trader": {
 			"max_offer_by_level": [
 				25,
@@ -155,59 +159,30 @@
 				]
 			],
 			"lot_size_base": 0,
-			"lot_size_per_level": 1,
-			"exchange_volume_per_min_by_level": [
-				40,
-				100,
-				250
-			],
-			"exchange_volume_window_s": 60.0
+			"lot_size_per_level": 1
 		},
-		"exchange_spread_by_level": [
-			0.05,
-			0.03,
-			0.01
-		],
-		"trend_window_s": 120.0,
 		"trade_rewards": {
 			"seller_bonus_by_level": [
-				0.2,
-				0.25,
-				0.3
+				0.1,
+				0.12,
+				0.15
 			],
 			"taker_bonus_by_level": [
-				0.1,
-				0.13,
-				0.16
+				0.05,
+				0.06,
+				0.08
 			],
 			"window_s": 60.0,
 			"cap_gold_by_level": [
 				4,
 				8,
 				15
-			]
-		},
-		"bulk_sell": {
-			"level": 3,
-			"max_amount": 50,
-			"cooldown_s": 60.0,
-			"count_volume": true
+			],
+			"min_bonus_value_g": 5.0
 		},
 		"bank": {
-			"buy_share": 0.45,
-			"buy_markup": 1.3,
-			"surplus_reserve": 50.0,
-			"surplus_cap_share": 0.25,
-			"grain_reserve_upkeep_minutes": 2.0
-		},
-		"bank_offer": {
-			"first_at_s": 120.0,
-			"cooldown_s": 240.0,
-			"lifetime_s": 90.0,
-			"discount": 0.7,
-			"units": 20,
-			"lot_size": 5,
-			"per_player_cap": 10
+			"fallback_buy_ratio": 8,
+			"fallback_sell_gold_per_unit": 1.5
 		}
 	},
 	"buildings": [

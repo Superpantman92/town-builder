@@ -9,6 +9,9 @@ var _list: VBoxContainer
 var _count: Label
 var _status: Label
 var _empty: Label
+## Market v3: current buy price (cheapest ask) per resource.
+const SHOWN: Array[String] = ["wood", "stone", "iron", "grain"]
+var _buy_prices: Dictionary = {}
 var _tiles: Dictionary = {}
 ## Rival offer ids the player hid with the red x (own offers are withdrawn).
 var dismissed: Dictionary = {}
@@ -69,6 +72,39 @@ func _ready() -> void:
 	place.pressed.connect(func() -> void: place_trade_pressed.emit())
 	hrow.add_child(place)
 	_place = place
+	var buy_header := VBoxContainer.new()
+	buy_header.name = "BuyPrices"
+	buy_header.add_theme_constant_override("separation", 0)
+	hcol.add_child(buy_header)
+	var bh := Label.new()
+	bh.text = "Buy prices (units per 1g)"
+	bh.add_theme_font_size_override("font_size", 9)
+	bh.add_theme_color_override("font_color", Color(UiTheme.TEXT, 0.55))
+	buy_header.add_child(bh)
+	for r: String in SHOWN:
+		var prow := HBoxContainer.new()
+		prow.name = "BuyPrice_" + r
+		prow.add_theme_constant_override("separation", 4)
+		buy_header.add_child(prow)
+		var ic := TextureRect.new()
+		ic.texture = UiTheme.icon(r)
+		ic.custom_minimum_size = Vector2(12, 12)
+		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		prow.add_child(ic)
+		var name_label := Label.new()
+		name_label.text = r.capitalize()
+		name_label.add_theme_font_size_override("font_size", 10)
+		name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		prow.add_child(name_label)
+		var rate := Label.new()
+		rate.name = "Rate_" + r
+		rate.add_theme_font_size_override("font_size", 10)
+		rate.add_theme_color_override("font_color", UiTheme.GOLD)
+		rate.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		prow.add_child(rate)
+		_buy_prices[r] = rate
 	_status = Label.new()
 	_status.name = "Status"
 	_status.add_theme_font_size_override("font_size", 11)
@@ -98,6 +134,7 @@ func _ready() -> void:
 	_list.add_child(_empty)
 	Game.trade_board_changed.connect(refresh)
 	Game.trade_lot_taken.connect(_on_lot_taken)
+	Game.trade_completed.connect(_on_trade_completed)
 	Game.match_started.connect(_on_match_started)
 	refresh()
 
@@ -107,6 +144,8 @@ func _exit_tree() -> void:
 		Game.trade_board_changed.disconnect(refresh)
 	if Game.trade_lot_taken.is_connected(_on_lot_taken):
 		Game.trade_lot_taken.disconnect(_on_lot_taken)
+	if Game.trade_completed.is_connected(_on_trade_completed):
+		Game.trade_completed.disconnect(_on_trade_completed)
 	if Game.match_started.is_connected(_on_match_started):
 		Game.match_started.disconnect(_on_match_started)
 
@@ -151,6 +190,12 @@ func refresh() -> void:
 		else:
 			_make_tile(offer)
 	_count.text = str(live.size())
+	for r: String in SHOWN:
+		var rate: Dictionary = Game.market_rate(r)
+		if int(rate["ratio"]) > 0:
+			(_buy_prices[r] as Label).text = "%d:1 · %s" % [int(rate["ratio"]), String(rate["seller_name"])]
+		else:
+			(_buy_prices[r] as Label).text = "no asks"
 	_empty.visible = live.is_empty()
 
 
@@ -204,6 +249,17 @@ func _take(id: int) -> void:
 		return
 	if not Game.take_trade_lot(id):
 		_say("That lot could not be taken")
+
+
+## Both parties' bonuses landed: confirmation chime + toast (market v3).
+func _on_trade_completed(_offer_id: int, seller_town_id: String, taker_town_id: String,
+		seller_bonus: int, taker_bonus: int) -> void:
+	var player_id: String = Game.player_town().id if Game.player_town() != null else ""
+	if taker_town_id != player_id and seller_town_id != player_id:
+		return
+	var mine: int = taker_bonus if taker_town_id == player_id else seller_bonus
+	Sfx.confirm()
+	_say("Trade complete! +%s" % Currency.format(mine) if mine > 0 else "Trade complete!")
 
 
 func _on_lot_taken(offer: Dictionary, buyer_owner: String, _give: String,

@@ -2,6 +2,11 @@ extends PanelContainer
 ## Civ-style top bar (C1), 40 px: resource chips (icon, amount/cap, +rate;
 ## red when negative, amber above 90% of cap), day and clock with pause and
 ## speed in the centre, and Armies / Diplomacy / Log / Menu on the right.
+##
+## Market v3: hovering or clicking a resource chip opens a small sell popover
+## (ask slider, stock-market arrow, reserve, List surplus, current rate);
+## hovering or clicking the Gold chip opens the buy popover (one row per
+## resource with the cheapest ask, amount, bid slider / any price and Buy).
 
 signal armies_pressed
 signal diplomacy_pressed
@@ -24,6 +29,23 @@ var _clock: Label
 var _pause: Button
 var _speed_buttons: Dictionary = {}
 var _timer: float = 0.0
+
+# --- Market v3 popovers -----------------------------------------------------
+var _sell_pop: PanelContainer
+var _sell_res: String = "wood"
+var _sell_title: Label
+var _sell_label: Label
+var _sell_slider: HSlider
+var _sell_indicator: Label
+var _sell_arrow: Label
+var _sell_reserve: SpinBox
+var _sell_market: Label
+var _sell_status: Label
+var _sell_reserve_touched: bool = false
+var _buy_pop: PanelContainer
+var _buy_rows: Dictionary = {}
+var _buy_status: Label
+
 
 
 func _ready() -> void:
@@ -65,15 +87,24 @@ func _ready() -> void:
 		cell.name = "Cell_" + r
 		cell.add_theme_constant_override("separation", -3)
 		cell.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		cell.mouse_filter = Control.MOUSE_FILTER_STOP
+		if r == "gold":
+			cell.tooltip_text = "Gold: hover or click to buy resources from the order book"
+			cell.mouse_entered.connect(_open_buy)
+		else:
+			cell.tooltip_text = "Hover or click to set your %s sell price" % r
+			cell.mouse_entered.connect(func() -> void: _open_sell(r))
+		cell.gui_input.connect(func(e: InputEvent) -> void: _chip_input(e, r))
 		var top := HBoxContainer.new()
 		top.add_theme_constant_override("separation", 3)
+		top.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		cell.add_child(top)
 		var icon: TextureRect = _chip_icon(r)
 		top.add_child(icon)
 		var l := ResourceChip.new()
 		l.configure(r, icon)
 		l.name = r.capitalize()
-		l.mouse_filter = Control.MOUSE_FILTER_PASS
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		l.custom_minimum_size.x = 0
 		l.tooltip_text = "Gold on hand and net per minute" if r == "gold" else "%s: stock / storage cap, net per minute" % r.capitalize()
 		top.add_child(l)
@@ -81,10 +112,10 @@ func _ready() -> void:
 		if r != "gold":
 			var price := Label.new()
 			price.name = "Price_" + r
-			price.mouse_filter = Control.MOUSE_FILTER_PASS
+			price.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			price.add_theme_font_size_override("font_size", 9)
 			price.add_theme_color_override("font_color", Color(UiTheme.TEXT, 0.65))
-			price.tooltip_text = "Market price per %s in gold" % r
+			price.tooltip_text = "Current order-book rate for %s (N units for 1g)" % r
 			cell.add_child(price)
 			prices[r] = price
 		left.add_child(cell)
@@ -96,7 +127,7 @@ func _ready() -> void:
 	_sell_grain.focus_mode = Control.FOCUS_NONE
 	_sell_grain.custom_minimum_size = Vector2(72, 24)
 	_sell_grain.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_sell_grain.tooltip_text = "Sell surplus grain to the Bank, keeping max(50, 25% of storage) and 2 minutes of upkeep"
+	_sell_grain.tooltip_text = "Sell surplus grain to the Bank at 1g per 8 units, keeping max(50, 25% of storage) and 2 minutes of upkeep"
 	_sell_grain.pressed.connect(_sell_surplus_grain)
 	left.add_child(_sell_grain)
 	left.add_child(_chip_icon("build"))
@@ -168,9 +199,359 @@ func _ready() -> void:
 	Game.match_started.connect(refresh)
 	Game.player_town_changed.connect(func(_id: String) -> void: refresh())
 	Game.speed_changed.connect(func(_s: float) -> void: _refresh_speed())
+	_build_sell_pop()
+	_build_buy_pop()
 	refresh()
 	_refresh_speed()
 	fit_row.call_deferred()
+
+
+## Opens the per-resource sell popover.
+func _open_sell(resource: String) -> void:
+	if _sell_pop == null:
+		return
+	_sell_res = resource
+	_sell_reserve_touched = false
+	if _buy_pop != null:
+		_buy_pop.hide()
+	var ask: Dictionary = Game.ask_of(Game.PLAYER_TOWN, resource)
+	if ask.is_empty():
+		return
+	_sell_title.text = "%s sell price" % resource.capitalize()
+	_sell_slider.set_value_no_signal(float(ask["ratio"]))
+	_sell_reserve.set_value_no_signal(float(ask["reserve"]))
+	_sell_status.text = ""
+	_refresh_sell_pop()
+	_sell_pop.show()
+	_place_popover(_sell_pop, chips.get(resource) as Control, 250.0)
+
+
+func _refresh_sell_pop() -> void:
+	if _sell_pop == null or not _sell_pop.visible:
+		return
+	var t: Town = Game.player_town()
+	if t == null:
+		return
+	var ask: Dictionary = Game.ask_of(t.id, _sell_res)
+	if ask.is_empty():
+		return
+	var ratio: int = int(ask["ratio"])
+	_sell_label.text = "%d %s = 1g" % [ratio, _sell_res]
+	_sell_reserve.set_value_no_signal(float(ask["reserve"]))
+	var dir: String = "▲"
+	var color: Color = UiTheme.GREEN
+	var note: String = "near 1:1 (dear)"
+	if ratio >= 4:
+		dir = "▼"
+		color = UiTheme.RED
+		note = "near 5:1 (cheap)"
+	elif ratio == 3:
+		dir = "●"
+		color = Color(UiTheme.TEXT, 0.65)
+		note = "3:1 (middle)"
+	_sell_arrow.text = dir
+	_sell_arrow.add_theme_color_override("font_color", color)
+	_sell_indicator.text = "Stock market: %s" % note
+	_sell_indicator.add_theme_color_override("font_color", color)
+	var rate: Dictionary = Game.market_rate(_sell_res)
+	if int(rate["ratio"]) > 0:
+		_sell_market.text = "Market %d:1 · %s · %d available" % [
+			int(rate["ratio"]), String(rate["seller_name"]), int(rate["available"])]
+	else:
+		_sell_market.text = "No ask has stock; the Bank sells at %.1fg/unit" % Bank.fallback_sell_gold_per_unit()
+	_sell_market.tooltip_text = "Reserve %d, stock %d, %d above reserve" % [
+		int(ask["reserve"]), int(ask["stock"]), int(ask["available"])]
+
+
+func _on_sell_ratio_changed(value: float) -> void:
+	var t: Town = Game.player_town()
+	if t == null:
+		return
+	var reserve: int = int(_sell_reserve.value) if _sell_reserve_touched else -1
+	Game.set_ask(t.id, _sell_res, int(value), reserve)
+	_refresh_sell_pop()
+
+
+func _on_sell_reserve_changed(_value: float) -> void:
+	_sell_reserve_touched = true
+	_on_sell_ratio_changed(float(_sell_slider.value))
+
+
+func _on_list_surplus() -> void:
+	var t: Town = Game.player_town()
+	if t == null:
+		return
+	var listed: int = Game.list_surplus(t.id, _sell_res)
+	_sell_reserve_touched = false
+	if listed > 0:
+		var ask: Dictionary = Game.ask_of(t.id, _sell_res)
+		_sell_slider.set_value_no_signal(float(ask["ratio"]))
+		_sell_reserve.set_value_no_signal(float(ask["reserve"]))
+		_sell_status.text = "Listed %s surplus at %d:1" % [_sell_res, int(ask["ratio"])]
+	else:
+		_sell_status.text = "No %s above the reserve to list" % _sell_res
+	_refresh_sell_pop()
+
+
+func _build_sell_pop() -> void:
+	_sell_pop = PanelContainer.new()
+	_sell_pop.name = "SellPopover"
+	_sell_pop.custom_minimum_size.x = 250.0
+	_sell_pop.z_index = 50
+	_sell_pop.visible = false
+	var sb := UiTheme.panel_box()
+	sb.set_content_margin_all(10)
+	_sell_pop.add_theme_stylebox_override("panel", sb)
+	add_child(_sell_pop)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 4)
+	_sell_pop.add_child(col)
+	var head := HBoxContainer.new()
+	col.add_child(head)
+	_sell_title = Label.new()
+	_sell_title.theme_type_variation = "Heading"
+	_sell_title.add_theme_font_size_override("font_size", 15)
+	_sell_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(_sell_title)
+	var close := Button.new()
+	close.name = "CloseSell"
+	UiTheme.set_button_icon(close, "close", 12)
+	close.focus_mode = Control.FOCUS_NONE
+	close.custom_minimum_size = Vector2(24, 22)
+	close.pressed.connect(func() -> void: _sell_pop.hide())
+	head.add_child(close)
+	_sell_label = Label.new()
+	_sell_label.add_theme_font_size_override("font_size", 12)
+	_sell_label.add_theme_color_override("font_color", UiTheme.GOLD)
+	col.add_child(_sell_label)
+	_sell_slider = HSlider.new()
+	_sell_slider.name = "SellRatio"
+	_sell_slider.min_value = 1
+	_sell_slider.max_value = 5
+	_sell_slider.step = 1
+	_sell_slider.value = 3
+	_sell_slider.custom_minimum_size.y = 20
+	_sell_slider.value_changed.connect(_on_sell_ratio_changed)
+	col.add_child(_sell_slider)
+	var indicator_row := HBoxContainer.new()
+	indicator_row.add_theme_constant_override("separation", 5)
+	col.add_child(indicator_row)
+	_sell_arrow = Label.new()
+	_sell_arrow.name = "SellArrow"
+	_sell_arrow.add_theme_font_size_override("font_size", 15)
+	indicator_row.add_child(_sell_arrow)
+	_sell_indicator = Label.new()
+	_sell_indicator.name = "SellIndicator"
+	_sell_indicator.add_theme_font_size_override("font_size", 11)
+	indicator_row.add_child(_sell_indicator)
+	var reserve_row := HBoxContainer.new()
+	reserve_row.add_theme_constant_override("separation", 5)
+	col.add_child(reserve_row)
+	var rl := Label.new()
+	rl.text = "Your reserve"
+	rl.add_theme_font_size_override("font_size", 11)
+	rl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	reserve_row.add_child(rl)
+	_sell_reserve = SpinBox.new()
+	_sell_reserve.name = "Reserve"
+	_sell_reserve.min_value = 0
+	_sell_reserve.max_value = 100000
+	_sell_reserve.step = 1
+	_sell_reserve.custom_minimum_size = Vector2(90, 24)
+	_sell_reserve.value_changed.connect(_on_sell_reserve_changed)
+	reserve_row.add_child(_sell_reserve)
+	_sell_market = Label.new()
+	_sell_market.name = "MarketRate"
+	_sell_market.add_theme_font_size_override("font_size", 10)
+	_sell_market.add_theme_color_override("font_color", Color(UiTheme.TEXT, 0.7))
+	_sell_market.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	col.add_child(_sell_market)
+	var list := Button.new()
+	list.name = "ListSurplus"
+	list.text = "List surplus"
+	list.theme_type_variation = "BarButton"
+	list.focus_mode = Control.FOCUS_NONE
+	list.tooltip_text = "Set your ask for this resource from the surplus (does not sell)"
+	list.pressed.connect(_on_list_surplus)
+	col.add_child(list)
+	_sell_status = Label.new()
+	_sell_status.name = "SellStatus"
+	_sell_status.add_theme_font_size_override("font_size", 10)
+	_sell_status.add_theme_color_override("font_color", UiTheme.GREEN)
+	_sell_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	col.add_child(_sell_status)
+
+
+## Opens the Gold buy popover.
+func _open_buy() -> void:
+	if _buy_pop == null:
+		return
+	if _sell_pop != null:
+		_sell_pop.hide()
+	_refresh_buy_pop()
+	_buy_pop.show()
+	_place_popover(_buy_pop, chips.get("gold") as Control, 360.0)
+
+
+func _build_buy_pop() -> void:
+	_buy_pop = PanelContainer.new()
+	_buy_pop.name = "BuyPopover"
+	_buy_pop.custom_minimum_size.x = 360.0
+	_buy_pop.z_index = 50
+	_buy_pop.visible = false
+	var sb := UiTheme.panel_box()
+	sb.set_content_margin_all(10)
+	_buy_pop.add_theme_stylebox_override("panel", sb)
+	add_child(_buy_pop)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 4)
+	_buy_pop.add_child(col)
+	var head := HBoxContainer.new()
+	col.add_child(head)
+	var title := Label.new()
+	title.text = "Buy resources"
+	title.theme_type_variation = "Heading"
+	title.add_theme_font_size_override("font_size", 15)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(title)
+	var close := Button.new()
+	close.name = "CloseBuy"
+	UiTheme.set_button_icon(close, "close", 12)
+	close.focus_mode = Control.FOCUS_NONE
+	close.custom_minimum_size = Vector2(24, 22)
+	close.pressed.connect(func() -> void: _buy_pop.hide())
+	head.add_child(close)
+	for r: String in SHOWN:
+		var row := VBoxContainer.new()
+		row.name = "BuyRow_" + r
+		row.add_theme_constant_override("separation", 1)
+		col.add_child(row)
+		var top := HBoxContainer.new()
+		top.add_theme_constant_override("separation", 4)
+		row.add_child(top)
+		top.add_child(_chip_icon(r))
+		var name_label := Label.new()
+		name_label.text = r.capitalize()
+		name_label.add_theme_font_size_override("font_size", 12)
+		name_label.custom_minimum_size.x = 52
+		top.add_child(name_label)
+		var rate_label := Label.new()
+		rate_label.name = "Rate_" + r
+		rate_label.add_theme_font_size_override("font_size", 10)
+		rate_label.add_theme_color_override("font_color", Color(UiTheme.TEXT, 0.72))
+		rate_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		rate_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		top.add_child(rate_label)
+		var controls := HBoxContainer.new()
+		controls.add_theme_constant_override("separation", 3)
+		row.add_child(controls)
+		var spin := SpinBox.new()
+		spin.name = "Amount_" + r
+		spin.min_value = 1
+		spin.max_value = 100000
+		spin.step = 1
+		spin.value = 1
+		spin.custom_minimum_size = Vector2(70, 24)
+		controls.add_child(spin)
+		for amount: int in [1, 5, 10, 25]:
+			var q := Button.new()
+			q.name = "Quick_%s_%d" % [r, amount]
+			q.text = str(amount)
+			q.focus_mode = Control.FOCUS_NONE
+			q.theme_type_variation = "BarButton"
+			q.custom_minimum_size = Vector2(28, 22)
+			q.add_theme_font_size_override("font_size", 9)
+			q.pressed.connect(func() -> void: spin.value = float(amount))
+			controls.add_child(q)
+		var bid_label := Label.new()
+		bid_label.text = "Bid"
+		bid_label.add_theme_font_size_override("font_size", 10)
+		bid_label.add_theme_color_override("font_color", Color(UiTheme.TEXT, 0.65))
+		controls.add_child(bid_label)
+		var slider := HSlider.new()
+		slider.name = "Bid_" + r
+		slider.min_value = 1
+		slider.max_value = 5
+		slider.step = 1
+		slider.value = 3
+		slider.custom_minimum_size = Vector2(80, 20)
+		slider.tooltip_text = "Bid: accept sellers at K units for 1g or better"
+		controls.add_child(slider)
+		var any := CheckBox.new()
+		any.name = "Any_" + r
+		any.text = "Any"
+		any.focus_mode = Control.FOCUS_NONE
+		any.add_theme_font_size_override("font_size", 9)
+		any.tooltip_text = "Any price: allows the Bank's 1.5g/unit fallback"
+		any.toggled.connect(func(on: bool) -> void: slider.editable = not on)
+		controls.add_child(any)
+		var buy := Button.new()
+		buy.name = "Buy_" + r
+		buy.text = "Buy"
+		buy.focus_mode = Control.FOCUS_NONE
+		buy.theme_type_variation = "BarButton"
+		buy.custom_minimum_size = Vector2(44, 24)
+		buy.pressed.connect(_buy_resource.bind(r))
+		controls.add_child(buy)
+		_buy_rows[r] = {"rate": rate_label, "amount": spin, "bid": slider, "any": any}
+	_buy_status = Label.new()
+	_buy_status.name = "BuyStatus"
+	_buy_status.add_theme_font_size_override("font_size", 10)
+	_buy_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	col.add_child(_buy_status)
+
+
+func _refresh_buy_pop() -> void:
+	if _buy_pop == null:
+		return
+	for r: String in _buy_rows:
+		var row: Dictionary = _buy_rows[r]
+		var rate: Dictionary = Game.market_rate(r)
+		if int(rate["ratio"]) > 0:
+			(row["rate"] as Label).text = "%d:1 · %s · %d available" % [
+				int(rate["ratio"]), String(rate["seller_name"]), int(rate["available"])]
+		else:
+			(row["rate"] as Label).text = "no asks · Bank %.1fg/unit" % Bank.fallback_sell_gold_per_unit()
+
+
+func _buy_resource(resource: String) -> void:
+	var t: Town = Game.player_town()
+	if t == null or not _buy_rows.has(resource):
+		return
+	var row: Dictionary = _buy_rows[resource]
+	var amount: float = (row["amount"] as SpinBox).value
+	var any: bool = (row["any"] as CheckBox).button_pressed
+	var bid: int = 0 if any else int((row["bid"] as HSlider).value)
+	var result: Dictionary = Game.buy_resource(t.id, resource, amount, bid)
+	var bought: int = int(result.get("bought", 0))
+	var spent: int = int(result.get("gold_spent", 0))
+	if bought > 0:
+		_buy_status.text = "Bought %d %s for %s" % [bought, resource, Currency.format(spent)]
+	else:
+		_buy_status.text = "Nothing bought: no acceptable seller"
+		Game.log_event("No %s seller at that bid" % resource)
+	_refresh_buy_pop()
+	refresh()
+
+
+## Hover/click helper: a left click opens the matching popover.
+func _chip_input(event: InputEvent, resource: String) -> void:
+	if event is InputEventMouseButton and (event as InputEventMouseButton).pressed \
+			and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+		if resource == "gold":
+			_open_buy()
+		else:
+			_open_sell(resource)
+
+
+## Places a popover under the given chip, clamped to the viewport.
+func _place_popover(pop: PanelContainer, anchor: Control, width: float) -> void:
+	pop.size = Vector2(width, maxf(pop.get_combined_minimum_size().y, 40.0))
+	var base: Vector2 = get_global_rect().position
+	var a: Rect2 = anchor.get_global_rect() if anchor != null else Rect2(base, Vector2(60, 20))
+	var vp: Vector2 = get_viewport_rect().size
+	var x: float = clampf(a.position.x - base.x, 6.0, maxf(6.0, vp.x - width - 6.0))
+	pop.position = Vector2(x, UiTheme.TOP_BAR_H + 4.0)
 
 
 ## Lay the row out at full width, or scale it down to fit a narrow bar.
@@ -233,6 +614,10 @@ func _process(delta: float) -> void:
 	if _timer >= 0.25:
 		_timer = 0.0
 		refresh()
+		if _sell_pop.visible:
+			_refresh_sell_pop()
+		if _buy_pop.visible:
+			_refresh_buy_pop()
 
 
 func refresh() -> void:
@@ -245,14 +630,11 @@ func refresh() -> void:
 		var cap: float = Economy.cap(t, r) if r != "gold" else INF
 		chip.update_stock(float(t.stock[r]), float(net.get(r, 0.0)), cap, compact, t.get_instance_id())
 		if prices.has(r):
-			var price_text: String = Game.market.price_text(r)
-			if t.level("market") >= 2:
-				var trend: float = Game.market.trend(r)
-				if absf(trend) >= 0.05:
-					price_text += " %s%.0f%%" % ["+" if trend > 0.0 else "", trend]
-			(prices[r] as Label).text = price_text
+			var mr: Dictionary = Game.market_rate(r)
+			var ratio: int = int(mr["ratio"])
+			(prices[r] as Label).text = ("mkt %d:1" % ratio) if ratio > 0 else "mkt -"
 	_plots.text = "Plots %d/%d" % [t.plots_used(), t.plot_cap()]
-	_sell_grain.disabled = t.level("market") < 1 or Game.bank_surplus_amount(t.id, "grain") < 1.0
+	_sell_grain.disabled = Game.bank_surplus_amount(t.id, "grain") < 1.0
 	_refresh_population(t)
 	_clock.text = "Day %d  %s" % [int(Game.clock / 600.0) + 1, Game.format_clock(Game.clock)]
 

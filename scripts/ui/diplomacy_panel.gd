@@ -1,6 +1,6 @@
 extends PanelContainer
 ## Diplomacy panel: each rival with relation bar, alliance status and
-## Gift / Propose / Break; the trade board, Market swaps and the Exchange.
+## Gift / Propose / Break; the trade board, Quick Swap and order-book prices.
 
 signal place_trade_requested
 
@@ -16,9 +16,7 @@ var _want_amt: SpinBox
 var _swap_give: OptionButton
 var _swap_want: OptionButton
 var _swap_amt: SpinBox
-var _ex_res: OptionButton
-var _ex_amt: SpinBox
-var _ex_info: Label
+var _rate_info: Label
 var _board_info: Label
 var _status: Label
 ## "diplomacy", "trade" or "all".
@@ -101,27 +99,11 @@ func _ready() -> void:
 		var a: float = _swap_amt.value
 		var reason: String = Game.market_swap_block_reason(Game.PLAYER_TOWN, g, w, a)
 		return _say(reason == "" and Game.market_swap(Game.PLAYER_TOWN, g, w, a), "Swapped", reason if reason != "" else "Can't swap"), true)
-	var ex := HBoxContainer.new()
-	col.add_child(ex)
-	ex.add_child(_lbl("Exchange"))
-	_ex_amt = _spin(ex, 10)
-	_ex_res = _options(ex, RES)
-	_btn(ex, "Buy", "Buy from the Bank at 130% of the market price (rounded up)", func() -> bool:
-		var r: String = RES[_ex_res.selected]
-		var a: float = _ex_amt.value
-		var reason: String = Game.exchange_block_reason(Game.PLAYER_TOWN, r, a, true)
-		return _say(reason == "" and Game.exchange_trade(Game.PLAYER_TOWN, r, a, true), "Bought", reason if reason != "" else "Can't buy"), true)
-	_btn(ex, "Sell", "Sell at the market price in gold (spread falls with Market level)", func() -> void:
-		var r: String = RES[_ex_res.selected]
-		var a: float = _ex_amt.value
-		var reason: String = Game.exchange_block_reason(Game.PLAYER_TOWN, r, a, false)
-		_say(reason == "" and Game.exchange_trade(Game.PLAYER_TOWN, r, a, false), "Sold", reason if reason != "" else "Can't sell"))
-	_btn(ex, "Bulk Sell", "L3: up to 50 at the mid price, once per 60s", func() -> void:
-		var r: String = RES[_ex_res.selected]
-		var reason: String = Game.bulk_sell_block_reason(Game.PLAYER_TOWN, r, 50.0)
-		_say(reason == "" and Game.bulk_sell(Game.PLAYER_TOWN, r, 50.0), "Bulk sold", reason if reason != "" else "Can't bulk sell"))
-	_ex_info = _lbl("")
-	col.add_child(_ex_info)
+	_rate_info = _lbl("")
+	_rate_info.name = "OrderBookRates"
+	_rate_info.add_theme_font_size_override("font_size", 11)
+	_rate_info.add_theme_color_override("font_color", Color(UiTheme.TEXT, 0.75))
+	col.add_child(_rate_info)
 	_status = _lbl("")
 	outer.add_child(_status)
 	Game.diplomacy_changed.connect(refresh)
@@ -133,19 +115,15 @@ func _exit_tree() -> void:
 
 
 func _process(_delta: float) -> void:
-	if visible:
-		var r: String = RES[maxi(_ex_res.selected, 0)]
-		var t: Town = Game.player_town()
-		var left: float = t.exchange_volume_left(Game.clock) if t != null else 0.0
-		var level: int = Game.trader_level(Game.PLAYER_TOWN)
-		var trend: String = ""
-		if level >= 2:
-			trend = " · trend %+.1f%%/2m" % Game.market.trend(r)
-		_ex_info.text = "%s: market %s%s · buy %s / sell %s each · Exchange %d/%d units left" % [r.capitalize(),
-			Game.market.price_text(r), trend,
-			Currency.format(Game.exchange.buy_cost(r, 1.0, level)),
-			Currency.format(Game.exchange.sell_gain(r, 1.0, level)),
-			int(left), Market.exchange_volume_per_min(level)]
+	if visible and _rate_info != null:
+		var parts: PackedStringArray = []
+		for r: String in RES:
+			var rate: Dictionary = Game.market_rate(r)
+			if int(rate["ratio"]) > 0:
+				parts.append("%s %d:1 (%s)" % [r.capitalize(), int(rate["ratio"]), String(rate["seller_name"])])
+			else:
+				parts.append("%s no asks" % r.capitalize())
+		_rate_info.text = "Order book: " + " · ".join(parts) + " · Bank fallback 1g/8"
 
 
 ## Trade with a rival from its town card: preselects it as the partner.

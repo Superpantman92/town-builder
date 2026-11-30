@@ -93,7 +93,7 @@ func _ready() -> void:
 	Game.training_finished.connect(func(town_id: String, _unit: String, _count: int) -> void:
 		if _player_owns(town_id):
 			unit_trained())
-	Game.trade_lot_taken.connect(_on_trade_lot_taken)
+	Game.trade_completed.connect(_on_trade_completed)
 
 
 ## A short decaying sine (16-bit mono, 22.05 kHz).
@@ -292,9 +292,10 @@ func _on_job_finished(town_id: String, _target: String, _level: int) -> void:
 		confirm()
 
 
-func _on_trade_lot_taken(offer: Dictionary, buyer_owner: String, _give: String,
-		_give_amount: float, _want: String, _want_amount: float) -> void:
-	if buyer_owner == Game.PLAYER_TOWN or String(offer["owner"]) == Game.PLAYER_TOWN:
+func _on_trade_completed(_offer_id: int, seller_town_id: String, taker_town_id: String,
+		_seller_bonus: int, _taker_bonus: int) -> void:
+	var player: Town = Game.player_town()
+	if player != null and (seller_town_id == player.id or taker_town_id == player.id):
 		trade()
 
 

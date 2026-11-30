@@ -101,8 +101,7 @@ func update_offer(offer: Dictionary) -> void:
 	dismiss_button.tooltip_text = "Withdraw your offer" if own else "Hide this offer"
 	if take_all_button != null:
 		take_all_button.visible = not own and lots > 1
-	var left: float = TradeBoard.expiry_left(offer, Game.clock)
-	var expiry: String = ("Expires in %s" % Game.format_clock(ceilf(left))) if left >= 0.0 else "No expiry"
+	var expiry: String = "No expiry"
 	if own:
 		button.tooltip_text = "%s for %s (%d lots left)\n%s\nClick to withdraw the unsold lots." % [
 			_amount_text(give, float(offer["give_amount"])), asked, lots, expiry]

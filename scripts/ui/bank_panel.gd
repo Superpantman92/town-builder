@@ -1,20 +1,19 @@
 extends PanelContainer
-## Bank panel (docs/REDESIGN_ECONOMY_SLOTS.md section 13). The Bank is the
-## town-centre service unlocked by Market L1. It BUYS wood / stone / iron /
-## grain from you at 45% of the market mid and SELLS every one of them back at
-## 130% (whole total rounded up), paid in gold. Both directions share the
-## Exchange volume cap. The price board shows both prices, your stock and the
-## one-click sell / buy buttons; both surplus buttons keep the reserve rule and
-## every quick-sell amount yields at least 1g.
+## Bank fallback panel (docs/REDESIGN_ECONOMY_SLOTS.md section 16 D).
+## The order book is the good market; the Bank is the always-open backstop.
+## It buys any produced resource at 1g per 8 units (floored) and never sells
+## except through the buy popover's "Any price" fallback. One-click Sell
+## surplus / Sell surplus grain and List surplus live here.
 
-var _prices: Dictionary = {}
-var _buy_prices: Dictionary = {}
 var _stock: Dictionary = {}
+var _reserve: Dictionary = {}
+var _value: Dictionary = {}
 var _sell_buttons: Dictionary = {}
-var _buy_buttons: Dictionary = {}
+var _list_buttons: Dictionary = {}
 var _status: Label
 var _surplus: Button
 var _grain: Button
+var _list_all: Button
 
 
 func _ready() -> void:
@@ -34,7 +33,7 @@ func _ready() -> void:
 	head.add_child(title)
 	var hint := Label.new()
 	hint.name = "Hint"
-	hint.text = "We buy at 45% of market; we sell at 130% (whole total rounded up). Market L1 unlocks it and the Exchange volume cap applies."
+	hint.text = "Fallback only: we buy at 1g per 8 units (floored), always open, no Market needed. Sell asks on the order book pay more."
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hint.add_theme_font_size_override("font_size", 11)
@@ -45,16 +44,23 @@ func _ready() -> void:
 	_grain.text = "Sell surplus grain"
 	_grain.theme_type_variation = "GoldButton"
 	_grain.custom_minimum_size = Vector2(150, 30)
-	_grain.tooltip_text = "Sell grain above the reserve: max(50, 25% of storage), and at least 2 minutes of upkeep"
+	_grain.tooltip_text = "Sell grain above the reserve through the Bank fallback"
 	_grain.pressed.connect(_sell_surplus_grain)
 	head.add_child(_grain)
 	_surplus = Button.new()
 	_surplus.name = "SellSurplus"
 	_surplus.text = "Sell surplus"
-	_surplus.custom_minimum_size = Vector2(120, 30)
-	_surplus.tooltip_text = "Sell every resource above max(50, 25% of storage), stopping at the Exchange volume cap"
+	_surplus.custom_minimum_size = Vector2(112, 30)
+	_surplus.tooltip_text = "Sell every resource above max(50, 25% of storage) through the Bank fallback"
 	_surplus.pressed.connect(_sell_surplus)
 	head.add_child(_surplus)
+	_list_all = Button.new()
+	_list_all.name = "ListSurplus"
+	_list_all.text = "List surplus"
+	_list_all.custom_minimum_size = Vector2(104, 30)
+	_list_all.tooltip_text = "Put every surplus resource on the order book without selling it"
+	_list_all.pressed.connect(_list_surplus)
+	head.add_child(_list_all)
 	_build_board(outer)
 	_status = Label.new()
 	_status.name = "BankStatus"
@@ -65,7 +71,6 @@ func _ready() -> void:
 	refresh()
 
 
-## Price board: one row per resource, with both prices and quick actions.
 func _build_board(outer: VBoxContainer) -> void:
 	var board := VBoxContainer.new()
 	board.name = "PriceBoard"
@@ -76,11 +81,11 @@ func _build_board(outer: VBoxContainer) -> void:
 	header.add_theme_constant_override("separation", 6)
 	board.add_child(header)
 	_header_label(header, "Resource", 94)
-	_header_label(header, "We buy at", 66)
-	_header_label(header, "We sell at", 66)
 	_header_label(header, "Stock", 52)
-	_header_label(header, "Sell", 162)
-	_header_label(header, "Buy", 118)
+	_header_label(header, "Reserve", 60)
+	_header_label(header, "Bank pays", 86)
+	_header_label(header, "Sell", 160)
+	_header_label(header, "Ask", 70)
 	for r: String in Bank.RESOURCES:
 		var row := HBoxContainer.new()
 		row.name = "Row_" + r
@@ -99,20 +104,6 @@ func _build_board(outer: VBoxContainer) -> void:
 		name_label.text = r.capitalize()
 		name_label.custom_minimum_size = Vector2(68, 0)
 		row.add_child(name_label)
-		var sell_price := Label.new()
-		sell_price.name = "Price_" + r
-		sell_price.custom_minimum_size = Vector2(66, 0)
-		sell_price.add_theme_color_override("font_color", UiTheme.GOLD)
-		sell_price.tooltip_text = "We buy at: 45%% of the market mid per %s, floored" % r
-		row.add_child(sell_price)
-		_prices[r] = sell_price
-		var buy_price := Label.new()
-		buy_price.name = "BuyPrice_" + r
-		buy_price.custom_minimum_size = Vector2(66, 0)
-		buy_price.add_theme_color_override("font_color", Color(UiTheme.TEXT, 0.9))
-		buy_price.tooltip_text = "We sell at: 130%% of the market mid per %s, rounded up" % r
-		row.add_child(buy_price)
-		_buy_prices[r] = buy_price
 		var stock := Label.new()
 		stock.name = "Stock_" + r
 		stock.custom_minimum_size = Vector2(52, 0)
@@ -120,38 +111,45 @@ func _build_board(outer: VBoxContainer) -> void:
 		stock.add_theme_color_override("font_color", Color(UiTheme.TEXT, 0.75))
 		row.add_child(stock)
 		_stock[r] = stock
+		var reserve := Label.new()
+		reserve.name = "Reserve_" + r
+		reserve.custom_minimum_size = Vector2(60, 0)
+		reserve.add_theme_font_size_override("font_size", 11)
+		reserve.add_theme_color_override("font_color", Color(UiTheme.TEXT, 0.6))
+		row.add_child(reserve)
+		_reserve[r] = reserve
+		var value := Label.new()
+		value.name = "Price_" + r
+		value.custom_minimum_size = Vector2(86, 0)
+		value.add_theme_color_override("font_color", UiTheme.GOLD)
+		value.tooltip_text = "1g per 8 units, floored"
+		row.add_child(value)
+		_value[r] = value
 		var sell_group := HBoxContainer.new()
 		sell_group.name = "SellButtons_" + r
 		sell_group.add_theme_constant_override("separation", 2)
 		row.add_child(sell_group)
 		var sell_row: Array[Button] = []
-		for amount: int in [5, 10, 25, -1, -2]:
+		for amount: int in [5, 10, 25, -2]:
 			var b := Button.new()
-			b.name = "Sell_%s_%s" % [r, "all" if amount == -2 else ("max" if amount < 0 else str(amount))]
-			b.text = "All" if amount == -2 else ("Max" if amount < 0 else str(amount))
+			b.name = "Sell_%s_%s" % [r, "all" if amount == -2 else str(amount)]
+			b.text = "All" if amount == -2 else str(amount)
 			b.focus_mode = Control.FOCUS_NONE
-			b.custom_minimum_size = Vector2(30, 26)
-			b.tooltip_text = "Sell %s %s to the Bank" % ["everything of" if amount == -2 else ("as much as the volume cap allows of" if amount < 0 else str(amount)), r]
+			b.custom_minimum_size = Vector2(34, 26)
+			b.tooltip_text = "Sell %s %s through the Bank fallback" % ["everything of" if amount == -2 else str(amount), r]
 			b.pressed.connect(_sell.bind(r, amount))
 			sell_group.add_child(b)
 			sell_row.append(b)
 		_sell_buttons[r] = sell_row
-		var buy_group := HBoxContainer.new()
-		buy_group.name = "BuyButtons_" + r
-		buy_group.add_theme_constant_override("separation", 2)
-		row.add_child(buy_group)
-		var buy_row: Array[Button] = []
-		for amount: int in [1, 5, 10]:
-			var b := Button.new()
-			b.name = "Buy_%s_%d" % [r, amount]
-			b.text = str(amount)
-			b.focus_mode = Control.FOCUS_NONE
-			b.custom_minimum_size = Vector2(34, 26)
-			b.tooltip_text = "Buy %d %s from the Bank at 130%% of market" % [amount, r]
-			b.pressed.connect(_buy.bind(r, amount))
-			buy_group.add_child(b)
-			buy_row.append(b)
-		_buy_buttons[r] = buy_row
+		var list := Button.new()
+		list.name = "List_%s" % r
+		list.text = "List"
+		list.focus_mode = Control.FOCUS_NONE
+		list.custom_minimum_size = Vector2(64, 26)
+		list.tooltip_text = "Set this resource's ask from the surplus (does not sell)"
+		list.pressed.connect(_list_one.bind(r))
+		row.add_child(list)
+		_list_buttons[r] = list
 
 
 func _header_label(parent: Control, text: String, width: float) -> void:
@@ -173,8 +171,6 @@ func _sell(resource: String, amount: int) -> void:
 	if t == null:
 		return
 	var count: float = float(amount) if amount > 0 else Game.bank_max_sell(t.id, resource)
-	if amount == -2:
-		count = float(t.stock.get(resource, 0.0))
 	if count < 1.0:
 		_status.text = "Nothing to sell"
 		return
@@ -186,22 +182,14 @@ func _sell(resource: String, amount: int) -> void:
 	refresh()
 
 
-func _buy(resource: String, amount: int) -> void:
+func _list_one(resource: String) -> void:
 	var t: Town = Game.player_town()
 	if t == null:
 		return
-	var units: float = minf(float(amount), Game.bank_max_buy(t.id, resource))
-	if units < 1.0:
-		_status.text = Game.bank_buy_block_reason(t.id, resource, float(amount))
-		if _status.text == "":
-			_status.text = "Can't buy that now"
-		return
-	var cost: int = Bank.buy_cost(resource, units)
-	var reason: String = Game.bank_buy_block_reason(t.id, resource, units)
-	if reason == "" and Game.bank_buy(t.id, resource, units):
-		_status.text = "Bought %d %s for %s" % [int(units), resource, Currency.format(cost)]
+	if Game.list_surplus(t.id, resource) > 0:
+		_status.text = "Listed %s surplus on the order book" % resource
 	else:
-		_status.text = reason if reason != "" else "Not bought"
+		_status.text = "No %s above the reserve" % resource
 	refresh()
 
 
@@ -210,10 +198,7 @@ func _sell_surplus() -> void:
 	if t == null:
 		return
 	var sold: int = Game.bank_sell_surplus_units(t.id)
-	if sold > 0:
-		_status.text = "Sold %d surplus units to the Bank" % sold
-	else:
-		_status.text = "Nothing above the reserve to sell"
+	_status.text = ("Sold %d surplus units to the Bank" % sold) if sold > 0 else "Nothing above the reserve to sell"
 	refresh()
 
 
@@ -222,48 +207,43 @@ func _sell_surplus_grain() -> void:
 	if t == null:
 		return
 	var sold: int = Game.bank_sell_surplus_grain_units(t.id)
-	if sold > 0:
-		_status.text = "Sold %d surplus grain to the Bank" % sold
-	else:
-		_status.text = "Nothing above the grain reserve to sell"
+	_status.text = ("Sold %d surplus grain to the Bank" % sold) if sold > 0 else "Nothing above the grain reserve to sell"
+	refresh()
+
+
+func _list_surplus() -> void:
+	var t: Town = Game.player_town()
+	if t == null:
+		return
+	var listed: int = Game.list_surplus(t.id)
+	_status.text = ("Listed %d surplus resources on the order book" % listed) if listed > 0 else "Nothing above the reserve to list"
 	refresh()
 
 
 func refresh() -> void:
 	var t: Town = Game.player_town()
-	var level: int = t.level("market") if t != null else 0
 	var any_surplus: bool = false
 	var grain_surplus: bool = false
 	for r: String in Bank.RESOURCES:
 		var have: float = float(t.stock.get(r, 0.0)) if t != null else 0.0
 		(_stock[r] as Label).text = "%d" % int(have)
-		if level >= 1:
-			(_prices[r] as Label).text = Currency.format_price(Game.bank_sell_price(r))
-			(_buy_prices[r] as Label).text = Currency.format_price(Game.bank_buy_price(r))
-		else:
-			(_prices[r] as Label).text = "-"
-			(_buy_prices[r] as Label).text = "-"
-		var max_now: float = Game.bank_max_sell(t.id, r) if t != null else 0.0
-		var max_buy: float = Game.bank_max_buy(t.id, r) if t != null else 0.0
+		var reserve_amount: float = float(OrderBook.default_reserve(t, r)) if t != null else 0.0
+		(_reserve[r] as Label).text = "%d" % int(reserve_amount)
+		(_value[r] as Label).text = "1g / %d" % Bank.fallback_buy_ratio()
+		var surplus: float = Game.bank_surplus_amount(t.id, r) if t != null else 0.0
 		var sell_buttons: Array = _sell_buttons[r]
 		var amounts: Array[int] = [5, 10, 25]
 		for i: int in sell_buttons.size():
 			var b: Button = sell_buttons[i]
-			var amount: float = float(amounts[i]) if i < amounts.size() else (have if i == 4 else max_now)
-			var yields: bool = t != null and Game.bank_gain(t.id, r, amount) >= 1
-			if i == 4:
-				b.disabled = level < 1 or have < 1.0 or not yields
-			elif i == 3:
-				b.disabled = level < 1 or max_now < 1.0 or not yields
-			else:
-				b.disabled = level < 1 or have < amount or not yields
-		for b: Button in _buy_buttons[r]:
-			b.disabled = level < 1 or max_buy < 1.0
-		if t != null and Game.bank_surplus_amount(t.id, r) >= 1.0:
+			var amount: float = float(amounts[i]) if i < amounts.size() else have
+			b.disabled = t == null or amount < 1.0 or have < amount
+		(_list_buttons[r] as Button).disabled = t == null or surplus < 1.0
+		if surplus >= 1.0:
 			any_surplus = true
 			if r == "grain":
 				grain_surplus = true
-	_grain.disabled = level < 1 or not grain_surplus
-	_surplus.disabled = level < 1 or not any_surplus
-	if level < 1:
-		_status.text = "Build a Market to unlock the Bank"
+	_grain.disabled = t == null or not grain_surplus
+	_surplus.disabled = t == null or not any_surplus
+	_list_all.disabled = t == null or not any_surplus
+	if _status.text == "":
+		_status.text = "Bank fallback: 1g per 8 units, floored. Selling is always possible."

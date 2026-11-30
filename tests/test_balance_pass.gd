@@ -274,8 +274,11 @@ func test_income_values_are_back_to_10_20_40_and_10_20() -> void:
 		town.set_level("town_hall", int(pair[0]))
 		assert_almost_eq(Economy.taxes(town), float(pair[1]), 0.001, "TH%d" % int(pair[0]))
 	var market: Dictionary = Defs.econ("market")
-	assert_almost_eq(float((market["bank"] as Dictionary)["buy_share"]), 0.45, 0.001, "Bank sell stays 45%")
+	assert_eq(int((market["bank"] as Dictionary)["fallback_buy_ratio"]), 8, "Bank buys 1g per 8 units")
+	assert_almost_eq(float((market["bank"] as Dictionary)["fallback_sell_gold_per_unit"]), 1.5, 0.001)
 	assert_eq((market["trade_rewards"] as Dictionary)["cap_gold_by_level"], [4.0, 8.0, 15.0] as Array)
+	assert_eq((market["trade_rewards"] as Dictionary)["seller_bonus_by_level"], [0.1, 0.12, 0.15] as Array)
+	assert_eq((market["trade_rewards"] as Dictionary)["taker_bonus_by_level"], [0.05, 0.06, 0.08] as Array)
 	var payout: Dictionary = Defs.econ("raid_tile_payout")
 	assert_eq(float(payout["base_gold"]), 4.0, "raid tile base 4g")
 	assert_almost_eq(float(payout["defender_share"]), 0.08, 0.001, "8% of the treasury")
@@ -283,22 +286,22 @@ func test_income_values_are_back_to_10_20_40_and_10_20() -> void:
 
 # --- 6) AI grain ------------------------------------------------------------
 
-func test_ai_grain_rich_town_posts_a_grain_offer_and_keeps_a_reserve() -> void:
+func test_ai_grain_rich_town_posts_a_resource_offer_and_keeps_a_reserve() -> void:
 	Game.new_game(881)
 	Game.paused = true
 	Game.ai_enabled = false
 	var t: Town = Game.town("merchant")
 	t.set_level("market", 1)
 	t.units = {}
-	t.stock = {"wood": 500.0, "stone": 500.0, "iron": 500.0, "grain": 500.0, "gold": 200}
+	t.stock = {"wood": 100.0, "stone": 100.0, "iron": 0.0, "grain": 600.0, "gold": 200}
 	var offer: Dictionary = Game.ai_post_trade("merchant", true)
-	assert_false(offer.is_empty(), "full stores still post grain for gold")
+	assert_false(offer.is_empty(), "a grain-rich town posts for its iron deficit")
 	assert_eq(String(offer["give"]), "grain")
-	assert_eq(String(offer["want"]), "gold")
+	assert_ne(String(offer["want"]), "gold", "resource-for-resource only")
 	# A big army raises the reserve; the same town must not offer its feed.
 	Game.trade_offers.clear()
 	t.units = {"footman": 100}
-	t.stock = {"wood": 500.0, "stone": 500.0, "iron": 500.0, "grain": 60.0, "gold": 200}
+	t.stock = {"wood": 100.0, "stone": 100.0, "iron": 0.0, "grain": 15.0, "gold": 200}
 	var guarded: Dictionary = Game.ai_post_trade("merchant", true)
 	if not guarded.is_empty():
 		assert_ne(String(guarded["give"]), "grain", "never offer below 2 minutes of upkeep")

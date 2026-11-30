@@ -56,7 +56,8 @@ func think() -> void:
 	recall_idle()
 	last["defend"] = defend(t)
 	last["repair"] = repair_burned(t)
-	last["bank_buy"] = Game.ai_bank_buy(t.id)
+	last["asks"] = Game.ai_set_asks(t.id)
+	last["buy"] = Game.ai_buy_needs(t.id)
 	last["fix"] = fix_deficit(t)
 	last["build"] = spend_build(t)
 	last["train"] = spend_train(t)
@@ -438,7 +439,7 @@ func rank_targets(t: Town, force: Dictionary) -> Array[Dictionary]:
 			send_cost = int(pv.get("send_cost_gold", 0))
 			for r: String in (pv.get("expected_loot", {}) as Dictionary):
 				var amt: float = float(pv["expected_loot"][r])
-				raid_value += amt if r == "gold" else Game.market.value(r, amt)
+				raid_value += amt if r == "gold" else Game.market_value(r, amt)
 		out.append({"id": id, "ratio": ratio, "defence": def, "fort": s.is_fort,
 			"raid_score": raid_value - float(send_cost), "reward": reward})
 	if bool(personality.get("target_weakest", false)):

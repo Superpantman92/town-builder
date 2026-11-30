@@ -224,7 +224,9 @@ func test_offer_strip_click_buys_one_lot() -> void:
 	var ui: Control = main.ui
 	Game.town("merchant").set_level("market", 1)
 	Game.player_town().set_level("market", 1)
-	var offer: Dictionary = Game.place_trade_offer("merchant", "wood", "gold", Vector2i(1, 1), 5.0)
+	Game.town("merchant").stock["wood"] = 100.0
+	Game.player_town().stock["stone"] = 100.0
+	var offer: Dictionary = Game.place_trade_offer("merchant", "wood", "stone", Vector2i(1, 1), 5.0)
 	assert_false(offer.is_empty())
 	ui.trade_strip.call("refresh")
 	await wait_process_frames(1)
@@ -232,14 +234,14 @@ func test_offer_strip_click_buys_one_lot() -> void:
 	assert_not_null(tile, "the AI offer has a strip tile")
 	var p: Town = Game.player_town()
 	var wood_before: float = float(p.stock["wood"])
-	var gold_before: float = float(p.stock["gold"])
+	var stone_before: float = float(p.stock["stone"])
 	var chimes: int = Sfx.trades
 	tile.pressed.emit()
 	assert_eq(int(offer["lots_left"]), 5, "the new card is locked")
 	await wait_seconds(TradeCardMotion.LOCK_TIME + 0.08)
 	tile.pressed.emit()
 	assert_almost_eq(float(p.stock["wood"]), wood_before + float(offer["give_per_lot"]), 0.001)
-	assert_almost_eq(int(p.stock["gold"]), int(gold_before) - int(offer["want_per_lot"]) + TradeBoard.taker_bonus_gold(offer, 1), 0.001, "ask minus the taker bonus")
+	assert_almost_eq(float(p.stock["stone"]), stone_before - float(offer["want_per_lot"]), 0.001, "resource-for-resource")
 	assert_eq(int(offer["lots_left"]), 4, "one lot ticked off")
 	assert_eq(Sfx.trades, chimes + 1, "trade chime")
 	var leaving: TradeCardMotion = tile.get_parent()

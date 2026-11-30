@@ -172,7 +172,8 @@ func test_trade_board_place_and_dismiss() -> void:
 	(strip.find_child("Place", true, false) as Button).pressed.emit()
 	assert_true(ui.place_trade_panel.visible, "Place opens the Place Trade panel")
 	ui.close_place_trade()
-	var offer: Dictionary = Game.place_trade_offer("merchant", "wood", "gold", Vector2i(1, 1), 5.0)
+	Game.town("merchant").stock["wood"] = 100.0
+	var offer: Dictionary = Game.place_trade_offer("merchant", "wood", "stone", Vector2i(1, 1), 5.0)
 	strip.call("refresh")
 	await wait_process_frames(1)
 	var tile: Button = strip.find_child("Offer%d" % int(offer["id"]), true, false)
@@ -185,7 +186,8 @@ func test_trade_board_place_and_dismiss() -> void:
 	(tile.find_child("Dismiss", true, false) as Button).pressed.emit()
 	assert_eq(Game.trade_offers.size(), live, "a rival offer stays on the market")
 	assert_eq(int((strip.find_child("Count", true, false) as Label).text), shown - 1, "but leaves your board")
-	var mine: Dictionary = Game.place_trade_offer("player", "wood", "gold", Vector2i(1, 1), 5.0)
+	Game.player_town().stock["wood"] = 100.0
+	var mine: Dictionary = Game.place_trade_offer("player", "wood", "stone", Vector2i(1, 1), 5.0)
 	strip.call("refresh")
 	await wait_process_frames(1)
 	var own: Button = strip.find_child("Offer%d" % int(mine["id"]), true, false)
