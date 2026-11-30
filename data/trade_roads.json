@@ -31,13 +31,17 @@
 		"personality_mult": {"warlord": 1.7, "baron": 0.6, "merchant": 0.35, "player": 1.0, "bandits": 1.0}
 	},
 	"escort": {
-		"max_units": 6,
+		"max_units": 4,
 		"defaults": {"warlord": 0, "baron": 1, "merchant": 2, "player": 0},
-		"min_cargo_gold": 6
+		"min_cargo_gold": 10
 	},
 	"route_pref_defaults": {"warlord": "fast", "baron": "safe", "merchant": "safe", "player": "safe"},
 	"pact": {
-		"toll_share": 0.05
+		"toll_share": 0.05,
+		"first_s": 240,
+		"ai_check_every_s": 150,
+		"personality_chance": {"merchant": 0.6, "baron": 0.2, "warlord": 0.0, "player": 0.15},
+		"min_relation": -20
 	},
 	"embargo": {
 		"duration_s": 300,

@@ -45,7 +45,7 @@
 			"trade_deal": 0.3,
 			"joint_attack": -1.9,
 			"ceasefire": -0.7,
-			"trade_pact": 0.5
+			"trade_pact": -0.2
 		},
 		"w_relation": 1.5,
 		"w_goodwill": 0.6,
@@ -76,7 +76,7 @@
 				"trade_deal": 0.3,
 				"joint_attack": -0.3,
 				"ceasefire": 0.6,
-				"trade_pact": 0.3
+				"trade_pact": 0.0
 			}
 		},
 		"warlord": {
@@ -104,7 +104,7 @@
 				"trade_deal": 1.0,
 				"joint_attack": 0.0,
 				"ceasefire": 0.2,
-				"trade_pact": 2.2
+				"trade_pact": 1.1
 			}
 		}
 	},

@@ -46,6 +46,8 @@ var _check_left: float = 0.0
 var army_cooldown: Dictionary = {}
 ## owner -> clock of its next embargo check.
 var next_embargo_check: Dictionary = {}
+## owner -> clock of its next trade-pact proposal check.
+var next_pact_check: Dictionary = {}
 
 
 static func cfg() -> Dictionary:
@@ -78,6 +80,7 @@ func reset(seed_value: int) -> void:
 	escort_pref.clear()
 	army_cooldown.clear()
 	next_embargo_check.clear()
+	next_pact_check.clear()
 	stats = {}
 	_next_id = 1
 	_check_left = 0.0
@@ -726,6 +729,35 @@ func deliver_all() -> void:
 
 # --- AI ------------------------------------------------------------------------
 
+## AI lords propose trade pacts by personality (the Merchant loves them) to
+## the lord they like best; the receiver judges it like any treaty.
+func _ai_pact(me: String, lords: Array[String]) -> void:
+	if Game.clock < float(next_pact_check.get(me, sub("pact", "first_s", 240.0))):
+		return
+	next_pact_check[me] = Game.clock + sub("pact", "ai_check_every_s", 150.0)
+	var chance: float = float((cfg().get("pact", {}) as Dictionary).get("personality_chance", {}).get(_personality(me), 0.0))
+	if chance <= 0.0 or rng.randf() >= chance:
+		return
+	var best: String = ""
+	var best_rel: int = int(sub("pact", "min_relation", -20))
+	for o: String in lords:
+		if o == me or Game._first_town_of(o) == null:
+			continue
+		if o == Game.PLAYER_TOWN and Game.clock < Game.treaties.next_player_proposal and not Game._player_is_ai():
+			continue
+		if Game.treaty_block_reason(me, o, "trade_pact") != "":
+			continue
+		var rel: int = Game.diplomacy.relation(me, o)
+		if rel > best_rel:
+			best_rel = rel
+			best = o
+	if best == "":
+		return
+	if best == Game.PLAYER_TOWN and not Game._player_is_ai():
+		Game.treaties.next_player_proposal = Game.clock + Treaties.num("player_proposal_gap_s", 150.0)
+	Game.propose_treaty(me, best, "trade_pact")
+
+
 ## AI lords declare embargoes by personality: the Warlord on the lord it hates
 ## most, the Baron on the crown leader, the Merchant almost never.
 func ai_step(lords: Array[String], is_ai: Callable) -> void:
@@ -733,6 +765,7 @@ func ai_step(lords: Array[String], is_ai: Callable) -> void:
 	for me: String in lords:
 		if not bool(is_ai.call(me)) or Game._first_town_of(me) == null:
 			continue
+		_ai_pact(me, lords)
 		if Game.clock < float(next_embargo_check.get(me, sub("embargo", "first_s", 300.0))):
 			continue
 		next_embargo_check[me] = Game.clock + every

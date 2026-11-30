@@ -1119,3 +1119,67 @@ Wonders went to every lord: AI-vs-AI baron 6, merchant 7, player 8, warlord 1; h
 2. **Warlord wonders** are rare in AI-vs-AI (1 of 22): the Warlord's army spending leaves little to contribute. Try a lower Royal Citadel iron cost.
 3. **Invasions** are beaten only 3-4 times per 24 matches: AI armies are often away at 30:00. `ai_answer_units` and the host size are the knobs.
 4. Lead changes with the bot did not rise; a stronger succession penalty (2 crowns) is the next thing to try.
+
+# Living trade roads (issue #202)
+
+Harness: `./tools/playtest.sh --seeds 12 --minutes 45` on Classic, Normal, seeds 1000-1011, AI-vs-AI and `--player human_like`.
+"Before" is `main` at 5b73c60; "after" is this branch with the final tuning. The summary has a new `Trade roads:` line (caravans sent, delivered,
+ambushed by land / army / bandits, escort defences, gold and units lost, tolls, embargoes, trade pacts, fills skipped by embargo, ambushes by route
+type and by raider) and each run's JSON has `summary.trade_roads`.
+
+## Before / after
+
+| AI-vs-AI (Normal) | Market fills | Units / gold traded | Battles / match | Attacker / defender | Captures | Joint attacks | Winners |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| Before | 1295 | 33160 / 10205 | 6.5 | 42 / 36 (54%) | 6 | 17 | player 5, baron 3, merchant 3, warlord 1 |
+| After | 1346 (+4%) | 34643 / 10246 | 6.2 | 40 / 34 (54%) | 4 | 13 | warlord 4, baron 4, player 3, merchant 1 |
+
+| Human-like (Normal) | Market fills | Units / gold traded | Battles / match | Attacker / defender | Captures | Joint attacks | Human-like result |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| Before | 1265 | 31246 / 9613 | 6.2 | 34 / 41 (45%) | 3 | 17 | 2 wins, 9 losses, 1 eliminated |
+| After | 1421 (+12%) | 35681 / 10603 | 5.5 | 25 / 41 (38%) | 4 | 17 | 7 wins, 4 losses, 1 eliminated |
+
+| Trade roads (after) | Caravans sent | Delivered | Ambushed | Land / army / bandit | Escort defences | Gold lost | Embargoes | Trade pacts | Fills skipped by embargo |
+| --- | ---: | ---: | ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| AI-vs-AI | 1346 | 1221 | 104 (7.7%) | 13 / 74 / 17 | 2 | 765 | 25 | 148 | 69 |
+| Human-like | 1421 | 1286 | 84 (5.9%) | 13 / 56 / 15 | 3 | 628 | 21 | 118 | 65 |
+
+Ambushes by route type (AI-vs-AI / human-like): road 79 / 69, track 20 / 15, pass 5 / 0. By raider: bandits 36 / 28, Warlord 21 / 19, player 17 / 15,
+Baron 15 / 8, Merchant 15 / 14. Tolls: 0 in both (see below).
+
+## Targets
+
+| Target | Result |
+| --- | --- |
+| About 5-15% of caravans ambushed | 7.7% AI-vs-AI, 5.9% human-like (every tuning pass landed between 5.5% and 7.9%) |
+| Market healthy: fills within ±20% | +4% AI-vs-AI, +12% human-like; no bank fallback fills, no stalled economy (no starvation) |
+| Round-8 balance: battles 7-9, attacker share 40-55% | Battles 6.2 / 5.5 against a 6.5 / 6.2 baseline on today's `main` (the round-8 7.8 is no longer the baseline after the late game and Classic scenery passes); attacker share 54% AI-vs-AI (in band), 38% human-like (before 45%) |
+
+## Tuning steps
+
+1. First pass (land ambush 2.8%, embargo chance Warlord 35% / Baron 15%): 5.6-6.0% ambushed, but **58-65 embargoes** per 12 matches cut alliances
+   (27 → 19) and joint attacks (17 → 1), and there were **no trade pacts at all**. The harness also left `trade_pacts` out of its diplomacy stats.
+2. Land ambush 4.5%, army radius 6 m, embargo every 120 s from 7:00 at Warlord 20% / Baron 8% and grudge ≥ 2: 13-25 embargoes.
+3. Trade pacts as an ordinary treaty option (Merchant +2.2) made **~16 pacts per match** and crowded joint attacks out of the AI's single
+   proposal per cycle (17 → 5). A smaller weight still gave ~10 and few joint attacks.
+4. AI escorts (Merchant 2 per caravan, up to 6 in transit) emptied garrisons: "I have no army to spare" refusals of joint attacks went from 8 to 36.
+   Escorts are now capped at 4 riders in transit per lord and ride only with cargo worth ≥ 10 gold (refusals back to 11-17).
+5. Trade pacts moved to their own AI cadence (`TradeRoads.ai_step`: every 150 s from 4:00, Merchant 60%, Baron 20%, Warlord never), outside
+   the treaty-proposal slot. Joint attacks recovered to 13 / 17 per 12 matches; battles to 6.2 / 5.5.
+
+## What we learned
+
+- **Raiding armies, not land ambushes, take most caravans** (74 of 104): raids march the main roads the caravans use, so "road" leads the
+  by-route count even though a road edge is the safest place for a land ambush. Per edge entered, tracks and passes are still 3.5-4× as dangerous.
+- **Bandit warband events now bite trade**: about a quarter of ambushes are bandits.
+- **Tolls never trigger on Classic**: four corner towns trade with neighbours, so a caravan almost never crosses a *third* lord's land with a pact.
+  The safe passage part of the pact is what matters here.
+- **The human-like bot did better** (2 → 7 wins of 12; across the six after-runs it won 3-7 of 12). It keeps its garrison home (no escort by
+  default), loots AI caravans with its raids (15-32 per 12 matches) and gets no AI embargo aimed at it unless it leads the crowns. Worth watching;
+  the AI-vs-AI "player" seat did not gain (5 → 3 wins).
+
+## Open (next round)
+
+1. Let the human-like bot set an escort and use embargoes, so the comparison is fair.
+2. Make tolls matter: pacts could also share a fee on direct trades between partners, or larger maps will route more caravans through third lands.
+3. Consider letting armies on *Defend* orders escort a road (protect caravans that pass them) for a more physical counter to raids.

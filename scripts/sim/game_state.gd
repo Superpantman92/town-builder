@@ -5858,6 +5858,9 @@ func _ai_propose(me: String, only_to: String = "") -> void:
 			continue
 		var options: Array[Dictionary] = []
 		for kind: String in Treaties.KINDS:
+			# Issue #202: trade pacts have their own cadence (TradeRoads.ai_step).
+			if kind == "trade_pact":
+				continue
 			options.append({"kind": kind, "terms": default_terms(kind, me, other)})
 		options.append({"kind": "tribute", "terms": {"payer": other, "payee": me,
 			"gold_per_min": int(Treaties.num("tribute_gold_per_min", 3))}})

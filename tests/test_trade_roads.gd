@@ -289,3 +289,14 @@ func test_ambush_of_player_caravan_speaks_in_the_lord_feed() -> void:
 	Game.trade_roads._ambush(c, "warlord", 3.0, "land", null)
 	assert_signal_emitted(Game, "lord_message")
 	assert_eq(String(Game.voice.feed.back()["owner"]), "warlord")
+
+
+func test_ai_merchant_proposes_trade_pacts_on_its_own_cadence() -> void:
+	Game.clock = 1000.0
+	Game.diplomacy.change("merchant", "baron", 40)
+	TradeRoads.cfg()["pact"]["personality_chance"]["merchant"] = 1.0
+	Game.trade_roads.ai_step(Game.lords(), func(o: String) -> bool: return o != "player")
+	TradeRoads._cfg = {}
+	assert_true(TradeRoads.pact("merchant", "baron"), "the Baron accepts the Merchant's pact")
+	assert_false(TradeRoads.pact("warlord", "baron"), "the Warlord never proposes one")
+	assert_gt(float(Game.trade_roads.next_pact_check["merchant"]), Game.clock)
