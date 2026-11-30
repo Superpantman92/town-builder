@@ -71,6 +71,8 @@ func think() -> void:
 	last["build"] = spend_build(t)
 	last["train"] = spend_train(t)
 	last["attack"] = attack(t)
+	# Issue #195: wonders and royal titles.
+	last["late"] = LateGameAi.act(self, t)
 	diplomacy(t)
 
 
@@ -335,6 +337,9 @@ func spend_build(t: Town) -> String:
 			return "embassy"
 	# Stockpiling for the Town Hall: no wall, market or other luxury now.
 	if _saving_for_town_hall(t):
+		return ""
+	# Issue #195: hold discretionary builds while funding a wonder stage.
+	if LateGameAi.saving(self, t):
 		return ""
 	# Plots full: other spending must leave the Town Hall cost alone.
 	var th_cost: Dictionary = {}

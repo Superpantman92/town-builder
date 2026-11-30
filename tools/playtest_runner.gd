@@ -947,7 +947,29 @@ func _arc_summary() -> Dictionary:
 		"crown_changes": int(g.arc_stats.get("crown_changes", 0)),
 		# Issue #173: treaties, betrayals, tribute and lord messages.
 		"diplomacy": _diplomacy_summary(),
+		# Issue #195: wonders, titles and crises.
+		"late_game": _late_game_summary(),
 	}
+
+
+static func _late_game_summary() -> Dictionary:
+	var g: Node = (Engine.get_main_loop() as SceneTree).root.get_node("Game")
+	var lg: LateGame = g.late_game
+	var out: Dictionary = lg.stats.duplicate()
+	out["built"] = lg.built_by.duplicate(true)
+	var titles: Dictionary = {}
+	for t: String in lg.titles:
+		titles[t] = lg.holder(t)
+	out["titles"] = titles
+	var crises: Array = []
+	for f: Dictionary in lg.crises_fired:
+		crises.append(String(f["kind"]))
+	out["crisis_kinds"] = crises
+	var lines: Array = []
+	for c: Dictionary in lg.chronicle:
+		lines.append("%d:%02d %s" % [int(c["t"]) / 60, int(c["t"]) % 60, String(c["text"])])
+	out["chronicle"] = lines
+	return out
 
 
 static func _diplomacy_summary() -> Dictionary:

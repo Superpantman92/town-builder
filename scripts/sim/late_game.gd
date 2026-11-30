@@ -11,7 +11,9 @@ const PATH := "res://data/late_game.json"
 static var _cfg: Dictionary = {}
 
 var rng := RandomNumberGenerator.new()
-## Wonder projects under way: [{"wonder", "owner", "town", "stages", "working_until", "started"}].
+## Wonder projects under way: [{"wonder", "owner", "town", "stages", "paid" (toward the
+## next stage), "working_until", "started"}]. Resources trickle in; a fully paid
+## stage then takes stage_time_s to raise.
 var projects: Array[Dictionary] = []
 ## Finished wonders: wonder id -> town id that holds it (crowns follow the town).
 var built: Dictionary = {}
@@ -37,6 +39,8 @@ var acc: Dictionary = {}
 var next_levy: float = 0.0
 ## Counters for the end screen and the playtest harness.
 var stats: Dictionary = {}
+## owner -> clock until which a lord stripped of a title cannot claim one.
+var barred_until: Dictionary = {}
 ## Lines for the end screen: [{"t", "text"}].
 var chronicle: Array[Dictionary] = []
 
@@ -111,6 +115,7 @@ func reset(seed_value: int) -> void:
 	defender_crowns.clear()
 	crisis = {}
 	crises_fired.clear()
+	barred_until.clear()
 	acc.clear()
 	chronicle.clear()
 	next_crisis_check = rule("crises", "start_after_s", 1800.0)
@@ -156,7 +161,9 @@ static func progress(p: Dictionary, clock: float) -> float:
 	var until: float = float(p.get("working_until", 0.0))
 	if until > 0.0:
 		var span: float = maxf(float(wonder_def(String(p["wonder"])).get("stage_time_s", 60)), 0.01)
-		done += clampf(1.0 - (until - clock) / span, 0.0, 1.0)
+		done += 0.5 + 0.5 * clampf(1.0 - (until - clock) / span, 0.0, 1.0)
+	else:
+		done += 0.5 * paid_share(p)
 	return clampf(done / float(maxi(n, 1)), 0.0, 1.0)
 
 
@@ -181,9 +188,47 @@ func start_block_reason(owner: String, wonder: String, site: Town) -> String:
 	return ""
 
 
+## Share 0..1 of the next stage's cost already paid.
+static func paid_share(p: Dictionary) -> float:
+	var cost: Dictionary = stage_cost(String(p["wonder"]))
+	var need: float = 0.0
+	var have: float = 0.0
+	var paid: Dictionary = p.get("paid", {})
+	for r: String in cost:
+		need += float(cost[r])
+		have += minf(float(paid.get(r, 0.0)), float(cost[r]))
+	return have / need if need > 0.0 else 1.0
+
+
+## What is still owed for the next stage: resource -> amount.
+static func owed(p: Dictionary) -> Dictionary:
+	var out: Dictionary = {}
+	var cost: Dictionary = stage_cost(String(p["wonder"]))
+	var paid: Dictionary = p.get("paid", {})
+	for r: String in cost:
+		var left: float = float(cost[r]) - float(paid.get(r, 0.0))
+		if left > 0.0:
+			out[r] = left
+	return out
+
+
+## Adds `amounts` to the project's stage purse; starts the stage when it is
+## fully paid. Returns true when the stage began.
+func pay_in(p: Dictionary, amounts: Dictionary, clock: float) -> bool:
+	var paid: Dictionary = p.get("paid", {})
+	for r: String in amounts:
+		paid[r] = float(paid.get(r, 0.0)) + float(amounts[r])
+	p["paid"] = paid
+	if owed(p).is_empty() and float(p.get("working_until", 0.0)) <= 0.0:
+		p["paid"] = {}
+		begin_stage(p, clock)
+		return true
+	return false
+
+
 func start(owner: String, wonder: String, town_id: String, clock: float) -> Dictionary:
 	var p: Dictionary = {"wonder": wonder, "owner": owner, "town": town_id, "stages": 0,
-		"working_until": 0.0, "started": clock}
+		"paid": {}, "working_until": 0.0, "started": clock}
 	projects.append(p)
 	bump("wonders_started")
 	return p
@@ -229,15 +274,24 @@ func step_wonders(clock: float) -> Array[Dictionary]:
 	return out
 
 
-## A raid on `town_id` wrecks the stage under way there. Returns the project or {}.
-func raided(town_id: String) -> Dictionary:
-	if not bool((cfg().get("wonder_rules", {}) as Dictionary).get("raid_cancels_stage", true)):
-		return {}
+## A raid on `town_id` sets the stage under way back by raid_delay_s (or
+## spills a share of the stage purse). Returns the project or {}.
+func raided(town_id: String, clock: float) -> Dictionary:
 	for p: Dictionary in projects:
-		if String(p["town"]) == town_id and float(p.get("working_until", 0.0)) > 0.0:
-			p["working_until"] = 0.0
+		if String(p["town"]) != town_id:
+			continue
+		var until: float = float(p.get("working_until", 0.0))
+		if until > 0.0:
+			var span: float = float(wonder_def(String(p["wonder"])).get("stage_time_s", 60))
+			p["working_until"] = minf(until + rule("wonder_rules", "raid_delay_s", 20.0), clock + span)
 			bump("stages_lost")
 			return p
+		var paid: Dictionary = p.get("paid", {})
+		if paid.is_empty():
+			return {}
+		for r: String in paid:
+			paid[r] = float(paid[r]) * (1.0 - rule("wonder_rules", "raid_spill", 0.2))
+		return p
 	return {}
 
 
@@ -303,6 +357,8 @@ func claim_block_reason(owner: String, title: String, crowns: Dictionary, clock:
 		return "Held by another lord"
 	if title_of(owner) != "":
 		return "You already hold a title"
+	if clock < float(barred_until.get(owner, 0.0)):
+		return "Stripped of a title: wait %ds" % ceili(float(barred_until[owner]) - clock)
 	if clock < rule("title_rules", "min_clock_s", 900.0):
 		return "Titles open at %d:00" % int(rule("title_rules", "min_clock_s", 900.0) / 60.0)
 	var mine: int = int(crowns.get(owner, 0))
@@ -322,9 +378,14 @@ func claim(title: String, owner: String, clock: float) -> void:
 	bump("titles_claimed")
 
 
-func strip(title: String) -> String:
+## Takes `title` from its holder (an obligation failed); they are barred from
+## claiming for strip_bar_s.
+func strip(title: String, clock: float = 0.0) -> String:
 	var o: String = holder(title)
 	titles.erase(title)
+	if o != "":
+		barred_until[o] = clock + rule("title_rules", "strip_bar_s", 360.0)
+		bump("titles_stripped")
 	for c: Dictionary in contests.duplicate():
 		if String(c["title"]) == title:
 			contests.erase(c)
@@ -412,7 +473,8 @@ func resolve_contests(clock: float, weight_of: Callable) -> Array[Dictionary]:
 		contest_ready[title] = clock + rule("title_rules", "contest_cooldown_s", 300.0)
 		if holder(title) != h:
 			continue
-		var won: bool = float(t.get(ch, 0.0)) > float(t.get(h, 0.0))
+		# A challenger who took another title meanwhile cannot hold two.
+		var won: bool = float(t.get(ch, 0.0)) > float(t.get(h, 0.0)) and title_of(ch) == ""
 		if won:
 			titles[title] = {"owner": ch, "since": clock}
 			bump("titles_won_by_contest")

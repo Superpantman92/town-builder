@@ -240,6 +240,12 @@ func think() -> void:
 			_mark_event()
 		return b)
 	_step("milestone", func() -> String: return _milestones(t))
+	# Issue #195: wonders and royal titles, like a player reading the Realm panel.
+	_step("late", func() -> String:
+		var out: String = LateGameAi.act(self, t)
+		if out != "":
+			_mark_event()
+		return out)
 	_counter_weights()
 	_step("train", func() -> String: return spend_train(t))
 	_step("commander", func() -> String: return _commanders(t))
