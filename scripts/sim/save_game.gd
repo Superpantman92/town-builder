@@ -25,7 +25,9 @@ const MAGIC := "LUMBRIA_SAVE"
 ## Version 4 (issue #191) adds joint ops / aid (`Game.ops`) and always-assigned
 ## troops; older saves get a fresh `ops` and their loose units move into armies.
 ## Version 5 (issue #195) adds the late game (wonders, titles, crises).
-const VERSION := 5
+## Version 6 (issue #202) adds the trade roads (caravans, embargoes); older
+## saves get a fresh `trade_roads` (no caravans on the road).
+const VERSION := 6
 const DIR := "user://saves"
 const MANUAL_SLOTS := 3
 const AUTOSAVE_SLOTS := 2
@@ -188,6 +190,10 @@ static func restore(game: Object, snap: Dictionary, version: int = VERSION) -> S
 		var lg := LateGame.new()
 		lg.reset(int(game.get("match_seed")))
 		game.set("late_game", lg)
+	if not root.has("trade_roads"):
+		var tr := TradeRoads.new()
+		tr.reset(int(game.get("match_seed")))
+		game.set("trade_roads", tr)
 	for o: Object in dec._objs:
 		if o != null and o.has_method("_after_load"):
 			o.call("_after_load")
@@ -364,7 +370,7 @@ static func read_header(slot: String) -> Dictionary:
 		return {"error": "Could not read the save"}
 	var h: Variant = f.get_var()
 	if typeof(h) != TYPE_DICTIONARY or String((h as Dictionary).get("magic", "")) != MAGIC \
-			or int((h as Dictionary).get("version", -1)) not in [1, 2, 3, 4, VERSION]:
+			or int((h as Dictionary).get("version", -1)) not in [1, 2, 3, 4, 5, VERSION]:
 		return {"error": INCOMPATIBLE}
 	return h
 

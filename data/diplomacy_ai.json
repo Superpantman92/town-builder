@@ -12,7 +12,8 @@
 		"tribute": 300,
 		"trade_deal": 300,
 		"joint_attack": 240,
-		"ceasefire": 120
+		"ceasefire": 120,
+		"trade_pact": 420
 	},
 	"tribute_gold_per_min": 3,
 	"tribute_ratio": 1.6,
@@ -43,7 +44,8 @@
 			"tribute": 0.0,
 			"trade_deal": 0.3,
 			"joint_attack": -1.9,
-			"ceasefire": -0.7
+			"ceasefire": -0.7,
+			"trade_pact": 0.3
 		},
 		"w_relation": 1.5,
 		"w_goodwill": 0.6,
@@ -73,7 +75,8 @@
 				"tribute": 0.0,
 				"trade_deal": 0.3,
 				"joint_attack": -0.3,
-				"ceasefire": 0.6
+				"ceasefire": 0.6,
+				"trade_pact": 0.3
 			}
 		},
 		"warlord": {
@@ -86,7 +89,8 @@
 				"tribute": 0.5,
 				"trade_deal": -0.9,
 				"joint_attack": 0.6,
-				"ceasefire": -0.4
+				"ceasefire": -0.4,
+				"trade_pact": -0.8
 			}
 		},
 		"merchant": {
@@ -99,7 +103,8 @@
 				"tribute": 0.4,
 				"trade_deal": 1.0,
 				"joint_attack": 0.0,
-				"ceasefire": 0.2
+				"ceasefire": 0.2,
+				"trade_pact": 1.3
 			}
 		}
 	},

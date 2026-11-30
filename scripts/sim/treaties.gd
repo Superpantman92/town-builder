@@ -10,9 +10,9 @@ extends RefCounted
 ## Terms: tribute {"payer", "payee", "gold_per_min"}; trade_deal {"a_gives",
 ## "b_gives", "per_min"}; joint_attack {"target"}.
 
-const KINDS: Array[String] = ["pact", "alliance", "tribute", "trade_deal", "joint_attack", "ceasefire"]
+const KINDS: Array[String] = ["pact", "alliance", "tribute", "trade_deal", "joint_attack", "ceasefire", "trade_pact"]
 const NAMES: Dictionary = {"pact": "Non-aggression pact", "alliance": "Alliance", "tribute": "Tribute",
-	"trade_deal": "Trade deal", "joint_attack": "Joint attack", "ceasefire": "Ceasefire"}
+	"trade_deal": "Trade deal", "joint_attack": "Joint attack", "ceasefire": "Ceasefire", "trade_pact": "Trade pact"}
 ## Kinds that mean "we do not attack each other".
 const PEACE: Array[String] = ["pact", "alliance", "tribute", "ceasefire"]
 const PATH := "res://data/diplomacy_ai.json"
@@ -85,7 +85,7 @@ func bump(key: String, by: int = 1) -> void:
 
 static func _stat_key(kind: String) -> String:
 	return {"pact": "pacts", "alliance": "alliances", "tribute": "tributes", "trade_deal": "trade_deals",
-		"joint_attack": "joint_attacks", "ceasefire": "ceasefires"}.get(kind, kind)
+		"joint_attack": "joint_attacks", "ceasefire": "ceasefires", "trade_pact": "trade_pacts"}.get(kind, kind)
 
 
 ## Adds a treaty between `a` (proposer) and `b`. Returns it.
@@ -249,4 +249,7 @@ static func describe(kind: String, terms: Dictionary, a: String, b: String, name
 				String(terms.get("b_gives", "")), String(name_of.call(b)), mins]
 		"joint_attack":
 			return "a joint attack on %s for %d min" % [String(name_of.call(String(terms.get("target", "")))), mins]
+		"trade_pact":
+			return "a trade pact for %d min (safe passage for caravans, %d%% toll share)" % [mins,
+				roundi(100.0 * TradeRoads.sub("pact", "toll_share", 0.05))]
 	return kind

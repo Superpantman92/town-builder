@@ -227,7 +227,7 @@ func test_old_save_loose_units_migrate_into_armies() -> void:
 	Game._after_load()
 	assert_eq(Game.unassigned_units(), 0, "migration assigns loose units")
 	assert_false(Game.ops.stats.is_empty(), "fresh joint-op state")
-	assert_eq(SaveGame.VERSION, 5)
+	assert_eq(SaveGame.VERSION, 6)
 
 
 # --- UI ---

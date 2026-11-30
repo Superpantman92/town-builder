@@ -248,7 +248,8 @@ static func room(t: Town, resource: String) -> float:
 	var cap: float = Economy.cap(t, resource)
 	if is_inf(cap):
 		return INF
-	return maxf(0.0, cap - float(t.stock.get(resource, 0.0)))
+	# Issue #202: goods already on the road count against the store.
+	return maxf(0.0, cap - float(t.stock.get(resource, 0.0)) - float(Game.trade_roads.incoming(t.id, resource)))
 
 
 ## Buys `amount` from the cheapest standing asks. `max_ratio_bid` is the
@@ -293,6 +294,10 @@ func buy(buyer_id: String, resource: String, amount: float, max_ratio_bid: int) 
 		var seller: Town = Game.town(seller_id)
 		if seller == null:
 			continue
+		# Issue #202: no fills across an embargo or without an open road.
+		if Game.trade_roads.ship_block_reason(seller_id, buyer_id) != "":
+			Game.trade_roads.bump("skipped_embargo")
+			continue
 		var qty: int = mini(remaining, int(row["available"]))
 		if not is_inf(room_left):
 			qty = mini(qty, int(floorf(room_left)))
@@ -307,7 +312,8 @@ func buy(buyer_id: String, resource: String, amount: float, max_ratio_bid: int) 
 		if qty < 1 or cost <= 0:
 			continue
 		seller.stock[resource] = float(seller.stock.get(resource, 0.0)) - float(qty)
-		buyer.stock[resource] = float(buyer.stock.get(resource, 0.0)) + float(qty)
+		# Issue #202: the goods travel by caravan; the gold moves now.
+		Game.trade_roads.ship(seller_id, buyer_id, resource, qty, cost)
 		Treasury.pay(buyer, cost)
 		Treasury.add(seller, cost)
 		gold_left -= cost
@@ -326,7 +332,7 @@ func buy(buyer_id: String, resource: String, amount: float, max_ratio_bid: int) 
 		result["gold_spent"] = int(result["gold_spent"]) + cost
 		trade_filled.emit(buyer_id, seller_id, resource, qty, cost, false)
 		if buyer.owner == Game.PLAYER_TOWN:
-			Game.log_event("Bank matched: bought %d %s from %s for %s" % [
+			Game.log_event("Bank matched: bought %d %s from %s for %s (caravan on the road)" % [
 				qty, resource, seller.display_name, Currency.format(cost)])
 		Game.resources_changed.emit(seller_id)
 	# The Bank only sells when the buyer asked for any price. It is deliberately

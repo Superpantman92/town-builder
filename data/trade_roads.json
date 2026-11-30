@@ -1,0 +1,53 @@
+{
+	"enabled": true,
+	"caravan_speed": 2.4,
+	"min_units": 3,
+	"units_per_caravan": 40,
+	"max_caravans_per_fill": 3,
+	"merge_window_s": 6,
+	"territory_radius": 52,
+	"check_every_s": 0.5,
+	"routes": {
+		"road": {"speed": 0.85, "risk": 0.45},
+		"ford": {"speed": 0.75, "risk": 1.0},
+		"bridge": {"speed": 0.85, "risk": 0.6},
+		"track": {"speed": 1.1, "risk": 1.6},
+		"pass": {"speed": 1.0, "risk": 1.8}
+	},
+	"safe_weight": 3.0,
+	"ambush": {
+		"base_chance": 0.028,
+		"scouted_mult": 0.5,
+		"seller_mult": 0.5,
+		"army_radius": 7.0,
+		"army_cooldown_s": 40,
+		"raider_power_base": 3.0,
+		"raider_power_per_min": 0.08,
+		"escort_power_per_unit": 1.5,
+		"escort_deterrence_per_unit": 0.12,
+		"escort_deterrence_min": 0.3,
+		"bandit_event_mult": 2.5,
+		"bandit_event_hops": 2,
+		"personality_mult": {"warlord": 1.7, "baron": 0.6, "merchant": 0.35, "player": 1.0, "bandits": 1.0}
+	},
+	"escort": {
+		"max_units": 6,
+		"defaults": {"warlord": 0, "baron": 1, "merchant": 2, "player": 0},
+		"min_cargo_gold": 6
+	},
+	"route_pref_defaults": {"warlord": "fast", "baron": "safe", "merchant": "safe", "player": "safe"},
+	"pact": {
+		"toll_share": 0.05
+	},
+	"embargo": {
+		"duration_s": 360,
+		"relation": -10,
+		"grudge": 1.0,
+		"ai_check_every_s": 90,
+		"first_s": 300,
+		"personality_chance": {"warlord": 0.35, "baron": 0.15, "merchant": 0.03},
+		"min_grudge": 1.5,
+		"max_per_lord": 1
+	},
+	"ai_trade_pact_bonus": 0.0
+}
