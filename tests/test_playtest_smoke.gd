@@ -1,0 +1,36 @@
+extends GutTest
+## Smoke test for the headless playtest harness: one 3 minute AI-vs-AI match
+## produces the JSON-ready report shape the balance workflow reads.
+
+
+func test_playtest_report_has_expected_keys() -> void:
+	var runner := PlaytestRunner.new()
+	runner.seed_base = 4242
+	runner.sample_every_s = 60.0
+	var report: Dictionary = runner.run(1, 3.0)
+	runner.shutdown()
+	Game.ai_enabled = false
+	Game.paused = false
+	Game.match_over = false
+
+	assert_true(report.has("meta"), "report has meta")
+	assert_true(report.has("aggregate"), "report has aggregate")
+	assert_true(report.has("runs"), "report has runs")
+	assert_eq((report["runs"] as Array).size(), 1, "one seed ran")
+	var run: Dictionary = (report["runs"] as Array)[0]
+	for key: String in ["seed", "duration_s", "match_over", "samples", "summary", "towns"]:
+		assert_true(run.has(key), "run has %s" % key)
+	assert_gte((run["samples"] as Array).size(), 3, "sampled the opening minutes")
+	var first: Dictionary = (run["samples"] as Array)[0]
+	for key: String in ["t", "towns", "asks"]:
+		assert_true(first.has(key), "sample has %s" % key)
+	var town: Dictionary = (first["towns"] as Dictionary).values()[0]
+	for key: String in ["owner", "town_hall", "stock", "grain_balance", "units", "army_count", "buildings"]:
+		assert_true(town.has(key), "town sample has %s" % key)
+	var summary: Dictionary = run["summary"]
+	for key: String in ["winner", "battles", "combat", "stances", "raids", "market", "ask_ratios", "captures"]:
+		assert_true(summary.has(key), "summary has %s" % key)
+	for key: String in ["count", "kinds", "winner_units", "loser_units"]:
+		assert_true((summary["battles"] as Dictionary).has(key), "battle summary has %s" % key)
+	for key: String in ["trades", "bank_fills", "by_resource"]:
+		assert_true((summary["market"] as Dictionary).has(key), "market summary has %s" % key)
