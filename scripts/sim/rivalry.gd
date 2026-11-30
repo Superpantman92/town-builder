@@ -51,6 +51,15 @@ func hurt(victim: String, culprit: String, kind: String, place: String = "") -> 
 	return ""
 
 
+## Issue #173: adds a grudge of `amount` (betrayals, defaulted tribute).
+func hurt_by(victim: String, culprit: String, amount: float) -> void:
+	if not _real(victim) or not _real(culprit) or victim == culprit:
+		return
+	var row: Dictionary = grudges.get(victim, {})
+	row[culprit] = float(row.get(culprit, 0.0)) + amount
+	grudges[victim] = row
+
+
 func traded(a: String, b: String) -> void:
 	if not _real(a) or not _real(b) or a == b:
 		return

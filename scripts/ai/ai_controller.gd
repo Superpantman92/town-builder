@@ -611,7 +611,7 @@ func rank_targets(t: Town, force: Dictionary) -> Array[Dictionary]:
 		ids.append(f)
 	for id: String in ids:
 		var s: Town = Game.site(id)
-		if s == null or s.owner == owner or Game.diplomacy.allied(owner, s.owner):
+		if s == null or s.owner == owner or Game.at_peace(owner, s.owner):
 			continue
 		if s.owner == Game.PLAYER_TOWN and Difficulty.in_grace(Game.clock, Game.difficulty):
 			continue

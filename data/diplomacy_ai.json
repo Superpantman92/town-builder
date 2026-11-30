@@ -1,0 +1,236 @@
+{
+	"first_proposal_s": 240,
+	"ai_propose_every_s": 120,
+	"player_proposal_gap_s": 150,
+	"proposal_deadline_s": 60,
+	"propose_desire_at": 1.0,
+	"max_peace_partners": 1,
+	"near_victory_margin": 3,
+	"durations_s": {
+		"pact": 360,
+		"alliance": 480,
+		"tribute": 300,
+		"trade_deal": 300,
+		"joint_attack": 240,
+		"ceasefire": 180
+	},
+	"tribute_gold_per_min": 3,
+	"tribute_ratio": 1.6,
+	"trade_deal_per_min": 10,
+	"ceasefire_min_grudge": 1.0,
+	"joint_attack_bias": 1.5,
+	"tribute_payer_bias": 0.3,
+	"join_defence": {
+		"share": 0.5,
+		"min_units": 4,
+		"cooldown_s": 90
+	},
+	"betrayal": {
+		"grudge": 6.0,
+		"relation_victim": -60,
+		"relation_others": -25,
+		"oathbreaker_crowns": 1,
+		"oathbreaker_s": 600,
+		"check_every_s": 30,
+		"betray_ratio": 1.6
+	},
+	"judge": {
+		"accept_at": 0.0,
+		"counter_band": 2.0,
+		"kind_base": {
+			"pact": 0.0,
+			"alliance": -1.0,
+			"tribute": 0.0,
+			"trade_deal": 0.3,
+			"joint_attack": -0.3,
+			"ceasefire": 0.3
+		},
+		"w_relation": 1.5,
+		"w_goodwill": 0.6,
+		"w_grudge": 0.5,
+		"w_betrayed_me": 2.5,
+		"w_betrayals": 0.8,
+		"w_fear": 1.2,
+		"w_lead_fear": 0.3,
+		"w_ally_power": 0.8,
+		"w_gold": 0.35,
+		"w_trade": 1.0,
+		"w_joint_grudge": 0.4,
+		"w_joint_leader": 1.5,
+		"w_at_war": 0.8
+	},
+	"personalities": {
+		"baron": {
+			"label": "honourable",
+			"treachery": 0.0,
+			"greed": 0.5,
+			"kinds": {
+				"pact": 0.6,
+				"alliance": 0.5,
+				"tribute": 0.0,
+				"trade_deal": 0.3,
+				"joint_attack": -0.3,
+				"ceasefire": 0.6
+			}
+		},
+		"warlord": {
+			"label": "treacherous",
+			"treachery": 0.35,
+			"greed": 1.2,
+			"kinds": {
+				"pact": -0.6,
+				"alliance": -1.0,
+				"tribute": 0.5,
+				"trade_deal": -0.9,
+				"joint_attack": 0.6,
+				"ceasefire": -0.4
+			}
+		},
+		"merchant": {
+			"label": "mercenary",
+			"treachery": 0.15,
+			"greed": 1.5,
+			"kinds": {
+				"pact": 0.2,
+				"alliance": 0.2,
+				"tribute": 0.4,
+				"trade_deal": 1.0,
+				"joint_attack": 0.0,
+				"ceasefire": 0.2
+			}
+		}
+	},
+	"messages": {
+		"min_gap_s": 40,
+		"kind_gap_s": 120,
+		"feed_max": 30
+	},
+	"lines": {
+		"baron": {
+			"threat": [
+				"Your raids shame you, {player}. My walls are patient; my spears are not.",
+				"Cross my border again and the Baron answers in steel."
+			],
+			"taunt": [
+				"Order beats bluster, {player}. Go home and count your dead.",
+				"Another lesson in discipline, delivered at {place}."
+			],
+			"plea": [
+				"Enough blood, {player}. Let us talk like civilised lords.",
+				"My people are weary. Name your terms."
+			],
+			"thanks": [
+				"A fair gesture. The Baron remembers kindness.",
+				"Well met, {player}. My word is my bond."
+			],
+			"offer": [
+				"You lead the realm, {player}. Perhaps we should not quarrel.",
+				"A sensible lord makes friends with the strong. I propose terms."
+			],
+			"boast": [
+				"The crown is within my reach. Kneel or be counted out.",
+				"Order prevails. {crowns} crowns and rising."
+			],
+			"betrayed": [
+				"Oathbreaker! The Baron will never trust you again.",
+				"You broke your word, {player}. Every lord will hear of it."
+			],
+			"refuse": [
+				"No. I do not bargain with that.",
+				"The Baron declines."
+			],
+			"propose": [
+				"The Baron proposes: {deal}.",
+				"A proper arrangement, {player}: {deal}."
+			],
+			"aid": [
+				"The Baron keeps his word: my men ride to {place}.",
+				"Hold fast at {place}, ally. We are coming."
+			]
+		},
+		"warlord": {
+			"threat": [
+				"I smell your granaries from here, {player}.",
+				"Run while you can. The Warlord is coming."
+			],
+			"taunt": [
+				"Ha! Your soldiers break like kindling at {place}.",
+				"Is that all? Send more, I am still hungry."
+			],
+			"plea": [
+				"...Fine. A truce. For now.",
+				"Stay your hand, {player}. You'll get your gold."
+			],
+			"thanks": [
+				"Hm. Useful. Don't expect gratitude.",
+				"Gold speaks louder than heralds."
+			],
+			"offer": [
+				"You are strong, {player}. Let us carve up the weak together.",
+				"Pay me, or bleed. Your choice."
+			],
+			"boast": [
+				"{crowns} crowns! Soon the realm burns on my word.",
+				"The crown is mine to take."
+			],
+			"betrayed": [
+				"You dare cross ME? I will burn your fields to ash.",
+				"Treachery is my game, {player}. You will regret playing it."
+			],
+			"refuse": [
+				"Ha! No.",
+				"Keep your terms, weakling."
+			],
+			"propose": [
+				"The Warlord demands: {deal}.",
+				"Listen well, {player}: {deal}. Or else."
+			],
+			"aid": [
+				"Fine, I'll smash them at {place} for you. You owe me.",
+				"My blades are bored. To {place}!"
+			]
+		},
+		"merchant": {
+			"threat": [
+				"Bad business, {player}. Very bad for you.",
+				"My coin buys swords too, you know."
+			],
+			"taunt": [
+				"A costly mistake at {place}. Shall I send you an invoice?",
+				"War is a market, and you just lost."
+			],
+			"plea": [
+				"Let us stop wasting good money on war, {player}.",
+				"Peace is cheaper. I can make it worth your while."
+			],
+			"thanks": [
+				"A pleasure doing business!",
+				"Excellent. My ledgers smile on you, {player}."
+			],
+			"offer": [
+				"The strongest house deserves the best partner. Shall we deal?",
+				"You lead, {player}. I would rather profit beside you."
+			],
+			"boast": [
+				"{crowns} crowns, all bought and paid for.",
+				"Everything has a price. Even the crown."
+			],
+			"betrayed": [
+				"You broke a contract! No one will trade with you now.",
+				"A broken deal is a debt, {player}. I collect."
+			],
+			"refuse": [
+				"The numbers don't work for me.",
+				"Not at that price."
+			],
+			"propose": [
+				"The Merchant offers: {deal}.",
+				"A deal for you, {player}: {deal}."
+			],
+			"aid": [
+				"A good partner protects the investment. Troops to {place}.",
+				"Sending swords to {place}. Consider it a loan."
+			]
+		}
+	}
+}
