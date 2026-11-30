@@ -1,5 +1,5 @@
 {
-	"_comment": "Issue #195 late game (GDD section 38): wonders, royal titles and endgame crises. Read via LateGame.cfg(). Runs with the match arc (Game.arc_enabled).",
+	"_comment": "Issue #195 late game (GDD section 40): wonders, royal titles and endgame crises. Read via LateGame.cfg(). Runs with the match arc (Game.arc_enabled).",
 	"wonders": {
 		"cathedral": {
 			"name": "Great Cathedral",

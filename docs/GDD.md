@@ -784,7 +784,48 @@ The 7 m river has four fords and four road bridges. Cliffs bracket the northern 
 
 The minimap reveals a forest track after a player army marches on it or while the player has map-wide intel. It remembers tracks charted by armies across saves. Road tooltips show march speed and combat terrain. With a formed army in Attack or Raid mode, select a road junction before the destination to preview a detour. Select the junction again to clear it. The preview colours each leg by route type and uses the march time of the chosen route.
 
-## 38. Late game: wonders, royal titles, endgame crises (issue #195)
+## 38. Allies fight together: joint attacks, aid, always-assigned troops (issue #191)
+
+Rules live in `scripts/sim/alliance_ops.gd` (`AllianceOps`, pure) and the `Game` glue in `game_state.gd`. Tuning: `data/diplomacy_ai.json` → `joint_ops` and `aid`.
+
+**Synced joint attacks.** Only allies (an alliance, `Diplomacy.allied`) fight together. The proposer picks the target site (an enemy town or fort) and a launch time: Now, or in 1 / 2 / 3 / 5 minutes (Diplomacy panel → "Together" row). Each side brings one army: the player's biggest free formed army (3+ units, `min_units`), an AI forms one from 60% of its garrison (`share`; siege crews always go).
+- Each leg gets a **staging node**: the last road node before the target on its route. At launch every leg marches to its staging node (Halt order) and waits.
+- **Arrival** = launch + the slowest leg's full route time. Each leg leaves its staging node when its live ETA (march speed × stance, plus reform time) reaches that shared arrival, so the faster army waits and both arrive together. Then they fight as one engagement (allies join each other's side; siege joining as in §14b).
+- Launch cost is shared supply: a joint attack pays `march_cost_mult` = 0.2 of the normal Raid / Attack launch gold.
+- **AI judgement** (`AllianceOps.judge_joint`): refuses when its own sites are threatened ("My own walls are under threat"), it has no army or can't pay the march, or you betrayed it before. Otherwise score = −0.2 + relation/100 × 1.5 + min(grudge on the target, 4) × 0.3 + 0.6 if the target leads the crowns + 1.5 if the target is near victory + clamp(army ratio − 0.5, −1, 1) × 0.8 (+0.2 for the player); accept at ≥ 0. Every answer carries a reason.
+- AI lords propose joint attacks to an ally every ~60 s (±25%) from minute 4 (`first_s` 240, `every_s` 60), only when the ally looks able to come. A request to the human player is an Accept / Decline card with a 60 s timer; declining or letting it expire costs −3 relation.
+- **Breaking a promise**: calling it off, disbanding the army or ordering it elsewhere before it launches costs −30 relation and +3 grudge with the ally, and the waiting legs go home. An army beaten on the way, or a target that changes hands / makes peace, ends the op as *failed* with no blame.
+- A finished joint attack gives both allies +8 relation; it counts as won when the target site ends up with either ally.
+- The HUD shows a gold "Joint attack with X on Y: m:ss" countdown under the lord feed; the minimap draws gold rings on both armies (through the fog) and on the target.
+
+**Aid and defence.** When a hostile army is warned against a lord's site, every ally is told. The player gets a log line, a lord-feed plea and a gold minimap ping. An AI victim asks each ally for aid; the player asks with "Ask aid" (needs an ally; 90 s cooldown per ally).
+- `AllianceOps.judge_aid`: refuse when the ally is threatened itself or was betrayed; otherwise s = 0.1 + relation/100 × 1.2 + (roll − 0.5). s ≥ 0.3 and home power ≥ 0.6 × the attacker → **army** (50% of the garrison, Defend Walls at the victim); else s ≥ 0 → **40 gold** (if it holds 80+) or **60 grain** (if it holds 120+); else refuse with a reason.
+- An AI plea to the player is a card (45 s timer). Accept sends a free army, else 40 gold, else 60 grain. Answers move relation: help +10, refuse −4, ignore −10.
+- **Honour crowns**: a lord that helped an ally in the last 10 minutes gets +1 crown; one that ignored a plea loses 1 (net −1..+1, applied through `Crowns.penalties`).
+
+**Always-assigned troops (human player).** Every trained unit joins an army at once: the town's **rally army** if set (and standing in town), else the **home army** (the oldest formed army in town; created from the garrison when there is none). Units never sit loose: `Game._assign_step` enforces it every tick and `Game.unassigned_units()` is the invariant (0). If every army is away and the cap is full, recruits walk to the rally / oldest army. "New army", Raid and Attack from the town draw on idle home armies. AI lords keep their garrison pool (their controllers form strike forces from it). Saves are version 3; older saves get fresh joint-op state and their loose units move into armies on load.
+- **Army cards** (top bar → Armies): drag a unit stack onto another card (mouse or touch), or pick a count on the slider and "Move to army ▾"; "Split" splits off the picked count, "Split half" halves every stack, "Merge into ▾" merges, "Rally" toggles the rally army. Armies only trade troops with armies standing at the same place (`Game.transfer_block_reason`).
+
+## 39. The Road to the Crown (issue #194)
+
+The title screen opens six sequential campaign missions on a parchment route. Each mission uses a fixed map seed, and the briefing shows mandatory objectives, a lord portrait, and the optional bonus. Completing all mandatory objectives together wins and unlocks the next mission. Each optional objective completed at victory earns one star, and replays keep the highest total. The route and stars are stored in `user://campaign.json`. Match saves track the current mission, timers, checklist state, and story preference. Restart uses the mission’s original setup.
+
+Campaign starting stocks are listed as wood / stone / iron / grain / gold. Buildings listed in the table override their opening levels. All other costs, rates, unit stats, and crown sources use the standard rules. Road posts count once each when a player army halts at a waypoint. A scripted raid is survived when its warband is defeated or turns home while the player still holds a town. Fort and alliance goals require current ownership and an active treaty.
+
+| Mission | Map, seed, difficulty and rivals | Ashford at start | Required objectives | Bonus |
+|---|---|---|---|---|
+| Ashford Rises | Small Riverlands, 19401, Easy, Baron | 125 / 65 / 37 / 80 / 18, Farm 1, no troops | Quarry 1 and Town Hall 2 | Storehouse 1 |
+| A Price for Timber | Small Crossroads, 19402, Easy, Merchant | 210 / 130 / 40 / 100 / 25, Town Hall 2, Woodcutter 1, Quarry 1, Farm 1, no troops | Market 1 and sell a total of 40 wood to the Bank after the Market opens | Market 2 |
+| The High Passes | Normal Highlands, 19403, Easy, Baron and Warlord | 170 / 150 / 100 / 240 / 60, Town Hall 2, Military 1, Woodcutter 1, Quarry 1, Farm 2, 4 footmen | Train 8 soldiers and halt at 3 distinct road posts | Wall 1 |
+| Fires at the Ford | Normal Riverlands, 19404, Easy, Warlord | 190 / 170 / 130 / 330 / 110, Town Hall 2, Military 1, Wall 1, Farm 2, Mill 1, Woodcutter 1, Quarry 1, 12 footmen, 8 spearmen, 10 bowmen | Set Defensive stance and survive all 3 raids within 8 minutes | Win 2 battles |
+| Ink and Iron | Normal Crossroads, 19405, Normal, Warlord and Merchant | 230 / 215 / 140 / 450 / 125, Town Hall 2, Military 2, Market 1, Embassy 1, Farm 2, Mill 1, 14 footmen, 10 spearmen, 14 bowmen | Hold a fort while allied with the Merchant | Town Hall 3 |
+| The Road to the Crown | Normal Crossroads, 19406, Normal, Baron, Warlord and Merchant | 340 / 285 / 155 / 480 / 155, Town Hall 2, Military 2, Market 1, Wall 1, Farm 2, Mill 1, Embassy 1, Woodcutter 1, Quarry 1, Iron Mine 1, 16 footmen, 12 spearmen, 14 bowmen | Hold 10 crowns within 30 minutes before a rival reaches the standard 12 | Hold both forts |
+
+Economy is available throughout. Each subsequent mission adds the Market, military, stances, diplomacy, then crowns in order. Rivals use their named personalities. In Ink and Iron, Goldhaven starts with Embassy 1, Market 1 and Farm 1, and the Merchant starts at +55 relation with the player. Westmarch Fort starts at Wall 1 with 5 footmen, 4 spearmen and 3 bowmen. The Fires at the Ford bandit waves launch at 60, 150 and 240 seconds, with a base force of 4 footmen, 2 spearmen and 2 bowmen per wave, scaled by difficulty with no growth. Random events and quiet-spell prompts return in the final mission.
+
+The checklist refreshes once per game second, and each objective’s first completion triggers a toast and sound. Scripted lord messages play at launch, at 45 / 30 / 65 / 130 / 75 / 360 seconds respectively if the mission is still in progress, and at the result. Opening the Market in A Price for Timber can bring its mid-mission line forward. The briefing and lord feed can skip the messages.
+
+## 40. Late game: wonders, royal titles, endgame crises (issue #195)
 
 Matches used to flatten out after Town Hall 3. The late game adds three long goals that every lord can see and contest. Tuning lives in `data/late_game.json`; bookkeeping in `LateGame` (`scripts/sim/late_game.gd`, own seeded RNG), Game wiring in the "Issue #195" section of `game_state.gd`, AI use in `LateGameAi` (`scripts/ai/late_game_ai.gd`). It runs with the match arc.
 

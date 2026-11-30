@@ -8,6 +8,7 @@ const StressTest := preload("res://scripts/world/stress_test.gd")
 var ui: Control
 var menu: VBoxContainer
 var new_game: ScreenPanel
+var campaign_panel: CampaignMap
 var how_to_play: ScreenPanel
 var settings: ScreenPanel
 var credits: ScreenPanel
@@ -105,12 +106,14 @@ func _build_ui() -> void:
 	col.add_child(menu)
 	_build_news()
 	new_game = preload("res://scripts/ui/new_game_panel.gd").new()
+	campaign_panel = CampaignMap.new()
 	how_to_play = preload("res://scripts/ui/how_to_play.gd").new()
 	settings = preload("res://scripts/ui/settings_panel.gd").new()
 	credits = preload("res://scripts/ui/credits_panel.gd").new()
 	load_panel = preload("res://scripts/ui/save_load_panel.gd").new("load")
 	continue_button = _button("Continue", "Continue", "Resume your newest save", continue_game)
 	_button("NewGame", "New Game", "Pick difficulty, rivals and seed, then start", func() -> void: _open(new_game))
+	_button("CampaignButton", "Campaign", String(Defs.campaign["title"]), func() -> void: _open(campaign_panel))
 	load_button = _button("LoadButton", "Load", "Load a saved match or an autosave", func() -> void: _open(load_panel))
 	refresh_continue()
 	_button("SettingsButton", "Settings", "Volume, UI scale, edge scroll, hotkeys", func() -> void: _open(settings))
@@ -118,11 +121,12 @@ func _build_ui() -> void:
 	_button("CreditsButton", "Credits", "Who made this, fonts and licences", func() -> void: _open(credits))
 	var quit := _button("Quit", "Quit", "Close the game", func() -> void: get_tree().quit())
 	quit.visible = not OS.has_feature("web")
-	for p: ScreenPanel in [new_game, how_to_play, settings, credits, load_panel]:
+	for p: ScreenPanel in [new_game, campaign_panel, how_to_play, settings, credits, load_panel]:
 		p.hide()
 		ui.add_child(p)
 		p.closed.connect(_show_menu)
 	new_game.start_requested.connect(start_game)
+	campaign_panel.mission_requested.connect(start_mission)
 	var stress := Button.new()
 	stress.name = "StressTest"
 	stress.text = "Stress test"
@@ -141,6 +145,11 @@ func _build_ui() -> void:
 	ui.resized.connect(_fit_front)
 	_fit_front()
 	UiMotion.fade_in(_front)
+	if CampaignMap.title_destination != "":
+		var route: String = CampaignMap.title_destination
+		CampaignMap.title_destination = ""
+		_front.hide()
+		campaign_panel.open_from_result(route, Game.campaign.story_skipped)
 
 
 func _build_news() -> void:
@@ -199,7 +208,7 @@ func _show_menu() -> void:
 ## Esc closes the open screen.
 func _unhandled_input(event: InputEvent) -> void:
 	if ui != null and event is InputEventKey and event.pressed and (event as InputEventKey).keycode == KEY_ESCAPE:
-		for p: ScreenPanel in [new_game, how_to_play, settings, credits, load_panel]:
+		for p: ScreenPanel in [new_game, campaign_panel, how_to_play, settings, credits, load_panel]:
 			if p.visible:
 				p.close()
 				get_viewport().set_input_as_handled()
@@ -245,6 +254,11 @@ func start_game(seed_value: int = -1, p_difficulty: String = "", ai_count: int =
 	Game.stress_test = false
 	Game.paused = false
 	get_tree().change_scene_to_file(MAIN_SCENE)
+
+
+func start_mission(id: String, skip_story: bool) -> void:
+	if CampaignProgress.unlocked(id, CampaignProgress.read()) and Game.start_campaign(id, skip_story):
+		get_tree().change_scene_to_file(MAIN_SCENE)
 
 
 ## Debug: a match that opens with a 300-unit battle and logs FPS (docs 1.7).

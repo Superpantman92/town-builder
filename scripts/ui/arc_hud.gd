@@ -27,7 +27,12 @@ func _ready() -> void:
 	add_theme_constant_override("separation", 4)
 	strip = PanelContainer.new()
 	strip.name = "CrownStrip"
-	strip.tooltip_text = "Crowns: towns, forts, Town Hall levels, battle wins and milestones. First to %d wins." % Crowns.target()
+	var target: int = Game.crown_target_for(Game.PLAYER_TOWN)
+	strip.tooltip_text = "Earn crowns from towns, forts, Town Hall levels, battle wins and milestones."
+	if target == Crowns.target():
+		strip.tooltip_text += " First to %d wins." % target
+	else:
+		strip.tooltip_text += " You need %d. Rivals need %d." % [target, Crowns.target()]
 	add_child(strip)
 	var row := VBoxContainer.new()
 	row.add_theme_constant_override("separation", 0)
@@ -145,10 +150,12 @@ static func goal_text(goal: Dictionary, clock: float) -> String:
 
 
 func refresh() -> void:
+	strip.visible = Game.campaign.allows("crowns")
 	standings.text = standings_text()
 	var left: float = Game.time_left()
+	clock_label.visible = not Game.campaign.active()
 	clock_label.text = "No limit" if left < 0.0 else "%s left" % Game.format_clock(left)
-	title.text = "Crowns · %d" % Crowns.target()
+	title.text = "Crowns · %d" % Game.crown_target_for(Game.PLAYER_TOWN)
 	var text: String = events_text()
 	event_panel.visible = text != ""
 	event_label.text = text

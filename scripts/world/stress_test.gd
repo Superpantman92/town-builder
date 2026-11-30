@@ -102,6 +102,8 @@ func _ready() -> void:
 		_preset_before = Settings.graphics_quality
 		Settings.graphics_quality = preset as Settings.GraphicsQuality
 		Settings.apply()
+	# Issue #191: the stress page drives raw garrisons, not always-assigned troops.
+	Game.allow_loose_units = true
 	if late_game:
 		# The boosted towns already qualify for Crown victory. Keep this
 		# fixture running so the score screen can't freeze the workload.

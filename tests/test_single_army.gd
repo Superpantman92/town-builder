@@ -7,7 +7,9 @@ var town: Town
 
 
 func before_each() -> void:
+	# Legacy garrison rules (issue #191 always-assigned troops are in test_allies.gd).
 	Game.new_game(7)
+	Game.allow_loose_units = true
 	Game.paused = true
 	Game.ai_enabled = false
 	town = Game.player_town()
@@ -233,3 +235,7 @@ func test_military_intelligence_research_unlocks_split_within_the_cap() -> void:
 	assert_eq(Game.armies_of_town("player").size(), 2)
 	assert_eq(Game.army_cap("player"), int(Defs.mil("army_cap_base")), "the normal cap applies on top")
 	assert_null(Game.split_army(a.id, {"footman": 1}), "cap 2 still holds")
+
+
+func after_each() -> void:
+	Game.allow_loose_units = false

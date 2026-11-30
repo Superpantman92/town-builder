@@ -4,7 +4,7 @@ extends RefCounted
 ##
 ## Pure bookkeeping with its own seeded RNG (the match RNG stays untouched).
 ## `Game` pays costs, applies effects, spawns armies and talks to the UI; this
-## class decides who holds what. Tuning: data/late_game.json, GDD section 38.
+## class decides who holds what. Tuning: data/late_game.json, GDD section 40.
 
 const PATH := "res://data/late_game.json"
 

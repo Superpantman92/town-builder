@@ -252,6 +252,7 @@ func think() -> void:
 	_step("attack", func() -> String: return _attack(t))
 	_step("sell", func() -> String: return _sell_slider(t))
 	_step("diplomacy", func() -> String: return _pact())
+	_step("allies", func() -> String: return _allies())
 
 
 func _step(kind: String, fn: Callable) -> void:
@@ -419,3 +420,39 @@ func _pact() -> String:
 		_mark_event()
 		return "pact:%s" % best
 	return "tried:%s" % best
+
+
+## Issue #191: a human-like ally. Seeks an alliance, proposes synced joint
+## attacks to its allies and asks them for aid when it is attacked.
+var _next_ally_try: float = 360.0
+var _next_joint_try: float = 420.0
+
+
+func _allies() -> String:
+	var now: float = float(Game.clock)
+	if Game.threatened(owner):
+		for ally: String in Game.diplomacy.allies_of(owner):
+			if Game.aid_block_reason(owner, ally) == "":
+				var r: Dictionary = Game.request_aid(owner, ally)
+				_mark_event()
+				return "aid:%s:%s" % [ally, String(r.get("answer", ""))]
+	if now >= _next_ally_try and Game.diplomacy.allies_of(owner).is_empty():
+		_next_ally_try = now + _num("ally_every_s", 240.0)
+		for other: String in ["baron", "merchant", "warlord"]:
+			if Game.towns_held(other) > 0 and Game.treaty_block_reason(owner, other, "alliance") == "":
+				if bool(Game.propose_treaty(owner, other, "alliance").get("accepted", false)):
+					_mark_event()
+					return "alliance:%s" % other
+	if now >= _next_joint_try:
+		_next_joint_try = now + _num("joint_every_s", 180.0)
+		for ally: String in Game.diplomacy.allies_of(owner):
+			var target: String = Game._joint_site(owner, ally)
+			if target == "" or Game.joint_block_reason(owner, ally, target) != "":
+				continue
+			# Like a human: "in half a minute", leaving time to get ready.
+			var r: Dictionary = Game.propose_joint_attack(owner, ally, target, now + 30.0)
+			if bool(r.get("accepted", false)):
+				_mark_event()
+				return "joint:%s:%s" % [ally, target]
+			return "joint_refused:%s" % ally
+	return ""

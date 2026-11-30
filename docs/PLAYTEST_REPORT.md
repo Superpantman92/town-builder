@@ -1028,6 +1028,50 @@ or end on crowns. The winners now include the player-AI but lean towards the Mer
   envoy lines exist, the arc HUD goal text.
 - `tests/test_order_book.gd`: List surplus uses `player_ask_reserve`. `tests/test_difficulty.gd`, `tests/test_ai.gd`: new Easy / Hard income.
 
+# Round 8 — allies fight together (issue #191)
+
+Command: `./tools/playtest.sh --seeds 12 --minutes 45` (AI-vs-AI; the player town is an AI) and the same with `--player human_like`, Classic map, Normal.
+"Before" is `main` at f6bc87b; "after" is this branch. The summary now prints a `Joint ops:` line and a `Joint-op refusals / breaks:` breakdown.
+
+| AI-vs-AI (Normal) | Battles / match | Attacker / defender | Captures | Raids | Alliances | Joint attacks (executed / matches) | Arrival spread | Joint wins | Aid requests (army / gold-grain / refused) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Before | 5.2 | 33 / 29 (53%) | 10 | 90 | 27 | 4 treaties, no synced attacks | – | – | – (6 defence joins) |
+| After | 7.8 | 51 / 42 (55%) | 9 | 93 | 23 | 9 in 7/12 matches (43 proposed, 17 accepted) | 19.1 s | 1 / 9 | 20 (4 / 2 / 14) |
+
+| Human-like (Normal) | Results | Battles / match | Captures | Final crowns | Joint attacks (executed / matches) | Player joined | Aid requests (army / gold-grain / refused) | Player asked |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Before | 1 win, 7 loss, 4 elim | 5.2 | 9 | 6.2 | 3 treaties | – | – | – |
+| After | 6 loss, 6 elim | 4.8 | 10 | 6.0 | 15 in 9/12 matches (41 proposed, 19 accepted) | 3 | 23 (2 / 6 / 15) | 13 |
+
+## What we learned
+
+- **Joint attacks now happen in most matches**: 7/12 AI-vs-AI and 9/12 human-like matches (before: 0–4 per 12 matches). The legs arrive an average of
+  19 s apart (target node radius walked in a few seconds), so they fight one engagement.
+- The first runs had joint attacks *accepted but broken* ("could not march"): AI lords could not pay the launch gold. The ally now checks its treasury
+  before agreeing ("My treasury can't pay the march" is the most common refusal) and joint attacks pay 20% of the launch cost (shared supply).
+- **Departures self-correct**: a fixed departure time drifted by the reform pause after every order (130 s spread at first). Legs now leave when the live
+  ETA reaches the shared arrival (92 s → 6–20 s).
+- **Joint wins are rare** (1 of 9 AI-vs-AI, 0 of 15 human-like): the AI picks the crown leader's nearest town, which is usually walled. Win currently
+  means the site changed hands; a won siege that did not capture is not counted.
+- **Aid is answered sometimes but not always**: about 30% of requests get an army or gold / grain, the rest are refused with a reason (mostly
+  "This is not my fight" at middling relations, or "I need every spear at home").
+- Balance: AI-vs-AI battles went 5.2 → 7.8 per match (round-7 target 7–9) with the attacker share at 55% (target 40–55%, at the top edge).
+  Captures 10 → 9. The human-like bot lost its only win (1/12 → 0/12) and was eliminated more often (4 → 6): it sends half its army on joint attacks
+  and asks for aid it rarely gets; worth watching next round.
+
+## Changes
+
+- `data/diplomacy_ai.json`: new `joint_ops` (first 240 s, every 60 s, min 3 units, share 0.6, march cost ×0.2, break −30 relation / +3 grudge, keep +8)
+  and `aid` (army at s ≥ 0.3 and ratio ≥ 0.6, 40 gold / 60 grain, cooldown 90 s, card 45 s, +10 / −4 / −10 relation, honour 600 s) sections.
+- Alliance defence (`join_defence`) now runs through aid requests (`defence_joins` still counts armies sent).
+- The human-like bot seeks an alliance from minute 6, proposes a joint attack every 3 minutes ("in half a minute") and asks allies for aid when attacked.
+
+## Open (next round)
+
+1. Joint target choice: prefer the weakest-walled site of the leader, or let the Siege Workshop lord lead (raises the joint win rate).
+2. Count a won siege as a joint win even without capture, and add joint raids.
+3. Human-like player: keep a home reserve when it joins a joint attack.
+
 # Late game: wonders, royal titles, endgame crises (issue #195)
 
 Harness: `./tools/playtest.sh --seeds 12 --minutes 45` on Classic, Normal, seed sets A (1000-1011) and B (2000-2011), AI-vs-AI and `--player human_like`.

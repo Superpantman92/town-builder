@@ -19,6 +19,9 @@ func test_new_army_form_then_raid_in_two_clicks() -> void:
 	await wait_process_frames(2)
 	Game.paused = true
 	Game.ai_enabled = false
+	Game.allow_loose_units = true  # legacy garrison test (issue #191)
+	for old: Army in Game.armies_of("player"):
+		Game.disband_army(old.id)
 	Game.town("player").units = {"footman": 10, "bowman": 4}
 	Game.player_town().set_level("military", 1)
 	var ui: Control = main.ui

@@ -58,6 +58,9 @@ func test_round_trip_replays_identically_for_several_seeds() -> void:
 func test_object_identity_and_types_survive() -> void:
 	_live_match(5)
 	_run(120.0)
+	Game.allow_loose_units = true  # legacy garrison army (issue #191)
+	for old: Army in Game.armies_of("player"):
+		Game.disband_army(old.id)
 	var t: Town = Game.player_town()
 	t.units["footman"] = 12
 	var a: Army = Game.create_army("player", {"footman": 12})

@@ -603,7 +603,7 @@ func order_army(t: Town, p_units: Dictionary, order: Army.Order, target: String)
 func recall_idle() -> void:
 	var threatened: bool = not Game.warnings_for(owner).is_empty()
 	for a: Army in Game.armies_of(owner):
-		if a.name == "":
+		if a.name == "" or not Game.ops.op_of_army(a.id).is_empty():
 			continue
 		if a.state == Army.State.IDLE and a.location() == a.origin:
 			Game.disband_army(a.id)

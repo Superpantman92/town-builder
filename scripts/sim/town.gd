@@ -59,6 +59,8 @@ var training: Dictionary = {}
 ## Train panel "Spawn to" choice: "garrison" or a formed army id string.
 ## New batches copy it so changing the selector never reroutes old batches.
 var train_spawn_to: String = ""
+## Issue #191: army id new recruits join first (-1 = the home army).
+var rally_army: int = -1
 ## Blacksmith tiers for "weapons" and "armour" (tools live in `tools`).
 var research: Dictionary = {"weapons": 0, "armour": 0}
 ## At most one research at a time: {"line", "to_tier", "time_total", "time_left", "cost"}.

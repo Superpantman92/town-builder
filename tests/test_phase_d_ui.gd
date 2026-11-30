@@ -213,6 +213,7 @@ func test_tutorial_covers_the_one_army_and_the_real_banner_buttons() -> void:
 
 
 func test_toasts_wait_while_hidden_by_a_modal() -> void:
+	Game.paused = true
 	var toasts: Control = preload("res://scripts/ui/toasts.gd").new()
 	add_child_autofree(toasts)
 	await wait_process_frames(1)
