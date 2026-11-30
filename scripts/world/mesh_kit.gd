@@ -80,7 +80,7 @@ static func rigid_mesh(model: Node3D) -> MeshInstance3D:
 		part = model
 	elif model.get_child_count() == 1 and model.get_child(0) is MeshInstance3D:
 		part = model.get_child(0)
-	if part == null or part.get_child_count() != 0 or part.get_script() != null or not part.visible:
+	if part == null or part.get_child_count() != 0 or part.get_script() != null or not part.visible or part.top_level:
 		return null
 	if part.mesh == null or part.mesh.get_surface_count() != 1 or part.get_surface_override_material(0) != null:
 		return null
@@ -95,7 +95,7 @@ static func batch_wall_parts(parent: Node3D) -> void:
 		if not model.has_meta("model_id"):
 			continue
 		var part: MeshInstance3D = rigid_mesh(model)
-		if part == null or part.material_override != null:
+		if part == null or part.material_override != null or part.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_ON:
 			continue
 		if not groups.has(part.mesh):
 			groups[part.mesh] = []

@@ -56,7 +56,8 @@ static func should_auto_start() -> bool:
 ## True when the URL (?stress=1) or the command line (--stress) asks for it.
 static func requested() -> bool:
 	for arg: String in OS.get_cmdline_user_args():
-		if arg in ["--stress", "--stress-late"] or arg.begins_with("--stress-seconds=") 			or arg.begins_with("--stress-frames="):
+		if arg in ["--stress", "--stress-late"] or arg.begins_with("--stress-seconds=") \
+			or arg.begins_with("--stress-frames="):
 			return true
 	return _web_option("stress") in ["1", "late"]
 
@@ -220,20 +221,21 @@ func _restore_clock() -> void:
 func _process(_delta: float) -> void:
 	rendered_frames += 1
 	var now: int = Time.get_ticks_msec()
+	var frame_ms: int = now - _last_frame_ms
 	_t = (now - _started_ms) / 1000.0
 	if _shot_dir != "":
 		_take_shots()
 	var warmed_up: bool = rendered_frames > WARMUP_FRAMES if _sample_target > 0 else _t >= WARMUP_SECONDS
 	if warmed_up and not _reported:
 		sampled_frames += 1
-		_frame_ms += now - _last_frame_ms
+		_frame_ms += frame_ms
 		_draw_calls += RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)
 		_nodes += int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
 		_objects += int(Performance.get_monitor(Performance.OBJECT_COUNT))
 	_last_frame_ms = now
 	if _t >= _next_log:
 		print("[stress] t=%.1fs frame=%.2fms draws=%d nodes=%d objects=%d armies=%d battles=%d" % [
-			_t, 1000.0 / maxf(Engine.get_frames_per_second(), 1.0),
+			_t, float(frame_ms),
 			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
 			int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)),
 			int(Performance.get_monitor(Performance.OBJECT_COUNT)), Game.armies.size(), Game.engagements.size()])

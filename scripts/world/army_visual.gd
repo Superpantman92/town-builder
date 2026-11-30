@@ -148,7 +148,8 @@ func _update_column(a: Army, animated: bool) -> void:
 		var multi: MultiMesh = batch.node.multimesh
 		for index: int in batch.slots.size():
 			var i: int = batch.slots[index]
-			var pose: Transform3D = UnitAnimator.gait(Game.clock, i * 0.67 + phase, moving) if animated 				else Transform3D.IDENTITY
+			var pose: Transform3D = UnitAnimator.gait(Game.clock, i * 0.67 + phase, moving) if animated \
+				else Transform3D.IDENTITY
 			var origin := Vector3(_slots[i].x, pose.origin.y, _slots[i].y)
 			var basis: Basis = (pose.basis * MODEL_TURN).scaled_local(batch.model_scale)
 			multi.set_instance_transform(index, Transform3D(basis, origin) * batch.part_transform)

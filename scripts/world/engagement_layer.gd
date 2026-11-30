@@ -433,7 +433,8 @@ func _update_soldiers(e: Engagement, v: Dictionary, model_shadows: bool, tick_of
 	for key: String in batches:
 		var batch: SoldierBatch = batches[key]
 		var multi: MultiMesh = batch.node.multimesh
-		batch.node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if model_shadows 			else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		batch.node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if model_shadows \
+			else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if multi.instance_count < batch.soldiers.size():
 			multi.instance_count = batch.soldiers.size() + 8
 		var used: int = 0
@@ -442,7 +443,8 @@ func _update_soldiers(e: Engagement, v: Dictionary, model_shadows: bool, tick_of
 				continue
 			var heading: Basis = _heading(e, s)
 			var p: Vector3 = e.soldier_world(s)
-			var pose: Transform3D = UnitAnimator.combat(s, e.sim.time + tick_offset, tick_offset) if animated 				else Transform3D.IDENTITY
+			var pose: Transform3D = UnitAnimator.combat(s, e.sim.time + tick_offset, tick_offset) if animated \
+				else Transform3D.IDENTITY
 			var basis: Basis = heading * pose.basis * MODEL_TURN if batch.from_feet else heading * pose.basis
 			var pos: Vector3 = p + heading * pose.origin + Vector3.UP * batch.height
 			multi.set_instance_transform(used, Transform3D(basis, pos))
@@ -543,7 +545,8 @@ func _update_capture(e: Engagement, v: Dictionary) -> void:
 
 ## Construction dust used by the match scene. Frees itself.
 static func spawn_dust(parent: Node, at: Vector3, amount: int, size: float) -> CPUParticles3D:
-	var camera: Camera3D = parent.get_viewport().get_camera_3d()
+	var viewport: Viewport = parent.get_viewport()
+	var camera: Camera3D = viewport.get_camera_3d() if viewport != null else null
 	if not WorldDetail.near_camera(camera, at, WorldDetail.AMBIENT_DISTANCE, size * 4.0):
 		return null
 	var p := CPUParticles3D.new()

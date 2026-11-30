@@ -458,7 +458,7 @@ report with the intel level available when it arrived.
 ## 23. Graphics quality and battle camera (issue #157)
 
 - Graphics quality persists in Settings. Low / Medium / High allow 1 / 2 / 3 ambient actors per town,
-  use 35% / 70% / 100% of the normal particle counts and use 0× / 2× / 4× 3D MSAA.
+  use 35% / 70% / 100% of the normal particle counts and set 3D MSAA to off / 2× / 4×.
   Low disables sun shadows. Medium uses two splits out to 120 m. High uses four splits out to 300 m.
   With a fresh web profile, skip the first second of active match frames and sample three seconds.
   Select Low if the average is under 40 FPS. A saved preset takes precedence.

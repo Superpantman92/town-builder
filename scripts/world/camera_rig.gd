@@ -168,7 +168,8 @@ func _apply_quality() -> void:
 		return
 	var high: bool = Settings.graphics_quality == Settings.GraphicsQuality.HIGH
 	_sun.shadow_enabled = Settings.graphics_quality != Settings.GraphicsQuality.LOW
-	_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if high 		else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if high \
+		else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	_sun.directional_shadow_max_distance = HIGH_SHADOW_DISTANCE if high else MEDIUM_SHADOW_DISTANCE
 
 
