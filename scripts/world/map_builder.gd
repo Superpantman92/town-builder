@@ -21,6 +21,14 @@ func _ready() -> void:
 	build()
 
 
+## Rebuild the map after the debug scenario replaces its initial sites.
+func rebuild() -> void:
+	for child: Node in get_children():
+		child.free()
+	sites.clear()
+	build()
+
+
 func build() -> void:
 	var roads: RoadGraph = Game.roads
 	MeshKit.box(self, Vector3(MAP_HALF * 6.0, 1.0, MAP_HALF * 6.0), Vector3(0, -0.5, 0), Palette.GRASS)

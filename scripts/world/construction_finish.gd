@@ -12,6 +12,9 @@ var upgraded: bool
 static func play(visual: Node3D, size: Vector2, color: Color, upgrade: bool) -> void:
 	if DisplayServer.get_name() == "headless":
 		return
+	var camera: Camera3D = visual.get_viewport().get_camera_3d()
+	if not WorldDetail.near_camera(camera, visual.global_position, WorldDetail.AMBIENT_DISTANCE, size.length()):
+		return
 	var effect := ConstructionFinish.new()
 	effect.name = "ConstructionFinish"
 	effect.footprint = size

@@ -31,8 +31,19 @@ var _column: Node3D
 var _token: Node3D
 var _bar_fill: MeshInstance3D
 var _selected_ring: MeshInstance3D
-var _units_key: String = ""
-var _figures: Array[Node3D] = []
+class ColumnBatch:
+	var node: MultiMeshInstance3D
+	var model_scale: Vector3
+	var part_transform: Transform3D
+	var slots: Array[int] = []
+
+
+## Useful for checking that batching preserves the same rendered formation.
+var batch_columns: bool = true
+var _shown_units: Dictionary = {}
+var _slots: Array[Vector2] = []
+var _figures: Dictionary[int, Node3D] = {}
+var _batches: Dictionary[String, ColumnBatch] = {}
 var _last_world_position: Vector3
 var _has_world_position: bool = false
 var _animate: bool = DisplayServer.get_name() != "headless"
@@ -42,6 +53,7 @@ var selected: bool = false
 func _ready() -> void:
 	_column = Node3D.new()
 	_column.name = "Column"
+	_column.add_child(_make_banner(BANNER_MODEL_HEIGHT))
 	add_child(_column)
 	_token = Node3D.new()
 	_token.name = "Token"
@@ -83,31 +95,70 @@ static func column_slots(count: int) -> Array[Vector2]:
 
 
 func _rebuild(a: Army) -> void:
-	for c: Node in _column.get_children():
-		_column.remove_child(c)
-		c.queue_free()
+	for slot: int in _figures:
+		_figures[slot].free()
+	for kind: String in _batches:
+		_batches[kind].node.free()
 	_figures.clear()
+	_batches.clear()
 	var kinds: Array[String] = figure_kinds(a.units)
-	var slots: Array[Vector2] = column_slots(kinds.size())
-	_column.add_child(_make_banner(BANNER_MODEL_HEIGHT))
+	_slots = column_slots(kinds.size())
 	for i: int in kinds.size():
-		var u: String = kinds[i]
-		var fig: Node3D = ModelLibrary.instance("unit_" + u, _primitive_soldier)
-		fig.position = Vector3(slots[i].x, 0, slots[i].y)
-		# Models face -Z by convention; the column marches towards +Z.
-		fig.rotation.y = PI
-		_apply_owner_colour(fig)
-		_column.add_child(fig)
-		_figures.append(fig)
+		var kind: String = kinds[i]
+		if _batches.has(kind):
+			_batches[kind].slots.append(i)
+			continue
+		var figure: Node3D = ModelLibrary.instance("unit_" + kind, _primitive_soldier)
+		_apply_owner_colour(figure)
+		var part: MeshInstance3D = MeshKit.rigid_mesh(figure) if batch_columns else null
+		if part == null:
+			figure.position = Vector3(_slots[i].x, 0, _slots[i].y)
+			figure.rotation.y = PI
+			_column.add_child(figure)
+			_figures[i] = figure
+			continue
+		_batches[kind] = _make_batch(figure, part)
+		_batches[kind].slots.append(i)
+		figure.free()
+	for kind: String in _batches:
+		var batch: ColumnBatch = _batches[kind]
+		batch.node.multimesh.instance_count = batch.slots.size()
+	_update_column(a, _animate)
 
 
-func _animate_column(a: Army) -> void:
+func _make_batch(figure: Node3D, part: MeshInstance3D) -> ColumnBatch:
+	var batch := ColumnBatch.new()
+	batch.model_scale = figure.scale
+	batch.part_transform = Transform3D.IDENTITY if figure == part else part.transform
+	batch.node = MultiMeshInstance3D.new()
+	batch.node.multimesh = MultiMesh.new()
+	batch.node.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	batch.node.multimesh.mesh = part.mesh
+	batch.node.material_override = part.material_override
+	batch.node.cast_shadow = part.cast_shadow
+	_column.add_child(batch.node)
+	return batch
+
+
+func _update_column(a: Army, animated: bool) -> void:
 	var moving: bool = a.state == Army.State.MARCHING
-	for i: int in _figures.size():
-		var figure: Node3D = _figures[i]
-		var pose: Transform3D = UnitAnimator.gait(Game.clock, i * 0.67 + a.id * 0.39, moving)
-		figure.position.y = pose.origin.y
-		figure.quaternion = (pose.basis * MODEL_TURN).get_rotation_quaternion()
+	var phase: float = a.id * 0.39
+	for kind: String in _batches:
+		var batch: ColumnBatch = _batches[kind]
+		var multi: MultiMesh = batch.node.multimesh
+		for index: int in batch.slots.size():
+			var i: int = batch.slots[index]
+			var pose: Transform3D = UnitAnimator.gait(Game.clock, i * 0.67 + phase, moving) if animated \
+				else Transform3D.IDENTITY
+			var origin := Vector3(_slots[i].x, pose.origin.y, _slots[i].y)
+			var basis: Basis = (pose.basis * MODEL_TURN).scaled_local(batch.model_scale)
+			multi.set_instance_transform(index, Transform3D(basis, origin) * batch.part_transform)
+	if animated:
+		for i: int in _figures:
+			var figure: Node3D = _figures[i]
+			var pose: Transform3D = UnitAnimator.gait(Game.clock, i * 0.67 + phase, moving)
+			figure.position.y = pose.origin.y
+			figure.quaternion = (pose.basis * MODEL_TURN).get_rotation_quaternion()
 
 
 ## Unit type per drawn figure (at most MAX_FIGURES). Issue #150: every type
@@ -117,12 +168,10 @@ func _animate_column(a: Army) -> void:
 static func figure_kinds(units: Dictionary) -> Array[String]:
 	var types: Array[String] = []
 	var siege: Array[String] = []
-	var total: int = 0
 	for u: String in units:
 		var n: int = int(units[u])
 		if n <= 0:
 			continue
-		total += n
 		if String(Defs.unit(u).get("class", "")) == "siege":
 			siege.append(u)
 		else:
@@ -161,7 +210,10 @@ func _make_banner(height: float) -> Node3D:
 func _apply_owner_colour(model: Node3D) -> void:
 	if not model.has_meta("model_id"):
 		return
-	for child: Node in model.find_children("*", "MeshInstance3D", true, false):
+	var meshes: Array[Node] = model.find_children("*", "MeshInstance3D", true, false)
+	if model is MeshInstance3D:
+		meshes.append(model)
+	for child: Node in meshes:
 		var instance: MeshInstance3D = child
 		if instance.mesh == null or instance.mesh.get_surface_count() != 1:
 			continue
@@ -192,25 +244,27 @@ func is_strategic() -> bool:
 	var cam: Camera3D = get_viewport().get_camera_3d() if is_inside_tree() else null
 	if cam == null:
 		return false
-	return cam.global_position.distance_to(global_position) > STRATEGIC_DISTANCE
+	return cam.global_position.distance_squared_to(global_position) > STRATEGIC_DISTANCE * STRATEGIC_DISTANCE
 
 
 func sync(a: Army) -> void:
-	var key: String = str(a.units)
-	if key != _units_key:
-		_units_key = key
-		_rebuild(a)
 	position = a.position(Game.roads)
 	var d: Vector3 = position - _last_world_position
 	if _has_world_position and d.length_squared() > 0.000001:
 		rotation.y = atan2(d.x, d.z)
 	_last_world_position = position
 	_has_world_position = true
+	if a.engagement_id >= 0:
+		return
 	var strategic: bool = is_strategic()
 	_column.visible = not strategic
 	_token.visible = strategic
-	if _animate and not strategic and a.engagement_id < 0:
-		_animate_column(a)
+	if not strategic:
+		if a.units != _shown_units:
+			_shown_units = a.units.duplicate()
+			_rebuild(a)
+		elif _animate:
+			_update_column(a, true)
 	var s: float = a.strength()
 	var own: bool = a.owner == Game.PLAYER_TOWN
 	_bar_fill.visible = own

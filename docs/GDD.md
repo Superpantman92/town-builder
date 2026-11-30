@@ -139,7 +139,7 @@ Data lives in `data/units.json` (`military`). Code: `scripts/sim/battle_sim.gd` 
 - Breach: the gate (or a segment) at 0 hp swaps the town's gate for `wall_gate_broken` (or the segment for `wall_breach`, ModelLibrary ids with primitive fallbacks) with dust, and melee from both sides fight through the 5 m gap.
 - Capture ring (ATTACK only): once the gate is open and no defender is left inside the walls (wall archers don't count), or attackers stand in the 8 m ring on the Town Hall (`capture_radius`), a 60 s banner ring starts (`capture_time`). It only runs while attackers are in the ring and pauses while any defender is in it. When it completes the town flips (section 13: the strongest attacking army needs >= 10 survivors, every building -1, stock halved). An AI lord's survivors become the garrison; the player's formed army stays a selectable army stationed in the captured site on Defend Walls (its units stay on its home town's books, issue #150). The old owner's armies raised in a captured town are re-homed to its nearest remaining town. Otherwise the army walks home. The broken gate is repaired when the siege ends.
 - Far sim: an engagement more than 140 m from the camera focus (`far_view_distance`) runs the same rules on a 0.2 s (5 Hz) tick (`far_tick`) and draws no projectiles. GUT checks near vs far win rates over 200 seeds stay within 10%.
-- Rendering: one MultiMesh per unit type per team per battle (ModelLibrary `unit_<id>` meshes when present), pooled projectile MultiMeshes per kind on a ballistic arc; beyond 230 m only the marker, strength bar and army tokens are drawn.
+- Rendering: one MultiMesh per unit type per team per battle (ModelLibrary `unit_<id>` meshes when present), pooled projectile MultiMeshes per kind on a ballistic arc. See section 23 for the battle detail distances.
 - Stress test: main menu "Stress test" (small debug button), `?stress=1` on the web build (auto-starts from the main menu once per session) or `-- --stress` opens a 300-soldier wall assault and logs FPS once a second (`[stress] ...`).
 
 ## 15. Prototype numbers added in phase 4
@@ -454,6 +454,8 @@ report with the intel level available when it arrived.
   fades and scales out over 240 ms (100% to 104%). The defence response buttons remain usable.
 - The top-bar treasury shows the gold balance and a gold coin pile that gains a layer at
   1, 10, 25, 50, 100, 200, 400, 800 and 1500 gold (gold is the only currency).
+  Mute and Reduce motion default to off. Reduce motion skips UI tweens, disables battle
+  shake, and keeps trade-card input locks in place. All three settings persist.
 
 ## 22. Army UX pass: one early-game army (issue #144)
 
@@ -485,3 +487,23 @@ Data lives in `data/combat.json`, read through `Combat` (`scripts/sim/combat.gd`
 - **Hit signals.** `BattleSim.hit_landed` / `soldier_fell` -> `Engagement.combat_hit` / `combat_casualty` (with engagement id and world position) -> `Game.combat_hit(engagement_id, attacker_army, defender_army, unit_type, damage, was_counter, tag, world_pos)` / `Game.combat_casualty`. Tags: `counter` (x1.2 or more), `shield_wall`, `volley`, `resisted` (x0.8 or less). VFX can listen to these without touching the sim.
 - **Callouts** (`scripts/world/combat_callouts.gd`): a pool of 28 billboard labels over near fights you can see. COUNTER! amber, SHIELD WALL blue, VOLLEY green, RESISTED grey, plain damage white. At most one tagged callout per 0.12 s and one plain number per 0.35 s per fight, and only hits of 6+ damage get a plain number.
 - **Battle reports** (`BattleReport.build`, a pure function): for every battle you fought in or could see through intel. Each report has the attacker and defender, the place, stances, units before and after per type, losses, up to 3 counter lines that decided it ("Your Spearmen shredded their Short-range Catapults (3 killed)"; a counter needs x1.2 and 40 damage), free volley hits when there were 10 or more, loot, whether the site was captured, and a one-line verdict: Decisive victory (2:1 losses), Pyrrhic victory, Crushing defeat, and so on. A report toast opens the report panel. The last 20 reports are listed from the Military tab ("Battle Reports"), in `Game.battle_reports`.
+
+## 23. Graphics quality and battle camera (issue #157)
+
+- Graphics quality persists in Settings. Low / Medium / High allow 1 / 2 / 3 ambient actors per town,
+  use 35% / 70% / 100% of the normal particle counts and set 3D MSAA to off / 2× / 4×.
+  Low disables sun shadows. Medium uses two splits out to 120 m. High uses four splits with a
+  300 m range that tapers to 180 m between camera distances of 150 m and 215 m.
+  With a fresh web profile, skip the first second of active match frames and sample three seconds.
+  Select Low if the average is under 40 FPS. A saved preset takes precedence.
+- Chimney smoke and town actor detail update at 12 Hz. Ambient actors, smoke, construction workers
+  and fire effects are visible within 125 m of the camera and when their area overlaps the view.
+  Marching armies retain their normal column and use the strategic banner beyond 150 m.
+- Within 120 m, visible battles retain their detailed soldier animation, projectiles and impact FX.
+  From 120 to 165 m soldiers update at up to 12 Hz without individual combat poses.
+  Beyond 165 m the battle ring, marker and bars remain. Detail outside the camera view is culled.
+- A visible siege impact, breach or battle resolution can shake the camera for up to 420 ms.
+  Siege hits use a 0.14 m impulse, breaches 0.30 m, and battle resolution 0.25 m. Offsets
+  attenuate beyond the default 110 m zoom and fall to zero 105 m from the camera's focus.
+  Double-click a battle marker to frame it at 85 m over 450 ms. Reduce motion
+  disables shake and makes that camera move immediate.
