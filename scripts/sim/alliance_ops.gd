@@ -51,6 +51,7 @@ func reset() -> void:
 	_next_id = 1
 	next_joint.clear()
 	aid_cooldown.clear()
+	finished.clear()
 
 
 func bump(key: String, by: int = 1) -> void:
@@ -135,6 +136,20 @@ static func spread(o: Dictionary) -> float:
 	return hi - lo
 
 
+## Round 8: a launched leg is done once its army is gone (the caller checks
+## that), heading home out of combat, or standing still out of combat (it
+## took the site, or holds / guards after the fight).
+static func leg_done(returning: bool, fighting: bool, standing: bool) -> bool:
+	return not fighting and (returning or standing)
+
+
+## Round 8: the op counts as won when the target changed hands to one of
+## the allies or when their combined siege beat the defenders (walls and
+## garrison broken) even if too few were left to hold the town.
+static func op_won(o: Dictionary, site_owner: String) -> bool:
+	return site_owner == String(o["a"]) or site_owner == String(o["b"]) or bool(o.get("siege_won", false))
+
+
 ## Should `me` join a joint attack? ctx: relation (-100..100), grudge (my
 ## grudge on the target owner), target_is_leader, target_near_victory,
 ## ratio (my spare army power / target defence power, 0 = no army),
@@ -193,6 +208,22 @@ static func judge_aid(ctx: Dictionary) -> Dictionary:
 	if ratio < c("aid", "army_ratio", 0.6) and s >= c("aid", "army_at", 0.3):
 		return {"answer": "refuse", "reason": "My army is too small to help"}
 	return {"answer": "refuse", "reason": "This is not my fight"}
+
+
+## Telemetry: one line per finished joint op (kept for the playtest harness).
+var finished: Array[Dictionary] = []
+
+
+func note_finished(o: Dictionary) -> void:
+	var legs: Array = []
+	for k: String in o["legs"]:
+		var leg: Dictionary = o["legs"][k]
+		legs.append({"owner": k, "size": int(leg.get("size", 0)), "power": float(leg.get("power", 0.0)),
+			"arrived_at": float(leg.get("arrived_at", -1.0))})
+	finished.append({"target": o["target"], "target_owner": o["target_owner"], "wall": int(o.get("wall", 0)),
+		"def_power": float(o.get("def_power", 0.0)), "won": bool(o.get("won", false)), "siege_won": bool(o.get("siege_won", false)),
+		"captured": bool(o.get("captured", false)), "sieges": int(o.get("sieges", 0)), "legs_together": int(o.get("legs_together", 0)),
+		"spread": float(o.get("spread", -1.0)), "legs": legs})
 
 
 func note_aid(by: String, to: String, answer: String, clock: float) -> void:

@@ -983,6 +983,7 @@ static func _diplomacy_summary() -> Dictionary:
 	for k: String in (g.ops as AllianceOps).stats:
 		out[k] = int((g.ops as AllianceOps).stats.get(k, 0))
 	out["joint_matches"] = 1 if int(out["joint_executed"]) > 0 else 0
+	out["joint_log"] = (g.ops as AllianceOps).finished.duplicate(true)
 	return out
 
 
@@ -1105,6 +1106,8 @@ func _aggregate() -> Dictionary:
 
 static func _add_counts(dst: Dictionary, src: Dictionary) -> void:
 	for k: String in src:
+		if src[k] is Array or src[k] is Dictionary:
+			continue
 		dst[k] = int(dst.get(k, 0)) + int(src[k])
 
 
