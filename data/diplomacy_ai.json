@@ -238,8 +238,8 @@
 	},
 	"trade_deal_keep": 30,
 	"joint_ops": {
-		"first_s": 300,
-		"every_s": 90,
+		"first_s": 240,
+		"every_s": 60,
 		"base": -0.2,
 		"w_relation": 1.5,
 		"w_grudge": 0.3,
@@ -250,6 +250,7 @@
 		"min_units": 3,
 		"share": 0.6,
 		"max_wait_s": 240,
+		"march_cost_mult": 0.2,
 		"timeout_s": 300,
 		"stage_hold_s": 0,
 		"break_relation": -30,

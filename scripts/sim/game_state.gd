@@ -507,8 +507,12 @@ static func send_cost_gold(p_units: Dictionary, mode: Army.Mode) -> int:
 
 
 ## "" when the sending town can pay, else "Needs Ng".
+## Issue #191: joint attacks share supply: their launch costs this share.
+var march_cost_mult: float = 1.0
+
+
 func send_cost_block_reason(from_town: String, p_units: Dictionary, mode: Army.Mode) -> String:
-	var cost: int = send_cost_gold(p_units, mode)
+	var cost: int = ceili(send_cost_gold(p_units, mode) * march_cost_mult)
 	if cost <= 0:
 		return ""
 	var t: Town = town(from_town)
@@ -520,7 +524,7 @@ func send_cost_block_reason(from_town: String, p_units: Dictionary, mode: Army.M
 
 
 func _pay_send_cost(from_town: String, p_units: Dictionary, mode: Army.Mode) -> bool:
-	var cost: int = send_cost_gold(p_units, mode)
+	var cost: int = ceili(send_cost_gold(p_units, mode) * march_cost_mult)
 	if cost <= 0:
 		return true
 	var t: Town = town(from_town)
@@ -5661,7 +5665,7 @@ func propose_joint_attack(from: String, to: String, target: String, at_clock: fl
 	if mine == null:
 		return {"accepted": false, "reason": "You need a free army of %d+ units" % int(AllianceOps.c("joint_ops", "min_units", 4))
 			if from == PLAYER_TOWN else "No army to send"}
-	if not _is_human(from) and send_cost_block_reason(mine.origin, mine.units, Army.Mode.CAPTURE) != "":
+	if not _is_human(from) and _joint_cost_reason(mine) != "":
 		if mine.disband_on_return and mine.location() == mine.origin:
 			disband_army(mine.id)
 		return {"accepted": false, "reason": "Can't pay the march"}
@@ -5683,7 +5687,7 @@ func propose_joint_attack(from: String, to: String, target: String, at_clock: fl
 	var v: Dictionary = AllianceOps.judge_joint(_joint_ctx(to, from, target, theirs))
 	if theirs == null:
 		v = {"accept": false, "reason": "I have no army to spare"}
-	elif send_cost_block_reason(theirs.origin, theirs.units, Army.Mode.CAPTURE) != "":
+	elif _joint_cost_reason(theirs) != "":
 		v = {"accept": false, "reason": "My treasury can't pay the march"}
 	if not bool(v["accept"]):
 		ops.bump("joint_refused")
@@ -5704,6 +5708,14 @@ func propose_joint_attack(from: String, to: String, target: String, at_clock: fl
 		log_event("%s agrees (%s): joint attack on %s, arrival %s" % [owner_name(to), String(v["reason"]),
 			site(target).display_name, format_clock(float(o["arrive_at"]))])
 	return {"accepted": true, "reason": String(v["reason"]), "op": o}
+
+
+## Why `a` could not pay its (shared-supply) joint-attack launch, or "".
+func _joint_cost_reason(a: Army) -> String:
+	march_cost_mult = AllianceOps.c("joint_ops", "march_cost_mult", 0.5)
+	var r: String = send_cost_block_reason(a.origin, a.units, Army.Mode.CAPTURE)
+	march_cost_mult = 1.0
+	return r
 
 
 ## Seconds `a` needs from where it stands to `to_node` (INF when no road).
@@ -5841,7 +5853,7 @@ func _ops_step() -> void:
 					if ar.location() != stage and order_block_reason(ar.id, Army.Order.HALT, stage) == "":
 						issue_order(ar.id, Army.Order.HALT, stage)
 				elif bool(leg["staged"]) and ar.order != Army.Order.HALT and ar.engagement_id < 0 \
-						and ar.state != Army.State.IDLE:
+						and ar.state != Army.State.IDLE and not bool(leg.get("fought", false)):
 					# Ordered away from the plan by its lord.
 					ops.bump("reorder:%s" % Army.ORDER_NAMES[ar.order])
 					_break_op(o, k, "abandoned")
@@ -5851,8 +5863,11 @@ func _ops_step() -> void:
 				var due: bool = clock >= float(leg["depart"]) or (bool(leg["staged"]) and ar.state != Army.State.MARCHING \
 					and clock + _travel(ar, String(o["target"])) >= float(o["arrive_at"]))
 				if due and ar.engagement_id < 0:
+					march_cost_mult = AllianceOps.c("joint_ops", "march_cost_mult", 0.5)
 					var why: String = order_block_reason(ar.id, Army.Order.ATTACK, String(o["target"]))
-					if why == "" and issue_order(ar.id, Army.Order.ATTACK, String(o["target"])):
+					var went: bool = why == "" and issue_order(ar.id, Army.Order.ATTACK, String(o["target"]))
+					march_cost_mult = 1.0
+					if went:
 						leg["departed"] = true
 						o["state"] = "marching"
 					elif s.owner != String(o["target_owner"]) or (s.owner != "neutral" and at_peace(k, s.owner)):
