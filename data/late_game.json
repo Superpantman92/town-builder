@@ -111,10 +111,10 @@
 				"name": "Foreign invasion",
 				"weight": 3,
 				"duration_s": 420,
-				"units": {"footman": 8, "spearman": 6, "bowman": 4, "crossbowman": 2},
-				"per_minute_growth": 0.01,
+				"units": {"footman": 5, "spearman": 4, "bowman": 3, "crossbowman": 2},
+				"per_minute_growth": 0.0,
 				"crowns": 1,
-				"ai_answer_units": 6,
+				"ai_answer_units": 4,
 				"text": "A foreign host lands and marches on %s! Every lord who helps beat it earns a crown."
 			},
 			"famine": {

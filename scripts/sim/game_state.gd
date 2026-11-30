@@ -6285,6 +6285,8 @@ func start_crisis(kind: String) -> Dictionary:
 			c["army"] = a.id
 			c["answered"] = {}
 			c["sent"] = []
+			c["start_size"] = a.size()
+			c["last_size"] = a.size()
 			text = text % t.display_name
 		"famine":
 			c = late_game.start_crisis(kind, clock, "", "")
@@ -6342,6 +6344,7 @@ func _late_apply_crisis(c: Dictionary, _dt: float) -> void:
 			if a == null:
 				c["done"] = true
 				return
+			c["last_size"] = a.size()
 			if ai_enabled:
 				_late_answer_invasion(c, a)
 
@@ -6362,12 +6365,19 @@ func _late_answer_invasion(c: Dictionary, invader: Army) -> void:
 		var home: Town = (ai[id] as AiController).home()
 		if home == null:
 			continue
-		# A formed army standing at home marches out and holds the road.
+		# An idle formed army marches out and holds the road (the invaded lord
+		# defends its outskirts).
 		var sent: bool = false
-		for a: Army in armies_of_town(home.id):
-			if a.owner != o or a.state != Army.State.IDLE or a.location() != home.id or a.size() < need:
+		for a: Army in armies.duplicate():
+			var free: bool = a.state == Army.State.IDLE or (a.state == Army.State.MARCHING and a.order in [Army.Order.RETURN, Army.Order.NONE])
+			if a.owner != o or not free or a.engagement_id >= 0 or a.size() < need:
 				continue
-			var at: String = _late_meet_node(home, a.units, invader, ahead)
+			if o == String(c["target"]):
+				if issue_order(a.id, Army.Order.DEFEND_OUTSKIRTS, String(c["town"])):
+					sent = true
+					break
+				continue
+			var at: String = _late_meet_node_from(a.location() if a.location() != "" else a.origin, a.units, invader, ahead)
 			if at != "" and issue_order(a.id, Army.Order.HALT, at):
 				(c.get("sent", []) as Array).append(a.id)
 				sent = true
@@ -6401,14 +6411,18 @@ func _late_answer_invasion(c: Dictionary, invader: Army) -> void:
 
 ## Road node ahead of `invader` that an army from `home` reaches before it ("" when none).
 func _late_meet_node(home: Town, units: Dictionary, invader: Army, ahead: Array[String]) -> String:
+	return _late_meet_node_from(home.id, units, invader, ahead)
+
+
+func _late_meet_node_from(from: String, units: Dictionary, invader: Army, ahead: Array[String]) -> String:
 	var my_speed: float = maxf(Army.march_speed(units), 0.01)
 	var inv_speed: float = maxf(invader.speed, 0.01)
 	var best: String = ""
 	var best_d: float = INF
 	for node: String in ahead:
-		if node == home.id or roads.nodes[node].get("kind", "waypoint") == "town":
+		if node == from or roads.nodes[node].get("kind", "waypoint") == "town":
 			continue
-		var path: Array[String] = roads.shortest_path(home.id, node)
+		var path: Array[String] = roads.shortest_path(from, node)
 		if path.is_empty():
 			continue
 		var d: float = roads.path_length(path)
@@ -6484,9 +6498,15 @@ func _late_end_crisis() -> void:
 			# Armies that held the road go home.
 			for id: Variant in (c.get("sent", []) as Array):
 				var held: Army = army(int(id))
-				if held != null and held.order == Army.Order.HALT:
+				if held != null and held.order in [Army.Order.HALT, Army.Order.DEFEND_OUTSKIRTS]:
 					issue_order(held.id, Army.Order.RETURN)
 			var parts: Dictionary = c.get("participants", {})
+			# Worn down to half its strength (walls, garrison, armies) also counts
+			# as beaten; the invaded lord then shares the glory.
+			if int(c.get("last_size", 0)) * 2 <= int(c.get("start_size", 0)):
+				c["beaten"] = true
+				if _late_real(String(c.get("target", ""))):
+					parts[String(c["target"])] = true
 			if bool(c.get("beaten", false)) and not parts.is_empty():
 				late_game.bump("invasions_beaten")
 				var names: PackedStringArray = []

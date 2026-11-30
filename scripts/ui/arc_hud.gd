@@ -50,13 +50,13 @@ func _ready() -> void:
 	# Issue #195: the Wonders & Titles panel.
 	realm_button = Button.new()
 	realm_button.name = "RealmButton"
-	realm_button.text = "Realm"
+	realm_button.text = "Wonders & Titles"
 	realm_button.theme_type_variation = "TextLink"
 	realm_button.focus_mode = Control.FOCUS_NONE
 	realm_button.add_theme_font_size_override("font_size", 12)
 	realm_button.tooltip_text = "Wonders & Titles: every lord's wonders, the royal titles and the endgame crisis"
 	realm_button.pressed.connect(func() -> void: get_tree().call_group("realm_panel", "open_panel"))
-	head.add_child(realm_button)
+	realm_button.size_flags_horizontal = Control.SIZE_SHRINK_END
 	clock_label = Label.new()
 	clock_label.name = "TimeLeft"
 	clock_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -67,6 +67,7 @@ func _ready() -> void:
 	standings.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	standings.add_theme_font_size_override("font_size", 13)
 	row.add_child(standings)
+	row.add_child(realm_button)
 	danger = Label.new()
 	danger.name = "Danger"
 	danger.add_theme_font_size_override("font_size", 13)
