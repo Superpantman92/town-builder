@@ -48,7 +48,9 @@ static func enabled() -> bool:
 	return bool(cfg().get("enabled", true))
 
 
-func reset() -> void:
+## Issue #217: the siege RNG is always seeded from the match seed.
+func reset(seed_value: int = 0) -> void:
+	rng.seed = seed_value * 31 + 212
 	camps.clear()
 	repairing.clear()
 	counts = {}

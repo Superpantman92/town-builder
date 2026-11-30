@@ -174,8 +174,11 @@ func test_projectiles_arc_and_keep_fixed_scene_capacity() -> void:
 	var apex: Vector3 = CombatFx._flight(e, first, "arrow", first.duration * 0.5).origin
 	var land: Vector3 = CombatFx._flight(e, first, "arrow", first.duration).origin
 	assert_gt(apex.y, maxf(launch.y, land.y), "arrows rise above their endpoints")
-	e.sim.set_far(true)
+	# Issue #217: "far" for visuals is the camera distance (Game.view_far).
+	Game.has_view = true
+	Game.view_point = e.center + Vector3(5000, 0, 0)
 	layer.sync()
+	Game.has_view = false
 	assert_eq(arrows.visible_instance_count, 0, "far battles release their visible projectiles")
 
 

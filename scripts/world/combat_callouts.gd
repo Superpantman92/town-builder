@@ -86,7 +86,7 @@ static func text_for(tag: String, damage: float) -> String:
 
 func _visible_fight(engagement_id: int) -> bool:
 	var e: Engagement = Game.engagement(engagement_id)
-	if e == null or e.sim.far:
+	if e == null or Game.view_far(e):
 		return false
 	var c: Array = _seen.get(engagement_id, [-99.0, false])
 	if _time - float(c[0]) > 1.0:

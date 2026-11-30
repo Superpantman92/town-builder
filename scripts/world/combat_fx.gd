@@ -263,7 +263,7 @@ func _event_battle(battle_id: int, at: Vector3) -> Engagement:
 	var camera: Camera3D = get_viewport().get_camera_3d()
 	if not _event_battles.has(battle_id):
 		var e: Engagement = Game.engagement(battle_id)
-		if e == null or e.sim.far or not Game.engagement_visible(e, Game.PLAYER_TOWN) \
+		if e == null or Game.view_far(e) or not Game.engagement_visible(e, Game.PLAYER_TOWN) \
 				or not WorldDetail.near_camera(camera, e.center, WorldDetail.BATTLE_FX_DISTANCE, WorldDetail.BATTLE_VIEW_RADIUS):
 			e = null
 		_event_battles[battle_id] = e
