@@ -5,7 +5,7 @@ from math import cos, sin, tau
 from geometry import (
     BRASS, CANVAS, IRON, PLASTER, ROCK, ROOF_ORANGE, ROOF_TILE, SHADOW,
     STONE, STONE_DARK, TIMBER, WHEAT, WOOD_DARK, barrel, door, flagpole,
-    log, masonry_base, roof, shade, window,
+    log, masonry_base, roof, shade, target_butt, window,
 )
 from production import woodpile
 
@@ -207,17 +207,46 @@ def archery_range(model):
             model.box((x, y, 1.08), (0.17, 0.16, 1.76), WOOD_DARK, 0.031)
     roof(model, 0, 0.99, 4.04, 1.70, 2.02, 0.66, ROOF_ORANGE, columns=7, rows=3)
     for x in (-1.07, 1.07):
-        model.beam((x - 0.39, -1.07, 0.25), (x, -0.51, 1.79), 0.11, TIMBER)
-        model.beam((x + 0.39, -1.07, 0.25), (x, -0.51, 1.79), 0.11, TIMBER)
-        model.beam((x, -0.13, 0.25), (x, -0.51, 1.79), 0.11, WOOD_DARK)
-        for radius, y, colour in ((0.49, -0.57, WHEAT), (0.36, -0.67, PLASTER),
-                                  (0.23, -0.71, ROOF_TILE), (0.11, -0.75, WOOD_DARK)):
-            model.cylinder((x, y, 1.10), radius, 0.10, colour, 12, axis=(0, 1, 0))
+        target_butt(model, x, -0.51, 0.25)
     for x in (-2.0, 2.0):
         for y in (-1.67, -0.62, 0.42):
             model.box((x, y, 0.57), (0.14, 0.15, 0.73), TIMBER, 0.025)
         model.box((x, -0.63, 0.62), (0.14, 2.10, 0.12), WOOD_DARK)
     barrel(model, 1.62, 1.29, 0.22)
+
+
+def military(model):
+    masonry_base(model, 0, 0, 6.35, 5.85, 0.18)
+    model.box((0, 0, 0.16), (6.12, 5.60, 0.12), (0.58, 0.44, 0.28), 0.04)
+    # A flagged barracks overlooks the open training yard.
+    cottage(model, 5.68, 1.90, 2.30, 0.91, y=1.67)
+    door(model, 0, 0.69, 0.32, 0.94, 1.59)
+    model.box((0, 0.42, 0.25), (1.34, 0.62, 0.22), STONE, 0.035)
+    for x in (-1.98, 1.98):
+        window(model, x, 0.67, 1.45, 0.77, 0.58)
+    flagpole(model, 0, 1.67, 3.26)
+    # Low rails keep the front entrances and the firing lanes legible.
+    for side in (-1, 1):
+        x = side * 2.95
+        for y in (-2.65, -1.32, 0.02):
+            model.box((x, y, 0.53), (0.16, 0.16, 0.68), TIMBER, 0.03)
+        model.beam((x, -2.65, 0.59), (x, 0.02, 0.59), 0.11, WOOD_DARK)
+    for x in (0.96, 2.17):
+        target_butt(model, x, 0.02, 0.22)
+        for y in (-2.36, -2.10):
+            model.box((x, y, 0.224), (0.68, 0.08, 0.026), PLASTER)
+    # Crossbars hold practice weapons and a shield beside the drill square.
+    for x in (-2.52, -1.15):
+        model.beam((x, -0.14, 0.22), (x, -0.14, 1.31), 0.13, TIMBER)
+    for z in (0.54, 1.11):
+        model.beam((-2.58, -0.14, z), (-1.09, -0.14, z), 0.12, WOOD_DARK)
+    for x in (-2.40, -2.12, -1.84):
+        model.beam((x, -0.46, 0.24), (x + 0.16, -0.25, 1.60), 0.052, TIMBER)
+        model.beam((x + 0.16, -0.25, 1.60), (x + 0.19, -0.22, 1.83), 0.086, IRON, 0.035)
+    model.cylinder((-1.35, -0.26, 0.92), 0.27, 0.11, STONE_DARK, 9, axis=(0, 1, 0))
+    model.cylinder((-1.35, -0.34, 0.92), 0.095, 0.08, BRASS, 8, axis=(0, 1, 0))
+    for x in (-2.40, -1.81, -1.22):
+        model.box((x, -1.94, 0.23), (0.29, 0.29, 0.035), STONE, 0.012)
 
 
 def siege_workshop(model):
