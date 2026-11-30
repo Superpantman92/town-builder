@@ -60,6 +60,8 @@ func _ready() -> void:
 	soundscape = Soundscape.new()
 	soundscape.camera_rig = camera_rig
 	add_child(soundscape)
+	# Issue #195: wonders rise next to their towns.
+	add_child(WonderLayer.new())
 	map_overlay = MapOverlay.new()
 	map_overlay.camera_rig = camera_rig
 	add_child(map_overlay)
@@ -111,6 +113,10 @@ func _ready() -> void:
 	end.theme = UiTheme.get_theme()
 	$UI.add_child(end)
 	Game.match_ended.connect(_on_match_ended)
+	# Issue #195: Wonders & Titles panel.
+	var realm := RealmPanel.new()
+	realm.theme = UiTheme.get_theme()
+	$UI.add_child(realm)
 	arc_hud = preload("res://scripts/ui/arc_hud.gd").new()
 	arc_hud.set("minimap", ui.minimap)
 	_right_cards.add_child(arc_hud)

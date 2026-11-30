@@ -16,6 +16,7 @@ var danger: Label
 var event_panel: PanelContainer
 var event_label: Label
 var hire_button: Button
+var realm_button: Button
 var _danger_left: float = 0.0
 var _refresh_left: float = 0.0
 
@@ -46,6 +47,16 @@ func _ready() -> void:
 	title.theme_type_variation = "Heading"
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(title)
+	# Issue #195: the Wonders & Titles panel.
+	realm_button = Button.new()
+	realm_button.name = "RealmButton"
+	realm_button.text = "Realm"
+	realm_button.theme_type_variation = "TextLink"
+	realm_button.focus_mode = Control.FOCUS_NONE
+	realm_button.add_theme_font_size_override("font_size", 12)
+	realm_button.tooltip_text = "Wonders & Titles: every lord's wonders, the royal titles and the endgame crisis"
+	realm_button.pressed.connect(func() -> void: get_tree().call_group("realm_panel", "open_panel"))
+	head.add_child(realm_button)
 	clock_label = Label.new()
 	clock_label.name = "TimeLeft"
 	clock_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -111,6 +122,11 @@ static func events_text() -> String:
 	var lines: PackedStringArray = []
 	for e: Dictionary in Game.world_events.active:
 		lines.append("%s (%ds): %s" % [String(e["name"]), maxi(roundi(float(e["until"]) - Game.clock), 0), String(e.get("text", ""))])
+	if not Game.late_game.crisis.is_empty():
+		lines.append("CRISIS " + RealmPanel.crisis_text())
+	for c: Dictionary in Game.late_game.contests:
+		lines.append("Title contest: %s vs %s for %s (%ds)" % [Game.owner_name(String(c["challenger"])), Game.owner_name(String(c["holder"])),
+			String(LateGame.title_def(String(c["title"])).get("name", "")), maxi(roundi(float(c["until"]) - Game.clock), 0)])
 	var goal: String = goal_text(Game.quiet.goal, Game.clock)
 	if goal != "":
 		lines.append(goal)

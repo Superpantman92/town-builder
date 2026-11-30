@@ -283,7 +283,7 @@ func raided(town_id: String, clock: float) -> Dictionary:
 		var until: float = float(p.get("working_until", 0.0))
 		if until > 0.0:
 			var span: float = float(wonder_def(String(p["wonder"])).get("stage_time_s", 60))
-			p["working_until"] = minf(until + rule("wonder_rules", "raid_delay_s", 20.0), clock + span)
+			p["working_until"] = minf(until + rule("wonder_rules", "raid_delay_s", 20.0), clock + span * 1.5)
 			bump("stages_lost")
 			return p
 		var paid: Dictionary = p.get("paid", {})

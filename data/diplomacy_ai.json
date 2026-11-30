@@ -153,6 +153,18 @@
 			"envoy": [
 				"My envoy brings greetings, {player}. The Baron keeps his roads open to honest lords.",
 				"The Baron sends his seal and a question: friend or rival, {player}?"
+			],
+			"wonder": [
+				"The Great Cathedral rises. Let every lord see that order is blessed.",
+				"Stone by stone, {player}. Some things outlast armies."
+			],
+			"title": [
+				"A title is a duty, not a trophy. I shall carry it properly.",
+				"The realm wants a steady hand. Mine will do."
+			],
+			"crisis": [
+				"Troubled times, {player}. Now we learn who keeps their word.",
+				"When the realm shakes, the patient lord stands."
 			]
 		},
 		"warlord": {
@@ -199,6 +211,18 @@
 			"envoy": [
 				"My rider stands at your gate, {player}. He counts your spears while you read this.",
 				"The Warlord sends word: grow strong, {player}, so the fight is worth it."
+			],
+			"wonder": [
+				"My Citadel is finished. Come and knock, if you dare.",
+				"Walls of iron, {player}. Count your siege engines."
+			],
+			"title": [
+				"The Marshal's baton suits a fist like mine.",
+				"Give me the title; I already have the army."
+			],
+			"crisis": [
+				"Chaos! Good. Weak lords break first.",
+				"Invaders, rebels, famine... I have known worse breakfasts."
 			]
 		},
 		"merchant": {
@@ -245,6 +269,18 @@
 			"envoy": [
 				"My factor is at your gate, {player}. Coin flows to those who trade.",
 				"The Merchant's envoy brings ledgers and smiles. Shall we do business, {player}?"
+			],
+			"wonder": [
+				"The Grand Market Hall opens. Every coin in Lumbria now passes my door.",
+				"Business is splendid, {player}. Come and buy something."
+			],
+			"title": [
+				"Someone must keep the royal books. Better me than a soldier.",
+				"A title is an investment. I expect a return."
+			],
+			"crisis": [
+				"Crises are bad for trade... and wonderful for prices.",
+				"Steady, {player}. Panic is the most expensive habit."
 			]
 		}
 	},
