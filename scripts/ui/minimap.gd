@@ -37,7 +37,22 @@ signal battle_clicked(engagement_id: int)
 signal party_alert(army_id: int, text: String, about_player: bool)
 
 ## Set by the UI: the CameraRig (focus(), ground_at(), yaw_deg).
+## Issue #209: ring colour for a town's mood band.
+static func mood_color(town_id: String) -> Color:
+	match Game.town_life.band(town_id):
+		"content":
+			return Color(0.35, 0.85, 0.4)
+		"uneasy":
+			return Color(1.0, 0.55, 0.15)
+		"strike":
+			return Color(0.95, 0.2, 0.15)
+	return Color(0.95, 0.85, 0.35)
+
+
 ## Issue #202: trade-routes overlay toggle button.
+## Issue #209: minimap mood tint (shared by every minimap).
+static var show_mood: bool = false
+var _mood_toggle: Button
 var _routes_toggle: Button
 var camera_rig: Node3D
 var _timer: float = 0.0
@@ -90,8 +105,22 @@ func _ready() -> void:
 	_routes_toggle.tooltip_text = "Trade-routes overlay: show where every visible caravan is heading"
 	_routes_toggle.toggled.connect(set_trade_routes)
 	add_child(_routes_toggle)
+	# Issue #209: mood tint toggle.
+	_mood_toggle = Button.new()
+	_mood_toggle.name = "MoodToggle"
+	_mood_toggle.text = "Mood"
+	_mood_toggle.toggle_mode = true
+	_mood_toggle.button_pressed = show_mood
+	_mood_toggle.focus_mode = Control.FOCUS_NONE
+	_mood_toggle.add_theme_font_size_override("font_size", 10)
+	_mood_toggle.tooltip_text = "Mood tint: ring each town in its mood (green content, yellow steady, orange uneasy, red on strike)"
+	_mood_toggle.toggled.connect(func(on: bool) -> void:
+		show_mood = on
+		queue_redraw())
+	add_child(_mood_toggle)
 	resized.connect(func() -> void:
-		_routes_toggle.position = Vector2(size.x - _routes_toggle.size.x - 3, size.y - _routes_toggle.size.y - 3))
+		_routes_toggle.position = Vector2(size.x - _routes_toggle.size.x - 3, size.y - _routes_toggle.size.y - 3)
+		_mood_toggle.position = Vector2(3, size.y - _mood_toggle.size.y - 3))
 
 
 ## Issue #202: trade-routes overlay toggle (also drives the 3D map overlay).
@@ -539,6 +568,8 @@ func _draw() -> void:
 		var r: float = 7.0 if n["kind"] == "town" else 5.0
 		draw_circle(p, r, c)
 		draw_arc(p, r, 0, TAU, 16, Color(0, 0, 0, 0.6), 1.0)
+		if show_mood and s != null and n["kind"] == "town" and not s.is_fort:
+			draw_arc(p, r + 2.5, 0, TAU, 20, mood_color(s.id), 2.5)
 		if Settings.accessible_palette and s != null:
 			Palette.draw_lord_cue(self, s.owner, p, r * 0.62)
 	_draw_caravans()

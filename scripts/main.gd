@@ -126,6 +126,10 @@ func _ready() -> void:
 	var realm := RealmPanel.new()
 	realm.theme = UiTheme.get_theme()
 	$UI.add_child(realm)
+	# Issue #209: Edicts & Mood panel.
+	var edicts := EdictsPanel.new()
+	edicts.theme = UiTheme.get_theme()
+	$UI.add_child(edicts)
 	arc_hud = preload("res://scripts/ui/arc_hud.gd").new()
 	arc_hud.set("minimap", ui.minimap)
 	_right_cards.add_child(arc_hud)

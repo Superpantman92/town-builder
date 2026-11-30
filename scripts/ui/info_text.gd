@@ -64,6 +64,8 @@ static func portrait(sel: Dictionary) -> Dictionary:
 			lines.append("Armies %d/%d · Build queue %d/%d" % [Game.armies_of_town(t.id).size(), Game.army_cap(t.id), t.queue.size(), t.queue_slots()])
 			var pr: Dictionary = population_readout(t)
 			lines.append("%s · %s" % [pr["pop_text"], pr["food_text"]])
+			# Issue #209: mood and its top 3 reasons.
+			lines.append(EdictsPanel.mood_line(t.id))
 			if not t.queue.is_empty():
 				var q: Dictionary = t.queue[0]
 				out["bar"] = 1.0 - float(q["time_left"]) / maxf(float(q["time_total"]), 0.001)
