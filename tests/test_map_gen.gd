@@ -199,3 +199,12 @@ func test_generated_match_draws_landmarks_and_fits_the_minimap() -> void:
 		var landmark: Node3D = world.get_node("Landmark_" + String(marker["id"]))
 		assert_eq(landmark.position, MapGen.point(marker["pos"]))
 		assert_true(rect.has_point(minimap.world_to_map(landmark.position)))
+
+
+func test_diplomacy_lists_only_lords_in_the_generated_match() -> void:
+	Game.new_game(187, "normal", 1, MapGen.CROSSROADS, "large")
+	var panel: PanelContainer = preload("res://scripts/ui/diplomacy_panel.gd").new()
+	add_child_autofree(panel)
+	assert_eq(panel.get("_rivals"), ["baron"])
+	assert_eq((panel.get("_offer_to") as OptionButton).item_count, 1)
+	assert_eq(Game.alliance_block_reason("player", "neutral"), "No such rival")

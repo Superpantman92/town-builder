@@ -2211,7 +2211,7 @@ func ally_slots(owner: String) -> int:
 
 ## "" when `from_owner` may propose an alliance to `to_owner` now.
 func alliance_block_reason(from_owner: String, to_owner: String) -> String:
-	if from_owner == to_owner or _first_town_of(to_owner) == null:
+	if from_owner == to_owner or to_owner == "neutral" or _first_town_of(to_owner) == null:
 		return "No such rival"
 	if diplomacy.allied(from_owner, to_owner):
 		return "Already allied"
@@ -4292,7 +4292,7 @@ func _arc_reset() -> void:
 		trade_completed.connect(_arc_on_trade)
 
 
-## The four lords that can win (player + AI rivals, dormant ones included).
+## Lords in the match, including dormant Classic rivals.
 func lords() -> Array[String]:
 	var out: Array[String] = []
 	for o: String in all_owners():
@@ -5046,7 +5046,7 @@ func _joint_target(a: String, b: String) -> String:
 func treaty_block_reason(from: String, to: String, kind: String, terms: Dictionary = {}) -> String:
 	if match_over:
 		return "The match is over"
-	if from == to or _first_town_of(to) == null or _first_town_of(from) == null:
+	if from == to or to == "neutral" or _first_town_of(to) == null or _first_town_of(from) == null:
 		return "No such lord"
 	if not Treaties.KINDS.has(kind):
 		return "Unknown treaty"
