@@ -9,11 +9,10 @@ const INTRO_SECONDS := 8.0
 const OUTRO_SECONDS := 6.0
 
 var rig: CameraRig
-var hud: CanvasLayer
+var hud: MatchHud
 var active: bool = false
 var _victory: bool
 var _was_paused: bool
-var _hud_was_visible: bool
 var _elapsed: float
 var _positions: Array[Vector3] = []
 var _look_points: Array[Vector3] = []
@@ -90,10 +89,9 @@ func play(mission: Dictionary, victory: bool) -> bool:
 	_victory = victory
 	_elapsed = 0.0
 	_was_paused = Game.paused
-	_hud_was_visible = hud.visible
 	Game.paused = true
 	Game.speed_changed.emit(Game.speed)
-	hud.hide()
+	hud.conceal()
 	_heading.text = "Mission complete" if victory else String(mission["name"])
 	_speaker.text = Game.owner_name(String(mission["lord"]))
 	_portrait.texture = CampaignMap.portrait_of(String(mission["lord"]))
@@ -214,7 +212,7 @@ func skip() -> void:
 	set_process(false)
 	_root.hide()
 	rig.end_presentation()
-	hud.visible = _hud_was_visible
+	hud.restore()
 	if not Game.match_over:
 		Game.paused = _was_paused
 	Game.speed_changed.emit(Game.speed)

@@ -8,7 +8,7 @@ const LOOK_SPEED := 0.004
 var active: bool = false
 var rig: CameraRig
 var atmosphere: Atmosphere
-var hud: CanvasLayer
+var hud: MatchHud
 var _panel: PanelContainer
 var _phase: HSlider
 var _hour: Label
@@ -16,7 +16,6 @@ var _status: Label
 var _depth: CheckButton
 var _original_attributes: CameraAttributes
 var _photo_attributes: CameraAttributesPractical
-var _hud_was_visible: bool
 var _looking: bool
 var _touch_index: int = -1
 var _saving: bool
@@ -110,8 +109,7 @@ func open() -> void:
 	if active or not rig.begin_presentation():
 		return
 	active = true
-	_hud_was_visible = hud.visible
-	hud.hide()
+	hud.conceal()
 	_original_attributes = rig.camera.attributes
 	_depth.set_pressed_no_signal(false)
 	_status.hide()
@@ -131,7 +129,7 @@ func close() -> void:
 	rig.camera.attributes = _original_attributes
 	rig.end_presentation()
 	atmosphere.set_preview_phase(-1.0)
-	hud.visible = _hud_was_visible
+	hud.restore()
 
 
 func _exit_tree() -> void:

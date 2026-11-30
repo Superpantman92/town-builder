@@ -150,6 +150,10 @@ func test_photo_entry_hides_hud_and_exit_restores_view_and_pause_menu() -> void:
 	var rig: CameraRig = main.camera_rig
 	var hud: CanvasLayer = main.get_node("UI")
 	var menu: Control = main.ui.menu_popup
+	var pause_layer: CanvasLayer = menu.get_parent()
+	var advisor_layer: CanvasLayer = main.ui.get_node("AdvisorLayer")
+	advisor_layer.hide()
+	Game.paused = false
 	menu.open()
 	var photo_button: Button = menu.find_child("PhotoButton", true, false)
 	var pose: Transform3D = rig.camera.global_transform
@@ -159,6 +163,7 @@ func test_photo_entry_hides_hud_and_exit_restores_view_and_pause_menu() -> void:
 	var photo: PhotoMode = main.photo_mode
 	assert_true(photo.active)
 	assert_false(hud.visible)
+	assert_false(pause_layer.visible)
 	assert_true(Game.paused)
 	assert_true(rig.presentation_active)
 	assert_eq(rig.camera.cull_mask & WorldDetail.HUD_LAYER, 0)
@@ -171,6 +176,8 @@ func test_photo_entry_hides_hud_and_exit_restores_view_and_pause_menu() -> void:
 	var back: Button = photo.find_child("ExitPhoto", true, false)
 	back.pressed.emit()
 	assert_true(hud.visible)
+	assert_true(pause_layer.visible)
+	assert_false(advisor_layer.visible)
 	assert_true(menu.visible)
 	assert_true(Game.paused)
 	assert_false(photo.active)
@@ -178,6 +185,8 @@ func test_photo_entry_hides_hud_and_exit_restores_view_and_pause_menu() -> void:
 	assert_eq(rig.camera.global_transform, pose)
 	assert_eq(rig.camera.cull_mask, cull_mask)
 	assert_eq(main.atmosphere._preview_phase, -1.0)
+	menu.hide()
+	assert_false(Game.paused)
 
 
 func test_skip_intro_restores_hud_and_resumes_the_mission() -> void:

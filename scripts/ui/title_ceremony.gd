@@ -77,8 +77,10 @@ func _on_event(event: Dictionary) -> void:
 				if _known_contests.get(title) == challenger:
 					continue
 				var title_name: String = LateGame.title_def(title).get("name", title)
-				var line: String = "%s challenges %s for the title of %s." % [
-					Game.owner_name(challenger), Game.owner_name(c["holder"]), title_name]
+				var verb: String = "challenge" if challenger == Game.PLAYER_TOWN else "challenges"
+				var defender: String = "you" if c["holder"] == Game.PLAYER_TOWN else Game.owner_name(c["holder"])
+				var line: String = "%s %s %s for the title of %s." % [
+					Game.owner_name(challenger), verb, defender, title_name]
 				_enqueue(title, "Royal title contested", line)
 
 
