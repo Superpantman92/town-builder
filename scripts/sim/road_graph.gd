@@ -14,6 +14,18 @@ var terrain: Dictionary = {}
 var routes: Dictionary = {}
 var march_speeds: Dictionary = {}
 
+## LRU shortest-path cache. Key: from|to|owner-preference|terrain-mask|
+## excluded-edges|blocked-nodes. Values are the cached node id arrays.
+var route_cache_size: int = 512
+## Tests and the before profile can force the original Dijkstra scan.
+var use_astar: bool = true
+var route_cache: Dictionary = {}
+var route_cache_order: Array[String] = []
+var route_cache_hits: int = 0
+var route_cache_misses: int = 0
+var route_cache_invalidations: int = 0
+var _max_speed_cache: float = -1.0
+
 
 static func from_dict(data: Dictionary) -> RoadGraph:
 	var g := RoadGraph.new()
@@ -31,6 +43,8 @@ static func from_dict(data: Dictionary) -> RoadGraph:
 		var speed: float = Terrain.route_speed(type)
 		if speed != 1.0:
 			g.march_speeds[id] = speed
+	g._max_speed_cache = -1.0
+	g.invalidate_routes()
 	return g
 
 
@@ -51,6 +65,7 @@ func add_edge(a: String, b: String) -> void:
 	(adjacency[a] as Array).append(b)
 	(adjacency[b] as Array).append(a)
 	edges.append([a, b])
+	invalidate_routes()
 
 
 func position_of(id: String) -> Vector3:
@@ -86,19 +101,42 @@ func nodes_within(origins: Array[String], hops: int) -> Dictionary:
 	return seen
 
 
-## Dijkstra. Returns node ids from `from` to `to`, or [] if unreachable.
-func shortest_path(from: String, to: String, excluded: Dictionary = {}, blocked: Dictionary = {}) -> Array[String]:
+## A* with an admissible straight-line / max-march-speed heuristic. Returns
+## node ids from `from` to `to`, or [] if unreachable. Results are cached in an
+## LRU keyed on the endpoints plus every input that can change the route.
+## `owner_pref` and `terrain_mask` are reserved route filters: when non-empty
+## they separate cache entries so callers cannot mix owner/terrain variants.
+func shortest_path(from: String, to: String, excluded: Dictionary = {}, blocked: Dictionary = {},
+		owner_pref: String = "", terrain_mask: int = 0) -> Array[String]:
+	var t0: int = SimProfiler.now()
 	var result: Array[String] = []
 	if not nodes.has(from) or not nodes.has(to):
 		return result
+	var key: String = _route_cache_key(from, to, excluded, blocked, owner_pref, terrain_mask)
+	if route_cache.has(key):
+		route_cache_hits += 1
+		_lru_touch(key)
+		result.assign(route_cache[key])
+		if SimProfiler.enabled:
+			SimProfiler.lap("road_shortest_path", t0)
+		return result
+	route_cache_misses += 1
+	var goal: Vector3 = position_of(to)
+	var max_speed: float = _max_march_speed()
 	var dist: Dictionary = {from: 0.0}
+	var f: Dictionary = {from: goal.distance_to(position_of(from)) / max_speed}
 	var prev: Dictionary = {}
 	var open: Array[String] = [from]
 	var closed: Dictionary = {}
 	while not open.is_empty():
 		var best: int = 0
 		for i: int in open.size():
-			if float(dist[open[i]]) < float(dist[open[best]]):
+			if use_astar:
+				var fi: float = float(f[open[i]])
+				var fb: float = float(f[open[best]])
+				if fi < fb or (is_equal_approx(fi, fb) and float(dist[open[i]]) < float(dist[open[best]])):
+					best = i
+			elif float(dist[open[i]]) < float(dist[open[best]]):
 				best = i
 		var cur: String = open[best]
 		open.remove_at(best)
@@ -112,16 +150,67 @@ func shortest_path(from: String, to: String, excluded: Dictionary = {}, blocked:
 			if not dist.has(nb) or d < float(dist[nb]):
 				dist[nb] = d
 				prev[nb] = cur
+				f[nb] = d + goal.distance_to(position_of(nb)) / max_speed
 				if not open.has(nb):
 					open.append(nb)
 	if not dist.has(to):
+		_store_route(key, result)
+		if SimProfiler.enabled:
+			SimProfiler.lap("road_shortest_path", t0)
 		return result
 	var node: String = to
 	result.append(node)
 	while node != from:
 		node = prev[node]
 		result.push_front(node)
+	_store_route(key, result)
+	if SimProfiler.enabled:
+		SimProfiler.lap("road_shortest_path", t0)
 	return result
+
+
+## Drops every cached route. Call on ownership changes, embargo changes and
+## newly scouted tracks: each can change which roads a caller may use.
+func invalidate_routes(_reason: String = "") -> void:
+	route_cache.clear()
+	route_cache_order.clear()
+	route_cache_invalidations += 1
+	_max_speed_cache = -1.0
+
+
+func _route_cache_key(from: String, to: String, excluded: Dictionary, blocked: Dictionary,
+		owner_pref: String, terrain_mask: int) -> String:
+	var ex: Array = excluded.keys()
+	var bl: Array = blocked.keys()
+	ex.sort()
+	bl.sort()
+	return "%s|%s|%s|%d|%s|%s" % [from, to, owner_pref, terrain_mask,
+		",".join(ex), ",".join(bl)]
+
+
+func _store_route(key: String, path: Array[String]) -> void:
+	if route_cache_size <= 0:
+		return
+	route_cache[key] = path.duplicate()
+	_lru_touch(key)
+	while route_cache_order.size() > route_cache_size:
+		var old: String = route_cache_order.pop_front()
+		route_cache.erase(old)
+
+
+func _lru_touch(key: String) -> void:
+	route_cache_order.erase(key)
+	route_cache_order.append(key)
+
+
+func _max_march_speed() -> float:
+	if _max_speed_cache > 0.0:
+		return _max_speed_cache
+	var best: float = 1.0
+	for key: String in march_speeds:
+		best = maxf(best, float(march_speeds[key]))
+	_max_speed_cache = best
+	return best
 
 
 ## A detour from a node or a point on a road. The first edge can be partly walked.
