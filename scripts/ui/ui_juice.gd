@@ -4,9 +4,11 @@ extends RefCounted
 
 const PRESS_TIME := 0.15
 const SHAKE_TIME := 0.15
+const SPARKLE_TIME := 0.42
 const DOWN_KEY := &"button_feedback_down"
 const INPUT_LOCK := &"feedback_input_locked"
 const TWEEN_KEY := &"button_feedback_tween"
+const SUCCESS_KEY := &"success_feedback_tween"
 
 
 static func bind(button: BaseButton) -> void:
@@ -70,6 +72,42 @@ static func emphasize(button: BaseButton) -> void:
 	tween.tween_property(button, "scale", Vector2.ONE, 0.12)
 
 
+## Success feedback for a confirmation label: a short gold glow and a few
+## little coin sparkles. Errors stay still and red (see reject).
+static func success(control: Control) -> void:
+	if not _can_animate(control):
+		return
+	if control.has_meta(SUCCESS_KEY):
+		var previous: Tween = control.get_meta(SUCCESS_KEY)
+		previous.kill()
+	var tween: Tween = control.create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	control.set_meta(SUCCESS_KEY, tween)
+	tween.tween_property(control, "modulate", Color(1.18, 1.12, 0.9), 0.08)
+	tween.tween_property(control, "modulate", Color.WHITE, 0.2)
+	tween.finished.connect(control.remove_meta.bind(SUCCESS_KEY))
+	if Settings.reduce_motion:
+		return
+	var coin: Texture2D = UiTheme.icon("gold")
+	if coin == null:
+		return
+	for i: int in 3:
+		var spark := TextureRect.new()
+		spark.texture = coin
+		spark.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		spark.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		spark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		spark.size = Vector2.ONE * 8.0
+		spark.pivot_offset = spark.size / 2.0
+		spark.position = Vector2(control.size.x * (0.2 + 0.3 * i) - 4.0, -2.0)
+		control.add_child(spark)
+		var fly: Tween = spark.create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS).set_parallel()
+		fly.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		fly.tween_property(spark, "position", spark.position + Vector2((i - 1) * 9.0, -18.0), SPARKLE_TIME)
+		fly.tween_property(spark, "modulate:a", 0.0, SPARKLE_TIME)
+		fly.tween_property(spark, "scale", Vector2.ONE * 0.35, SPARKLE_TIME)
+		fly.chain().tween_callback(spark.queue_free)
+
+
 static func reset(button: BaseButton) -> void:
 	if button.has_meta(TWEEN_KEY):
 		var tween: Tween = button.get_meta(TWEEN_KEY)
@@ -79,7 +117,7 @@ static func reset(button: BaseButton) -> void:
 	button.rotation = 0.0
 
 
-static func _can_animate(button: BaseButton) -> bool:
+static func _can_animate(button: Control) -> bool:
 	return not Settings.reduce_motion and is_instance_valid(button) 		and button.is_inside_tree() and button.is_visible_in_tree() and not button.is_queued_for_deletion()
 
 

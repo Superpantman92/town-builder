@@ -730,6 +730,9 @@ func handle_key(keycode: int) -> bool:
 ## Esc: close a pop-up, else cancel target mode, else deselect. False when
 ## there was nothing to back out of (main then opens the menu).
 func back_out() -> bool:
+	# The top-bar market popovers own Esc first.
+	if top_bar != null and bool(top_bar.call("close_popovers")):
+		return true
 	if menu_popup.visible:
 		menu_popup.call("back")
 		return true
@@ -992,8 +995,9 @@ func _refresh_build_bar() -> void:
 		if p["building"] == "":
 			free += 1
 	var left: int = t.plot_cap() - t.plots_used()
-	_build_bar_label.text = ("Click a glowing plot  ·  Plots %d/%d" % [t.plots_used(), t.plot_cap()]) if left > 0 \
+	var main: String = ("Click a glowing plot  ·  Plots %d/%d" % [t.plots_used(), t.plot_cap()]) if left > 0 \
 		else "Plots %d/%d: upgrade the Town Hall for more" % [t.plots_used(), t.plot_cap()]
+	_build_bar_label.text = main + "  ·  Walls: upgrade from the Town Hall"
 
 
 ## Mouse over plot `index` of the managed town (-1 = none) at `screen`.
