@@ -21,7 +21,9 @@ extends RefCounted
 
 const MAGIC := "LUMBRIA_SAVE"
 ## Version 2 adds seeded maps. Version 1 matches migrate to Classic.
-const VERSION := 2
+## Version 3 (issue #191) adds joint ops / aid (`Game.ops`) and always-assigned
+## troops; older saves get a fresh `ops` and their loose units move into armies.
+const VERSION := 3
 const DIR := "user://saves"
 const MANUAL_SLOTS := 3
 const AUTOSAVE_SLOTS := 2
@@ -166,6 +168,11 @@ static func restore(game: Object, snap: Dictionary) -> String:
 		root["map_style"] = MapGen.CLASSIC
 		root["map_size"] = MapGen.NORMAL
 		root["map_data"] = MapGen.generate(0)
+	if not root.has("ops"):
+		root = root.duplicate()
+		var fresh := AllianceOps.new()
+		fresh.reset()
+		game.set("ops", fresh)
 	for n: String in root:
 		game.set(n, dec._dec(root[n]))
 	for o: Object in dec._objs:
@@ -325,7 +332,7 @@ static func read_header(slot: String) -> Dictionary:
 		return {"error": "Could not read the save"}
 	var h: Variant = f.get_var()
 	if typeof(h) != TYPE_DICTIONARY or String((h as Dictionary).get("magic", "")) != MAGIC \
-			or int((h as Dictionary).get("version", -1)) not in [1, VERSION]:
+			or int((h as Dictionary).get("version", -1)) not in [1, 2, VERSION]:
 		return {"error": INCOMPATIBLE}
 	return h
 

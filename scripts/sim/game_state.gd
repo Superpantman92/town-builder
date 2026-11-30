@@ -1014,6 +1014,7 @@ func _step_world(dt: float) -> void:
 					and _next_advisor_sample != _next_advisor_report:
 				_schedule_live_reports(clock)
 		resources_changed.emit(id)
+	_assign_step()
 	_step_trade_maintenance()
 	_step_armies(dt)
 	for id: int in warnings.keys():
@@ -2369,6 +2370,13 @@ func _auto_spawn_army(t: Town) -> Army:
 ## it at once; moving / raiding / besieging armies get a walking reinforcement.
 func _assign_trained(t: Town, unit: String, count: int, spawn_to: String) -> void:
 	var available: int = mini(count, int(t.units.get(unit, 0)))
+	if always_assigned(t.owner):
+		# Issue #191: recruits always join the rally army, else the home army.
+		var rally: Army = rally_army(t.id)
+		spawn_to = str(rally.id) if rally != null else ""
+		if rally == null:
+			assign_loose_units(t)
+			return
 	if available <= 0 or spawn_to == "garrison":
 		return
 	var dest: Army = null
@@ -4738,6 +4746,12 @@ func _after_load() -> void:
 	for e: Engagement in engagements:
 		_wire_combat(e)
 	update_production_bonuses()
+	if ops == null or ops.stats.is_empty():
+		ops = AllianceOps.new()
+		ops.reset()
+	# Issue #191 migration: older saves may hold loose player units.
+	for id: String in town_order:
+		assign_loose_units(towns[id])
 
 
 # --- Issue #170: live battle panel and mid-battle commands ---
@@ -4926,6 +4940,7 @@ func _diplo_reset() -> void:
 	voice = LordVoice.new()
 	voice.reset(match_seed)
 	crowns.penalties = {}
+	_ops_reset()
 	if not attack_warned.is_connected(_diplo_on_warned):
 		attack_warned.connect(_diplo_on_warned)
 
@@ -5212,6 +5227,12 @@ func answer_proposal(proposal_id: int, answer: String) -> Dictionary:
 	if p.is_empty():
 		return {"ok": false, "text": "That offer has expired"}
 	treaties.pending.erase(p)
+	if String(p["kind"]) in ["joint_op", "aid"]:
+		var r: Dictionary = _answer_ops_card(p, answer)
+		log_event(String(r["text"]))
+		treaties_changed.emit()
+		diplomacy_changed.emit()
+		return r
 	var from: String = String(p["from"])
 	var kind: String = String(p["kind"])
 	var out: Dictionary = {"ok": true, "text": ""}
@@ -5315,6 +5336,10 @@ func _diplo_step(dt: float) -> void:
 	for t: Dictionary in treaties.expire(clock):
 		_on_treaty_expired(t)
 	for p: Dictionary in treaties.expire_proposals(clock):
+		if String(p["kind"]) in ["joint_op", "aid"]:
+			_ops_expire_card(p)
+			treaties_changed.emit()
+			continue
 		log_event("%s's offer expired" % owner_name(String(p["from"])))
 		treaties.bump("player_declined")
 		treaties_changed.emit()
@@ -5325,9 +5350,11 @@ func _diplo_step(dt: float) -> void:
 			"trade_deal":
 				_flow_trade(t, dt)
 	for o: String in lords():
-		crowns.penalties[o] = treaties.oath_penalty(o, clock)
+		crowns.penalties[o] = treaties.oath_penalty(o, clock) - ops.honour(o, clock)
+	_ops_step()
 	if ai_enabled:
 		_diplo_ai_step()
+		_ai_joint_step()
 
 
 func _on_treaty_expired(t: Dictionary) -> void:
@@ -5464,39 +5491,8 @@ static func _mirror_terms(kind: String, terms: Dictionary) -> Dictionary:
 
 ## Allies of a warned town's owner march to defend it (AI allies only).
 func _diplo_on_warned(a: Army, town_id: String) -> void:
-	if not arc_enabled or not ai_enabled or a == null:
-		return
-	var t: Town = town(town_id)
-	if t == null or near_victory(t.owner):
-		return
-	for ally: String in diplomacy.allies_of(t.owner):
-		if ally == a.owner or at_peace(ally, a.owner) or ally == PLAYER_TOWN:
-			continue
-		var key: String = "%s|%s" % [ally, t.owner]
-		if clock < float(treaties.join_cooldown.get(key, -1000.0)) + Treaties.sub("join_defence", "cooldown_s", 90.0):
-			continue
-		var home: Town = _first_town_of(ally)
-		if home == null:
-			continue
-		var share: float = Treaties.sub("join_defence", "share", 0.5)
-		var units: Dictionary = {}
-		for u: String in home.units:
-			var n: int = int(floor(int(home.units[u]) * share))
-			if n > 0:
-				units[u] = n
-		if Town.count_units(units) < int(Treaties.sub("join_defence", "min_units", 4)):
-			continue
-		var ar: Army = create_army(home.id, units)
-		if ar == null:
-			continue
-		if order_block_reason(ar.id, Army.Order.DEFEND_WALLS, town_id) != "" or not issue_order(ar.id, Army.Order.DEFEND_WALLS, town_id):
-			disband_army(ar.id)
-			continue
-		treaties.join_cooldown[key] = clock
-		treaties.bump("defence_joins")
-		log_event("%s marches to defend %s (alliance)" % [owner_name(ally), t.display_name])
-		if t.owner == PLAYER_TOWN:
-			_lord_say(ally, "aid", {"place": t.display_name}, true)
+	# Issue #191: alliance defence now runs through aid requests.
+	_aid_on_warned(a, town_id)
 
 
 ## Lord reactions to a battle between `winner` and `loser`.
@@ -5520,3 +5516,816 @@ func _diplo_crowns(lead: String) -> void:
 				if _power_of(o) < _power_of(weakest):
 					weakest = o
 			_lord_say(weakest, "offer")
+
+
+# --- Issue #191: allies that fight together --------------------------------
+
+## A joint attack was planned / changed state (AllianceOps op dict).
+signal joint_op_changed(op: Dictionary)
+## An ally of the player is under attack: alert, minimap ping, lord feed.
+signal ally_under_attack(ally: String, town_id: String, attacker_id: int)
+## An aid request for the player (AllianceOps aid request dict).
+signal aid_requested(request: Dictionary)
+## A unit stack moved between armies (UI refresh).
+signal armies_changed
+
+var ops := AllianceOps.new()
+
+
+func _ops_reset() -> void:
+	ops = AllianceOps.new()
+	ops.reset()
+	if not ally_under_attack.is_connected(_noop_ally):
+		ally_under_attack.connect(_noop_ally)
+
+
+func _noop_ally(_a: String, _t: String, _id: int) -> void:
+	pass
+
+
+## True when `a` and `b` are allies who may fight together.
+func joint_partners(a: String, b: String) -> bool:
+	return a != b and diplomacy.allied(a, b)
+
+
+func _is_human(owner: String) -> bool:
+	return owner == PLAYER_TOWN and not _player_is_ai()
+
+
+## "" when `from` may propose a synced joint attack on `target` to `to`.
+func joint_block_reason(from: String, to: String, target: String) -> String:
+	if match_over:
+		return "The match is over"
+	if not joint_partners(from, to):
+		return "Only allies fight together"
+	var s: Town = site(target)
+	if s == null:
+		return "Pick a target town or fort"
+	if s.owner == from or s.owner == to or diplomacy.allied(s.owner, from) or diplomacy.allied(s.owner, to):
+		return "That site is friendly"
+	if s.owner != "neutral" and (at_peace(from, s.owner) or at_peace(to, s.owner)):
+		return "At peace with %s" % owner_name(s.owner)
+	if ops.has_open_between(from, to):
+		return "Already planning a joint attack with %s" % owner_name(to)
+	return ""
+
+
+## Strength (0 = no army) of what `owner` could send against `target`.
+func _op_ratio(owner: String, target: String, a: Army) -> float:
+	var s: Town = site(target)
+	var pow_me: float = AiController.power(a.units) if a != null else AiController.power(_op_spare_units(owner))
+	if pow_me <= 0.0 or s == null:
+		return 0.0
+	return pow_me / maxf(AiController.power(s.units) * AiController.wall_mult(s.level("wall")) + 1.0, 1.0)
+
+
+func _op_spare_units(owner: String) -> Dictionary:
+	var t: Town = _first_town_of(owner)
+	var out: Dictionary = {}
+	if t == null:
+		return out
+	var share: float = AllianceOps.c("joint_ops", "share", 0.6)
+	for u: String in t.units:
+		var n: int = int(floor(int(t.units[u]) * share))
+		if n > 0:
+			out[u] = n
+	if Town.count_units(out) < int(AllianceOps.c("joint_ops", "min_units", 4)):
+		return {}
+	return out
+
+
+## The army `owner` would bring: `prefer_id` when usable, else its biggest
+## free army, else (AI) a new one from the garrison when `form` is true.
+func _op_army(owner: String, prefer_id: int = -1, form: bool = false) -> Army:
+	var p: Army = army(prefer_id) if prefer_id >= 0 else null
+	if p != null and p.owner == owner and _op_army_ok(p):
+		return p
+	var best: Army = null
+	for a: Army in armies_of(owner):
+		if _op_army_ok(a) and (best == null or a.size() > best.size()):
+			best = a
+	if best != null:
+		return best
+	if not form:
+		return null
+	var units: Dictionary = _op_spare_units(owner)
+	var t: Town = _first_town_of(owner)
+	if units.is_empty() or t == null:
+		return null
+	var na: Army = create_army(t.id, units)
+	if na != null and not _is_human(owner):
+		na.disband_on_return = true
+	return na
+
+
+func _op_army_ok(a: Army) -> bool:
+	return a.name != "" and a.engagement_id < 0 and a.state != Army.State.MARCHING and a.state != Army.State.RAIDING \
+		and a.size() >= int(AllianceOps.c("joint_ops", "min_units", 4)) and ops.op_of_army(a.id).is_empty() \
+		and a.mode != Army.Mode.RETURN
+
+
+func _joint_ctx(me: String, from: String, target: String, a: Army) -> Dictionary:
+	var s: Town = site(target)
+	var tgt_owner: String = s.owner if s != null else ""
+	return {"relation": diplomacy.relation(me, from), "grudge": rivalry.grudge(me, tgt_owner),
+		"target_is_leader": tgt_owner == crown_leader(), "target_near_victory": near_victory(tgt_owner),
+		"ratio": _op_ratio(me, target, a), "betrayed_me": treaties.betrayals_by(from, me),
+		"threatened": not warnings_for(me).is_empty(),
+		"trust_bonus": AllianceOps.c("joint_ops", "player_trust_bonus", 0.2) if from == PLAYER_TOWN else 0.0}
+
+
+## Proposes a synced joint attack on site `target` from `from` to its ally
+## `to`. `at_clock` < 0 = now; else the launch clock (seconds). `army_id` is
+## the proposer's army (-1 = its biggest free army). AI allies answer at once:
+## {"accepted", "reason", "op"}; the human player gets a card: {"pending"}.
+func propose_joint_attack(from: String, to: String, target: String, at_clock: float = -1.0, army_id: int = -1) -> Dictionary:
+	var block: String = joint_block_reason(from, to, target)
+	if block != "":
+		return {"accepted": false, "reason": block}
+	var mine: Army = _op_army(from, army_id, not _is_human(from))
+	if mine == null:
+		return {"accepted": false, "reason": "You need a free army of %d+ units" % int(AllianceOps.c("joint_ops", "min_units", 4))
+			if from == PLAYER_TOWN else "No army to send"}
+	ops.bump("joint_proposed")
+	if from == PLAYER_TOWN:
+		ops.bump("joint_player_proposed")
+	var launch: float = maxf(clock, at_clock)
+	if _is_human(to):
+		ops.bump("joint_to_player")
+		var text: String = "%s asks you to attack %s together%s" % [owner_name(from), site(target).display_name,
+			"" if launch <= clock + 1.0 else " at %s" % format_clock(launch)]
+		var p: Dictionary = treaties.add_proposal("joint_op", from, to, {"target": target, "launch_at": launch, "army": mine.id}, clock, text)
+		_lord_say(from, "propose", {"deal": "a joint attack on %s" % site(target).display_name}, true)
+		log_event(text)
+		proposal_received.emit(p)
+		treaties_changed.emit()
+		return {"accepted": false, "pending": p, "reason": "Waiting for your answer"}
+	var theirs: Army = _op_army(to, -1, not _is_human(to))
+	var v: Dictionary = AllianceOps.judge_joint(_joint_ctx(to, from, target, theirs))
+	if not bool(v["accept"]):
+		ops.bump("joint_refused")
+		if theirs != null and theirs.disband_on_return and theirs.location() == theirs.origin:
+			disband_army(theirs.id)
+		if from == PLAYER_TOWN:
+			_lord_say(to, "refuse", {}, true)
+			log_event("%s refuses the joint attack: %s" % [owner_name(to), String(v["reason"])])
+		if not _is_human(from) and mine.disband_on_return and mine.location() == mine.origin:
+			disband_army(mine.id)
+		return {"accepted": false, "reason": String(v["reason"])}
+	var o: Dictionary = _start_joint_op(from, to, target, launch, mine, theirs)
+	if o.is_empty():
+		return {"accepted": false, "reason": "No road to the target"}
+	if from == PLAYER_TOWN:
+		_lord_say(to, "thanks", {}, true)
+		log_event("%s agrees (%s): joint attack on %s, arrival %s" % [owner_name(to), String(v["reason"]),
+			site(target).display_name, format_clock(float(o["arrive_at"]))])
+	return {"accepted": true, "reason": String(v["reason"]), "op": o}
+
+
+## Seconds `a` needs from where it stands to `to_node` (INF when no road).
+func _travel(a: Army, to_node: String) -> float:
+	if a.location() == to_node:
+		return 0.0
+	var r: Dictionary = a.route_to(to_node, roads)
+	if (r["path"] as Array).is_empty():
+		return INF
+	return Army.eta_for(float(r["length"]) - float(r["travelled"]), a.units) + a.reform_left
+
+
+## Plans the op: staging node per leg (the last road node before the target)
+## and departures offset so both legs arrive at the same time.
+func _start_joint_op(a_owner: String, b_owner: String, target: String, launch: float, aa: Army, ab: Army) -> Dictionary:
+	var legs: Dictionary = {}
+	for pair: Array in [[a_owner, aa], [b_owner, ab]]:
+		var ar: Army = pair[1]
+		var r: Dictionary = ar.route_to(target, roads)
+		var path: Array = r["path"]
+		if path.is_empty():
+			return {}
+		var stage: String = String(path[path.size() - 2]) if path.size() >= 3 else (ar.location() if ar.location() != "" else String(path[0]))
+		var stage_travel: float = Army.eta_for(roads.path_length(roads.shortest_path(stage, target)), ar.units)
+		legs[String(pair[0])] = {"army": ar.id, "stage": stage, "travel": _travel(ar, target),
+			"stage_travel": stage_travel, "depart": 0.0, "staged": false, "departed": false, "arrived_at": -1.0}
+	var sch: Dictionary = AllianceOps.schedule(legs, launch)
+	for k: String in legs:
+		legs[k]["depart"] = float(sch["depart"][k])
+	var s: Town = site(target)
+	var o: Dictionary = {"id": ops.next_id(), "a": a_owner, "b": b_owner, "target": target, "target_owner": s.owner,
+		"launch_at": launch, "arrive_at": float(sch["arrive_at"]), "state": "planned", "created": clock, "won": false, "legs": legs}
+	ops.ops.append(o)
+	ops.bump("joint_accepted")
+	if a_owner == PLAYER_TOWN or b_owner == PLAYER_TOWN:
+		ops.bump("joint_player_accepted")
+	diplomacy.change(a_owner, b_owner, 3)
+	joint_op_changed.emit(o)
+	return o
+
+
+## Seconds until the op's armies hit the target (shared countdown).
+func joint_countdown(o: Dictionary) -> float:
+	return maxf(float(o.get("arrive_at", clock)) - clock, 0.0)
+
+
+## Open joint attacks the player is part of (for the HUD countdown).
+func player_joint_ops() -> Array[Dictionary]:
+	return ops.open_ops_of(PLAYER_TOWN)
+
+
+## Army ids in open joint ops (map / minimap highlight).
+func joint_op_army_ids() -> Array[int]:
+	var out: Array[int] = []
+	for o: Dictionary in ops.open_ops():
+		for k: String in o["legs"]:
+			out.append(int(o["legs"][k]["army"]))
+	return out
+
+
+## `by` backs out of a promised joint attack: trust and a grudge with the ally.
+func cancel_joint_attack(by: String, op_id: int) -> bool:
+	var o: Dictionary = ops.op(op_id)
+	if o.is_empty() or not AllianceOps.is_open(o) or not (o["legs"] as Dictionary).has(by):
+		return false
+	_break_op(o, by, "called off")
+	return true
+
+
+func _break_op(o: Dictionary, by: String, why: String) -> void:
+	o["state"] = "broken"
+	o["broken_by"] = by
+	ops.bump("joint_broken")
+	var other: String = String(o["b"]) if String(o["a"]) == by else String(o["a"])
+	diplomacy.change(by, other, int(AllianceOps.c("joint_ops", "break_relation", -30)))
+	rivalry.hurt_by(other, by, AllianceOps.c("joint_ops", "break_grudge", 3.0))
+	if by == PLAYER_TOWN or other == PLAYER_TOWN:
+		log_event("Joint attack on %s %s by %s: trust with %s falls" % [_op_place(o), why, _them_name(by), _them_name(other)])
+	if other != PLAYER_TOWN:
+		_lord_say(other, "betrayed", {}, true)
+	# Legs still waiting go home.
+	for k: String in o["legs"]:
+		var ar: Army = army(int(o["legs"][k]["army"]))
+		if ar != null and not bool(o["legs"][k]["departed"]) and ar.engagement_id < 0 and ar.location() != ar.origin \
+				and order_block_reason(ar.id, Army.Order.RETURN) == "":
+			issue_order(ar.id, Army.Order.RETURN)
+	joint_op_changed.emit(o)
+
+
+func _op_place(o: Dictionary) -> String:
+	var s: Town = site(String(o["target"]))
+	return s.display_name if s != null else String(o["target"])
+
+
+func _ops_step() -> void:
+	var radius: float = float(Defs.mil("engagement_radius"))
+	for o: Dictionary in ops.open_ops():
+		var s: Town = site(String(o["target"]))
+		if s == null:
+			o["state"] = "failed"
+			ops.bump("joint_failed")
+			continue
+		if s.owner == String(o["a"]) or s.owner == String(o["b"]):
+			_finish_op(o, true)
+			continue
+		var all_arrived: bool = true
+		var any_fighting: bool = false
+		for k: String in o["legs"]:
+			var leg: Dictionary = o["legs"][k]
+			var ar: Army = army(int(leg["army"]))
+			if ar == null or not armies.has(ar) or ar.owner != k:
+				if not bool(leg["departed"]):
+					_break_op(o, k, "abandoned")
+					break
+				if float(leg["arrived_at"]) < 0.0:
+					leg["arrived_at"] = clock
+				continue
+			if ar.engagement_id >= 0:
+				any_fighting = true
+			if not bool(leg["departed"]):
+				if not bool(leg["staged"]) and clock >= float(o["launch_at"]):
+					leg["staged"] = true
+					var stage: String = String(leg["stage"])
+					if ar.location() != stage and order_block_reason(ar.id, Army.Order.HALT, stage) == "":
+						issue_order(ar.id, Army.Order.HALT, stage)
+				elif bool(leg["staged"]) and ar.order != Army.Order.HALT and ar.engagement_id < 0 \
+						and ar.state != Army.State.IDLE:
+					# Ordered away from the plan by its lord.
+					_break_op(o, k, "abandoned")
+					break
+				if clock >= float(leg["depart"]) and ar.engagement_id < 0:
+					if order_block_reason(ar.id, Army.Order.ATTACK, String(o["target"])) == "" \
+							and issue_order(ar.id, Army.Order.ATTACK, String(o["target"])):
+						leg["departed"] = true
+						o["state"] = "marching"
+					elif clock > float(leg["depart"]) + AllianceOps.c("joint_ops", "max_wait_s", 240.0):
+						_break_op(o, k, "could not march")
+						break
+				all_arrived = false
+				continue
+			if float(leg["arrived_at"]) < 0.0:
+				var p: Vector3 = ar.position(roads)
+				var tp: Vector3 = roads.position_of(String(o["target"]))
+				if ar.engagement_id >= 0 or ar.location() == String(o["target"]) \
+						or Vector2(p.x, p.z).distance_to(Vector2(tp.x, tp.z)) <= radius:
+					leg["arrived_at"] = clock
+				elif ar.mode == Army.Mode.RETURN:
+					leg["arrived_at"] = clock
+				else:
+					all_arrived = false
+		if not AllianceOps.is_open(o):
+			continue
+		if all_arrived and not any_fighting:
+			_finish_op(o, s.owner == String(o["a"]) or s.owner == String(o["b"]))
+		elif clock > float(o["arrive_at"]) + AllianceOps.c("joint_ops", "timeout_s", 300.0):
+			_finish_op(o, false)
+
+
+func _finish_op(o: Dictionary, won: bool) -> void:
+	var departed: int = 0
+	for k: String in o["legs"]:
+		if bool(o["legs"][k]["departed"]):
+			departed += 1
+			if float(o["legs"][k]["arrived_at"]) < 0.0:
+				o["legs"][k]["arrived_at"] = clock
+	if departed == 0:
+		o["state"] = "failed"
+		ops.bump("joint_failed")
+		joint_op_changed.emit(o)
+		return
+	o["state"] = "done"
+	o["won"] = won
+	ops.bump("joint_executed")
+	if String(o["a"]) == PLAYER_TOWN or String(o["b"]) == PLAYER_TOWN:
+		ops.bump("joint_player_joined")
+	var sp: float = AllianceOps.spread(o)
+	o["spread"] = sp
+	if sp >= 0.0:
+		ops.bump("joint_spread_sum", roundi(sp))
+		ops.stats["joint_spread_max"] = maxi(int(ops.stats.get("joint_spread_max", 0)), roundi(sp))
+	if won:
+		ops.bump("joint_won")
+	diplomacy.change(String(o["a"]), String(o["b"]), int(AllianceOps.c("joint_ops", "keep_relation", 8)))
+	if String(o["a"]) == PLAYER_TOWN or String(o["b"]) == PLAYER_TOWN:
+		log_event("Joint attack on %s %s (arrivals %ds apart)" % [_op_place(o), "won" if won else "ended", maxi(roundi(sp), 0)])
+	joint_op_changed.emit(o)
+
+
+## The player answers an AI ally's joint-attack card.
+func _answer_joint_card(p: Dictionary, answer: String) -> Dictionary:
+	var from: String = String(p["from"])
+	var terms: Dictionary = p["terms"]
+	var target: String = String(terms.get("target", ""))
+	if answer != "accept":
+		diplomacy.change(from, PLAYER_TOWN, int(AllianceOps.c("joint_ops", "refuse_relation", -3)))
+		var theirs: Army = army(int(terms.get("army", -1)))
+		if theirs != null and theirs.disband_on_return and theirs.location() == theirs.origin:
+			disband_army(theirs.id)
+		ops.bump("joint_refused")
+		return {"ok": true, "text": "Declined the joint attack"}
+	var block: String = joint_block_reason(from, PLAYER_TOWN, target)
+	var ally_army: Army = army(int(terms.get("army", -1)))
+	if ally_army == null or ally_army.owner != from:
+		ally_army = _op_army(from, -1, true)
+	var mine: Army = _op_army(PLAYER_TOWN)
+	if block == "" and mine == null:
+		block = "You need a free army of %d+ units" % int(AllianceOps.c("joint_ops", "min_units", 4))
+	if block == "" and ally_army == null:
+		block = "%s has no army left" % owner_name(from)
+	if block != "":
+		return {"ok": false, "text": block}
+	var o: Dictionary = _start_joint_op(from, PLAYER_TOWN, target, maxf(clock, float(terms.get("launch_at", clock))), ally_army, mine)
+	if o.is_empty():
+		return {"ok": false, "text": "No road to the target"}
+	_lord_say(from, "thanks", {}, true)
+	return {"ok": true, "text": "Joint attack on %s with %s: %s arrives at %s" % [_op_place(o), owner_name(from),
+		mine.name, format_clock(float(o["arrive_at"]))]}
+
+
+## AI lords ask an ally (another AI or the player) to attack together.
+func _ai_joint_step() -> void:
+	if clock < AllianceOps.c("joint_ops", "first_s", 300.0):
+		return
+	for me: String in _arc_ai_owners():
+		if clock < float(ops.next_joint.get(me, 0.0)):
+			continue
+		ops.next_joint[me] = clock + AllianceOps.c("joint_ops", "every_s", 150.0) * (0.75 + treaties.rng.randf() * 0.5)
+		if not warnings_for(me).is_empty() or near_victory(me):
+			continue
+		for ally: String in diplomacy.allies_of(me):
+			if ops.has_open_between(me, ally) or towns_held(ally) == 0:
+				continue
+			var target: String = _joint_site(me, ally)
+			if target == "" or joint_block_reason(me, ally, target) != "":
+				continue
+			propose_joint_attack(me, ally, target)
+			break
+
+
+## The site two allies would best attack together: a town of the crown
+## leader / worst grudge closest to `a`.
+func _joint_site(a: String, b: String) -> String:
+	var lord: String = _joint_target(a, b)
+	if lord == "" or diplomacy.allied(lord, a) or diplomacy.allied(lord, b) or at_peace(a, lord) or at_peace(b, lord):
+		lord = ""
+		for o: String in lords():
+			if o != a and o != b and towns_held(o) > 0 and not at_peace(a, o) and not at_peace(b, o):
+				lord = o
+				break
+	if lord == "":
+		return ""
+	var home: Town = _first_town_of(a)
+	var best: String = ""
+	var best_d: float = INF
+	for s: Town in _arc_sites():
+		if s.owner != lord:
+			continue
+		var d: float = roads.path_length(roads.shortest_path(home.id, s.id)) if home != null else 0.0
+		if d < best_d:
+			best_d = d
+			best = s.id
+	return best
+
+
+# --- aid and defence ---
+
+## `town_id`'s owner is warned of attacker `a`: its allies are told, and the
+## victim asks them for aid (AI victims; the player asks with request_aid).
+func _aid_on_warned(a: Army, town_id: String) -> void:
+	if not arc_enabled or a == null:
+		return
+	var t: Town = site(town_id)
+	if t == null or t.owner == "neutral" or a.owner == t.owner:
+		return
+	for ally: String in diplomacy.allies_of(t.owner):
+		if ally == a.owner:
+			continue
+		if ally == PLAYER_TOWN:
+			ops.bump("ally_attack_alerts")
+			log_event("Your ally %s is under attack at %s!" % [owner_name(t.owner), t.display_name])
+			ally_under_attack.emit(t.owner, town_id, a.id)
+		if t.owner != PLAYER_TOWN and ai_enabled:
+			request_aid(t.owner, ally, town_id, a.id)
+	if t.owner == PLAYER_TOWN and _player_is_ai() and ai_enabled:
+		for ally: String in diplomacy.allies_of(PLAYER_TOWN):
+			request_aid(PLAYER_TOWN, ally, town_id, a.id)
+
+
+## "" when `from` may ask `to` for aid at `town_id`.
+func aid_block_reason(from: String, to: String, town_id: String = "") -> String:
+	if not diplomacy.allied(from, to):
+		return "Only allies send aid"
+	var key: String = "%s|%s" % [from, to]
+	if clock < float(ops.aid_cooldown.get(key, -1000.0)) + AllianceOps.c("aid", "cooldown_s", 90.0):
+		return "You asked %s recently" % owner_name(to)
+	if town_id != "" and site(town_id) == null:
+		return "No such town"
+	if warnings_for(from).is_empty() and town_id == "":
+		return "You are not under attack"
+	return ""
+
+
+## The first of `owner`'s sites an enemy marches on, or "".
+func _attacked_site(owner: String) -> String:
+	for w: Army in warnings_for(owner):
+		var d: Dictionary = warnings.get(w.id, {})
+		var tid: String = String(d.get("town", w.order_target))
+		if site(tid) != null and site(tid).owner == owner:
+			return tid
+	return ""
+
+
+## `from` asks its ally `to` for aid at `town_id` (default: its attacked town).
+## AI allies answer now: {"answer": army|gold|grain|refuse|pending, "reason"}.
+func request_aid(from: String, to: String, town_id: String = "", attacker_id: int = -1) -> Dictionary:
+	if town_id == "":
+		town_id = _attacked_site(from)
+	var block: String = aid_block_reason(from, to, town_id)
+	if block != "":
+		return {"answer": "refuse", "reason": block, "blocked": true}
+	if town_id == "":
+		town_id = _first_town_of(from).id
+	ops.aid_cooldown["%s|%s" % [from, to]] = clock
+	ops.bump("aid_requests")
+	if from == PLAYER_TOWN:
+		ops.bump("aid_player_requested")
+	if _is_human(to):
+		ops.bump("aid_to_player")
+		var r: Dictionary = ops.add_aid_request(from, to, town_id, attacker_id, clock)
+		var text: String = "%s begs your aid at %s" % [owner_name(from), site(town_id).display_name]
+		var p: Dictionary = treaties.add_proposal("aid", from, to, {"town": town_id, "request": int(r["id"])}, clock, text)
+		p["expires"] = float(r["expires"])
+		_lord_say(from, "plea", {"place": site(town_id).display_name}, true)
+		log_event(text)
+		aid_requested.emit(r)
+		proposal_received.emit(p)
+		treaties_changed.emit()
+		return {"answer": "pending", "reason": "Waiting for your answer"}
+	var v: Dictionary = _judge_aid(to, from, town_id, attacker_id)
+	var answer: String = String(v["answer"])
+	if answer != "refuse" and not _send_aid(to, from, town_id, answer):
+		answer = "refuse"
+		v["reason"] = "I have nothing to send"
+	_note_aid_answer(to, from, answer)
+	if from == PLAYER_TOWN:
+		if answer == "refuse":
+			_lord_say(to, "refuse", {}, true)
+		else:
+			_lord_say(to, "aid", {"place": site(town_id).display_name}, true)
+		log_event("%s %s (%s)" % [owner_name(to), {"army": "sends an army to help", "gold": "sends gold",
+			"grain": "sends grain", "refuse": "refuses aid"}[answer], String(v["reason"])])
+	return {"answer": answer, "reason": String(v["reason"])}
+
+
+func _judge_aid(me: String, from: String, town_id: String, attacker_id: int) -> Dictionary:
+	var home: Town = _first_town_of(me)
+	var att: Army = army(attacker_id)
+	var att_pow: float = AiController.power(att.units) if att != null else 10.0
+	var ctx: Dictionary = {"relation": diplomacy.relation(me, from), "threatened": not warnings_for(me).is_empty(),
+		"ratio": (AiController.power(home.units) / maxf(att_pow, 1.0)) if home != null else 0.0,
+		"gold": Treasury.gold(home) if home != null else 0, "grain": float(home.stock.get("grain", 0.0)) if home != null else 0.0,
+		"betrayed_me": treaties.betrayals_by(from, me), "roll": treaties.rng.randf()}
+	return AllianceOps.judge_aid(ctx)
+
+
+func _note_aid_answer(by: String, to: String, answer: String) -> void:
+	ops.note_aid(by, to, answer, clock)
+	match answer:
+		"army":
+			ops.bump("aid_army")
+		"gold", "grain":
+			ops.bump("aid_gold")
+		"ignore":
+			ops.bump("aid_ignored")
+		_:
+			ops.bump("aid_refused")
+	var rel: int = int(AllianceOps.c("aid", "answer_relation", 10)) if answer in ["army", "gold", "grain"] \
+		else int(AllianceOps.c("aid", "ignore_relation", -10)) if answer == "ignore" \
+		else int(AllianceOps.c("aid", "refuse_relation", -4))
+	diplomacy.change(by, to, rel)
+	diplomacy_changed.emit()
+
+
+## `by` sends `kind` aid (army / gold / grain) to `to` at `town_id`.
+func _send_aid(by: String, to: String, town_id: String, kind: String) -> bool:
+	var home: Town = _first_town_of(by)
+	var dest: Town = _first_town_of(to)
+	if home == null or dest == null:
+		return false
+	match kind:
+		"gold":
+			return gift(home.id, to, "gold", AllianceOps.c("aid", "gold", 40.0))
+		"grain":
+			return gift(home.id, to, "grain", AllianceOps.c("aid", "grain", 60.0))
+		"army":
+			var ar: Army = null
+			if _is_human(by) or by == PLAYER_TOWN:
+				ar = _op_army(by)
+			if ar == null:
+				var share: float = AllianceOps.c("aid", "share", 0.5)
+				var units: Dictionary = {}
+				for u: String in home.units:
+					var n: int = int(floor(int(home.units[u]) * share))
+					if n > 0:
+						units[u] = n
+				if Town.count_units(units) < int(AllianceOps.c("aid", "min_units", 3)):
+					return false
+				ar = create_army(home.id, units)
+				if ar == null:
+					return false
+				if not _is_human(by):
+					ar.disband_on_return = true
+			if order_block_reason(ar.id, Army.Order.DEFEND_WALLS, town_id) != "" \
+					or not issue_order(ar.id, Army.Order.DEFEND_WALLS, town_id):
+				if ar.disband_on_return:
+					disband_army(ar.id)
+				return false
+			treaties.bump("defence_joins")
+			log_event("%s marches to defend %s (aid)" % [owner_name(by), site(town_id).display_name])
+			return true
+	return false
+
+
+## The player answers an ally's aid card: send an army (else gold, else grain).
+func _answer_aid_card(p: Dictionary, answer: String) -> Dictionary:
+	var from: String = String(p["from"])
+	var town_id: String = String((p["terms"] as Dictionary).get("town", ""))
+	ops.aid_requests.erase(ops.aid_request(int((p["terms"] as Dictionary).get("request", -1))))
+	if answer != "accept":
+		_note_aid_answer(PLAYER_TOWN, from, "refuse")
+		return {"ok": true, "text": "You refuse %s's plea" % owner_name(from)}
+	for kind: String in ["army", "gold", "grain"]:
+		if _send_aid(PLAYER_TOWN, from, town_id, kind):
+			_note_aid_answer(PLAYER_TOWN, from, kind)
+			ops.bump("aid_player_answered")
+			_lord_say(from, "thanks", {}, true)
+			return {"ok": true, "text": "You send %s to %s" % ["an army" if kind == "army" else kind, owner_name(from)]}
+	return {"ok": false, "text": "Nothing to send: no free army, %d gold or %d grain" % [
+		int(AllianceOps.c("aid", "gold", 40.0)), int(AllianceOps.c("aid", "grain", 60.0))]}
+
+
+## Card answers for issue #191 kinds ("joint_op", "aid"); {} for treaties.
+func _answer_ops_card(p: Dictionary, answer: String) -> Dictionary:
+	match String(p["kind"]):
+		"joint_op":
+			return _answer_joint_card(p, answer)
+		"aid":
+			return _answer_aid_card(p, answer)
+	return {}
+
+
+## Expired joint / aid cards: an ignored plea costs trust and honour.
+func _ops_expire_card(p: Dictionary) -> void:
+	match String(p["kind"]):
+		"aid":
+			ops.aid_requests.erase(ops.aid_request(int((p["terms"] as Dictionary).get("request", -1))))
+			_note_aid_answer(PLAYER_TOWN, String(p["from"]), "ignore")
+			log_event("You ignored %s's plea for aid (trust and honour fall)" % owner_name(String(p["from"])))
+		"joint_op":
+			diplomacy.change(String(p["from"]), PLAYER_TOWN, int(AllianceOps.c("joint_ops", "refuse_relation", -3)))
+			ops.bump("joint_refused")
+
+
+# --- always-assigned troops and army transfers ---
+
+## True when `owner`'s trained units must always be in an army (the human
+## player; AI lords keep a garrison pool their controllers form armies from).
+func always_assigned(owner: String) -> bool:
+	return _is_human(owner) and not stress_test
+
+
+## The rally army of `town_id` (new recruits join it), or null.
+func rally_army(town_id: String) -> Army:
+	var t: Town = town(town_id)
+	if t == null or t.rally_army < 0:
+		return null
+	var a: Army = army(t.rally_army)
+	if a == null or not armies.has(a) or a.owner != t.owner or a.origin != town_id:
+		return null
+	return a
+
+
+func set_rally_army(town_id: String, army_id: int) -> bool:
+	var t: Town = town(town_id)
+	if t == null:
+		return false
+	if army_id < 0:
+		t.rally_army = -1
+		armies_changed.emit()
+		return true
+	var a: Army = army(army_id)
+	if a == null or a.owner != t.owner or a.origin != town_id or a.name == "":
+		return false
+	t.rally_army = army_id
+	t.train_spawn_to = str(army_id)
+	armies_changed.emit()
+	return true
+
+
+## The town's home army: its oldest formed army standing in town, created
+## ("Home Guard") when there is none and the cap allows.
+func home_army(town_id: String, create: bool = true) -> Army:
+	var t: Town = town(town_id)
+	if t == null:
+		return null
+	for a: Army in armies_of_town(town_id):
+		if a.location() == town_id and a.state != Army.State.MARCHING and a.engagement_id < 0:
+			return a
+	if not create or t.units.is_empty() or army_cap_reason(town_id) != "":
+		return null
+	var na: Army = create_army(town_id, t.units.duplicate())
+	return na
+
+
+## Moves loose garrison units of an always-assigned town into its rally army
+## (when home) or home army, else walks them to the rally army. Returns the
+## number moved.
+func assign_loose_units(t: Town) -> int:
+	if t == null or not always_assigned(t.owner) or t.units.is_empty():
+		return 0
+	var loose: Dictionary = _clean_units(t.units)
+	var n: int = Town.count_units(loose)
+	if n <= 0:
+		t.units = {}
+		return 0
+	var dest: Army = rally_army(t.id)
+	if dest != null and not _can_join_army_now(dest, t.id):
+		dest = null
+	if dest == null:
+		dest = home_army(t.id, false)
+	if dest == null:
+		dest = home_army(t.id, true)
+		if dest != null:
+			return n
+	if dest != null and _can_join_army_now(dest, t.id):
+		Town.add_units(t.units, loose, -1)
+		Town.add_units(t.away, loose)
+		dest.dilute_veterancy(dest.size(), n)
+		Town.add_units(dest.units, loose)
+		dest.speed = Army.march_speed(dest.units)
+		dest.peak_size = maxi(dest.peak_size, dest.size())
+		armies_changed.emit()
+		return n
+	# Every army is out and the cap is full: walk to the rally / oldest army.
+	var far: Army = rally_army(t.id)
+	if far == null:
+		var formed: Array[Army] = armies_of_town(t.id)
+		far = formed[0] if not formed.is_empty() else null
+	if far == null:
+		return 0
+	Town.add_units(t.units, loose, -1)
+	_spawn_walker(t, far, loose)
+	armies_changed.emit()
+	return n
+
+
+## Units of always-assigned owners that sit in no army (should be 0).
+func unassigned_units(owner: String = PLAYER_TOWN) -> int:
+	var n: int = 0
+	for id: String in town_order:
+		var t: Town = towns[id]
+		if t.owner == owner:
+			n += Town.count_units(_clean_units(t.units))
+	return n
+
+
+func _assign_step() -> void:
+	for id: String in town_order:
+		var t: Town = towns[id]
+		if always_assigned(t.owner) and not t.units.is_empty() and siege_at(id) == null:
+			assign_loose_units(t)
+
+
+## "" when `count` of `unit` can move from army `src_id` to `dst_id`.
+func transfer_block_reason(src_id: int, dst_id: int, unit: String = "", count: int = 1) -> String:
+	var src: Army = army(src_id)
+	var dst: Army = army(dst_id)
+	if src == null or dst == null or src == dst:
+		return "Pick two armies"
+	if src.owner != dst.owner:
+		return "Not your army"
+	if src.origin != dst.origin:
+		return "Armies of different towns"
+	if src.engagement_id >= 0 or dst.engagement_id >= 0:
+		return "In battle"
+	if not co_located(src, dst):
+		return "Armies must stand at the same place"
+	if unit != "" and (count <= 0 or count > int(src.units.get(unit, 0))):
+		return "Not enough units"
+	return ""
+
+
+## Moves `units` from army `src_id` to `dst_id` (same place). An emptied
+## source army merges away. Returns true on success.
+func transfer_units(src_id: int, dst_id: int, p_units: Dictionary) -> bool:
+	var picked: Dictionary = _clean_units(p_units)
+	if picked.is_empty():
+		return false
+	for u: String in picked:
+		if transfer_block_reason(src_id, dst_id, u, int(picked[u])) != "":
+			return false
+	var src: Army = army(src_id)
+	var dst: Army = army(dst_id)
+	if Town.count_units(picked) >= src.size():
+		return merge_armies(src_id, dst_id) and _after_transfer(dst)
+	dst.veterancy = Commander.vet_merge(dst.veterancy, dst.size(), src.veterancy, Town.count_units(picked))
+	Town.add_units(src.units, picked, -1)
+	src.units = _clean_units(src.units)
+	Town.add_units(dst.units, picked)
+	for a: Army in [src, dst]:
+		a.speed = Army.march_speed(a.units)
+		a.peak_size = maxi(a.peak_size, a.size())
+	return _after_transfer(dst)
+
+
+func _after_transfer(dst: Army) -> bool:
+	var t: Town = town(dst.origin)
+	if t != null and t.rally_army >= 0 and army(t.rally_army) == null:
+		t.rally_army = dst.id
+	armies_changed.emit()
+	return true
+
+
+## Split half of every stack (at least one unit stays) into a new army.
+func split_half(army_id: int) -> Army:
+	var a: Army = army(army_id)
+	if a == null:
+		return null
+	var half: Dictionary = {}
+	for u: String in a.units:
+		var n: int = int(a.units[u]) / 2
+		if n > 0:
+			half[u] = n
+	var out: Army = split_army(army_id, half)
+	if out != null:
+		armies_changed.emit()
+	return out
+
+
+## Formed armies of `owner` standing with army `army_id` (transfer targets).
+func transfer_partners(army_id: int) -> Array[Army]:
+	var out: Array[Army] = []
+	var a: Army = army(army_id)
+	if a == null:
+		return out
+	for b: Army in armies_of(a.owner):
+		if b != a and b.name != "" and transfer_block_reason(a.id, b.id) == "":
+			out.append(b)
+	return out
