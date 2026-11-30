@@ -4,8 +4,8 @@ The late-game stress scene loads five Town Hall 3 / Wall 3 towns with town life 
 
 ## Reproduce
 
-- Export with `./tools/export_web.sh` and serve `build/web` over HTTP. Open `/?stress=late&frames=30` for the strategic view. Add `&view=close` to frame the siege. Use `&quality=low`, `medium`, or `high` to fix the preset for the run. Use `&auto=1` without a fixed preset to exercise the web quality sampler in a fresh browser profile.
-- On desktop, run `godot -- --stress-late --stress-frames=30`. Add `--stress-close` for the siege view and `--stress-quality=low|medium|high` to fix the preset. `--stress-seconds=N` runs the live workload for a set duration. The original single-siege fixture remains available with `--stress` or `?stress=1`.
+- Export with `./tools/export_web.sh` and serve `build/web` over HTTP. Open `/?stress=late&frames=30` for the strategic view. Add `&view=close` to frame the siege. Use `&quality=low`, `medium`, or `high` to fix the preset for the run. Use `&scale=1` with a preset to compare at native 3D resolution. Use `&auto=1` without a fixed preset to exercise the web quality sampler in a fresh browser profile.
+- On desktop, run `godot -- --stress-late --stress-frames=30`. Add `--stress-close` for the siege view and `--stress-quality=low|medium|high` to fix the preset and `--stress-scale=1` for native resolution. `--stress-seconds=N` runs the live workload for a set duration. The original single-siege fixture remains available with `--stress` or `?stress=1`.
 - Fixed-frame runs warm up for 30 frames and advance the game by 1/12 s each frame. They keep the configured graphics preset unless the web sampler is explicitly enabled. The console summary averages wall-clock frame time and rendering draw calls over the sampled frames. Node and object counts use Godot's global performance monitors. The object count includes resources as well as nodes. [Godot RenderingServer reference](https://docs.godotengine.org/en/stable/classes/class_renderingserver.html)
 
 ## Original rendering pass
@@ -52,3 +52,18 @@ Both builds used the single-threaded Godot 4.7.2 GL Compatibility export with Ch
 | Remodeled Classic | 278.33 | 708.3 | 3279.1 | 9569.9 |
 
 Classic bakes its roads, bridge and ford geometry, and fixed props into static meshes. Pines, broadleaves, and rocks use six MultiMesh batches. The remodeled view used about 8% more frame time and 5.5% more draw calls in this software-rendered sample. GPU hardware frame rates were not measured.
+
+## Classic scenery and graphics settings (#198)
+
+The before and after builds ran on the same four-vCPU Intel Xeon 6975P-C runner, using the single-threaded Godot 4.7.2 GL Compatibility export in Chromium 158 at 1280 × 720. ANGLE used Mesa 26.0.8 llvmpipe. The workload used five towns, ten armies, three battles and 540 soldiers, with 30 warm-up frames and 30 measured frames. The match clock reached about 5.1 s in each run.
+
+| Strategic Low | 3D scale | Mean frame time (ms) | Draw calls | Nodes | Objects |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Remodeled Classic, `48ab25b` | 100% | 194.07 | 708.3 | 3492.1 | 10105.9 |
+| Scenery pass, same resolution | 100% | 182.63 | 706.3 | 3478.1 | 10092.9 |
+| Scenery pass, Low default | 80% | 177.77 | 706.3 | 3478.1 | 10092.9 |
+| Fresh profile, Auto selected Low | 80% | 175.37 | 706.3 | 3608.1 | 10312.9 |
+
+At equal resolution, mean frame time fell by 5.9%. The Low default cut 8.4% and finished below the original 257.80 ms Classic result. Compare the rows above to isolate the improvement on the current runner. The earlier checks used a different host.
+
+Spatial batches let the renderer cull foliage in groups. Low uses simple crowns throughout the map, while Medium and High use the full tree models near the camera. Roadside props and rocks disappear at strategic distance, scenery stops casting shadows, and distant town-life updates cap at 4 Hz. Auto selected Low during stress warm-up and retained some pools created with the initial High tier. A separate fresh profile also selected and saved Low on the title screen before any match started.

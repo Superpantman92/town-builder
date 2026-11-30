@@ -82,10 +82,7 @@ func _ready() -> void:
 
 ## Lord colour (the minimap's: player blue, else the town colour).
 static func _color(owner: String) -> Color:
-	if owner == Game.PLAYER_TOWN:
-		return Color(0.25, 0.5, 1.0)
-	var t: Town = Game._first_town_of(owner)
-	return t.color if t != null else Palette.NEUTRAL
+	return MapOverlay.owner_color(owner)
 
 
 func _crest(parent: Control, px: int) -> TextureRect:

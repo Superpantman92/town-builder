@@ -42,9 +42,9 @@ class CrownChart extends Control:
 
 	static func color_of(o: String) -> Color:
 		if o == Game.PLAYER_TOWN:
-			return Color(0.35, 0.6, 1.0)
+			return Palette.lord(o, Color(0.35, 0.6, 1.0))
 		var t: Town = Game.town(o)
-		return t.color if t != null else Color.GRAY
+		return Palette.lord(o, t.color if t != null else Color.GRAY)
 
 
 func _ready() -> void:

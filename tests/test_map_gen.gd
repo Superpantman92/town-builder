@@ -238,12 +238,21 @@ func test_classic_scenery_keeps_roads_and_town_plots_clear() -> void:
 	add_child_autofree(world)
 	assert_not_null(world.get_node_or_null("ClassicScenery"))
 	assert_not_null(world.get_node_or_null("ClassicRoads"))
-	var batches: int = 0
-	for child: Node in world.get_children():
-		if child is MultiMeshInstance3D:
-			batches += 1
-	assert_eq(batches, 6, "pines, broadleaves and rocks are instanced by mesh part")
-
+	var trees: int = 0
+	var rocks: int = 0
+	for batch: MultiMeshInstance3D in world._foliage:
+		trees += batch.multimesh.instance_count
+		assert_gt(batch.visibility_range_end, batch.visibility_range_begin)
+	for batch: MultiMeshInstance3D in world._rocks:
+		rocks += batch.multimesh.instance_count
+		assert_eq(batch.visibility_range_end, WorldDetail.SMALL_PROP_RANGE)
+		assert_eq(batch.cast_shadow, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+	assert_eq(trees, ClassicScenery.TREE_COUNT, "each tree has one position across the distance-culled batches")
+	assert_eq(rocks, ClassicScenery.ROCK_COUNT)
+	for prop: String in ["Signpost", "Milestone"]:
+		var batch: MultiMeshInstance3D = world.get_node(prop)
+		assert_gt(batch.multimesh.instance_count, 1, "repeated roadside props share a batch")
+		assert_gt(batch.visibility_range_end, 0.0)
 	var instances: Dictionary = ClassicScenery.scatter(roads, Game.map_data, props, Game.map_extent())
 	var river: Dictionary = Game.map_data["river"]
 	var points: Array[Vector3] = MapScenery.river_points(river)

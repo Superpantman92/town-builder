@@ -218,13 +218,14 @@ static func side_color(e: Engagement, side: int) -> Color:
 		# The garrison fights in the town's colours.
 		var site: Town = Game.site(e.site_id)
 		if site != null:
-			return Color(0.2, 0.4, 0.85) if site.owner == Game.PLAYER_TOWN else (Color(0.62, 0.32, 0.18) if site.owner == "neutral" else site.color)
+			var usual: Color = Color(0.2, 0.4, 0.85) if site.owner == Game.PLAYER_TOWN else (Color(0.62, 0.32, 0.18) if site.owner == "neutral" else site.color)
+			return Palette.lord(site.owner, usual)
 	for a: Army in e.sides[side]:
 		if a.owner == Game.PLAYER_TOWN:
-			return Color(0.2, 0.4, 0.85)
+			return Palette.lord(a.owner, Color(0.2, 0.4, 0.85))
 		var home: Town = Game.town(a.origin)
 		if home != null:
-			return home.color
+			return Palette.lord(a.owner, home.color)
 	return Color(0.6, 0.6, 0.6)
 
 
@@ -397,6 +398,11 @@ func _update_view(e: Engagement, v: Dictionary, camera: Camera3D, delta: float) 
 		marker.text = "BATTLE"
 	if camera != null:
 		(v["bar"] as Node3D).look_at(camera.global_position, Vector3.UP, true)
+	if v.get("accessible_palette") != Settings.accessible_palette:
+		v["accessible_palette"] = Settings.accessible_palette
+		(v["bar_a"] as MeshInstance3D).material_override = MeshKit.material(side_color(e, 0))
+		(v["bar_b"] as MeshInstance3D).material_override = MeshKit.material(side_color(e, 1))
+		v["detail_wait"] = 0.0
 	if v["balance_time"] != e.sim.time or v["balance_count"] != e.sim.soldiers.size():
 		v["balance_time"] = e.sim.time
 		v["balance_count"] = e.sim.soldiers.size()
@@ -577,6 +583,8 @@ func _update_capture(e: Engagement, v: Dictionary) -> void:
 
 ## Construction dust used by the match scene. Frees itself.
 static func spawn_dust(parent: Node, at: Vector3, amount: int, size: float) -> CPUParticles3D:
+	if not Settings.particles_enabled():
+		return null
 	var viewport: Viewport = parent.get_viewport()
 	var camera: Camera3D = viewport.get_camera_3d() if viewport != null else null
 	if not WorldDetail.near_camera(camera, at, WorldDetail.AMBIENT_DISTANCE, size * 4.0):
@@ -659,7 +667,7 @@ func _build_borders() -> void:
 	mesh.size = Vector3(0.35, 0.06, TAU * r / float(DASHES) * 0.5)
 	for id: String in Game.town_order:
 		var t: Town = Game.town(id)
-		var tint: Color = Color(0.2, 0.4, 0.85) if t.owner == Game.PLAYER_TOWN else t.color
+		var tint: Color = Palette.lord(t.owner, Color(0.2, 0.4, 0.85) if t.owner == Game.PLAYER_TOWN else t.color)
 		tint.a = 0.45
 		var mat := StandardMaterial3D.new()
 		mat.albedo_color = tint

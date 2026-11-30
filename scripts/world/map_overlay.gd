@@ -11,6 +11,9 @@ const ICON_TYPES: Array[String] = ["hill", "forest", "ford", "bridge"]
 var camera_rig: Node3D
 ## site id -> MeshInstance3D territory disc.
 var territories: Dictionary = {}
+var territory_cues: Dictionary[String, MeshInstance3D] = {}
+var _route_marks: MeshInstance3D
+var _track_marks: Dictionary[String, MeshInstance3D] = {}
 ## Terrain icon sprites and road-node labels (shown at strategic zoom).
 var icons: Array[Sprite3D] = []
 var node_labels: Array[Label3D] = []
@@ -24,9 +27,9 @@ static func cfg() -> Dictionary:
 ## Owner colour for map tints (the player's blue, a lord's town colour, neutral).
 static func owner_color(owner: String) -> Color:
 	if owner == Game.PLAYER_TOWN:
-		return Color(0.25, 0.5, 1.0)
+		return Palette.lord(owner, Color(0.25, 0.5, 1.0))
 	var t: Town = Game._first_town_of(owner)
-	return t.color if t != null else Palette.NEUTRAL
+	return Palette.lord(owner, t.color if t != null else Palette.NEUTRAL)
 
 
 ## True when the camera is far enough out for terrain icons.
@@ -80,6 +83,9 @@ func build() -> void:
 	for c: Node in get_children():
 		c.free()
 	territories.clear()
+	territory_cues.clear()
+	_route_marks = null
+	_track_marks.clear()
 	icons.clear()
 	node_labels.clear()
 	if Game.roads == null:
@@ -153,10 +159,93 @@ static func territory_alpha() -> float:
 
 func _recolor() -> void:
 	for id: String in territories:
-		var s: Town = Game.site(id)
-		var c: Color = owner_color(s.owner) if s != null else Palette.NEUTRAL
-		c.a = territory_alpha()
-		((territories[id] as MeshInstance3D).material_override as StandardMaterial3D).albedo_color = c
+		var site: Town = Game.site(id)
+		var owner: String = site.owner if site != null else "neutral"
+		var disc: MeshInstance3D = territories[id]
+		var tint: Color = owner_color(owner)
+		(disc.material_override as StandardMaterial3D).albedo_color = Color(tint, territory_alpha())
+		var cue: MeshInstance3D = territory_cues.get(id)
+		if not Settings.accessible_palette:
+			if cue != null:
+				cue.hide()
+			continue
+		if cue == null:
+			cue = MeshInstance3D.new()
+			cue.name = "TerritoryCue_" + id
+			cue.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			cue.position = disc.position + Vector3.UP * 0.08
+			add_child(cue)
+			territory_cues[id] = cue
+		if cue.get_meta("owner", "") != owner:
+			cue.mesh = _territory_symbols(Palette.lord_shape(owner), (disc.mesh as CylinderMesh).top_radius)
+			cue.set_meta("owner", owner)
+			var material := StandardMaterial3D.new()
+			material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			material.cull_mode = BaseMaterial3D.CULL_DISABLED
+			material.albedo_color = tint
+			cue.material_override = material
+		cue.show()
+	_update_route_marks()
+
+
+static func _territory_symbols(shape: String, radius: float) -> ArrayMesh:
+	var polygon: PackedVector2Array = Palette.marker_points(shape)
+	var triangles: PackedInt32Array = Geometry2D.triangulate_polygon(polygon)
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i: int in 4:
+		var offset: Vector2 = Vector2.from_angle((i + 0.5) * PI * 0.5) * (radius - 3.0)
+		for index: int in triangles:
+			var point: Vector2 = offset + polygon[index] * 2.2
+			surface.add_vertex(Vector3(point.x, 0.0, point.y))
+	return surface.commit()
+
+
+func _update_route_marks() -> void:
+	if Game.roads == null:
+		return
+	if Settings.accessible_palette and _route_marks == null:
+		var pieces := Node3D.new()
+		for edge: Array in Game.roads.edges:
+			var from: String = edge[0]
+			var to: String = edge[1]
+			var type: String = Terrain.route_type(from, to, Game.roads)
+			var a: Vector3 = Game.roads.position_of(from)
+			var b: Vector3 = Game.roads.position_of(to)
+			if type == "track":
+				var track := Node3D.new()
+				_add_route_marks(track, a, b, type)
+				var mark := MeshInstance3D.new()
+				mark.mesh = MeshKit.primitive_mesh(track)
+				track.free()
+				mark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				mark.set_meta("ends", edge)
+				add_child(mark)
+				_track_marks[RoadGraph.edge_key(from, to)] = mark
+			else:
+				_add_route_marks(pieces, a, b, type)
+		MeshKit.bake_primitives(self, pieces, "AccessibleRoadMarks")
+		_route_marks = get_node_or_null("AccessibleRoadMarks")
+	if _route_marks != null:
+		_route_marks.visible = Settings.accessible_palette
+	_update_track_marks()
+
+
+static func _add_route_marks(parent: Node3D, a: Vector3, b: Vector3, type: String) -> void:
+	var points: PackedVector2Array = RoadStyle.markings(MapScenery.flat(a), MapScenery.flat(b), type, true)
+	for i: int in range(0, points.size(), 2):
+		var f: Vector2 = points[i]
+		var t: Vector2 = points[i + 1]
+		var center: Vector2 = f.lerp(t, 0.5)
+		var d: Vector2 = t - f
+		MeshKit.box(parent, Vector3(0.42, 0.025, d.length()), Vector3(center.x, 0.16, center.y),
+			RoadStyle.color(type), atan2(d.x, d.y))
+
+
+func _update_track_marks() -> void:
+	for mark: MeshInstance3D in _track_marks.values():
+		var edge: Array = mark.get_meta("ends")
+		mark.visible = Settings.accessible_palette and Game.track_charted(edge[0], edge[1])
 
 
 func _on_captured(_site_id: String, _owner: String) -> void:
@@ -164,6 +253,8 @@ func _on_captured(_site_id: String, _owner: String) -> void:
 
 
 func _process(_delta: float) -> void:
+	if Settings.accessible_palette:
+		_update_track_marks()
 	var d: float = float(camera_rig.get("distance")) if camera_rig != null else 110.0
 	set_strategic(icons_visible(d))
 

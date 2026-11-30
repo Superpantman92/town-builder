@@ -59,6 +59,9 @@ const STRIP_W := 208.0
 const TRADE_PANEL_W := 360.0
 
 static var _theme: Theme
+static var _font_sizes: Dictionary = {}
+static var _theme_styles: Array[Array] = []
+static var _theme_colors: Array[Array] = []
 static var _fonts: Dictionary = {}
 static var _icon_paths: Dictionary[String, String] = {}
 static var _icons: Dictionary[String, Texture2D] = {}
@@ -190,7 +193,9 @@ static func get_theme() -> Theme:
 	t.set_color("font_color", "Heading", GOLD)
 	t.set_type_variation("Title", "Label")
 	t.set_font("font", "Title", font(true))
-	t.set_font_size("font_size", "Title", 54)
+	t.set_font_size("font_size", "Title", 70)
+	t.set_type_variation("TitleCompact", "Title")
+	t.set_font_size("font_size", "TitleCompact", 52)
 	t.set_color("font_color", "Title", GOLD)
 	t.set_color("font_outline_color", "Title", Color(0.05, 0.05, 0.07))
 	t.set_constant("outline_size", "Title", 10)
@@ -286,6 +291,8 @@ static func get_theme() -> Theme:
 	var tip := box(Color("#10141B"), GOLD, 1)
 	tip.set_content_margin_all(GAP)
 	t.set_stylebox("panel", "TooltipPanel", tip)
+	t.set_type_variation("FocusTooltip", "PanelContainer")
+	t.set_stylebox("panel", "FocusTooltip", tip)
 	t.set_color("font_color", "TooltipLabel", TEXT)
 	t.set_font_size("font_size", "TooltipLabel", 13)
 	# Thin gold rule under window titles (mockup BUILD header).
@@ -328,8 +335,44 @@ static func get_theme() -> Theme:
 					var touch_style: StyleBox = t.get_stylebox(state, type)
 					touch_style.content_margin_top = 13
 					touch_style.content_margin_bottom = 13
+	var focus_box := box(Color.TRANSPARENT, Color("#70dcff"), 2, 6)
+	focus_box.set_content_margin_all(0)
+	for type: String in ["Button", "BigButton", "BigGold", "GoldButton", "TextLink", "CheckButton", "OptionButton"]:
+		t.set_stylebox("focus", type, focus_box)
+	for type: String in t.get_type_list():
+		for item: String in t.get_font_size_list(type):
+			_font_sizes[[type, item]] = t.get_font_size(item, type)
+		for item: String in t.get_color_list(type):
+			var color: Color = t.get_color(item, type)
+			if item.begins_with("font_") and color in [TEXT, MUTED]:
+				_theme_colors.append([type, item, color])
+		for item: String in t.get_stylebox_list(type):
+			var style := t.get_stylebox(item, type) as StyleBoxFlat
+			if style != null and style != focus_box and style.bg_color.a > 0.0 and style.bg_color.get_luminance() < 0.25:
+				_theme_styles.append([style, style.bg_color, style.border_color])
 	_theme = t
+	apply_accessibility()
 	return t
+
+
+static func text_size(base: int) -> int:
+	return roundi(base * Settings.text_scale)
+
+
+static func apply_accessibility() -> void:
+	if _theme == null:
+		return
+	_theme.default_font_size = text_size(14)
+	for key: Array in _font_sizes:
+		_theme.set_font_size(key[1], key[0], text_size(_font_sizes[key]))
+	for entry: Array in _theme_colors:
+		_theme.set_color(entry[1], entry[0], Color.WHITE if Settings.high_contrast else entry[2])
+	for entry: Array in _theme_styles:
+		var style: StyleBoxFlat = entry[0]
+		var base: Color = entry[1]
+		style.bg_color = (Color("#252526") if base.get_luminance() >= 0.03 else Color("#101012")) \
+			if Settings.high_contrast else base
+		style.border_color = Color("#f5e6aa") if Settings.high_contrast else entry[2]
 
 
 ## Gold "active / toggled on" style for a button.

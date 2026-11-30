@@ -223,7 +223,7 @@ static func _set_amount(particles: CPUParticles3D, full_count: int) -> void:
 
 func _update_visibility() -> void:
 	var camera: Camera3D = get_viewport().get_camera_3d()
-	_near = WorldDetail.near_camera(camera, global_position, WorldDetail.AMBIENT_DISTANCE, size + 8.0)
+	_near = Settings.particles_enabled() and WorldDetail.near_camera(camera, global_position, WorldDetail.AMBIENT_DISTANCE, size + 8.0)
 	for particles: CPUParticles3D in [flames, smoke, embers]:
 		particles.visible = _near
 		if particles.emitting != _near:
@@ -247,7 +247,7 @@ func _process(delta: float) -> void:
 	if not _near:
 		return
 	# Layered sines read as an irregular flicker without random noise per frame.
-	var f: float = 0.55 * sin(_t * 11.0 + _seed) + 0.3 * sin(_t * 17.3 + _seed * 2.0) + 0.15 * sin(_t * 31.0)
+	var f: float = 0.0 if Settings.reduce_motion else 0.55 * sin(_t * 11.0 + _seed) + 0.3 * sin(_t * 17.3 + _seed * 2.0) + 0.15 * sin(_t * 31.0)
 	var blaze: bool = stage == "blaze"
 	if light != null:
 		light.light_energy = (1.6 if blaze else 0.55) + (0.45 if blaze else 0.2) * f

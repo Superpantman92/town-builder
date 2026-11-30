@@ -64,7 +64,7 @@ func _resize_pool() -> void:
 	while voices.size() < want:
 		var v := AudioStreamPlayer3D.new()
 		v.name = "Voice%d" % voices.size()
-		v.bus = Settings.SFX_BUS
+		v.bus = Settings.AMBIENCE_BUS
 		v.attenuation_model = AudioStreamPlayer3D.ATTENUATION_DISABLED
 		v.volume_db = -80.0
 		v.max_polyphony = 1

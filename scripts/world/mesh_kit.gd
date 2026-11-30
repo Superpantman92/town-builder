@@ -65,29 +65,33 @@ static func sphere(parent: Node3D, radius: float, pos: Vector3, color: Color) ->
 
 
 ## Pole with a small flag in the owner's colour.
-static func banner(parent: Node3D, pos: Vector3, color: Color, height: float = 4.0) -> void:
+static func banner(parent: Node3D, pos: Vector3, color: Color, height: float = 4.0) -> MeshInstance3D:
 	cylinder(parent, 0.08, height, pos + Vector3(0, height / 2.0, 0), Color(0.35, 0.25, 0.15), 5)
-	box(parent, Vector3(1.4, 0.9, 0.06), pos + Vector3(0.7, height - 0.55, 0), color)
+	return box(parent, Vector3(1.4, 0.9, 0.06), pos + Vector3(0.7, height - 0.55, 0), color)
 
 
 ## Bake a temporary tree of static, single-colour kit pieces into one surface.
 static func bake_primitives(parent: Node3D, source: Node3D, batch_name: String) -> void:
 	if source.get_child_count() > 0:
-		var surface := SurfaceTool.new()
-		surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-		_append_primitives(surface, source, Transform3D.IDENTITY)
-		surface.index()
-		var mat := StandardMaterial3D.new()
-		mat.vertex_color_use_as_albedo = true
-		mat.vertex_color_is_srgb = true
-		mat.roughness = 0.9
-		surface.set_material(mat)
 		var batch := MeshInstance3D.new()
 		batch.name = batch_name
-		batch.mesh = surface.commit()
+		batch.mesh = primitive_mesh(source)
 		batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		parent.add_child(batch)
 	source.free()
+
+
+static func primitive_mesh(source: Node3D) -> ArrayMesh:
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_append_primitives(surface, source, Transform3D.IDENTITY)
+	surface.index()
+	var mat := StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.vertex_color_is_srgb = true
+	mat.roughness = 0.9
+	surface.set_material(mat)
+	return surface.commit()
 
 
 static func _append_primitives(surface: SurfaceTool, node: Node3D, xf: Transform3D) -> void:
