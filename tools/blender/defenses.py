@@ -3,6 +3,94 @@
 from geometry import BRASS, IRON, ROCK, SHADOW, STONE, STONE_DARK, TIMBER, WOOD_DARK, shade
 
 
+def wall_segment_t1(model):
+    for i in range(11):
+        x = (i - 5) * 0.453
+        h = 2.55 + model.rng.uniform(-0.14, 0.06)
+        model.profile([(x - 0.23, 0), (x + 0.23, 0), (x + 0.23, h),
+                       (x - 0.02, h + 0.30), (x - 0.23, h)],
+                      -0.24, 0.24, model.tint(TIMBER, 0.21))
+    for z in (0.68, 1.94):
+        model.box((0, 0, z), (5, 0.63, 0.19), WOOD_DARK, 0.025)
+    for x in (-2.32, 0, 2.32):
+        model.beam((x, 0.63, 0.1), (x, 0.27, 1.93), 0.18, TIMBER)
+
+
+def wall_tower_t1(model):
+    for x in (-0.89, 0.89):
+        for y in (-0.89, 0.89):
+            model.box((x, y, 2.30), (0.25, 0.25, 4.60), WOOD_DARK, 0.04)
+        model.beam((x, -0.85, 0.46), (x, 0.85, 3.33), 0.19, TIMBER)
+    model.box((0, 0, 3.43), (2.4, 2.4, 0.24), WOOD_DARK, 0.035)
+    for y in (-1.08, 1.08):
+        model.box((0, y, 3.88), (2.43, 0.19, 0.73), TIMBER, 0.03)
+    for x in (-1.08, 1.08):
+        model.box((x, 0, 3.88), (0.19, 2.11, 0.73), TIMBER, 0.03)
+    model.box((0, 0, 4.59), (2.57, 2.57, 0.22), WOOD_DARK, 0.05)
+
+
+def wall_gate_t1(model):
+    for i in range(8):
+        x = (i - 3.5) * 0.328
+        h = 2.8 if i in (0, 7) else 2.58 + (i % 2) * 0.08
+        model.box((x, 0, h / 2), (0.325, 0.27, h), model.tint(TIMBER, 0.18), 0.025)
+    for side in (-1, 1):
+        for z in (0.54, 2.11):
+            model.box((side * 0.65, 0, z), (1.27, 0.39, 0.16), WOOD_DARK, 0.024)
+        model.beam((side * 1.22, -0.17, 0.63), (side * 0.14, -0.17, 2.17), 0.13, WOOD_DARK)
+
+
+def wall_segment_t2(model):
+    model.box((0, 0, 1.43), (5.0, 1.10, 2.86), STONE_DARK, 0.045)
+    for row in range(5):
+        count = 5 + row % 2
+        width = 4.98 / count
+        for i in range(count):
+            x = (i + 0.5) * width - 2.49
+            model.box((x, 0, 0.29 + row * 0.50), (width - 0.025, 1.2, 0.47),
+                      model.tint(STONE, 0.17))
+    model.box((0, 0, 2.76), (5.0, 1.32, 0.28), ROCK, 0.046)
+
+
+def wall_tower_t2(model):
+    wall_tower(model)
+    for x in (-0.47, 0.47):
+        model.box((x, 1.21, 3.16), (0.14, 0.065, 0.65), SHADOW)
+
+
+def wall_gate_t2(model):
+    wall_gate(model)
+
+
+def wall_segment_t3(model):
+    wall_segment_t2(model)
+    for x in (-1.67, 0, 1.67):
+        model.box((x, 0, 3.21), (0.99, 1.23, 0.71), STONE, 0.052)
+        model.box((x, 0, 3.56), (1.08, 1.32, 0.16), ROCK, 0.035)
+    for x in (-2.0, 0, 2.0):
+        model.box((x, -0.59, 1.52), (0.30, 0.24, 2.48), STONE, 0.043)
+
+
+def wall_tower_t3(model):
+    wall_tower_t2(model)
+    for along in (-1.07, 0, 1.07):
+        for side in (-1.15, 1.15):
+            model.box((along, side, 4.94), (0.56, 0.48, 0.58), STONE)
+    for x in (-1.15, 1.15):
+        model.box((x, 0, 4.94), (0.49, 0.57, 0.58), STONE)
+
+
+def wall_gate_t3(model):
+    wall_gate(model)
+    for x in (-1.24, -0.09, 0.09, 1.24):
+        model.box((x, -0.208, 1.4), (0.108, 0.076, 2.76), IRON)
+    for z in (0.93, 1.67, 2.45):
+        model.box((0, -0.222, z), (2.48, 0.076, 0.10), IRON)
+    for x in (-0.65, 0.65):
+        model.profile([(x - 0.22, 1.54), (x, 1.33), (x + 0.22, 1.54),
+                       (x + 0.22, 1.96), (x - 0.22, 1.96)], -0.27, -0.23, BRASS)
+
+
 def wall_segment(model):
     # Nominal dimensions match the Godot wall span helper.
     model.box((0, 0, 1.42), (5.0, 1.08, 2.84), STONE_DARK, 0.052)

@@ -22,6 +22,8 @@ var arrow_volley_stream: AudioStreamWAV
 var sling_whoosh_stream: AudioStreamWAV
 var battle_win_stream: AudioStreamWAV
 var battle_lose_stream: AudioStreamWAV
+var construction_complete_stream: AudioStreamWAV
+var construction_upgrade_stream: AudioStreamWAV
 var _players: Dictionary[AudioStreamWAV, AudioStreamPlayer] = {}
 ## Counts, for tests.
 var clicks: int = 0
@@ -42,6 +44,8 @@ var arrow_volleys: int = 0
 var sling_whooshes: int = 0
 var battle_wins: int = 0
 var battle_losses: int = 0
+var construction_completions: int = 0
+var construction_upgrades: int = 0
 
 
 func _ready() -> void:
@@ -66,12 +70,15 @@ func _ready() -> void:
 	sling_whoosh_stream = _combat_burst(0.25, 440.0, 180.0, 0.26, false)
 	battle_win_stream = _battle_sting([392.0, 523.25, 659.25, 783.99])
 	battle_lose_stream = _battle_sting([349.23, 293.66, 233.08, 174.61])
+	construction_complete_stream = chord([98.0, 147.0, 392.0], 0.24, 0.45, 19.0)
+	construction_upgrade_stream = chord([196.0, 392.0, 587.33, 1174.66], 0.39, 0.37, 10.0)
 	# Independent voices let a mechanical click and an outcome cue overlap.
 	for stream: AudioStreamWAV in [click_stream, thunk_stream, trade_stream, coin_stream, hover_stream,
 			confirm_stream, error_stream, build_placed_stream, unit_trained_stream,
 			build_mode_on_stream, build_mode_off_stream, plot_pick_stream,
 			party_alert_stream, party_horn_stream,
-			clash_stream, arrow_volley_stream, sling_whoosh_stream, battle_win_stream, battle_lose_stream]:
+			clash_stream, arrow_volley_stream, sling_whoosh_stream, battle_win_stream, battle_lose_stream,
+			construction_complete_stream, construction_upgrade_stream]:
 		var player := AudioStreamPlayer.new()
 		player.bus = &"Master"
 		player.stream = stream
@@ -258,6 +265,15 @@ static func _battle_sting(notes: Array[float]) -> AudioStreamWAV:
 		samples.encode_s16(i * 2, int(sample * tail * 32767.0))
 	stream.data = samples
 	return stream
+
+
+func construction_finished(upgraded: bool) -> void:
+	if upgraded:
+		construction_upgrades += 1
+		_play(construction_upgrade_stream)
+	else:
+		construction_completions += 1
+		_play(construction_complete_stream)
 
 
 func _play(stream: AudioStreamWAV) -> void:
