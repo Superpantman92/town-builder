@@ -31,7 +31,7 @@
 		"hard": {
 			"name": "Hard",
 			"blurb": "Rivals earn more, start with more troops, attack sooner and more often. Harsher events.",
-			"ai_income": 1.25,
+			"ai_income": 1.15,
 			"ai_attack_ratio": 0.85,
 			"ai_min_army": 0.8,
 			"ai_think_interval": 0.85,

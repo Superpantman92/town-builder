@@ -4574,7 +4574,7 @@ func _quiet_reward(t: Town, gold: int) -> void:
 
 ## Fires a quiet-spell happening when the player has been idle long enough.
 func _quiet_step() -> void:
-	if towns_held(PLAYER_TOWN) == 0:
+	if towns_held(PLAYER_TOWN) == 0 or _player_run_by_plain_ai():
 		return
 	if quiet.expire_goal(clock):
 		log_event("Advisor goal missed: time ran out")
@@ -4588,6 +4588,16 @@ func _quiet_step() -> void:
 	var e: Dictionary = quiet.fire(kind, clock, text)
 	log_event(text)
 	quiet_event.emit(e)
+
+
+## True when an AiController that is not a human stand-in runs the player's
+## town (the AI-vs-AI playtest): quiet spells are for a human player.
+func _player_run_by_plain_ai() -> bool:
+	for id: String in ai:
+		var c: AiController = ai[id]
+		if c.owner == PLAYER_TOWN and not c.human_stand_in:
+			return true
+	return false
 
 
 func _quiet_can(kind: String) -> bool:
