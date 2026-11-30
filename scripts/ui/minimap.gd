@@ -37,6 +37,8 @@ signal battle_clicked(engagement_id: int)
 signal party_alert(army_id: int, text: String, about_player: bool)
 
 ## Set by the UI: the CameraRig (focus(), ground_at(), yaw_deg).
+## Issue #202: trade-routes overlay toggle button.
+var _routes_toggle: Button
 var camera_rig: Node3D
 var _timer: float = 0.0
 var _trail_timer: float = 0.0
@@ -78,6 +80,48 @@ func _ready() -> void:
 	Game.army_removed.connect(_forget_army)
 	Game.match_started.connect(clear_alerts)
 	Settings.changed.connect(queue_redraw)
+	_routes_toggle = Button.new()
+	_routes_toggle.name = "TradeRoutesToggle"
+	_routes_toggle.text = "Trade"
+	_routes_toggle.toggle_mode = true
+	_routes_toggle.button_pressed = CaravanLayer.show_routes
+	_routes_toggle.focus_mode = Control.FOCUS_NONE
+	_routes_toggle.add_theme_font_size_override("font_size", 10)
+	_routes_toggle.tooltip_text = "Trade-routes overlay: show where every visible caravan is heading"
+	_routes_toggle.toggled.connect(set_trade_routes)
+	add_child(_routes_toggle)
+	resized.connect(func() -> void:
+		_routes_toggle.position = Vector2(size.x - _routes_toggle.size.x - 3, size.y - _routes_toggle.size.y - 3))
+
+
+## Issue #202: trade-routes overlay toggle (also drives the 3D map overlay).
+func set_trade_routes(on: bool) -> void:
+	CaravanLayer.show_routes = on
+	if _routes_toggle != null and _routes_toggle.button_pressed != on:
+		_routes_toggle.set_pressed_no_signal(on)
+	queue_redraw()
+
+
+## Caravan id within PICK_R of minimap point `m`, or -1.
+func caravan_at(m: Vector2) -> int:
+	for c: Dictionary in Game.visible_caravans(Game.PLAYER_TOWN):
+		if world_to_map(Game.trade_roads.position(c)).distance_to(m) <= PICK_R:
+			return int(c["id"])
+	return -1
+
+
+func _draw_caravans() -> void:
+	for c: Dictionary in Game.visible_caravans(Game.PLAYER_TOWN):
+		var col: Color = owner_color(String(c["owner"]))
+		var p: Vector2 = world_to_map(Game.trade_roads.position(c))
+		if CaravanLayer.show_routes:
+			var path: Array = c["path"]
+			var pts: PackedVector2Array = [p]
+			for k: int in range(int(c["edge"]) + 1, path.size()):
+				pts.append(world_to_map(Game.roads.position_of(String(path[k]))))
+			if pts.size() >= 2:
+				draw_polyline(pts, Color(col, 0.7), 1.5, true)
+		_draw_marker(p, "cart", col, 2.4)
 
 
 func _process(delta: float) -> void:
@@ -119,6 +163,9 @@ func _route_visible(edge: Array) -> bool:
 func _get_tooltip(at: Vector2) -> String:
 	if Game.roads == null:
 		return tooltip_text
+	var cid: int = caravan_at(at)
+	if cid >= 0:
+		return Game.caravan_text(Game.trade_roads.caravan(cid))
 	for landmark: Dictionary in Game.map_data.get("landmarks", []):
 		if at.distance_to(world_to_map(MapGen.point(landmark["pos"]))) <= 4.0:
 			return String(landmark["name"])
@@ -412,6 +459,13 @@ func _draw_marker(p: Vector2, shape: String, c: Color, r: float) -> void:
 	var outline := Color(0, 0, 0, 0.8)
 	var pts: PackedVector2Array = []
 	match shape:
+		"cart":
+			# Issue #202 caravan: a small wagon (body + two wheels).
+			draw_rect(Rect2(p + Vector2(-r * 1.4, -r * 0.8), Vector2(r * 2.8, r * 1.4)), c)
+			draw_rect(Rect2(p + Vector2(-r * 1.4, -r * 0.8), Vector2(r * 2.8, r * 1.4)), outline, false, 1.0)
+			draw_circle(p + Vector2(-r * 0.8, r * 0.75), r * 0.45, outline)
+			draw_circle(p + Vector2(r * 0.8, r * 0.75), r * 0.45, outline)
+			return
 		"triangle":
 			pts = [p + Vector2(0, -r * 1.3), p + Vector2(r * 1.15, r * 0.8), p + Vector2(-r * 1.15, r * 0.8)]
 		"diamond":
@@ -487,6 +541,7 @@ func _draw() -> void:
 		draw_arc(p, r, 0, TAU, 16, Color(0, 0, 0, 0.6), 1.0)
 		if Settings.accessible_palette and s != null:
 			Palette.draw_lord_cue(self, s.owner, p, r * 0.62)
+	_draw_caravans()
 	_draw_parties()
 	for e: Engagement in Game.engagements:
 		if not Game.engagement_visible(e, Game.PLAYER_TOWN):
@@ -548,6 +603,7 @@ static func legend_entries() -> Array[Dictionary]:
 	out.append({"label": "Reinforce", "color": Color.WHITE, "shape": "circle"})
 	out.append({"label": "Returning", "color": Color.WHITE, "shape": "square"})
 	out.append({"label": "Battle", "color": UiTheme.RED, "shape": "battle"})
+	out.append({"label": "Caravan", "color": Color.WHITE, "shape": "cart"})
 	for type: String in RoadStyle.TYPES:
 		out.append({"label": Terrain.route_name(type), "color": RoadStyle.color(type), "shape": "route", "type": type})
 	return out
