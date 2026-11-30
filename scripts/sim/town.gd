@@ -79,6 +79,13 @@ var away: Dictionary = {}
 var production_bonus: float = 0.0
 ## AI difficulty multiplier on production (Easy 0.8 / Normal 1.0 / Hard 1.25).
 var production_mult: float = 1.0
+## Issue #209: per-resource production multiplier from mood, strikes and
+## edicts (TownMood via Game._life_apply). Missing resources count as 1.0.
+var life_mult: Dictionary = {}
+## Issue #209: recruit speed multiplier from mood and edicts.
+var life_train: float = 1.0
+## Issue #209: change to the Market swap ratio (Market Charter: -1).
+var life_swap: float = 0.0
 ## Neutral forts are Town objects with no economy.
 var is_fort: bool = false
 ## Siege damage shown on the map: "" (intact), "gate" (broken gate) or "wall" (breach gap).

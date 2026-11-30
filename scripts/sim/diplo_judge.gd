@@ -42,6 +42,10 @@ static func evaluate(kind: String, terms: Dictionary, ctx: Dictionary) -> Dictio
 	parts["grudge"] = -_w("w_grudge") * float(ctx.get("grudge", 0.0))
 	parts["oathbreaker"] = -_w("w_betrayed_me") * float(ctx.get("betrayed_me", 0)) \
 		- _w("w_betrayals") * float(ctx.get("betrayals", 0))
+	# Issue #209: a just lord is trusted, a tyrant is not (baron cares most).
+	var rep: float = float(ctx.get("reputation", 0.0))
+	if rep != 0.0:
+		parts["reputation"] = _w("w_reputation") * float(pers.get("justice", 1.0)) * rep / 100.0
 	var ratio: float = float(ctx.get("ratio", 1.0))
 	var fear: float = _w("w_fear") * clampf(ratio - 1.0, -1.0, 2.0) \
 		+ _w("w_lead_fear") * clampf(float(ctx.get("crowns_lead", 0)), -3.0, 4.0)
@@ -114,6 +118,7 @@ static func _reason(key: String, v: float, accept: bool) -> String:
 			"relation", "goodwill": return "Values your friendship"
 			"trade": return "Likes the trade"
 			"target": return "Shares your enemy"
+			"reputation": return "Respects a just ruler"
 		return "Agrees"
 	match key:
 		"grudge": return "Holds a grudge against you"
@@ -123,6 +128,7 @@ static func _reason(key: String, v: float, accept: bool) -> String:
 		"relation": return "Relations are too poor"
 		"trade": return "The trade is unfair"
 		"target": return "Has no quarrel with that target"
+		"reputation": return "Distrusts a tyrant"
 		"war": return "You are not at war"
 	return "Not interested"
 

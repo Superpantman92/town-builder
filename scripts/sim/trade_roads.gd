@@ -256,6 +256,8 @@ func edge_risk(owner: String, seller_owner: String, a: String, b: String, escort
 	if bandit > 0.0 and base * bandit > best:
 		best = base * bandit
 		by = "bandits"
+	# Issue #209: Open Roads exposes the owner's caravans.
+	best *= 1.0 + Game.town_life.edict_value(owner, "ambush")
 	if escort > 0:
 		best *= maxf(float(amb.get("escort_deterrence_min", 0.3)),
 			1.0 - float(amb.get("escort_deterrence_per_unit", 0.12)) * float(escort))
@@ -517,7 +519,8 @@ func _expire_embargoes() -> void:
 func _advance(c: Dictionary, dt: float) -> bool:
 	var path: Array = c["path"]
 	var left: float = dt
-	var speed_base: float = num("caravan_speed", 2.4)
+	var speed_base: float = num("caravan_speed", 2.4) \
+		* (1.0 + Game.town_life.edict_value(String(c.get("owner", "")), "caravan_speed"))
 	while left > 0.0:
 		var i: int = int(c["edge"])
 		if i >= path.size() - 1:

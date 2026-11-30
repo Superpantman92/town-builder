@@ -37,6 +37,7 @@
 	},
 	"judge": {
 		"accept_at": 0.0,
+		"w_reputation": 1.2,
 		"counter_band": 2.0,
 		"kind_base": {
 			"pact": -0.3,
@@ -66,6 +67,7 @@
 	},
 	"personalities": {
 		"baron": {
+			"justice": 1.5,
 			"label": "honourable",
 			"treachery": 0.0,
 			"greed": 0.5,
@@ -80,6 +82,7 @@
 			}
 		},
 		"warlord": {
+			"justice": 0.5,
 			"label": "treacherous",
 			"treachery": 0.12,
 			"greed": 1.2,
@@ -94,6 +97,7 @@
 			}
 		},
 		"merchant": {
+			"justice": 1.0,
 			"label": "mercenary",
 			"treachery": 0.02,
 			"greed": 1.5,

@@ -72,7 +72,7 @@ static func _production(town: Town, pop_bonus: float) -> Dictionary:
 	var mult: float = (1.0 + town.production_bonus) * town.production_mult
 	for r: String in out:
 		var pop_mult: float = (1.0 + pop_bonus) if PRODUCED.has(r) else 1.0
-		out[r] = float(out[r]) * mult * pop_mult * tool_multiplier(town, r)
+		out[r] = float(out[r]) * mult * pop_mult * tool_multiplier(town, r) * float(town.life_mult.get(r, 1.0))
 	return out
 
 
