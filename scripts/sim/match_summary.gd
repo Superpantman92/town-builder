@@ -39,6 +39,8 @@ static func build(game: Node) -> Dictionary:
 		"events": (game.world_events as WorldEvents).counts(),
 		"coalitions": int(arc.get("coalitions", 0)),
 		"oaths": int(arc.get("oaths", 0)),
+		# Issue #195: wonders, titles and crises.
+		"late_game": game.late_game_summary_lines() if game.has_method("late_game_summary_lines") else PackedStringArray(),
 		"milestones": crowns.milestones.duplicate(),
 	}
 

@@ -805,7 +805,69 @@ Rules live in `scripts/sim/alliance_ops.gd` (`AllianceOps`, pure) and the `Game`
 **Always-assigned troops (human player).** Every trained unit joins an army at once: the town's **rally army** if set (and standing in town), else the **home army** (the oldest formed army in town; created from the garrison when there is none). Units never sit loose: `Game._assign_step` enforces it every tick and `Game.unassigned_units()` is the invariant (0). If every army is away and the cap is full, recruits walk to the rally / oldest army. "New army", Raid and Attack from the town draw on idle home armies. AI lords keep their garrison pool (their controllers form strike forces from it). Saves are version 3; older saves get fresh joint-op state and their loose units move into armies on load.
 - **Army cards** (top bar → Armies): drag a unit stack onto another card (mouse or touch), or pick a count on the slider and "Move to army ▾"; "Split" splits off the picked count, "Split half" halves every stack, "Merge into ▾" merges, "Rally" toggles the rally army. Armies only trade troops with armies standing at the same place (`Game.transfer_block_reason`).
 
-## 39. Settings and Classic scenery (issue #198)
+## 39. The Road to the Crown (issue #194)
+
+The title screen opens six sequential campaign missions on a parchment route. Each mission uses a fixed map seed, and the briefing shows mandatory objectives, a lord portrait, and the optional bonus. Completing all mandatory objectives together wins and unlocks the next mission. Each optional objective completed at victory earns one star, and replays keep the highest total. The route and stars are stored in `user://campaign.json`. Match saves track the current mission, timers, checklist state, and story preference. Restart uses the mission’s original setup.
+
+Campaign starting stocks are listed as wood / stone / iron / grain / gold. Buildings listed in the table override their opening levels. All other costs, rates, unit stats, and crown sources use the standard rules. Road posts count once each when a player army halts at a waypoint. A scripted raid is survived when its warband is defeated or turns home while the player still holds a town. Fort and alliance goals require current ownership and an active treaty.
+
+| Mission | Map, seed, difficulty and rivals | Ashford at start | Required objectives | Bonus |
+|---|---|---|---|---|
+| Ashford Rises | Small Riverlands, 19401, Easy, Baron | 125 / 65 / 37 / 80 / 18, Farm 1, no troops | Quarry 1 and Town Hall 2 | Storehouse 1 |
+| A Price for Timber | Small Crossroads, 19402, Easy, Merchant | 210 / 130 / 40 / 100 / 25, Town Hall 2, Woodcutter 1, Quarry 1, Farm 1, no troops | Market 1 and sell a total of 40 wood to the Bank after the Market opens | Market 2 |
+| The High Passes | Normal Highlands, 19403, Easy, Baron and Warlord | 170 / 150 / 100 / 240 / 60, Town Hall 2, Military 1, Woodcutter 1, Quarry 1, Farm 2, 4 footmen | Train 8 soldiers and halt at 3 distinct road posts | Wall 1 |
+| Fires at the Ford | Normal Riverlands, 19404, Easy, Warlord | 190 / 170 / 130 / 330 / 110, Town Hall 2, Military 1, Wall 1, Farm 2, Mill 1, Woodcutter 1, Quarry 1, 12 footmen, 8 spearmen, 10 bowmen | Set Defensive stance and survive all 3 raids within 8 minutes | Win 2 battles |
+| Ink and Iron | Normal Crossroads, 19405, Normal, Warlord and Merchant | 230 / 215 / 140 / 450 / 125, Town Hall 2, Military 2, Market 1, Embassy 1, Farm 2, Mill 1, 14 footmen, 10 spearmen, 14 bowmen | Hold a fort while allied with the Merchant | Town Hall 3 |
+| The Road to the Crown | Normal Crossroads, 19406, Normal, Baron, Warlord and Merchant | 340 / 285 / 155 / 480 / 155, Town Hall 2, Military 2, Market 1, Wall 1, Farm 2, Mill 1, Embassy 1, Woodcutter 1, Quarry 1, Iron Mine 1, 16 footmen, 12 spearmen, 14 bowmen | Hold 10 crowns within 30 minutes before a rival reaches the standard 12 | Hold both forts |
+
+Economy is available throughout. Each subsequent mission adds the Market, military, stances, diplomacy, then crowns in order. Rivals use their named personalities. In Ink and Iron, Goldhaven starts with Embassy 1, Market 1 and Farm 1, and the Merchant starts at +55 relation with the player. Westmarch Fort starts at Wall 1 with 5 footmen, 4 spearmen and 3 bowmen. The Fires at the Ford bandit waves launch at 60, 150 and 240 seconds, with a base force of 4 footmen, 2 spearmen and 2 bowmen per wave, scaled by difficulty with no growth. Random events and quiet-spell prompts return in the final mission.
+
+The checklist refreshes once per game second, and each objective’s first completion triggers a toast and sound. Scripted lord messages play at launch, at 45 / 30 / 65 / 130 / 75 / 360 seconds respectively if the mission is still in progress, and at the result. Opening the Market in A Price for Timber can bring its mid-mission line forward. The briefing and lord feed can skip the messages.
+
+## 40. Late game: wonders, royal titles, endgame crises (issue #195)
+
+Matches used to flatten out after Town Hall 3. The late game adds three long goals that every lord can see and contest. Tuning lives in `data/late_game.json`; bookkeeping in `LateGame` (`scripts/sim/late_game.gd`, own seeded RNG), Game wiring in the "Issue #195" section of `game_state.gd`, AI use in `LateGameAi` (`scripts/ai/late_game_ai.gd`). It runs with the match arc.
+
+**Wonders** (one lord can finish each; needs Town Hall 3 in the host town, one project per lord, one wonder per town):
+
+| Wonder | Favoured by | Stage cost (x3 stages, 50 s each) | Crowns | Lasting effect |
+| --- | --- | --- | ---: | --- |
+| Great Cathedral | Baron | 80 wood, 130 stone, 20 iron, 2 gold | 2 | the lord's towns are spared plague and peasant revolts, famine hits them half as hard; its vote counts double in title contests |
+| Grand Market Hall | Merchant | 130 wood, 80 stone, 20 iron, 2 gold | 2 | +3 gold / min in the town that holds it |
+| Royal Citadel | Warlord | 80 wood, 110 stone, 50 iron, 2 gold | 2 | a free Spearman joins the garrison every 60 s (up to 16 units at home) |
+
+- Resources trickle into the next stage's purse (Wonders & Titles panel: *Contribute*); a fully paid stage takes 50 s to raise. Progress = stages + half for the purse, half for the stage timer.
+- A raid on the host town delays the stage under way by 20 s (or spills 20% of the purse). Capturing the town hands the works (or the finished wonder, with its crowns) to the captor.
+- When one lord finishes a wonder, every other project of it is abandoned.
+- At stage 2 the other AI lords form a 240 s **wonder coalition** against the builder (once per project; the normal coalition cooldown applies), and every AI scores attacks on a lord whose wonder is at stage 2+ x1.8.
+- Each wonder appears next to its town as a procedural model (`WonderLayer`): it rises out of scaffolding with its progress and carries the builder's banner.
+
+**Royal titles** (one per lord, +1 crown each, open from 15:00):
+
+| Title | Favoured by | Bonus | Obligation |
+| --- | --- | --- | --- |
+| Marshal | Warlord | +1 army cap in every town | loses the title when an ally loses a town to a third lord, or when a foreign invasion is beaten without the Marshal |
+| Treasurer | Merchant | +2 gold / min at home | pays a 6 gold levy to the lord with the fewest crowns every 5 min; failing to pay loses the title |
+| Chancellor | Baron | vote counts double | breaking a treaty (betrayal) loses the title |
+
+- **Claim**: a vacant title, at least 6 crowns, and at most 1 crown behind the leader. A stripped lord cannot claim for 360 s.
+- **Contest**: a lord without a title and at most 1 crown behind the holder can challenge it after the holder has held it 180 s (then a 300 s cooldown per title). For 120 s every other lord votes (AI: relations / 50, +2 when allied, +0.3 x goodwill, -0.4 x grudge, -0.5 against the crown leader; the player votes in the panel). Each battle won between the two contestants during the contest counts as one vote. Ties keep the holder.
+- AIs claim their favourite title first (a lord short of 12 gold leaves the Treasurer alone), and contest it every 90 s when the expected vote favours them or the holder is their declared target.
+
+**Endgame crises** (from 30:00, checked every 60 s): 18% chance per check, 45% when the leader is 3+ crowns ahead of second place. At most 2 per match, never the same kind twice, 420 s apart, one at a time.
+
+| Crisis | Weight | Effect |
+| --- | ---: | --- |
+| Succession dispute | 2 | the crown leader loses 1 crown for 240 s and the runner-up (without a title) contests its title; pay 15 gold to settle early (AI after 30 s) |
+| Peasant revolt | 2 | rebels (8 footmen, 4 spearmen, 3 bowmen, +3% per citizen) raid the most populous town not under the Great Cathedral |
+| Foreign invasion | 3 | a foreign host (5 footmen, 4 spearmen, 3 bowmen, 2 crossbowmen) lands at the waypoint farthest from the crown leader's largest town and raids it for up to 420 s. AI lords with a free army of 4+ hold the road ahead of it (the invaded lord defends its outskirts). When the host is beaten or worn down to half strength, every lord that fought it (and the invaded lord) earns **+1 crown** for the rest of the match |
+| Famine | 2 | for 240 s every town loses 0.5 grain per citizen per minute |
+
+**UI**: the crown strip has a *Wonders & Titles* button that opens the `RealmPanel` (every lord's wonder progress, title holders with bonus / obligation, open contests with vote buttons, the active crisis with *Settle*). The arc HUD lists the active crisis and title contests. Wonder, title and crisis news go to the event log, toasts and the lord feed (new `wonder`, `title`, `crisis` lines per lord). The end screen lists wonders built, title holders and crises.
+
+**Save format 4** adds `Game.late_game`; older saves load with an empty late game.
+
+## 41. Settings and Classic scenery (issue #198)
 
 - Scenery batches use 112 m cells. Low, Medium and High display 50%, 75% and 100% of the scatter out to 260, 310 and 380 m. Medium swaps to full tree models within 85 m and High within 155 m. Far foliage uses five-sided crowns. Rocks and roadside props draw within 125 m. Scenery scatter and the ground receive shadows without casting them.
 - Town life updates at up to 12 Hz within 70 m and 4 Hz farther away. The existing 125 m visibility limit still applies.

@@ -1071,3 +1071,51 @@ Command: `./tools/playtest.sh --seeds 12 --minutes 45` (AI-vs-AI; the player tow
 1. Joint target choice: prefer the weakest-walled site of the leader, or let the Siege Workshop lord lead (raises the joint win rate).
 2. Count a won siege as a joint win even without capture, and add joint raids.
 3. Human-like player: keep a home reserve when it joins a joint attack.
+
+# Late game: wonders, royal titles, endgame crises (issue #195)
+
+Harness: `./tools/playtest.sh --seeds 12 --minutes 45` on Classic, Normal, seed sets A (1000-1011) and B (2000-2011), AI-vs-AI and `--player human_like`.
+Late-game metrics come from the new `python3 tools/late_game_metrics.py <report.json>`: a match is **flat** when, from 30:00 on, the crown leader never
+changes and all crowns move by at most 3 in total. *Lead changes* and *crown moves* are counted from 30:00 on the 60 s samples. The harness summary now
+has `arc.late_game` (stats, wonders built, titles, crises and a chronicle of every late-game line).
+
+## Before / after (24 matches per row)
+
+| Run | Flat late games | No lead change after 30:00 | Lead changes after 30:00 | Crown moves after 30:00 | Avg length | Winners | Verdicts |
+| --- | ---: | ---: | ---: | ---: | ---: | --- | --- |
+| AI-vs-AI before | 3 | 8 | 1.13 | 8.7 | 43.8 min | baron 4, merchant 8, player 7, warlord 5 | crowns 5, defeat 2, time 17 |
+| AI-vs-AI after | **1** | 7 | **1.63** | **11.2** | 43.2 min | baron 3, merchant 7, player 9, warlord 5 | crowns 8, defeat 2, time 14 |
+| Human-like before | 2 | 6 | 1.33 | 9.5 | 43.2 min | baron 4, merchant 4, player 9, warlord 7 | crowns 5, defeat 2, time 17 |
+| Human-like after | **1** | 5 | 1.26 | 9.7 | 43.5 min | baron 3, merchant 3, player 12, warlord 6 | crowns 3, defeat 1, time 20 |
+
+Late-game activity after the change (per 24 matches, AI-vs-AI / human-like): wonders built 22 / 12, wonder stages raised 127 / 107, titles claimed 59 / 58,
+contests 12 / 13 (won by the challenger 3 / 6), titles stripped for failed obligations 6 / 8, wonder coalitions 19 / 17, crises 40 / 36,
+invasions beaten 3 / 4 (10 / 10 defender crowns), succession disputes settled 8 / 3.
+Wonders went to every lord: AI-vs-AI baron 6, merchant 7, player 8, warlord 1; human-like baron 2, merchant 5, player 1, warlord 4.
+
+## Targets
+
+| Target | Result |
+| --- | --- |
+| Fewer flat late games | AI-vs-AI 3 -> 1 of 24, human-like 2 -> 1; crown moves after 30:00 +29% (AI-vs-AI); lead changes 1.13 -> 1.63 (AI-vs-AI), unchanged with the bot (1.33 -> 1.26) |
+| Winners still spread | all four lords still win in AI-vs-AI; with the bot every AI lord still wins 3-6 of 24 |
+| Average length up by at most ~10% | -1% (AI-vs-AI) and +1% (human-like) |
+
+## Tuning steps
+
+1. First pass (4 stages of ~650 resources, one payment per stage): no wonder was ever finished. Lords keep ~50 of each resource in stock and sell the rest,
+   so a lump-sum stage never became affordable. Wonders now take **trickle contributions** into a stage purse (AI: 80% of what lies above a small reserve
+   per think, and discretionary builds wait while a wonder is under way).
+2. Raids wrecked a whole stage: with ~10 raids a match no wonder survived. A raid now delays the stage by 20 s or spills 20% of the purse.
+3. 3 stages of ~250 resources and 2 gold, 50 s each: 10-12 wonders per 12 matches, usually finished between 32:00 and 44:00.
+4. Treasurers who could not pay the levy re-claimed the title at once: stripped lords now wait 360 s, and a lord with less than 12 gold leaves the Treasurer alone.
+5. Foreign invasions were never beaten: a 30-unit host landed next to its target and the AI lords' armies were away at 30:00. The host now lands at the
+   farthest waypoint, is 14 units, AI lords answer with any free army of 4+, and a host worn down to half strength (walls and garrison count) is beaten.
+
+## Open (suited to DeepSeek)
+
+1. **Human-like wins rose** from 9 to 12 of 24 on Normal (A 4 -> 4, B 4 -> 8). The bot claims titles quickly and its Marshal / Treasurer bonuses help it.
+   Try `title_rules.min_crowns` 7 or a slower bot `late` step if Normal should stay at 3-5 of 12.
+2. **Warlord wonders** are rare in AI-vs-AI (1 of 22): the Warlord's army spending leaves little to contribute. Try a lower Royal Citadel iron cost.
+3. **Invasions** are beaten only 3-4 times per 24 matches: AI armies are often away at 30:00. `ai_answer_units` and the host size are the knobs.
+4. Lead changes with the bot did not rise; a stronger succession penalty (2 crowns) is the next thing to try.

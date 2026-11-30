@@ -107,6 +107,7 @@ func _ready() -> void:
 	trade_strip = preload("res://scripts/ui/trade_strip.gd").new()
 	trade_strip.connect("place_trade_pressed", open_place_trade)
 	(trade_parent if trade_parent != null else self).add_child(trade_strip)
+	trade_strip.visible = Game.campaign.allows("market")
 	if trade_parent != null:
 		trade_strip.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	modal = preload("res://scripts/ui/sub_modal.gd").new()
@@ -331,6 +332,7 @@ func _build_queue_bar(parent: Control) -> void:
 	open_b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	open_b.pressed.connect(func() -> void: select_army_requested.emit())
 	qrow.add_child(open_b)
+	open_b.visible = Game.campaign.allows("military")
 
 
 func _refresh_queue_bar() -> void:
@@ -631,7 +633,8 @@ func _process(delta: float) -> void:
 	# At narrow scaled sizes the centred modal can reach the right edge; give it
 	# the stage while it is open and bring the offer strip back afterwards.
 	var narrow: bool = get_viewport_rect().size.x < 1120.0
-	trade_strip.visible = not place_trade_panel.visible and not ((modal.visible or advisor_panel.visible) and narrow)
+	trade_strip.visible = Game.campaign.allows("market") and not place_trade_panel.visible \
+		and not ((modal.visible or advisor_panel.visible) and narrow)
 	_timer += delta
 	if _timer >= 0.25:
 		_timer = 0.0
@@ -744,6 +747,8 @@ func press(id: String, via_hotkey: bool = false) -> String:
 
 
 func open_modal(tab: String) -> void:
+	if not Game.campaign.allows(ActionCatalog.feature_for(tab)):
+		return
 	close_place_trade()
 	if get_viewport_rect().size.x < 1120.0:
 		trade_strip.hide()
@@ -752,6 +757,8 @@ func open_modal(tab: String) -> void:
 
 ## Opens the right-side Place Trade panel; the offer strip steps aside.
 func open_place_trade() -> void:
+	if not Game.campaign.allows("market"):
+		return
 	if modal.visible:
 		modal.call("close")
 	for p: Control in [advisor_panel, picker, form, log_panel, armies_popup]:
@@ -763,7 +770,7 @@ func open_place_trade() -> void:
 func close_place_trade() -> void:
 	if place_trade_panel != null and place_trade_panel.visible:
 		place_trade_panel.hide()
-	if trade_strip != null:
+	if trade_strip != null and Game.campaign.allows("market"):
 		trade_strip.show()
 		trade_strip.call("refresh")
 

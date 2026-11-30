@@ -25,16 +25,23 @@ const NEUTRAL_NAMES: Array[String] = ["Briarholt", "Rook's Rest"]
 
 
 static func generate(seed_value: int, style: String = CLASSIC, map_size: String = NORMAL,
-		ai_count: int = 3) -> Dictionary:
+		ai_count: int = 3, roster: Dictionary = {}) -> Dictionary:
 	if style == CLASSIC or style not in STYLES:
-		return Defs.map.duplicate(true)
+		var classic: Dictionary = Defs.map.duplicate(true)
+		if not roster.is_empty():
+			for t: Dictionary in classic["towns"]:
+				if t["owner"] != "player" and not roster.has(t["owner"]):
+					t["owner"] = "neutral"
+					t["capital"] = false
+					t["color"] = "#a79a79"
+		return classic
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
 	var radius: float = float(TOWN_RADII.get(map_size, TOWN_RADII[NORMAL])) + rng.randf_range(-4.0, 4.0)
 	var rotation: float = rng.randf_range(0.0, TAU)
 	var extent: float = radius + 52.0
 	var map: Dictionary = {
-		"towns": _towns(map_size, ai_count), "forts": Defs.map["forts"].duplicate(true),
+		"towns": _towns(map_size, ai_count, roster), "forts": Defs.map["forts"].duplicate(true),
 		"owners": Defs.map["owners"].duplicate(true), "nodes": [], "edges": [],
 		"terrain": {"nodes": {}, "edges": {}}, "terrain_tiles": [], "outskirts": [],
 		"landmarks": [], "extent": extent,
@@ -117,9 +124,14 @@ static func generate(seed_value: int, style: String = CLASSIC, map_size: String 
 	return map
 
 
-static func _towns(map_size: String, ai_count: int) -> Array:
+static func _towns(map_size: String, ai_count: int, roster: Dictionary) -> Array:
 	var count: int = clampi(ai_count, 1, 3) + 1
-	var list: Array = Defs.map["towns"].slice(0, count).duplicate(true)
+	var templates: Array = Defs.map["towns"]
+	var list: Array = templates.slice(0, count).duplicate(true)
+	if not roster.is_empty():
+		list = templates.filter(func(t: Dictionary) -> bool:
+			return t["owner"] == "player" or roster.has(t["owner"])).duplicate(true)
+		count = list.size()
 	var extras: int = 0
 	match map_size:
 		"normal":

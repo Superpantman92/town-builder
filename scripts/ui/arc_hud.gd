@@ -16,6 +16,7 @@ var danger: Label
 var event_panel: PanelContainer
 var event_label: Label
 var hire_button: Button
+var realm_button: Button
 var _danger_left: float = 0.0
 var _refresh_left: float = 0.0
 
@@ -26,7 +27,12 @@ func _ready() -> void:
 	add_theme_constant_override("separation", 4)
 	strip = PanelContainer.new()
 	strip.name = "CrownStrip"
-	strip.tooltip_text = "Crowns: towns, forts, Town Hall levels, battle wins and milestones. First to %d wins." % Crowns.target()
+	var target: int = Game.crown_target_for(Game.PLAYER_TOWN)
+	strip.tooltip_text = "Earn crowns from towns, forts, Town Hall levels, battle wins and milestones."
+	if target == Crowns.target():
+		strip.tooltip_text += " First to %d wins." % target
+	else:
+		strip.tooltip_text += " You need %d. Rivals need %d." % [target, Crowns.target()]
 	add_child(strip)
 	var row := VBoxContainer.new()
 	row.add_theme_constant_override("separation", 0)
@@ -46,6 +52,16 @@ func _ready() -> void:
 	title.theme_type_variation = "Heading"
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(title)
+	# Issue #195: the Wonders & Titles panel.
+	realm_button = Button.new()
+	realm_button.name = "RealmButton"
+	realm_button.text = "Wonders & Titles"
+	realm_button.theme_type_variation = "TextLink"
+	realm_button.focus_mode = Control.FOCUS_NONE
+	realm_button.add_theme_font_size_override("font_size", 12)
+	realm_button.tooltip_text = "Wonders & Titles: every lord's wonders, the royal titles and the endgame crisis"
+	realm_button.pressed.connect(func() -> void: get_tree().call_group("realm_panel", "open_panel"))
+	realm_button.size_flags_horizontal = Control.SIZE_SHRINK_END
 	clock_label = Label.new()
 	clock_label.name = "TimeLeft"
 	clock_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -56,6 +72,7 @@ func _ready() -> void:
 	standings.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	standings.add_theme_font_size_override("font_size", 13)
 	row.add_child(standings)
+	row.add_child(realm_button)
 	danger = Label.new()
 	danger.name = "Danger"
 	danger.add_theme_font_size_override("font_size", 13)
@@ -111,6 +128,11 @@ static func events_text() -> String:
 	var lines: PackedStringArray = []
 	for e: Dictionary in Game.world_events.active:
 		lines.append("%s (%ds): %s" % [String(e["name"]), maxi(roundi(float(e["until"]) - Game.clock), 0), String(e.get("text", ""))])
+	if not Game.late_game.crisis.is_empty():
+		lines.append("CRISIS " + RealmPanel.crisis_text())
+	for c: Dictionary in Game.late_game.contests:
+		lines.append("Title contest: %s vs %s for %s (%ds)" % [Game.owner_name(String(c["challenger"])), Game.owner_name(String(c["holder"])),
+			String(LateGame.title_def(String(c["title"])).get("name", "")), maxi(roundi(float(c["until"]) - Game.clock), 0)])
 	var goal: String = goal_text(Game.quiet.goal, Game.clock)
 	if goal != "":
 		lines.append(goal)
@@ -128,10 +150,12 @@ static func goal_text(goal: Dictionary, clock: float) -> String:
 
 
 func refresh() -> void:
+	strip.visible = Game.campaign.allows("crowns")
 	standings.text = standings_text()
 	var left: float = Game.time_left()
+	clock_label.visible = not Game.campaign.active()
 	clock_label.text = "No limit" if left < 0.0 else "%s left" % Game.format_clock(left)
-	title.text = "Crowns · %d" % Crowns.target()
+	title.text = "Crowns · %d" % Game.crown_target_for(Game.PLAYER_TOWN)
 	var text: String = events_text()
 	event_panel.visible = text != ""
 	event_label.text = text

@@ -1,0 +1,129 @@
+{
+	"_comment": "Issue #195 late game (GDD section 40): wonders, royal titles and endgame crises. Read via LateGame.cfg(). Runs with the match arc (Game.arc_enabled).",
+	"wonders": {
+		"cathedral": {
+			"name": "Great Cathedral",
+			"personality": "baron",
+			"stages": 3,
+			"stage_time_s": 50,
+			"stage_cost": {"wood": 80, "stone": 130, "iron": 20, "gold": 2},
+			"crowns": 2,
+			"vote_weight": 2,
+			"effect": "Your towns are spared plague, famine hits them half as hard and no peasant revolt rises in them. Your vote counts double in title contests."
+		},
+		"market_hall": {
+			"name": "Grand Market Hall",
+			"personality": "merchant",
+			"stages": 3,
+			"stage_time_s": 50,
+			"stage_cost": {"wood": 130, "stone": 80, "iron": 20, "gold": 2},
+			"crowns": 2,
+			"gold_per_min": 3,
+			"effect": "+3 gold per minute in the town that holds it."
+		},
+		"citadel": {
+			"name": "Royal Citadel",
+			"personality": "warlord",
+			"stages": 3,
+			"stage_time_s": 50,
+			"stage_cost": {"wood": 80, "stone": 110, "iron": 50, "gold": 2},
+			"crowns": 2,
+			"garrison_every_s": 60,
+			"garrison_unit": "spearman",
+			"garrison_max": 16,
+			"effect": "A free Spearman joins the town's garrison every 60 s (up to 16 units at home)."
+		}
+	},
+	"wonder_rules": {
+		"town_hall": 3,
+		"alarm_stage": 2,
+		"target_bias": 0.8,
+		"coalition_s": 240,
+		"raid_delay_s": 20,
+		"raid_spill": 0.2
+	},
+	"titles": {
+		"marshal": {
+			"name": "Marshal",
+			"personality": "warlord",
+			"crowns": 1,
+			"army_cap_bonus": 1,
+			"bonus": "+1 army cap in every town.",
+			"obligation": "Must defend allies: loses the title when an ally loses a town, or when a foreign invasion is beaten without the Marshal."
+		},
+		"treasurer": {
+			"name": "Treasurer",
+			"personality": "merchant",
+			"crowns": 1,
+			"gold_per_min": 2,
+			"levy_every_s": 300,
+			"levy_gold": 6,
+			"bonus": "+2 gold per minute at home.",
+			"obligation": "Pays a 6 gold levy to the poorest lord every 5 min; failing to pay loses the title."
+		},
+		"chancellor": {
+			"name": "Chancellor",
+			"personality": "baron",
+			"crowns": 1,
+			"vote_weight": 2,
+			"bonus": "Your vote counts double in title contests.",
+			"obligation": "Must keep their word: breaking a treaty loses the title."
+		}
+	},
+	"title_rules": {
+		"min_clock_s": 900,
+		"min_crowns": 6,
+		"claim_margin": 1,
+		"min_hold_s": 180,
+		"contest_s": 120,
+		"contest_cooldown_s": 300,
+		"battle_votes": 1,
+		"ai_contest_every_s": 90,
+		"strip_bar_s": 360
+	},
+	"crises": {
+		"start_after_s": 1800,
+		"check_every_s": 60,
+		"chance": 0.18,
+		"decided_chance": 0.45,
+		"decided_margin": 3,
+		"max_per_match": 2,
+		"cooldown_s": 420,
+		"kinds": {
+			"succession": {
+				"name": "Succession dispute",
+				"weight": 2,
+				"duration_s": 240,
+				"crowns_penalty": 1,
+				"settle_gold": 15,
+				"ai_settle_after_s": 30,
+				"text": "A succession dispute splits the court of %s: they lose a crown and their titles are contested."
+			},
+			"revolt": {
+				"name": "Peasant revolt",
+				"weight": 2,
+				"duration_s": 240,
+				"units": {"footman": 8, "spearman": 4, "bowman": 3},
+				"per_citizen": 0.03,
+				"text": "Peasants rise in revolt in %s, the largest town in the realm!"
+			},
+			"invasion": {
+				"name": "Foreign invasion",
+				"weight": 3,
+				"duration_s": 420,
+				"units": {"footman": 5, "spearman": 4, "bowman": 3, "crossbowman": 2},
+				"per_minute_growth": 0.0,
+				"crowns": 1,
+				"ai_answer_units": 4,
+				"text": "A foreign host lands and marches on %s! Every lord who helps beat it earns a crown."
+			},
+			"famine": {
+				"name": "Famine",
+				"weight": 2,
+				"duration_s": 240,
+				"grain_per_citizen_per_min": 0.5,
+				"text": "Famine grips the realm: every town loses grain."
+			}
+		}
+	}
+}

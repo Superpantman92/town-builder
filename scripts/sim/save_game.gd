@@ -24,7 +24,8 @@ const MAGIC := "LUMBRIA_SAVE"
 ## Version 3 (issue #190) expands the Classic road network.
 ## Version 4 (issue #191) adds joint ops / aid (`Game.ops`) and always-assigned
 ## troops; older saves get a fresh `ops` and their loose units move into armies.
-const VERSION := 4
+## Version 5 (issue #195) adds the late game (wonders, titles, crises).
+const VERSION := 5
 const DIR := "user://saves"
 const MANUAL_SLOTS := 3
 const AUTOSAVE_SLOTS := 2
@@ -174,12 +175,19 @@ static func restore(game: Object, snap: Dictionary, version: int = VERSION) -> S
 		var fresh := AllianceOps.new()
 		fresh.reset()
 		game.set("ops", fresh)
+	if not root.has("campaign"):
+		game.set("campaign", Campaign.new())
 	for n: String in root:
 		game.set(n, dec._dec(root[n]))
 	if not root.has("scouted_tracks"):
 		game.set("scouted_tracks", {})
 	if version < 3 and game.get("map_style") == MapGen.CLASSIC:
 		_upgrade_classic(game)
+	if not root.has("late_game"):
+		# Saves before version 5 have no late game: start a fresh one.
+		var lg := LateGame.new()
+		lg.reset(int(game.get("match_seed")))
+		game.set("late_game", lg)
 	for o: Object in dec._objs:
 		if o != null and o.has_method("_after_load"):
 			o.call("_after_load")
@@ -320,9 +328,13 @@ static func describe(game: Object) -> Dictionary:
 	var held: int = 0
 	if game.has_method("towns_held"):
 		held = int(game.call("towns_held", "player"))
-	return {"clock": float(game.get("clock")), "difficulty": String(game.get("difficulty")),
+	var info: Dictionary = {"clock": float(game.get("clock")), "difficulty": String(game.get("difficulty")),
 		"seed": int(game.get("match_seed")), "map_style": String(game.get("map_style")),
 		"map_size": String(game.get("map_size")), "towns": held, "saved_unix": int(Time.get_unix_time_from_system())}
+	var campaign: Campaign = game.get("campaign")
+	if campaign != null and campaign.active():
+		info["mission"] = campaign.mission_id
+	return info
 
 
 ## Writes the match to `slot`. Returns "" or an error text.
@@ -352,7 +364,7 @@ static func read_header(slot: String) -> Dictionary:
 		return {"error": "Could not read the save"}
 	var h: Variant = f.get_var()
 	if typeof(h) != TYPE_DICTIONARY or String((h as Dictionary).get("magic", "")) != MAGIC \
-			or int((h as Dictionary).get("version", -1)) not in [1, 2, 3, VERSION]:
+			or int((h as Dictionary).get("version", -1)) not in [1, 2, 3, 4, VERSION]:
 		return {"error": INCOMPATIBLE}
 	return h
 

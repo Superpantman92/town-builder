@@ -137,8 +137,7 @@ func back() -> void:
 
 
 func restart() -> void:
-	Game.new_game(Game.match_seed, Game.difficulty, Game.ai_count, Game.map_style, Game.map_size)
-	Game.paused = false
+	Game.restart_match()
 	get_tree().change_scene_to_file(MAIN_SCENE)
 
 

@@ -149,6 +149,11 @@ static func stats_text(s: Dictionary) -> String:
 		for k: String in ev:
 			parts.append("%s x%d" % [String(WorldEvents.def(k).get("name", k)), int(ev[k])])
 		lines.append("World events: " + ", ".join(parts))
+	var late: PackedStringArray = s.get("late_game", PackedStringArray())
+	if not late.is_empty():
+		lines.append("Wonders, titles and crises:")
+		for l: String in late:
+			lines.append("  " + l)
 	if int(s.get("coalitions", 0)) > 0 or int(s.get("oaths", 0)) > 0:
 		lines.append("Coalitions formed: %d    Vengeance oaths: %d" % [int(s["coalitions"]), int(s["oaths"])])
 	return "\n".join(lines)
