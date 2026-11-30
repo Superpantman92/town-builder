@@ -199,12 +199,13 @@ func test_trade_board_place_and_dismiss() -> void:
 
 
 func test_tutorial_covers_the_one_army_and_the_real_banner_buttons() -> void:
-	var steps: Array = preload("res://scripts/ui/tutorial.gd").STEPS
+	const Tutorial := preload("res://scripts/ui/tutorial.gd")
 	var parts: PackedStringArray = []
-	for h: Dictionary in steps:
-		parts.append(String(h["text"]))
+	for step: Dictionary in Tutorial.STEPS:
+		parts.append(Tutorial.step_text(step))
 	var text: String = "\n".join(parts)
-	assert_string_contains(text, "Press Space", "selecting the army is taught")
+	var army_key: String = OS.get_keycode_string(Keybinds.code_for("select_army", KEY_SPACE))
+	assert_string_contains(text, "Press " + army_key, "selecting the army uses the current shortcut")
 	assert_string_contains(text, "Military", "training at the Military is taught")
 	assert_string_contains(text, "Military Intelligence", "splitting unlocks later")
 	assert_false(text.contains("Click your town, press New Army"), "no town-centre New Army step")

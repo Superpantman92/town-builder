@@ -113,7 +113,10 @@ func _build_classic_roads(roads: RoadGraph) -> void:
 		if MapScenery.river_distance(points, roads.position_of(id)) < float(river["width"]) * 0.5:
 			continue
 		var t: String = Terrain.of_node(id, roads)
-		var color: Color = Palette.ROAD if t not in ["pass", "forest", "ford"] else RoadStyle.color("track" if t == "forest" else t).darkened(0.22)
+		var color: Color = Palette.ROAD
+		if t in ["pass", "forest", "ford"]:
+			var route_type: String = "track" if t == "forest" else t
+			color = (RoadStyle.COLORS[route_type] as Color).darkened(0.22)
 		MeshKit.cylinder(pieces, 1.6, 0.04, roads.position_of(id) + Vector3.UP * 0.021, color, 8)
 	MeshKit.bake_primitives(self, pieces, "ClassicRoads")
 

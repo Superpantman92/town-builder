@@ -9,21 +9,21 @@ extends PanelContainer
 
 const STEPS: Array[Dictionary] = [
 	{"id": "producer", "title": "Build a Farm or Woodcutter", "highlight": "BuildModeButton",
-		"text": "Welcome to Ashford! Nothing produces yet: choose Build in the HUD. your free plots glow. Click a green field plot outside the walls for a Farm or a Woodcutter."},
+		"text": "Welcome to Ashford! Nothing produces yet. Press Build ({build}) to highlight your free plots. Click a green field plot outside the walls for a Farm or a Woodcutter."},
 	{"id": "town_hall", "title": "Upgrade the Town Hall", "highlight": "TownCard",
-		"text": "Town Hall 1 limits your plots (top bar: Plots). Click the Town Hall in your town and choose Upgrade for more plots and higher building levels."},
+		"text": "Town Hall 1 limits your plots (top bar: Plots). Click the Town Hall in your town and choose Upgrade ({upgrade}) for more plots and higher building levels."},
 	{"id": "military", "title": "Build a Military", "highlight": "BuildModeButton",
 		"text": "Build a Military on a gold plot inside the walls. Footmen, spearmen and archers all train there (catapults at the Siege Workshop, once the Town Hall is maxed)."},
 	{"id": "mixed_army", "title": "Train a mixed army", "highlight": "Actions",
-		"text": "Click the Military, then Train (E) at least two different unit types: roles counter each other (see each unit's Strong vs / weak vs). Your first recruits form your army. Watch your grain upkeep."},
+		"text": "Click the Military, then Train ({train}) at least two different unit types: roles counter each other (see each unit's Strong vs / weak vs). Your first recruits form your army. Watch your grain upkeep."},
 	{"id": "stance", "title": "Set a stance", "highlight": "SelectArmy",
-		"text": "Use the HUD Army button to select your army, then pick a stance: Shield wall holds the line, Charge hits hard and fast."},
+		"text": "Press {select_army} (or use the HUD Army button) to select your army, then pick a stance: Shield wall holds the line, Charge hits hard and fast."},
 	{"id": "raid", "title": "Raid a weak town", "highlight": "Minimap",
-		"text": "With the army selected press RAID (R) and click a weak rival town (the Advisor Report ranks Military Power). Return (B) recalls it. Military Intelligence (Military 2) unlocks Split and New Army (N) for more armies."},
+		"text": "With the army selected press Raid ({raid}) and click a weak rival town (the Advisor Report ranks Military Power). Return ({return}) recalls it. Military Intelligence (Military 2) unlocks Split and New Army ({new_army}) for more armies."},
 	{"id": "report", "title": "Read the battle report", "highlight": "Toasts",
 		"text": "After a fight a report toast appears: click it to see who countered whom. A red banner means an attack is coming: answer with Defend Outskirts, Defend Walls or Meet on road."},
 	{"id": "sell_price", "title": "Set a sell price", "highlight": "Resources",
-		"text": "Click a resource in the top bar and move its sell-price slider: other towns buy your surplus at your price. A Market L1 unlocks the trade board (Trade T, Place Trade K)."},
+		"text": "Click a resource in the top bar and move its sell-price slider: other towns buy your surplus at your price. A Market L1 unlocks the trade board (Trade {trade}, Place Trade {place_trade})."},
 	{"id": "commander", "title": "Hire or level a commander", "highlight": "Actions",
 		"text": "Your first army came with a commander. Click the Military and open Commanders to hire a second, or win battles to level one up (level 3 picks a trait)."},
 	{"id": "crowns", "title": "Watch the crown strip", "highlight": "CrownStrip", "manual": true,
@@ -69,6 +69,7 @@ func _ready() -> void:
 	_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_label.add_theme_font_size_override("font_size", 12)
 	col.add_child(_label)
+	Settings.changed.connect(_refresh_step_text)
 	var row := HFlowContainer.new()
 	col.add_child(row)
 	_got_it = _make_button(row, "Next", "Got it", advance)
@@ -210,7 +211,7 @@ func check() -> bool:
 
 func _process(delta: float) -> void:
 	if _highlighted != null and is_instance_valid(_highlighted):
-		var pulse: float = 0.5 + 0.5 * sin(Time.get_ticks_msec() / 160.0)
+		var pulse: float = 0.75 if Settings.reduce_motion else 0.5 + 0.5 * sin(Time.get_ticks_msec() / 160.0)
 		_highlighted.modulate = _highlight_base.lerp(Color(1.6, 1.35, 0.7), pulse)
 	_poll_left -= delta
 	if _poll_left <= 0.0:
@@ -221,11 +222,23 @@ func _process(delta: float) -> void:
 func _show_step() -> void:
 	var step: Dictionary = STEPS[index]
 	_title.text = String(step["title"])
-	_label.text = String(step["text"])
+	_refresh_step_text()
 	_progress.text = "%d/%d" % [index + 1, STEPS.size()]
 	_got_it.visible = bool(step.get("manual", false))
 	show()
 	_set_highlight(String(step.get("highlight", "")))
+
+
+static func step_text(step: Dictionary) -> String:
+	var labels: Dictionary = {"select_army": OS.get_keycode_string(Keybinds.code_for("select_army", KEY_SPACE))}
+	for action: String in ["build", "upgrade", "train", "raid", "return", "new_army", "trade", "place_trade"]:
+		labels[action] = ActionCatalog.key_label(action)
+	return String(step["text"]).format(labels)
+
+
+func _refresh_step_text() -> void:
+	if index < STEPS.size():
+		_label.text = step_text(STEPS[index])
 
 
 func _set_highlight(node_name: String) -> void:

@@ -496,9 +496,8 @@ Data lives in `data/combat.json`, read through `Combat` (`scripts/sim/combat.gd`
   use 35% / 70% / 100% of the normal particle counts and set 3D MSAA to off / 2× / 4×.
   Low disables sun shadows. Medium uses two splits out to 120 m. High uses four splits with a
   300 m range that tapers to 180 m between camera distances of 150 m and 215 m.
-  With a fresh web profile, skip the first second of active match frames and sample three seconds.
-  Select Low if the average is under 40 FPS. A saved preset takes precedence.
-- Chimney smoke and town actor detail update at 12 Hz. Ambient actors, smoke, construction workers
+  See §39 for the web benchmark and manual overrides.
+- Chimney smoke updates at 12 Hz. See §39 for town actor updates. Ambient actors, smoke, construction workers
   and fire effects are visible within 125 m of the camera and when their area overlaps the view.
   Marching armies retain their normal column and use the strategic banner beyond 150 m.
 - Within 120 m, visible battles retain their detailed soldier animation, projectiles and impact FX.
@@ -693,7 +692,7 @@ All of this is cosmetic. No rule reads it, and a save holds no new state: the da
   - **Switching:** raising the mood is immediate. Lowering it waits 8 s (`min_hold_s`). Crossfades take 3 s. Under tension the theme drops to 60%. Under battle it drops to 45% and the tension layer plays at half volume.
   - **Stingers:** a victory or defeat stinger plays on `match_ended` and silences the loops.
   - **Baking:** loops bake 6000 samples per frame, calm first, so a web frame never stalls. Nothing is baked headless.
-- **Volumes.** Settings has Music (default 60%) and Sound effects (100%) sliders. They drive the `Music` and `SFX` buses, which are created at runtime and send to Master, so the master volume and Mute still silence everything. The sliders and a Day / night cycle toggle persist in `user://settings.cfg`.
+- **Volumes.** Settings has Music (default 60%), Sound effects (100%) and Ambience (100%) sliders. The corresponding buses are created at runtime and send to Master, so master volume and Mute affect all three. The sliders and a Day / night cycle toggle persist in `user://settings.cfg`.
 - **Soundscape** (`Soundscape`). Pooled `AudioStreamPlayer3D` voices: 3 / 5 / 8 on Low / Medium / High. Every 0.25 s the loudest emitter of each kind near the camera focus is kept and the top ones play. Emitters:
   - town bustle: 0.32 + 0.02 per citizen, at most 0.6
   - forge: a Blacksmith or Military in the town

@@ -170,7 +170,7 @@ func _build_news() -> void:
 func _fit_front() -> void:
 	var size: Vector2 = ui.size
 	_columns.vertical = size.x < 680.0 or size.x < size.y
-	_title.add_theme_font_size_override("font_size", 52 if _columns.vertical else 70)
+	_title.theme_type_variation = "TitleCompact" if _columns.vertical else "Title"
 	_news.custom_minimum_size.x = minf(272.0, maxf(0.0, size.x - 64.0))
 	for b: Button in menu.get_children():
 		b.custom_minimum_size = Vector2(minf(UiTheme.MENU_BUTTON.x, maxf(0.0, size.x - 64.0)),

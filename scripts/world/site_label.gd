@@ -56,7 +56,7 @@ func _process(_delta: float) -> void:
 	# Road-node names (MapOverlay) only show at strategic zoom.
 	if has_meta("strategic_only") and not bool(get_meta("allowed", false)):
 		a = 0.0
-	pixel_size = SCREEN_PIXEL * scale_for(dist)
+	pixel_size = SCREEN_PIXEL * scale_for(dist) * Settings.text_scale
 	modulate.a = a
 	outline_modulate.a = a
 	visible = a > 0.01

@@ -13,6 +13,8 @@ var _high_contrast: bool = false
 var _focused: Control
 var _tip: PanelContainer
 var _text: Label
+var _tip_limit: float = 0.0
+var _tip_font_size: int = 0
 
 
 func _ready() -> void:
@@ -102,18 +104,41 @@ func _update_tip() -> void:
 		_tip.hide()
 		return
 	var view: Vector2 = get_viewport().get_visible_rect().size
-	if _text.text != message or not _tip.visible:
+	var rect: Rect2 = _canvas_rect(_focused)
+	var panel: Node = _focused.get_parent()
+	while panel != null and not panel is ScreenPanel:
+		panel = panel.get_parent()
+	var side: float = 0.0
+	var limit: float = minf(340.0, view.x - 32.0)
+	var dock: Rect2
+	if panel is ScreenPanel:
+		dock = _canvas_rect(panel)
+		var right: float = view.x - dock.end.x
+		var left: float = dock.position.x
+		var room: float = maxf(right, left)
+		if room >= 240.0:
+			side = 1.0 if right >= left else -1.0
+			limit = minf(limit, room - 32.0)
+	var size_px: int = _text.get_theme_font_size("font_size")
+	if _text.text != message or not _tip.visible or limit != _tip_limit or size_px != _tip_font_size:
+		_tip_limit = limit
+		_tip_font_size = size_px
 		_text.text = message
 		var font: Font = _text.get_theme_font("font")
-		var size_px: int = _text.get_theme_font_size("font_size")
 		var width: float = 0.0
 		for line: String in message.split("\n"):
 			width = maxf(width, font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px).x)
-		_text.custom_minimum_size.x = minf(width + 4.0, minf(340.0, view.x - 32.0))
+		_text.custom_minimum_size.x = minf(width + 4.0, limit)
 		_tip.reset_size()
 		_tip.show()
-	var rect: Rect2 = _focused.get_global_transform_with_canvas() * Rect2(Vector2.ZERO, _focused.size)
 	var at := Vector2(rect.position.x, rect.end.y + 6.0)
-	if at.y + _tip.size.y > view.y - 6.0:
+	if side != 0.0:
+		at.x = dock.end.x + 6.0 if side > 0.0 else dock.position.x - _tip.size.x - 6.0
+		at.y = rect.position.y
+	elif at.y + _tip.size.y > view.y - 6.0:
 		at.y = rect.position.y - _tip.size.y - 6.0
 	_tip.position = at.clamp(Vector2(6.0, 6.0), (view - _tip.size - Vector2(6.0, 6.0)).max(Vector2(6.0, 6.0)))
+
+
+static func _canvas_rect(control: Control) -> Rect2:
+	return control.get_global_transform_with_canvas() * Rect2(Vector2.ZERO, control.size)
