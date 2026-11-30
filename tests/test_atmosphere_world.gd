@@ -103,7 +103,7 @@ func test_soundscape_emitters_and_pool() -> void:
 	var home: Vector3 = Game.roads.position_of(Game.PLAYER_TOWN)
 	list.append_array(Soundscape.beds(home, 0.0))
 	var mix: Array[Dictionary] = Soundscape.pick(list, home, 60.0, 8)
-	assert_eq(String(mix[0]["kind"]), "bustle", "the home town is loudest at home")
+	assert_false(["bustle", "wind", "river", "market"].has(String(mix[0]["kind"])), "muted noise layers (gain 0) are never the loudest bed")
 	var seen: Dictionary = {}
 	for m: Dictionary in mix:
 		assert_false(seen.has(m["kind"]), "one voice per kind")

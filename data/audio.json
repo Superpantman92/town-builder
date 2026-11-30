@@ -36,11 +36,11 @@
 		"update_every_s": 0.25,
 		"fade_per_s": 1.5,
 		"kinds": {
-			"bustle": {"gain": 0.32, "per_pop": 0.02, "max": 0.6},
+			"bustle": {"gain": 0.0, "per_pop": 0.02, "max": 0.6},
 			"forge": {"gain": 0.3},
-			"market": {"gain": 0.28},
-			"wind": {"gain": 0.3, "radius": 90.0},
-			"river": {"gain": 0.32},
+			"market": {"gain": 0.0},
+			"wind": {"gain": 0.0, "radius": 90.0},
+			"river": {"gain": 0.0},
 			"battle": {"gain": 0.6, "radius": 160.0},
 			"birds": {"gain": 0.22},
 			"crickets": {"gain": 0.2}
