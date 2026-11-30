@@ -1,0 +1,392 @@
+class_name SaveGame
+extends RefCounted
+## Issue #170: save / load of a whole match.
+##
+## The match is an object graph rooted at the `Game` autoload: towns, forts,
+## armies, engagements (with their BattleSim soldiers and projectiles),
+## commanders, AI controllers, the order book, trade board, crowns, world
+## events, rivalry, intel reports, the clock, difficulty and every RNG state.
+## `snapshot()` walks that graph through the script variables of each object
+## (no per-class code), so a new field on `Town` or `Army` is saved without
+## touching this file. Objects keep their identity (an Army in `Game.armies`
+## and in an engagement side is one object after loading), typed arrays and
+## dictionaries keep their types, and RandomNumberGenerator keeps seed + state.
+## Battles are saved exactly (every soldier, projectile and morale value), so
+## a loaded match replays the same ticks as the original.
+##
+## Files are binary Variant blobs (`FileAccess.store_var`, no objects) under
+## `user://saves/` (IndexedDB on the web): 3 manual slots and a 2-slot
+## autosave rotation. A header carries MAGIC + VERSION; anything else loads
+## as "incompatible save".
+
+const MAGIC := "LUMBRIA_SAVE"
+## Bump when the graph layout changes in a way old saves cannot load.
+const VERSION := 1
+const DIR := "user://saves"
+const MANUAL_SLOTS := 3
+const AUTOSAVE_SLOTS := 2
+## Real seconds between autosaves during a match.
+const AUTOSAVE_INTERVAL_S := 120.0
+const INCOMPATIBLE := "Incompatible save (made by another version of the game)"
+
+## Game variables that are per-session, not match state.
+const SKIP_GAME_VARS: Array[String] = ["SPEEDS", "paused", "stress_test", "loaded_from_save"]
+
+const _REF := "\u0001ref"
+const _ARR := "\u0001arr"
+const _DICT := "\u0001dict"
+const _ROOT := "\u0001root"
+
+static var _by_name: Dictionary = {}
+static var _names: Dictionary = {}
+
+
+# --- graph encoding ---------------------------------------------------------
+
+var _root: Object
+var _ids: Dictionary = {}
+var _entries: Array = []
+var _queue: Array[Object] = []
+
+
+## Encodes `game` (the Game node) as a plain Variant tree (no objects).
+static func snapshot(game: Object) -> Dictionary:
+	_ensure_registry()
+	var enc := SaveGame.new()
+	enc._root = game
+	var root_props: Dictionary = {}
+	for p: Dictionary in game.get_property_list():
+		if int(p["usage"]) & PROPERTY_USAGE_SCRIPT_VARIABLE == 0:
+			continue
+		var n: String = String(p["name"])
+		if n in SKIP_GAME_VARS:
+			continue
+		root_props[n] = enc._enc(game.get(n))
+	enc._drain()
+	return {"root": root_props, "objects": enc._entries}
+
+
+func _drain() -> void:
+	while not _queue.is_empty():
+		var o: Object = _queue.pop_back()
+		var id: int = int(_ids[o])
+		if o is RandomNumberGenerator:
+			var r := o as RandomNumberGenerator
+			_entries[id] = {"native": "rng", "seed": r.seed, "state": r.state}
+			continue
+		var props: Dictionary = {}
+		for p: Dictionary in o.get_property_list():
+			if int(p["usage"]) & PROPERTY_USAGE_SCRIPT_VARIABLE == 0:
+				continue
+			var n: String = String(p["name"])
+			props[n] = _enc(o.get(n))
+		_entries[id] = {"class": _names.get(o.get_script(), ""), "props": props}
+
+
+func _enc(v: Variant) -> Variant:
+	match typeof(v):
+		TYPE_OBJECT:
+			var o: Object = v
+			if o == null or not is_instance_valid(o):
+				return null
+			if o == _root:
+				return {_ROOT: true}
+			if o is Node:
+				return null
+			if _ids.has(o):
+				return {_REF: _ids[o]}
+			if not (o is RandomNumberGenerator) and not _names.has(o.get_script()):
+				push_warning("SaveGame: unsaved object %s" % o)
+				return null
+			_ids[o] = _entries.size()
+			_entries.append(null)
+			_queue.append(o)
+			return {_REF: _ids[o]}
+		TYPE_ARRAY:
+			var a: Array = v
+			var out: Array = []
+			out.resize(a.size())
+			for i: int in a.size():
+				out[i] = _enc(a[i])
+			if a.is_typed():
+				return {_ARR: out, "t": a.get_typed_builtin(), "c": a.get_typed_class_name(),
+					"s": _names.get(a.get_typed_script(), "")}
+			return out
+		TYPE_DICTIONARY:
+			var d: Dictionary = v
+			var out: Dictionary = {}
+			for k: Variant in d:
+				out[k] = _enc(d[k])
+			if d.is_typed():
+				return {_DICT: out, "kt": d.get_typed_key_builtin(), "kc": d.get_typed_key_class_name(),
+					"ks": _names.get(d.get_typed_key_script(), ""), "vt": d.get_typed_value_builtin(),
+					"vc": d.get_typed_value_class_name(), "vs": _names.get(d.get_typed_value_script(), "")}
+			return out
+		TYPE_CALLABLE, TYPE_SIGNAL, TYPE_RID:
+			return null
+	return v
+
+
+# --- graph decoding ---------------------------------------------------------
+
+var _objs: Array = []
+
+
+## Applies a snapshot to `game`. Returns "" or an error text.
+static func restore(game: Object, snap: Dictionary) -> String:
+	_ensure_registry()
+	if not snap.has("root") or not snap.has("objects"):
+		return INCOMPATIBLE
+	var dec := SaveGame.new()
+	dec._root = game
+	var entries: Array = snap["objects"]
+	dec._objs.resize(entries.size())
+	for i: int in entries.size():
+		var e: Dictionary = entries[i]
+		if String(e.get("native", "")) == "rng":
+			dec._objs[i] = RandomNumberGenerator.new()
+			continue
+		var s: Script = _by_name.get(String(e.get("class", "")))
+		if s == null:
+			return INCOMPATIBLE
+		dec._objs[i] = _instantiate(s)
+	for i: int in entries.size():
+		var e: Dictionary = entries[i]
+		var o: Object = dec._objs[i]
+		if o is RandomNumberGenerator:
+			(o as RandomNumberGenerator).seed = int(e["seed"])
+			(o as RandomNumberGenerator).state = int(e["state"])
+			continue
+		var props: Dictionary = e["props"]
+		for n: String in props:
+			o.set(n, dec._dec(props[n]))
+	var root: Dictionary = snap["root"]
+	for n: String in root:
+		game.set(n, dec._dec(root[n]))
+	for o: Object in dec._objs:
+		if o != null and o.has_method("_after_load"):
+			o.call("_after_load")
+	if game.has_method("_after_load"):
+		game.call("_after_load")
+	return ""
+
+
+func _dec(v: Variant) -> Variant:
+	match typeof(v):
+		TYPE_ARRAY:
+			var a: Array = v
+			var out: Array = []
+			out.resize(a.size())
+			for i: int in a.size():
+				out[i] = _dec(a[i])
+			return out
+		TYPE_DICTIONARY:
+			var d: Dictionary = v
+			if d.has(_REF):
+				return _objs[int(d[_REF])]
+			if d.has(_ROOT):
+				return _root
+			if d.has(_ARR):
+				var items: Array = _dec(d[_ARR])
+				var typed := Array([], int(d["t"]), StringName(d["c"]), _script_or_null(String(d["s"])))
+				typed.assign(items)
+				return typed
+			if d.has(_DICT):
+				var inner: Dictionary = _dec(d[_DICT])
+				var td := Dictionary({}, int(d["kt"]), StringName(d["kc"]), _script_or_null(String(d["ks"])),
+					int(d["vt"]), StringName(d["vc"]), _script_or_null(String(d["vs"])))
+				td.assign(inner)
+				return td
+			var out: Dictionary = {}
+			for k: Variant in d:
+				out[k] = _dec(d[k])
+			return out
+	return v
+
+
+static func _script_or_null(n: String) -> Variant:
+	return _by_name.get(n, null) if n != "" else null
+
+
+## New instance of `s`, filling required `_init` arguments with empty values.
+static func _instantiate(s: Script) -> Object:
+	var argc: int = 0
+	var types: Array[int] = []
+	for m: Dictionary in s.get_script_method_list():
+		if String(m["name"]) == "_init":
+			var args: Array = m["args"]
+			argc = args.size() - (m["default_args"] as Array).size()
+			for i: int in argc:
+				types.append(int((args[i] as Dictionary)["type"]))
+			break
+	var argv: Array = []
+	for t: int in types:
+		argv.append(type_convert(null, t) if t != TYPE_NIL and t != TYPE_OBJECT else null)
+	return s.callv("new", argv)
+
+
+## Maps class names to scripts: every global class under res://scripts/ and
+## its inner classes ("BattleSim.Soldier").
+static func _ensure_registry() -> void:
+	if not _by_name.is_empty():
+		return
+	var globals: Array[Script] = []
+	for c: Dictionary in ProjectSettings.get_global_class_list():
+		var path: String = String(c["path"])
+		if not path.begins_with("res://scripts/"):
+			continue
+		var s: Script = load(path)
+		if s == null:
+			continue
+		_by_name[String(c["class"])] = s
+		_names[s] = String(c["class"])
+		globals.append(s)
+	for s: Script in globals:
+		_add_inner(String(_names[s]), s)
+
+
+static func _add_inner(prefix: String, s: Script) -> void:
+	var consts: Dictionary = s.get_script_constant_map()
+	for k: String in consts:
+		var v: Variant = consts[k]
+		if v is GDScript and not _names.has(v):
+			var n: String = "%s.%s" % [prefix, k]
+			_by_name[n] = v
+			_names[v] = n
+			_add_inner(n, v)
+
+
+# --- state hash (tests, desync checks) ---------------------------------------
+
+## Hash of the whole match state (same snapshot, same hash).
+static func state_hash(game: Object) -> int:
+	return hash(var_to_bytes(snapshot(game)))
+
+
+# --- files -------------------------------------------------------------------
+
+static func slot_path(slot: String) -> String:
+	return "%s/%s.sav" % [DIR, slot]
+
+
+static func manual_slots() -> Array[String]:
+	var out: Array[String] = []
+	for i: int in MANUAL_SLOTS:
+		out.append("slot%d" % (i + 1))
+	return out
+
+
+static func autosave_slots() -> Array[String]:
+	var out: Array[String] = []
+	for i: int in AUTOSAVE_SLOTS:
+		out.append("auto%d" % (i + 1))
+	return out
+
+
+## Short summary written next to the state (menus read only this).
+static func describe(game: Object) -> Dictionary:
+	var held: int = 0
+	if game.has_method("towns_held"):
+		held = int(game.call("towns_held", "player"))
+	return {"clock": float(game.get("clock")), "difficulty": String(game.get("difficulty")),
+		"seed": int(game.get("match_seed")), "towns": held, "saved_unix": int(Time.get_unix_time_from_system())}
+
+
+## Writes the match to `slot`. Returns "" or an error text.
+static func save_to(game: Object, slot: String) -> String:
+	DirAccess.make_dir_recursive_absolute(DIR)
+	var info: Dictionary = describe(game)
+	info["serial"] = _max_serial() + 1
+	var f := FileAccess.open(slot_path(slot), FileAccess.WRITE)
+	if f == null:
+		return "Could not write the save (%s)" % error_string(FileAccess.get_open_error())
+	f.store_var({"magic": MAGIC, "version": VERSION, "info": info, "slot": slot})
+	f.store_var(snapshot(game))
+	f.close()
+	if OS.has_feature("web"):
+		# Flush IndexedDB now: the tab may close right after a hide autosave.
+		JavaScriptBridge.eval("if (window.FS && FS.syncfs) { FS.syncfs(false, function(){}); }", true)
+	return ""
+
+
+## Header of `slot`: {} when empty, {"error": text} when unreadable.
+static func read_header(slot: String) -> Dictionary:
+	var path: String = slot_path(slot)
+	if not FileAccess.file_exists(path):
+		return {}
+	var f := FileAccess.open(path, FileAccess.READ)
+	if f == null:
+		return {"error": "Could not read the save"}
+	var h: Variant = f.get_var()
+	if typeof(h) != TYPE_DICTIONARY or String((h as Dictionary).get("magic", "")) != MAGIC \
+			or int((h as Dictionary).get("version", -1)) != VERSION:
+		return {"error": INCOMPATIBLE}
+	return h
+
+
+## Loads `slot` into `game`. Returns "" or an error text (the game is left
+## untouched when the header or format is wrong).
+static func load_from(game: Object, slot: String) -> String:
+	var h: Dictionary = read_header(slot)
+	if h.is_empty():
+		return "Empty save slot"
+	if h.has("error"):
+		return String(h["error"])
+	var f := FileAccess.open(slot_path(slot), FileAccess.READ)
+	f.get_var()
+	var snap: Variant = f.get_var()
+	if typeof(snap) != TYPE_DICTIONARY:
+		return INCOMPATIBLE
+	return restore(game, snap)
+
+
+static func delete_slot(slot: String) -> void:
+	if FileAccess.file_exists(slot_path(slot)):
+		DirAccess.remove_absolute(slot_path(slot))
+
+
+static func _max_serial() -> int:
+	var m: int = 0
+	for s: String in autosave_slots() + manual_slots():
+		var h: Dictionary = read_header(s)
+		if not h.is_empty() and not h.has("error"):
+			m = maxi(m, int((h["info"] as Dictionary).get("serial", 0)))
+	return m
+
+
+## Next autosave slot: the empty or oldest of the rotation.
+static func next_autosave_slot() -> String:
+	var best: String = ""
+	var best_time: int = 0
+	for s: String in autosave_slots():
+		var h: Dictionary = read_header(s)
+		if h.is_empty() or h.has("error"):
+			return s
+		var t: int = int((h["info"] as Dictionary).get("serial", 0))
+		if best == "" or t < best_time:
+			best = s
+			best_time = t
+	return best
+
+
+## Writes the next autosave in the rotation; returns the slot used or "".
+static func autosave(game: Object) -> String:
+	var s: String = next_autosave_slot()
+	return s if save_to(game, s) == "" else ""
+
+
+## Newest readable save of `slots` (default: every slot), or "".
+static func latest(slots: Array[String] = []) -> String:
+	if slots.is_empty():
+		slots = autosave_slots() + manual_slots()
+	var best: String = ""
+	var best_time: int = -1
+	for s: String in slots:
+		var h: Dictionary = read_header(s)
+		if h.is_empty() or h.has("error"):
+			continue
+		var t: int = int((h["info"] as Dictionary).get("serial", 0))
+		if t > best_time:
+			best = s
+			best_time = t
+	return best

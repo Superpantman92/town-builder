@@ -28,6 +28,9 @@ var combat_alert: Control
 var tut: Control
 var tips_card: Control
 var arc_hud: Control
+## Issue #170: real seconds of unpaused play since the last autosave.
+var autosave_timer: float = 0.0
+var _js_visibility: Variant = null
 
 
 func _ready() -> void:
@@ -108,6 +111,10 @@ func _ready() -> void:
 	focus_player()
 	camera_rig.edge_pan = Settings.edge_scroll
 	Settings.changed.connect(_on_settings_changed)
+	if Game.loaded_from_save:
+		Game.loaded_from_save = false
+		Game.log_event("Match loaded (%s)" % Game.format_clock(Game.clock))
+	_hook_tab_hide()
 	if Game.stress_test or StressTest.should_auto_start():
 		Game.stress_test = false
 		StressTest.consumed = true
@@ -174,7 +181,44 @@ func focus_player() -> void:
 	camera_rig.focus(Game.roads.position_of(Game.PLAYER_TOWN))
 
 
-func _process(_delta: float) -> void:
+## Issue #170: autosave every SaveGame.AUTOSAVE_INTERVAL_S of real play.
+## Returns the slot written, or "".
+func tick_autosave(delta: float) -> String:
+	if Game.paused or Game.match_over or Game.stress_test:
+		return ""
+	autosave_timer += delta
+	if autosave_timer < SaveGame.AUTOSAVE_INTERVAL_S:
+		return ""
+	return autosave_now()
+
+
+func autosave_now() -> String:
+	autosave_timer = 0.0
+	if Game.match_over:
+		return ""
+	return SaveGame.autosave(Game)
+
+
+## Autosave when the window loses focus or the browser tab is hidden.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_CLOSE_REQUEST:
+		if is_inside_tree() and autosave_timer > 5.0:
+			autosave_now()
+
+
+func _hook_tab_hide() -> void:
+	if not OS.has_feature("web"):
+		return
+	_js_visibility = JavaScriptBridge.create_callback(func(_args: Array) -> void:
+		if bool(JavaScriptBridge.eval("document.hidden", true)) and autosave_timer > 5.0:
+			autosave_now())
+	var doc: JavaScriptObject = JavaScriptBridge.get_interface("document")
+	if doc != null:
+		doc.addEventListener("visibilitychange", _js_visibility)
+
+
+func _process(delta: float) -> void:
+	tick_autosave(delta)
 	# Fights far from here run the FAR sim (5 Hz, no projectile visuals).
 	Game.view_point = camera_rig.position
 	Game.has_view = true
@@ -221,6 +265,7 @@ func focus_latest_battle() -> void:
 		var e: Engagement = Game.engagements[i]
 		if Game.engagement_visible(e, Game.PLAYER_TOWN):
 			camera_rig.focus(e.center)
+			ui.open_battle_panel(e.id)
 			return
 	if Game.has_latest_battle:
 		camera_rig.focus(Game.latest_battle_pos)
@@ -242,7 +287,7 @@ func toggle_pause() -> void:
 const HOTKEYS := {
 	KEY_F: "focus_selection", KEY_SPACE: "select_army", KEY_PERIOD: "focus_latest_battle", KEY_P: "toggle_pause",
 	KEY_1: "speed_1", KEY_2: "speed_2", KEY_3: "speed_3", KEY_ESCAPE: "back_out",
-	KEY_HOME: "focus_home",
+	KEY_HOME: "focus_home", KEY_F1: "toggle_hotkeys",
 }
 
 
@@ -262,6 +307,11 @@ func focus_selection() -> void:
 		camera_rig.focus(Game.roads.position_of(sel["site"]))
 	else:
 		focus_player()
+
+
+## F1 / ?: the hotkey overlay (issue #170).
+func toggle_hotkeys() -> void:
+	ui.toggle_hotkey_overlay()
 
 
 ## Esc: pop-up, target mode, selection, then the menu.
@@ -319,6 +369,10 @@ static func road_node_at(ground: Vector3, radius: float = 14.0) -> String:
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		var key: int = (event as InputEventKey).keycode
+		if key == KEY_QUESTION or (key == KEY_SLASH and (event as InputEventKey).shift_pressed):
+			toggle_hotkeys()
+			get_viewport().set_input_as_handled()
+			return
 		if key != KEY_ESCAPE and ui.handle_key(key):
 			get_viewport().set_input_as_handled()
 			return
@@ -354,6 +408,20 @@ func _unhandled_input(event: InputEvent) -> void:
 				ui.click_target(world.site_at(ground))
 				return
 			ui.select(selection_at(ground))
+			var battle: int = engagement_at(ground)
+			if battle >= 0:
+				ui.open_battle_panel(battle)
+
+
+## Issue #170: visible engagement whose ring contains a ground point, or -1.
+static func engagement_at(ground: Vector3) -> int:
+	var radius: float = float(Defs.mil("engagement_radius"))
+	for i: int in range(Game.engagements.size() - 1, -1, -1):
+		var e: Engagement = Game.engagements[i]
+		if Game.engagement_visible(e, Game.PLAYER_TOWN) \
+				and Vector2(ground.x - e.center.x, ground.z - e.center.z).length() <= radius:
+			return e.id
+	return -1
 
 
 ## Build mode: left-click a plot picks it, right-click (or a click away from

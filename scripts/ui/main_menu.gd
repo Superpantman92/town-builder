@@ -1,8 +1,8 @@
 extends Node3D
 ## Main menu (docs/PHASE_C_ADDENDUM.md C3): full-screen title over the map
 ## with a slowly orbiting camera, large stacked 280x56 buttons: New Game,
-## How to Play, Settings, Credits, Quit (hidden on web). Continue is left
-## out until match saves exist. `?stress=1` (web) or `-- --stress` starts
+## How to Play, Settings, Credits, Quit (hidden on web). Issue #170:
+## Continue (newest save) and Load sit on top once a save exists. `?stress=1` (web) or `-- --stress` starts
 ## the stress test straight away; a small debug button starts it too.
 
 const MAIN_SCENE := "res://scenes/main.tscn"
@@ -15,6 +15,9 @@ var new_game: ScreenPanel
 var how_to_play: ScreenPanel
 var settings: ScreenPanel
 var credits: ScreenPanel
+var load_panel: ScreenPanel
+var continue_button: Button
+var load_button: Button
 var _camera: Camera3D
 var _angle: float = 0.0
 
@@ -96,13 +99,17 @@ func _build_ui() -> void:
 	how_to_play = preload("res://scripts/ui/how_to_play.gd").new()
 	settings = preload("res://scripts/ui/settings_panel.gd").new()
 	credits = preload("res://scripts/ui/credits_panel.gd").new()
+	load_panel = preload("res://scripts/ui/save_load_panel.gd").new("load")
+	continue_button = _button("Continue", "Continue", "Resume your newest save", continue_game)
+	load_button = _button("LoadButton", "Load", "Load a saved match or an autosave", func() -> void: _open(load_panel))
+	refresh_continue()
 	_button("NewGame", "New Game", "Pick difficulty, rivals and seed, then start", func() -> void: _open(new_game))
 	_button("HowToPlayButton", "How to Play", "The rules and every key on one page", func() -> void: _open(how_to_play))
 	_button("SettingsButton", "Settings", "Volume, UI scale, edge scroll, hotkeys", func() -> void: _open(settings))
 	_button("CreditsButton", "Credits", "Who made this, fonts and licences", func() -> void: _open(credits))
 	var quit := _button("Quit", "Quit", "Close the game", func() -> void: get_tree().quit())
 	quit.visible = not OS.has_feature("web")
-	for p: ScreenPanel in [new_game, how_to_play, settings, credits]:
+	for p: ScreenPanel in [new_game, how_to_play, settings, credits, load_panel]:
 		p.hide()
 		ui.add_child(p)
 		p.closed.connect(_show_menu)
@@ -149,11 +156,34 @@ func _show_menu() -> void:
 ## Esc closes the open screen.
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and (event as InputEventKey).keycode == KEY_ESCAPE:
-		for p: ScreenPanel in [new_game, how_to_play, settings, credits]:
+		for p: ScreenPanel in [new_game, how_to_play, settings, credits, load_panel]:
 			if p.visible:
 				p.close()
 				get_viewport().set_input_as_handled()
 				return
+
+
+## Continue / Load show only when a readable save exists.
+func refresh_continue() -> void:
+	var latest: String = SaveGame.latest()
+	continue_button.visible = latest != ""
+	load_button.visible = latest != ""
+	if latest != "":
+		continue_button.tooltip_text = "Resume %s (%s)" % [SaveLoadPanel.slot_title(latest), SaveLoadPanel.slot_summary(latest)]
+
+
+## Loads the newest save and starts the match. Returns "" or the error.
+func continue_game() -> String:
+	var slot: String = SaveGame.latest()
+	if slot == "":
+		return "No save"
+	var err: String = Game.load_match(slot)
+	if err != "":
+		continue_button.tooltip_text = err
+		continue_button.disabled = true
+		return err
+	get_tree().change_scene_to_file(MAIN_SCENE)
+	return ""
 
 
 func difficulty() -> String:
