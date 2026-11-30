@@ -131,13 +131,15 @@ func test_train_modal_trains_and_cancels() -> void:
 	var row: Dictionary = tab._unit_rows["footman"]
 	tab.refresh()
 	assert_eq((row["button"] as Button).text, "Train")
+	var coins: int = Sfx.coins
 	(row["button"] as Button).pressed.emit()
+	assert_eq(Sfx.coins, coins + 1, "queuing recruits plays one clink")
 	assert_eq(Military.queue_of(Game.player_town(), "barracks").size(), 1)
 	assert_eq(int(Military.queue_of(Game.player_town(), "barracks")[0]["total"]), 1, "click trains 1")
 	assert_eq(MilitaryTab.batch_size(true, false, 9), 5, "Shift = 5")
 	assert_eq(MilitaryTab.batch_size(false, true, 9), 9, "Ctrl = max")
 	assert_gt(tab.max_affordable("footman"), 0)
-	assert_eq((tab._unit_rows["bowman"]["button"] as Button).text, "Needs Archery Range 1")
+	assert_string_starts_with((tab._unit_rows["bowman"]["button"] as Button).tooltip_text, "Needs Archery Range 1")
 	(tab._queue_rows["barracks"][0]["cancel"] as Button).pressed.emit()
 	assert_eq(Military.queue_of(Game.player_town(), "barracks").size(), 0)
 	assert_true(ui.handle_key(KEY_ESCAPE), "Esc closes the modal")
@@ -234,8 +236,19 @@ func test_offer_strip_click_buys_one_lot() -> void:
 	var gold_before: float = float(p.stock["gold"])
 	var chimes: int = Sfx.trades
 	tile.pressed.emit()
+	assert_eq(int(offer["lots_left"]), 5, "the new card is locked")
+	await wait_seconds(TradeCardMotion.LOCK_TIME + 0.08)
+	tile.pressed.emit()
 	assert_almost_eq(float(p.stock["wood"]), wood_before + float(offer["give_per_lot"]), 0.001)
 	assert_almost_eq(int(p.stock["gold"]), int(gold_before) - int(offer["want_per_lot"]) - TradeBoard.fee_silver(offer), 0.001, "ask plus the 5% fee")
 	assert_eq(int(offer["lots_left"]), 4, "one lot ticked off")
 	assert_eq(Sfx.trades, chimes + 1, "trade chime")
+	var leaving: TradeCardMotion = tile.get_parent()
+	var next: TradeOfferCard = ui.trade_strip._tiles[int(offer["id"])]
+	assert_ne(next.button, tile, "the next lot has a fresh card")
+	assert_true(leaving._deal_flash.visible, "the accepted card flashes before closing")
+	next.button.pressed.emit()
+	assert_eq(int(offer["lots_left"]), 4, "an immediate second click cannot buy the next lot")
+	await wait_seconds(TradeCardMotion.CLOSE_TIME + TradeCardMotion.DEAL_TIME + 0.07)
+	assert_false(is_instance_valid(leaving), "the accepted card is freed after it closes")
 	Game.paused = false

@@ -52,6 +52,7 @@ func _ready() -> void:
 	holder.resized.connect(fit_row)
 	row = HBoxContainer.new()
 	row.name = "Row"
+	row.minimum_size_changed.connect(fit_row, CONNECT_DEFERRED)
 	holder.add_child(row)
 	var left := HBoxContainer.new()
 	left.name = "Resources"
@@ -66,13 +67,14 @@ func _ready() -> void:
 		var top := HBoxContainer.new()
 		top.add_theme_constant_override("separation", 3)
 		cell.add_child(top)
-		top.add_child(_chip_icon(r))
-		var l := Label.new()
+		var icon: TextureRect = _chip_icon(r)
+		top.add_child(icon)
+		var l := ResourceChip.new()
+		l.configure(r, icon)
 		l.name = r.capitalize()
 		l.mouse_filter = Control.MOUSE_FILTER_PASS
-		l.add_theme_font_size_override("font_size", 13)
 		l.custom_minimum_size.x = 0
-		l.tooltip_text = "%s: stock / storage cap, net per minute" % r.capitalize()
+		l.tooltip_text = "Gold on hand and net per minute" if r == "gold" else "%s: stock / storage cap, net per minute" % r.capitalize()
 		top.add_child(l)
 		chips[r] = l
 		if r != "gold":
@@ -81,7 +83,7 @@ func _ready() -> void:
 			price.mouse_filter = Control.MOUSE_FILTER_PASS
 			price.add_theme_font_size_override("font_size", 9)
 			price.add_theme_color_override("font_color", Color(UiTheme.TEXT, 0.65))
-			price.tooltip_text = "Market price per %s in silver (10 silver = 1 gold)" % r
+			price.tooltip_text = "Market price per %s" % r
 			cell.add_child(price)
 			prices[r] = price
 		left.add_child(cell)
@@ -151,6 +153,8 @@ func _ready() -> void:
 	_link(right, "LogButton", "Log", "Full event log").pressed.connect(func() -> void: log_pressed.emit())
 	_rule(right)
 	_link(right, "MenuButton", "Menu", "Pause menu (Esc with nothing selected)").pressed.connect(func() -> void: menu_pressed.emit())
+	Game.match_started.connect(refresh)
+	Game.player_town_changed.connect(func(_id: String) -> void: refresh())
 	Game.speed_changed.connect(func(_s: float) -> void: _refresh_speed())
 	refresh()
 	_refresh_speed()
@@ -225,26 +229,11 @@ func refresh() -> void:
 		return
 	var net: Dictionary = Economy.net_rates(t)
 	for r: String in SHOWN:
-		var l: Label = chips[r]
-		var amount: float = float(t.stock[r])
-		var rate: float = float(net.get(r, 0.0))
+		var chip: ResourceChip = chips[r]
 		var cap: float = Economy.cap(t, r) if r != "gold" else INF
-		if r == "gold":
-			var rate_text: String = Currency.format_rate(rate)
-			l.text = Currency.format(int(amount)) + ((" " + rate_text) if rate_text != "" else "")
-		elif compact:
-			l.text = "%d %s" % [int(amount), _signed(rate)]
-		else:
-			l.text = "%d/%d %s" % [int(amount), int(cap), _signed(rate)]
+		chip.update_stock(float(t.stock[r]), float(net.get(r, 0.0)), cap, compact, t.get_instance_id())
 		if prices.has(r):
 			(prices[r] as Label).text = Game.market.price_text(r)
-		if amount >= cap * 0.9:
-			l.add_theme_color_override("font_color", UiTheme.AMBER)
-			continue
-		if rate < 0.0:
-			l.add_theme_color_override("font_color", UiTheme.RED)
-		else:
-			l.remove_theme_color_override("font_color")
 	_plots.text = "Plots %d/%d" % [t.plots_used(), t.plot_cap()]
 	_refresh_population(t)
 	_clock.text = "Day %d  %s" % [int(Game.clock / 600.0) + 1, Game.format_clock(Game.clock)]
@@ -283,7 +272,3 @@ func _refresh_speed() -> void:
 	_pause.tooltip_text = "Resume (P)" if Game.paused else "Pause (P). Orders still work while paused."
 	for s: float in _speed_buttons:
 		(_speed_buttons[s] as Button).set_pressed_no_signal(not Game.paused and is_equal_approx(s, Game.speed))
-
-
-static func _signed(v: float) -> String:
-	return ("+%.0f" % v) if v >= 0.0 else ("%.0f" % v)

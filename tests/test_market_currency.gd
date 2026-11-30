@@ -170,10 +170,9 @@ func test_top_bar_and_trade_tile_show_market_values() -> void:
 	await wait_process_frames(1)
 	var tile: Button = ui.trade_strip.find_child("Offer%d" % int(offer["id"]), true, false)
 	assert_not_null(tile)
-	var deal: Label = tile.find_child("Deal", true, false)
-	assert_not_null(deal)
-	assert_string_contains(deal.text, "Market 1g")
-	assert_string_contains(deal.text, "fee 1s")
+	var give: Label = tile.find_child("Give", true, false)
+	assert_not_null(give)
+	assert_eq(give.text, "Give 0.1g + 0.1g fee", "trade costs use gold denominations")
 
 
 func test_board_buys_raise_and_your_sold_offer_lowers_the_price() -> void:

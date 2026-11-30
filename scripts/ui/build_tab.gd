@@ -4,8 +4,7 @@ extends ScrollContainer
 ## - Plot build grid (`plot_index` >= 0 on an empty plot): one card per
 ##   building allowed on that plot's side (raw production outside, economic
 ##   and civic inside the walls; Town.zone_allows), with output, L1 cost and
-##   time and a Build button that shows its block reason ("Plots 5/5",
-##   "Needs Town Hall 2"). Build mode on the map (MatchUI) opens this view.
+##   time and a Build button with any block reason in its tooltip. Build mode on the map (MatchUI) opens this view.
 ## - Town overview (otherwise): Town Hall, Wall and every plot with level,
 ##   effect, next cost and Upgrade / Repair, or "Build here" on empty plots.
 
@@ -129,7 +128,7 @@ func _make_card(key: String) -> Control:
 	var info := Label.new()
 	info.name = "Info"
 	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	info.add_theme_font_size_override("font_size", 11)
+	info.add_theme_font_size_override("font_size", UiTheme.CAPTION_TEXT)
 	info.custom_minimum_size = Vector2(180, 30)
 	info.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var cost := Label.new()
@@ -147,7 +146,6 @@ func _make_card(key: String) -> Control:
 	button.focus_mode = Control.FOCUS_NONE
 	button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	button.pressed.connect(_on_pressed.bind(key))
-	UiMotion.bind_button(button)
 	text.add_child(button)
 	_rows[key] = {"card": card, "title": title, "info": info, "cost": cost, "button": button}
 	return card
@@ -158,9 +156,12 @@ func _on_pressed(key: String) -> void:
 	if t == null:
 		Sfx.error()
 		return
+	var source: Control = _rows.get(key, {}).get("button", self)
+	var origin: Vector2 = PurchaseFeedback.center(source)
 	if _mode != "overview":
 		var at: int = plot_index
 		if Game.request_build(town_id, at, key):
+			PurchaseFeedback.play(self, origin)
 			show_plot(-1)
 			placed.emit(at, key)
 		else:
@@ -170,7 +171,9 @@ func _on_pressed(key: String) -> void:
 		show_plot(Town.plot_index(key))
 		return
 	var ok: bool = Game.request_repair(town_id, Town.plot_index(key)) if t.is_burned(key) else Game.request_upgrade(town_id, key)
-	if not ok:
+	if ok:
+		PurchaseFeedback.play(self, origin)
+	else:
 		Sfx.error()
 	refresh()
 
@@ -222,8 +225,10 @@ func _refresh_grid(t: Town) -> void:
 		var reason: String = t.build_block_reason(plot_index, b)
 		var btn: Button = row["button"]
 		btn.disabled = reason != ""
-		btn.text = "Build" if reason == "" else (ActionCatalog.short_text(t, Town.level_cost(b, 1)) if reason == "Not enough resources" else reason)
-		btn.tooltip_text = "%s\n%s" % [btn.text, d["description"]]
+		btn.text = "Build"
+		if reason == "Not enough resources":
+			reason = ActionCatalog.short_text(t, Town.level_cost(b, 1))
+		btn.tooltip_text = UiTheme.action_tooltip(reason, String(d["description"]))
 
 
 func _refresh_overview(t: Town) -> void:
@@ -237,8 +242,9 @@ func _refresh_overview(t: Town) -> void:
 			(row["cost"] as Label).text = ""
 			var full: bool = t.plots_used() >= t.plot_cap()
 			btn.disabled = full
-			btn.text = "Plots %d/%d" % [t.plots_used(), t.plot_cap()] if full else "Build here"
-			btn.tooltip_text = "Open the build grid for this plot"
+			btn.text = "Build here"
+			btn.tooltip_text = UiTheme.action_tooltip("Plots %d/%d" % [t.plots_used(), t.plot_cap()] if full else "",
+				"Open the build grid for this plot")
 			continue
 		var d: Dictionary = t.def_of(key)
 		var lv: int = t.target_level(key)
@@ -251,17 +257,17 @@ func _refresh_overview(t: Town) -> void:
 		var sel: Dictionary = {"kind": "building", "site": town_id, "target": key, "army": -1}
 		if key == "town_hall":
 			sel = {"kind": "own_town", "site": town_id, "target": "", "army": -1}
-		var shown: String = ActionCatalog.disabled_reason(sel, "upgrade")
-		btn.text = ("Build" if lv == 0 else "Upgrade") if reason == "" else shown
+		btn.text = "Build" if lv == 0 else "Upgrade"
 		btn.tooltip_text = ActionCatalog.tooltip_text(sel, "upgrade")
 		if reason == "Burned":
 			var i: int = Town.plot_index(key)
 			var repair: Dictionary = t.repair_cost(i)
 			var r: String = t.repair_block_reason(i)
 			btn.disabled = r != ""
-			btn.text = "Repair" if r == "" else r
-			btn.tooltip_text = "Repair: %s  |  %s" % [cost_text(repair), Game.format_clock(t.repair_time(i))]
-			(row["cost"] as Label).text = "Repair: %s  |  %s" % [cost_text(repair), Game.format_clock(t.repair_time(i))]
+			btn.text = "Repair"
+			var detail: String = "Repair: %s  |  %s" % [cost_text(repair), Game.format_clock(t.repair_time(i))]
+			btn.tooltip_text = UiTheme.action_tooltip(r, detail)
+			(row["cost"] as Label).text = detail
 
 
 ## Plot buildings allowed on a plot on that side, in data order.

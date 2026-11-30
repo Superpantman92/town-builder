@@ -425,17 +425,26 @@ report with the intel level available when it arrived.
 
 ## 21. UI motion and feedback
 
-- Menu, action, and list buttons hover at 103% scale over 100 ms and press at 97% over 60 ms.
-  The selected action keeps a gold rim and plays a 180 ms scale pulse. Tabs keep a gold
-  underline on the selected tab and fade in the new content.
+- Buttons punch from 92% to 105% to their usual size in 150 ms. Blocked buttons shake for
+  150 ms. The selected action keeps a gold rim and plays a 180 ms scale pulse. Tabs keep
+  a gold underline on the selected tab and fade in the new content.
 - Pause, screen panels, sub-modals and queue entries fade over 180 ms. Build cards and Train
   rows stagger by 10 ms, capped at 60 ms. Queue fills ease to updated progress over 200 ms.
 - Hover, click and disabled feedback come from the button. Placement sounds when construction starts.
   Construction completion and accepted Train and Research requests play confirmation. Training
   completion has its own cue. Failed build and train requests play an error, and a completed
   trade-board lot involving the player plays the trade chime.
+- Purchases and queued jobs send three coins to the gold chip over 400 ms. The match
+  shares a pool of eight 18 px coins and plays a coin clink for each successful action.
+  Stock counts ease to their new values over 240 ms and flash red on a spend or green on
+  a gain. The gold chip uses 17 px text, a 26 px icon and a brief 104% scale pulse.
+- Trade cards slide by 24 px. New cards slide in over 180 ms and stay dimmed to 72% and
+  locked for 500 ms from appearance. Closing cards shrink to 84%, fade and slide out
+  over 250 ms. An accepted card flashes green for 80 ms before closing. Cards that move
+  into the vacated slot get the same 500 ms lock.
 - The short procedural cues use 22.05 kHz mono audio. Volume defaults to 80%.
-  Mute defaults to off and preserves the selected volume. Both settings persist.
+  Mute and Reduce UI motion default to off. Reduce UI motion skips UI tweens and keeps
+  trade-card input locks in place. All three settings persist.
 
 ## 22. Army UX pass: one early-game army (issue #144)
 

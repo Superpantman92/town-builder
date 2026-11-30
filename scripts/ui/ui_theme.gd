@@ -31,6 +31,9 @@ const ZONE_OUTSIDE := Color("#8FD06A")
 const ZONE_LOCKED := Color("#B0645A")
 const RADIUS := 8
 const GAP := 8
+const CAPTION_TEXT := 11
+const SMALL_TEXT := 13
+const GOLD_TEXT := 17
 const TOP_BAR_H := 40.0
 const PANEL_H := 216.0
 const BUTTON := 64.0
@@ -105,6 +108,11 @@ static func set_button_icon(b: Button, id: String, px: int = 18) -> void:
 	b.icon = icon(id)
 	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	b.add_theme_constant_override("icon_max_width", px)
+
+
+## A disabled action's reason comes before the details in its tooltip.
+static func action_tooltip(reason: String, details: String) -> String:
+	return details if reason.is_empty() else reason + "\n" + details
 
 
 ## BBCode inline icon for tooltips and labels.
@@ -198,22 +206,22 @@ static func get_theme() -> Theme:
 		e.content_margin_left = 6
 		e.content_margin_right = 6
 		t.set_stylebox(st, "TextLink", e)
-	t.set_color("font_color", "TextLink", TEXT)
+	t.set_color("font_color", "TextLink", MUTED)
 	t.set_color("font_hover_color", "TextLink", GOLD)
 	t.set_color("font_pressed_color", "TextLink", GOLD)
-	t.set_font_size("font_size", "TextLink", 14)
+	t.set_font_size("font_size", "TextLink", SMALL_TEXT)
 	# Card inside a panel (build cards, town card rows, trade offers).
 	t.set_type_variation("Card", "PanelContainer")
 	t.set_stylebox("panel", "Card", card_box())
-	t.set_stylebox("panel", "TabContainer", box(Color(0, 0, 0, 0.15), BORDER, 1))
+	t.set_stylebox("panel", "TabContainer", box(Color(0, 0, 0, 0.15)))
 	var selected_tab := box(Color(GOLD, 0.2), GOLD, 1, 6)
 	selected_tab.border_width_bottom = 2
 	selected_tab.content_margin_bottom = GAP
 	t.set_stylebox("tab_selected", "TabContainer", selected_tab)
-	t.set_stylebox("tab_unselected", "TabContainer", box(FILL, BORDER, 1, 6))
+	t.set_stylebox("tab_unselected", "TabContainer", box(Color.TRANSPARENT, Color.TRANSPARENT, 0, 6))
 	t.set_stylebox("tab_hovered", "TabContainer", box(HOVER, GOLD, 1, 6))
 	t.set_color("font_selected_color", "TabContainer", GOLD)
-	t.set_color("font_unselected_color", "TabContainer", TEXT)
+	t.set_color("font_unselected_color", "TabContainer", MUTED)
 	t.set_color("font_hovered_color", "TabContainer", TEXT)
 	t.set_font("font", "TabContainer", font(true))
 	t.set_font_size("font_size", "TabContainer", 15)
@@ -237,16 +245,16 @@ static func get_theme() -> Theme:
 	t.set_color("font_disabled_color", "Button", Color(TEXT, 0.4))
 	t.set_stylebox("panel", "PanelContainer", panel_box())
 	t.set_stylebox("panel", "Panel", panel_box())
-	t.set_stylebox("normal", "Button", box(FILL, BORDER, 1))
+	t.set_stylebox("normal", "Button", box(FILL))
 	var hover := box(HOVER, GOLD, 1)
 	hover.shadow_color = Color(0, 0, 0, 0.4)
 	hover.shadow_size = 3
 	hover.shadow_offset = Vector2(0, 1)
 	hover.expand_margin_top = 1
 	t.set_stylebox("hover", "Button", hover)
-	t.set_stylebox("pressed", "Button", box(PRESSED, BORDER, 1))
+	t.set_stylebox("pressed", "Button", box(PRESSED))
 	t.set_stylebox("hover_pressed", "Button", box(Color(GOLD, 0.2), GOLD, 1))
-	t.set_stylebox("disabled", "Button", box(Color(FILL, 0.4), Color(BORDER, 0.4), 1))
+	t.set_stylebox("disabled", "Button", box(Color(FILL, 0.4)))
 	t.set_stylebox("focus", "Button", StyleBoxEmpty.new())
 	var tip := box(Color("#10141B"), GOLD, 1)
 	tip.set_content_margin_all(GAP)
@@ -295,9 +303,9 @@ static func active_box() -> StyleBoxFlat:
 	return box(Color(GOLD, 0.2), GOLD, 1)
 
 
-## A card inside a panel: slightly lighter glass, hairline border.
+## A card inside a panel: slightly lighter glass.
 static func card_box() -> StyleBoxFlat:
-	var sb := box(Color(0.11, 0.115, 0.125, 0.92), BORDER, 1, 8)
+	var sb := box(Color(0.11, 0.115, 0.125, 0.92))
 	sb.set_content_margin_all(10)
 	return sb
 

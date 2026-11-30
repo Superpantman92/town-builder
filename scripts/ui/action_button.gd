@@ -71,7 +71,7 @@ func _init(p_action: String = "") -> void:
 		_icon.texture = UiTheme.icon(p_action)
 		# Flat SVG icon; the text glyph is only a fallback.
 		_glyph.text = ActionCatalog.glyph(p_action) if _icon.texture == null else ""
-		_name.text = ActionCatalog.label(p_action)
+		_name.text = "Add Citizen" if p_action == "build_population" else ActionCatalog.label(p_action)
 		_key.text = ActionCatalog.key_label(p_action)
 
 
@@ -100,10 +100,6 @@ func update_for(sel: Dictionary, panel_active: bool = false) -> void:
 			remove_theme_stylebox_override("pressed")
 	if action_id == "upgrade" and not disabled:
 		_name.text = "Build" if ActionCatalog.title(sel, "upgrade").begins_with("Build") else "Upgrade"
-
-
-func _ready() -> void:
-	UiMotion.bind_button(self)
 
 
 func _make_custom_tooltip(_for_text: String) -> Object:

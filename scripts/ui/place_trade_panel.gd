@@ -479,6 +479,7 @@ func _place_trade() -> void:
 	if offer.is_empty():
 		_say("Could not post that offer", false)
 		return
+	PurchaseFeedback.play(self, PurchaseFeedback.center(_place))
 	_say("Posted %s for %s · %d lots" % [
 		Currency.amount_text(give, float(offer["give_amount"])),
 		Currency.amount_text(want, float(offer["want_amount"])), int(offer["lots_total"])], true)

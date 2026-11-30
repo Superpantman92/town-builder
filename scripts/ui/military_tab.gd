@@ -72,7 +72,6 @@ func _ready() -> void:
 	_spawn_option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_spawn_option.tooltip_text = "Which army finished recruits join. Garrison keeps them in town."
 	_spawn_option.item_selected.connect(_on_spawn_selected)
-	UiMotion.bind_button(_spawn_option)
 	_spawn_row.add_child(_spawn_option)
 	_spawn_row.visible = false
 	list.add_child(_spawn_row)
@@ -111,7 +110,6 @@ func _ready() -> void:
 			cancel.text = "Cancel"
 			cancel.focus_mode = Control.FOCUS_NONE
 			cancel.pressed.connect(_on_cancel.bind(b, i))
-			UiMotion.bind_button(cancel)
 			box.add_child(cancel)
 			box.hide()
 			list.add_child(box)
@@ -134,7 +132,6 @@ func _ready() -> void:
 		button.custom_minimum_size = Vector2(130, 0)
 		button.focus_mode = Control.FOCUS_NONE
 		button.pressed.connect(_on_research.bind(line))
-		UiMotion.bind_button(button)
 		row.add_child(button)
 		list.add_child(row)
 		_research_rows[line] = {"label": l, "button": button}
@@ -177,8 +174,7 @@ func _make_unit_row(u: String) -> Control:
 	button.focus_mode = Control.FOCUS_NONE
 	button.pressed.connect(func() -> void:
 		var n: int = batch_size(Input.is_key_pressed(KEY_SHIFT), Input.is_key_pressed(KEY_CTRL), max_affordable(u))
-		train(u, n))
-	UiMotion.bind_button(button)
+		train(u, n, button))
 	row.add_child(button)
 	var five := Button.new()
 	five.name = "Train5"
@@ -186,16 +182,14 @@ func _make_unit_row(u: String) -> Control:
 	five.tooltip_text = "Train 5 (Shift-click Train)"
 	five.custom_minimum_size = Vector2(44, 32)
 	five.focus_mode = Control.FOCUS_NONE
-	five.pressed.connect(func() -> void: train(u, 5))
-	UiMotion.bind_button(five)
+	five.pressed.connect(func() -> void: train(u, 5, five))
 	row.add_child(five)
 	var most := Button.new()
 	most.name = "TrainMax"
 	most.text = "Max"
 	most.custom_minimum_size = Vector2(56, 32)
 	most.focus_mode = Control.FOCUS_NONE
-	most.pressed.connect(func() -> void: train(u, max_affordable(u)))
-	UiMotion.bind_button(most)
+	most.pressed.connect(func() -> void: train(u, max_affordable(u), most))
 	row.add_child(most)
 	_unit_rows[u] = {"row": row, "label": l, "button": button, "five": five, "max": most}
 	return row
@@ -231,10 +225,14 @@ func max_affordable(u: String) -> int:
 	return lo
 
 
-func train(u: String, n: int) -> bool:
+func train(u: String, n: int, source: Button = null) -> bool:
+	if source == null:
+		source = _unit_rows.get(u, {}).get("button")
 	var ok: bool = Game.request_training(town_id, u, n, spawn_choice(), building_filter)
 	if ok:
 		Sfx.confirm()
+		if source != null:
+			PurchaseFeedback.play(self, PurchaseFeedback.center(source))
 	else:
 		Sfx.error()
 	refresh()
@@ -298,6 +296,8 @@ func _on_cancel(b: String, index: int) -> void:
 func _on_research(line: String) -> void:
 	if Game.request_research(town_id, line):
 		Sfx.confirm()
+		var source: Control = _research_rows[line]["button"]
+		PurchaseFeedback.play(self, PurchaseFeedback.center(source))
 	else:
 		Sfx.error()
 	refresh()
@@ -324,11 +324,15 @@ func refresh() -> void:
 		var reason: String = Military.train_block_reason(t, u, 1)
 		var b: Button = row["button"]
 		b.disabled = reason != ""
-		b.text = "Train" if reason == "" else reason
-		b.tooltip_text = "Click: train 1 · Shift: 5 · Ctrl: max (%d)\n%s" % [most, unit_tooltip(t, u)]
-		(row["five"] as Button).disabled = Military.train_block_reason(t, u, 5) != ""
-		(row["max"] as Button).disabled = most <= 0
-		(row["max"] as Button).tooltip_text = "Train as many as you can afford: %d (Ctrl-click Train)" % most
+		b.text = "Train"
+		b.tooltip_text = UiTheme.action_tooltip(reason, "Click: train 1 · Shift: 5 · Ctrl: max (%d)\n%s" % [most, unit_tooltip(t, u)])
+		var five: Button = row["five"]
+		var five_reason: String = Military.train_block_reason(t, u, 5)
+		five.disabled = five_reason != ""
+		five.tooltip_text = UiTheme.action_tooltip(five_reason, "Train 5 (Shift-click Train)")
+		var max_button: Button = row["max"]
+		max_button.disabled = most <= 0
+		max_button.tooltip_text = UiTheme.action_tooltip(reason if most <= 0 else "", "Train up to %d (Ctrl-click Train)" % most)
 	for b: String in _queue_rows:
 		var q: Array = Military.queue_of(t, b)
 		var rows: Array = _queue_rows[b]
@@ -374,7 +378,8 @@ func refresh() -> void:
 				Game.format_clock(Intel.research_time(line))]
 			var why: String = Intel.research_block_reason(t, line)
 			(row["button"] as Button).disabled = why != ""
-			(row["button"] as Button).text = "Research" if why == "" else why
+			(row["button"] as Button).text = "Research"
+			(row["button"] as Button).tooltip_text = why
 			continue
 		var tier: int = Military.tier(t, line)
 		var next: int = tier + 1
@@ -384,7 +389,8 @@ func refresh() -> void:
 		(row["label"] as Label).text = desc
 		var reason: String = Military.research_block_reason(t, line)
 		(row["button"] as Button).disabled = reason != ""
-		(row["button"] as Button).text = "Research" if reason == "" else reason
+		(row["button"] as Button).text = "Research"
+		(row["button"] as Button).tooltip_text = reason
 	if t.research_queue.is_empty():
 		_research_progress.text = "Research idle"
 	else:
