@@ -252,6 +252,8 @@ func _build_panel() -> void:
 	right.add_child(frame)
 	minimap = preload("res://scripts/ui/minimap.gd").new()
 	right.add_child(minimap)
+	# Issue #150: clicking the player's party on the minimap selects it.
+	minimap.connect("army_clicked", func(id: int) -> void: select(ActionCatalog.sel_army(id)))
 
 
 ## Training / build queue bar under the town card (mockup: "3 Footman 00:09").
