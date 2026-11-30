@@ -133,6 +133,6 @@ func test_five_minutes_after_capture_run_cleanly() -> void:
 		assert_true(x.size() >= 0)
 		if x.owner == "player" and x.name != "":
 			assert_eq(x.origin, "player")
-	for id: String in Game.warnings:
+	for id: Variant in Game.warnings:
 		assert_not_null(Game.army(int(id)), "no stale warnings")
 	assert_lte(Game.armies_of_town("player").size(), 1, "still at most one player army")
