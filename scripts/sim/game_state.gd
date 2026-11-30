@@ -5526,7 +5526,7 @@ func treaty_block_reason(from: String, to: String, kind: String, terms: Dictiona
 	if kind == "trade_pact" and trade_roads.embargoed(from, to):
 		return "An embargo is in force"
 	var cap: int = int(Treaties.num("max_peace_partners", 1))
-	if Treaties.CAPPED.has(kind) and not diplomacy.allied(from, to) and not treaties.at_peace(from, to):
+	if Treaties.CAPPED.has(kind) and not diplomacy.allied(from, to) and not treaties.peace_partners(from).has(to):
 		if treaties.peace_partners(from).size() >= cap:
 			return "Peace treaties full (%d/%d)" % [treaties.peace_partners(from).size(), cap]
 		if treaties.peace_partners(to).size() >= cap:
