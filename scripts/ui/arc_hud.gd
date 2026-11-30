@@ -111,7 +111,20 @@ static func events_text() -> String:
 	var lines: PackedStringArray = []
 	for e: Dictionary in Game.world_events.active:
 		lines.append("%s (%ds): %s" % [String(e["name"]), maxi(roundi(float(e["until"]) - Game.clock), 0), String(e.get("text", ""))])
+	var goal: String = goal_text(Game.quiet.goal, Game.clock)
+	if goal != "":
+		lines.append(goal)
 	return "\n".join(lines)
+
+
+## Issue #187: the open advisor goal, e.g. "Advisor goal (95s): train 2/4 soldiers for 8 gold".
+static func goal_text(goal: Dictionary, clock: float) -> String:
+	if goal.is_empty():
+		return ""
+	var left: int = maxi(roundi(float(goal["until"]) - clock), 0)
+	var what: String = "train %d/%d soldiers" % [int(goal["done"]), int(goal["need"])] if String(goal["kind"]) == "train" \
+		else "finish %d/%d builds" % [int(goal["done"]), int(goal["need"])]
+	return "Advisor goal (%ds): %s for %d gold" % [left, what, int(goal["reward"])]
 
 
 func refresh() -> void:

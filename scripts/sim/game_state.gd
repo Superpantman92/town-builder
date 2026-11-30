@@ -173,6 +173,7 @@ func _ready() -> void:
 	SPEEDS.clear()
 	for v: Variant in (Defs.econ("speeds") as Array):
 		SPEEDS.append(float(v))
+	_connect_quiet()
 	new_game()
 
 
@@ -1481,20 +1482,36 @@ func list_surplus(town_id: String, resource: String = "") -> int:
 	elif Bank.RESOURCES.has(resource):
 		rows = [resource]
 	var listed: int = 0
+	# Issue #187: List surplus keeps the same small buffer as the AI's asks
+	# (economy.json order_book.player_ask_reserve) on wood, stone and iron, so
+	# the player can sell as much as a lord; grain keeps its upkeep reserve.
 	for r: String in rows:
-		if Bank.surplus_amount(t, r) < 1.0:
+		var reserve: int = list_reserve(t, r)
+		var keep: float = Bank.surplus_reserve(t, r) if reserve < 0 else float(reserve)
+		if floorf(float(t.stock.get(r, 0.0)) - keep) < 1.0:
 			continue
-		order_book.set_ask(town_id, r, OrderBook.suggested_ratio(t, r))
+		order_book.set_ask(town_id, r, OrderBook.suggested_ratio(t, r, reserve), reserve)
 		listed += 1
 	if listed > 0 and t.owner == PLAYER_TOWN:
 		log_event("Listed surplus on the order book: %d resource%s" % [listed, "" if listed == 1 else "s"])
 	return listed
 
 
+## Reserve List surplus keeps for `resource`: order_book.player_ask_reserve
+## for wood, stone and iron, -1 (the automatic upkeep reserve) for grain.
+static func list_reserve(_t: Town, resource: String) -> int:
+	if resource == "grain":
+		return -1
+	return int(OrderBook.config().get("player_ask_reserve", -1))
+
+
 ## AI asks are refreshed every 30s; `force` skips the gate.
 func ai_set_asks(town_id: String, force: bool = false) -> int:
 	var t: Town = town(town_id)
-	if t == null or t.owner == PLAYER_TOWN:
+	# Issue #187: an AI-run player town (AI-vs-AI playtest) lists its surplus
+	# with the player's List surplus reserve; a human player's asks stay theirs.
+	var player: bool = t != null and t.owner == PLAYER_TOWN
+	if t == null or (player and not _player_run_by_plain_ai()):
 		return 0
 	if not force:
 		var next: float = float(_ai_ask_at.get(town_id, 0.0))
@@ -1508,6 +1525,8 @@ func ai_set_asks(town_id: String, force: bool = false) -> int:
 		# into a famine; the other resources use the AI's smaller buffer,
 		# which keeps the order book liquid while the player rules stay put.
 		var reserve: int = ask_reserve if r != "grain" else -1
+		if player:
+			reserve = list_reserve(t, r)
 		order_book.set_ask(town_id, r, OrderBook.suggested_ratio(t, r, reserve), reserve)
 		count += 1
 	return count
@@ -4317,6 +4336,8 @@ signal crown_milestone(owner: String, milestone_name: String)
 signal crown_danger(owner: String, crowns: int)
 signal world_event_started(event: Dictionary)
 signal world_event_ended(event: Dictionary)
+## Issue #187: a quiet-spell happening for the player ({"t", "kind", "text"}).
+signal quiet_event(event: Dictionary)
 signal rivalry_message(text: String)
 ## Fires when the match arc picks a winner (also before match_ended).
 signal match_finished(winner: String, reason: String)
@@ -4326,6 +4347,8 @@ var arc_enabled: bool = false
 var time_limit_min: int = int(Crowns.cfg().get("default_time_limit_min", 45))
 var crowns := Crowns.new()
 var world_events := WorldEvents.new()
+## Issue #187: quiet-spell happenings for the player (QuietSpell).
+var quiet := QuietSpell.new()
 var rivalry := Rivalry.new()
 var match_winner: String = ""
 var match_reason: String = ""
@@ -4342,6 +4365,8 @@ func _arc_reset() -> void:
 	crowns = Crowns.new()
 	world_events = WorldEvents.new()
 	world_events.reset(match_seed)
+	quiet = QuietSpell.new()
+	quiet.reset(match_seed)
 	rivalry = Rivalry.new()
 	match_winner = ""
 	match_reason = ""
@@ -4397,6 +4422,7 @@ func _arc_step(dt: float) -> void:
 		arc_stats["gold_earned"] = int(arc_stats["gold_earned"]) + g - _arc_gold_prev
 	_arc_gold_prev = g
 	_arc_events_step(dt)
+	_quiet_step()
 	rivalry.decay(dt)
 	_diplo_step(dt)
 	if clock >= _arc_check_at:
@@ -4571,6 +4597,172 @@ func _arc_rivalry_step(lead: String, lead_n: int) -> void:
 			_arc_say("%s declares %s the target of their wrath" % [owner_name(String(d["owner"])), _them(String(d["target"]))])
 			if String(d["target"]) == PLAYER_TOWN:
 				_lord_say(String(d["owner"]), "threat")
+
+
+# --- Quiet spells (issue #187) ---------------------------------------------
+
+const QUIET_KEY_BUILDS: Array[String] = ["town_hall", "military", "wall", "siege_workshop", "market"]
+
+
+## Game listens to its own signals to notice when something meaningful
+## happens to the player (it resets the quiet-spell timer).
+func _connect_quiet() -> void:
+	engagement_started.connect(func(e: Engagement) -> void:
+		if _engagement_has_player(e):
+			quiet.note(clock))
+	raid_incoming.connect(_quiet_incoming)
+	capture_incoming.connect(_quiet_incoming)
+	crowns_changed.connect(func(o: String, _a: int, _b: int) -> void:
+		if o == PLAYER_TOWN:
+			quiet.note(clock))
+	site_captured.connect(func(_site: String, _o: String) -> void: quiet.note(clock))
+	world_event_started.connect(func(e: Dictionary) -> void:
+		var t: Town = town(String(e.get("town", "")))
+		if t == null or t.owner == PLAYER_TOWN or String(e["kind"]) in ["harvest", "winter", "mercenaries"]:
+			quiet.note(clock))
+	proposal_received.connect(func(_p: Dictionary) -> void: quiet.note(clock))
+	build_finished.connect(_quiet_build_finished)
+	training_finished.connect(_quiet_training_finished)
+
+
+func _engagement_has_player(e: Engagement) -> bool:
+	for side: Array in e.sides:
+		for a: Army in side:
+			if a.owner == PLAYER_TOWN:
+				return true
+	var site: Town = town(e.site_id)
+	return site != null and site.owner == PLAYER_TOWN
+
+
+func _quiet_incoming(target_town_id: String, army_id: int) -> void:
+	var t: Town = town(target_town_id)
+	var a: Army = army(army_id)
+	if (t != null and t.owner == PLAYER_TOWN) or (a != null and a.owner == PLAYER_TOWN):
+		quiet.note(clock)
+
+
+func _quiet_build_finished(town_id: String, target: String, _level: int) -> void:
+	var t: Town = town(town_id)
+	if t == null or t.owner != PLAYER_TOWN:
+		return
+	var building: String = t.building_of(target) if Town.is_plot_target(target) else target
+	if building in QUIET_KEY_BUILDS:
+		quiet.note(clock)
+	_quiet_reward(t, quiet.progress("build", 1))
+
+
+func _quiet_training_finished(town_id: String, _unit: String, count: int) -> void:
+	var t: Town = town(town_id)
+	if t != null and t.owner == PLAYER_TOWN:
+		_quiet_reward(t, quiet.progress("train", count))
+
+
+func _quiet_reward(t: Town, gold: int) -> void:
+	if gold <= 0:
+		return
+	Treasury.add(t, gold)
+	var e: Dictionary = quiet.fire("goal_met", clock, "Advisor goal met: +%d gold" % gold)
+	quiet.last_kind = "goal"
+	log_event(String(e["text"]))
+	quiet_event.emit(e)
+	resources_changed.emit(t.id)
+
+
+## Fires a quiet-spell happening when the player has been idle long enough.
+func _quiet_step() -> void:
+	if towns_held(PLAYER_TOWN) == 0 or _player_run_by_plain_ai():
+		return
+	if quiet.expire_goal(clock):
+		log_event("Advisor goal missed: time ran out")
+	if not quiet.due(clock):
+		return
+	var kind: String = quiet.pick(_quiet_can)
+	var text: String = _quiet_fire(kind) if kind != "" else ""
+	if text == "":
+		quiet.next_allowed = clock + QuietSpell.num("retry_s", 30.0)
+		return
+	var e: Dictionary = quiet.fire(kind, clock, text)
+	log_event(text)
+	quiet_event.emit(e)
+
+
+## True when an AiController that is not a human stand-in runs the player's
+## town (the AI-vs-AI playtest): quiet spells are for a human player.
+func _player_run_by_plain_ai() -> bool:
+	for id: String in ai:
+		var c: AiController = ai[id]
+		if c.owner == PLAYER_TOWN and not c.human_stand_in:
+			return true
+	return false
+
+
+func _quiet_can(kind: String) -> bool:
+	match kind:
+		"probe":
+			if Difficulty.in_grace(clock, difficulty) or clock < float(QuietSpell.sub("probe").get("min_clock_s", 360.0)):
+				return false
+			for a: Army in armies:
+				if a.owner == "bandits":
+					return false
+			return true
+		"goal":
+			return quiet.goal.is_empty()
+		"envoy":
+			return arc_enabled and not _quiet_envoy_lords().is_empty()
+	return true
+
+
+func _quiet_envoy_lords() -> Array[String]:
+	var out: Array[String] = []
+	for o: String in lords():
+		if o != PLAYER_TOWN and towns_held(o) > 0:
+			out.append(o)
+	return out
+
+
+## Applies one happening. Returns its log text, or "" when it could not fire.
+func _quiet_fire(kind: String) -> String:
+	var t: Town = player_town()
+	if t == null:
+		return ""
+	match kind:
+		"goal":
+			var g: Dictionary = QuietSpell.sub("goal")
+			if t.level("military") > 0:
+				var span: Array = g.get("train_units", [3, 5])
+				var need: int = quiet.rng.randi_range(int(span[0]), int(span[1]))
+				var goal: Dictionary = quiet.open_goal("train", need, clock)
+				return "Advisor goal: train %d soldiers within %d s for %d gold" % [need, int(g.get("time_s", 180)), int(goal["reward"])]
+			var bgoal: Dictionary = quiet.open_goal("build", 1, clock)
+			return "Advisor goal: finish a build or upgrade within %d s for %d gold" % [int(g.get("time_s", 180)), int(bgoal["reward"])]
+		"caravan":
+			var best: String = ""
+			var best_fill: float = INF
+			for r: String in ["wood", "stone", "iron"]:
+				var fill: float = float(t.stock.get(r, 0.0)) / maxf(Economy.cap(t, r), 1.0)
+				if fill < best_fill:
+					best_fill = fill
+					best = r
+			var amount: int = int(QuietSpell.sub("caravan").get("amount", 50))
+			_event_add(t, best, float(amount))
+			resources_changed.emit(t.id)
+			return "A merchant caravan stops at %s and leaves %d %s" % [t.display_name, amount, best]
+		"envoy":
+			var lords_alive: Array[String] = _quiet_envoy_lords()
+			var lord: String = lords_alive[quiet.rng.randi() % lords_alive.size()]
+			_lord_say(lord, "envoy", {}, true)
+			# The envoy carries an offer when the lord wants one with the player.
+			treaties.next_player_proposal = minf(treaties.next_player_proposal, clock)
+			_ai_propose(lord, PLAYER_TOWN)
+			return "%s sends an envoy to %s" % [owner_name(lord), t.display_name]
+		"probe":
+			var p: Dictionary = QuietSpell.sub("probe")
+			var a: Army = _spawn_bandits(t.id, {"units": p.get("units", {"footman": 2}), "per_minute_growth": float(p.get("per_minute_growth", 0.0))})
+			if a == null:
+				return ""
+			a.name = "Bandit scouts"
+			return "Bandit scouts probe the fields of %s" % t.display_name
+	return ""
 
 
 # --- World events ------------------------------------------------------------
@@ -5492,11 +5684,11 @@ func _ai_consider_betrayal(me: String) -> void:
 
 
 ## An AI picks the deal it wants most (judged from its own side) and sends it.
-func _ai_propose(me: String) -> void:
+func _ai_propose(me: String, only_to: String = "") -> void:
 	var best: Dictionary = {}
 	var best_s: float = Treaties.num("propose_desire_at", 1.0)
 	for other: String in lords():
-		if other == me or towns_held(other) == 0:
+		if other == me or towns_held(other) == 0 or (only_to != "" and other != only_to):
 			continue
 		if other == PLAYER_TOWN and clock < treaties.next_player_proposal and not _player_is_ai():
 			continue
