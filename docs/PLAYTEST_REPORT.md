@@ -848,3 +848,89 @@ run used a 60-minute in-game clock. Four matches finished before that clock, and
   scoring and an AI-negotiated alliance that sends defence.
 
 `./tools/run_tests.sh` passed all 700 tests. Godot emitted ObjectDB leak warnings at shutdown.
+
+# Round 6 — Human-like player bot (issue #182)
+
+Godot 4.7.2, seeds 1000–1011, 45 minutes. Each harness cycle ran four 12-seed jobs in parallel
+(about 1 minute of wall time): AI-vs-AI on Normal and the human-like player on Easy, Normal and Hard.
+Only three cycles fit in the run, so the round stops with the human-like targets still open.
+
+## The human-like player
+
+`./tools/playtest.sh --seeds 12 --minutes 45 --player human_like [--difficulty easy|normal|hard]`
+(`--player ai|idle|human_like`; `--player-idle` still works). `HumanLikePlayer`
+(`scripts/ai/human_like_player.gd`, tuning in `data/ai.json` `human_like_player`) extends `AiController` and
+uses the same Game API, with these limits:
+
+- **20 APM**: an action budget that refills at 20 per minute and banks up to 6. Every queued build,
+  training batch, order, market action, hire or proposal uses one action. A step that does nothing is not charged.
+- **5–15 s reaction delay**. The bot checks the screen once per second. It answers an attack warning or the grain warning
+  (`AdvisorTips.grain_eta_s` ≤ 150 s) only after a random 5–15 s delay. For grain it stops selling grain,
+  buys 100 grain, and queues a Farm or Mill.
+- **Guided goals and crowns**. It covers the guided-match goals (producer, Town Hall, Military, mixed army, commander) and records when
+  it meets each one. After Town Hall 2 it goes for the Wall 2 and Market 2 crown milestones.
+- **Army**: a mixed train list. Weights are 2.5x for units that counter the biggest role its intel has shown. It picks a stance from the
+  force ratio and raids or captures at a 1.1 power ratio using 80% of the garrison. It assigns idle commanders, and up to 3 commanders are hired.
+- **Market and diplomacy**: it uses List surplus and the Bank sell slider (50% of surplus every 90 s, never grain under a
+  warning) and buys shortages. It posts trade-board offers but does not take other lords' lots, because doing so used up the gold it needs for training.
+  Every 4 minutes from minute 5 it proposes a non-aggression pact to the crown leader, up to 2 signed pacts.
+
+The harness reports the result (win / loss / eliminated), the crowns curve, when the player was first raided, how often it was attacked,
+units lost and killed, towns lost, grain desertions, APM, and boring stretches. A boring stretch is a gap of 4 minutes or more
+with no player battle, raid or capture sent or received, crown change, key build (Town Hall, Military, Wall,
+Siege Workshop, milestone), commander hire, pact or defence.
+
+## Results
+
+| Run | Human wins | Results | First raid on it | Attacked / match | Units lost / match | Towns lost | Grain desertions | Longest quiet (avg / max) | Final crowns |
+| --- | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Baseline Easy | 5/12 | 5 win, 6 loss, 1 elim | 30.0m | 2.6 | 7.8 | 1 | 0 | 11.0 / 19.8m | 5.6 |
+| Baseline Normal | 3/12 | 3 win, 1 loss, 8 elim | 15.0m | 4.5 | 10.9 | 9 | 0 | 7.7 / 22.8m | 6.0 |
+| Baseline Hard | 1/12 | 1 win, 1 loss, 10 elim | 11.3m | 4.7 | 11.8 | 11 | 0 | 4.9 / 6.9m | 6.0 |
+| Final Easy | 5/12 | 5 win, 7 loss | 25.7m | 3.8 | 1.0 | 0 | 0 | 9.5 / 15.4m | 6.2 |
+| Final Normal | 1/12 | 1 win, 7 loss, 4 elim | 12.5m | 3.8 | 5.1 | 4 | 0 | 9.7 / 19.4m | 6.2 |
+| Final Hard | 0/12 | 4 loss, 8 elim | 10.3m | 5.2 | 8.0 | 8 | 0 | 7.0 / 15.4m | 5.2 |
+
+The final Normal crowns curve, sampled every 5 minutes, is 3.0, 3.0, 3.6, 3.7, 4.2, 4.8, 5.3, 5.4, 5.9, 6.2.
+
+| AI-vs-AI (Normal) | Battles / match | Attacker / defender | Captures | Raids | Market fills | Alliances | Betrayals | Joint attacks | Grain desertions |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Baseline (main) | 4.9 | 25 / 34 (42%) | 7 | 70 | 1,140 | 25 | 9 | 4 | 4 |
+| Final | 5.2 | 33 / 29 (53%) | 10 | 90 | 1,086 | 27 | 7 | 4 | 10 |
+
+The AI-vs-AI baseline matches the Round 5 numbers exactly, so the harness is reproducible.
+
+## What we learned
+
+- **Grain**: the human-like player had 0 grain desertions in every cohort, so the delayed response to the grain warning is enough.
+- **The player town is short of gold**. In both the AI and human-like modes the player town holds 0–5 gold at 20 minutes and trains about
+  10 units per match, against about 20 for each AI lord. AI towns sell surplus through `ai_set_asks` with a smaller reserve,
+  and that path is closed to the player. Most losses come from this gap rather than from AI aggression.
+- **Eliminations**: on Normal and Hard the bot often loses its only town to a capture. Easy (0.7 AI income, 1.5x attack ratio,
+  10-minute grace) stopped every elimination, but most Easy matches are still crown-verdict losses.
+- **Boring stretches**: every run had at least one. The average longest quiet stretch is 7–10 minutes, mostly in
+  minutes 0–10 (grace and build-up) and while saving for Town Hall 3.
+- With Normal AI income at 0.9, AI-vs-AI raids went from 70 to 90 and captures from 7 to 10. Battles stayed short of the 7–9 target. When a 300 s Normal
+  grace was also applied by mistake, the AI-vs-AI cohort reached 6.9 battles per match but the attacker share rose to 60%, so that grace change was reverted.
+
+## Changes (before -> after)
+
+- `data/difficulty.json`: Easy `ai_income` 0.8 -> 0.7, `ai_attack_ratio` 1.35 -> 1.5, `player_grace_s` 360 -> 600.
+  Normal `ai_income` 1.0 -> 0.9. Hard is unchanged.
+- `data/ai.json`: new `human_like_player` block (harness only).
+
+## Open (next round)
+
+1. **Player gold**: give the player's List surplus the AI ask reserve (`ai_ask_reserve`), or raise Town Hall 2 taxes, so a human can
+   train about 20 units per match. This should move the Normal win rate the most.
+2. **Capture of a lone town**: the player has one town, so one capture ends the match. Consider a stronger Wall 1
+   bonus for the last town, or `capture_ratio` 1.1 -> 1.25 when the target is a lord's last town.
+3. **Boring openings**: an early world event or a bandit probe at minutes 4–6 on Normal, and a lord proposal to the player
+   before minute 8.
+4. **Battles 7–9**: Normal AI income 0.9 with `raid_ratio` 0.9 -> 0.8 is the next lever to try. Watch the attacker share (target 40–55%).
+
+## Tests
+
+- `tests/test_human_like_player.gd`: two 8-minute runs on the same seed give identical actions and crowns curves,
+  the report carries the player metrics and markdown section, the action budget allows about 20 actions per minute, and reaction delays fall within 5–15 s.
+- `tests/test_difficulty.gd`: the Easy AI income is now 0.7.

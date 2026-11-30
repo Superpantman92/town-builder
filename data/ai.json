@@ -204,12 +204,12 @@
 		"counter_boost": 2.5,
 		"personality": {
 			"name": "Human-like player",
-			"attack_ratio": 1.25,
+			"attack_ratio": 1.1,
 			"ally_bias": 0,
 			"trade_bias": 1.0,
 			"burn": false,
 			"prefers_forts": false,
-			"army_share": 0.75,
+			"army_share": 0.8,
 			"build": {
 				"wall": 3,
 				"watchtower": 2,

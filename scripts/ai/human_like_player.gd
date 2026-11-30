@@ -228,12 +228,17 @@ func think() -> void:
 	_goals(t)
 	_step("repair", func() -> String: return repair_burned(t))
 	_step("list", func() -> String: return _list_surplus(t))
+	# A market visit: buy what is short and post a trade-board offer. It does
+	# not chase other lords' lots (that drained the gold it trains with).
+	_step("buy", func() -> String: return "buy" if Game.ai_buy_needs(t.id) else "")
+	_step("trade", func() -> String: return "" if Game.ai_post_trade(t.id).is_empty() else "trade")
 	_step("fix", func() -> String: return fix_deficit(t))
 	_step("build", func() -> String:
 		var b: String = spend_build(t)
 		if b in ["town_hall", "military", "siege_workshop", "wall"]:
 			_mark_event()
 		return b)
+	_step("milestone", func() -> String: return _milestones(t))
 	_counter_weights()
 	_step("train", func() -> String: return spend_train(t))
 	_step("commander", func() -> String: return _commanders(t))
@@ -278,6 +283,22 @@ static func _all_units(t: Town) -> Dictionary:
 			if int(src[u]) > 0:
 				out[u] = true
 	return out
+
+
+## Crown milestones a human reads off the crown panel (data/victory.json):
+## Great Walls (Wall 2) and Grand Market (Market 2), once Town Hall 2 stands.
+func _milestones(t: Town) -> String:
+	if t.level("town_hall") < 2:
+		return ""
+	if t.level("wall") < 2 and t.can_upgrade("wall") and Game.request_upgrade(t.id, "wall"):
+		_mark_event()
+		return "wall"
+	for i: int in t.plots_of("market"):
+		var target: String = Town.plot_target(i)
+		if int(t.plots[i]["level"]) < 2 and t.can_upgrade(target) and Game.request_upgrade(t.id, target):
+			_mark_event()
+			return "market"
+	return ""
 
 
 ## Trains counters to what intel showed: units of a role strong against the

@@ -100,7 +100,7 @@ func _run() -> void:
 
 	var dir_path: String = "user://playtest"
 	DirAccess.make_dir_recursive_absolute(dir_path)
-	var stamp: String = Time.get_datetime_string_from_system().replace(":", "-")
+	var stamp: String = "%s_%d" % [Time.get_datetime_string_from_system().replace(":", "-"), OS.get_process_id()]
 	var path: String = "%s/playtest_%s.json" % [dir_path, stamp]
 	var file: FileAccess = FileAccess.open(path, FileAccess.WRITE)
 	if file == null:
