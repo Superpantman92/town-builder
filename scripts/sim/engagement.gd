@@ -48,6 +48,24 @@ const GARRISON_KEY := -2
 ## Seconds since the gate / wall broke (dust VFX), -1 while it holds.
 var breach_age: float = -1.0
 
+## Combat v2 (issue #153): structured hit / casualty feed for callouts, VFX
+## and logs. Army ids are Army.id or GARRISON_KEY; world_pos is on the ground.
+signal combat_hit(engagement_id: int, attacker_army: int, defender_army: int, unit_type: String, damage: float, was_counter: bool, tag: String, world_pos: Vector3)
+signal combat_casualty(engagement_id: int, killer_army: int, victim_army: int, killer_unit: String, victim_unit: String, world_pos: Vector3)
+
+
+func _wire_sim() -> void:
+	sim.hit_landed.connect(_on_sim_hit)
+	sim.soldier_fell.connect(_on_sim_fell)
+
+
+func _on_sim_hit(att: int, vic: int, unit_type: String, _victim_unit: String, damage: float, was_counter: bool, tag: String, pos: Vector2) -> void:
+	combat_hit.emit(id, att, vic, unit_type, damage, was_counter, tag, to_world(pos))
+
+
+func _on_sim_fell(killer: int, victim: int, killer_unit: String, victim_unit: String, pos: Vector2) -> void:
+	combat_casualty.emit(id, killer, victim, killer_unit, victim_unit, to_world(pos))
+
 
 ## Gate frame of a site on the map (gate faces the map centre, as drawn by
 ## MapBuilder): {"gate", "inward", "radius", "half_side", "turn"}.
@@ -75,6 +93,7 @@ static func create_siege(p_id: int, site: Town, site_pos: Vector3, a: Army, a_to
 	e.right = Vector3(e.fwd.z, 0.0, -e.fwd.x)
 	var ctx: BattleSim.Context = BattleSim.context_for(a.mode, site, true)
 	e.sim = BattleSim.new(ctx, site.level("wall"), seed_value)
+	e._wire_sim()
 	e.sim.wall_half_side = float(f["half_side"])
 	e.sim.wall_turn = float(f["turn"])
 	e.wall_height = (3.2 if site.is_fort else 2.4 + 0.5 * site.level("wall")) if site.level("wall") > 0 else 1.8
@@ -98,6 +117,7 @@ static func create(p_id: int, a: Army, pa: Vector3, a_town: Town, b: Army, pb: V
 	e.fwd = d.normalized()
 	e.right = Vector3(e.fwd.z, 0.0, -e.fwd.x)
 	e.sim = BattleSim.new(BattleSim.Context.ROAD, 0, seed_value)
+	e._wire_sim()
 	e.deploy_left = float(Defs.mil("deploy_time"))
 	e.add_army(a, BattleSim.ATTACKER, pa, a_town)
 	e.add_army(b, BattleSim.DEFENDER, pb, b_town)
@@ -153,6 +173,23 @@ func active_armies() -> Array[Army]:
 func add_army(a: Army, side: int, at: Vector3, town: Town) -> void:
 	sides[side].append(a)
 	_add_units(a.id, a.units, side, at, town)
+	apply_stance(a)
+
+
+## Re-applies `a`'s stance to its soldiers (a stance change mid-battle).
+func apply_stance(a: Army) -> void:
+	for s: BattleSim.Soldier in sim.soldiers:
+		if s.army_id == a.id and s.alive:
+			sim.set_stance(s, a.stance)
+
+
+## Stance of an army id in this fight (garrisons fight Balanced).
+func stance_of(key: int) -> String:
+	for side: Array in sides:
+		for a: Army in side:
+			if a.id == key:
+				return a.stance
+	return Combat.BALANCED
 
 
 func _add_units(key: int, p_units: Dictionary, side: int, at: Vector3, town: Town) -> void:

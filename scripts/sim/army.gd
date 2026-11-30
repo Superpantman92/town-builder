@@ -72,6 +72,9 @@ var reinforce_goal: String = ""
 var raid: Dictionary = {}
 ## Arrow damage taken from wall archers not yet enough to kill a unit.
 var wounds: float = 0.0
+## Combat v2 stance id (data/combat.json "stances"): aggressive, balanced,
+## defensive (shield wall) or skirmish. Chosen at launch or while marching.
+var stance: String = "balanced"
 var _roads_ref: RoadGraph
 
 
@@ -122,7 +125,7 @@ func progress() -> float:
 func eta() -> float:
 	if state != State.MARCHING or engagement_id >= 0:
 		return 0.0
-	return reform_left + maxf(path_length - travelled, 0.0) / maxf(speed * speed_mult, 0.001)
+	return reform_left + maxf(path_length - travelled, 0.0) / maxf(speed * speed_mult * stance_march_mult(), 0.001)
 
 
 ## Seconds to walk `distance` metres with these units (ETA maths).
@@ -144,7 +147,7 @@ func advance(dt: float) -> bool:
 		dt -= use
 	if state != State.MARCHING or dt <= 0.0:
 		return false
-	travelled = minf(travelled + speed * speed_mult * dt, path_length)
+	travelled = minf(travelled + speed * speed_mult * stance_march_mult() * dt, path_length)
 	return arrived()
 
 
@@ -352,3 +355,16 @@ func nodes_ahead() -> Array[String]:
 		if dist > travelled + 0.01:
 			out.append(path[i])
 	return out
+
+
+## March speed factor of the stance (shield walls plod, charges hurry).
+func stance_march_mult() -> float:
+	return Combat.stance_value(stance, "march_speed", 1.0)
+
+
+## Sets the stance; false for an unknown id.
+func set_stance(stance_id: String) -> bool:
+	if not Combat.valid_stance(stance_id):
+		return false
+	stance = stance_id
+	return true

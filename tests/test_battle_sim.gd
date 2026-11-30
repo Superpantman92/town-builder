@@ -91,9 +91,10 @@ func test_spears_double_damage_vs_siege() -> void:
 		cat.hp = 1e9
 		sim.strike(foot, cat)
 		by_foot += 1e9 - cat.hp
-	# Spear (9-13) x2 - 2 = 20 avg vs footman 12 - 2 = 10 avg.
+	# Spear (9-13) x2 - 2 = 20 avg vs footman 12 x1.3 (combat.json counter,
+	# footmen run down siege crews) - 2 = 13.6 avg.
 	assert_almost_eq(by_spear / 200.0, 20.0, 1.0)
-	assert_almost_eq(by_foot / 200.0, 10.0, 1.0)
+	assert_almost_eq(by_foot / 200.0, 12.0 * Combat.counter("infantry", "siege") - 2.0, 1.0)
 
 
 func test_catapult_splash_hits_a_clump() -> void:
@@ -106,8 +107,9 @@ func test_catapult_splash_hits_a_clump() -> void:
 	sim.launch(cat, clump[2])
 	for i: int in 30:
 		sim.advance_projectiles(0.1)
-	# Phase C-b: full 60 - 2 armour at the impact, less towards the rim, nearest 4 only.
-	assert_almost_eq(clump[2].hp, 100.0 - 58.0, 0.001, "full damage at the impact")
+	# Phase C-b: full 60 (x0.6 combat v2: stones are poor vs troops) - 2
+	# armour at the impact, less towards the rim, nearest 4 only.
+	assert_almost_eq(clump[2].hp, 100.0 - (60.0 * Combat.counter("siege", "infantry") - 2.0), 0.001, "full damage at the impact")
 	var hurt: int = 0
 	for s: BattleSim.Soldier in clump:
 		if s.hp < 100.0:

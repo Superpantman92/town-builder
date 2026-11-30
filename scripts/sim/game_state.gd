@@ -36,6 +36,11 @@ signal diplomacy_changed
 ## Phase B1 map combat: a real-time battle started / ended on the world map.
 signal engagement_started(engagement: Engagement)
 signal engagement_ended(engagement: Engagement)
+## Combat v2 (issue #153): every blow / death in any live fight (callouts, VFX).
+signal combat_hit(engagement_id: int, attacker_army: int, defender_army: int, unit_type: String, damage: float, was_counter: bool, tag: String, world_pos: Vector3)
+signal combat_casualty(engagement_id: int, killer_army: int, victim_army: int, killer_unit: String, victim_unit: String, world_pos: Vector3)
+## A battle report was filed (the player fought or could see the battle).
+signal battle_report_filed(report: Dictionary)
 ## A town's field plots changed (raided / burned).
 signal fields_changed(town_id: String)
 ## A siege broke a town's gate or wall (Town.breach) or the breach was repaired.
@@ -104,6 +109,8 @@ var tutorial_done: bool = false
 ## Real-time battles on the map (Phase B1).
 var engagements: Array[Engagement] = []
 var _next_engagement_id: int = 1
+## Combat v2 battle reports, newest last (combat.json reports.keep).
+var battle_reports: Array[Dictionary] = []
 ## Where the most recent battle started (Space jumps there).
 var latest_battle_pos: Vector3 = Vector3.ZERO
 var has_latest_battle: bool = false
@@ -141,6 +148,7 @@ func new_game(seed_value: int = -1, p_difficulty: String = "", p_ai_count: int =
 	events.clear()
 	_met.clear()
 	engagements.clear()
+	battle_reports.clear()
 	_next_engagement_id = 1
 	has_latest_battle = false
 	warnings.clear()
@@ -2102,6 +2110,7 @@ func _start_siege(a: Army, home: Town, dest: Town) -> Engagement:
 		e.add_army(w, BattleSim.DEFENDER, e.center + e.fwd * 6.0, town(w.origin))
 		w.engagement_id = e.id
 	engagements.append(e)
+	_wire_combat(e)
 	_remember_visible_battle(e)
 	engagement_started.emit(e)
 	resources_changed.emit(dest.id)
@@ -2201,6 +2210,7 @@ func _start_engagement(a: Army, pa: Vector3, b: Army, pb: Vector3, site_id: Stri
 	a.engagement_id = e.id
 	b.engagement_id = e.id
 	engagements.append(e)
+	_wire_combat(e)
 	_remember_visible_battle(e)
 	engagement_started.emit(e)
 	if a.owner == PLAYER_TOWN or b.owner == PLAYER_TOWN:
@@ -2270,7 +2280,7 @@ func _step_engagements(dt: float) -> void:
 				if e.siege and e.side_of(a) == BattleSim.DEFENDER:
 					# Wall defenders hold to the last: they are home.
 					continue
-				if e.alive_of(a) > 0 and e.strength_of(a) <= morale:
+				if e.alive_of(a) > 0 and e.strength_of(a) <= morale + Combat.stance_value(a.stance, "morale_delta", 0.0):
 					e.start_retreat(a)
 					if a.owner == PLAYER_TOWN:
 						log_event("%s breaks and retreats at %d%% strength" % [a.name if a.name != "" else "Army", roundi(e.strength_of(a) * 100.0)])
@@ -2349,6 +2359,7 @@ func _end_engagement(e: Engagement) -> void:
 					a.turn_home()
 			else:
 				_leave_engagement(e, a, true)
+	var pool: Dictionary = e.loot_pool.duplicate()
 	_recover_loot(e, win)
 	result.kills = e.sim.kills.duplicate()
 	engagements.erase(e)
@@ -2373,6 +2384,7 @@ func _end_engagement(e: Engagement) -> void:
 		log_event("Battle won by %s (you lost %d)" % [owner_name(winner_owner), Town.count_units(player_lost)])
 	if first[0] != null and first[1] != null:
 		road_battle_resolved.emit(first[0], first[1], result)
+	_file_report(e, win, {"loot": pool if win >= 0 else {}})
 	engagement_ended.emit(e)
 
 
@@ -2498,6 +2510,12 @@ func _end_siege(e: Engagement) -> void:
 		walls_changed.emit(dest.id)
 	if lead != null:
 		battle_resolved.emit(lead, dest.id, result)
+	var carried: Dictionary = {}
+	if win == BattleSim.ATTACKER and not captured:
+		for a: Army in e.sides[0]:
+			for r: String in a.loot:
+				carried[r] = float(carried.get(r, 0.0)) + float(a.loot[r])
+	_file_report(e, win, {"captured": captured, "loot": carried, "defender_owner": def_owner})
 	resources_changed.emit(dest.id)
 	engagement_ended.emit(e)
 
@@ -2845,3 +2863,43 @@ func set_burn_fields(army_id: int, on: bool) -> void:
 	var a: Army = army(army_id)
 	if a != null:
 		a.burn_fields = on
+
+
+# --- Combat v2: hit feed and battle reports (issue #153) ---
+
+func _wire_combat(e: Engagement) -> void:
+	e.combat_hit.connect(combat_hit.emit)
+	e.combat_casualty.connect(combat_casualty.emit)
+
+
+## Files a battle report when the player fought in or could see `e`.
+func _file_report(e: Engagement, win: int, extra: Dictionary) -> void:
+	var involved: bool = String(extra.get("defender_owner", "")) == PLAYER_TOWN
+	for side: Array in e.sides:
+		for a: Army in side:
+			involved = involved or a.owner == PLAYER_TOWN
+	if not involved and not engagement_visible(e, PLAYER_TOWN):
+		return
+	var names: Dictionary = {}
+	for o: String in all_owners():
+		names[o] = owner_name(o)
+	var where: Town = site(e.site_id)
+	extra["time"] = clock
+	var input: Dictionary = BattleReport.gather(e, win, PLAYER_TOWN, names, where.display_name if where != null else "the road", extra)
+	var report: Dictionary = BattleReport.build(input)
+	battle_reports.append(report)
+	var keep: int = int(Combat.report_cfg().get("keep", 20))
+	while battle_reports.size() > keep:
+		battle_reports.pop_front()
+	battle_report_filed.emit(report)
+
+
+## Sets an army's stance (launch or on the march; live fights take it at once).
+func set_army_stance(army_id: int, stance_id: String) -> bool:
+	var a: Army = army(army_id)
+	if a == null or not a.set_stance(stance_id):
+		return false
+	var e: Engagement = engagement(a.engagement_id) if a.engagement_id >= 0 else null
+	if e != null:
+		e.apply_stance(a)
+	return true

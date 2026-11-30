@@ -29,6 +29,13 @@ const WALL_OUT := -0.9
 const WALL_IN := 0.3
 const KILL_LOG_MAX := 200
 
+## Combat v2 (issue #153): every landed blow, for callouts / VFX / reports.
+## Army ids are -1 outside map combat (Engagement.GARRISON_KEY for a garrison).
+## `tag` is "counter", "shield_wall", "volley", "resisted" or "".
+signal hit_landed(attacker_army: int, victim_army: int, unit_type: String, victim_unit: String, damage: float, was_counter: bool, tag: String, pos: Vector2)
+## A soldier died.
+signal soldier_fell(killer_army: int, victim_army: int, killer_unit: String, victim_unit: String, pos: Vector2)
+
 
 class Soldier:
 	extends RefCounted
@@ -80,6 +87,18 @@ class Soldier:
 	var retreat_wait: float = 0.0
 	## Left the battle alive (retreated off the field).
 	var left_field: bool = false
+	## Combat v2: role (combat.json) and stance modifiers.
+	var role: String = "infantry"
+	var stance: String = "balanced"
+	var base_speed: float = 5.0
+	var dealt: float = 1.0
+	var taken_melee: float = 1.0
+	var taken_ranged: float = 1.0
+	var ranged_interval: float = 1.0
+	var pursue: bool = true
+	var kite: bool = false
+	## Seconds of kiting (Skirmish) left.
+	var kite_left: float = 0.0
 
 
 class Projectile:
@@ -100,6 +119,12 @@ class Projectile:
 	var splash: float = 0.0
 	var structure_damage: float = 0.0
 	var from_wall: bool = false
+	var shooter_role: String = ""
+	var shooter_army: int = -1
+	## Stance dealt x point-blank penalty of the shooter when it loosed.
+	var dealt: float = 1.0
+	## Loosed at a target still out in the open (free volley).
+	var volley: bool = false
 
 	func progress() -> float:
 		return clampf(t / duration, 0.0, 1.0)
@@ -158,6 +183,11 @@ var capture_paused: bool = false
 var captured: bool = false
 ## Running on the far (5 Hz) tick.
 var far: bool = false
+## Combat v2 damage tally per team: "attacker_unit>victim_unit" ->
+## {"attacker", "victim", "damage", "kills", "mult"} (battle reports).
+var tally: Array[Dictionary] = [{}, {}]
+## Free-volley hits landed per team.
+var volley_hits: Array[int] = [0, 0]
 
 
 func _init(p_context: Context = Context.ROAD, p_wall_level: int = 0, seed_value: int = 1) -> void:
@@ -344,7 +374,9 @@ func add_soldier(unit_id: String, team: int, pos: Vector2, town: Town = null, on
 	s.structures_only = bool(flags.get("structures_only", false))
 	s.spear = flags.has("vs_siege_mult")
 	s.vs_siege_mult = float(flags.get("vs_siege_mult", 1.0))
-	s.armour_pierce = float(flags.get("armour_pierce", 0.0))
+	s.role = Combat.role_of(unit_id)
+	s.armour_pierce = maxf(float(flags.get("armour_pierce", 0.0)), Combat.role_pierce(s.role))
+	s.base_speed = s.speed
 	s.splash = float(flags.get("splash_radius", 0.0))
 	s.structure_damage = float(flags.get("structure_damage", 0.0))
 	if s.ranged:
@@ -355,10 +387,35 @@ func add_soldier(unit_id: String, team: int, pos: Vector2, town: Town = null, on
 	if on_wall:
 		s.on_wall = true
 		_apply_wall_bonus(s)
+	set_stance(s, Combat.BALANCED)
 	soldiers.append(s)
 	_team[team].append(s)
 	_alive[team] += 1
 	return s
+
+
+## Applies a stance's modifiers (combat.json) to one soldier.
+func set_stance(s: Soldier, stance_id: String) -> void:
+	var st: Dictionary = Combat.stance(stance_id)
+	s.stance = stance_id if Combat.valid_stance(stance_id) else Combat.BALANCED
+	s.dealt = float(st.get("dealt", 1.0))
+	s.taken_melee = float(st.get("taken_melee", 1.0))
+	s.taken_ranged = float(st.get("taken_ranged", 1.0))
+	s.ranged_interval = float(st.get("ranged_interval", 1.0))
+	s.pursue = bool(st.get("pursue", true))
+	s.kite = bool(st.get("kite", false)) and s.ranged and not s.siege
+	s.kite_left = Combat.kite("budget") if s.kite else 0.0
+	if not s.retreating:
+		s.speed = s.base_speed * float(st.get("battle_speed", 1.0))
+	if bool(st.get("first_strike", false)) and time <= 0.0:
+		s.cooldown = 0.0
+
+
+## Every soldier of `team` (or of map army `p_army_id` when >= 0 / garrison).
+func set_team_stance(team: int, stance_id: String, p_army_id: int = -99) -> void:
+	for s: Soldier in _team[team]:
+		if p_army_id == -99 or s.army_id == p_army_id:
+			set_stance(s, stance_id)
 
 
 func _apply_wall_bonus(s: Soldier) -> void:
@@ -442,6 +499,9 @@ func _retarget(s: Soldier) -> void:
 			if not e.alive:
 				continue
 		elif not _valid_target(s, e):
+			continue
+		if e.retreating and not s.pursue:
+			# Shield wall holds its line: no chasing the routed.
 			continue
 		var d: float = s.pos.distance_squared_to(e.pos)
 		if d < best:
@@ -529,6 +589,13 @@ func _act(s: Soldier, dt: float) -> void:
 	var e: Soldier = s.target
 	var dist: float = s.pos.distance_to(e.pos)
 	var reach: float = s.reach + (0.0 if s.ranged else RADIUS * 2.0)
+	if s.kite and s.kite_left > 0.0 and not s.on_wall and not e.ranged and dist < Combat.kite("distance") and s.cooldown > 0.0:
+		# Skirmish: step back from closing melee between shots.
+		s.kite_left -= dt
+		var away: Vector2 = (s.pos - e.pos).normalized() if dist > 0.01 else -s.facing
+		s.moving = true
+		s.pos = _clamp_wall(s.pos, s.pos + away * s.speed * Combat.kite("speed_mult") * dt)
+		return
 	if dist <= reach:
 		_face(s, e.pos)
 		if not s.ranged and not s.in_contact:
@@ -616,9 +683,11 @@ func _separate() -> void:
 func strike(s: Soldier, e: Soldier) -> void:
 	s.cooldown = s.interval
 	s.since_attack = 0.0
-	var mult: float = s.vs_siege_mult if e.siege else 1.0
-	var dmg: float = damage_roll(rng, s.dmin, s.dmax, e.armour, s.armour_pierce, mult)
-	_hurt(e, dmg, s.unit, s.team)
+	var base: float = s.vs_siege_mult if e.siege else 1.0
+	var cm: float = Combat.counter(s.role, e.role) * base
+	var dmg: float = damage_roll(rng, s.dmin, s.dmax, e.armour, s.armour_pierce, cm * s.dealt * e.taken_melee)
+	var tag: String = _tag(cm, e.taken_melee, false)
+	_hit(s.army_id, s.unit, s.team, e, dmg, cm, tag)
 	# A little knockback.
 	if e.alive and not e.on_wall and not e.siege:
 		e.pos = _clamp_wall(e.pos, e.pos + s.facing * 0.25)
@@ -639,7 +708,7 @@ func _attack_gate(s: Soldier) -> void:
 	var dmg: float = s.structure_damage
 	if dmg <= 0.0:
 		dmg = rng.randf_range(s.dmin, s.dmax) * float(Defs.mil("gate_hack_damage_mult"))
-	_damage_gate(dmg, Vector2(_gate_point(s).x, 0.0))
+	_damage_gate(dmg * Combat.structure_mult(s.role), Vector2(_gate_point(s).x, 0.0))
 
 
 func _damage_gate(dmg: float, at: Vector2) -> void:
@@ -685,7 +754,43 @@ func _siege_engine_alive() -> bool:
 	return false
 
 
-func _hurt(e: Soldier, dmg: float, by_unit: String, by_team: int) -> void:
+## Callout tag for a blow at counter multiplier `cm` on a target whose
+## stance takes `taken` of it.
+static func _tag(cm: float, taken: float, volley: bool) -> String:
+	if Combat.is_counter(cm):
+		return "counter"
+	if taken < 0.95:
+		return "shield_wall"
+	if volley:
+		return "volley"
+	if Combat.is_resisted(cm):
+		return "resisted"
+	return ""
+
+
+## Books a blow (tally, signal) and deals it.
+func _hit(by_army: int, by_unit: String, by_team: int, e: Soldier, dmg: float, cm: float, tag: String) -> void:
+	if not e.alive:
+		return
+	if by_team != e.team:
+		var key: String = by_unit + ">" + e.unit
+		var row: Dictionary = tally[by_team].get(key, {})
+		if row.is_empty():
+			row = {"attacker": by_unit, "victim": e.unit, "damage": 0.0, "kills": 0, "mult": cm}
+			tally[by_team][key] = row
+		row["damage"] = float(row["damage"]) + minf(dmg, e.hp) * e.unit_value
+		if tag == "volley":
+			volley_hits[by_team] += 1
+		hit_landed.emit(by_army, e.army_id, by_unit, e.unit, dmg, tag == "counter", tag, e.pos)
+		_hurt(e, dmg, by_unit, by_team, by_army)
+		if not e.alive:
+			row["kills"] = int(row["kills"]) + 1
+		return
+	hit_landed.emit(by_army, e.army_id, by_unit, e.unit, dmg, false, "", e.pos)
+	_hurt(e, dmg, by_unit, by_team, by_army)
+
+
+func _hurt(e: Soldier, dmg: float, by_unit: String, by_team: int, by_army: int = -1) -> void:
 	if not e.alive:
 		return
 	e.hp -= dmg
@@ -699,6 +804,7 @@ func _hurt(e: Soldier, dmg: float, by_unit: String, by_team: int) -> void:
 		_alive[e.team] -= 1
 		if kills.size() < KILL_LOG_MAX:
 			kills.append({"time": time, "killer": by_unit, "killer_team": by_team, "victim": e.unit, "victim_team": e.team, "friendly": by_team == e.team})
+		soldier_fell.emit(by_army, e.army_id, by_unit, e.unit, e.pos)
 
 
 # --- Projectiles ----------------------------------------------------------
@@ -720,6 +826,9 @@ func _fill_projectile(p: Projectile, s: Soldier, to: Vector2) -> void:
 	p.splash = s.splash
 	p.structure_damage = s.structure_damage
 	p.from_wall = s.on_wall
+	p.shooter_role = s.role
+	p.shooter_army = s.army_id
+	p.dealt = s.dealt
 	var spd: float = float(Defs.mil("projectile_speed")[p.kind])
 	p.duration = maxf(s.pos.distance_to(to) / spd, 0.2)
 
@@ -727,10 +836,19 @@ func _fill_projectile(p: Projectile, s: Soldier, to: Vector2) -> void:
 ## Fires one projectile from `s` at `e`. Hit chance = accuracy; a miss lands
 ## 1-4 m off and may hit whoever stands there.
 func launch(s: Soldier, e: Soldier) -> Projectile:
-	s.cooldown = s.interval
+	var dist: float = s.pos.distance_to(e.pos)
+	var open: bool = not s.siege and not s.on_wall and not e.on_wall and dist > Combat.volley("distance")
+	# Free volleys: an unhindered line looses faster while the enemy closes.
+	s.cooldown = s.interval * s.ranged_interval * (Combat.volley("interval_mult") if open else 1.0)
 	s.since_attack = 0.0
 	var p := Projectile.new()
 	_fill_projectile(p, s, e.pos)
+	p.volley = open
+	if open:
+		p.dealt *= Combat.volley("damage_mult")
+	if not s.on_wall and dist <= Combat.volley("point_blank"):
+		# Melee reached the shooter: point-blank shots in the press are weak.
+		p.dealt *= Combat.volley("point_blank_mult")
 	p.target = e
 	p.hit = rng.randf() < s.accuracy
 	if not p.hit:
@@ -755,15 +873,16 @@ func advance_projectiles(dt: float) -> void:
 
 func _land(p: Projectile) -> void:
 	impacts.append({"pos": p.to, "kind": p.kind})
+	var smult: float = Combat.structure_mult(p.shooter_role)
 	if p.target_gate and p.hit:
-		_damage_gate(p.structure_damage if p.structure_damage > 0.0 else p.dmax, p.to)
+		_damage_gate((p.structure_damage if p.structure_damage > 0.0 else p.dmax) * smult, p.to)
 		if wall_level >= 3:
-			_damage_wall(p.structure_damage * 0.5, p.to)
+			_damage_wall(p.structure_damage * 0.5 * smult, p.to)
 		return
 	if p.splash > 0.0:
 		if p.team == ATTACKER and has_wall() and absf(p.to.y - WALL_Y) <= p.splash + 1.0 and p.structure_damage > 0.0:
 			# Catapult stones on the wall top chip the segment too.
-			_damage_wall(p.structure_damage * float(Defs.mil("catapult_segment_share")), p.to)
+			_damage_wall(p.structure_damage * float(Defs.mil("catapult_segment_share")) * smult, p.to)
 		var hits: Array = []
 		for o: Soldier in soldiers:
 			if o.alive and o.pos.distance_to(p.to) <= p.splash:
@@ -807,8 +926,17 @@ func _hit_by(p: Projectile, o: Soldier, dmg_scale: float = 1.0) -> void:
 	var mult: float = dmg_scale
 	if o.on_wall:
 		mult = float(Defs.mil("wall_ranged_damage_taken"))
-	var dmg: float = maxf(damage_roll(rng, p.dmin, p.dmax, o.armour, p.armour_pierce) * mult, 1.0)
-	_hurt(o, dmg, p.shooter_unit, p.team)
+	var cm: float = 1.0
+	var taken: float = 1.0
+	var dealt: float = 1.0
+	if o.team != p.team:
+		cm = Combat.counter(p.shooter_role, o.role)
+		if p.from_wall:
+			cm = 1.0 + (cm - 1.0) * float(Combat.cfg().get("wall_counter_share", 1.0))
+		taken = o.taken_ranged
+		dealt = p.dealt
+	var dmg: float = maxf(damage_roll(rng, p.dmin, p.dmax, o.armour, p.armour_pierce, cm * dealt * taken) * mult, 1.0)
+	_hit(p.shooter_army, p.shooter_unit, p.team, o, dmg, cm, _tag(cm, taken, p.volley))
 
 
 ## Takes a living soldier off the field without killing it (retreat).

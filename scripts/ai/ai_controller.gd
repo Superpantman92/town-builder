@@ -424,7 +424,7 @@ func attack_plans(t: Town, force: Dictionary) -> Array[Dictionary]:
 		var s: Town = Game.site(c["id"])
 		var mode: int = choose_mode(float(c["ratio"]), has_siege, known_empty(s), bool(c["fort"]))
 		if mode >= 0:
-			out.append({"mode": mode, "target": String(c["id"])})
+			out.append({"mode": mode, "target": String(c["id"]), "ratio": float(c["ratio"])})
 	return out
 
 
@@ -437,6 +437,8 @@ func attack(t: Town) -> String:
 		var a: Army = order_army(t, force, Army.Order.ATTACK if mode == Army.Mode.CAPTURE else Army.Order.RAID, plan["target"])
 		if a != null:
 			a.burn_fields = mode == Army.Mode.RAID and bool(personality.get("burn", false))
+			# Combat v2: charge weak targets, shield-wall when outmatched.
+			Game.set_army_stance(a.id, Combat.choose_stance(force, float(plan.get("ratio", 1.0))))
 			return "%s:%s" % [Army.MODE_NAMES[mode], plan["target"]]
 	return ""
 
@@ -487,6 +489,7 @@ func defend(t: Town) -> String:
 			var meet: Army = order_army(mine, mine.units.duplicate(), Army.Order.HALT, ahead[ahead.size() - 1])
 			if meet != null:
 				meet.intercept_army = a.id
+				Game.set_army_stance(meet.id, Combat.choose_stance(meet.units, power(meet.units) / maxf(estimate, 1.0)))
 				answer = "meet"
 				continue
 		answer = "hold"
