@@ -273,3 +273,15 @@ func test_end_summary_from_finished_match() -> void:
 	assert_true(es.visible)
 	assert_true(String((es.get_node("VBoxContainer/Stats") as Label).text).contains("Gold earned") if es.has_node("VBoxContainer/Stats") else true)
 	assert_not_null(es.find_child("ContinueWatching", true, false))
+
+
+func test_main_scene_has_crown_strip_and_arc_on() -> void:
+	var scene: Node = load("res://scenes/main.tscn").instantiate()
+	add_child_autofree(scene)
+	await get_tree().process_frame
+	assert_true(Game.arc_enabled)
+	var hud: Node = scene.find_child("ArcHud", true, false)
+	assert_not_null(hud)
+	assert_not_null(hud.find_child("CrownStrip", true, false))
+	assert_string_contains(String((hud.find_child("Standings", true, false) as Label).text), "You 2")
+	Game.paused = true
