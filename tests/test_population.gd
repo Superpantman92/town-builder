@@ -109,18 +109,19 @@ func test_partial_shortage_scales_bonus_to_the_food_covered() -> void:
 	town.population = 50
 	town.stock["grain"] = 0.0
 	var b: float = _base("farm", "grain")
-	# Fully fed: b * 2 - 25 < 0, so the citizens are short.
-	assert_lt(b * 2.0 - 25.0, 0.0)
+	var need: float = 50.0 * float(pop_def["grain_upkeep_per_min"])
+	# Fully fed: b * 2 - need < 0, so the citizens are short.
+	assert_lt(b * 2.0 - need, 0.0)
 	var share: float = Economy.food_share(town)
 	assert_gt(share, 0.0)
 	assert_lt(share, 1.0)
-	assert_almost_eq(share, b / (b + 25.0 - 2.0 * b), 0.0001)
+	assert_almost_eq(share, b / (b + need - 2.0 * b), 0.0001)
 	assert_almost_eq(Economy.population_bonus(town), share, 0.0001, "bonus = full +100% times the share")
 	assert_almost_eq(float(Economy.net_rates(town)["grain"]), 0.0, 0.0001, "grain in equals grain eaten")
 	var r: Dictionary = InfoText.population_readout(town)
 	assert_eq(r["status"], "short")
 	assert_almost_eq(float(r["bonus"]), share, 0.0001, "the readout shows the applied bonus")
-	town.population = 10
+	town.population = 5
 	assert_eq(Economy.food_share(town), 1.0, "a small workforce is fully fed by the farm")
 	assert_eq(InfoText.population_readout(town)["status"], "ok")
 
@@ -150,7 +151,7 @@ func test_citizens_stop_starving_once_food_covers_them() -> void:
 	_put("farm", 1)
 	town.population = 50
 	town.stock["grain"] = 0.0
-	for _i: int in 3600:
+	for _i: int in 7200:
 		Economy.tick(town, 1.0, rng)
 	assert_gt(town.population, 0, "the town is never wiped")
 	assert_eq(Economy.food_share(town), 1.0, "population settles where the farm feeds it")
