@@ -16,6 +16,8 @@ signal advisor_report_delivered(report: Dictionary)
 ## The town the player manages (Build, Train, top bar) changed.
 signal player_town_changed(town_id: String)
 signal army_sent(army: Army)
+## A march was routed. Offensive legs are marked for the playtest harness.
+signal march_ordered(army: Army, offensive: bool)
 signal army_recalled(army: Army)
 signal army_arrived(army: Army)
 signal army_removed(army_id: int)
@@ -596,6 +598,7 @@ func send_army(from_town: String, target: String, p_units: Dictionary, mode: Arm
 		army_sent.emit(a)
 		resources_changed.emit(from_town)
 		return a
+	march_ordered.emit(a, false)
 	army_sent.emit(a)
 	resources_changed.emit(from_town)
 	if t.owner == "player":
@@ -2823,6 +2826,7 @@ func issue_order(army_id: int, order: Army.Order, target: String = "") -> bool:
 		_on_order_reached(a)
 	else:
 		a.follow(a.route_to(target, roads))
+		march_ordered.emit(a, launching)
 	if order == Army.Order.ATTACK or order == Army.Order.RAID:
 		_met.clear()
 		if towns.has(target):
@@ -3679,6 +3683,7 @@ func _leave_raid_town(a: Army, t: Town) -> void:
 	a.travelled = 0.0
 	a.target = next_town
 	a.state = Army.State.MARCHING
+	march_ordered.emit(a, true)
 	if a.owner == PLAYER_TOWN:
 		log_event("%s marches on to %s" % [a.name if a.name != "" else "Army", town(next_town).display_name])
 
@@ -4621,6 +4626,7 @@ func _spawn_bandits(town_id: String, d: Dictionary) -> Army:
 	a.stance = "aggressive" if Combat.stance("aggressive").size() > 0 else a.stance
 	armies.append(a)
 	warnings[a.id] = {"town": town_id, "skew": 1.0}
+	march_ordered.emit(a, true)
 	army_sent.emit(a)
 	attack_warned.emit(a, town_id)
 	return a
