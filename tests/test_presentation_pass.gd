@@ -292,14 +292,46 @@ func test_build_queue_and_trade_rows_fit_at_presentation_sizes() -> void:
 		assert_eq(town.queue.size(), 1)
 		var woodcutter: Dictionary = ui.modal.build_tab._rows["woodcutter"]
 		var label: Label = woodcutter["title"]
-		assert_string_starts_with(label.text, "Woodcutter")
-		assert_eq(label.text_overrun_behavior, TextServer.OVERRUN_NO_TRIMMING)
-		assert_true(label.autowrap_mode != TextServer.AUTOWRAP_OFF)
-		assert_eq(UiAccessibility.text_for(label), label.text)
-		_assert_disjoint(label, woodcutter["info"])
+		assert_eq(label.text, "Woodcutter")
+		assert_eq(label.get_line_count(), 1)
+		assert_eq((woodcutter["badge"] as Label).text, "L1")
+		assert_string_contains((woodcutter["card"] as Control).tooltip_text, "Production")
+		_assert_disjoint(label, woodcutter["cost"])
 		ui.modal.hide()
 	Settings.text_scale = text_scale
 	Settings._accessibility.refresh()
+
+
+func test_build_grid_pages_show_complete_cards_at_narrow_size() -> void:
+	var main: Node3D = _match(Vector2i(853, 480))
+	var tab: BuildTab = main.ui.modal.build_tab
+	var town: Town = Game.player_town()
+	for i: int in town.plots.size():
+		if bool(town.plots[i]["inside"]) and town.plots[i]["building"] == "":
+			main.ui.open_modal("build")
+			tab.show_plot(i)
+			break
+	await wait_process_frames(5)
+	assert_true(tab.find_children("*", "ScrollContainer", true, false).is_empty())
+	var military: Dictionary = tab._rows["military"]
+	assert_eq((military["title"] as Label).text, "Military")
+	assert_eq((military["badge"] as Label).text, "L1")
+	assert_string_contains((military["card"] as Control).tooltip_text, "shared queue")
+	var seen: Dictionary = {}
+	while true:
+		for id: String in tab._rows:
+			var card: Control = tab._rows[id]["card"]
+			if card.visible:
+				assert_false(seen.has(id))
+				seen[id] = true
+				assert_true(tab.get_global_rect().encloses(card.get_global_rect()), "%s fully visible" % id)
+				if tab._pager.visible:
+					_assert_disjoint(card, tab._pager)
+		if tab._next.disabled:
+			break
+		tab._next.pressed.emit()
+		await wait_process_frames(3)
+	assert_eq(seen.size(), tab._rows.size())
 
 
 func _assert_fits(control: Control) -> void:

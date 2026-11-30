@@ -34,14 +34,14 @@ func test_town_hall_shows_the_wall_row_with_cost_reason_and_progress() -> void:
 	assert_true(tab._rows.has("wall"), "the Wall is a first-class town-centre row")
 	var row: Dictionary = tab._rows["wall"]
 	var title: Label = row["title"]
-	var info: Label = row["info"]
-	var cost: Label = row["cost"]
+	var card: Control = row["card"]
+	var badge: Label = row["badge"]
 	var button: Button = row["button"]
 	var progress: ProgressBar = row["progress"]
-	assert_string_contains(title.text, "Wall")
-	assert_string_contains(title.text, "L2")
-	assert_string_contains(info.text, "HP 3000")
-	assert_string_contains(info.text, "+30%")
+	assert_eq(title.text, "Wall")
+	assert_eq(badge.text, "L2")
+	assert_string_contains(card.tooltip_text, "HP 3000")
+	assert_string_contains(card.tooltip_text, "+30%")
 	assert_true(button.disabled, "Wall 3 needs Town Hall 2")
 	assert_string_starts_with(button.tooltip_text, "Needs Town Hall 2")
 	assert_false(progress.visible, "no progress bar before the upgrade is queued")
@@ -49,9 +49,9 @@ func test_town_hall_shows_the_wall_row_with_cost_reason_and_progress() -> void:
 	t.set_level("town_hall", 2)
 	tab.refresh()
 	assert_false(button.disabled)
-	assert_string_contains(cost.text, "500")
-	assert_string_contains(cost.text, "25g")
-	assert_string_contains(cost.text, "2:00")
+	assert_eq((row["prices"]["stone"] as Label).text, "500")
+	assert_eq((row["prices"]["gold"] as Label).text, "25")
+	assert_string_contains((row["time"] as Label).text, "2:00")
 	button.pressed.emit()
 	assert_true(BuildTab.is_queued(t, "wall"), "the button queues the same wall upgrade")
 	assert_true(progress.visible, "the queued wall shows its progress bar")

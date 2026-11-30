@@ -70,9 +70,9 @@ func test_build_window_tabs_and_cards() -> void:
 		assert_eq(tabs.is_tab_hidden(i), not (id in ["build", "info"]), "Build | Info only: " + id)
 	assert_eq(ui.modal._title.text, "BUILD")
 	var th: Dictionary = ui.modal.build_tab._rows["town_hall"]
-	assert_string_contains((th["title"] as Label).text, "Town Hall")
-	assert_string_contains((th["title"] as Label).text, "L1/")
-	assert_string_starts_with((th["cost"] as Label).text, "Next: ")
+	assert_eq((th["title"] as Label).text, "Town Hall")
+	assert_eq((th["badge"] as Label).text, "L1")
+	assert_true((th["cost"] as Control).visible)
 	var b: Button = th["button"]
 	assert_eq(b.theme_type_variation, "GoldButton")
 	# A blocked card keeps a short action label and explains the reason on hover.
@@ -252,7 +252,7 @@ func test_plot_opens_the_build_grid_with_reasons() -> void:
 	for b: String in ["quarry", "iron_mine", "farm"]:
 		assert_true(tab._rows.has(b), b)
 	assert_string_contains(tab._header.text, "Outside the walls")
-	assert_string_contains(tab._zone_note.text, "Inside the walls only")
+	assert_string_contains(tab._header.tooltip_text, "Can be raided")
 	var coins: int = Sfx.coins
 	(tab._rows["woodcutter"]["button"] as Button).pressed.emit()
 	assert_eq(Sfx.coins, coins + 1, "queuing construction plays one clink")

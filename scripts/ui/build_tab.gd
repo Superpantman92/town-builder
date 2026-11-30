@@ -1,12 +1,9 @@
 class_name BuildTab
-extends ScrollContainer
-## Build tab of the sub-screen modal. Two views (docs/REDESIGN_ECONOMY_SLOTS.md):
-## - Plot build grid (`plot_index` >= 0 on an empty plot): one card per
-##   building allowed on that plot's side (raw production outside, economic
-##   and civic inside the walls; Town.zone_allows), with output, L1 cost and
-##   time and a Build button with any block reason in its tooltip. Build mode on the map (MatchUI) opens this view.
-## - Town overview (otherwise): Town Hall, Wall and every plot with level,
-##   effect, next cost and Upgrade / Repair, or "Build here" on empty plots.
+extends VBoxContainer
+## Paged build choices for an empty plot, or upgrades for the current town.
+
+const CARD_GAP := 8
+const COST_RESOURCES: Array[String] = ["wood", "stone", "iron", "grain", "gold"]
 
 ## A building was queued on `index` from the grid (MatchUI closes the modal
 ## and stays in build mode).
@@ -21,40 +18,47 @@ var town_id: String:
 		Game.select_player_town(value)
 ## Plot the build grid is for, or -1 for the town overview.
 var plot_index: int = -1
-## key -> {"card": PanelContainer, "title": Label, "info": Label, "cost": Label, "button": Button}.
-## Keys: "town_hall" / "wall" / "plot:N" in the overview, building ids in the grid.
+## Building ids for an empty plot, or Town Hall, Wall and plot targets.
 var _rows: Dictionary = {}
 var _grid: GridContainer
 var _header: Label
-var _zone_note: Label
+var _pager: HBoxContainer
+var _previous: Button
+var _next: Button
+var _page_label: Label
+var _page: int = 0
 var _mode: String = ""
 
 
 func _ready() -> void:
 	name = "Build"
-	horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	var box := VBoxContainer.new()
-	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	box.add_theme_constant_override("separation", 6)
-	add_child(box)
+	add_theme_constant_override("separation", CARD_GAP)
 	_header = Label.new()
 	_header.name = "Header"
 	_header.add_theme_font_size_override("font_size", 13)
-	_header.add_theme_color_override("font_color", Color("#D9B97A"))
-	box.add_child(_header)
+	_header.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_header.mouse_filter = Control.MOUSE_FILTER_PASS
+	add_child(_header)
+	# The host lets the tab shrink before deciding how many full rows fit.
+	var cards := Control.new()
+	cards.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	cards.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(cards)
 	_grid = GridContainer.new()
 	_grid.name = "Grid"
-	_grid.columns = 3
-	_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_grid.add_theme_constant_override("h_separation", 8)
-	_grid.add_theme_constant_override("v_separation", 8)
-	box.add_child(_grid)
-	_zone_note = Label.new()
-	_zone_note.name = "ZoneNote"
-	_zone_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_zone_note.add_theme_font_size_override("font_size", 11)
-	_zone_note.add_theme_color_override("font_color", UiTheme.MUTED)
-	box.add_child(_zone_note)
+	_grid.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	_grid.add_theme_constant_override("h_separation", CARD_GAP)
+	_grid.add_theme_constant_override("v_separation", CARD_GAP)
+	cards.add_child(_grid)
+	_pager = HBoxContainer.new()
+	_pager.alignment = BoxContainer.ALIGNMENT_CENTER
+	add_child(_pager)
+	_previous = _page_button("Previous", -1)
+	_page_label = Label.new()
+	_page_label.name = "BuildPage"
+	_pager.add_child(_page_label)
+	_next = _page_button("Next", 1)
+	resized.connect(_layout_page)
 	Game.resources_changed.connect(_on_changed)
 	Game.build_started.connect(_on_build_changed)
 	Game.build_finished.connect(func(id: String, target: String, _level: int) -> void:
@@ -62,8 +66,48 @@ func _ready() -> void:
 	refresh()
 
 
+func _page_button(caption: String, direction: int) -> Button:
+	var button := Button.new()
+	button.name = caption + "BuildPage"
+	button.text = caption
+	button.theme_type_variation = "BarButton"
+	button.focus_mode = Control.FOCUS_NONE
+	button.pressed.connect(func() -> void:
+		_page += direction
+		_layout_page()
+		animate_cards())
+	_pager.add_child(button)
+	return button
+
+
+func _layout_page() -> void:
+	var cards: Array[Node] = _grid.get_children()
+	var maximum := Vector2.ZERO
+	for card: Control in cards:
+		maximum = maximum.max(card.get_combined_minimum_size())
+	_grid.columns = clampi(floori((size.x + CARD_GAP) / (maximum.x + CARD_GAP)), 1, 3)
+	var row_height: float = maximum.y + CARD_GAP
+	var available: float = size.y - _header.get_combined_minimum_size().y
+	var unpaged: int = maxi(1, floori(available / row_height)) * _grid.columns
+	_pager.visible = cards.size() > unpaged
+	if _pager.visible:
+		available -= _pager.get_combined_minimum_size().y + CARD_GAP
+	var per_page: int = maxi(1, floori(available / row_height)) * _grid.columns
+	var pages: int = maxi(1, ceili(float(cards.size()) / per_page))
+	_page = clampi(_page, 0, pages - 1)
+	var start: int = _page * per_page
+	for i: int in cards.size():
+		(cards[i] as Control).visible = i >= start and i < start + per_page
+	_previous.disabled = _page == 0
+	_next.disabled = _page == pages - 1
+	_page_label.text = "%d / %d" % [_page + 1, pages]
+	_grid.offset_bottom = _grid.get_combined_minimum_size().y
+
+
 ## Shows the build grid for empty plot `index`, or the overview for -1.
 func show_plot(index: int) -> void:
+	if plot_index != index:
+		_page = 0
 	plot_index = index
 	refresh()
 
@@ -85,6 +129,7 @@ func _grid_mode() -> bool:
 
 func _rebuild(mode: String) -> void:
 	_mode = mode
+	_page = 0
 	for c: Node in _grid.get_children():
 		_grid.remove_child(c)
 		c.queue_free()
@@ -102,50 +147,64 @@ func _rebuild(mode: String) -> void:
 			keys.append(Town.plot_target(i))
 	for k: String in keys:
 		_grid.add_child(_make_card(k))
-	if is_visible_in_tree():
-		animate_cards()
 
 
 func animate_cards() -> void:
-	for i: int in _grid.get_child_count():
-		UiMotion.fade_in_item(_grid.get_child(i), i)
+	var shown: int = 0
+	for card: Control in _grid.get_children():
+		if card.visible:
+			UiMotion.fade_in_item(card, shown)
+			shown += 1
 
 
 func _make_card(key: String) -> Control:
-	# Mockup card: "Name  Lx/y", short effect, muted "Next: cost | time" and a
-	# gold Upgrade / Build button, or a greyed requirement ("Needs Town Hall 2").
 	var card := PanelContainer.new()
 	card.name = key.replace(":", "_")
 	card.theme_type_variation = "Card"
-	card.custom_minimum_size = Vector2(212, 0)
+	card.custom_minimum_size.x = 186
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	card.mouse_filter = Control.MOUSE_FILTER_PASS
+	UiTheme.illustrate_tooltip(card, key)
 	var text := VBoxContainer.new()
 	text.add_theme_constant_override("separation", 4)
 	card.add_child(text)
 	var head := HBoxContainer.new()
-	var picture: TextureRect = UiTheme.icon_rect(key, 32)
+	text.add_child(head)
+	var picture: TextureRect = UiTheme.icon_rect(key, 23)
 	head.add_child(picture)
 	var title := Label.new()
 	title.name = "Title"
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	title.add_theme_font_size_override("font_size", 15)
-	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	title.mouse_filter = Control.MOUSE_FILTER_PASS
-	var info := Label.new()
-	info.name = "Info"
-	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	info.add_theme_font_size_override("font_size", UiTheme.CAPTION_TEXT)
-	info.custom_minimum_size = Vector2(180, 30)
-	info.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	var cost := Label.new()
-	cost.name = "Cost"
-	cost.add_theme_font_size_override("font_size", 11)
-	cost.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	cost.add_theme_color_override("font_color", Color("#D9B97A"))
+	title.add_theme_font_size_override("font_size", 14)
+	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	head.add_child(title)
-	text.add_child(head)
-	text.add_child(info)
+	var badge_frame := PanelContainer.new()
+	badge_frame.name = "LevelBadge"
+	badge_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	badge_frame.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var badge_style: StyleBoxFlat = UiTheme.box(Color(UiTheme.GOLD, 0.12), UiTheme.FRAME, 1, 4)
+	badge_style.set_content_margin_all(2)
+	badge_style.content_margin_left = 5
+	badge_style.content_margin_right = 5
+	badge_frame.add_theme_stylebox_override("panel", badge_style)
+	head.add_child(badge_frame)
+	var badge := Label.new()
+	badge.add_theme_font_size_override("font_size", 11)
+	badge.add_theme_color_override("font_color", UiTheme.GOLD_LIGHT)
+	badge_frame.add_child(badge)
+	var cost := HBoxContainer.new()
+	cost.name = "Cost"
+	cost.add_theme_constant_override("separation", 5)
 	text.add_child(cost)
+	var prices: Dictionary[String, Label] = {}
+	for resource: String in COST_RESOURCES:
+		var chip := HBoxContainer.new()
+		chip.add_theme_constant_override("separation", 2)
+		cost.add_child(chip)
+		chip.add_child(UiTheme.icon_rect(resource, 12))
+		prices[resource] = _cost_label(chip)
+	var time: Label = _cost_label(cost)
+	time.name = "BuildTime"
 	var progress: ProgressBar = null
 	if key == "wall":
 		# The town-centre wall row shows its build progress in place.
@@ -167,9 +226,37 @@ func _make_card(key: String) -> Control:
 	button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	button.pressed.connect(_on_pressed.bind(key))
 	text.add_child(button)
-	_rows[key] = {"card": card, "picture": picture, "title": title, "info": info, "cost": cost, "button": button,
-		"progress": progress, "bar": progress}
+	_rows[key] = {"card": card, "picture": picture, "title": title, "badge": badge,
+		"cost": cost, "prices": prices, "time": time, "button": button, "progress": progress}
 	return card
+
+
+func _cost_label(parent: Control) -> Label:
+	var label := Label.new()
+	label.add_theme_font_size_override("font_size", UiTheme.CAPTION_TEXT)
+	label.add_theme_color_override("font_color", UiTheme.GOLD_LIGHT)
+	parent.add_child(label)
+	return label
+
+
+func _set_identity(row: Dictionary, building_name: String, level: int, details: String) -> void:
+	var title: Label = row["title"]
+	title.text = building_name
+	var badge: Label = row["badge"]
+	badge.text = "L%d" % level
+	(badge.get_parent() as Control).visible = level >= 0
+	var card: Control = row["card"]
+	card.tooltip_text = "%s\n%s" % [building_name, details]
+
+
+func _set_price(row: Dictionary, costs: Dictionary, seconds: float, note: String = "") -> void:
+	for resource: String in COST_RESOURCES:
+		var label: Label = row["prices"][resource]
+		var amount: int = roundi(float(costs.get(resource, 0)))
+		(label.get_parent() as Control).visible = amount > 0
+		label.text = str(amount)
+	var time: Label = row["time"]
+	time.text = note if note != "" else Game.format_clock(seconds)
 
 
 func _on_pressed(key: String) -> void:
@@ -224,40 +311,43 @@ func refresh() -> void:
 	var mode: String = "overview"
 	if _grid_mode():
 		mode = "grid_in" if bool(t.plots[plot_index]["inside"]) else "grid_out"
-	if mode != _mode:
+	var rebuilt: bool = mode != _mode
+	if rebuilt:
 		_rebuild(mode)
 	if mode != "overview":
 		var inside: bool = bool(t.plots[plot_index]["inside"])
-		_header.text = "%s  ·  Plot %d  ·  Plots %d/%d" % [
-			"Inside the walls (safe until captured)" if inside else "Outside the walls (+25% output, raidable)",
-			plot_index + 1, t.plots_used(), t.plot_cap()]
+		var zone: String = "Inside the walls" if inside else "Outside the walls"
+		_header.text = "%s · Plot %d · Plots %d/%d" % [zone, plot_index + 1, t.plots_used(), t.plot_cap()]
+		_header.tooltip_text = "Protected until capture" if inside else "25% more output · Can be raided"
 		_header.add_theme_color_override("font_color", UiTheme.ZONE_INSIDE if inside else UiTheme.ZONE_OUTSIDE)
-		_zone_note.text = zone_note(inside)
-		_zone_note.show()
 		_refresh_grid(t)
 	else:
-		_header.add_theme_color_override("font_color", Color("#D9B97A"))
-		_zone_note.hide()
-		_header.text = "Town Hall L%d  ·  Plots %d/%d  ·  Storage %d" % [t.level("town_hall"), t.plots_used(), t.plot_cap(), int(Economy.storage_cap(t))]
+		_header.add_theme_color_override("font_color", UiTheme.GOLD_LIGHT)
+		_header.text = "Plots %d/%d · Storage %d" % [t.plots_used(), t.plot_cap(), int(Economy.storage_cap(t))]
+		_header.tooltip_text = ""
 		_refresh_overview(t)
+	_layout_page()
+	if rebuilt and is_visible_in_tree():
+		animate_cards()
 
 
 func _refresh_grid(t: Town) -> void:
-	for b: String in _rows:
-		var row: Dictionary = _rows[b]
-		var d: Dictionary = Defs.building(b)
-		var title: Label = row["title"]
-		title.text = "%s (max L%d)" % [d["name"], int(d["max_level"])]
-		UiAccessibility.set_tip(title, title.text)
-		(row["info"] as Label).text = output_text(b, 1, not bool(t.plots[plot_index]["inside"])) + String(d["description"])
-		(row["cost"] as Label).text = "Cost: %s  |  %s" % [cost_text(Town.level_cost(b, 1)), Game.format_clock(Town.level_time(b, 1))]
-		var reason: String = t.build_block_reason(plot_index, b)
-		var btn: Button = row["button"]
-		btn.disabled = reason != ""
-		btn.text = "Build"
+	for building: String in _rows:
+		var row: Dictionary = _rows[building]
+		var def: Dictionary = Defs.building(building)
+		var costs: Dictionary = Town.level_cost(building, 1)
+		var duration: float = Town.level_time(building, 1)
+		var details: String = String(def["description"])
+		_set_identity(row, def["name"], 1, details)
+		_set_price(row, costs, duration)
+		var reason: String = t.build_block_reason(plot_index, building)
+		var button: Button = row["button"]
+		button.disabled = reason != ""
+		button.text = "Build"
 		if reason == "Not enough resources":
-			reason = ActionCatalog.short_text(t, Town.level_cost(b, 1))
-		btn.tooltip_text = UiTheme.action_tooltip(reason, title.text + "\n" + String(d["description"]))
+			reason = ActionCatalog.short_text(t, costs)
+		button.tooltip_text = UiTheme.action_tooltip(reason, "%s\n%s\n%s · %s" % [
+			def["name"], details, cost_text(costs), Game.format_clock(duration)])
 
 
 func _refresh_overview(t: Town) -> void:
@@ -269,11 +359,13 @@ func _refresh_overview(t: Town) -> void:
 		picture.texture = UiTheme.icon(id)
 		picture.visible = picture.texture != null
 		btn.set("icon_id", id)
-		if Town.is_plot_target(key) and t.building_of(key) == "":
+		(row["card"] as Control).set("icon_id", id)
+		if Town.is_plot_target(key) and id == "":
 			var i: int = Town.plot_index(key)
-			(row["title"] as Label).text = "Empty plot %d" % (i + 1)
-			(row["info"] as Label).text = "Inside the walls: safe until a capture." if bool(t.plots[i]["inside"]) else "Outside: +25% output, can be raided and burned."
-			(row["cost"] as Label).text = ""
+			var inside: bool = bool(t.plots[i]["inside"])
+			_set_identity(row, "Empty plot %d" % (i + 1), -1,
+				"Protected until capture" if inside else "25% more output · Can be raided")
+			_set_price(row, {}, 0.0, "Inside the walls" if inside else "Outside the walls")
 			var full: bool = t.plots_used() >= t.plot_cap()
 			btn.disabled = full
 			btn.text = "Build here"
@@ -282,11 +374,13 @@ func _refresh_overview(t: Town) -> void:
 			continue
 		var d: Dictionary = t.def_of(key)
 		var lv: int = t.target_level(key)
-		(row["title"] as Label).text = "%s  L%d/%d" % [d["name"], lv, int(d["max_level"])]
-		(row["info"] as Label).text = effect_text(t, key)
+		var details: String = effect_text(t, key)
+		_set_identity(row, d["name"], lv, details)
 		var reason: String = t.upgrade_block_reason(key)
-		var maxed: bool = reason == "Max level"
-		(row["cost"] as Label).text = "" if maxed else "Next: %s  |  %s" % [cost_text(t.upgrade_cost(key)), Game.format_clock(t.upgrade_time(key))]
+		if reason == "Max level":
+			_set_price(row, {}, 0.0, "Fully upgraded")
+		else:
+			_set_price(row, t.upgrade_cost(key), t.upgrade_time(key))
 		btn.disabled = reason != ""
 		var sel: Dictionary = {"kind": "building", "site": town_id, "target": key, "army": -1}
 		if key == "town_hall":
@@ -296,7 +390,7 @@ func _refresh_overview(t: Town) -> void:
 			btn.text = "Upgrade Wall"
 		else:
 			btn.text = "Build" if lv == 0 else "Upgrade"
-		btn.tooltip_text = ActionCatalog.tooltip_text(sel, "upgrade")
+		btn.tooltip_text = ActionCatalog.tooltip_text(sel, "upgrade") + "\n" + details
 		if key == "wall":
 			var bar: ProgressBar = row.get("progress") as ProgressBar
 			var queued: bool = is_queued(t, key)
@@ -310,9 +404,10 @@ func _refresh_overview(t: Town) -> void:
 			var r: String = t.repair_block_reason(i)
 			btn.disabled = r != ""
 			btn.text = "Repair"
-			var detail: String = "Repair: %s  |  %s" % [cost_text(repair), Game.format_clock(t.repair_time(i))]
-			btn.tooltip_text = UiTheme.action_tooltip(r, detail)
-			(row["cost"] as Label).text = detail
+			var duration: float = t.repair_time(i)
+			btn.tooltip_text = UiTheme.action_tooltip(r, "Repair %s\n%s · %s" % [
+				d["name"], cost_text(repair), Game.format_clock(duration)])
+			_set_price(row, repair, duration)
 
 
 ## True while a build or upgrade for `target` is in the queue.
@@ -341,14 +436,6 @@ static func zone_building_ids(inside: bool) -> Array[String]:
 	return out
 
 
-## One line naming what goes on the other side.
-static func zone_note(inside: bool) -> String:
-	var names: PackedStringArray = []
-	for b: String in zone_building_ids(not inside):
-		names.append(String(Defs.building(b)["name"]))
-	return ("Outside only: %s." if inside else "Inside the walls only: %s.") % ", ".join(names)
-
-
 static func cost_text(cost: Dictionary) -> String:
 	var parts: PackedStringArray = []
 	for r: String in ["wood", "stone", "iron", "grain"]:
@@ -358,21 +445,6 @@ static func cost_text(cost: Dictionary) -> String:
 	if coin != "free":
 		parts.append(coin)
 	return ", ".join(parts) if not parts.is_empty() else "free"
-
-
-## "+7.5 wood/min. " for a producer at `lv` (outside bonus when `outside`), else "".
-static func output_text(building_id: String, lv: int, outside: bool) -> String:
-	var o: Dictionary = Economy.base_output(building_id, lv)
-	if o.is_empty():
-		return ""
-	var mult: float = 1.0 + (float(Defs.econ("outside_bonus")) if outside else 0.0)
-	var parts: PackedStringArray = []
-	for r: String in o:
-		if r == "gold":
-			parts.append("+%s/min" % Currency.format(Currency.round_half_up(float(o[r]) * mult)))
-		else:
-			parts.append("+%s %s" % [String.num(float(o[r]) * mult, 1), r])
-	return "%s/min. " % ", ".join(parts)
 
 
 static func effect_text(t: Town, target: String) -> String:

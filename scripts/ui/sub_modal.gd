@@ -113,7 +113,7 @@ func fit() -> void:
 			return
 	if room < 360.0:
 		# Not enough room above the panel: centre on the whole view instead.
-		h = minf(h, vp.y - UiTheme.TOP_BAR_H - 16.0)
+		h = minf(440.0, vp.y - UiTheme.TOP_BAR_H - 16.0)
 		centre_y = UiTheme.TOP_BAR_H / 2.0
 	offset_left = -w / 2.0
 	offset_right = w / 2.0
