@@ -307,7 +307,8 @@ func test_build_training_and_trade_sounds_follow_results() -> void:
 	Game.town("merchant").set_level("market", 1)
 	Game.town("baron").set_level("market", 1)
 	town.set_level("market", 1)
-	var offer: Dictionary = Game.place_trade_offer("merchant", "wood", "gold", Vector2i(1, 1), 5.0)
+	Game.town("merchant").stock["wood"] = 100.0
+	var offer: Dictionary = Game.place_trade_offer("merchant", "wood", "stone", Vector2i(1, 1), 5.0)
 	assert_false(offer.is_empty())
 	assert_true(Game.take_trade_lot(int(offer["id"])))
 	assert_eq(Sfx.trades, trades + 1, "a completed trade with the player plays one chime")

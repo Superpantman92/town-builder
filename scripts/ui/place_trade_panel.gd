@@ -9,7 +9,7 @@ signal closed
 
 const MIN_HEIGHT := 430.0
 const MAX_HEIGHT := 520.0
-const ACCEPT_RESOURCES: Array[String] = ["wood", "stone", "iron", "grain", "gold"]
+const ACCEPT_RESOURCES: Array[String] = ["wood", "stone", "iron", "grain"]
 
 var _sub: Label
 var _status: Label
@@ -157,7 +157,7 @@ func _give_box() -> Dictionary:
 	pick.name = "Resource"
 	pick.focus_mode = Control.FOCUS_NONE
 	pick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	for r: String in TradeBoard.RESOURCES:
+	for r: String in TradeBoard.TRADE_RESOURCES:
 		pick.add_item(r.capitalize())
 		pick.set_item_metadata(pick.item_count - 1, r)
 	pick.select(0)
@@ -231,7 +231,7 @@ func _accepts_box() -> PanelContainer:
 		var check := CheckBox.new()
 		check.name = "Accept_" + r
 		check.focus_mode = Control.FOCUS_NONE
-		check.button_pressed = r == "gold"
+		check.button_pressed = r == "stone"
 		check.toggled.connect(func(_on: bool) -> void: _update_preview())
 		row.add_child(check)
 		var ic := TextureRect.new()
@@ -251,7 +251,7 @@ func _accepts_box() -> PanelContainer:
 		spin.min_value = 0
 		spin.max_value = 100000
 		spin.step = 1
-		spin.value = 1 if r == "gold" else 0
+		spin.value = 1 if r == "stone" else 0
 		spin.custom_minimum_size = Vector2(76, 24)
 		spin.value_changed.connect(func(_v: float) -> void: _update_preview())
 		row.add_child(spin)
@@ -325,7 +325,7 @@ func _sync_level(reset_amount: bool) -> void:
 		var on: bool = unlocked.has(s)
 		b.disabled = not on
 		b.set_pressed_no_signal(on and s == _step)
-	_sub.text = "Trader L%d · max %d · one or more accepted resources · no expiry · the Bank matches compatible offers." % [level, cap]
+	_sub.text = "Trader L%d · max %d · resource-for-resource only · one or more accepted resources · no expiry · the Bank matches compatible offers." % [level, cap]
 	_give_stock.text = "Stock %s" % _stock_text(_selected(_give_res))
 	if _syncing:
 		return
@@ -404,14 +404,12 @@ func _update_preview() -> void:
 		Currency.amount_text(give, float(_give_amount)),
 		", ".join(parts) if not parts.is_empty() else "nothing yet",
 		_give_amount]
-	var priced: String = give if give != "gold" else (String(accepts[0]["res"]) if not accepts.is_empty() else "")
-	if priced != "" and priced != "gold":
-		var value: float = Game.market.value(priced, float(_give_amount))
-		var bonus: int = Currency.round_half_up(value * Market.seller_bonus_share(_level))
-		_deal.text = "Market %s each · seller +%s if sold · taker bonus by buyer level" % [
-			Game.market.price_text(priced), Currency.format(bonus)]
-	else:
-		_deal.text = ""
+	var value: float = Game.market_value(give, float(_give_amount))
+	var bonus: int = TradeBoard.seller_bonus_for_value(value, _level)
+	var rate: Dictionary = Game.market_rate(give)
+	var rate_text: String = ("%d:1" % int(rate["ratio"])) if int(rate["ratio"]) > 0 else "no asks"
+	_deal.text = "Market %s · value %s · seller +%s if sold · taker bonus by buyer level" % [
+		rate_text, Currency.format_price(value), Currency.format(bonus)]
 	var reason: String = Game.trade_board_block_multi_reason(Game.PLAYER_TOWN, give, float(_give_amount), accepts)
 	_place.disabled = reason != ""
 	_place.tooltip_text = reason if reason != "" else "Post the offer. The give side is held in escrow."

@@ -148,6 +148,8 @@ Allies share their intel level with you. Each AI acts on its own intel level, wh
   - Acceptance: each level reveals exactly what the table in section 8 says (covered by tests), and the first report arrives at 10:00 game time at every speed.
 
 ## 11. Gold currency
+> **Superseded by section 16 (Market v3):** the single nudged global price, the 20/25/30% and 10/13/16% trade bonuses, the Exchange spread/volume and the L2 trend / L3 Bulk Sell below describe the old system. Gold-only treasury rules, whole-gold rounding and the one-balance design still stand.
+
 The treasury is **one balance**: `stock["gold"]` holds whole gold and is unbounded. There is **no silver**, no 100-silver cap, no 10s -> 1g conversion and no second coin. Every add/charge goes through `Treasury.add` / `Treasury.pay`, so the rule is never bypassed. `Game.gold_of(town_id)` and `Town.gold()` expose the balance. A new game starts at **30g**.
 
 Display uses `Currency.format` (`0g`, `5g`, `30g`, `-25g`). A fractional market price uses `Currency.format_price` (e.g. `0.45g`, `1g`, `2g`). `Currency.format_rate(1.0)` is `+1g`.
@@ -260,6 +262,8 @@ Repair time comes from the same derived downtime as the smoulder (section 12 L),
 - The AI uses the same Bank offer: at most one active, 70% price, 240s cooldown and **10 units per town** per offer.
 
 ### J. Market v3
+> **Superseded by section 16.** The trade-board bonus shares, gold accepts, AI stale offers, Exchange spread/volume, L2 trends and the discounted Bank offer below no longer apply. Raids, walls, zoning, army upkeep, unit costs and the both-parties bonus concept remain.
+
 Section 15 is the full spec. The headline numbers:
 - **No taker fee.** Seller bonus 20/25/30%; taker bonus 10/13/16%; both round half-up and are capped at **4/8/15g** per town per rolling 60s.
 - **Board scaling:** max offer **25 / 250 / 1000**, open offers per owner **3 / 4 / 5**, board cap **30**, no expiry for player/AI offers (AI stale after 5 min), Exchange spread 5/3/1%, Exchange volume 40/100/250 per minute.
@@ -281,6 +285,7 @@ Data: `raid_downtime: {match: "town_hall_next_level", mult: 1.0, smoulder_share:
 - **Current values:** TH1 -> **180s** (108s + 72s, from TH2's 180s build time); TH2 -> **360s** (216s + 144s, from TH3's 360s); TH3 (max) -> **360s**.
 
 ## 13. Bank & gold
+> **Superseded by section 16 D.** The 45% / 130% price pair, Exchange volume cap and the occasional 70% discounted offer are removed. The Bank is now only the fallback buyer (1g per 8 units) plus the "any price" fallback seller (1.5g/unit). The gold-only rules in this section still stand.
 
 The Bank is the owner's 21:40 addition, extended at 23:03 and converted to gold in balance pass 2. It is **unlocked by Market L1**, lives in the **town centre** (a selectable action/button on the town overview, no plot and no building id), and uses the per-town rolling Exchange volume cap (`40 / 100 / 250` units per 60s) for both directions.
 
@@ -310,7 +315,9 @@ Gold rules (section 11): `stock["gold"]` is whole, unbounded gold; `Treasury.add
 Date: follow-up #7 on `deepseek/raids-market`, after the raids / Bank / raid-downtime work. All values live in `data/economy.json` (units, buildings, plots, outputs, market), with combat stats in `data/units.json` and AI tuning in `data/ai.json`. Section 15 is the full gold-only and trade-v3 spec.
 
 ### 14.1 Gold is the only currency
-`stock["gold"]` holds whole gold; there is no silver key, cap or conversion. The starting treasury is **30g**. Unit costs are whole gold (old silver / 10, rounded half up), building upgrades add **5g at L2 and 15g at L3**, TH2/TH3 add **30g/80g**, the Wall adds 2/10/25/50/80g, raid send costs are **2g + 0.2g/unit** and capture **15g + 0.5g/unit** (whole total rounded up), raid tiles pay **4g + 8%** of defender gold, and the Bank works in whole-gold totals (sell floors 45%, buy ceils 130%). Per-minute income, taxes, wages, trade-bonus caps and per-unit market prices stay fractional gold internally with the existing remainder accumulator.
+> **Bank prices superseded by section 16 D.** The Bank now pays 1g per 8 units (floored) and only sells through the 1.5g/unit "any price" fallback. Gold-only rules, whole-gold rounding, unit costs, send costs and raid payouts below still stand.
+
+`stock["gold"]` holds whole gold; there is no silver key, cap or conversion. The starting treasury is **30g**. Unit costs are whole gold (old silver / 10, rounded half up), building upgrades add **5g at L2 and 15g at L3**, TH2/TH3 add **30g/80g**, the Wall adds 2/10/25/50/80g, raid send costs are **2g + 0.2g/unit** and capture **15g + 0.5g/unit** (whole total rounded up), raid tiles pay **4g + 8%** of defender gold. Per-minute income, taxes, wages and trade-bonus caps stay fractional gold internally with the existing remainder accumulator.
 
 ### 14.2 Upgrades are dearer again
 | Target | Cost | Time |
@@ -363,6 +370,7 @@ The headless pacing order starts TH2 at about **14-15 min** and completes it at 
 Population is owned by another PR. This pass deliberately does not add or edit a `population` block.
 
 ## 15. Gold only & trade v3
+> **Superseded by section 16 F where it conflicts.** Resource-for-resource is now mandatory (no gold on either side), offers never expire (including AI offers), and the bonus shares are 10/12/15% seller and 5/6/8% taker with a 1g minimum at 5g value. Gold-only currency, caps, slots, Take 1/Take all and Bank matchmaking remain.
 
 ### 15.1 Currency and rounding
 - **Gold is the only currency.** `stock["gold"]` is whole, unbounded gold. `stock["silver"]`, the 100-silver cap, the 10s -> 1g conversion and `Treasury.migrate_stock` are gone. `Game.silver_of`, `Town.silver`, `Town.total_silver_value`, `Treasury.silver`, `Treasury.total_silver`, `Treasury.cost_silver`, `Currency.silver_per_gold` and `TradeBoard.bonus_silver` are deleted.
@@ -400,6 +408,64 @@ Population is owned by another PR. This pass deliberately does not add or edit a
 - `tests/test_trade_v3.gd`: Take All, affordability/fit, 25/250/1000 caps, multi-accept manual takes, matchmaker compatibility/bonuses/log, incompatible and same-owner non-matches, no expiry, slots 3/4/5, board cap 30, multi outbidding.
 - `tests/test_walls.gd`: five levels/costs/times, TH gates, defender bonus in combat, archer damage, Build panel Upgrade Wall and the AI raid response.
 - Existing tests were updated in place (not deleted) for the new numbers.
+
+## 16. Market v3 (order book)
+
+Date: follow-up #8 on `deepseek/raids-market`, after balance pass 2. This section is the owner's 00:39 redesign and supersedes the trade-board / Bank-offer parts of sections 11-15 where they conflict. Gold remains the only currency. Raids, zoning, walls, army upkeep, unit costs and the both-parties trade bonus stay. No `population` block is touched.
+
+### 16 A. Every town has a standing ask from minute one
+- Wood, stone, iron and grain each have one ASK per town: **N units for 1 gold**. N is clamped to **1..5** in integer steps, default **3**.
+- The town sells only stock above its **reserve**. The default reserve is `max(50, 25% of the storage cap)`. Grain also keeps `>= 2 minutes` of the town's current grain upkeep. A player-set reserve can be higher or lower; a reserve below 0 restores the automatic value.
+- No Market is needed to set an ask or to buy.
+- Sim: `Game.set_ask(town_id, res, ratio, reserve := -1)` and `Game.ask_of(town_id, res)` return `{ratio, reserve, stock, available, automatic_reserve, ...}`. Data: `data/economy.json` -> `order_book` (`default_ratio` 3, `ratio_min` 1, `ratio_max` 5, reserve keys).
+
+### 16 B. The global order book sets the rate
+- All towns' asks form one book. The **market rate** is the cheapest ask with stock: **highest N** (lowest gold per unit). Ties break on the larger available pile, then the lower town id.
+- `Game.market_rate(res)` -> `{ratio, seller_town_id, seller_name, available, reserve}`. With no stock `ratio` is 0 and the seller is empty.
+- `Game.market_value(res, units)` values a side as `units / current market ratio` (fallback 3:1 when the book is dry).
+
+### 16 C. Buying
+- `Game.buy_resource(town_id, res, amount, max_ratio_bid)` fills from the cheapest seller(s) first. It cannot buy from the buyer's own town and never exceeds the buyer's storage room.
+- A seller at N:1 charges `1/N` gold per unit. A bid limit **L** accepts sellers with `1/N <= 1/L`, i.e. **N >= L**. `L <= 0` means **any price**.
+- Each seller fill is whole units and a whole-gold total: `ceil(units / N)` gold moves from the buyer to that seller. A partial fill that would cost more than the buyer's gold is trimmed.
+- If the book cannot fill the request and the buyer chose **any price**, the Bank sells the remainder at **1.5g per unit**, whole total `ceil(units x 1.5)`. A finite bid never pays this fallback (1.5g/unit is worse than every ask).
+- Returns `{bought, gold_spent, fills:[{seller_town_id, seller_name, ratio, units, gold, bank}]}`. The player log reads `Bank matched: bought 15 wood from X for 5g`.
+- No Market is needed.
+
+### 16 D. Bank fallback buyer and "List surplus"
+- `Game.bank_sell(town_id, res, amount)` is always possible: no Market, no volume cap. It pays **1g per 8 units, floored** (`market.bank.fallback_buy_ratio` 8), e.g. 10 units -> 1g, 7 units -> 0g.
+- One-click **Sell surplus** sells every resource above its reserve through this fallback; **Sell surplus grain** does the same for grain only. Both keep the reserve rule above.
+- **List surplus** only sets standing asks from the surplus (no goods move). The per-resource popover's List surplus lists that resource; the Bank panel lists all four.
+- **Removed:** the rare discounted Bank offer (90s lifetime, 240s cadence, 70% price, 10 units per town) and its data, code and tests. It does not fit the order book.
+
+### 16 E. Standing-ask sales are automatic
+- When a buyer calls `buy_resource`, the ask fills immediately. There are no timers or idle ticks for sales.
+- AI towns refresh their asks every **30s** based on surplus: a big surplus is listed cheap (4:1 or 5:1), a shortage is priced high (1:1 or 2:1), otherwise 3:1. They buy deficits with gold through `buy_resource` at a sensible bid and post/accept player-to-player resource offers.
+- Data: `order_book.ai_ask_interval_s` 30, `ai_big_surplus` 200, `ai_medium_surplus` 100, `ai_small_surplus` 40, `ai_buy_bid` 3, `ai_buy_max` 20, `ai_buy_gold_reserve` 15.
+
+### 16 F. Player-to-player trades
+- **Market L1 is required to post and to take.** All offers are **resource-for-resource only**: gold on either side is rejected with `Resource-for-resource only`.
+- Max give size per offer by Market level: **25 / 250 / 1000**. Active slots per owner: **2 + Market level** = **3 / 4 / 5**. Offers have **no expiry**, for the player or the AI.
+- Take one lot (`Game.take_trade_lot`) or every remaining lot (`Game.take_trade_all`). The give side is escrowed at posting and refunded on cancel/outbid.
+- The Bank matchmaker from task 7 stays: a new offer and a 5s scan match compatible offers between different owners at the older offer's ratio; both parties earn their bonus.
+- Bonuses on completion, by each party's Market level, use the traded value of the **give side** at the current order-book rate:
+  - seller **10% / 12% / 15%** (L1/L2/L3);
+  - taker **5% / 6% / 8%**.
+  - Round **half up** to whole gold. If the value is at least **5g** and the rounded bonus is 0, pay **1g**.
+  - Each town's rolling **60s** cap is **4 / 8 / 15g** for seller and taker bonuses together.
+- `Game.trade_completed(offer_id, seller_town_id, taker_town_id, seller_bonus, taker_bonus)` fires for manual lots and Bank matches.
+
+### 16 G. UI (minimal, functional)
+- **Top bar resource chips:** hover/click opens a small sell popover with a 1..5 slider (`N wood = 1g`), a stock-market arrow (green `▲` at 1-2, grey `●` at 3, red `▼` at 4-5), the reserve, **List surplus** and the current market rate/seller/available.
+- **Gold chip:** hover/click opens the buy popover, one row per resource with the cheapest ask, seller and available, amount spin + 1/5/10/25 quick buttons, bid slider 1..5, **Any price** (allows the Bank fallback) and Buy. Results toast.
+- **Trade strip:** a header shows current buy prices, then posted trades as `You GIVE` / `You GET` / who / bonus, with **Take 1** and **Take all**. Completing a player trade plays `Sfx.trade()` and shows `Trade complete! +Ng`.
+- **Place Trade panel:** resource-for-resource only; give resource + amount, accepted resource(s) + amount per lot; validates Market level, caps, slots and storage. Gold is not offered in either picker.
+
+### 16 H. Data, tuning and tests
+- `data/economy.json` -> `order_book`: ask default/clamp, reserves, AI ask/buy tuning.
+- `data/economy.json` -> `market`: `trader` caps/slots/steps, `trade_rewards` shares/cap/minimum, `bank.fallback_buy_ratio` 8 and `bank.fallback_sell_gold_per_unit` 1.5.
+- `tests/test_order_book.gd`: cheapest-seller rate and tie-breaks, ratio clamp, reserves, multi-seller whole-gold fills, bid limit, storage/self rules, empty-book fallback, 8:1 Bank sale, no-Market asks/buys, List surplus.
+- `tests/test_market_v3.gd`: Market gating, gold rejection, 25/250/1000 caps, 3/4/5 slots, no expiry, Take 1/all, both-party bonuses + 1g minimum + 60s cap + signal, matchmaker, AI asks/buys/trades, removed discount data/code.
 
 ## Assumptions
 - Capture lowers buildings by at most 1 level, down to L1.

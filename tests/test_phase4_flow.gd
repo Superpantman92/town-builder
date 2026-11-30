@@ -82,24 +82,26 @@ func test_swap_ratios() -> void:
 	assert_eq(Trade.capacity(t), 300.0)
 
 
-func test_exchange_pricing_and_clamp() -> void:
-	var ex := Exchange.new(Game.market)
-	assert_almost_eq(ex.mid_price("wood"), 1.0, 0.001, "market base in gold")
-	assert_almost_eq(ex.mid_price("iron"), 2.0, 0.001)
-	assert_gt(ex.buy_price("wood"), ex.sell_price("wood"))
-	assert_eq(ex.buy_cost("wood", 1.0), 2, "the Bank sells at 130% of the 1g mid, rounded up")
-	assert_eq(ex.sell_gain("wood", 10.0), 9, "5% spread rounds the 10g total down")
+func test_order_book_rates_and_the_bank_fallback() -> void:
 	var t: Town = Game.player_town()
-	t.set_level("market", 1)
+	t.stock["wood"] = 300.0
+	Game.set_ask("player", "wood", 4)
+	var rate: Dictionary = Game.market_rate("wood")
+	assert_eq(int(rate["ratio"]), 4, "the player's standing ask sets the rate")
+	assert_eq(String(rate["seller_town_id"]), "player")
+	var baron: Town = Game.town("baron")
+	baron.stock["gold"] = 100
+	baron.stock["wood"] = 0.0
+	var bought: Dictionary = Game.buy_resource("baron", "wood", 20.0, 4)
+	assert_eq(int(bought["bought"]), 20, "the cheapest ask fills")
+	assert_eq(int(bought["gold_spent"]), 5, "ceil(20 / 4)")
+	assert_eq(Treasury.gold(baron), 95)
+	assert_eq(Treasury.gold(t), 35)
+	# The always-open Bank fallback pays 1g per 8 units.
+	t.stock["wood"] = 80.0
 	var gold: int = Treasury.gold(t)
-	assert_true(ex.sell(t, "wood", 20.0))
-	assert_eq(Treasury.gold(t), gold + 19, "20 wood x 0.975g floors to 19g")
-	var mid: float = ex.mid_price("wood")
-	assert_true(ex.buy(t, "wood", 1))
-	assert_gt(ex.mid_price("wood"), mid, "a buy nudges the shared market up")
-	ex.market.prices["wood"] = 1.5
-	ex.drift(600.0)
-	assert_lt(ex.mid_price("wood"), 1.5, "mean reversion pulls a shifted price back toward base")
+	assert_true(Game.bank_sell("player", "wood", 80.0))
+	assert_eq(Treasury.gold(t), gold + 10)
 
 
 func test_relation_changes_and_alliance_threshold() -> void:

@@ -83,8 +83,7 @@ static func ai_accepts(t: Town, give: String, give_amt: float, want: String, wan
 		return false
 	if _amount(t, want) < want_amt + float(Defs.trade("ai_accept_spare_stock")):
 		return false
-	var base: Dictionary = Exchange.base_prices()
-	var fair: bool = give_amt * float(base[give]) >= 0.8 * want_amt * float(base[want])
+	var fair: bool = _value(give, give_amt) >= 0.8 * _value(want, want_amt)
 	var needed: bool = deficit(t) == give or _amount(t, give) < _amount(t, want)
 	return fair and needed
 
@@ -120,6 +119,13 @@ static func execute(a: Town, give: String, give_amt: float, b: Town, want: Strin
 		b.stock[want] = float(b.stock[want]) - want_amt
 		a.stock[want] = float(a.stock[want]) + want_amt
 	return true
+
+
+## Gold value of a side at the current order-book rate (gold is 1g/unit).
+static func _value(resource: String, amount: float) -> float:
+	if resource == "gold":
+		return amount
+	return Game.order_book.value(resource, amount)
 
 
 ## Gold-aware stock helper: "gold" is whole gold, resources are units.

@@ -65,7 +65,7 @@ func _wait_affordable(building: String) -> float:
 func _upgrade_with_grain_sales(target: String) -> void:
 	while clock < 60.0 * 60.0 and not town.can_upgrade(target):
 		_run_to(clock + 0.5)
-		if float(town.stock["grain"]) > 120.0 and town.exchange_volume_left(clock) >= 40.0:
+		if float(town.stock["grain"]) > 120.0:
 			Bank.sell(town, "grain", 40.0, clock)
 	assert_true(town.start_upgrade(target), "upgrade %s at %s" % [target, Game.format_clock(clock)])
 	_finish_queue()
@@ -159,28 +159,27 @@ func test_town_hall_2_and_3_windows() -> void:
 	_upgrade_with_grain_sales(Town.plot_target(town.plots_of("iron_mine")[0]))
 	assert_eq(town.level("iron_mine"), 2, "the Iron Mine is upgraded to feed TH3")
 
-	# TH3 needs 1024W 832S 288I + 80g. Bank sales of surplus grain at the poor
-	# 45% rate fund the gold without eating the TH3 resource stock.
+	# TH3 needs 1024W 832S 288I + 80g. Market v3 has no Bank buy, so the gold
+	# comes from TH taxes and the poor 1g-per-8-units Bank fallback on real
+	# surplus only (never dipping into the TH3 resource stock).
 	while clock < 60.0 * 60.0 and not town.can_upgrade("town_hall"):
 		_run_to(clock + 0.5)
-		# A gold surplus above TH3's 80g buys the last few wood/stone units
-		# from the Bank, shaving the final resource wait.
-		if Treasury.gold(town) >= 130 and float(town.stock["wood"]) < 1024.0:
-			var need: float = minf(40.0, 1024.0 - float(town.stock["wood"]))
-			if need >= 1.0 and town.exchange_volume_left(clock) >= need:
-				Bank.buy(town, "wood", need, clock)
-		elif Treasury.gold(town) >= 130 and float(town.stock["stone"]) < 832.0:
-			var need_stone: float = minf(40.0, 832.0 - float(town.stock["stone"]))
-			if need_stone >= 1.0 and town.exchange_volume_left(clock) >= need_stone:
-				Bank.buy(town, "stone", need_stone, clock)
 		if Treasury.gold(town) >= 80:
 			continue
-		if float(town.stock["grain"]) > 40.0 and town.exchange_volume_left(clock) >= 40.0:
-			Bank.sell(town, "grain", 40.0, clock)
-		elif float(town.stock["wood"]) > 1024.0 and town.exchange_volume_left(clock) >= 40.0:
-			Bank.sell(town, "wood", 40.0, clock)
-		elif float(town.stock["stone"]) > 832.0 and town.exchange_volume_left(clock) >= 40.0:
-			Bank.sell(town, "stone", 40.0, clock)
+		# Sell only what is above the TH3 requirement (and grain above its
+		# reserve), in one go: the Bank fallback pays whole gold per 8 units.
+		var grain_surplus: float = floorf(float(town.stock["grain"]) - Bank.surplus_reserve(town, "grain"))
+		if grain_surplus >= 8.0:
+			Bank.sell(town, "grain", grain_surplus, clock)
+		var wood_surplus: float = floorf(float(town.stock["wood"]) - 1024.0)
+		if wood_surplus >= 8.0:
+			Bank.sell(town, "wood", wood_surplus, clock)
+		var stone_surplus: float = floorf(float(town.stock["stone"]) - 832.0)
+		if stone_surplus >= 8.0:
+			Bank.sell(town, "stone", stone_surplus, clock)
+		var iron_surplus: float = floorf(float(town.stock["iron"]) - 288.0)
+		if iron_surplus >= 8.0:
+			Bank.sell(town, "iron", iron_surplus, clock)
 	var th3_start: float = _wait_affordable("town_hall")
 	assert_true(town.start_upgrade("town_hall"))
 	_run_to(clock + 360.0)

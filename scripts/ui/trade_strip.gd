@@ -7,11 +7,15 @@ extends Control
 
 signal place_trade_pressed
 
+const SHOWN: Array[String] = ["wood", "stone", "iron", "grain"]
+
 var top_bar: Control
 var _place: Button
 var _list: VBoxContainer
 var _count: Label
 var _status: Label
+var _buy_header: VBoxContainer
+var _buy_prices: Dictionary = {}
 var _empty: Label
 var _tiles: Dictionary = {}
 ## Rival offer ids the player hid with the red x (own offers are withdrawn).
@@ -75,10 +79,38 @@ func _ready() -> void:
 	_place = place
 	var sub := Label.new()
 	sub.name = "Hint"
-	sub.text = "Click to buy one lot · Take All fills up."
+	sub.text = "Resource-for-resource · Take 1 / Take all · no expiry."
 	sub.add_theme_font_size_override("font_size", 10)
 	sub.add_theme_color_override("font_color", Color(UiTheme.TEXT, 0.65))
 	hcol.add_child(sub)
+	_buy_header = VBoxContainer.new()
+	_buy_header.name = "BuyPrices"
+	_buy_header.add_theme_constant_override("separation", 0)
+	hcol.add_child(_buy_header)
+	var bh := Label.new()
+	bh.text = "BUY PRICES (N units / 1g)"
+	bh.add_theme_font_size_override("font_size", 9)
+	bh.add_theme_color_override("font_color", Color(UiTheme.TEXT, 0.55))
+	_buy_header.add_child(bh)
+	for r: String in SHOWN:
+		var row := HBoxContainer.new()
+		row.name = "BuyPrice_" + r
+		row.add_theme_constant_override("separation", 4)
+		_buy_header.add_child(row)
+		var ic := _tile_icon(r, 12)
+		row.add_child(ic)
+		var name_label := Label.new()
+		name_label.text = r.capitalize()
+		name_label.add_theme_font_size_override("font_size", 10)
+		name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(name_label)
+		var rate := Label.new()
+		rate.name = "Rate_" + r
+		rate.add_theme_font_size_override("font_size", 10)
+		rate.add_theme_color_override("font_color", UiTheme.GOLD)
+		rate.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		row.add_child(rate)
+		_buy_prices[r] = rate
 	_status = Label.new()
 	_status.name = "Status"
 	_status.add_theme_font_size_override("font_size", 11)
@@ -108,6 +140,7 @@ func _ready() -> void:
 	_list.add_child(_empty)
 	Game.trade_board_changed.connect(refresh)
 	Game.trade_lot_taken.connect(_on_lot_taken)
+	Game.trade_completed.connect(_on_trade_completed)
 	Game.match_started.connect(_on_match_started)
 	refresh()
 
@@ -117,6 +150,8 @@ func _exit_tree() -> void:
 		Game.trade_board_changed.disconnect(refresh)
 	if Game.trade_lot_taken.is_connected(_on_lot_taken):
 		Game.trade_lot_taken.disconnect(_on_lot_taken)
+	if Game.trade_completed.is_connected(_on_trade_completed):
+		Game.trade_completed.disconnect(_on_trade_completed)
 	if Game.match_started.is_connected(_on_match_started):
 		Game.match_started.disconnect(_on_match_started)
 
@@ -160,6 +195,12 @@ func refresh() -> void:
 			_make_tile(offer)
 	_count.text = str(live.size())
 	_empty.visible = live.is_empty()
+	for r: String in SHOWN:
+		var rate: Dictionary = Game.market_rate(r)
+		if int(rate["ratio"]) > 0:
+			(_buy_prices[r] as Label).text = "%d:1 · %s" % [int(rate["ratio"]), String(rate["seller_name"])]
+		else:
+			(_buy_prices[r] as Label).text = "no asks"
 
 
 func _make_tile(offer: Dictionary) -> void:
@@ -277,6 +318,20 @@ func _make_tile(offer: Dictionary) -> void:
 	x.add_theme_stylebox_override("pressed", xh)
 	x.pressed.connect(func() -> void: dismiss(id))
 	b.add_child(x)
+	var take_one := Button.new()
+	take_one.name = "TakeOne"
+	take_one.text = "Take 1"
+	take_one.focus_mode = Control.FOCUS_NONE
+	take_one.theme_type_variation = "BarButton"
+	take_one.custom_minimum_size = Vector2(58, 20)
+	take_one.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	take_one.offset_left = 6
+	take_one.offset_right = 64
+	take_one.offset_top = -24
+	take_one.offset_bottom = -4
+	take_one.tooltip_text = "Take exactly one lot"
+	take_one.pressed.connect(func() -> void: _take(id))
+	b.add_child(take_one)
 	var take_all := Button.new()
 	take_all.name = "TakeAll"
 	take_all.text = "Take all"
@@ -304,6 +359,7 @@ func _make_tile(offer: Dictionary) -> void:
 		"expiry": expiry,
 		"deal": deal,
 		"dismiss": x,
+		"take_one": take_one,
 		"take_all": take_all,
 	}
 	b.pressed.connect(func() -> void: _take(id))
@@ -365,12 +421,14 @@ func _update_tile(id: int, offer: Dictionary) -> void:
 	level.tooltip_text = "Trader level %d" % int(offer.get("trader_level", 1))
 	(tile["dismiss"] as Button).tooltip_text = "Withdraw your offer" if own else "Hide this offer"
 	(tile["lots"] as Label).text = "%d lot%s left" % [lots_left, "" if lots_left == 1 else "s"]
-	var left: float = TradeBoard.expiry_left(offer, Game.clock)
-	(tile["expiry"] as Label).text = ("Expires in %s" % Game.format_clock(ceilf(left))) if left >= 0.0 else "No expiry"
+	(tile["expiry"] as Label).text = "No expiry"
 	var take_all: Button = tile["take_all"]
 	take_all.visible = not own
 	take_all.disabled = own or lots_left <= 0
 	take_all.text = "Take all" if lots_left > 1 else "Take"
+	var take_one: Button = tile["take_one"]
+	take_one.visible = not own
+	take_one.disabled = own or lots_left <= 0
 	var bonus: Dictionary = _bonus_preview(offer, own)
 	var bonus_text: String = "Bonus on completion: +%s for you, +%s for them" % [
 		Currency.format(int(bonus["you"])), Currency.format(int(bonus["them"]))]
@@ -381,8 +439,7 @@ func _update_tile(id: int, offer: Dictionary) -> void:
 	b.add_theme_stylebox_override("normal", _tile_box(false, own))
 	b.add_theme_stylebox_override("hover", _tile_box(true, own))
 	b.add_theme_stylebox_override("pressed", _tile_box(true, own))
-	var left2: float = TradeBoard.expiry_left(offer, Game.clock)
-	var expiry: String = ("Expires in %s" % Game.format_clock(ceilf(left2))) if left2 >= 0.0 else "No expiry"
+	var expiry: String = "No expiry"
 	var accepts_text: String = _accepts_text(offer)
 	if own:
 		b.tooltip_text = "Your offer: give %s for %s (%d lots left).\n%s.\n%s\nClick to withdraw the unsold lots." % [
@@ -398,7 +455,7 @@ func _update_tile(id: int, offer: Dictionary) -> void:
 ## Line 1 name: "Bank (discount)", "Your offer", or "<town> (<faction>)".
 func _offerer_text(offer: Dictionary, own: bool) -> String:
 	if TradeBoard.is_bank(offer):
-		return "Bank (discount)"
+		return "Bank"
 	if own:
 		return "Your offer"
 	var owner: String = String(offer.get("owner", ""))
@@ -408,24 +465,24 @@ func _offerer_text(offer: Dictionary, own: bool) -> String:
 	return Game.owner_name(owner)
 
 
-## Whole-gold bonus preview from the viewer's side, with the real level
-## rates and each known party's rolling 60s cap. Bank offers pay no bonus.
+## Whole-gold bonus preview from the viewer's side. Both bonuses use the
+## give side's value at the current market rate; each town's rolling 60s cap
+## is checked separately. There are no Bank offers any more.
 func _bonus_preview(offer: Dictionary, own: bool) -> Dictionary:
 	var out: Dictionary = {"you": 0, "them": 0, "capped": false}
-	if TradeBoard.is_bank(offer):
-		return out
 	var viewer: Town = Game.player_town()
 	var viewer_level: int = viewer.level("market") if viewer != null else 0
 	var seller_level: int = int(offer.get("trader_level", 1))
 	var seller: Town = Game.town(String(offer.get("town_id", "")))
+	var value: float = TradeBoard.market_value(offer)
 	if own:
-		out["you"] = TradeBoard.bonus_gold(offer, viewer_level)
-		out["them"] = TradeBoard.taker_bonus_gold(offer, seller_level)
+		out["you"] = TradeBoard.seller_bonus_for_value(value, viewer_level)
+		out["them"] = TradeBoard.taker_bonus_for_value(value, seller_level)
 		if viewer != null:
 			out["capped"] = int(out["you"]) > viewer.trade_bonus_left(Game.clock)
 	else:
-		out["you"] = TradeBoard.taker_bonus_gold(offer, viewer_level)
-		out["them"] = TradeBoard.bonus_gold(offer, seller_level)
+		out["you"] = TradeBoard.taker_bonus_for_value(value, viewer_level)
+		out["them"] = TradeBoard.seller_bonus_for_value(value, seller_level)
 		if viewer != null:
 			out["capped"] = int(out["you"]) > viewer.trade_bonus_left(Game.clock)
 		if seller != null and int(out["them"]) > seller.trade_bonus_left(Game.clock):
@@ -508,6 +565,19 @@ func _on_lot_taken(offer: Dictionary, buyer_owner: String, give: String,
 		# An AI bought from you: the goods you receive come from its side.
 		var tile: Dictionary = _tiles[id]
 		_fly(String(want), (tile["button"] as Control).get_global_rect().get_center())
+
+
+## Both parties' bonuses landed: chime and show a short confirmation toast.
+func _on_trade_completed(_offer_id: int, seller_town_id: String, taker_town_id: String,
+		seller_bonus: int, taker_bonus: int) -> void:
+	var player_id: String = Game.player_town().id if Game.player_town() != null else ""
+	if taker_town_id != player_id and seller_town_id != player_id:
+		return
+	var mine: int = taker_bonus if taker_town_id == player_id else seller_bonus
+	if mine > 0:
+		_say("Trade complete! +%s" % Currency.format(mine))
+	else:
+		_say("Trade complete!")
 
 
 func _bounce(id: int) -> void:

@@ -86,12 +86,10 @@ func test_units_buildings_and_market_use_gold_prices() -> void:
 	assert_eq(Treasury.cost_gold(Town.level_cost("town_hall", 3)), 80)
 	assert_eq(Treasury.cost_gold(Town.level_cost("woodcutter", 2)), 5)
 	assert_eq(Treasury.cost_gold(Town.level_cost("woodcutter", 3)), 15)
-	assert_almost_eq(Market.base_price("wood"), 1.0, 0.001)
-	assert_almost_eq(Market.base_price("stone"), 1.0, 0.001)
-	assert_almost_eq(Market.base_price("grain"), 1.0, 0.001)
-	assert_almost_eq(Market.base_price("iron"), 2.0, 0.001)
-	assert_eq(Game.market.price_text("wood"), "1g")
-	assert_eq(Game.market.price_text("iron"), "2g")
+	assert_eq(OrderBook.default_ratio(), 3, "market v3 default ask is 3:1")
+	assert_eq(int(Game.market_rate("wood")["ratio"]), 0, "no stock: no rate yet")
+	assert_eq(Market.seller_bonus_share(1), 0.1)
+	assert_eq(Market.taker_bonus_share(1), 0.05)
 
 
 func test_send_costs_round_the_whole_total_up() -> void:
@@ -118,15 +116,16 @@ func test_bank_totals_are_whole_gold() -> void:
 	t.set_level("market", 1)
 	t.stock["wood"] = 100.0
 	t.stock["gold"] = 0
-	assert_eq(Bank.sell_gain("wood", 10.0), 4, "10 x 0.45 floors to 4g")
-	assert_eq(Bank.sell_gain("wood", 1.0), 0, "1 x 0.45 floors to 0g")
-	assert_eq(Bank.buy_cost("wood", 1.0), 2, "1.3g ceil to 2g")
-	assert_eq(Bank.buy_cost("wood", 10.0), 13, "13g exactly")
+	assert_eq(Bank.sell_gain("wood", 10.0), 1, "1g per 8 units, floored")
+	assert_eq(Bank.sell_gain("wood", 1.0), 0, "under 8 units pays 0g")
+	assert_eq(Bank.buy_cost("wood", 1.0), 2, "1.5g ceil to 2g")
+	assert_eq(Bank.buy_cost("wood", 10.0), 15, "10 x 1.5 = 15g")
 	assert_true(Game.bank_sell("player", "wood", 10.0))
-	assert_eq(Treasury.gold(t), 4)
+	assert_eq(Treasury.gold(t), 1)
 	t.stock["gold"] = 20
-	assert_true(Game.bank_buy("player", "wood", 1.0))
-	assert_eq(Treasury.gold(t), 18, "whole-total 2g")
+	var bought: Dictionary = Game.buy_resource("player", "wood", 1.0, 0)
+	assert_eq(int(bought["gold_spent"]), 2, "the Bank fallback sells 1 unit for a whole 2g")
+	assert_eq(Treasury.gold(t), 18)
 
 
 func test_fractional_income_keeps_a_remainder() -> void:
