@@ -32,5 +32,7 @@ func _init() -> void:
 		l.text = "[b][color=#E2B54A]%s[/color][/b]  %s" % [t[1], t[2]]
 		row.add_child(l)
 		content.add_child(row)
+	add_heading("Touch controls")
+	add_text("Tap the map to select. Drag with one finger to pan, and pinch with two to zoom. Hold a site or road to use the selected army’s context order. While choosing a target or building plot, hold the map to cancel.")
 	add_heading("Keys")
 	content.add_child(Keybinds.build_grid())

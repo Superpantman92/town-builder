@@ -183,6 +183,28 @@ func test_pause_menu_and_esc_chain() -> void:
 	assert_false(Game.paused, "resume restores the earlier pause state")
 
 
+func test_title_town_news_and_reduced_motion() -> void:
+	Settings.reduce_motion = false
+	var title: Node3D = (load("res://scenes/menu.tscn") as PackedScene).instantiate()
+	add_child_autofree(title)
+	var clock: float = Game.clock
+	var town: Town = Game.player_town()
+	var start: Vector3 = title.backdrop.camera.position
+	title.backdrop._process(1.0)
+	assert_ne(start, title.backdrop.camera.position, "the backdrop moves")
+	Settings.reduce_motion = true
+	var still: Vector3 = title.backdrop.camera.position
+	title.backdrop._process(1.0)
+	assert_eq(still, title.backdrop.camera.position)
+	assert_eq(Game.clock, clock)
+	assert_same(Game.player_town(), town)
+	var news: PanelContainer = title.find_child("WhatsNew", true, false)
+	assert_eq(news.get_child(0).get_child_count(), 7, "heading and six features")
+	title.load_button.pressed.emit()
+	assert_true(title.load_panel.visible, "Load opens the slot list even without a save")
+	assert_false(news.is_visible_in_tree(), "title content hides when a panel opens")
+
+
 func test_main_menu_new_game_options() -> void:
 	var menu: Node3D = (load("res://scenes/menu.tscn") as PackedScene).instantiate()
 	add_child_autofree(menu)

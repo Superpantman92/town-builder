@@ -4,11 +4,11 @@ The late-game stress scene loads five Town Hall 3 / Wall 3 towns with town life 
 
 ## Reproduce
 
-- Export with `./tools/export_web.sh` and serve `build/web` over HTTP. Open `/?stress=late&frames=30` for the strategic view. Add `&view=close` to frame the siege, or `&auto=1` to exercise the web quality sampler with a fresh browser profile.
-- On desktop, run `godot -- --stress-late --stress-frames=30`. Add `--stress-close` for the siege view. `--stress-seconds=N` runs the live workload for a set duration. The original single-siege fixture remains available with `--stress` or `?stress=1`.
+- Export with `./tools/export_web.sh` and serve `build/web` over HTTP. Open `/?stress=late&frames=30` for the strategic view. Add `&view=close` to frame the siege. Use `&quality=low`, `medium`, or `high` to fix the preset for the run. Use `&auto=1` without a fixed preset to exercise the web quality sampler in a fresh browser profile.
+- On desktop, run `godot -- --stress-late --stress-frames=30`. Add `--stress-close` for the siege view and `--stress-quality=low|medium|high` to fix the preset. `--stress-seconds=N` runs the live workload for a set duration. The original single-siege fixture remains available with `--stress` or `?stress=1`.
 - Fixed-frame runs warm up for 30 frames and advance the game by 1/12 s each frame. They keep the configured graphics preset unless the web sampler is explicitly enabled. The console summary averages wall-clock frame time and rendering draw calls over the sampled frames. Node and object counts use Godot's global performance monitors. The object count includes resources as well as nodes. [Godot RenderingServer reference](https://docs.godotengine.org/en/stable/classes/class_renderingserver.html)
 
-## Before and after
+## Original rendering pass
 
 The baseline is commit `8afe1cc`, which adds the same stress workload to the original renderer. High retains the baseline 4× MSAA and four sun shadow splits, with a shortened shadow range at strategic zoom.
 
@@ -24,3 +24,20 @@ Measurements use the single-threaded GL Compatibility export in Chromium 158 at 
 The fresh-profile run with `&auto=1` selected Low during warm-up. At strategic zoom, the large frame-time difference between presets coincided with disabling MSAA and sun shadows.
 
 The renderer batches marching formations, repeated wall models and outskirts dashes, caches battle soldier groups, and culls or throttles distant animation and FX. At close zoom, the renderer draws the detailed models, formations and combat poses.
+
+## Presentation pass 2 re-check
+
+The comparison starts at `0840651`, which includes the combat VFX and atmosphere. Both builds used the single-threaded Godot 4.7.2 GL Compatibility export, Chromium 158 at 1280 × 720, and ANGLE on Mesa llvmpipe on a four-vCPU AMD EPYC 7763 runner. All measurements use 30 warm-up frames and 30 measured frames with the same seeded late-game workload. This is a software-rendered comparison. Frame-rate targets still require a GPU-equipped machine.
+
+| View and preset | Mean frame time (ms) | Draw calls | Nodes | Objects |
+| --- | ---: | ---: | ---: | ---: |
+| Strategic Low | 279.13 → 288.90 | 653.7 → 665.2 | 3236.1 → 3306.1 | 9416.9 → 9550.9 |
+| Strategic Medium | 1376.43 → 1032.47 | 654.7 → 665.2 | 3278.1 → 3348.1 | 9487.9 → 9621.9 |
+| Strategic High | 1418.70 → 1111.93 | 655.7 → 666.2 | 3371.1 → 3441.1 | 9651.9 → 9785.9 |
+| Siege Low | 284.23 → 216.10 | 314.7 → 326.2 | 3272.1 → 3342.1 | 9547.4 → 9681.4 |
+| Siege Medium | 1057.27 → 1058.53 | 395.7 → 408.2 | 3314.1 → 3384.1 | 9618.4 → 9752.4 |
+| Siege High (repeat) | 1120.60 → 1104.43 | 650.7 → 663.2 | 3407.1 → 3480.1 | 9782.4 → 9922.4 |
+
+At strategic zoom, Medium skips sun shadows and High uses a single orthogonal shadow map. The measured strategic frame times dropped by 25.0% on Medium and 21.6% on High. Low already skipped shadows. Its strategic sample took 3.5% longer and drew about 12 additional calls with the revised HUD. The Low siege sample took 24.0% less time. Medium siege time was effectively flat. High siege kept four shadow splits. The first sample took 1351.73 ms with other validation running on the host. The repeat was within 1.5% of the baseline, so the samples do not establish a High siege speedup.
+
+Close battle poses update at up to 16 Hz on Low, 24 Hz on Medium, and every frame on High. Distant poses update at 8, 10, and 12 Hz respectively. The renderer budgets two, four, or six impact bursts per effect per frame. Casualty figures allocate on first use within the preset cap. Empty particle batches skip redraws, while off-camera fires and chimneys stop emitting until they re-enter view.

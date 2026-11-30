@@ -18,18 +18,21 @@ var outcome_label: Label
 var side_boxes: Array[VBoxContainer] = []
 var events_label: Label
 var commands: VBoxContainer
+var _scroll: ScrollContainer
+var _details: VBoxContainer
 var reserves_button: Button
 var _signature: String = ""
+var _side_signatures: Array[String] = ["", ""]
 var _since: float = 0.0
 var last_data: Dictionary = {}
 
 
 func _ready() -> void:
 	name = "BattlePanel"
-	custom_minimum_size = Vector2(380, 0)
+	custom_minimum_size = Vector2(300, 0)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 4)
+	col.add_theme_constant_override("separation", UiTheme.GAP)
 	add_child(col)
 	var head := HBoxContainer.new()
 	col.add_child(head)
@@ -45,13 +48,23 @@ func _ready() -> void:
 	UiTheme.set_button_icon(x, "close")
 	x.tooltip_text = "Close (Esc)"
 	x.focus_mode = Control.FOCUS_NONE
-	x.custom_minimum_size = Vector2(32, 28)
+	x.custom_minimum_size = Vector2.ONE * TouchMap.CONTROL_TARGET if TouchMap.available() else Vector2(32, 28)
 	x.pressed.connect(close)
 	head.add_child(x)
+	_scroll = ScrollContainer.new()
+	_scroll.name = "Details"
+	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	col.add_child(_scroll)
+	_details = VBoxContainer.new()
+	_details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_details.add_theme_constant_override("separation", 4)
+	_scroll.add_child(_details)
 	info = Label.new()
 	info.name = "Info"
 	info.add_theme_font_size_override("font_size", 12)
-	col.add_child(info)
+	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_details.add_child(info)
 	outcome_bar = ProgressBar.new()
 	outcome_bar.name = "Outcome"
 	outcome_bar.show_percentage = false
@@ -59,14 +72,15 @@ func _ready() -> void:
 	outcome_bar.max_value = 1.0
 	outcome_bar.custom_minimum_size = Vector2(0, 10)
 	outcome_bar.tooltip_text = "Projected outcome: share of the remaining fighting power (health x damage) on the left side"
-	col.add_child(outcome_bar)
+	_details.add_child(outcome_bar)
 	outcome_label = Label.new()
 	outcome_label.name = "OutcomeText"
 	outcome_label.add_theme_font_size_override("font_size", 12)
-	col.add_child(outcome_label)
+	outcome_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_details.add_child(outcome_label)
 	var sides := HBoxContainer.new()
 	sides.add_theme_constant_override("separation", 8)
-	col.add_child(sides)
+	_details.add_child(sides)
 	for i: int in 2:
 		var b := VBoxContainer.new()
 		b.name = "Side%d" % i
@@ -79,12 +93,19 @@ func _ready() -> void:
 	events_label.add_theme_font_size_override("font_size", 11)
 	events_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	events_label.modulate = Color(1.0, 0.85, 0.55)
-	col.add_child(events_label)
+	_details.add_child(events_label)
 	commands = VBoxContainer.new()
 	commands.name = "Commands"
 	commands.add_theme_constant_override("separation", 4)
-	col.add_child(commands)
+	_details.add_child(commands)
 	hide()
+
+
+func fit_map_band(area: Rect2) -> void:
+	position = area.position
+	var chrome: float = get_combined_minimum_size().y
+	var want: float = _details.get_combined_minimum_size().y + chrome
+	size = Vector2(area.size.x, maxf(chrome, minf(want, area.size.y)))
 
 
 func open_for(p_engagement_id: int) -> void:
@@ -124,7 +145,7 @@ func refresh() -> void:
 	outcome_bar.value = float(last_data["projected"])
 	outcome_label.text = BattleIntel.outcome_text(last_data)
 	for i: int in 2:
-		_fill_side(side_boxes[i], (last_data["sides"] as Array)[i])
+		_fill_side(i, (last_data["sides"] as Array)[i])
 	events_label.text = "\n".join(last_data["events"] as Array) if not (last_data["events"] as Array).is_empty() else ""
 	var sig: String = _commands_signature(last_data)
 	if sig != _signature:
@@ -133,56 +154,99 @@ func refresh() -> void:
 	_update_reserves()
 
 
-func _fill_side(box: VBoxContainer, side: Dictionary) -> void:
-	for c: Node in box.get_children():
-		box.remove_child(c)
-		c.queue_free()
-	var head := Label.new()
+func _fill_side(index: int, side: Dictionary) -> void:
+	var box: VBoxContainer = side_boxes[index]
+	var keys: PackedStringArray = []
+	for army: Dictionary in side["armies"]:
+		keys.append(str(army["id"]))
+		for group: Dictionary in army["groups"]:
+			keys.append(group["unit"])
+	var signature: String = "|".join(keys)
+	if box.get_child_count() == 0 or _side_signatures[index] != signature:
+		_side_signatures[index] = signature
+		for child: Node in box.get_children():
+			box.remove_child(child)
+			child.queue_free()
+		var header := Label.new()
+		header.theme_type_variation = "Heading"
+		header.add_theme_font_size_override("font_size", UiTheme.SMALL_TEXT)
+		header.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		box.add_child(header)
+		for army: Dictionary in side["armies"]:
+			var line := HBoxContainer.new()
+			line.add_child(UiTheme.icon_rect("commander", 22))
+			var summary := Label.new()
+			summary.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			summary.add_theme_font_size_override("font_size", UiTheme.CAPTION_TEXT)
+			summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			line.add_child(summary)
+			box.add_child(line)
+			for group: Dictionary in army["groups"]:
+				box.add_child(_group_row(group))
+
+	var head: Label = box.get_child(0)
 	head.text = String(side["label"]) + (" (you)" if bool(side["mine"]) else "")
-	head.add_theme_font_size_override("font_size", 13)
 	head.modulate = UiTheme.GOLD if bool(side["mine"]) else Color(1, 0.75, 0.7)
-	box.add_child(head)
-	for a: Dictionary in side["armies"]:
-		var l := Label.new()
-		var bits: PackedStringArray = [String(a["name"]), String(a["stance_name"])]
-		if String(a["commander"]) != "":
-			bits.append(String(a["commander"]))
-		if String(a["veterancy"]) != "":
-			bits.append(String(a["veterancy"]))
-		if bool(a["retreating"]):
+	var child_index: int = 1
+	for army: Dictionary in side["armies"]:
+		var line: HBoxContainer = box.get_child(child_index)
+		var portrait: TextureRect = line.get_child(0)
+		var label: Label = line.get_child(1)
+		var bits: PackedStringArray = [String(army["name"]), String(army["stance_name"])]
+		var commander_name: String = army["commander"]
+		portrait.visible = commander_name != "" and portrait.texture != null
+		if commander_name != "":
+			bits.append(commander_name)
+		if String(army["veterancy"]) != "":
+			bits.append(String(army["veterancy"]))
+		if bool(army["retreating"]):
 			bits.append("retreating")
-		if bool(a["focus"]):
+		if bool(army["focus"]):
 			bits.append("focus")
-		l.text = " · ".join(bits)
-		l.add_theme_font_size_override("font_size", 11)
-		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		box.add_child(l)
-		for g: Dictionary in a["groups"]:
-			box.add_child(_group_row(g))
+		label.text = " · ".join(bits)
+		child_index += 1
+		for group: Dictionary in army["groups"]:
+			_update_group_row(box.get_child(child_index), group)
+			child_index += 1
 
 
-func _group_row(g: Dictionary) -> Control:
+func _group_row(group: Dictionary) -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 3)
-	row.tooltip_text = "%s: %d of %d standing, health %d%%, morale %d%%%s" % [String(g["name"]), int(g["alive"]),
-		int(g["total"]), roundi(float(g["hp"]) * 100.0), roundi(float(g["morale"]) * 100.0), " (routed)" if bool(g["routed"]) else ""]
-	var l := Label.new()
-	l.text = "%s %d/%d" % [String(g["name"]), int(g["alive"]), int(g["total"])]
-	l.add_theme_font_size_override("font_size", 11)
-	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	l.clip_text = true
-	row.add_child(l)
-	for pair: Array in [[float(g["hp"]), Color(0.35, 0.8, 0.35)], [float(g["morale"]), Color(0.45, 0.6, 1.0)]]:
+	var unit: String = group["unit"]
+	row.add_child(UiTheme.icon_rect(unit, 20))
+	UiTheme.illustrate_tooltip(row, unit)
+	var label := Label.new()
+	label.name = "UnitName"
+	label.add_theme_font_size_override("font_size", UiTheme.CAPTION_TEXT)
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	row.add_child(label)
+	for pair: Array in [["Health", UiTheme.GREEN], ["Morale", Color("#83A8F0")]]:
 		var bar := ProgressBar.new()
+		bar.name = pair[0]
 		bar.show_percentage = false
 		bar.max_value = 1.0
-		bar.value = float(pair[0])
 		bar.custom_minimum_size = Vector2(34, 6)
 		bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		bar.modulate = pair[1]
 		bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row.add_child(bar)
+	_update_group_row(row, group)
 	return row
+
+
+func _update_group_row(row: HBoxContainer, group: Dictionary) -> void:
+	var unit_name: String = group["name"]
+	var alive: int = group["alive"]
+	var total: int = group["total"]
+	var health: float = group["hp"]
+	var morale: float = group["morale"]
+	row.tooltip_text = "%s: %d of %d standing, health %d%%, morale %d%%%s" % [unit_name, alive,
+		total, roundi(health * 100.0), roundi(morale * 100.0), " (routed)" if bool(group["routed"]) else ""]
+	(row.get_node("UnitName") as Label).text = "%s %d/%d" % [unit_name, alive, total]
+	(row.get_node("Health") as ProgressBar).value = health
+	(row.get_node("Morale") as ProgressBar).value = morale
 
 
 static func _commands_signature(data: Dictionary) -> String:

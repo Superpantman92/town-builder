@@ -60,6 +60,8 @@ const TRADE_PANEL_W := 360.0
 
 static var _theme: Theme
 static var _fonts: Dictionary = {}
+static var _icon_paths: Dictionary[String, String] = {}
+static var _icons: Dictionary[String, Texture2D] = {}
 
 
 ## Inter (body) or Cinzel (headings), OFL, bundled in assets/fonts/. Falls
@@ -94,11 +96,37 @@ static func semibold() -> Font:
 	return out
 
 
-## Flat SVG icon for an action or resource id (assets/icons/<id>.svg), or null.
+## Rendered inventory art, or the original flat icon for actions and fallbacks.
+static func icon_path(id: String) -> String:
+	if not _icon_paths.has(id):
+		var rendered: String = ICON_DIR + "rendered/" + id + ".png"
+		var flat: String = ICON_DIR + String(ICON_ALIASES.get(id, id)) + ".svg"
+		_icon_paths[id] = rendered if ResourceLoader.exists(rendered) else (flat if ResourceLoader.exists(flat) else "")
+	return _icon_paths[id]
+
+
 static func icon(id: String) -> Texture2D:
-	var key: String = String(ICON_ALIASES.get(id, id))
-	var p: String = ICON_DIR + key + ".svg"
-	return load(p) as Texture2D if ResourceLoader.exists(p) else null
+	if not _icons.has(id):
+		var path: String = icon_path(id)
+		_icons[id] = load(path) as Texture2D if path != "" else null
+	return _icons[id]
+
+
+static func icon_rect(id: String, px: int) -> TextureRect:
+	var picture := TextureRect.new()
+	picture.name = "Icon"
+	picture.texture = icon(id)
+	picture.visible = picture.texture != null
+	picture.custom_minimum_size = Vector2(px, px)
+	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return picture
+
+
+static func illustrate_tooltip(target: Control, id: String) -> void:
+	target.set_script(load("res://scripts/ui/icon_tooltip.gd"))
+	target.set("icon_id", id)
 
 
 ## Turn a button into an icon-only button showing assets/icons/<id>.svg (no
@@ -117,9 +145,8 @@ static func action_tooltip(reason: String, details: String) -> String:
 
 ## BBCode inline icon for tooltips and labels.
 static func icon_bb(id: String, size: int = 14) -> String:
-	var key: String = String(ICON_ALIASES.get(id, id))
-	var p: String = ICON_DIR + key + ".svg"
-	return "[img=%d]%s[/img]" % [size, p] if ResourceLoader.exists(p) else resource_glyph(id)
+	var path: String = icon_path(id)
+	return "[img=%d]%s[/img]" % [size, path] if path != "" else resource_glyph(id)
 
 
 static func resource_glyph(r: String) -> String:
@@ -294,6 +321,13 @@ static func get_theme() -> Theme:
 		on.content_margin_bottom = 2
 		t.set_stylebox(st, "BarButton", on)
 	t.set_color("font_pressed_color", "BarButton", GOLD)
+	if TouchMap.available():
+		for type: String in ["Button", "OptionButton", "GoldButton"]:
+			for state: String in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
+				if t.has_stylebox(state, type):
+					var touch_style: StyleBox = t.get_stylebox(state, type)
+					touch_style.content_margin_top = 13
+					touch_style.content_margin_bottom = 13
 	_theme = t
 	return t
 

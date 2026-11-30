@@ -17,8 +17,11 @@ class Chimney extends CPUParticles3D:
 		update_detail()
 
 	func update_detail() -> void:
-		visible = WorldDetail.near_camera(get_viewport().get_camera_3d(), global_position,
+		var near: bool = WorldDetail.near_camera(get_viewport().get_camera_3d(), global_position,
 			WorldDetail.AMBIENT_DISTANCE, 5.0)
+		if emitting != near:
+			emitting = near
+		visible = near
 
 	func apply_quality() -> void:
 		var desired: int = Settings.particle_count(FULL_COUNT)
@@ -81,7 +84,6 @@ static func chimney(parent: Node3D, outlet: Vector3) -> void:
 	parent.add_child(smoke)
 	Settings.changed.connect(smoke.apply_quality)
 	smoke.update_detail()
-	smoke.emitting = true
 
 
 static func chimney_on_model(parent: Node3D, model: Node3D) -> void:

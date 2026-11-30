@@ -55,6 +55,7 @@ func _ready() -> void:
 	head.add_child(ic)
 	title = Label.new()
 	title.name = "Title"
+	title.theme_type_variation = "Heading"
 	title.add_theme_font_size_override("font_size", 16)
 	title.add_theme_color_override("font_color", Color("#FFF1DC"))
 	head.add_child(title)
@@ -63,13 +64,12 @@ func _ready() -> void:
 	_text.add_theme_font_size_override("font_size", 14)
 	_text.add_theme_color_override("font_color", Color("#FFE3D2"))
 	_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_text.custom_minimum_size = Vector2(260, 0)
 	_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(_text)
-	var row := HBoxContainer.new()
+	var row := HFlowContainer.new()
 	row.name = "Responses"
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 10)
+	row.alignment = FlowContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("h_separation", UiTheme.GAP)
 	col.add_child(row)
 	var btn := UiTheme.box(Color(0.1, 0.09, 0.09, 0.92), Color(1, 1, 1, 0.18), 1, 6)
 	btn.content_margin_top = 6
@@ -90,6 +90,11 @@ func _ready() -> void:
 		_buttons[c[0]] = b
 	Game.attack_warned.connect(func(_a: Army, _t: String) -> void: refresh())
 	hide()
+
+
+func responses_fit(width: float) -> void:
+	_buttons["walls"].text = "Defend" if width < 370.0 else "Defend Walls"
+	_buttons["road"].text = "Intercept" if width < 370.0 else "Meet on road"
 
 
 func _process(_delta: float) -> void:
