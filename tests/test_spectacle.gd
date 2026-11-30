@@ -94,6 +94,7 @@ func test_crisis_signals_apply_and_clear_town_effects() -> void:
 	Game.player_town().population = 200
 	Game.start_crisis("revolt")
 	assert_true(layer._revolt.visible)
+	assert_eq(layer._crowd.multimesh.instance_count, 9)
 	assert_eq(layer.affected_town, Game.PLAYER_TOWN)
 	assert_eq(layer._revolt.position, Game.roads.position_of(Game.PLAYER_TOWN))
 	Game._late_end_crisis()
@@ -152,6 +153,7 @@ func test_photo_entry_hides_hud_and_exit_restores_view_and_pause_menu() -> void:
 	menu.open()
 	var photo_button: Button = menu.find_child("PhotoButton", true, false)
 	var pose: Transform3D = rig.camera.global_transform
+	var cull_mask: int = rig.camera.cull_mask
 	var clock: float = Game.clock
 	photo_button.pressed.emit()
 	var photo: PhotoMode = main.photo_mode
@@ -159,6 +161,7 @@ func test_photo_entry_hides_hud_and_exit_restores_view_and_pause_menu() -> void:
 	assert_false(hud.visible)
 	assert_true(Game.paused)
 	assert_true(rig.presentation_active)
+	assert_eq(rig.camera.cull_mask & WorldDetail.HUD_LAYER, 0)
 	photo._move(Vector3.RIGHT * 10.0)
 	var slider: HSlider = photo.find_child("TimeOfDay", true, false)
 	var previous_light: float = main.atmosphere.applied["sun"]
@@ -173,6 +176,7 @@ func test_photo_entry_hides_hud_and_exit_restores_view_and_pause_menu() -> void:
 	assert_false(photo.active)
 	assert_false(rig.presentation_active)
 	assert_eq(rig.camera.global_transform, pose)
+	assert_eq(rig.camera.cull_mask, cull_mask)
 	assert_eq(main.atmosphere._preview_phase, -1.0)
 
 

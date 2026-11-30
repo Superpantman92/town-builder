@@ -20,6 +20,7 @@ var _hud_was_visible: bool
 var _looking: bool
 var _touch_index: int = -1
 var _saving: bool
+var _held_directions: Dictionary[String, Vector3] = {}
 
 
 func _ready() -> void:
@@ -100,7 +101,7 @@ func _ready() -> void:
 
 
 func _fit(root: Control) -> void:
-	var half_width: float = minf(195.0, root.size.x * 0.5 - 10.0)
+	var half_width: float = clampf(root.size.x * 0.5 - 10.0, 1.0, 195.0)
 	_panel.offset_left = -half_width
 	_panel.offset_right = half_width
 
@@ -125,12 +126,17 @@ func close() -> void:
 	active = false
 	_looking = false
 	_touch_index = -1
-	_touch_motion = Vector3.ZERO
+	_held_directions.clear()
 	hide()
 	rig.camera.attributes = _original_attributes
 	rig.end_presentation()
 	atmosphere.set_preview_phase(-1.0)
 	hud.visible = _hud_was_visible
+
+
+func _exit_tree() -> void:
+	if active and is_instance_valid(atmosphere) and atmosphere.is_inside_tree():
+		atmosphere.set_preview_phase(-1.0)
 
 
 func _preview_time(minutes: float) -> void:
@@ -157,9 +163,6 @@ func _set_depth(enabled: bool) -> void:
 	rig.camera.attributes = _photo_attributes
 
 
-var _touch_motion: Vector3 = Vector3.ZERO
-
-
 func _add_touch_controls(column: VBoxContainer) -> void:
 	var row := HBoxContainer.new()
 	column.add_child(row)
@@ -171,15 +174,17 @@ func _add_touch_controls(column: VBoxContainer) -> void:
 		button.text = label
 		button.focus_mode = Control.FOCUS_NONE
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		button.button_down.connect(func() -> void: _touch_motion += direction)
-		button.button_up.connect(func() -> void: _touch_motion -= direction)
+		button.button_down.connect(func() -> void: _held_directions[label] = direction)
+		button.button_up.connect(func() -> void: _held_directions.erase(label))
 		row.add_child(button)
 
 
 func _process(delta: float) -> void:
 	if not active or _saving:
 		return
-	var motion: Vector3 = _touch_motion
+	var motion: Vector3 = Vector3.ZERO
+	for direction: Vector3 in _held_directions.values():
+		motion += direction
 	var speed: float = MOVE_SPEED * Settings.camera_speed
 	if DisplayServer.window_is_focused():
 		motion.x += float(Input.is_physical_key_pressed(KEY_D)) - float(Input.is_physical_key_pressed(KEY_A))
@@ -248,7 +253,7 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		_looking = false
 		_touch_index = -1
-		_touch_motion = Vector3.ZERO
+		_held_directions.clear()
 
 
 func _save_png() -> void:
@@ -270,7 +275,7 @@ func _save_png() -> void:
 		_show_status("PNG download started.")
 	else:
 		var folder: String = OS.get_system_dir(OS.SYSTEM_DIR_PICTURES)
-		var path: String = folder.path_join(file_name) if not folder.is_empty() else "user://" + file_name
+		var path: String = folder.path_join(file_name) if DirAccess.dir_exists_absolute(folder) else "user://" + file_name
 		var result: Error = image.save_png(path)
 		if result != OK and not path.begins_with("user://"):
 			path = "user://" + file_name

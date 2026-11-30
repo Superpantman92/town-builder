@@ -23,6 +23,7 @@ func _ready() -> void:
 	_cfg = Combat.callout_cfg()
 	for i: int in int(_cfg.get("pool", 28)):
 		var l := Label3D.new()
+		l.layers = WorldDetail.HUD_LAYER
 		l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		l.no_depth_test = true
 		l.fixed_size = true

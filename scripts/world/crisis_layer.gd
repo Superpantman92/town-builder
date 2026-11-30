@@ -6,6 +6,8 @@ extends Node3D
 const FOREIGN_COLOR := Color("#18bfa8")
 const FOREIGN_INK := Color("#17364b")
 const FIRE_RANGE := 132.0
+const FIRE_PARTICLES := 24
+const SMOKE_PARTICLES := 22
 const SMOKE_RANGE := 360.0
 const DUST := preload("res://scripts/world/famine_ground.gdshader")
 const TOWN_VISUAL := preload("res://scripts/world/town_visual.gd")
@@ -17,6 +19,9 @@ var _army_id: int = -1
 var _smoke: CPUParticles3D
 var _revolt: Node3D
 var _flames: CPUParticles3D
+var _crowd: MultiMeshInstance3D
+var _crowd_slots: Array[Vector3] = []
+var _crowd_time: float = 0.0
 var _pretenders: Node3D
 var _left_flag: MeshInstance3D
 var _right_flag: MeshInstance3D
@@ -32,6 +37,7 @@ func _ready() -> void:
 	Game.match_started.connect(_reset)
 	Game.site_captured.connect(func(_id: String, _owner: String) -> void: refresh())
 	Game.build_finished.connect(_on_build_finished)
+	Settings.changed.connect(_on_settings_changed)
 	refresh()
 
 
@@ -88,6 +94,8 @@ func _process(delta: float) -> void:
 	if _detail_left <= 0.0:
 		_detail_left = WorldDetail.AMBIENT_INTERVAL
 		_update_detail()
+		if active_kind == "revolt" and _revolt.visible and not Settings.reduce_motion:
+			_animate_crowd(delta)
 
 
 func _update_detail() -> void:
@@ -110,9 +118,22 @@ static func _set_emitter(emitter: CPUParticles3D, active: bool) -> void:
 	emitter.visible = enabled
 
 
+func _on_settings_changed() -> void:
+	if _smoke != null:
+		var amount: int = Settings.particle_count(SMOKE_PARTICLES)
+		if _smoke.amount != amount:
+			_smoke.amount = amount
+	if _flames != null:
+		var amount: int = Settings.particle_count(FIRE_PARTICLES)
+		if _flames.amount != amount:
+			_flames.amount = amount
+	if active_kind in ["invasion", "revolt"]:
+		_update_detail()
+
+
 func _place_smoke(origin: Vector3, target: Vector3) -> void:
 	if _smoke == null:
-		_smoke = TownParticles.puffs(self, 22, 5.8, Color("#42494ab2"), 6.0)
+		_smoke = TownParticles.puffs(self, SMOKE_PARTICLES, 5.8, Color("#42494ab2"), 6.0)
 		_smoke.name = "HorizonSmoke"
 		_smoke.fixed_fps = 12
 		_smoke.initial_velocity_min = 2.8
@@ -144,13 +165,46 @@ func _place_revolt(at: Vector3) -> void:
 			MeshKit.cone(props, 0.52, 1.4, p + Vector3.UP * 0.81, Color("#ffd26c"), 5)
 			sources.append(p + Vector3.UP * 0.8)
 		MeshKit.bake_primitives(_revolt, props, "TorchesAndFires")
-		_flames = TownParticles.puffs(_revolt, 24, 1.2, Color("#ff7635d9"), 0.85)
+		_flames = TownParticles.puffs(_revolt, FIRE_PARTICLES, 1.2, Color("#ff7635d9"), 0.85)
 		_flames.fixed_fps = 12
 		_flames.emission_shape = CPUParticles3D.EMISSION_SHAPE_POINTS
 		_flames.emission_points = sources
+		_make_crowd()
 	_revolt.position = at
 	var town: Node3D = world.sites.get(affected_town) if world != null else null
 	_revolt.rotation.y = town.rotation.y if town != null else 0.0
+
+
+func _make_crowd() -> void:
+	var figure := Node3D.new()
+	MeshKit.box(figure, Vector3(0.49, 0.75, 0.36), Vector3.UP * 1.02, Color("#823f32"))
+	MeshKit.sphere(figure, 0.24, Vector3.UP * 1.57, Color("#be9579"))
+	for x: float in [-0.14, 0.14]:
+		MeshKit.box(figure, Vector3(0.16, 0.57, 0.22), Vector3(x, 0.42, 0.0), Palette.WOOD_DARK)
+	MeshKit.box(figure, Vector3(0.19, 0.68, 0.20), Vector3(-0.35, 1.13, 0), Color("#7a4c3b")).rotation.z = 0.27
+	MeshKit.box(figure, Vector3(0.18, 0.57, 0.21), Vector3(0.34, 1.49, 0.03), Color("#be9579")).rotation.z = -0.44
+	var mesh: Mesh = MeshKit.primitive_mesh(figure)
+	figure.free()
+	var transforms: Array[Transform3D] = []
+	for i: int in 9:
+		var angle: float = float(i) * 0.32 - 1.18
+		var radius: float = 6.4 + float(i % 2) * 1.4
+		var slot := Vector3(sin(angle) * radius, 0.0, cos(angle) * radius)
+		_crowd_slots.append(slot)
+		transforms.append(Transform3D(Basis(Vector3.UP, angle), slot))
+	_crowd = WorldDetail.batch(mesh, transforms)
+	_crowd.name = "AngryCrowd"
+	_revolt.add_child(_crowd)
+
+
+func _animate_crowd(delta: float) -> void:
+	_crowd_time += maxf(delta, WorldDetail.AMBIENT_INTERVAL)
+	for i: int in _crowd_slots.size():
+		var slot: Vector3 = _crowd_slots[i]
+		var sway: float = sin(_crowd_time * 7.0 + float(i) * 0.8)
+		var heading: float = atan2(slot.x, slot.z) + sway * 0.22
+		var basis := Basis.from_euler(Vector3(sway * 0.12, heading, 0.0))
+		_crowd.multimesh.set_instance_transform(i, Transform3D(basis, slot + Vector3.UP * maxf(0.0, sway) * 0.12))
 
 
 func _play_revolt_sound() -> void:

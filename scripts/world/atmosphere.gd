@@ -31,7 +31,8 @@ var _base_ambient_energy: float = 0.3
 var _base_sky: Array[Color] = []
 var _lights_dirty: bool = true
 var _preview_phase: float = -1.0
-var _base_sun_rotation: Vector3
+var _preview_sun_rotation: Vector3
+var _preview_sky: Array[Color] = []
 
 const TownVisual := preload("res://scripts/world/town_visual.gd")
 const BLOOM_DISTANCE := 135.0
@@ -49,7 +50,6 @@ func _ready() -> void:
 	if sun != null:
 		_base_sun_color = sun.light_color
 		_base_sun_energy = sun.light_energy
-		_base_sun_rotation = sun.rotation
 	if environment != null:
 		_base_ambient_color = environment.ambient_light_color
 		_base_ambient_energy = environment.ambient_light_energy
@@ -167,15 +167,21 @@ func _process(delta: float) -> void:
 func set_preview_phase(value: float) -> void:
 	var was_previewing: bool = _preview_phase >= 0.0
 	_preview_phase = value
-	if sun != null:
-		sun.rotation = _base_sun_rotation
+	if value >= 0.0 and not was_previewing:
+		if sun != null:
+			_preview_sun_rotation = sun.rotation
+		if sky_material != null:
+			_preview_sky = [sky_material.sky_top_color, sky_material.sky_horizon_color, sky_material.ground_horizon_color]
+	if sun != null and (was_previewing or value >= 0.0):
+		sun.rotation = _preview_sun_rotation
 		if value >= 0.0:
 			sun.rotation.x = -lerpf(9.0, 65.0, pow(maxf(0.0, -cos(TAU * value)), 0.6)) * PI / 180.0
 			sun.rotation.y += lerpf(-1.2, 1.2, value)
-	if was_previewing and value < 0.0 and sky_material != null and Settings.graphics_quality == Settings.GraphicsQuality.LOW:
-		sky_material.sky_top_color = _base_sky[0]
-		sky_material.sky_horizon_color = _base_sky[1]
-		sky_material.ground_horizon_color = _base_sky[1]
+	if was_previewing and value < 0.0 and not _preview_sky.is_empty():
+		sky_material.sky_top_color = _preview_sky[0]
+		sky_material.sky_horizon_color = _preview_sky[1]
+		sky_material.ground_horizon_color = _preview_sky[2]
+		_preview_sky.clear()
 	apply_now()
 
 

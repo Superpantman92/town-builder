@@ -62,14 +62,18 @@ func _ready() -> void:
 	_token.name = "Token"
 	add_child(_token)
 	_token.add_child(_make_banner(7.0))
-	MeshKit.box(_token, Vector3(4.2, 0.5, 0.2), Vector3(0, 8.2, 0), Color(0.08, 0.08, 0.1))
+	var bar_back: MeshInstance3D = MeshKit.box(_token, Vector3(4.2, 0.5, 0.2), Vector3(0, 8.2, 0), Color(0.08, 0.08, 0.1))
+	bar_back.layers = WorldDetail.HUD_LAYER
 	_bar_fill = MeshKit.box(_token, Vector3(4.0, 0.4, 0.25), Vector3(0, 8.2, 0), Color(0.3, 0.85, 0.35))
 	# Combat v3 (issue #161): veterancy chevrons under the banner bar.
 	for i: int in 3:
 		var chev: MeshInstance3D = MeshKit.box(_token, Vector3(1.6 - 0.3 * i, 0.22, 0.22), Vector3(0, 7.6 - 0.36 * i, 0), Color(0.89, 0.71, 0.29))
+		chev.layers = WorldDetail.HUD_LAYER
 		chev.visible = false
 		_chevrons.append(chev)
 	_label = Label3D.new()
+	_label.layers = WorldDetail.HUD_LAYER
+	_bar_fill.layers = WorldDetail.HUD_LAYER
 	_label.font = UiTheme.font(false)
 	_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_label.fixed_size = true
@@ -81,11 +85,13 @@ func _ready() -> void:
 	add_child(_label)
 	_alert = Node3D.new()
 	add_child(_alert)
-	MeshKit.box(_alert, Vector3(5.0, 0.15, 5.0), Vector3(0, 0.08, 0), Color(0.9, 0.1, 0.1))
+	var warning: MeshInstance3D = MeshKit.box(_alert, Vector3(5.0, 0.15, 5.0), Vector3(0, 0.08, 0), Color(0.9, 0.1, 0.1))
+	warning.layers = WorldDetail.HUD_LAYER
 	_alert.visible = false
 	_token.scale = Vector3.ONE * TOKEN_SCALE
 	# Selected: a wide gold plate that pulses (see sync), readable at any zoom.
 	_selected_ring = MeshKit.box(self, Vector3(7.0, 0.12, 7.0), Vector3(0, 0.06, 0), Color(0.89, 0.71, 0.29))
+	_selected_ring.layers = WorldDetail.HUD_LAYER
 	_selected_ring.visible = false
 
 

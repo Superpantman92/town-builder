@@ -29,6 +29,7 @@ var _hover_id: int = -1
 func _ready() -> void:
 	name = "CaravanLayer"
 	_routes = MeshInstance3D.new()
+	_routes.layers = WorldDetail.HUD_LAYER
 	_routes.name = "TradeRoutes"
 	_routes.mesh = _routes_mesh
 	var mat := StandardMaterial3D.new()

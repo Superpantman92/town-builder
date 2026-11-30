@@ -29,6 +29,7 @@ const DEFAULT_DISTANCE := 110.0
 var _dragging: bool = false
 var presentation_active: bool = false
 var _presentation_fov: float
+var _presentation_cull_mask: int
 var _glide: Tween
 var _shake_strength: float = 0.0
 var _shake_age: float = SHAKE_SECONDS
@@ -250,6 +251,8 @@ func begin_presentation() -> bool:
 	camera.h_offset = 0.0
 	camera.v_offset = 0.0
 	_presentation_fov = camera.fov
+	_presentation_cull_mask = camera.cull_mask
+	camera.cull_mask &= ~WorldDetail.HUD_LAYER
 	presentation_active = true
 	return true
 
@@ -259,6 +262,7 @@ func end_presentation() -> void:
 		return
 	presentation_active = false
 	camera.fov = _presentation_fov
+	camera.cull_mask = _presentation_cull_mask
 	mouse_seen = false
 	_apply()
 

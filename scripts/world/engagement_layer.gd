@@ -238,6 +238,7 @@ func _make_view(e: Engagement) -> Dictionary:
 	add_child(root)
 	var r: float = float(Defs.mil("engagement_radius"))
 	var ring := MeshInstance3D.new()
+	ring.layers = WorldDetail.HUD_LAYER
 	var torus := TorusMesh.new()
 	torus.inner_radius = r - 0.5
 	torus.outer_radius = r
@@ -250,6 +251,7 @@ func _make_view(e: Engagement) -> Dictionary:
 	ring.material_override = rm
 	root.add_child(ring)
 	var marker := Label3D.new()
+	marker.layers = WorldDetail.HUD_LAYER
 	marker.font = UiTheme.font(false)
 	marker.text = "BATTLE"
 	marker.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -270,12 +272,15 @@ func _make_view(e: Engagement) -> Dictionary:
 	MeshKit.box(bar, Vector3(10.4, 0.8, 0.2), Vector3.ZERO, Color(0.05, 0.05, 0.07))
 	var bar_a: MeshInstance3D = MeshKit.box(bar, Vector3(10, 0.6, 0.3), Vector3.ZERO, side_color(e, 0))
 	var bar_b: MeshInstance3D = MeshKit.box(bar, Vector3(10, 0.6, 0.3), Vector3.ZERO, side_color(e, 1))
+	for part: MeshInstance3D in bar.get_children():
+		part.layers = WorldDetail.HUD_LAYER
 	var v: Dictionary = {"engagement": e, "root": root, "marker": marker, "bar": bar, "bar_a": bar_a,
 		"bar_b": bar_b, "batches": {}, "indexed_soldiers": 0,
 		"balance_time": -1.0, "balance_count": -1, "detail_wait": 0.0, "fx_visible": false,
 		"sample_time": maxf(0.0, e.sim.time - e.sim.tick), "rout_step": -1}
 	if e.siege and e.sim.capture_mode:
 		var cring := MeshInstance3D.new()
+		cring.layers = WorldDetail.HUD_LAYER
 		cring.name = "CaptureRing"
 		var ct := TorusMesh.new()
 		ct.inner_radius = e.sim.capture_radius - 0.35
@@ -290,6 +295,7 @@ func _make_view(e: Engagement) -> Dictionary:
 		cring.visible = false
 		root.add_child(cring)
 		var cl := Label3D.new()
+		cl.layers = WorldDetail.HUD_LAYER
 		cl.font = UiTheme.font(false)
 		cl.name = "CaptureLabel"
 		cl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -637,6 +643,7 @@ func _sync_raids() -> void:
 		live[a.id] = true
 		if not _raid_labels.has(a.id):
 			var l := Label3D.new()
+			l.layers = WorldDetail.HUD_LAYER
 			l.font = UiTheme.font(false)
 			l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 			l.no_depth_test = true
@@ -677,6 +684,7 @@ func _build_borders() -> void:
 		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		var instance := MultiMeshInstance3D.new()
+		instance.layers = WorldDetail.HUD_LAYER
 		instance.name = id
 		instance.position = Game.roads.position_of(id)
 		instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

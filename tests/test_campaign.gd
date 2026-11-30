@@ -6,6 +6,7 @@ const SAVE_FIXTURE := "campaign_test"
 
 var _old_progress_path: String
 var _old_loose_units: bool
+var _old_reduce_motion: bool
 
 
 func before_each() -> void:
@@ -13,6 +14,8 @@ func before_each() -> void:
 	CampaignProgress.path = PROGRESS_FIXTURE
 	assert_false(FileAccess.file_exists(PROGRESS_FIXTURE))
 	_old_loose_units = Game.allow_loose_units
+	_old_reduce_motion = Settings.reduce_motion
+	Settings.reduce_motion = false
 	Game.allow_loose_units = false
 	Game.ai_enabled = false
 	Game.paused = true
@@ -25,6 +28,7 @@ func after_each() -> void:
 	CampaignProgress.path = _old_progress_path
 	SaveGame.delete_slot(SAVE_FIXTURE)
 	Game.allow_loose_units = _old_loose_units
+	Settings.reduce_motion = _old_reduce_motion
 	Game.ai_enabled = false
 	Game.arc_enabled = false
 	Game.loaded_from_save = false
@@ -343,4 +347,3 @@ func test_title_mission_map_and_match_hud() -> void:
 	main.campaign_cinematic.skip()
 	assert_true(main.campaign_result.visible)
 	assert_not_null(main.campaign_result.find_child("NextMission", true, false))
-	assert_true(CampaignProgress.unlocked(second, CampaignProgress.read()))

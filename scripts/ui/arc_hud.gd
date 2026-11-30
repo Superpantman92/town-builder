@@ -126,8 +126,9 @@ static func standings_text(crests: bool = false) -> String:
 		if Game.towns_held(o) == 0 and Game.crowns_of(o) == 0:
 			continue
 		var title_id: String = Game.title_of(o) if crests else ""
-		var crest: String = UiTheme.icon_bb(TitleCeremony.icon_id(title_id), 14) + " " if title_id != "" else ""
-		parts.append("%s%s %d" % [crest, Game.owner_name(o).trim_prefix("The "), Game.crowns_of(o)])
+		var gap: String = "\u00a0" if crests else " "
+		var crest: String = UiTheme.icon_bb(TitleCeremony.icon_id(title_id), 14) + gap if title_id != "" else ""
+		parts.append("%s%s%s%d" % [crest, Game.owner_name(o).trim_prefix("The "), gap, Game.crowns_of(o)])
 	return "  |  ".join(parts)
 
 

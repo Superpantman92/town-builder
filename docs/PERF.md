@@ -88,3 +88,19 @@ Chromium 158 ran the Godot 4.7.2 single-threaded web export at 1280 × 720 with 
 | Siege High, presentation pass | 1025.97 | 651.3 | 3698.1 | 10619.5 |
 
 The final Strategic Low samples used 5.0% fewer draw calls and took 1.7–2.0% more wall-clock time than the reference. Siege Low took 1.5% less time at the same draw count. The Medium and High samples preceded the empty-plot batching change. Medium and High add depth haze, ground texture, animated water and local plot detail. High enables bloom inside 135 m. Low keeps its flat terrain materials and skips the new post effects and marching dust. The renderer now reserves space for higher-priority names before drawing terrain icons, bakes scaffolding into up to two meshes per site, and batches empty plot pads by town. These timings measure the software renderer. Laptop GPU timing remains unmeasured.
+
+## Late-game spectacle (#207)
+
+Use `/?stress=late&frames=30&quality=low&spectacle=famine` to add a completed Royal Citadel, a Grand Market Hall scaffold, a half-built Great Cathedral, the Marshal crest and famine. Substitute `invasion`, `revolt` or `succession` to preview a different crisis. The desktop equivalent is `-- --stress-late --stress-frames=30 --stress-quality=low --stress-spectacle=famine`.
+
+The strategic samples ran in Chromium 158 at 1280 × 720 with WebGL 2 and ANGLE SwiftShader on a four-vCPU AMD EPYC 7763 runner. Each sample used the single-threaded GL Compatibility export, the Low preset at 80% 3D resolution, 30 warm-up frames and 30 measured frames. The three runs advanced five towns, ten armies and three battles to about 5.1 s. Frame times varied across the software-rendered runs. The draw counts show the change in rendering work independently of timing variance.
+
+| Strategic Low | Mean frame time (ms) | Draw calls | Nodes | Objects |
+| --- | ---: | ---: | ---: | ---: |
+| Presentation baseline, `1fd0151` | 785.10 | 673.2 | 3496.4 | 10241.4 |
+| Spectacle build, standard workload | 629.50 | 673.7 | 3507.1 | 10273.9 |
+| Spectacle build, wonders and famine | 668.67 | 687.7 | 3531.4 | 10339.2 |
+
+The added scenario drew 14 more calls per frame than the standard workload on the same build, including the crisis HUD. The closing ceremony had ended by the measurement window. A separate close siege run with revolt rendered the town fires and crowd alongside the three existing battles and an additional rebel army.
+
+Each wonder uses one baked surface per stage at either distance. A host town reuses its display as its project advances. The close and silhouette meshes switch at 135 m, and one light shaft serves the completion queue. Town ground tint instances share one mesh and material. Revolt torches and fires share a static mesh, the crowd uses one MultiMesh, and its pose updates cap at 12 Hz within 132 m. Revolt and invasion emitters use the graphics preset's particle budget and stop outside their range or camera frustum. Photo mode reads back the viewport once per capture.
