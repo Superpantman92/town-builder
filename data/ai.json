@@ -70,13 +70,14 @@
 		"warlord": {
 			"name": "The Warlord",
 			"attack_ratio": 0.9,
-			"ally_bias": -20,
+			"ally_bias": -5,
 			"trade_bias": 0.2,
 			"burn": true,
 			"prefers_forts": false,
-			"army_share": 1.0,
+			"army_share": 0.75,
 			"target_weakest": true,
 			"build": {
+				"wall": 3,
 				"military": 8,
 				"storehouse": 1,
 				"town_hall": 8,
