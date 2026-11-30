@@ -220,6 +220,7 @@ func new_game(seed_value: int = -1, p_difficulty: String = "", p_ai_count: int =
 	clock = 0.0
 	events.clear()
 	_log_last_text = ""
+	_log_last_at = -1000.0
 	_log_repeat = 1
 	_met.clear()
 	engagements.clear()
