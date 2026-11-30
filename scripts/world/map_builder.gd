@@ -8,7 +8,6 @@ const FORT_SCENE: PackedScene = preload("res://scenes/art/fort.tscn")
 const EXCHANGE_SCENE: PackedScene = preload("res://scenes/art/exchange.tscn")
 const PINE_SCENE: PackedScene = preload("res://scenes/art/pine_tree.tscn")
 const ROCK_SCENE: PackedScene = preload("res://scenes/art/rock.tscn")
-const MAP_HALF := 120.0
 const ROAD_WIDTH := 3.2
 const TREE_COUNT := 260
 const ROCK_COUNT := 70
@@ -31,7 +30,9 @@ func rebuild() -> void:
 
 func build() -> void:
 	var roads: RoadGraph = Game.roads
-	MeshKit.box(self, Vector3(MAP_HALF * 6.0, 1.0, MAP_HALF * 6.0), Vector3(0, -0.5, 0), Palette.GRASS)
+	var extent: float = Game.map_extent()
+	MeshKit.box(self, Vector3(extent * 6.0, 1.0, extent * 6.0), Vector3(0, -0.5, 0), Palette.GRASS)
+	MapScenery.build(self, Game.map_data)
 	_build_roads(roads)
 	for id: String in roads.nodes:
 		var n: Dictionary = roads.nodes[id]
@@ -63,6 +64,9 @@ func _build_roads(roads: RoadGraph) -> void:
 	for e: Array in roads.edges:
 		var a: Vector3 = roads.position_of(e[0])
 		var b: Vector3 = roads.position_of(e[1])
+		if Game.map_data.has("river") and Terrain.of_edge(e[0], e[1], roads) == "bridge":
+			MapScenery.bridge(self, a, b)
+			continue
 		var d: Vector3 = b - a
 		var mid: Vector3 = (a + b) / 2.0
 		MeshKit.box(self, Vector3(ROAD_WIDTH, 0.06, d.length()), mid + Vector3(0, 0.03, 0), Palette.ROAD, atan2(d.x, d.z))
@@ -92,14 +96,22 @@ static func is_clear(roads: RoadGraph, p: Vector3) -> bool:
 
 func _scatter(roads: RoadGraph) -> void:
 	var rng := RandomNumberGenerator.new()
-	rng.seed = 4242
+	rng.seed = 4242 if Game.map_style == MapGen.CLASSIC else Game.match_seed
+	var extent: float = Game.map_extent()
+	var scenery: Array = Game.map_data.get("landmarks", []) + Game.map_data.get("terrain_tiles", [])
+	var river: Dictionary = Game.map_data.get("river", {})
 	var tree_xf: Array[Transform3D] = []
 	var rock_xf: Array[Transform3D] = []
 	var tries: int = 0
 	while (tree_xf.size() < TREE_COUNT or rock_xf.size() < ROCK_COUNT) and tries < 6000:
 		tries += 1
-		var p := Vector3(rng.randf_range(-MAP_HALF, MAP_HALF), 0, rng.randf_range(-MAP_HALF, MAP_HALF))
+		var p := Vector3(rng.randf_range(-extent, extent), 0, rng.randf_range(-extent, extent))
 		if not is_clear(roads, p):
+			continue
+		if not river.is_empty() and distance_to_segment(p, MapGen.point(river["from"]),
+				MapGen.point(river["to"])) < float(river["width"]) * 0.5 + 3.0:
+			continue
+		if scenery.any(func(feature: Dictionary) -> bool: return p.distance_to(MapGen.point(feature["pos"])) < 10.0):
 			continue
 		var s: float = rng.randf_range(0.7, 1.4)
 		var xf := Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s, s, s)), p)

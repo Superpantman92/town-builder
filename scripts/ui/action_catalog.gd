@@ -350,7 +350,7 @@ static func disabled_reason(sel: Dictionary, id: String) -> String:
 				return "Build a Market"
 			if Game.trade_offers.size() >= TradeBoard.board_cap():
 				return "Trade board full (%d/%d)" % [Game.trade_offers.size(), TradeBoard.board_cap()]
-			var cap_offers: int = TradeBoard.max_offers_per_owner(Game.trader_level(Game.PLAYER_TOWN))
+			var cap_offers: int = Game.trade_offer_limit(Game.trader_level(Game.PLAYER_TOWN))
 			if Game.trade_offers_of(Game.PLAYER_TOWN).size() >= cap_offers:
 				return "You already have offers up (%d/%d)" % [Game.trade_offers_of(Game.PLAYER_TOWN).size(), cap_offers]
 		"new_army":

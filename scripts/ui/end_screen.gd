@@ -85,7 +85,7 @@ func _ready() -> void:
 	again.theme_type_variation = "GoldButton"
 	again.text = "Play again"
 	again.pressed.connect(func() -> void:
-		Game.new_game(-1, Game.difficulty, Game.ai_count)
+		Game.new_game(-1, Game.difficulty, Game.ai_count, Game.map_style, Game.map_size)
 		Game.paused = false
 		get_tree().change_scene_to_file(MAIN_SCENE))
 	row.add_child(again)

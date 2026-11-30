@@ -5,6 +5,7 @@
 		"open": {"name": "Open field", "short": "No modifiers"},
 		"forest": {"name": "Forest", "short": "Ranged accuracy -30%, no Skirmish kiting", "ranged_accuracy": 0.7, "no_kite": true},
 		"hill": {"name": "Hill", "short": "Defender holds the high ground: +15% damage, archers +15% range", "defender_dealt": 1.15, "defender_ranged_range": 1.15},
+		"pass": {"name": "Mountain pass", "short": "Narrow front (6 m) with +15% defender damage and archer range", "front_half_width": 3.0, "defender_dealt": 1.15, "defender_ranged_range": 1.15},
 		"ford": {"name": "River ford", "short": "Attackers cross on a narrow front (6 m), -5% damage while wading", "front_half_width": 3.0, "attacker_dealt": 0.95},
 		"bridge": {"name": "Bridge", "short": "Attackers cross on a very narrow front (4 m)", "front_half_width": 2.0}
 	},

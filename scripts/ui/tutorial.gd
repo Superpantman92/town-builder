@@ -27,7 +27,7 @@ const STEPS: Array[Dictionary] = [
 	{"id": "commander", "title": "Hire or level a commander", "highlight": "Actions",
 		"text": "Your first army came with a commander. Click the Military and open Commanders to hire a second, or win battles to level one up (level 3 picks a trait)."},
 	{"id": "crowns", "title": "Watch the crown strip", "highlight": "CrownStrip", "manual": true,
-		"text": "Crowns come from towns, forts, Town Hall levels, battle wins and milestones (top right). The first lord to the crown target wins, or hold 3 of the 4 towns. Good luck!"},
+		"text": "Crowns come from towns, forts, Town Hall levels, battle wins and milestones (top right). The first lord to the crown target wins, or hold at least three quarters of the towns. Good luck!"},
 ]
 
 ## Real seconds between state checks (signals also trigger a check).

@@ -99,13 +99,13 @@ func _axes() -> Array[Vector3]:
 
 func world_to_map(p: Vector3) -> Vector2:
 	var ax: Array[Vector3] = _axes()
-	var s: float = minf(size.x, size.y) / (2.0 * EXTENT)
+	var s: float = minf(size.x, size.y) / (2.0 * maxf(EXTENT, Game.map_extent() + 12.0))
 	return size / 2.0 + Vector2(p.dot(ax[0]), p.dot(ax[1])) * s
 
 
 func map_to_world(m: Vector2) -> Vector3:
 	var ax: Array[Vector3] = _axes()
-	var s: float = minf(size.x, size.y) / (2.0 * EXTENT)
+	var s: float = minf(size.x, size.y) / (2.0 * maxf(EXTENT, Game.map_extent() + 12.0))
 	var v: Vector2 = (m - size / 2.0) / s
 	return ax[0] * v.x + ax[1] * v.y
 
@@ -399,8 +399,18 @@ func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.16, 0.24, 0.16, 1.0))
 	if Game.roads == null:
 		return
+	var river: Dictionary = Game.map_data.get("river", {})
+	if not river.is_empty():
+		var start: Vector2 = world_to_map(MapGen.point(river["from"]))
+		var end: Vector2 = world_to_map(MapGen.point(river["to"]))
+		var width: float = start.distance_to(end) * float(river["width"]) / (2.0 * Game.map_extent())
+		draw_line(start, end, MapScenery.WATER, width, true)
 	for e: Array in Game.roads.edges:
-		draw_line(world_to_map(Game.roads.position_of(e[0])), world_to_map(Game.roads.position_of(e[1])), Palette.ROAD, 2.0)
+		var color: Color = Palette.ROAD
+		if not river.is_empty() and Terrain.of_edge(e[0], e[1], Game.roads) == "bridge":
+			color = UiTheme.BORDER
+		draw_line(world_to_map(Game.roads.position_of(e[0])), world_to_map(Game.roads.position_of(e[1])), color, 2.0)
+	_draw_landmarks()
 	for id: String in Game.roads.nodes:
 		var n: Dictionary = Game.roads.nodes[id]
 		if n["kind"] == "waypoint":
@@ -423,6 +433,37 @@ func _draw() -> void:
 	if show_legend:
 		_draw_legend()
 	draw_rect(Rect2(Vector2.ZERO, size), UiTheme.BORDER, false, 1.0)
+
+
+func _draw_landmarks() -> void:
+	var landmarks: Array = Game.map_data.get("landmarks", [])
+	if landmarks.is_empty():
+		return
+	var font: Font = UiTheme.font(false)
+	var font_size: int = 10
+	var color := Color("#f1dfb5")
+	var occupied: Array[Rect2] = []
+	for id: String in Game.roads.nodes:
+		if Game.roads.nodes[id]["kind"] != "waypoint":
+			var site: Vector2 = world_to_map(Game.roads.position_of(id))
+			occupied.append(Rect2(site - Vector2(9.0, 9.0), Vector2(18.0, 18.0)))
+	for marker: Dictionary in landmarks:
+		var p: Vector2 = world_to_map(MapGen.point(marker["pos"]))
+		var label: String = marker["name"]
+		var width: float = font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+		var label_x: float = clampf(p.x - width * 0.5, 2.0, maxf(2.0, size.x - width - 2.0))
+		var label_pos: Vector2 = Vector2(label_x, clampf(p.y - 6.0, 11.0, size.y - 3.0))
+		for offset: float in [-6.0, 13.0, -17.0, 24.0]:
+			var y: float = clampf(p.y + offset, 11.0, size.y - 3.0)
+			var box := Rect2(label_x, y - 9.0, width, 12.0)
+			if occupied.any(func(other: Rect2) -> bool: return box.intersects(other)):
+				continue
+			label_pos.y = y
+			occupied.append(box)
+			break
+		_draw_marker(p, "diamond", color, 3.0)
+		draw_string_outline(font, label_pos, label, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, 3, Color("#16201a"))
+		draw_string(font, label_pos, label, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)
 
 
 ## Issue #177: legend rows: every lord's colour, then the party marker

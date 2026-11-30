@@ -201,7 +201,7 @@ func refresh() -> void:
 			_board_info.text = "Build a Market to trade"
 		else:
 			_board_info.text = "Trader L%d · max %d · %d offers · %d live" % [
-				level, TradeBoard.max_offer(level), TradeBoard.max_offers_per_owner(level), Game.trade_offers.size()]
+				level, TradeBoard.max_offer(level), Game.trade_offer_limit(level), Game.trade_offers.size()]
 	for o: String in _rows:
 		var row: Dictionary = _rows[o]
 		var rel: int = Game.diplomacy.relation(Game.PLAYER_TOWN, o)

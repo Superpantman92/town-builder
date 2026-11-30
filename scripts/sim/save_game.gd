@@ -16,12 +16,12 @@ extends RefCounted
 ##
 ## Files are binary Variant blobs (`FileAccess.store_var`, no objects) under
 ## `user://saves/` (IndexedDB on the web): 3 manual slots and a 2-slot
-## autosave rotation. A header carries MAGIC + VERSION; anything else loads
-## as "incompatible save".
+## autosave rotation. A header carries MAGIC + VERSION and identifies the
+## migration needed for older saves.
 
 const MAGIC := "LUMBRIA_SAVE"
-## Bump when the graph layout changes in a way old saves cannot load.
-const VERSION := 1
+## Version 2 adds seeded maps. Version 1 matches migrate to Classic.
+const VERSION := 2
 const DIR := "user://saves"
 const MANUAL_SLOTS := 3
 const AUTOSAVE_SLOTS := 2
@@ -161,6 +161,11 @@ static func restore(game: Object, snap: Dictionary) -> String:
 		for n: String in props:
 			o.set(n, dec._dec(props[n]))
 	var root: Dictionary = snap["root"]
+	if not root.has("map_data"):
+		root = root.duplicate()
+		root["map_style"] = MapGen.CLASSIC
+		root["map_size"] = MapGen.NORMAL
+		root["map_data"] = MapGen.generate(0)
 	for n: String in root:
 		game.set(n, dec._dec(root[n]))
 	for o: Object in dec._objs:
@@ -289,7 +294,8 @@ static func describe(game: Object) -> Dictionary:
 	if game.has_method("towns_held"):
 		held = int(game.call("towns_held", "player"))
 	return {"clock": float(game.get("clock")), "difficulty": String(game.get("difficulty")),
-		"seed": int(game.get("match_seed")), "towns": held, "saved_unix": int(Time.get_unix_time_from_system())}
+		"seed": int(game.get("match_seed")), "map_style": String(game.get("map_style")),
+		"map_size": String(game.get("map_size")), "towns": held, "saved_unix": int(Time.get_unix_time_from_system())}
 
 
 ## Writes the match to `slot`. Returns "" or an error text.
@@ -319,7 +325,7 @@ static func read_header(slot: String) -> Dictionary:
 		return {"error": "Could not read the save"}
 	var h: Variant = f.get_var()
 	if typeof(h) != TYPE_DICTIONARY or String((h as Dictionary).get("magic", "")) != MAGIC \
-			or int((h as Dictionary).get("version", -1)) != VERSION:
+			or int((h as Dictionary).get("version", -1)) not in [1, VERSION]:
 		return {"error": INCOMPATIBLE}
 	return h
 
@@ -333,6 +339,8 @@ static func load_from(game: Object, slot: String) -> String:
 	if h.has("error"):
 		return String(h["error"])
 	var f := FileAccess.open(slot_path(slot), FileAccess.READ)
+	if f == null:
+		return "Could not read the save"
 	f.get_var()
 	var snap: Variant = f.get_var()
 	if typeof(snap) != TYPE_DICTIONARY:

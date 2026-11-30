@@ -549,7 +549,7 @@ Every match now has a goal, rising tension and a finish. Tuning lives in `data/v
 - 1 per battle won (max 3); 1 per 2 raids into enemy outskirts (max 2);
 - milestones, first lord only, +1 each: Great Walls (Wall L2), Grand Market (Market L2), Royal Treasury (600 gold), Great Host (30 units).
 
-Every lord starts with 3. **Win**: first to **12** crowns, or last lord holding a town, or the most crowns when the time limit (New Game: 30 / 45 / 60 min / unlimited, default 45) runs out. The classic "hold 3 of 4 towns" win and "last town lost" defeat stay. An AI win is a defeat; the end screen offers *Continue watching*. "Crown in danger" fires when a rival reaches 8 (target - 4).
+Every lord starts with 3. **Win**: first to **12** crowns, or last lord holding a town, or the most crowns when the time limit (New Game: 30 / 45 / 60 min / unlimited, default 45) runs out. The territory win requires at least three quarters of the towns (3 of 4 on Classic). Losing the last town remains a defeat. An AI win is a defeat; the end screen offers *Continue watching*. "Crown in danger" fires when a rival reaches 8 (target - 4).
 
 **World events** (`WorldEvents`, own seeded RNG): first at 5:00, then every 3-5 min, weighted pick, never two of a kind at once.
 | Event | Weight | Duration | Effect |
@@ -628,7 +628,7 @@ The 30/45/60-minute AI harness drove round 3; the full before/after tables and r
 
 ## 30. Save / Load, live battle panel, UX clarity (issue #170)
 
-- **Save / Load** (`SaveGame`, `scripts/sim/save_game.gd`): the whole match is saved as an object graph of every script variable reachable from `Game` (towns, forts, armies, engagements with every BattleSim soldier / projectile / morale value, commanders, AI controllers, order book, trade board, crowns, world events, rivalry, intel reports, clock, difficulty, all RNG seeds + states). Battles are saved exactly, so a loaded match replays the same ticks. Files: `user://saves/` (IndexedDB on the web), binary `store_var`, header `{magic, version 1, info}`; a wrong magic / version loads as "Incompatible save" and leaves the match untouched.
+- **Save / Load** (`SaveGame`, `scripts/sim/save_game.gd`): the whole match is saved as an object graph of every script variable reachable from `Game` (towns, forts, armies, engagements with every BattleSim soldier / projectile / morale value, commanders, AI controllers, order book, trade board, crowns, world events, rivalry, intel reports, clock, difficulty, all RNG seeds + states). Battles are saved exactly, so a loaded match replays the same ticks. Files: `user://saves/` (IndexedDB on the web), binary `store_var`, header `{magic, version 2, info}`. Version 1 saves load as Classic. Unsupported versions or invalid magic load as "Incompatible save" and leave the match untouched.
 - Slots: **3 manual** (pause menu Save / Load) + **2 autosaves** in rotation (oldest overwritten), every **120 s** of unpaused real time and on window focus-out / browser tab hidden (> 5 s since the last). Main menu: **Continue** (newest save of any slot) and **Load**, shown only when a readable save exists.
 - **Live battle panel**: click a battle on the map (inside the 40 m engagement ring), its minimap X, or press **.**. Shows both sides (commander + level, stance, veterancy rank), terrain, gate / capture %, live counts per unit type with health and morale bars, the last **6** COUNTER! / shield-wall / volley lines (repeats within **3 s** merge as "x3"), and a projected outcome bar = share of remaining fighting power (Σ hp × mean damage / interval × stance dealt).
 - **Mid-battle commands** (your armies): stance, **Retreat**, **Commit reserves** (nearest idle army within **140** map units: Attack for an enemy siege, Defend Walls for your own, Halt at the nearest road point for a road battle), **Focus target** (melee treat enemy ranged / siege as **0.4×** as far when choosing a target). Tuning: `data/tactics.json`.
@@ -714,3 +714,26 @@ All of this is cosmetic. No rule reads it, and a save holds no new state: the da
   - **Minimap legend:** hovering the minimap shows every lord's colour, the four party marker shapes and the battle mark.
 - **Licensed music slots:** `data/audio.json` → `music_files` maps calm/winter/tension/battle/victory/defeat to `res://assets/music/lumbria_music/` `music_peace_1.ogg`, `music_peace_2.ogg`, `music_tension.ogg`, `music_battle.ogg`, `sting_victory.ogg`, `sting_defeat.ogg` (the Artlist brief). A present file replaces that procedural layer or stinger; missing files fall back to the procedural score.
 - **Track swap for licensed music:** when any `lumbria_music/` file is present (`Music.uses_licensed_tracks()`), `MusicDirector.exclusive` makes only the current mood's track play (calm/winter, tension or battle) and moods crossfade over 3 s instead of layering drums over the calm theme; licensed tracks start from the top since their lengths differ.
+
+## 34. Seeded maps (issue #186)
+
+New Game previews the road network, towns, terrain, outskirts and landmarks for the selected style, size, number of rivals and seed. Random rolls a new numeric seed. Copy puts the numeric seed in the clipboard and selects it in the field. Restart uses the same map settings and seed. Play Again keeps the style, size and rival count and rolls a fresh seed. Saves store the original layout and its settings so active routes, terrain, and scenery survive loading.
+
+| Style | Layout and play |
+| --- | --- |
+| Classic | The original four-town layout and terrain. Reducing AI rivals leaves the other capitals dormant. |
+| Riverlands | A 12 m river divides the map. A central crossing reaches the Exchange, with additional bridge routes around it. Bridge terrain uses the existing 4 m battle front. |
+| Highlands | Radial roads through hills converge on the Exchange. Mountain-pass terrain combines the ford's 6 m battle front with the hill's +15% defender damage and archer range. |
+| Crossroads | Inner and outer road loops offer alternate routes. Each lord with a Market gets one additional live barter offer slot, under the shared board cap. |
+
+| Generated size | Towns with 1 / 2 / 3 AI rivals | Nominal town radius |
+| --- | --- | --- |
+| Small | 2 / 3 / 4 | 96 m |
+| Normal | 3 / 4 / 4 | 112 m |
+| Large | 4 / 5 / 6 | 136 m |
+
+Each lord starts with one capital. Extra generated towns start neutral with the standard town starting garrison and stock, without an AI controller. Generated territory victory requires at least three quarters of the towns, rounded up. Crown scoring and the two neutral forts use the existing rules.
+
+The seed rotates and varies the positions of the towns, roads and terrain. Every town connects by road to every site. The shortest road distance to the Exchange stays within 15% of the town average. Every town has the same 12 build-anywhere outskirts plots at the existing 30 m ring radius, giving equal access to wood, stone, iron and grain. These plots keep normal build and raid behavior.
+
+Standing Stones, Ruined Tower, Windmill Hill and Lake Shrine occupy free space clear of roads, settlements and outskirts. Each has a model and minimap label for orientation. Locations and visual details have no game-rule effects. See [MAPS.md](MAPS.md) for the headless playtest comparison.
