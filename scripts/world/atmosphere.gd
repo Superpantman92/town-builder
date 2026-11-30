@@ -13,6 +13,7 @@ var environment: Environment
 var sky_material: ProceduralSkyMaterial
 ## The map builder (sites by id), for light positions.
 var world: Node3D
+var camera_rig: CameraRig
 ## 0..1 how wintry the map looks right now (fades toward winter_target).
 var winter_amount: float = 0.0
 var winter_target: float = 0.0
@@ -31,6 +32,7 @@ var _base_sky: Array[Color] = []
 var _lights_dirty: bool = true
 
 const TownVisual := preload("res://scripts/world/town_visual.gd")
+const BLOOM_DISTANCE := 135.0
 
 
 func _ready() -> void:
@@ -92,6 +94,14 @@ func _exit_tree() -> void:
 
 func _apply_preset() -> void:
 	apply_presentation(environment, sun)
+	_update_bloom()
+
+
+func _update_bloom() -> void:
+	if environment != null and camera_rig != null:
+		var enabled: bool = Settings.graphics_quality == Settings.GraphicsQuality.HIGH and camera_rig.distance < BLOOM_DISTANCE
+		if environment.glow_enabled != enabled:
+			environment.glow_enabled = enabled
 
 
 ## Compatibility uses depth fog and the renderer's lightweight glow pass.
@@ -138,6 +148,7 @@ func _mark_lights(_a: Variant = null, _b: Variant = null, _c: Variant = null) ->
 
 
 func _process(delta: float) -> void:
+	_update_bloom()
 	var fade_s: float = float(DayNight.section("winter").get("fade_s", 4.0))
 	if winter_amount != winter_target:
 		set_winter_amount(move_toward(winter_amount, winter_target, delta / maxf(fade_s, 0.01)))

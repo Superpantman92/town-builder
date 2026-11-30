@@ -18,6 +18,7 @@ var _track_marks: Dictionary[String, MeshInstance3D] = {}
 var icons: Array[Sprite3D] = []
 var node_labels: Array[Label3D] = []
 var strategic: bool = false
+var _show_icons: bool = false
 var _labels: Array[SiteLabel] = []
 var _labels_dirty: bool = true
 
@@ -96,6 +97,7 @@ func build() -> void:
 	_route_marks = null
 	_track_marks.clear()
 	icons.clear()
+	_show_icons = false
 	node_labels.clear()
 	if Game.roads == null:
 		return
@@ -270,10 +272,10 @@ func _process(_delta: float) -> void:
 func set_strategic(on: bool) -> void:
 	strategic = on
 	var show_icons: bool = on and not SiteLabel.hidden_by_ui
-	if not icons.is_empty() and icons[0].visible == show_icons:
-		return
-	for s: Sprite3D in icons:
-		s.visible = show_icons
+	if _show_icons != show_icons:
+		_show_icons = show_icons
+		for icon: Sprite3D in icons:
+			icon.visible = _show_icons
 
 
 func _layout_labels(zoom: float) -> void:
@@ -296,6 +298,17 @@ func _layout_labels(zoom: float) -> void:
 		label.visible = rect.has_area() and view.encloses(rect) and not collides(rect, occupied)
 		if label.visible:
 			occupied.append(rect)
+	if _show_icons:
+		for icon: Sprite3D in icons:
+			var position_3d: Vector3 = icon.global_position
+			if camera.is_position_behind(position_3d):
+				icon.hide()
+				continue
+			var footprint: Vector2 = icon.texture.get_size() * icon.pixel_size * screen_scale
+			var rect := Rect2(camera.unproject_position(position_3d) - footprint * 0.5, footprint)
+			icon.visible = view.encloses(rect) and not collides(rect, occupied)
+			if icon.visible:
+				occupied.append(rect)
 
 
 static func collides(rect: Rect2, occupied: Array[Rect2]) -> bool:

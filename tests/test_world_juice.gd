@@ -35,6 +35,8 @@ func test_queued_foundation_rises_and_clears_on_completion() -> void:
 	var plot: int = _town.free_plot_for("woodcutter")
 	var target: String = Town.plot_target(plot)
 	var completions: int = Sfx.construction_completions
+	var pads: MultiMeshInstance3D = site.get_node("Content/EmptyPlotPads")
+	var before: int = pads.multimesh.visible_instance_count
 	assert_true(Game.request_build(_town.id, plot, "woodcutter"))
 	var scaffold: ConstructionSite = _scaffold(site, target)
 	assert_not_null(scaffold)
@@ -49,6 +51,7 @@ func test_queued_foundation_rises_and_clears_on_completion() -> void:
 	Game.step(duration / 2.0 + 0.01)
 	assert_null(_scaffold(site, target))
 	assert_not_null(site.get_node_or_null("Content/Plot%d/FieldPlot" % plot))
+	assert_eq(pads.multimesh.visible_instance_count, before - 1)
 	assert_eq(Sfx.construction_completions, completions + 1)
 	assert_gt(Sfx.construction_complete_stream.data.size(), 0)
 

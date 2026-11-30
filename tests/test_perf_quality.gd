@@ -357,6 +357,13 @@ func test_preset_gates_ground_water_plot_dressing_and_lighting() -> void:
 
 	Settings.set_option("graphics_quality", Settings.GraphicsQuality.HIGH)
 	assert_true(env.glow_enabled)
+	var rig: CameraRig = main.camera_rig
+	rig.distance = 260.0
+	main.atmosphere._update_bloom()
+	assert_false(env.glow_enabled, "strategic zoom skips the bloom pass")
+	rig.distance = 85.0
+	main.atmosphere._update_bloom()
+	assert_true(env.glow_enabled)
 	assert_eq(field_detail.visibility_range_end, 125.0)
 	main.atmosphere.set_winter_amount(1.0)
 	assert_gt(float(world._ground_finish.get_shader_parameter("snow_mix")), 0.0)

@@ -23,6 +23,8 @@ var _walls: Node3D
 var _gatehouse: Node3D
 var _hall: Node3D
 var _construction: Node3D
+var _pads: MultiMeshInstance3D
+static var _pad_mesh: BoxMesh
 var _life: TownLife
 var _town: Town
 var _accessible_palette: bool
@@ -84,6 +86,7 @@ func rebuild() -> void:
 	_build_hall()
 	for i: int in _town.plots.size():
 		_refresh_plot(i)
+	_build_empty_pads()
 	var capital: bool = town_id in ["player", "baron", "warlord", "merchant"]
 	var priority: SiteLabel.Priority = SiteLabel.Priority.CAPITAL if capital else SiteLabel.Priority.TOWN
 	var label := SiteLabel.new(_town.display_name, 44 if capital else 36, _lord_color().lightened(0.35), priority)
@@ -132,6 +135,7 @@ func _on_build_finished(id: String, target: String, level: int) -> void:
 				old_level = int(_shown_plots[index]["level"])
 				if _refresh_plot(index):
 					visual = _plots[index]
+					_update_empty_pads()
 	_sync_construction()
 	_refresh_life()
 	if visual != null:
@@ -149,6 +153,7 @@ func _on_fields_changed(id: String) -> void:
 		if _refresh_plot(index):
 			changed = true
 	if changed:
+		_update_empty_pads()
 		_refresh_life()
 
 
@@ -504,8 +509,6 @@ func _build_plot(root: Node3D, index: int, plot: Dictionary, inside: bool) -> vo
 	else:
 		_burn_seen.erase(index)
 	if building.is_empty() or level <= 0:
-		var pad := Vector3(2.8, 0.1, 2.4) if inside else Vector3(6.5, 0.1, 6.5)
-		MeshKit.box(root, pad, Vector3(0, 0.08, 0), PAD_COLOR)
 		return
 	if FIELD_IDS.has(building):
 		var field: Node3D = FIELD_SCENE.instantiate()
@@ -525,6 +528,37 @@ func _build_plot(root: Node3D, index: int, plot: Dictionary, inside: bool) -> vo
 		fire.size = 3.2 if inside else 6.5
 		fire.age = age
 		root.add_child(fire)
+
+
+## Empty pads keep the same footprint and draw as one batch per town.
+func _build_empty_pads() -> void:
+	if _pad_mesh == null:
+		_pad_mesh = BoxMesh.new()
+		_pad_mesh.material = MeshKit.material(PAD_COLOR)
+	var instances := MultiMesh.new()
+	instances.transform_format = MultiMesh.TRANSFORM_3D
+	instances.mesh = _pad_mesh
+	instances.instance_count = _town.plots.size()
+	_pads = MultiMeshInstance3D.new()
+	_pads.name = "EmptyPlotPads"
+	_pads.multimesh = instances
+	_pads.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_content.add_child(_pads)
+	_update_empty_pads()
+
+
+func _update_empty_pads() -> void:
+	var count: int = 0
+	for index: int in _shown_plots:
+		var plot: Dictionary = _shown_plots[index]
+		if not String(plot["building"]).is_empty() and int(plot["level"]) > 0:
+			continue
+		var root: Node3D = _plots[index]
+		var size: Vector3 = Vector3(2.8, 0.1, 2.4) if bool(plot["inside"]) else Vector3(6.5, 0.1, 6.5)
+		var at: Vector3 = root.position + Vector3.UP * 0.08
+		_pads.multimesh.set_instance_transform(count, Transform3D(root.basis.scaled_local(size), at))
+		count += 1
+	_pads.multimesh.visible_instance_count = count
 
 
 func _apply_plot_dressing(root: Node3D, plot: Dictionary) -> void:
