@@ -109,6 +109,10 @@ var difficulty: String = "normal"
 var ai_count: int = 3
 ## Seed the current match was started with (Restart replays it).
 var match_seed: int = 0
+var map_style: String = MapGen.CLASSIC
+var map_size: String = MapGen.NORMAL
+## The original layout (including scenery) stays intact through the match.
+var map_data: Dictionary = {}
 ## One AiController per AI town id (phase 4). Off in tests unless enabled.
 var ai: Dictionary = {}
 var ai_enabled: bool = false
@@ -175,7 +179,8 @@ func production_mult_for(owner: String) -> float:
 	return Difficulty.ai_income(difficulty)
 
 
-func new_game(seed_value: int = -1, p_difficulty: String = "", p_ai_count: int = -1) -> void:
+func new_game(seed_value: int = -1, p_difficulty: String = "", p_ai_count: int = -1,
+		p_map_style: String = MapGen.CLASSIC, p_map_size: String = MapGen.NORMAL) -> void:
 	if p_difficulty != "":
 		difficulty = p_difficulty
 	if p_ai_count >= 0:
@@ -184,6 +189,9 @@ func new_game(seed_value: int = -1, p_difficulty: String = "", p_ai_count: int =
 		rng.randomize()
 		seed_value = rng.randi() % 1000000
 	match_seed = seed_value
+	map_style = p_map_style if p_map_style in MapGen.STYLES else MapGen.CLASSIC
+	map_size = p_map_size if map_style != MapGen.CLASSIC and p_map_size in MapGen.SIZES else MapGen.NORMAL
+	map_data = MapGen.generate(match_seed, map_style, map_size, ai_count)
 	rng.seed = seed_value
 	clock = 0.0
 	events.clear()
@@ -211,8 +219,8 @@ func new_game(seed_value: int = -1, p_difficulty: String = "", p_ai_count: int =
 	stats = {"battles_won": 0, "battles_lost": 0, "units_trained": 0, "units_lost": 0, "gathered": 0.0}
 	towns.clear()
 	town_order.clear()
-	roads = RoadGraph.from_dict(Defs.map)
-	for t: Dictionary in Defs.map.get("towns", []):
+	roads = RoadGraph.from_dict(map_data)
+	for t: Dictionary in map_data["towns"]:
 		var town := Town.create_start(t["id"], t["name"], t["owner"], Color(t["color"]), bool(t.get("capital", true)))
 		towns[town.id] = town
 		town_order.append(town.id)
@@ -221,7 +229,7 @@ func new_game(seed_value: int = -1, p_difficulty: String = "", p_ai_count: int =
 	forts.clear()
 	armies.clear()
 	_next_army_id = 1
-	for f: Dictionary in Defs.map.get("forts", []):
+	for f: Dictionary in map_data["forts"]:
 		var node: Dictionary = roads.nodes[f["id"]]
 		forts[f["id"]] = Town.create_fort(f["id"], node["name"], f["garrison"], int(f["wall"]))
 	update_production_bonuses()
@@ -230,7 +238,7 @@ func new_game(seed_value: int = -1, p_difficulty: String = "", p_ai_count: int =
 	for id: String in town_order:
 		var t: Town = towns[id]
 		t.production_mult = production_mult_for(t.owner)
-		if t.owner != PLAYER_TOWN:
+		if t.owner != PLAYER_TOWN and t.owner != "neutral":
 			_scale_start_units(t)
 			# New Game "AI count": rivals past the count stay dormant (they
 			# grow and hold their walls but never form armies or march).
@@ -258,6 +266,10 @@ func _scale_start_units(t: Town) -> void:
 		var n: int = int(t.units[u])
 		if n > 0:
 			t.units[u] = maxi(1, roundi(n * m))
+
+
+func map_extent() -> float:
+	return float(map_data.get("extent", MapGen.BASE_EXTENT))
 
 
 func town(id: String) -> Town:
@@ -700,8 +712,9 @@ func all_owners() -> Array[String]:
 	for id: String in town_order:
 		if not out.has((towns[id] as Town).owner):
 			out.append((towns[id] as Town).owner)
-	for o: String in ["player", "baron", "warlord", "merchant"]:
-		if not out.has(o):
+	for start: Dictionary in map_data["towns"]:
+		var o: String = start["owner"]
+		if o != "neutral" and not out.has(o):
 			out.append(o)
 	return out
 
@@ -853,7 +866,7 @@ func update_production_bonuses() -> void:
 		var t: Town = towns[id]
 		var held: int = 0
 		for f: String in forts:
-			if (forts[f] as Town).owner == t.owner:
+			if t.owner != "neutral" and (forts[f] as Town).owner == t.owner:
 				held += 1
 		t.production_bonus = per * held
 
@@ -1106,12 +1119,20 @@ func towns_held(owner: String) -> int:
 	return n
 
 
-## Win: hold 3 of the 4 towns. Lose: hold none (capital fell, no other town).
+## The Classic target, scaled to the number of towns on generated maps.
+func town_victory_target() -> int:
+	var classic_target: int = int(Defs.ai.get("win_towns", 3))
+	if map_style == MapGen.CLASSIC:
+		return classic_target
+	return ceili(float(town_order.size()) * classic_target / (Defs.map["towns"] as Array).size())
+
+
+## Win by territory. Lose when the last town falls.
 func check_match_end() -> void:
 	if match_over:
 		return
 	var held: int = towns_held(PLAYER_TOWN)
-	if held >= int(Defs.ai.get("win_towns", 3)):
+	if held >= town_victory_target():
 		match_over = true
 		log_event("Victory! You hold %d towns." % held)
 		_arc_classic_end(true)
@@ -1481,6 +1502,10 @@ func ai_set_asks(town_id: String, force: bool = false) -> int:
 
 # --- Trade board (GDD section 7) --------------------------------------------
 
+func trade_offer_limit(level: int) -> int:
+	return TradeBoard.max_offers_per_owner(level) + int(map_data.get("extra_trade_offers", 0)) if level > 0 else 0
+
+
 func trader_level(town_id: String) -> int:
 	return TradeBoard.trader_level(town(town_id))
 
@@ -1575,7 +1600,7 @@ func trade_board_block_reason(town_id: String, give: String, want: String,
 	if trade_offers.size() >= TradeBoard.board_cap() and outbid.is_empty():
 		return "Trade board full"
 	var owner_offers: Array[Dictionary] = trade_offers_of(t.owner)
-	var max_owner: int = TradeBoard.max_offers_per_owner(level)
+	var max_owner: int = trade_offer_limit(level)
 	if owner_offers.size() >= max_owner:
 		var replaces_own: bool = false
 		for offer: Dictionary in outbid:
@@ -1622,7 +1647,7 @@ func trade_board_block_multi_reason(town_id: String, give: String, give_amount: 
 	var worse: Array[Dictionary] = _offers_outbid_by_multi(give, 1, rows)
 	if trade_offers.size() >= TradeBoard.board_cap() and worse.is_empty():
 		return "Trade board full"
-	var max_owner: int = TradeBoard.max_offers_per_owner(level)
+	var max_owner: int = trade_offer_limit(level)
 	if trade_offers_of(t.owner).size() >= max_owner:
 		var replaces_own: bool = false
 		for old: Dictionary in worse:
@@ -2045,7 +2070,7 @@ func ai_post_trade(town_id: String, force: bool = false) -> Dictionary:
 	var cfg: Dictionary = TradeBoard.config()
 	if not force and clock + 0.000001 < float(cfg.get("ai_first_offer_s", 90.0)):
 		return {}
-	if trade_offers_of(t.owner).size() >= TradeBoard.max_offers_per_owner(TradeBoard.trader_level(t)):
+	if trade_offers_of(t.owner).size() >= trade_offer_limit(TradeBoard.trader_level(t)):
 		return {}
 	if trade_offers.size() >= TradeBoard.board_cap():
 		return {}
@@ -2186,7 +2211,7 @@ func ally_slots(owner: String) -> int:
 
 ## "" when `from_owner` may propose an alliance to `to_owner` now.
 func alliance_block_reason(from_owner: String, to_owner: String) -> String:
-	if from_owner == to_owner or _first_town_of(to_owner) == null:
+	if from_owner == to_owner or to_owner == "neutral" or _first_town_of(to_owner) == null:
 		return "No such rival"
 	if diplomacy.allied(from_owner, to_owner):
 		return "Already allied"
@@ -3027,7 +3052,7 @@ func _start_engagement(a: Army, pa: Vector3, b: Army, pb: Vector3, site_id: Stri
 	var e := Engagement.create(_next_engagement_id, a, pa, town(a.origin), b, pb, town(b.origin), rng.randi())
 	_next_engagement_id += 1
 	e.site_id = site_id
-	e.set_terrain(Terrain.of_node(site_id) if site_id != "" else Terrain.of_army(b, roads))
+	e.set_terrain(Terrain.of_node(site_id, roads) if site_id != "" else Terrain.of_army(b, roads))
 	a.engagement_id = e.id
 	b.engagement_id = e.id
 	engagements.append(e)
@@ -3863,7 +3888,7 @@ func best_intercept_node(attacker: Army, defender: Army) -> String:
 		if def_t + float(Defs.mil("deploy_time")) < att_t:
 			# Combat v3 (issue #161): hold the best ground in reach (hill,
 			# ford or bridge favour the defender), else the first spot.
-			if Terrain.value(Terrain.of_node(n), "defender_dealt", 1.0) > 1.0 or Terrain.value(Terrain.of_node(n), "front_half_width", 0.0) > 0.0:
+			if Terrain.value(Terrain.of_node(n, roads), "defender_dealt", 1.0) > 1.0 or Terrain.value(Terrain.of_node(n, roads), "front_half_width", 0.0) > 0.0:
 				return n
 			if first == "":
 				first = n
@@ -4198,10 +4223,10 @@ func _on_commander_down(engagement_id: int, army_id: int, killed: bool, world_po
 
 ## Combat v3 pre-attack preview: terrain at the target and along the route.
 func _preview_terrain(out: Dictionary, target: String) -> void:
-	var t: String = Terrain.of_node(target)
+	var t: String = Terrain.of_node(target, roads)
 	out["terrain"] = t
 	out["terrain_name"] = Terrain.display_name(t)
-	var along: Array[Dictionary] = Terrain.along(out.get("path", []))
+	var along: Array[Dictionary] = Terrain.along(out.get("path", []), roads)
 	out["route_terrain"] = along
 	var parts: PackedStringArray = []
 	for seg: Dictionary in along:
@@ -4267,7 +4292,7 @@ func _arc_reset() -> void:
 		trade_completed.connect(_arc_on_trade)
 
 
-## The four lords that can win (player + AI rivals, dormant ones included).
+## Lords in the match, including dormant Classic rivals.
 func lords() -> Array[String]:
 	var out: Array[String] = []
 	for o: String in all_owners():
@@ -5021,7 +5046,7 @@ func _joint_target(a: String, b: String) -> String:
 func treaty_block_reason(from: String, to: String, kind: String, terms: Dictionary = {}) -> String:
 	if match_over:
 		return "The match is over"
-	if from == to or _first_town_of(to) == null or _first_town_of(from) == null:
+	if from == to or to == "neutral" or _first_town_of(to) == null or _first_town_of(from) == null:
 		return "No such lord"
 	if not Treaties.KINDS.has(kind):
 		return "Unknown treaty"

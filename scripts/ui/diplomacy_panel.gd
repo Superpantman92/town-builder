@@ -10,9 +10,10 @@ const RES: Array[String] = ["wood", "stone", "iron", "grain"]
 const DEALS: Array = [["Non-aggression pact", "pact", ""], ["Alliance", "alliance", ""],
 	["Offer tribute", "tribute", "from"], ["Demand tribute", "tribute", "to"], ["Trade deal", "trade_deal", ""],
 	["Joint attack on", "joint_attack", ""], ["Ceasefire", "ceasefire", ""]]
-const LORDS: Array[String] = ["player", "baron", "warlord", "merchant"]
 
 var _rows: Dictionary = {}
+var _lords: Array[String] = []
+var _rivals: Array[String] = []
 var _offer_to: OptionButton
 var _give: OptionButton
 var _want: OptionButton
@@ -43,8 +44,12 @@ func _ready() -> void:
 	outer.add_child(trade_box)
 	relations_box.visible = section != "trade"
 	trade_box.visible = section != "diplomacy"
+	var lords_on_map: Array[String] = Game.lords()
+	_rivals = RIVALS.filter(func(owner: String) -> bool: return lords_on_map.has(owner))
+	_lords = [Game.PLAYER_TOWN]
+	_lords.append_array(_rivals)
 	var col: VBoxContainer = relations_box
-	for o: String in RIVALS:
+	for o: String in _rivals:
 		var row := HBoxContainer.new()
 		col.add_child(row)
 		var n := Label.new()
@@ -75,7 +80,7 @@ func _ready() -> void:
 		var target := OptionButton.new()
 		target.focus_mode = Control.FOCUS_NONE
 		target.tooltip_text = "Target of a joint attack"
-		for l: String in LORDS:
+		for l: String in _lords:
 			target.add_item("You" if l == "player" else Game.owner_name(l))
 		trow.add_child(target)
 		var send := _btn(trow, "Propose deal", "Propose this treaty; the lord judges power, crowns, grudges and trade", func() -> void: _propose_deal(o))
@@ -105,7 +110,7 @@ func _ready() -> void:
 	var offer := HBoxContainer.new()
 	col.add_child(offer)
 	offer.add_child(_lbl("Offer to"))
-	_offer_to = _options(offer, RIVALS)
+	_offer_to = _options(offer, _rivals)
 	_give_amt = _spin(offer, 20)
 	_give = _options(offer, RES)
 	offer.add_child(_lbl("for"))
@@ -154,7 +159,7 @@ func deal_for(o: String) -> Dictionary:
 	if kind == "tribute":
 		terms = {"payer": String(d[2]), "gold_per_min": int(Treaties.num("tribute_gold_per_min", 3))}
 	elif kind == "joint_attack":
-		terms = {"target": LORDS[(row["target"] as OptionButton).selected]}
+		terms = {"target": _lords[(row["target"] as OptionButton).selected]}
 	return {"kind": kind, "terms": terms}
 
 
@@ -189,7 +194,7 @@ func _process(_delta: float) -> void:
 
 ## Trade with a rival from its town card: preselects it as the partner.
 func set_partner(owner: String) -> void:
-	var i: int = RIVALS.find(owner)
+	var i: int = _rivals.find(owner)
 	if i >= 0:
 		_offer_to.select(i)
 
@@ -201,7 +206,7 @@ func refresh() -> void:
 			_board_info.text = "Build a Market to trade"
 		else:
 			_board_info.text = "Trader L%d · max %d · %d offers · %d live" % [
-				level, TradeBoard.max_offer(level), TradeBoard.max_offers_per_owner(level), Game.trade_offers.size()]
+				level, TradeBoard.max_offer(level), Game.trade_offer_limit(level), Game.trade_offers.size()]
 	for o: String in _rows:
 		var row: Dictionary = _rows[o]
 		var rel: int = Game.diplomacy.relation(Game.PLAYER_TOWN, o)
@@ -236,7 +241,7 @@ func _gift(o: String) -> void:
 
 
 func _post_offer() -> bool:
-	var target: String = RIVALS[_offer_to.selected]
+	var target: String = _rivals[_offer_to.selected]
 	var to_town: Town = Game._first_town_of(target)
 	if to_town == null:
 		return _say(false, "", "No such town")
@@ -275,7 +280,7 @@ func _options(parent: Control, items: Array[String]) -> OptionButton:
 	var ob := OptionButton.new()
 	ob.focus_mode = Control.FOCUS_NONE
 	for i: String in items:
-		ob.add_item(Game.owner_name(i) if RIVALS.has(i) else i.capitalize())
+		ob.add_item(Game.owner_name(i) if _rivals.has(i) else i.capitalize())
 	parent.add_child(ob)
 	return ob
 

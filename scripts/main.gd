@@ -121,6 +121,9 @@ func _ready() -> void:
 	hover_card = HoverCard.new()
 	hover_card.theme = UiTheme.get_theme()
 	$UI.add_child(hover_card)
+	var map_extent: float = Game.map_extent()
+	camera_rig.bounds = maxf(camera_rig.bounds, map_extent)
+	camera_rig.max_distance *= map_extent / MapGen.BASE_EXTENT
 	focus_player()
 	camera_rig.edge_pan = Settings.edge_scroll
 	Settings.changed.connect(_on_settings_changed)

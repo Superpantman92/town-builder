@@ -8,10 +8,13 @@ var nodes: Dictionary = {}
 var adjacency: Dictionary = {}
 ## Each edge as [a, b].
 var edges: Array = []
+## Generated terrain assignments. An empty dictionary uses Classic terrain.
+var terrain: Dictionary = {}
 
 
 static func from_dict(data: Dictionary) -> RoadGraph:
 	var g := RoadGraph.new()
+	g.terrain = (data.get("terrain", {}) as Dictionary).duplicate(true)
 	for n: Dictionary in data.get("nodes", []):
 		var p: Array = n["pos"]
 		g.add_node(n["id"], Vector3(float(p[0]), float(p[1]), float(p[2])), n.get("kind", "waypoint"), n.get("name", ""))

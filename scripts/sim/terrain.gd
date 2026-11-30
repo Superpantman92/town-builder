@@ -37,15 +37,17 @@ static func default_type() -> String:
 
 
 ## Terrain at a road node (town, fort, waypoint).
-static func of_node(node_id: String) -> String:
-	return String(cfg().get("nodes", {}).get(node_id, default_type()))
+static func of_node(node_id: String, roads: RoadGraph = null) -> String:
+	var sites: Dictionary = roads.terrain if roads != null and not roads.terrain.is_empty() else cfg()
+	return String(sites.get("nodes", {}).get(node_id, default_type()))
 
 
 ## Terrain on the road edge a-b (either order).
-static func of_edge(a: String, b: String) -> String:
+static func of_edge(a: String, b: String, roads: RoadGraph = null) -> String:
 	if a == b:
-		return of_node(a)
-	var edges: Dictionary = cfg().get("edges", {})
+		return of_node(a, roads)
+	var sites: Dictionary = roads.terrain if roads != null and not roads.terrain.is_empty() else cfg()
+	var edges: Dictionary = sites.get("edges", {})
 	if edges.has(a + "|" + b):
 		return String(edges[a + "|" + b])
 	return String(edges.get(b + "|" + a, default_type()))
@@ -57,23 +59,23 @@ static func of_army(a: Army, roads: RoadGraph, node_snap: float = 4.0) -> String
 	if a == null:
 		return default_type()
 	if a.off_road or a.path.size() < 2:
-		return of_node(a.location())
+		return of_node(a.location(), roads)
 	var e: Array[String] = a.current_edge()
 	if e[0] == e[1]:
-		return of_node(e[0])
+		return of_node(e[0], roads)
 	var p: Vector3 = a.position(roads)
 	for n: String in e:
 		if roads.nodes.has(n) and roads.position_of(n).distance_to(p) <= node_snap:
-			return of_node(n)
-	return of_edge(e[0], e[1])
+			return of_node(n, roads)
+	return of_edge(e[0], e[1], roads)
 
 
 ## Terrain along a path: [{"from", "to", "terrain"}] for every non-open edge,
 ## plus the end node when it is not open (pre-attack preview).
-static func along(path: Array) -> Array[Dictionary]:
+static func along(path: Array, roads: RoadGraph = null) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for i: int in range(1, path.size()):
-		var t: String = of_edge(String(path[i - 1]), String(path[i]))
+		var t: String = of_edge(String(path[i - 1]), String(path[i]), roads)
 		if t != OPEN:
 			out.append({"from": String(path[i - 1]), "to": String(path[i]), "terrain": t})
 	return out

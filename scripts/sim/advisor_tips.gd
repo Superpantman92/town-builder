@@ -106,7 +106,7 @@ func candidates(game: Node) -> Array[Dictionary]:
 	for a: Army in game.armies_of(me):
 		if a.state != Army.State.MARCHING:
 			continue
-		for seg: Dictionary in Terrain.along(a.path):
+		for seg: Dictionary in Terrain.along(a.path, game.roads):
 			if String(seg["terrain"]) == "hill":
 				out.append({"id": "hill_ahead", "title": "Hills on the road",
 					"text": "%s marches past hills. On a hill the defender gets +15%% damage and archers reach further: avoid attacking uphill, or meet the enemy there yourself." % a.name})

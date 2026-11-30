@@ -12,6 +12,7 @@ var _pending: bool = true
 var _seeds: int = 6
 var _minutes: float = 30.0
 var _seed_base: int = 1000
+var _map_style: String = "classic"
 var _player_ai: bool = true
 ## Issue #164: match arc on by default; --time-limit <min> (0 = none), --no-arc.
 var _arc: bool = true
@@ -45,6 +46,11 @@ func _initialize() -> void:
 				i += 1
 				value = args[i]
 			_seed_base = int(value)
+		elif arg == "--map":
+			if value == "" and i + 1 < args.size():
+				i += 1
+				value = args[i]
+			_map_style = value.to_lower()
 		elif arg == "--player-idle":
 			_player_ai = false
 		elif arg == "--player":
@@ -85,14 +91,20 @@ func _run() -> void:
 	# Load at run time: dependencies compiled before the autoloads are
 	# registered in --script mode cannot resolve the Game / Defs names.
 	var runner_script: GDScript = load("res://tools/playtest_runner.gd")
+	if not runner_script.valid_map_style(_map_style):
+		printerr("Unknown map style '%s'. Use Classic, Riverlands, Highlands or Crossroads." % _map_style)
+		quit(2)
+		return
 	var runner: RefCounted = runner_script.new()
+	runner.map_style = _map_style
 	runner.seed_base = seed_base
 	runner.player_ai = player_ai
 	runner.player_mode = _player_mode
 	runner.difficulty = difficulty
 	runner.match_arc = _arc
 	runner.time_limit_min = _time_limit
-	print("Playtest: %d seed(s) x %.0f min, player: %s, difficulty: %s" % [seeds, minutes, _player_mode if player_ai else "idle", difficulty])
+	print("Playtest: %d seed(s) x %.0f min, map: %s, player: %s, difficulty: %s" % [
+		seeds, minutes, _map_style.capitalize(), _player_mode if player_ai else "idle", difficulty])
 	var started: int = Time.get_ticks_msec()
 	var report: Dictionary = runner.run(seeds, minutes)
 	runner.shutdown()

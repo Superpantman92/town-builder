@@ -235,8 +235,9 @@ func difficulty() -> String:
 	return new_game.call("chosen_difficulty") if new_game != null else "normal"
 
 
-func start_game(seed_value: int = -1, p_difficulty: String = "", ai_count: int = 3) -> void:
-	Game.new_game(seed_value, p_difficulty if p_difficulty != "" else difficulty(), ai_count)
+func start_game(seed_value: int = -1, p_difficulty: String = "", ai_count: int = 3,
+		map_style: String = MapGen.CLASSIC, map_size: String = MapGen.NORMAL) -> void:
+	Game.new_game(seed_value, p_difficulty if p_difficulty != "" else difficulty(), ai_count, map_style, map_size)
 	# Issue #167: New Game's "Guided match" box replays the objective chain.
 	Game.guided_match = bool(new_game.call("guided_chosen"))
 	if Game.guided_match:

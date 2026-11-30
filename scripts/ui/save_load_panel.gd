@@ -42,7 +42,7 @@ static func slot_title(slot: String) -> String:
 	return "Slot %s" % slot.substr(4)
 
 
-## One line about a slot: "12:34 · Normal · 2 towns · seed 1234".
+## One line with the time, difficulty, map, towns held and seed.
 static func slot_summary(slot: String) -> String:
 	var h: Dictionary = SaveGame.read_header(slot)
 	if h.is_empty():
@@ -51,8 +51,12 @@ static func slot_summary(slot: String) -> String:
 		return String(h["error"])
 	var info: Dictionary = h["info"]
 	var held: int = int(info.get("towns", 0))
-	return "%s match time · %s · %d town%s · seed %d" % [Game.format_clock(float(info.get("clock", 0.0))),
-		String(info.get("difficulty", "normal")).capitalize(), held, "" if held == 1 else "s", int(info.get("seed", 0))]
+	var style: String = String(info.get("map_style", MapGen.CLASSIC))
+	var map_label: String = style.capitalize()
+	if style != MapGen.CLASSIC:
+		map_label += " (%s)" % String(info.get("map_size", MapGen.NORMAL)).capitalize()
+	return "%s · %s · %s · %d town%s · seed %d" % [Game.format_clock(float(info.get("clock", 0.0))),
+		String(info.get("difficulty", "normal")).capitalize(), map_label, held, "" if held == 1 else "s", int(info.get("seed", 0))]
 
 
 func slots() -> Array[String]:
