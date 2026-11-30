@@ -8,7 +8,7 @@
       "rivals": {"baron": "baron"},
       "features": ["economy"],
       "start": {
-        "stock": {"wood": 85, "stone": 65, "iron": 37, "grain": 80, "gold": 18},
+        "stock": {"wood": 125, "stone": 65, "iron": 37, "grain": 80, "gold": 18},
         "buildings": {"farm": 1}, "units": {}
       },
       "briefing": "Spring floods washed out Ashford’s old road. The Baron sends grain and a charter: rebuild the town before traders return to the river.",

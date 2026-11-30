@@ -174,6 +174,8 @@ static func restore(game: Object, snap: Dictionary, version: int = VERSION) -> S
 		var fresh := AllianceOps.new()
 		fresh.reset()
 		game.set("ops", fresh)
+	if not root.has("campaign"):
+		game.set("campaign", Campaign.new())
 	for n: String in root:
 		game.set(n, dec._dec(root[n]))
 	if not root.has("scouted_tracks"):
@@ -320,9 +322,13 @@ static func describe(game: Object) -> Dictionary:
 	var held: int = 0
 	if game.has_method("towns_held"):
 		held = int(game.call("towns_held", "player"))
-	return {"clock": float(game.get("clock")), "difficulty": String(game.get("difficulty")),
+	var info: Dictionary = {"clock": float(game.get("clock")), "difficulty": String(game.get("difficulty")),
 		"seed": int(game.get("match_seed")), "map_style": String(game.get("map_style")),
 		"map_size": String(game.get("map_size")), "towns": held, "saved_unix": int(Time.get_unix_time_from_system())}
+	var campaign: Campaign = game.get("campaign")
+	if campaign != null and campaign.active():
+		info["mission"] = campaign.mission_id
+	return info
 
 
 ## Writes the match to `slot`. Returns "" or an error text.

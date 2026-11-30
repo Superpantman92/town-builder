@@ -28,6 +28,7 @@ var combat_alert: Control
 var tut: Control
 var tips_card: Control
 var arc_hud: Control
+var campaign_result: ScreenPanel
 var lord_feed: LordFeed
 var _left_rail: ScrollContainer
 var _right_rail: ScrollContainer
@@ -92,24 +93,29 @@ func _ready() -> void:
 	combat_alert = preload("res://scripts/ui/combat_alert.gd").new()
 	$UI.add_child(combat_alert)
 	combat_alert.set_anchors_preset(Control.PRESET_TOP_LEFT, true)
-	tut = Tutorial.new()
-	_left_cards.add_child(tut)
-	tut.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	tips_card = preload("res://scripts/ui/advisor_tip_card.gd").new()
-	_left_cards.add_child(tips_card)
-	var end := EndScreen.new()
-	end.anchor_left = 0.5
-	end.anchor_right = 0.5
-	end.anchor_top = 0.5
-	end.anchor_bottom = 0.5
-	end.offset_left = -290.0
-	end.offset_right = 290.0
-	end.offset_top = -250.0
-	end.offset_bottom = 250.0
-	end.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	end.grow_vertical = Control.GROW_DIRECTION_BOTH
-	end.theme = UiTheme.get_theme()
-	$UI.add_child(end)
+	if Game.campaign.active():
+		_left_cards.add_child(CampaignGoals.new())
+		campaign_result = preload("res://scripts/ui/campaign_result.gd").new()
+		$UI.add_child(campaign_result)
+	else:
+		tut = Tutorial.new()
+		_left_cards.add_child(tut)
+		tut.set_anchors_preset(Control.PRESET_TOP_LEFT)
+		tips_card = preload("res://scripts/ui/advisor_tip_card.gd").new()
+		_left_cards.add_child(tips_card)
+		var end := EndScreen.new()
+		end.anchor_left = 0.5
+		end.anchor_right = 0.5
+		end.anchor_top = 0.5
+		end.anchor_bottom = 0.5
+		end.offset_left = -290.0
+		end.offset_right = 290.0
+		end.offset_top = -250.0
+		end.offset_bottom = 250.0
+		end.grow_horizontal = Control.GROW_DIRECTION_BOTH
+		end.grow_vertical = Control.GROW_DIRECTION_BOTH
+		end.theme = UiTheme.get_theme()
+		$UI.add_child(end)
 	Game.match_ended.connect(_on_match_ended)
 	arc_hud = preload("res://scripts/ui/arc_hud.gd").new()
 	arc_hud.set("minimap", ui.minimap)
@@ -272,7 +278,7 @@ func layout_overlays() -> Rect2:
 	if banner == null:
 		return Rect2()
 	var view: Vector2 = ui.get_viewport_rect().size
-	var modals: bool = ui.overlay_open()
+	var modals: bool = ui.overlay_open() or (campaign_result != null and campaign_result.visible)
 	_left_rail.visible = not modals
 	_right_rail.visible = not modals
 	banner.mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_DISABLED if modals else Control.MOUSE_BEHAVIOR_INHERITED
@@ -343,6 +349,8 @@ func layout_overlays() -> Rect2:
 ## cycles to the next formed army. Never issues an order, so Return / Recall
 ## and every other order button stay on the command panel.
 func select_army() -> Army:
+	if not Game.campaign.allows("military"):
+		return null
 	var current: int = int(ui.selection.get("army", -1)) if ui.selection.get("kind", "") == "own_army" else -1
 	var a: Army = ActionCatalog.primary_army(current)
 	if a == null:
@@ -483,6 +491,8 @@ func _input(event: InputEvent) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if campaign_result != null and campaign_result.visible:
+		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		var key: int = (event as InputEventKey).keycode
 		if key == KEY_QUESTION or (key == KEY_SLASH and (event as InputEventKey).shift_pressed):

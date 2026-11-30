@@ -94,7 +94,8 @@ func _rebuild(mode: String) -> void:
 		return
 	var keys: Array[String] = []
 	if mode != "overview":
-		keys = zone_building_ids(bool(t.plots[plot_index]["inside"]))
+		keys = zone_building_ids(bool(t.plots[plot_index]["inside"])).filter(
+			func(id: String) -> bool: return Game.campaign_build_allowed(t, id))
 	else:
 		keys = ["town_hall", "wall"]
 		for i: int in t.plots.size():

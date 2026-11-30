@@ -69,6 +69,8 @@ signal walls_changed(town_id: String)
 signal army_stance_changed(army_id: int, stance_id: String)
 signal ask_changed(town_id: String, resource: String)
 signal ui_milestone(id: String)
+signal campaign_goals_changed
+signal campaign_goal_completed(goal: Dictionary)
 
 ## Time controls 1x / 2x / 3x (P pauses). docs/REDESIGN_ARMIES_UI.md 1.8.
 ## Game speeds on keys 1 / 2 / 3 (data/economy.json "speeds": 1x, 2x, 4x).
@@ -145,6 +147,7 @@ var stress_test: bool = false
 var tutorial_done: bool = false
 ## Issue #167: the next match runs the guided objective chain (menu "Guided Match").
 var guided_match: bool = false
+var campaign := Campaign.new()
 ## Real-time battles on the map (Phase B1).
 var engagements: Array[Engagement] = []
 var _next_engagement_id: int = 1
@@ -185,7 +188,13 @@ func production_mult_for(owner: String) -> float:
 
 
 func new_game(seed_value: int = -1, p_difficulty: String = "", p_ai_count: int = -1,
-		p_map_style: String = MapGen.CLASSIC, p_map_size: String = MapGen.NORMAL) -> void:
+		p_map_style: String = MapGen.CLASSIC, p_map_size: String = MapGen.NORMAL,
+		mission_id: String = "", skip_story: bool = false) -> void:
+	campaign = Campaign.new()
+	campaign.mission_id = mission_id
+	campaign.story_skipped = skip_story
+	var mission: Dictionary = campaign.definition()
+	var roster: Dictionary = mission.get("rivals", {})
 	if p_difficulty != "":
 		difficulty = p_difficulty
 	if p_ai_count >= 0:
@@ -197,7 +206,7 @@ func new_game(seed_value: int = -1, p_difficulty: String = "", p_ai_count: int =
 	allow_loose_units = false
 	map_style = p_map_style if p_map_style in MapGen.STYLES else MapGen.CLASSIC
 	map_size = p_map_size if map_style != MapGen.CLASSIC and p_map_size in MapGen.SIZES else MapGen.NORMAL
-	map_data = MapGen.generate(match_seed, map_style, map_size, ai_count)
+	map_data = MapGen.generate(match_seed, map_style, map_size, ai_count, roster)
 	scouted_tracks.clear()
 	rng.seed = seed_value
 	clock = 0.0
@@ -229,6 +238,8 @@ func new_game(seed_value: int = -1, p_difficulty: String = "", p_ai_count: int =
 	roads = RoadGraph.from_dict(map_data)
 	for t: Dictionary in map_data["towns"]:
 		var town := Town.create_start(t["id"], t["name"], t["owner"], Color(t["color"]), bool(t.get("capital", true)))
+		if town.owner == PLAYER_TOWN:
+			Campaign.apply_start(town, mission.get("start", {}))
 		towns[town.id] = town
 		town_order.append(town.id)
 	for id: String in town_order:
@@ -238,7 +249,9 @@ func new_game(seed_value: int = -1, p_difficulty: String = "", p_ai_count: int =
 	_next_army_id = 1
 	for f: Dictionary in map_data["forts"]:
 		var node: Dictionary = roads.nodes[f["id"]]
-		forts[f["id"]] = Town.create_fort(f["id"], node["name"], f["garrison"], int(f["wall"]))
+		var fort: Dictionary = mission.get("fort_start", {}).get(f["id"], {})
+		forts[f["id"]] = Town.create_fort(f["id"], node["name"],
+			fort.get("garrison", f["garrison"]), int(fort.get("wall", f["wall"])))
 	update_production_bonuses()
 	ai.clear()
 	var active: int = 0
@@ -247,10 +260,14 @@ func new_game(seed_value: int = -1, p_difficulty: String = "", p_ai_count: int =
 		t.production_mult = production_mult_for(t.owner)
 		if t.owner != PLAYER_TOWN and t.owner != "neutral":
 			_scale_start_units(t)
+			Campaign.apply_start(t, mission.get("rival_start", {}).get(t.owner, {}))
 			# New Game "AI count": rivals past the count stay dormant (they
 			# grow and hold their walls but never form armies or march).
 			if active < ai_count:
-				ai[id] = AiController.new(id, t.owner)
+				var controller := AiController.new(id, t.owner)
+				if roster.has(t.owner):
+					controller.personality = Defs.ai["personalities"][roster[t.owner]]
+				ai[id] = controller
 				active += 1
 	selected_town = PLAYER_TOWN
 	advisor_reports.clear()
@@ -260,6 +277,11 @@ func new_game(seed_value: int = -1, p_difficulty: String = "", p_ai_count: int =
 	_next_advisor_report = float(Intel.config()["report_interval_s"])
 	_next_advisor_sample = _next_advisor_report - float(Intel.config()["report_delay_s"])
 	_arc_reset()
+	if campaign.active():
+		for owner: String in mission.get("relations", {}):
+			diplomacy.change(PLAYER_TOWN, owner, int(mission["relations"][owner]))
+		campaign.update(_campaign_facts())
+		_campaign_say("start")
 	match_started.emit()
 	trade_board_changed.emit()
 
@@ -355,7 +377,7 @@ func set_speed(value: float) -> void:
 
 func request_upgrade(town_id: String, target: String) -> bool:
 	var t: Town = town(town_id)
-	if t == null or not t.start_upgrade(target):
+	if t == null or not campaign_build_allowed(t, t.building_of(target)) or not t.start_upgrade(target):
 		return false
 	build_started.emit(town_id, target)
 	resources_changed.emit(town_id)
@@ -398,7 +420,7 @@ func request_repair(town_id: String, index: int) -> bool:
 ## Builds `building_id` on empty plot `index`.
 func request_build(town_id: String, index: int, building_id: String) -> bool:
 	var t: Town = town(town_id)
-	if t == null or not t.start_build(index, building_id):
+	if t == null or not campaign_build_allowed(t, building_id) or not t.start_build(index, building_id):
 		return false
 	build_started.emit(town_id, Town.plot_target(index))
 	fields_changed.emit(town_id)
@@ -423,7 +445,7 @@ func request_demolish(town_id: String, index: int) -> bool:
 ## player batch always joins the one army: "garrison" falls back to it.
 func request_training(town_id: String, unit_id: String, count: int, spawn_to: String = "", at_building: String = "") -> bool:
 	var t: Town = town(town_id)
-	if t == null:
+	if t == null or not campaign.allows("military"):
 		return false
 	if at_building != "" and Military.training_building(unit_id) != at_building:
 		return false
@@ -447,7 +469,7 @@ func cancel_training(town_id: String, building_id: String, index: int) -> bool:
 
 func request_research(town_id: String, line: String) -> bool:
 	var t: Town = town(town_id)
-	if t == null:
+	if t == null or not campaign.allows("military"):
 		return false
 	var ok: bool = Intel.start_research(t, line) if Intel.is_research(line) else Military.start_research(t, line)
 	if not ok:
@@ -544,6 +566,8 @@ func _pay_send_cost(from_town: String, p_units: Dictionary, mode: Army.Mode) -> 
 
 ## "" when the army can be sent, otherwise a short reason for the UI.
 func send_block_reason(from_town: String, target: String, p_units: Dictionary, mode: Army.Mode) -> String:
+	if not campaign.allows("military"):
+		return "Armies unlock in a later mission"
 	var t: Town = town(from_town)
 	var dest: Town = site(target)
 	if t == null or dest == null:
@@ -620,6 +644,8 @@ func send_army(from_town: String, target: String, p_units: Dictionary, mode: Arm
 ## "" when `targets` is a valid multi-target raid from `from_town`: 1-5
 ## {town_id, plot} outer plots of rival towns, each reachable by road.
 func raid_targets_block_reason(from_town: String, targets: Array, p_units: Dictionary = {}) -> String:
+	if not campaign.allows("military"):
+		return "Armies unlock in a later mission"
 	var max_targets: int = int(Defs.econ("raid_max_targets"))
 	if targets.is_empty():
 		return "Pick at least one tile"
@@ -900,8 +926,20 @@ func _process(delta: float) -> void:
 ## Advances the world by dt seconds of game time.
 func step(dt: float) -> void:
 	var remaining: float = dt
+	if campaign.active():
+		var left: float = campaign.time_left(clock)
+		if left == 0.0:
+			_campaign_step()
+			return
+		if left > 0.0:
+			remaining = minf(dt, left)
 	while remaining > 0.0 and not match_over:
 		var boundary: float = _next_advisor_sample if _advisor_sample.is_empty() else _next_advisor_report
+		if campaign.active() and clock < campaign.check_at and campaign.check_at < boundary:
+			var slice: float = minf(remaining, campaign.check_at - clock)
+			_step_world(slice)
+			remaining -= slice
+			continue
 		var until_boundary: float = boundary - clock
 		# Snap very small floating-point errors at the boundary (e.g. 60 FPS).
 		if remaining < until_boundary - 0.00000001:
@@ -1046,6 +1084,8 @@ func _step_world(dt: float) -> void:
 		for id: String in ai:
 			(ai[id] as AiController).update(dt)
 	_arc_step(dt)
+	if campaign.active():
+		_campaign_step()
 
 
 ## Sends a defending army from `from_town` to wait at road node `node_id` so
@@ -1154,6 +1194,11 @@ func check_match_end() -> void:
 	if match_over:
 		return
 	var held: int = towns_held(PLAYER_TOWN)
+	if campaign.active():
+		if held == 0:
+			campaign.update(_campaign_facts())
+			_finish_campaign(false, "defeat")
+		return
 	if held >= town_victory_target():
 		match_over = true
 		log_event("Victory! You hold %d towns." % held)
@@ -1311,6 +1356,8 @@ static func format_clock(seconds: float) -> String:
 
 ## "" when the player can post `give_amt` of `give` with their merchants.
 func trade_block_reason(from_town: String, give_amt: float) -> String:
+	if not campaign.allows("market"):
+		return "The Market unlocks in a later mission"
 	var t: Town = town(from_town)
 	if t == null or t.level("market") < 1:
 		return "Build a Market"
@@ -1350,7 +1397,7 @@ func propose_trade(from_town: String, to_town: String, give: String, give_amt: f
 
 func market_swap(town_id: String, give: String, want: String, amount: float) -> bool:
 	var t: Town = town(town_id)
-	if t == null or not Trade.swap(t, give, want, amount):
+	if t == null or not campaign.allows("market") or not Trade.swap(t, give, want, amount):
 		return false
 	resources_changed.emit(town_id)
 	return true
@@ -1358,6 +1405,8 @@ func market_swap(town_id: String, give: String, want: String, amount: float) -> 
 
 ## "" when this town can make the fixed Market swap, else a UI reason.
 func market_swap_block_reason(town_id: String, give: String, want: String, amount: float) -> String:
+	if not campaign.allows("market"):
+		return "The Market unlocks in a later mission"
 	return Trade.swap_block_reason(town(town_id), give, want, amount)
 
 
@@ -1366,6 +1415,8 @@ func market_swap_block_reason(town_id: String, give: String, want: String, amoun
 ## Sets a town's standing ask: N units for 1 gold. `reserve` < 0 keeps the
 ## automatic max(50, 25% of the storage cap) / grain upkeep reserve.
 func set_ask(town_id: String, resource: String, ratio: int, reserve: int = -1) -> Dictionary:
+	if not campaign.allows("market"):
+		return {}
 	var out: Dictionary = order_book.set_ask(town_id, resource, ratio, reserve)
 	if not out.is_empty():
 		ask_changed.emit(town_id, resource)
@@ -1403,6 +1454,8 @@ func market_value(resource: String, amount: float) -> float:
 ## Buys from the cheapest seller(s), never above bid L (N >= L); any price
 ## (L <= 0) also allows the Bank's 1.5g/unit fallback. See OrderBook.buy.
 func buy_resource(town_id: String, resource: String, amount: float, max_ratio_bid: int = 0) -> Dictionary:
+	if not campaign.allows("market"):
+		return {"bought": 0, "gold_spent": 0, "fills": []}
 	return order_book.buy(town_id, resource, amount, max_ratio_bid)
 
 
@@ -1417,6 +1470,8 @@ func bank_gain(town_id: String, resource: String, amount: float) -> int:
 
 ## "" when the Bank will buy `amount` now, else a short reason.
 func bank_block_reason(town_id: String, resource: String, amount: float) -> String:
+	if not campaign.allows("market"):
+		return "The Bank unlocks in a later mission"
 	return Bank.block_reason(town(town_id), resource, amount)
 
 
@@ -1424,9 +1479,11 @@ func bank_block_reason(town_id: String, resource: String, amount: float) -> Stri
 ## and no volume cap.
 func bank_sell(town_id: String, resource: String, amount: float) -> bool:
 	var t: Town = town(town_id)
-	if t == null or not Bank.sell(t, resource, amount):
+	if t == null or not campaign.allows("market") or not Bank.sell(t, resource, amount):
 		return false
 	if t.owner == PLAYER_TOWN:
+		if campaign.active() and t.level("market") > 0:
+			campaign.bank_sold[resource] = float(campaign.bank_sold.get(resource, 0.0)) + amount
 		log_event("Bank bought %d %s for %s" % [int(amount), resource, Currency.format(Bank.sell_gain(resource, amount))])
 	resources_changed.emit(town_id)
 	return true
@@ -1481,6 +1538,8 @@ func bank_sell_surplus_units(town_id: String) -> int:
 ## "List surplus" (docs section 16 D): set a standing ask for every resource
 ## at or above its reserve. Does not sell anything. Returns the rows listed.
 func list_surplus(town_id: String, resource: String = "") -> int:
+	if not campaign.allows("market"):
+		return 0
 	var t: Town = town(town_id)
 	if t == null:
 		return 0
@@ -1515,6 +1574,8 @@ static func list_reserve(_t: Town, resource: String) -> int:
 
 ## AI asks are refreshed every 30s; `force` skips the gate.
 func ai_set_asks(town_id: String, force: bool = false) -> int:
+	if not campaign.allows("market"):
+		return 0
 	var t: Town = town(town_id)
 	# Issue #187: an AI-run player town (AI-vs-AI playtest) lists its surplus
 	# with the player's List surplus reserve; a human player's asks stay theirs.
@@ -1612,6 +1673,8 @@ func _offers_outbid_by_multi(give: String, new_give_per_lot: int, accepts: Array
 ## "" when this player / AI town can post the offer, else a short UI reason.
 func trade_board_block_reason(town_id: String, give: String, want: String,
 		ratio: Vector2i, give_amount: float) -> String:
+	if not campaign.allows("market"):
+		return "The Market unlocks in a later mission"
 	var t: Town = town(town_id)
 	if t == null:
 		return "No town"
@@ -1654,6 +1717,8 @@ func trade_board_block_reason(town_id: String, give: String, want: String,
 ## "" when a v3 multi-accept offer can be posted, else a short UI reason.
 func trade_board_block_multi_reason(town_id: String, give: String, give_amount: float,
 		accepts: Array) -> String:
+	if not campaign.allows("market"):
+		return "The Market unlocks in a later mission"
 	var t: Town = town(town_id)
 	if t == null:
 		return "No town"
@@ -2013,6 +2078,8 @@ func _trade_log_line(moved: Dictionary, buyer: Town, seller: Town) -> String:
 ## Buys exactly one lot. Rejects (and charges nothing) when either store is
 ## full or the buyer cannot pay. Returns true when the lot moved.
 func take_trade_lot(offer_id: int, buyer_town_id: String = PLAYER_TOWN) -> bool:
+	if not campaign.allows("market"):
+		return false
 	var offer: Dictionary = trade_offer(offer_id)
 	if offer.is_empty():
 		return false
@@ -2036,6 +2103,8 @@ func take_trade_lot(offer_id: int, buyer_town_id: String = PLAYER_TOWN) -> bool:
 ## Takes every remaining lot the taker can afford/fit in one action. Bonuses
 ## are credited per lot and obey each town's rolling cap. Returns lots taken.
 func take_trade_all(offer_id: int, taker_town_id: String = PLAYER_TOWN) -> int:
+	if not campaign.allows("market"):
+		return 0
 	var offer: Dictionary = trade_offer(offer_id)
 	if offer.is_empty():
 		return 0
@@ -2208,6 +2277,8 @@ func ai_take_trade(town_id: String, force: bool = false) -> bool:
 ## Gift resources to another owner's capital (+1 relation per 5). Sends only
 ## what fits in the receiver's store and charges the giver for that amount.
 func gift(from_town: String, to_owner: String, resource: String, amount: float) -> bool:
+	if not campaign.allows("diplomacy"):
+		return false
 	var a: Town = town(from_town)
 	var b: Town = _first_town_of(to_owner)
 	if a == null or b == null or amount <= 0.0 or float(a.stock.get(resource, 0.0)) < amount:
@@ -2251,6 +2322,8 @@ func ally_slots(owner: String) -> int:
 
 ## "" when `from_owner` may propose an alliance to `to_owner` now.
 func alliance_block_reason(from_owner: String, to_owner: String) -> String:
+	if not campaign.allows("diplomacy"):
+		return "Diplomacy unlocks in a later mission"
 	if from_owner == to_owner or to_owner == "neutral" or _first_town_of(to_owner) == null:
 		return "No such rival"
 	if diplomacy.allied(from_owner, to_owner):
@@ -2606,6 +2679,8 @@ static func _clean_units(p_units: Dictionary) -> Dictionary:
 
 ## "" when a new army can form from `town_id`'s garrison with `p_units`.
 func create_block_reason(town_id: String, p_units: Dictionary) -> String:
+	if not campaign.allows("military"):
+		return "Armies unlock in a later mission"
 	var t: Town = town(town_id)
 	if t == null:
 		return "Unknown town"
@@ -2761,6 +2836,8 @@ func default_target(a: Army, order: Army.Order) -> String:
 
 ## "" when army `army_id` may take `order` towards `target` now.
 func order_block_reason(army_id: int, order: Army.Order, target: String = "", via: String = "") -> String:
+	if not campaign.allows("military"):
+		return "Armies unlock in a later mission"
 	var a: Army = army(army_id)
 	if a == null:
 		return "No such army"
@@ -2914,6 +2991,8 @@ func _on_order_reached(a: Army) -> void:
 				a.turn_home()
 		Army.Order.HALT:
 			a.station(a.order_target, Army.State.HALTED)
+			if campaign.active() and a.owner == PLAYER_TOWN and roads.nodes[a.order_target]["kind"] == "waypoint":
+				campaign.road_posts[a.order_target] = true
 		Army.Order.RETURN, Army.Order.RETREAT:
 			_arrive_home(a)
 
@@ -4069,8 +4148,10 @@ func _file_report(e: Engagement, win: int, extra: Dictionary) -> void:
 ## Sets an army's stance (launch or on the march; live fights take it at once).
 func set_army_stance(army_id: int, stance_id: String) -> bool:
 	var a: Army = army(army_id)
-	if a == null or not a.set_stance(stance_id):
+	if a == null or not campaign.allows("stances") or not a.set_stance(stance_id):
 		return false
+	if campaign.active() and a.owner == PLAYER_TOWN:
+		campaign.stances_used[stance_id] = true
 	var e: Engagement = engagement(a.engagement_id) if a.engagement_id >= 0 else null
 	if e != null:
 		e.apply_stance(a)
@@ -4430,6 +4511,8 @@ func crown_leader() -> String:
 
 ## Seconds left on the match clock, or -1 when unlimited.
 func time_left() -> float:
+	if campaign.active():
+		return campaign.time_left(clock)
 	return -1.0 if time_limit_min <= 0 else maxf(float(time_limit_min) * 60.0 - clock, 0.0)
 
 
@@ -4440,14 +4523,19 @@ func _arc_step(dt: float) -> void:
 	if g > _arc_gold_prev:
 		arc_stats["gold_earned"] = int(arc_stats["gold_earned"]) + g - _arc_gold_prev
 	_arc_gold_prev = g
-	_arc_events_step(dt)
-	_quiet_step()
-	rivalry.decay(dt)
-	_diplo_step(dt)
-	if clock >= _arc_check_at:
-		_arc_check_at = clock + float(Crowns.cfg().get("check_every_s", 1))
-		_arc_check_crowns()
-	crowns.sample(clock)
+	if campaign.allows("crowns"):
+		_arc_events_step(dt)
+		_quiet_step()
+	elif campaign.active():
+		_expire_world_events()
+	if campaign.allows("diplomacy"):
+		rivalry.decay(dt)
+		_diplo_step(dt)
+	if campaign.allows("crowns"):
+		if clock >= _arc_check_at or (campaign.active() and time_left() == 0.0):
+			_arc_check_at = clock + float(Crowns.cfg().get("check_every_s", 1))
+			_arc_check_crowns()
+		crowns.sample(clock)
 
 
 func _arc_units_by_owner() -> Dictionary:
@@ -4488,7 +4576,7 @@ func _arc_check_crowns() -> void:
 	_arc_rivalry_step(lead, lead_n)
 	if not crowns_changes_empty:
 		_diplo_crowns(lead)
-	if arc_watching:
+	if arc_watching or campaign.active():
 		return
 	var winner: String = crowns.target_winner(order)
 	if winner != "":
@@ -4562,7 +4650,7 @@ func _arc_raided(victim: String, raider: String, place: String) -> void:
 
 
 func _arc_hurt(victim: String, culprit: String, kind: String, place: String) -> void:
-	if not arc_enabled:
+	if not arc_enabled or not campaign.allows("diplomacy"):
 		return
 	if rivalry.hurt(victim, culprit, kind, place) == "swear" and victim != PLAYER_TOWN:
 		arc_stats["oaths"] = int(arc_stats.get("oaths", 0)) + 1
@@ -4573,7 +4661,7 @@ func _arc_hurt(victim: String, culprit: String, kind: String, place: String) -> 
 func _arc_on_trade(_offer_id: int, seller_town_id: String, taker_town_id: String, _sb: int, _tb: int) -> void:
 	var a: Town = town(seller_town_id)
 	var b: Town = town(taker_town_id)
-	if a != null and b != null:
+	if a != null and b != null and campaign.allows("diplomacy"):
 		rivalry.traded(a.owner, b.owner)
 
 
@@ -4786,10 +4874,14 @@ func _quiet_fire(kind: String) -> String:
 
 # --- World events ------------------------------------------------------------
 
-func _arc_events_step(dt: float) -> void:
+func _expire_world_events() -> void:
 	for e: Dictionary in world_events.expire(clock):
 		log_event("%s ends" % String(e["name"]))
 		world_event_ended.emit(e)
+
+
+func _arc_events_step(dt: float) -> void:
+	_expire_world_events()
 	if world_events.due(clock):
 		world_events.schedule_next(clock)
 		var kind: String = world_events.pick_kind()
@@ -4800,8 +4892,9 @@ func _arc_events_step(dt: float) -> void:
 
 
 ## Starts a world event now (also used by tests). Returns the active entry or {}.
-func start_world_event(kind: String, town_id: String = "") -> Dictionary:
-	var d: Dictionary = WorldEvents.def(kind)
+func start_world_event(kind: String, town_id: String = "", overrides: Dictionary = {}) -> Dictionary:
+	var d: Dictionary = WorldEvents.def(kind).duplicate()
+	d.merge(overrides, true)
 	if d.is_empty():
 		return {}
 	if town_id == "":
@@ -5334,6 +5427,8 @@ func _joint_target(a: String, b: String) -> String:
 
 ## "" when `from` may propose `kind` to `to` now.
 func treaty_block_reason(from: String, to: String, kind: String, terms: Dictionary = {}) -> String:
+	if not campaign.allows("diplomacy"):
+		return "Diplomacy unlocks in a later mission"
 	if match_over:
 		return "The match is over"
 	if from == to or to == "neutral" or _first_town_of(to) == null or _first_town_of(from) == null:
@@ -5593,7 +5688,7 @@ func treaties_with(owner: String, other: String) -> Array[Dictionary]:
 
 
 func _lord_say(owner: String, kind: String, vars: Dictionary = {}, force: bool = false) -> void:
-	if owner == PLAYER_TOWN or owner == "neutral" or owner == "bandits" or not arc_enabled:
+	if owner == PLAYER_TOWN or owner == "neutral" or owner == "bandits" or not arc_enabled or not campaign.allows("diplomacy"):
 		return
 	var v: Dictionary = vars.duplicate()
 	v["player"] = "my lord" if not v.has("player") else v["player"]
@@ -6713,3 +6808,123 @@ func transfer_partners(army_id: int) -> Array[Army]:
 		if b != a and b.name != "" and transfer_block_reason(a.id, b.id) == "":
 			out.append(b)
 	return out
+
+
+# --- The Road to the Crown --------------------------------------------------
+
+func start_campaign(mission_id: String, skip_story: bool = false) -> bool:
+	var mission: Dictionary = Campaign.mission(mission_id)
+	if mission.is_empty():
+		return false
+	guided_match = false
+	stress_test = false
+	loaded_from_save = false
+	arc_enabled = true
+	new_game(int(mission["seed"]), String(mission["difficulty"]), (mission["rivals"] as Dictionary).size(),
+		String(mission["style"]), String(mission["size"]), mission_id, skip_story)
+	set_speed(SPEEDS[0])
+	paused = false
+	return true
+
+
+func restart_match() -> void:
+	if campaign.active():
+		start_campaign(campaign.mission_id, campaign.story_skipped)
+	else:
+		new_game(match_seed, difficulty, ai_count, map_style, map_size)
+		paused = false
+
+
+func campaign_build_allowed(t: Town, building: String) -> bool:
+	return t.owner != PLAYER_TOWN or campaign.allows(Campaign.building_feature(building))
+
+
+func _campaign_facts() -> Dictionary:
+	var buildings: Dictionary = {}
+	var mission: Dictionary = campaign.definition()
+	var held_forts: int = 0
+	for id: String in forts:
+		if site(id).owner == PLAYER_TOWN:
+			held_forts += 1
+	var goals: Array = (mission.get("goals", []) as Array) + (mission.get("bonus", []) as Array)
+	for goal: Dictionary in goals:
+		if goal["type"] == "building":
+			var id: String = goal["building"]
+			for town_id: String in town_order:
+				var t: Town = town(town_id)
+				if t.owner == PLAYER_TOWN:
+					buildings[id] = maxi(int(buildings.get(id, 0)), t.level(id))
+	return {"building": buildings, "bank_sold": campaign.bank_sold, "trained": stats["units_trained"],
+		"road_posts": campaign.road_posts.size(), "stance": campaign.stances_used,
+		"raids_survived": campaign.raids_survived, "battle_wins": stats["battles_won"],
+		"forts": held_forts, "alliance": diplomacy.allies_of(PLAYER_TOWN), "crowns": crowns_of(PLAYER_TOWN)}
+
+
+func _campaign_say(beat: String) -> void:
+	if campaign.story_skipped:
+		return
+	var mission: Dictionary = campaign.definition()
+	var line: String = mission["story"].get(beat, "")
+	if line != "":
+		lord_message.emit(voice.speak(String(mission["lord"]), "campaign_" + beat, clock, line))
+
+
+func _campaign_step() -> void:
+	var out_of_time: bool = campaign.time_left(clock) == 0.0
+	if match_over or (clock < campaign.check_at and not out_of_time):
+		return
+	campaign.check_at = clock + Campaign.CHECK_EVERY_S
+	if towns_held(PLAYER_TOWN) == 0:
+		_finish_campaign(false, "defeat")
+		return
+	var mission: Dictionary = campaign.definition()
+	_campaign_raids(mission)
+	var old_rows: Array[Dictionary] = campaign.rows.duplicate()
+	var checked: Array[Dictionary] = campaign.update(_campaign_facts())
+	if campaign.rows != old_rows:
+		campaign_goals_changed.emit()
+	for goal: Dictionary in checked:
+		log_event("%s complete · %s" % ["Bonus" if goal["bonus"] else "Objective", goal["text"]])
+		campaign_goal_completed.emit(goal)
+	if campaign.won():
+		_finish_campaign(true, "objectives")
+	elif out_of_time:
+		_finish_campaign(false, "time")
+	elif campaign.allows("crowns") and crowns.target_winner(lords()) != "":
+		_finish_campaign(false, "crowns")
+	elif not campaign.mid_told and clock >= float(mission["mid_at_s"]):
+		campaign.mid_told = true
+		_campaign_say("mid")
+
+
+func _campaign_raids(mission: Dictionary) -> void:
+	var times: Array = mission.get("raid_times_s", [])
+	while campaign.next_raid < times.size() and clock >= float(times[campaign.next_raid]):
+		var e: Dictionary = start_world_event("bandits", PLAYER_TOWN, mission.get("raid_force", {}))
+		if e.is_empty():
+			break
+		campaign.raid_armies.append(int(e["army"]))
+		campaign.next_raid += 1
+	for id: int in campaign.raid_armies.duplicate():
+		var raider: Army = army(id)
+		if raider == null or raider.mode == Army.Mode.RETURN:
+			campaign.raid_armies.erase(id)
+			campaign.raids_survived += 1
+
+
+func _finish_campaign(won: bool, reason: String) -> void:
+	match_over = true
+	paused = true
+	match_winner = PLAYER_TOWN if won else (crown_leader() if reason == "crowns" else "")
+	match_reason = reason
+	_campaign_say("victory" if won else "defeat")
+	if won:
+		record_campaign_victory()
+	match_finished.emit(match_winner, match_reason)
+	match_ended.emit(won)
+
+
+func record_campaign_victory() -> Error:
+	if not campaign.active() or not match_over or match_winner != PLAYER_TOWN:
+		return ERR_INVALID_PARAMETER
+	return CampaignProgress.record(campaign.mission_id, campaign.stars())

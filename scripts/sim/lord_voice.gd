@@ -52,6 +52,11 @@ func say(owner: String, kind: String, clock: float, vars: Dictionary = {}, force
 	var text: String = String(pool[rng.randi() % pool.size()])
 	for k: String in vars:
 		text = text.replace("{%s}" % k, str(vars[k]))
+	return speak(owner, kind, clock, text)
+
+
+## Adds a scripted line to the same feed without drawing from the random pool.
+func speak(owner: String, kind: String, clock: float, text: String) -> Dictionary:
 	_last[owner] = clock
 	_last_kind["%s|%s" % [owner, kind]] = clock
 	var m: Dictionary = {"t": clock, "owner": owner, "kind": kind, "text": text}

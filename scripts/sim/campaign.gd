@@ -18,7 +18,7 @@ var raid_armies: Array[int] = []
 var raids_survived: int = 0
 var rows: Array[Dictionary] = []
 var announced: Dictionary = {}
-var check_at: float = 0.0
+var check_at: float = CHECK_EVERY_S
 
 
 static func missions() -> Array:

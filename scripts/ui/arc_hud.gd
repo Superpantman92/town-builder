@@ -128,10 +128,18 @@ static func goal_text(goal: Dictionary, clock: float) -> String:
 
 
 func refresh() -> void:
+	strip.visible = Game.campaign.allows("crowns")
 	standings.text = standings_text()
 	var left: float = Game.time_left()
+	clock_label.visible = not Game.campaign.active()
 	clock_label.text = "No limit" if left < 0.0 else "%s left" % Game.format_clock(left)
-	title.text = "Crowns · %d" % Crowns.target()
+	var target: int = Crowns.target()
+	if Game.campaign.active():
+		for goal: Dictionary in Game.campaign.definition()["goals"]:
+			if String(goal["type"]) == "crowns":
+				target = int(goal["target"])
+				break
+	title.text = "Crowns · %d" % target
 	var text: String = events_text()
 	event_panel.visible = text != ""
 	event_label.text = text
