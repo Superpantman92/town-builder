@@ -113,6 +113,7 @@ func _make_marker(t: Town, i: int, state: String) -> Dictionary:
 		ring.scale = Vector3(1.0, 0.25, 1.0)
 		ring.position.y = 0.25
 		ring.material_override = mat
+		ring.layers = WorldDetail.HUD_LAYER
 		root.add_child(ring)
 		var disc := MeshInstance3D.new()
 		var cyl := CylinderMesh.new()
@@ -123,6 +124,7 @@ func _make_marker(t: Town, i: int, state: String) -> Dictionary:
 		disc.mesh = cyl
 		disc.position.y = 0.17
 		disc.material_override = fill_mat
+		disc.layers = WorldDetail.HUD_LAYER
 		root.add_child(disc)
 	var gem: MeshInstance3D = null
 	if state == "open":
@@ -134,6 +136,7 @@ func _make_marker(t: Town, i: int, state: String) -> Dictionary:
 		gem.rotation.z = PI
 		gem.position.y = 2.6 if inside else 3.2
 		gem.material_override = mat
+		gem.layers = WorldDetail.HUD_LAYER
 		root.add_child(gem)
 	return {"root": root, "mat": mat, "fill": fill_mat, "state": state, "inside": inside, "gem": gem,
 		"scale": root.scale}
@@ -146,6 +149,7 @@ static func _bar(parent: Node3D, size: Vector3, pos: Vector3, mat: Material) -> 
 	m.mesh = box
 	m.position = pos
 	m.material_override = mat
+	m.layers = WorldDetail.HUD_LAYER
 	parent.add_child(m)
 
 

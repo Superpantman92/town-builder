@@ -4,6 +4,8 @@ extends Control
 ## state on Resume) and offers Resume, Settings, How to Play, Restart and
 ## Quit to Menu as 280x56 buttons.
 
+signal photo_requested
+
 const MENU_SCENE := "res://scenes/menu.tscn"
 const MAIN_SCENE := "res://scenes/main.tscn"
 
@@ -15,6 +17,7 @@ var how_to_play: ScreenPanel
 var save_panel: ScreenPanel
 var load_panel: ScreenPanel
 var _was_paused: bool = false
+var _menu_open: bool = false
 var _last_button: Control
 
 
@@ -51,6 +54,7 @@ func _ready() -> void:
 	_button("Resume", "Resume", "Back to the match (Esc)", close)
 	_button("SaveButton", "Save", "Save the match to one of 3 slots", func() -> void: _sub(save_panel))
 	_button("LoadButton", "Load", "Load a saved match or an autosave", func() -> void: _sub(load_panel))
+	_button("PhotoButton", "Photo", "Frame and save a view of your realm", func() -> void: photo_requested.emit())
 	_button("SettingsButton", "Settings", "Graphics, audio, controls and accessibility", func() -> void: _sub(settings))
 	_button("HowToPlayButton", "How to Play", "The rules and every key", func() -> void: _sub(how_to_play))
 	_button("Restart", "Restart", "Start this match again (same seed, difficulty and rivals)", restart)
@@ -88,7 +92,11 @@ func _sub(p: ScreenPanel) -> void:
 
 
 func _on_visibility_changed() -> void:
-	if visible:
+	# The camera can hide the entire overlay without opening or closing the menu.
+	if visible == _menu_open:
+		return
+	_menu_open = visible
+	if _menu_open:
 		_was_paused = Game.paused
 		Game.paused = true
 		_last_button = column.get_node("Resume")

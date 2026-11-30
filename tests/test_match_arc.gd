@@ -283,7 +283,8 @@ func test_main_scene_has_crown_strip_and_arc_on() -> void:
 	var hud: Node = scene.find_child("ArcHud", true, false)
 	assert_not_null(hud)
 	assert_not_null(hud.find_child("CrownStrip", true, false))
-	assert_string_contains(String((hud.find_child("Standings", true, false) as Label).text), "You 3")
+	var standings: RichTextLabel = hud.find_child("Standings", true, false) as RichTextLabel
+	assert_string_contains(standings.get_parsed_text().replace("\u00a0", " "), "You 3")
 	Game.paused = true
 
 

@@ -10,6 +10,7 @@ var shown_path: Array[String] = []
 
 func _ready() -> void:
 	var dots := MultiMeshInstance3D.new()
+	dots.layers = WorldDetail.HUD_LAYER
 	dots.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_dots = MultiMesh.new()
 	_dots.transform_format = MultiMesh.TRANSFORM_3D
@@ -25,6 +26,7 @@ func _ready() -> void:
 	dots.multimesh = _dots
 	add_child(dots)
 	_chip = Label3D.new()
+	_chip.layers = WorldDetail.HUD_LAYER
 	_chip.font = UiTheme.font(false)
 	_chip.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_chip.pixel_size = 0.07

@@ -42,6 +42,7 @@ var edge_scroll: bool = true
 var camera_speed: float = 1.0
 var show_hotkeys: bool = true
 var reduce_motion: bool = false
+var wonder_camera: bool = false
 var tips: bool = true
 var guided_done: bool = false
 
@@ -85,6 +86,7 @@ func load_settings() -> void:
 	camera_speed = clampf(float(cfg.get_value("ui", "camera_speed", 1.0)), CAMERA_SPEED_MIN, CAMERA_SPEED_MAX)
 	show_hotkeys = bool(cfg.get_value("ui", "show_hotkeys", show_hotkeys))
 	reduce_motion = bool(cfg.get_value("ui", "reduce_motion", false))
+	wonder_camera = bool(cfg.get_value("ui", "wonder_camera", false))
 	tips = bool(cfg.get_value("ui", "tips", true))
 	guided_done = bool(cfg.get_value("ui", "guided_done", false))
 	# Older files stored an explicit Low/Medium/High quality in this same field.
@@ -129,6 +131,7 @@ func save_settings() -> void:
 	cfg.set_value("ui", "camera_speed", camera_speed)
 	cfg.set_value("ui", "show_hotkeys", show_hotkeys)
 	cfg.set_value("ui", "reduce_motion", reduce_motion)
+	cfg.set_value("ui", "wonder_camera", wonder_camera)
 	cfg.set_value("ui", "tips", tips)
 	cfg.set_value("ui", "guided_done", guided_done)
 	for action: String in bindings:
@@ -140,7 +143,7 @@ func set_option(key: String, value: Variant) -> void:
 	match key:
 		"volume", "music_volume", "sfx_volume", "ambience_volume":
 			set(key, clampf(float(value), 0.0, 1.0))
-		"muted", "day_night", "edge_scroll", "show_hotkeys", "reduce_motion", "tips", "guided_done", "high_contrast", "accessible_palette":
+		"muted", "day_night", "edge_scroll", "show_hotkeys", "reduce_motion", "wonder_camera", "tips", "guided_done", "high_contrast", "accessible_palette":
 			set(key, bool(value))
 		"ui_scale":
 			ui_scale = clampf(snappedf(float(value), 0.05), UI_SCALE_MIN, UI_SCALE_MAX)

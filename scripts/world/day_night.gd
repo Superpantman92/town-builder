@@ -55,8 +55,10 @@ static func params(p: float) -> Dictionary:
 
 ## 0 at full day, 1 at deepest night (from the sun energy range of the keys).
 static func night_amount(clock: float) -> float:
-	if not Settings.day_night:
-		return 0.0
+	return night_at(phase(clock)) if Settings.day_night else 0.0
+
+
+static func night_at(at: float) -> float:
 	var keys: Array = section("day_night").get("keys", [])
 	if keys.is_empty():
 		return 0.0
@@ -65,7 +67,7 @@ static func night_amount(clock: float) -> float:
 	for k: Dictionary in keys:
 		lo = minf(lo, float(k["sun"]))
 		hi = maxf(hi, float(k["sun"]))
-	var sun: float = float(params(phase(clock)).get("sun", hi))
+	var sun: float = float(params(at).get("sun", hi))
 	return clampf((hi - sun) / maxf(hi - lo, 0.0001), 0.0, 1.0)
 
 

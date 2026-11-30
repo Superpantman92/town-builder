@@ -84,6 +84,7 @@ func _ready() -> void:
 	_sample_target = int(_web_option("frames"))
 	var quality: String = _web_option("quality")
 	var scale: String = _web_option("scale")
+	var spectacle: String = _web_option("spectacle")
 	for arg: String in OS.get_cmdline_user_args():
 		if arg.begins_with("--stress-seconds="):
 			_quit_after = float(arg.get_slice("=", 1))
@@ -97,6 +98,8 @@ func _ready() -> void:
 			late_game = true
 		elif arg == "--stress-close":
 			_close_view = true
+		elif arg.begins_with("--stress-spectacle="):
+			spectacle = arg.get_slice("=", 1)
 		elif arg.begins_with("--stress-shots="):
 			_shot_dir = arg.get_slice("=", 1)
 		elif arg.begins_with("--stress-speed="):
@@ -122,6 +125,8 @@ func _ready() -> void:
 	engagement = spawn()
 	if late_game:
 		_spawn_late_armies()
+		if spectacle in ["invasion", "revolt", "famine", "succession"]:
+			_prepare_spectacle(spectacle)
 	if late_game and not _close_view:
 		_look_at_map()
 	else:
@@ -175,6 +180,20 @@ func _prepare_towns() -> void:
 	world.rebuild()
 	var battles: Node3D = get_parent().get_node("EngagementLayer")
 	battles._build_borders()
+
+
+func _prepare_spectacle(kind: String) -> void:
+	Game.late_game.built["citadel"] = TARGET
+	Game.late_game.built_by["citadel"] = {"owner": TARGET, "t": Game.clock}
+	Game.late_game.start("merchant", "market_hall", "merchant", Game.clock)["stages"] = 1
+	Game.late_game.start(Game.PLAYER_TOWN, "cathedral", Game.PLAYER_TOWN, Game.clock)["stages"] = 2
+	Game.late_game.claim("marshal", TARGET, Game.clock)
+	Game.crowns.current[TARGET] = 8
+	Game.town(TARGET).population += 1
+	Game.late_game_event.emit({"kind": "wonder_built", "owner": TARGET})
+	Game.late_game_event.emit({"kind": "title_claimed", "owner": TARGET, "text": "The Baron claims the title of Marshal."})
+	Game.late_game_changed.emit()
+	Game.start_crisis(kind)
 
 
 func _spawn_late_armies() -> void:

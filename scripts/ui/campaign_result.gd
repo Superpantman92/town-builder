@@ -14,9 +14,6 @@ func _init() -> void:
 func _ready() -> void:
 	super._ready()
 	hide()
-	Game.match_ended.connect(show_result)
-	if Game.match_over:
-		show_result(Game.match_winner == Game.PLAYER_TOWN)
 
 
 func show_result(won: bool) -> void:

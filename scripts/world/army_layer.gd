@@ -45,6 +45,7 @@ func sync() -> void:
 			var v: Node3D = ARMY_SCENE.instantiate()
 			v.set("army_id", a.id)
 			v.set("color", _color_of(a))
+			v.set("foreign_host", CrisisLayer.is_foreign(a))
 			v.position = a.position(Game.roads)
 			add_child(v)
 			visuals[a.id] = v
@@ -74,6 +75,8 @@ func _on_removed(id: int) -> void:
 
 
 func _color_of(a: Army) -> Color:
+	if CrisisLayer.is_foreign(a):
+		return CrisisLayer.FOREIGN_COLOR
 	var home: Town = Game.town(a.origin)
 	return Palette.lord(a.owner, home.color if home != null else Palette.NEUTRAL)
 

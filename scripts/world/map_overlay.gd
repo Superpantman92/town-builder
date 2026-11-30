@@ -109,6 +109,7 @@ func build() -> void:
 			continue
 		var r: float = float(cfg().get("territory_radius_town" if kind == "town" else "territory_radius_fort", 40.0))
 		var disc := MeshInstance3D.new()
+		disc.layers = WorldDetail.HUD_LAYER
 		disc.name = "Territory_" + id
 		var m := CylinderMesh.new()
 		m.top_radius = r
@@ -130,6 +131,7 @@ func build() -> void:
 	var px: float = float(cfg().get("icon_size", 0.0006))
 	for mk: Dictionary in terrain_markers(Game.roads):
 		var s := Sprite3D.new()
+		s.layers = WorldDetail.HUD_LAYER
 		s.name = "Terrain_" + String(mk["where"]).replace("|", "_")
 		var terrain_type: String = mk["type"]
 		s.texture = UiTheme.icon("terrain_" + ("hill" if terrain_type == "pass" else terrain_type))
@@ -180,6 +182,7 @@ func _recolor() -> void:
 			continue
 		if cue == null:
 			cue = MeshInstance3D.new()
+			cue.layers = WorldDetail.HUD_LAYER
 			cue.name = "TerritoryCue_" + id
 			cue.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			cue.position = disc.position + Vector3.UP * 0.08
@@ -225,6 +228,7 @@ func _update_route_marks() -> void:
 				var track := Node3D.new()
 				_add_route_marks(track, a, b, type)
 				var mark := MeshInstance3D.new()
+				mark.layers = WorldDetail.HUD_LAYER
 				mark.mesh = MeshKit.primitive_mesh(track)
 				track.free()
 				mark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -235,6 +239,7 @@ func _update_route_marks() -> void:
 				_add_route_marks(pieces, a, b, type)
 		MeshKit.bake_primitives(self, pieces, "AccessibleRoadMarks")
 		_route_marks = get_node_or_null("AccessibleRoadMarks")
+		_route_marks.layers = WorldDetail.HUD_LAYER
 	if _route_marks != null:
 		_route_marks.visible = Settings.accessible_palette
 	_update_track_marks()

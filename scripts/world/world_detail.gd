@@ -2,6 +2,9 @@ class_name WorldDetail
 extends RefCounted
 ## Visibility for transient detail whose CPU work the renderer cannot cull.
 
+## Map markings live on a separate render layer for unobstructed photos and fly-throughs.
+const HUD_LAYER := 1 << 19
+
 const AMBIENT_DISTANCE := 125.0
 const AMBIENT_INTERVAL := 1.0 / 12.0
 const DISTANT_AMBIENT_INTERVAL := 1.0 / 4.0

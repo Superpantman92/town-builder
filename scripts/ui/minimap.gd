@@ -80,6 +80,7 @@ func _ready() -> void:
 	Game.army_removed.connect(_forget_army)
 	Game.match_started.connect(clear_alerts)
 	Settings.changed.connect(queue_redraw)
+	Game.late_game_changed.connect(queue_redraw)
 	_routes_toggle = Button.new()
 	_routes_toggle.name = "TradeRoutesToggle"
 	_routes_toggle.text = "Trade"
@@ -338,7 +339,7 @@ func announce_launch(a: Army, target: String) -> bool:
 	_announced[key] = true
 	var dest: Town = Game.site(target)
 	var about_player: bool = dest != null and dest.owner == Game.PLAYER_TOWN and a.owner != Game.PLAYER_TOWN
-	var c: Color = owner_color(a.owner)
+	var c: Color = army_color(a)
 	pings.append({"pos": Game.roads.position_of(a.origin) if Game.roads.nodes.has(a.origin) else army_world_pos(a), "age": 0.0, "color": c})
 	pings.append({"pos": Game.roads.position_of(target), "age": 0.0, "color": UiTheme.RED if about_player else c})
 	var from: Town = Game.site(a.origin)
@@ -408,7 +409,7 @@ func _draw_parties() -> void:
 	var pulse: float = 0.0 if Settings.reduce_motion else 0.5 + 0.5 * sin(Time.get_ticks_msec() / 160.0)
 	var threatened: Dictionary = {}
 	for a: Army in tracked_armies():
-		var c: Color = owner_color(a.owner)
+		var c: Color = army_color(a)
 		var p: Vector2 = world_to_map(army_world_pos(a))
 		var trail: Array = _trails.get(a.id, [])
 		for i: int in trail.size():
@@ -444,7 +445,7 @@ func _draw_joint_ops(pulse: float) -> void:
 			var p: Vector2 = world_to_map(army_world_pos(a))
 			draw_arc(p, PARTY_R + 3.0, 0, TAU, 16, Color(UiTheme.GOLD, 0.9), 1.5)
 			if a.owner != Game.PLAYER_TOWN:
-				_draw_marker(p, marker_shape(a), owner_color(a.owner).lightened(0.25), PARTY_R)
+				_draw_marker(p, marker_shape(a), army_color(a).lightened(0.25), PARTY_R)
 			draw_line(p, tp, Color(UiTheme.GOLD, 0.35), 1.0)
 
 
@@ -494,6 +495,10 @@ func _draw_pings() -> void:
 			draw_arc(p, 4.0 + 18.0 * tk, 0, TAU, 24, Color(c, (1.0 - tk) * 0.95), 2.0)
 
 
+static func army_color(a: Army) -> Color:
+	return CrisisLayer.FOREIGN_COLOR if CrisisLayer.is_foreign(a) else owner_color(a.owner)
+
+
 static func owner_color(owner: String) -> Color:
 	return MapOverlay.owner_color(owner)
 
@@ -539,8 +544,13 @@ func _draw() -> void:
 		var r: float = 7.0 if n["kind"] == "town" else 5.0
 		draw_circle(p, r, c)
 		draw_arc(p, r, 0, TAU, 16, Color(0, 0, 0, 0.6), 1.0)
-		if Settings.accessible_palette and s != null:
-			Palette.draw_lord_cue(self, s.owner, p, r * 0.62)
+		if s != null:
+			if Settings.accessible_palette:
+				Palette.draw_lord_cue(self, s.owner, p, r * 0.62)
+			var title: String = Game.title_of(s.owner)
+			if title != "":
+				var at: Vector2 = (p + Vector2(r - 1.0, -r - 6.0)).clamp(Vector2.ZERO, size - Vector2(12, 12))
+				_draw_crest(title, at)
 	_draw_caravans()
 	_draw_parties()
 	for e: Engagement in Game.engagements:
@@ -623,11 +633,16 @@ func _draw_legend() -> void:
 		var r: Dictionary = rows[i]
 		var p := Vector2(box.position.x + 4.0 + col_w * (i / per_col), box.position.y + 3.0 + row_h * (i % per_col))
 		var c: Vector2 = p + Vector2(5, row_h * 0.5)
+		var inset: float = 13.0
 		match String(r["shape"]):
 			"owner":
 				draw_circle(c, 4.5, r["color"])
 				if Settings.accessible_palette:
 					Palette.draw_lord_cue(self, r["owner"], c, 2.8)
+				var title: String = Game.title_of(r["owner"])
+				if title != "":
+					_draw_crest(title, p + Vector2(12.0, 0.0))
+					inset += 13.0
 			"battle":
 				draw_line(c + Vector2(-4, -4), c + Vector2(4, 4), r["color"], 2.0)
 				draw_line(c + Vector2(-4, 4), c + Vector2(4, -4), r["color"], 2.0)
@@ -635,7 +650,13 @@ func _draw_legend() -> void:
 				RoadStyle.draw_segment(self, c - Vector2(4, 0), c + Vector2(4, 0), r["type"])
 			_:
 				_draw_marker(c, String(r["shape"]), r["color"], 3.5)
-		draw_string(font, p + Vector2(13, row_h - 2.0), String(r["label"]), HORIZONTAL_ALIGNMENT_LEFT, col_w - 16.0, fs, Color(0.92, 0.9, 0.84))
+		draw_string(font, p + Vector2(inset, row_h - 2.0), String(r["label"]), HORIZONTAL_ALIGNMENT_LEFT, col_w - inset - 3.0, fs, Color(0.92, 0.9, 0.84))
+
+
+func _draw_crest(title: String, at: Vector2) -> void:
+	var icon: Texture2D = UiTheme.icon(TitleCeremony.icon_id(title))
+	if icon != null:
+		draw_texture_rect(icon, Rect2(at, Vector2(12.0, 12.0)), false)
 
 
 func _draw_frustum() -> void:

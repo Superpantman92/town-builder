@@ -28,6 +28,7 @@ var battle_win_stream: AudioStreamWAV
 var battle_lose_stream: AudioStreamWAV
 var construction_complete_stream: AudioStreamWAV
 var construction_upgrade_stream: AudioStreamWAV
+var _crowd_streams: Dictionary[bool, AudioStreamWAV] = {}
 var _players: Dictionary[AudioStreamWAV, AudioStreamPlayer] = {}
 var _impact_pitch: int = 0
 ## Counts, for tests.
@@ -305,6 +306,52 @@ func construction_finished(upgraded: bool) -> void:
 	else:
 		construction_completions += 1
 		_play(construction_complete_stream)
+
+
+## A short, layered crowd reaction cached on first use.
+func crowd(cheer: bool) -> void:
+	if DisplayServer.get_name() == "headless" or AudioServer.is_bus_mute(AudioServer.get_bus_index("Master")):
+		return
+	if not _crowd_streams.has(cheer):
+		var stream: AudioStreamWAV = _make_crowd(cheer)
+		var player := AudioStreamPlayer.new()
+		player.bus = Settings.SFX_BUS
+		player.stream = stream
+		add_child(player)
+		_players[stream] = player
+		_crowd_streams[cheer] = stream
+	_play(_crowd_streams[cheer])
+
+
+static func _make_crowd(cheer: bool) -> AudioStreamWAV:
+	const RATE := 22050
+	const VOICES := 8
+	var frames: int = int(1.65 * RATE)
+	var samples := PackedByteArray()
+	samples.resize(frames * 2)
+	var mix := PackedFloat32Array()
+	mix.resize(frames)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 691 if cheer else 725
+	for voice: int in VOICES:
+		var from: int = rng.randi_range(0, RATE / 2)
+		var length: int = rng.randi_range(RATE / 3, RATE)
+		var pitch: float = rng.randf_range(142.0, 285.0) if cheer else rng.randf_range(84.0, 176.0)
+		var phase: float = 0.0
+		for i: int in length:
+			var t: float = float(i) / length
+			var envelope: float = smoothstep(0.0, 0.12, t) * (1.0 - smoothstep(0.38, 1.0, t))
+			phase += TAU * pitch * (1.0 + (0.34 if cheer else -0.25) * t + 0.08 * sin(TAU * t)) / RATE
+			var vowel: float = 0.32 * sin(phase) + 0.25 * sin(phase * 2.0) + 0.26 * sin(phase * 3.0) + 0.17 * sin(phase * 5.0)
+			var chant: float = 1.0 if cheer else 0.65 + 0.35 * sin(TAU * t * 2.0 + voice)
+			mix[from + i] += envelope * (vowel * chant + rng.randf_range(-0.24, 0.24))
+	for i: int in frames:
+		samples.encode_s16(i * 2, roundi(clampf(mix[i] * 0.13, -1.0, 1.0) * 32767.0))
+	var stream := AudioStreamWAV.new()
+	stream.format = AudioStreamWAV.FORMAT_16_BITS
+	stream.mix_rate = RATE
+	stream.data = samples
+	return stream
 
 
 func _play(stream: AudioStreamWAV) -> void:
