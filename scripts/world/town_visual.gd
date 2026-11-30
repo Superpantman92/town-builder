@@ -1,5 +1,5 @@
 extends Node3D
-## Town visuals: wall ring (palisade at Wall 0), gatehouse, Town Hall,
+## Town visuals: a tiered wall ring, gatehouse, Town Hall,
 ## the 6 inside plots and the 10 outside plots (docs/REDESIGN_ECONOMY_SLOTS.md).
 ## Empty plots show a bare pad; production buildings show their field.
 ## The gate faces local +Z. Rebuilds when one of its builds finishes, and
@@ -18,6 +18,7 @@ const PAD_COLOR := Color(0.5, 0.42, 0.3)
 const WALL_PANEL_SIZE := Vector3(5.0, 2.9, 1.2)
 const WALL_TOWER_SIZE := Vector3(2.4, 4.7, 2.4)
 const GATE_MODEL_HEIGHT := 2.8
+const WALL_HEIGHTS: Array[float] = [1.8, 2.4, 3.4, 3.9]
 
 @export var town_id: String = "player"
 
@@ -26,6 +27,8 @@ const GATE_MODEL_HEIGHT := 2.8
 static var burn_seen: Dictionary = {}
 
 var _content: Node3D
+var _walls: Node3D
+var _gatehouse: Node3D
 
 
 func _ready() -> void:
@@ -75,8 +78,18 @@ static func ring_pos(angle: float, radius: float) -> Vector3:
 	return Vector3(sin(angle) * radius, 0, cos(angle) * radius)
 
 
+## Wall 0 and 1 share timber art. Defence tiers come from the actual Wall level.
+static func wall_model_id(part: String, wall_level: int) -> String:
+	return "wall_%s_t%d" % [part, clampi(wall_level, 1, 3)]
+
+
 func _build_walls(town: Town) -> void:
+	_walls = Node3D.new()
+	_walls.name = "Walls"
+	_content.add_child(_walls)
 	var wall_level: int = town.level("wall")
+	var h: float = WALL_HEIGHTS[clampi(wall_level, 0, WALL_HEIGHTS.size() - 1)]
+	var timber: bool = wall_level <= 1
 	var sides: int = 8
 	var side_len: float = 2.0 * WALL_RADIUS * tan(PI / sides)
 	for i: int in sides:
@@ -84,88 +97,92 @@ func _build_walls(town: Town) -> void:
 		var a: float = TAU * i / sides
 		var mid: Vector3 = ring_pos(a, WALL_RADIUS)
 		var corner: Vector3 = ring_pos(a + PI / sides, WALL_RADIUS / cos(PI / sides))
-		if wall_level <= 0:
-			if i == 0:
-				for s: int in [-1, 1]:
-					MeshKit.box(_content, Vector3(side_len * 0.35, 1.8, 0.4), mid + Vector3(s * side_len * 0.32, 0.9, 0).rotated(Vector3.UP, a), Palette.TIMBER, a)
-			else:
-				MeshKit.box(_content, Vector3(side_len, 1.8, 0.4), mid + Vector3(0, 0.9, 0), Palette.TIMBER, a)
-			MeshKit.cylinder(_content, 0.35, 2.4, corner + Vector3(0, 1.2, 0), Palette.WOOD_DARK, 6)
-			continue
-		var h: float = 2.4 + 0.5 * wall_level
-		var tower_h: float = h + 1.8
 		if i == 0:
-			_build_gatehouse(mid, a, side_len, h, town.color, town.breach)
+			_build_gatehouse(mid, side_len, h, town.color, wall_level, town.breach)
 		else:
-			add_wall_span(_content, mid, a, Vector3(side_len, h, 1.2), 5)
-		add_wall_tower(_content, corner, a, Vector3(2.4, tower_h, 2.4), 0.5)
-		if i % 2 == 1:
-			MeshKit.banner(_content, corner + Vector3(0, tower_h + 0.5, 0), town.color, 2.5)
+			add_wall_span(_walls, mid, a, Vector3(side_len, h, 1.2), 5 if wall_level >= 3 else 0,
+				wall_model_id("segment", wall_level), timber)
+		var tower_h: float = h + (0.85 if timber else 1.8)
+		add_wall_tower(_walls, corner, a, Vector3(2.4, tower_h, 2.4), 0.5,
+			wall_model_id("tower", wall_level), timber)
+		if wall_level >= 3 and i % 2 == 1:
+			MeshKit.banner(_walls, corner + Vector3(0, (tower_h + 0.5) * 1.11, 0), town.color, 2.5)
 
 
-func _build_gatehouse(mid: Vector3, a: float, side_len: float, h: float, color: Color, breach: String = "") -> void:
-	var gh: float = h + 2.0
+func _build_gatehouse(mid: Vector3, side_len: float, h: float, color: Color, wall_level: int, breach: String) -> void:
+	_gatehouse = Node3D.new()
+	_gatehouse.name = "Gatehouse"
+	_gatehouse.position = mid
+	_walls.add_child(_gatehouse)
+	var timber: bool = wall_level <= 1
+	var gh: float = h + (1.15 if timber else 2.0)
+	var open_gate: bool = wall_level <= 0 and breach.is_empty()
 	for s: int in [-1, 1]:
 		var seg_len: float = side_len * 0.3
-		var off := Vector3(s * (side_len / 2.0 - seg_len / 2.0), 0, 0).rotated(Vector3.UP, a)
+		var off := Vector3(s * (side_len / 2.0 - seg_len / 2.0), 0, 0)
 		if breach == "wall" and s == -1:
-			# Breach: the segment beside the gate is a gap of rubble.
 			var gap: Node3D = ModelLibrary.instance("wall_breach", func() -> Node3D: return _breach_fallback(seg_len, h))
 			gap.name = "WallBreach"
-			gap.position = mid + off
-			gap.rotation.y = a
+			gap.position = off
 			if gap.has_meta("model_id"):
 				gap.scale = Vector3(seg_len / WALL_PANEL_SIZE.x, h / WALL_PANEL_SIZE.y, 1.0)
-			_content.add_child(gap)
+			_gatehouse.add_child(gap)
 			continue
-		add_wall_span(_content, mid + off, a, Vector3(seg_len, h, 1.2))
-		var t_off := Vector3(s * 2.4, 0, 0).rotated(Vector3.UP, a)
-		add_wall_tower(_content, mid + t_off, a, Vector3(2.2, gh, 2.6), 0.0)
-		MeshKit.banner(_content, mid + t_off + Vector3(0, gh, 0), color, 2.5)
-	MeshKit.box(_content, Vector3(2.8, 1.4, 2.4), mid + Vector3(0, gh - 0.7, 0), Palette.STONE_DARK, a)
-	var broken: bool = breach != ""
-	var door_h: float = gh - 1.4
-	var gate: Node3D = make_gate(broken, door_h)
-	gate.position = mid - Vector3(sin(a), 0, cos(a)) * 0.9
-	gate.rotation.y = a
-	_content.add_child(gate)
+		add_wall_span(_gatehouse, off, 0.0, Vector3(seg_len, h, 1.2), 2 if wall_level >= 3 else 0,
+			wall_model_id("segment", wall_level), timber)
+		var tower_base := Vector3(s * 2.4, 0, 0)
+		add_wall_tower(_gatehouse, tower_base, 0.0, Vector3(2.2, gh, 2.6), 0.0,
+			wall_model_id("tower", wall_level), timber)
+		if wall_level >= 3:
+			MeshKit.banner(_gatehouse, tower_base + Vector3(0, gh * 1.11, 0), color, 2.5)
+	var lintel: float = 0.35 if timber else 1.4
+	var door_h: float = gh - lintel
+	MeshKit.box(_gatehouse, Vector3(2.8, lintel, 2.4), Vector3(0, gh - lintel / 2.0, 0),
+		Palette.WOOD_DARK if timber else Palette.STONE_DARK)
+	if open_gate:
+		return
+	var gate: Node3D = make_gate(not breach.is_empty(), door_h, wall_model_id("gate", wall_level))
+	gate.position.z = -0.9
+	_gatehouse.add_child(gate)
 
 
 ## Fit whole panels to a run so crenellations and masonry keep their proportions.
-static func add_wall_span(parent: Node3D, mid: Vector3, angle: float, size: Vector3, fallback_merlons: int = 0) -> void:
-	if ModelLibrary.has_model("wall_segment"):
+static func add_wall_span(parent: Node3D, mid: Vector3, angle: float, size: Vector3, fallback_merlons: int = 0,
+		model_id: String = "wall_segment", timber: bool = false) -> void:
+	if ModelLibrary.has_model(model_id):
 		var count: int = maxi(1, roundi(size.x / WALL_PANEL_SIZE.x))
 		var width: float = size.x / count
 		for i: int in count:
-			var panel: Node3D = ModelLibrary.instance("wall_segment")
+			var panel: Node3D = ModelLibrary.instance(model_id)
 			var offset := Vector3(width * (i + 0.5) - size.x / 2.0, 0, 0)
 			panel.position = mid + offset.rotated(Vector3.UP, angle)
 			panel.rotation.y = angle
 			panel.scale = Vector3(width, size.y, size.z) / WALL_PANEL_SIZE
 			parent.add_child(panel)
 		return
-	MeshKit.box(parent, size, mid + Vector3(0, size.y / 2.0, 0), Palette.STONE, angle)
+	MeshKit.box(parent, size, mid + Vector3(0, size.y / 2.0, 0), Palette.TIMBER if timber else Palette.STONE, angle)
 	for i: int in fallback_merlons:
 		var offset := Vector3(size.x * ((i + 0.5) / fallback_merlons - 0.5), size.y + 0.3, 0)
 		MeshKit.box(parent, Vector3(0.9, 0.6, 1.3), mid + offset.rotated(Vector3.UP, angle), Palette.STONE_DARK, angle)
 
 
-static func add_wall_tower(parent: Node3D, base: Vector3, angle: float, size: Vector3, cap_height: float) -> void:
-	if ModelLibrary.has_model("wall_tower"):
-		var tower: Node3D = ModelLibrary.instance("wall_tower")
+static func add_wall_tower(parent: Node3D, base: Vector3, angle: float, size: Vector3, cap_height: float,
+		model_id: String = "wall_tower", timber: bool = false) -> void:
+	if ModelLibrary.has_model(model_id):
+		var tower: Node3D = ModelLibrary.instance(model_id)
 		tower.position = base
 		tower.rotation.y = angle
 		tower.scale = (size + Vector3(0, cap_height, 0)) / WALL_TOWER_SIZE
 		parent.add_child(tower)
 		return
-	MeshKit.box(parent, size, base + Vector3(0, size.y / 2.0, 0), Palette.STONE, angle)
+	MeshKit.box(parent, size, base + Vector3(0, size.y / 2.0, 0), Palette.TIMBER if timber else Palette.STONE, angle)
 	if cap_height > 0.0:
 		var cap := Vector3(size.x + 0.4, cap_height, size.z + 0.4)
 		MeshKit.box(parent, cap, base + Vector3(0, size.y + cap_height / 2.0, 0), Palette.STONE_DARK, angle)
 
 
-static func make_gate(broken: bool, door_h: float) -> Node3D:
-	var gate: Node3D = ModelLibrary.instance("wall_gate_broken" if broken else "wall_gate",
+static func make_gate(broken: bool, door_h: float, model_id: String = "wall_gate") -> Node3D:
+	var gate: Node3D = ModelLibrary.instance("wall_gate_broken" if broken else model_id,
 		func() -> Node3D: return _broken_gate_fallback(door_h) if broken else _gate_fallback(door_h))
 	gate.name = "GateBroken" if broken else "Gate"
 	if gate.has_meta("model_id"):
