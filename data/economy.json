@@ -232,10 +232,10 @@
 				},
 				{
 					"cost": {
-						"wood": 240,
-						"stone": 180,
-						"iron": 70,
-						"gold": 15
+						"wood": 140,
+						"stone": 105,
+						"iron": 40,
+						"gold": 6
 					},
 					"time": 90
 				}

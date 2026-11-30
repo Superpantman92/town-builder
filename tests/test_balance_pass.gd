@@ -122,7 +122,7 @@ func test_twenty_unit_army_eats_at_least_twelve_grain_per_minute() -> void:
 func test_town_hall_2_and_3_costs_and_times() -> void:
 	assert_eq(Town.level_cost("town_hall", 2), {"wood": 120.0, "stone": 80.0, "iron": 35.0, "gold": 8.0})
 	assert_eq(Town.level_time("town_hall", 2), 45.0)
-	assert_eq(Town.level_cost("town_hall", 3), {"wood": 240.0, "stone": 180.0, "iron": 70.0, "gold": 15.0})
+	assert_eq(Town.level_cost("town_hall", 3), {"wood": 140.0, "stone": 105.0, "iron": 40.0, "gold": 6.0})
 	assert_eq(Town.level_time("town_hall", 3), 90.0)
 
 

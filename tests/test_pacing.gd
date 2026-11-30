@@ -159,25 +159,26 @@ func test_town_hall_2_and_3_windows() -> void:
 	_upgrade_with_grain_sales(Town.plot_target(town.plots_of("iron_mine")[0]))
 	assert_eq(town.level("iron_mine"), 2, "the Iron Mine is upgraded to feed TH3")
 
-	# TH3 needs 240W 180S 70I + 15g. Market v3 has no Bank buy, so the gold
-	# comes from TH taxes and the poor 1g-per-8-units Bank fallback on real
-	# surplus only (never dipping into the TH3 resource stock).
+	# TH3 needs 140W 105S 40I + 6g (data/economy.json). Market v3 has no Bank
+	# buy, so the gold comes from TH taxes and the poor 1g-per-8-units Bank
+	# fallback on real surplus only (never dipping into the TH3 resource stock).
+	var th3_cost: Dictionary = Town.level_cost("town_hall", 3)
 	while clock < 60.0 * 60.0 and not town.can_upgrade("town_hall"):
 		_run_to(clock + 0.5)
-		if Treasury.gold(town) >= 15:
+		if Treasury.gold(town) >= float(th3_cost.get("gold", 0)):
 			continue
 		# Sell only what is above the TH3 requirement (and grain above its
 		# reserve), in one go: the Bank fallback pays whole gold per 8 units.
 		var grain_surplus: float = floorf(float(town.stock["grain"]) - Bank.surplus_reserve(town, "grain"))
 		if grain_surplus >= 8.0:
 			Bank.sell(town, "grain", grain_surplus, clock)
-		var wood_surplus: float = floorf(float(town.stock["wood"]) - 240.0)
+		var wood_surplus: float = floorf(float(town.stock["wood"]) - float(th3_cost.get("wood", 0)))
 		if wood_surplus >= 8.0:
 			Bank.sell(town, "wood", wood_surplus, clock)
-		var stone_surplus: float = floorf(float(town.stock["stone"]) - 180.0)
+		var stone_surplus: float = floorf(float(town.stock["stone"]) - float(th3_cost.get("stone", 0)))
 		if stone_surplus >= 8.0:
 			Bank.sell(town, "stone", stone_surplus, clock)
-		var iron_surplus: float = floorf(float(town.stock["iron"]) - 70.0)
+		var iron_surplus: float = floorf(float(town.stock["iron"]) - float(th3_cost.get("iron", 0)))
 		if iron_surplus >= 8.0:
 			Bank.sell(town, "iron", iron_surplus, clock)
 	var th3_start: float = _wait_affordable("town_hall")

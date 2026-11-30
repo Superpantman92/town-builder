@@ -445,3 +445,166 @@ Full suite: `GODOT=/workspace/godot/godot ./tools/run_tests.sh` is green (569/56
    reinforcement behaviour in the 38-45 minute window.
 4. Crossbows only appear after Military 3; consider moving one crossbow unlock to Military 2 if
    players want a ranged answer before the max Town Hall.
+
+---
+
+# Round 3 — Crown race, coalitions and mercenaries
+
+Branch: `deepseek/balance-3`, clean checkout of `main` after combat v3 and the match arc.
+Engine: Godot 4.7.2. Harness: `GODOT=/workspace/godot/godot ./tools/playtest.sh --seeds 6 --minutes 45`,
+plus `--minutes 30` and `--minutes 60 --time-limit 60`. The runner now also records
+`first_battle_s` and `first_raid_s` (tools/playtest_runner.gd) so the early pressure can be measured.
+
+## Baseline on main (6 seeds x 45 min)
+
+| metric | baseline |
+| --- | --- |
+| battles / match | 7.7 (46 total) |
+| attacker / defender wins | 19 / 27 (41% attackers) |
+| captures | 2 |
+| towns reaching TH2 / TH3 | all / 30-41 min, one seed never |
+| Market order-book fills | 1,365 (grain asks mostly dry) |
+| final crowns | max 8 of 12; every match ended on the time limit |
+| crown victories / conquests | 0 / 0 (2 town captures, no lord eliminated) |
+| mercenaries offered / hired | 16 / 0 |
+| coalitions / vengeance oaths | 0 / 6 |
+| 30-minute runs | few battles early; 2.2 battles / match |
+
+## Problems found
+
+1. **The crown race was arithmetically capped.** One TH3 capital plus battle/raid/milestone crowns
+   reached 8, while "crown in danger" needed 10 and victory needed 12. No AI could threaten a crown
+   win, so every 45-minute match went to the timer and nobody was ganged up on.
+2. **Coalitions never formed.** `danger_at()` was 10 and the observed leader maximum was 8; the
+   rivalry system was running (6 oaths) but its coalition branch was unreachable.
+3. **Mercenaries were not a choice.** 16 offers, 0 hires: the company cost 400 gold and the AI kept
+   200 gold spare, while AI treasuries peaked mostly at 30-80 gold.
+4. **TH3 stayed late.** 30-41 minutes (one seed never), because the AI wanted 8 producers before it
+   would save for TH3 and raid-heavy towns never got there.
+5. **Late sieges were rare.** 2 captures in 6 seeds; most 45-minute matches had no capture and no
+   elimination.
+6. **The first battle was late.** The baseline had only 2.2 battles in 30 minutes, with most contact
+   after the opening.
+
+## Changes (before -> after)
+
+| area | before | after | reason |
+| --- | --- | --- | --- |
+| town crown value | 2 | 3 | A TH3 capital + one captured town now approaches 12; the lord with the most land is a real threat |
+| fort crown value | 1 | 2 | Taking a neutral fort is a visible crown swing |
+| battle crowns | 1 per 2 wins, max 4 | 1 per win, max 3 | The leader's wins are visible on the crown strip without letting one battle spree decide the match |
+| raid crowns | 1 per 3 raids, max 2 | 1 per 2 raids, max 2 | Raiding is a crown route (Crowns & Roads), not only a resource route |
+| crown milestones | Wall 3, Market 3, 1500 g, 40 units | Wall 2, Market 2, 600 g, 30 units | Mid-game milestones can actually be claimed |
+| danger margin | 2 (danger at 10) | 4 (danger at 8) | The leader is ganged up on around 25-35 min instead of never |
+| coalition | 240 s, 300 s cooldown, x2 score | 300 s, 240 s cooldown, x2.5 score | Longer, more frequent, harder gang-up on the crown leader |
+| mercenary company | 400 g, AI keeps 200, 120 s, weight 2 | 35 g, AI keeps 5, 240 s, weight 3 | A company the AI can afford; 0 -> 5 hires in 45 min |
+| TH3 cost | 240/180/70 + 15 g | 140/105/40 + 6 g (90 s) | Target 22-28 min; this lands the median at 31, still short |
+| AI producer cap | [6, 8, 9] | [6, 7, 8] | Stop buying the 8th producer before saving for TH3 |
+| AI capture ratio | 1.2 | 1.1 | Siege armies take the capture when they can win, not only when overwhelming |
+| combat / units | - | unchanged | No unit or combat stat was touched this round |
+
+The only script change is the harness telemetry in `tools/playtest_runner.gd` (first battle/raid times).
+No `scripts/ui/` or `data/difficulty.json` file was touched.
+
+## After: 30 minutes
+
+| seed | length | finish | battles | raids | tiles | loot g | captures | market fills | TH3 | final crowns (P/B/W/M) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1000 | 30m | running | 3 | 15 | 53 | 276 | 0 | 75 | - | 6/7/4/6 |
+| 1001 | 30m | running | 1 | 4 | 38 | 168 | 0 | 71 | 30m | 4/5/5/5 |
+| 1002 | 30m | running | 4 | 6 | 34 | 153 | 0 | 84 | 28m | 6/5/6/5 |
+| 1003 | 30m | running | 3 | 9 | 48 | 203 | 0 | 75 | - | 6/5/5/5 |
+| 1004 | 30m | running | 5 | 5 | 13 | 59 | 1 | 83 | 25m | 5/11/1/6 |
+| 1005 | 30m | running | 4 | 9 | 30 | 125 | 0 | 107 | - | 5/5/5/7 |
+
+Aggregate: 0/6 finished, 3.3 battles/match, attacker 5 / defender 15 (25%), 1 capture, 48 raids /
+216 tiles / 984 g loot, 495 market fills, TH3 in 5 towns (median 28), 1 mercenary hire, 1 coalition.
+The first battle still lands at 5.7-6.1 min and the first raid at 4.8 min in every seed, so the early
+contact exists; the early attackers simply lose more often.
+
+## After: 45 minutes
+
+| seed | length | finish | battles | raids | tiles | loot g | captures | market fills | TH3 | final crowns (P/B/W/M) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1000 | 45m | time | 8 | 20 | 86 | 450 | 0 | 153 | 31m | 7/9/4/7 |
+| 1001 | 45m | time | 5 | 12 | 69 | 360 | 0 | 129 | 30m | 7/6/5/7 |
+| 1002 | 42m | crowns (player) | 9 | 10 | 56 | 253 | 1 | 117 | 28-35m | 12/7/8/1 |
+| 1003 | 45m | time | 5 | 17 | 84 | 352 | 0 | 141 | 33-45m | 8/6/9/8 |
+| 1004 | 36m | crowns (merchant) | 9 | 5 | 13 | 59 | 2 | 104 | 21-33m | 6/6/1/12 |
+| 1005 | 45m | defeat | 12 | 15 | 54 | 229 | 1 | 195 | 31-33m | 8/5/8/11 |
+
+Aggregate: **3/6 finish by 12 crowns or conquest** (2 crown wins at 36 and 42 min, 1 player defeat at
+45 min), 3/6 on the timer with leaders on 7-9 crowns. Average length 42.9 min, 8.0 battles/match,
+attacker 25 / defender 23 (52%), 4 captures, 79 raids / 362 tiles / 1,703 g loot, 839 market fills,
+TH2 13.4 min, TH3 median 31 min. Units trained: footman 239, spearman 184, bowman 164, catapult 13
+(no unit above 50%). World arc: 20 mercenary offers / 5 hires, 8 coalitions, 5 oaths.
+
+## After: 60 minutes
+
+| seed | length | finish | battles | raids | tiles | loot g | captures | market fills | TH3 | final crowns (P/B/W/M) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1000 | 60m | time | 14 | 25 | 113 | 638 | 0 | 230 | 31m | 7/9/8/8 |
+| 1001 | 60m | time | 20 | 18 | 95 | 486 | 0 | 210 | 30-59m | 8/11/6/10 |
+| 1002 | 42m | crowns (player) | 9 | 10 | 56 | 253 | 1 | 117 | 28-35m | 12/7/8/1 |
+| 1003 | 51m | crowns (merchant) | 10 | 18 | 96 | 427 | 1 | 150 | 33-45m | 8/6/4/15 |
+| 1004 | 36m | crowns (merchant) | 9 | 5 | 13 | 59 | 2 | 104 | 21-33m | 6/6/1/12 |
+| 1005 | 45m | defeat | 12 | 15 | 54 | 229 | 1 | 195 | 31-33m | 8/5/8/11 |
+
+Aggregate: **4/6 finish by crown or conquest**, average length 48.9 min, 12.3 battles/match,
+attacker 41 / defender 33 (55%), 5 captures in 4 seeds, 91 raids / 427 tiles / 2,092 g loot,
+1,006 market fills. 5 mercenary hires, 12 coalitions, 11 oaths. Units: footman 308, spearman 238,
+bowman 192, catapult 19, crossbowman 6 (footman 40%, still under 50%).
+
+## What improved / what is still open
+
+- **Crown finish is now real.** 0 -> 2 crown victories + 1 conquest in 45 min, and 3 crown victories
+  + 1 conquest in 60 min. The two crown winners and the conquest reached 11-12 crowns; the three
+  45-minute timer seeds ended on 7-9, so the last 5-10 minutes are a race only when a lord breaks
+  away.
+- **The leader is ganged up on.** 8 coalitions in the 45-minute run and 12 in the 60 (was 0); the
+  crown leader's score gets the x2.5 coalition bias.
+- **Mercenaries are a choice.** 5 hires in 45 min (was 0 of 16 offers). The company is now affordable
+  without being free: it competes with a unit batch and a Town Hall saving.
+- **Early pressure exists.** Every seed's first raid is at 4.8 min and first battle at 5.7-6.1 min,
+  with 1-2 battles before 15 min.
+- **Captures are up** (2 -> 4 at 45, 5 at 60) and 4 of 6 60-minute seeds captured. 45 minutes
+  still only has captures in 3 of 6 seeds, so "most" is met at 60 but not yet at 45.
+- **TH3 missed the 22-28 target**: median 31 min (27, 30, 31, 32, 32, 40 per seed), with the
+  raid-heavy seeds at 40-45. The producer-cap change stopped the 8th-producer trap but did not
+  overcome lost income from raids. Next idea: TH3 to ~120/90/35 + 6 g or +10% T1/T2 field output.
+- **Attacker win rate is 52% at 45 and 55% at 60**, just above the 35-50 aim, while the 30-minute run
+  is 25% (early armies are still defender-favoured). The next round should either raise the early
+  strike force or lower the late capture ratio; do not do both blindly.
+- **The market still dry-sells grain**: 103 liquid / 266 sampled grain asks at 45 min. This round did
+  not touch order-book reserves; it is the clearest remaining economy problem.
+- **One 45-minute seed ended as a defeat at 45 min** when the merchant took the player capital (the
+  player is a single-town lord, so one capture ends it). That is a legitimate conquest, but the
+  player-protection window is worth watching in the difficulty PR.
+
+## Tests updated for intentional number changes
+
+- `tests/test_match_arc.gd`: starting crowns 2 -> 3 ("You 2" -> "You 3") and the milestone assertion
+  3/2 -> 4/3 (town crown 3).
+- `tests/test_buildings.gd`, `tests/test_balance_pass.gd`: TH3 cost now 140/105/40 + 6 g.
+- `tests/test_gold_only.gd`: TH3 gold cost 15 -> 6.
+- `tests/test_pacing.gd`: TH3 surplus reserves now read `Town.level_cost("town_hall", 3)` instead of
+  the old hard-coded 240/180/70; comment updated.
+- `tests/test_perf_quality.gd`: the stress scene turns the match arc off after instancing `main.tscn`,
+  because the maxed test towns now legitimately reach 12 crowns during `spawn()` and freeze the
+  clock the test checks. This is test isolation, not a weakened assertion.
+
+Full suite after the changes: **623 tests, 623 passing**.
+
+## Next ideas (not done here)
+
+1. **TH3 22-28 min:** cut TH3 to ~120/90/35 + 6 g, or raise T1/T2 field output ~10%, then re-measure
+   the 30/45/60 runs. Keep TH3 above TH2 so the progression still reads.
+2. **Early attacker strength:** at 30 minutes attackers win only 25% while first contact is already at
+   5-6 min. A small first-10-minute defender meet reduction, or a slightly larger opening strike
+   force, would help without touching the late game.
+3. **45-minute captures:** only 3/6 seeds capture at 45. A second catapult, `capture_time` 50 s, or a
+   cheaper Siege Workshop L2 would make the 40-45 minute window matter more.
+4. **Grain order book:** let AI grain asks use a lower reserve when the town is grain-positive, or
+   list small lots; 266 sampled grain asks were still dry.
+5. **Mercenary follow-through:** the hired company still merges into the garrison on the next AI
+   think. If a standing company is wanted, give it an immediate raid or return order.
