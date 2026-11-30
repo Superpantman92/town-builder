@@ -20,6 +20,11 @@ var _shown_lines: String = ""
 ## Issue #191: shared joint-attack countdown under the card.
 var _joint_label: Label
 var _counter_btn: Button
+## Issue #232: one lord trade offer as a single line with Accept / Decline.
+var deal_row: PanelContainer
+var _deal_text: Label
+var _deal_id: int = -1
+var _declined: Dictionary = {}
 
 
 func _ready() -> void:
@@ -62,6 +67,7 @@ func _ready() -> void:
 		row.add_child(b)
 	card.hide()
 	_counter_btn = row.get_node("Counter")
+	_build_deal_row()
 	_joint_label = Label.new()
 	_joint_label.name = "JointCountdown"
 	_joint_label.add_theme_color_override("font_color", UiTheme.GOLD)
@@ -78,6 +84,79 @@ func _ready() -> void:
 	_lines.name = "Lines"
 	_lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_lines)
+
+
+func _build_deal_row() -> void:
+	deal_row = PanelContainer.new()
+	deal_row.name = "DealRow"
+	deal_row.theme_type_variation = "Card"
+	add_child(deal_row)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	deal_row.add_child(row)
+	_deal_text = Label.new()
+	_deal_text.name = "DealText"
+	_deal_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_deal_text.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	row.add_child(_deal_text)
+	for a: Array in [["Accept", accept_deal], ["Decline", decline_deal]]:
+		var b := Button.new()
+		b.name = "Deal" + String(a[0])
+		b.text = String(a[0])
+		b.focus_mode = Control.FOCUS_NONE
+		b.pressed.connect(a[1])
+		row.add_child(b)
+	deal_row.hide()
+
+
+## Issue #232: the lord trade offer the player can take one lot of now, or
+## {}. Offers the player declined are skipped.
+static func deal_for_player(declined: Dictionary = {}) -> Dictionary:
+	var me: Town = Game.player_town()
+	if me == null or not Game.campaign.allows("market"):
+		return {}
+	for offer: Dictionary in Game.trade_offers:
+		var owner: String = String(offer.get("owner", ""))
+		if owner == Game.PLAYER_TOWN or owner == "" or TradeBoard.is_guild(offer) or TradeBoard.is_bank(offer) \
+				or declined.has(int(offer.get("id", -1))):
+			continue
+		var seller: Town = Game.town(String(offer.get("town_id", "")))
+		if TradeBoard.buy_block_reason(offer, me, seller) == "":
+			return offer
+	return {}
+
+
+## One line: "Baron offers 20 wood for 10 stone".
+static func deal_text(offer: Dictionary) -> String:
+	var me: Town = Game.player_town()
+	var seller: Town = Game.town(String(offer.get("town_id", "")))
+	var pay: Dictionary = TradeBoard.affordable_accept(offer, me, seller) if me != null else {}
+	if pay.is_empty():
+		pay = {"res": String(offer.get("want", "")), "per_lot": int(offer.get("want_per_lot", 0))}
+	return "%s offers %s for %s" % [Game.owner_name(String(offer.get("owner", ""))),
+		Currency.amount_text(String(offer.get("give", "")), float(offer.get("give_per_lot", 0))),
+		Currency.amount_text(String(pay["res"]), float(pay["per_lot"]))]
+
+
+func accept_deal() -> bool:
+	var ok: bool = _deal_id >= 0 and Game.take_trade_lot(_deal_id)
+	_declined[_deal_id] = true
+	refresh()
+	return ok
+
+
+func decline_deal() -> void:
+	if _deal_id >= 0:
+		_declined[_deal_id] = true
+	refresh()
+
+
+func _refresh_deal() -> void:
+	var offer: Dictionary = deal_for_player(_declined)
+	deal_row.visible = not offer.is_empty()
+	_deal_id = int(offer.get("id", -1))
+	if not offer.is_empty():
+		_deal_text.text = deal_text(offer)
 
 
 ## Lord colour (the minimap's: player blue, else the town colour).
@@ -120,6 +199,7 @@ func _process(_delta: float) -> void:
 
 
 func refresh() -> void:
+	_refresh_deal()
 	var p: Dictionary = current_proposal()
 	card.visible = not p.is_empty()
 	if not p.is_empty():

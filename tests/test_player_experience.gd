@@ -78,7 +78,8 @@ func test_steps_complete_from_game_state_and_signals() -> void:
 	assert_eq(tut.current_id(), "report")
 	Game.ui_milestone.emit("report_read")
 	assert_eq(tut.current_id(), "sell_price")
-	Game.set_ask("player", "wood", 6)
+	Game.player_town().stock["wood"] = 50.0
+	assert_gt(Game.market_sell("player", "wood"), 0)
 	assert_eq(tut.current_id(), "commander")
 	tut.flags["commander"] = true
 	tut.check()

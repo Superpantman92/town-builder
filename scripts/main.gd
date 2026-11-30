@@ -525,12 +525,14 @@ func run_hotkey(keycode: int) -> bool:
 	return true
 
 
-## What a left-click on the map selects (C2): an army, an own building /
-## field / plot, a site, else nothing (the capital's summary).
+## What a left-click on the map selects (C2): an own plot / wall tile, an
+## army, an own building, a site, else nothing (the capital's summary).
+## Issue #232: a build plot or wall tile wins over an army standing on it, so
+## a garrison or a passing army never blocks the player's own town. Armies are
+## still picked anywhere else (the Town Hall square, roads, enemy towns) and
+## from the army cards.
 func selection_at(ground: Vector3) -> Dictionary:
-	var army_id: int = armies.army_at(ground)
-	if army_id >= 0:
-		return ActionCatalog.sel_army(army_id)
+	var town_pick: Dictionary = {}
 	for id: String in Game.town_order:
 		var t: Town = Game.town(id)
 		if t.owner != Game.PLAYER_TOWN or not world.sites.has(id):
@@ -538,8 +540,21 @@ func selection_at(ground: Vector3) -> Dictionary:
 		var local: Vector3 = (world.sites[id] as Node3D).to_local(ground)
 		var target: String = TownVisual.target_at(t, local)
 		if target != "":
-			return ActionCatalog.sel_building(id, target)
+			town_pick = ActionCatalog.sel_building(id, target)
+			break
+	if not town_pick.is_empty() and plot_click_beats_army(str(town_pick.get("target", ""))):
+		return town_pick
+	var army_id: int = armies.army_at(ground)
+	if army_id >= 0:
+		return ActionCatalog.sel_army(army_id)
+	if not town_pick.is_empty():
+		return town_pick
 	return ActionCatalog.sel_site(world.site_at(ground))
+
+
+## Issue #232: town targets that take the click even with an army on top.
+static func plot_click_beats_army(target: String) -> bool:
+	return Town.is_plot_target(target) or target == "wall"
 
 
 ## Nearest road node within `radius` of a ground point, or "".

@@ -1440,3 +1440,15 @@ test on any engine or script error.
 | 0 gold and 0 grain in every town | OK: no negative stock, no errors |
 | Every town at its army cap | OK: armies past the cap are refused and the cap holds |
 | **A fallen lord's offers to the player** | **Bug, fixed.** Accepting a joint-attack card from a lord who had lost every town started a joint op with them. `joint_block_reason` and `aid_block_reason` now refuse fallen lords, and accepting a fallen lord's aid plea says so instead of trying to send aid. |
+
+# One Market screen (issue #232)
+
+Harness: `tools/playtest.gd --seeds 12 --minutes 45 --player human_like --difficulty normal` on Classic, seed sets A (1000-1011) and B (2000-2011).
+The human-like bot and the AI lords now sell through the Market desk (`Game.market_sell`, lots of 10 at half the going rate, never below
+the Bank's 1g per 8) and buy through `Game.market_buy`.
+
+| Change | Human-like Normal wins (A / B) | Rate |
+| --- | ---: | ---: |
+| Market desk replaces Bank sells | 6 / 6 (of 12 each) | 50% |
+
+Inside the 35-55% band; no tuning needed.

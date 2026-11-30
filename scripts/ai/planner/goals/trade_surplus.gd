@@ -1,7 +1,8 @@
 class_name TradeSurplusGoal
 extends AiGoal
-## TradeSurplus: keep the Market's standing asks fresh, sell what the town has
-## above its reserve, post a fair offer and take a good lot from the board.
+## TradeSurplus: sell what the town has above its reserve through the Market
+## desk (Game.market_sell, the same Sell 10 the player uses, issue #232),
+## keep the standing asks fresh, and trade lots with the other lords.
 ## The ask / buy upkeep runs as `support` every planner tick, matching the old
 ## controller's always-on trade calls.
 
@@ -35,7 +36,7 @@ func plan(state: Dictionary) -> Array[PlannerAction]:
 	var t: Town = state.get("town") as Town
 	if t == null:
 		return out
-	out.append(PlannerAction.new("bank_sell", "Sell surplus at the Bank", 1.0,
+	out.append(PlannerAction.new("bank_sell", "Sell surplus at the Market", 1.0,
 		func() -> bool: return t.count_of("market") > 0 or t.count_of("storehouse") > 0,
 		func() -> bool: return bool(Game.ai_bank_sell(t.id)), id))
 	out.append(PlannerAction.new("post_trade", "Post a trade-board offer", 1.0,

@@ -32,6 +32,8 @@ signal attack_warned(army: Army, town_id: String)
 signal match_ended(won: bool)
 ## The player / AI trade board changed (offer posted, lot taken, withdrawn).
 signal trade_board_changed
+## Issue #232: a town used the Market desk (Sell 10 / Buy 10).
+signal market_traded(town_id: String)
 ## One lot moved on the board (for the strip's bounce and fly).
 signal trade_lot_taken(offer: Dictionary, buyer_owner: String, give: String, give_amount: float, want: String, want_amount: float)
 ## A player/AI trade completed: both sides' whole-gold Market bonuses.
@@ -1535,6 +1537,40 @@ func buy_resource(town_id: String, resource: String, amount: float, max_ratio_bi
 	return order_book.buy(town_id, resource, amount, max_ratio_bid)
 
 
+# --- Market desk (issue #232): the one player-facing Market ---------------
+
+## Sells `units` (default one lot of 10) of `resource` at the desk price.
+## Instant gold. Returns the gold paid, 0 when it could not sell.
+func market_sell(town_id: String, resource: String, units: float = -1.0) -> int:
+	var _cmd_guard: RefCounted = _record_command("market_sell", [town_id, resource, units])
+	var t: Town = town(town_id)
+	if t == null or not campaign.allows("market"):
+		return 0
+	var amount: float = floorf(float(MarketDesk.lot()) if units <= 0.0 else units)
+	if amount < 1.0 or not MarketDesk.RESOURCES.has(resource) or float(t.stock.get(resource, 0.0)) < amount:
+		return 0
+	var gold: int = MarketDesk.sell_gold(resource, amount)
+	t.stock[resource] = float(t.stock.get(resource, 0.0)) - amount
+	Treasury.add(t, gold)
+	if t.owner == PLAYER_TOWN:
+		if campaign.active() and t.level("market") > 0:
+			campaign.bank_sold[resource] = float(campaign.bank_sold.get(resource, 0.0)) + amount
+		log_event("Market: sold %d %s for %s" % [int(amount), resource, Currency.format(gold)])
+	resources_changed.emit(town_id)
+	market_traded.emit(town_id)
+	return gold
+
+
+## Buys `units` (default one lot of 10) of `resource` at any price: the
+## lords' asks first (caravan delivery), then the Bank. See OrderBook.buy.
+func market_buy(town_id: String, resource: String, units: float = -1.0) -> Dictionary:
+	var amount: float = floorf(float(MarketDesk.lot()) if units <= 0.0 else units)
+	var got: Dictionary = buy_resource(town_id, resource, amount, 0)
+	if int(got.get("bought", 0)) > 0:
+		market_traded.emit(town_id)
+	return got
+
+
 # --- Bank fallback (docs section 16 D) -------------------------------------
 
 ## Whole gold the Bank pays for `amount`: 1g per 8 units, floored.
@@ -2336,7 +2372,12 @@ func ai_bank_sell(town_id: String, force: bool = false) -> bool:
 			best = r
 	if best == "":
 		return false
-	return bank_sell(town_id, best, floorf(best_have))
+	# Issue #232: lords sell through the same Market desk as the player.
+	var lot: float = float(MarketDesk.lot())
+	var amount: float = floorf(best_have / lot) * lot
+	if amount < lot:
+		return false
+	return market_sell(town_id, best, amount) > 0
 
 
 ## AI loop hook: maybe buy one lot from a player offer.

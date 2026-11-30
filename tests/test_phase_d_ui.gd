@@ -18,8 +18,8 @@ func test_layout_hooks() -> void:
 	var main: Node3D = _main()
 	await wait_process_frames(2)
 	var ui: Control = main.ui
-	assert_false(ui.modal.trade_board.is_visible_in_tree())
-	assert_true(ui.modal.is_ancestor_of(ui.modal.trade_board))
+	assert_false(ui.modal.market.is_visible_in_tree())
+	assert_true(ui.modal.is_ancestor_of(ui.modal.market))
 	assert_false(ui.build_button.get_global_rect().intersects(main.arc_hud.get_global_rect()))
 	assert_not_null(ui.get_node("CommandPanel/Zones/Portrait/TownCard"), "bottom-left town card")
 	assert_not_null(ui.get_node("CommandPanel/Zones/Portrait/QueueBar"), "queue bar under the card")
@@ -163,44 +163,6 @@ func test_parallel_training_progress_reuses_visible_bars() -> void:
 	assert_true(UiMotion.is_closing(row))
 	await wait_for_signal(row.visibility_changed, 0.5)
 	assert_false(row.visible)
-	Game.paused = false
-
-
-func test_trade_board_place_and_dismiss() -> void:
-	var main: Node3D = _main()
-	await wait_process_frames(1)
-	Game.paused = true
-	var ui: Control = main.ui
-	var strip: Control = ui.modal.trade_board
-	Game.player_town().set_level("market", 1)
-	Game.town("merchant").set_level("market", 1)
-	ui.open_modal("trade")
-	(strip.find_child("Place", true, false) as Button).pressed.emit()
-	assert_true(ui.place_trade_panel.visible, "Place opens the Place Trade panel")
-	ui.close_place_trade()
-	Game.town("merchant").stock["wood"] = 100.0
-	var offer: Dictionary = Game.place_trade_offer("merchant", "wood", "stone", Vector2i(1, 1), 5.0)
-	strip.call("refresh")
-	await wait_process_frames(1)
-	var tile: Button = strip.find_child("Offer%d" % int(offer["id"]), true, false)
-	assert_not_null(tile)
-	assert_eq((tile.find_child("Get", true, false) as Label).text, "Get 1 wood")
-	var shown: int = int((strip.find_child("Count", true, false) as Label).text)
-	var live: int = Game.trade_offers.size()
-	assert_gte(shown, 1, "the guild and rival offers are on the board")
-	await wait_seconds(TradeCardMotion.LOCK_TIME + 0.08)
-	(tile.find_child("Dismiss", true, false) as Button).pressed.emit()
-	assert_eq(Game.trade_offers.size(), live, "a rival offer stays on the market")
-	assert_eq(int((strip.find_child("Count", true, false) as Label).text), shown - 1, "but leaves your board")
-	Game.player_town().stock["wood"] = 100.0
-	var mine: Dictionary = Game.place_trade_offer("player", "wood", "stone", Vector2i(1, 1), 5.0)
-	strip.call("refresh")
-	await wait_process_frames(1)
-	var own: Button = strip.find_child("Offer%d" % int(mine["id"]), true, false)
-	assert_eq((own.find_child("Bonus", true, false) as Label).visible, TradeBoard.bonus_gold(mine, Game.player_town().level("market")) > 0, "seller bonus shown only when non-zero")
-	await wait_seconds(TradeCardMotion.LOCK_TIME + 0.08)
-	(own.find_child("Dismiss", true, false) as Button).pressed.emit()
-	assert_true(Game.trade_offer(int(mine["id"])).is_empty(), "dismiss withdraws your own offer")
 	Game.paused = false
 
 

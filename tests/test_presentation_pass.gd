@@ -238,11 +238,6 @@ func test_build_queue_and_trade_rows_fit_at_presentation_sizes() -> void:
 		town.stock[resource] = 5000.0
 	town.set_level("market", 1)
 	assert_true(Game.request_upgrade(town.id, "town_hall"))
-	var merchant: Town = Game.town("merchant")
-	merchant.set_level("market", 1)
-	merchant.stock["wood"] = 300.0
-	var offer: Dictionary = Game.place_trade_offer(merchant.id, "wood", "stone", Vector2i(10, 10), 20.0)
-	assert_false(offer.is_empty())
 	var text_scale: float = Settings.text_scale
 	Settings.text_scale = 1.25
 	Settings._accessibility.refresh()
@@ -261,25 +256,14 @@ func test_build_queue_and_trade_rows_fit_at_presentation_sizes() -> void:
 
 		ui.open_modal("trade")
 		await wait_process_frames(3)
-		var rates: Array[Control] = []
+		# Issue #232: one Market row per resource, every button inside the
+		# window and nothing scrolls.
+		var window: Rect2 = ui.modal.get_global_rect().grow(1)
 		for resource: String in ["wood", "stone", "iron", "grain"]:
-			var row: Control = ui.modal.trade_board.find_child("BuyPrice_" + resource, true, false)
-			var price: Label = row.get_node("Rate_" + resource)
-			assert_true(row.get_global_rect().encloses(price.get_global_rect()))
-			var board: Rect2 = ui.modal.trade_board.get_global_rect().grow(1)
-			assert_gte(row.get_global_rect().position.x, board.position.x)
-			assert_lte(row.get_global_rect().end.x, board.end.x)
-			assert_gte(price.get_theme_font_size("font_size"), 16)
-			if not rates.is_empty():
-				_assert_disjoint(rates.back(), row)
-				if rates.size() >= 2:
-					var matching: Label = rates[rates.size() - 2].get_child(-1)
-					assert_almost_eq(price.get_global_rect().end.x, matching.get_global_rect().end.x, 1.0)
-			rates.append(row)
-		var card: TradeOfferCard = ui.modal.trade_board._tiles[int(offer["id"])]
-		_assert_disjoint(card._give, card._get)
-		assert_true(card._give_icon.visible and card._get_icon.visible)
-		assert_true(card.get_global_rect().grow(1).encloses(card._content.get_global_rect()))
+			for n: String in ["Sell_", "Buy_", "SellPrice_", "BuyPrice_", "Have_"]:
+				var c: Control = ui.modal.market.find_child(n + resource, true, false)
+				assert_true(window.encloses(c.get_global_rect()), "%s%s fits" % [n, resource])
+		assert_eq(ui.modal.market.find_children("*", "ScrollContainer", true, false).size(), 0)
 
 		ui.open_modal("build")
 		for i: int in town.plots.size():
@@ -340,32 +324,6 @@ func test_build_grid_pages_show_complete_cards_at_narrow_size() -> void:
 	assert_eq(seen.size(), tab._rows.size())
 	Settings.text_scale = text_scale
 	Settings._accessibility.refresh()
-
-
-func test_sell_popover_leaves_notifications_and_attack_banner_clear() -> void:
-	var main: Node3D = _match(Vector2i(1280, 720))
-	var top: Control = main.ui.top_bar
-	Game.player_town().set_level("market", 1)
-	main.ui.toasts.push("Training complete")
-	await wait_process_frames(3)
-	var starting_y: float = main._left_rail.position.y
-	top.call("_open_sell", "wood")
-	await wait_process_frames(2)
-	var sell: Rect2 = top.sell_popover_rect()
-	assert_gt(main._left_rail.position.y, starting_y)
-	assert_false(sell.intersects(main._left_rail.get_global_rect()))
-	top.close_popovers()
-	await wait_process_frames(2)
-	assert_eq(main._left_rail.position.y, starting_y)
-
-	Game.town("merchant").units["footman"] = 5
-	assert_not_null(Game.send_army("merchant", "player", {"footman": 3}, Army.Mode.RAID))
-	await wait_process_frames(2)
-	assert_true(main.banner.visible)
-	assert_true(top.get_global_rect().end.y < main.banner.get_global_rect().end.y)
-	top.call("_open_sell", "grain")
-	await wait_process_frames(2)
-	assert_false(top.sell_popover_rect().intersects(main.banner.get_global_rect()))
 
 
 func _assert_fits(control: Control) -> void:
