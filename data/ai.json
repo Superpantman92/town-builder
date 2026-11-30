@@ -69,11 +69,11 @@
 		},
 		"warlord": {
 			"name": "The Warlord",
-			"attack_ratio": 0.9,
+			"attack_ratio": 1.05,
 			"ally_bias": -5,
 			"trade_bias": 0.2,
 			"burn": true,
-			"prefers_forts": false,
+			"prefers_forts": true,
 			"army_share": 0.75,
 			"target_weakest": true,
 			"build": {
