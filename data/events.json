@@ -17,6 +17,40 @@
 		"winter": {"name": "Winter", "weight": 1, "duration_s": 210, "march_mult": 0.7, "grain_per_unit_per_min": 0.15,
 			"text": "Winter sets in: marches slow and armies eat more grain."}
 	},
+	"quiet": {
+		"_comment": "Issue #187 quiet spells (QuietSpell, GDD section 26): after after_s with nothing meaningful for the player, one player-focused happening fires (never the same kind twice in a row, then cooldown_s).",
+		"enabled": true,
+		"first_at_s": 120,
+		"after_s": 150,
+		"cooldown_s": 90,
+		"retry_s": 30,
+		"kinds": {
+			"goal": 3,
+			"caravan": 2,
+			"envoy": 2,
+			"probe": 2
+		},
+		"goal": {
+			"time_s": 180,
+			"train_units": [
+				3,
+				5
+			],
+			"reward_gold_per_unit": 3,
+			"build_reward_gold": 10
+		},
+		"caravan": {
+			"amount": 50
+		},
+		"probe": {
+			"min_clock_s": 360,
+			"per_minute_growth": 0.02,
+			"units": {
+				"footman": 2,
+				"bowman": 1
+			}
+		}
+	},
 	"rivalry": {
 		"grudge": {"raid": 1.0, "tile": 0.2, "battle": 1.5, "capture": 5.0},
 		"goodwill_per_trade": 0.5,

@@ -71,7 +71,8 @@ func shutdown() -> void:
 		return
 	for sig: String in ["unit_deserted", "training_finished", "build_finished", "combat_hit",
 			"engagement_ended", "site_captured", "raid_launched", "tile_raided", "trade_completed",
-			"engagement_started", "raid_incoming", "capture_incoming", "crowns_changed"]:
+			"engagement_started", "raid_incoming", "capture_incoming", "crowns_changed", "quiet_event",
+			"world_event_started"]:
 		var cb: Callable = Callable(self, "_on_" + sig)
 		if _g().is_connected(sig, cb):
 			_g().disconnect(sig, cb)
@@ -106,6 +107,9 @@ func _connect() -> void:
 	_g().raid_incoming.connect(_on_raid_incoming)
 	_g().capture_incoming.connect(_on_capture_incoming)
 	_g().crowns_changed.connect(_on_crowns_changed)
+	# Issue #187: quiet-spell happenings and world events that touch the player.
+	_g().quiet_event.connect(_on_quiet_event)
+	_g().world_event_started.connect(_on_world_event_started)
 	_connected = true
 
 
@@ -500,6 +504,16 @@ func _incoming(target_town_id: String, army_id: int, kind: String) -> void:
 	if kind == "raid" and float(p["first_raid_on_s"]) < 0.0:
 		p["first_raid_on_s"] = float(_g().clock)
 	_player_event("attacked_" + kind)
+
+
+func _on_quiet_event(e: Dictionary) -> void:
+	_player_event("quiet_" + String(e["kind"]))
+
+
+func _on_world_event_started(e: Dictionary) -> void:
+	var t: Town = _g().town(String(e.get("town", "")))
+	if t == null or t.owner == PLAYER or String(e["kind"]) in ["harvest", "winter", "mercenaries"]:
+		_player_event("event_" + String(e["kind"]))
 
 
 func _on_crowns_changed(p_owner: String, _from: int, _to: int) -> void:
