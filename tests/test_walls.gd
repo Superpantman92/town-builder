@@ -112,9 +112,13 @@ func test_build_tab_exposes_upgrade_wall_with_cost() -> void:
 	var button: Button = card.find_child("Action", true, false)
 	assert_not_null(button)
 	assert_string_contains(button.text, "Upgrade Wall")
-	var cost: Label = card.find_child("Cost", true, false)
-	assert_string_contains(cost.text, "stone")
-	assert_string_contains(cost.text, "2g")
+	var prices: Dictionary = ui.modal.build_tab._rows["wall"]["prices"]
+	var stone: Label = prices["stone"]
+	var gold: Label = prices["gold"]
+	assert_true(stone.is_visible_in_tree())
+	assert_eq((stone.get_parent().get_node("Icon") as TextureRect).texture, UiTheme.icon("stone"))
+	assert_true(gold.is_visible_in_tree())
+	assert_eq(gold.text, "2")
 
 
 func test_ai_upgrades_the_wall_when_raided_often() -> void:
