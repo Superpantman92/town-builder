@@ -33,7 +33,7 @@ func _base(building: String, r: String) -> float:
 func test_population_data_has_no_silver_tax() -> void:
 	assert_false(pop_def.has("taxes_silver_per_min"), "citizens no longer pay a silver tax")
 	assert_almost_eq(float(pop_def["bonus_per_pop"]), 0.02, 0.0001)
-	assert_almost_eq(float(pop_def["grain_upkeep_per_min"]), 0.5, 0.0001)
+	assert_almost_eq(float(pop_def["grain_upkeep_per_min"]), 2.0, 0.0001)
 	town.set_level("town_hall", 2)
 	var taxes: float = Economy.taxes(town)
 	town.population = 30
@@ -84,7 +84,7 @@ func test_grain_upkeep_rises_with_population_and_hits_net() -> void:
 	var unit_upkeep: float = Economy.upkeep(town)
 	for n: int in [0, 10, 22, 50]:
 		town.population = n
-		var upkeep: float = 0.5 * n
+		var upkeep: float = 2.0 * n
 		assert_almost_eq(Economy.civilian_upkeep(town), upkeep, 0.0001, "upkeep at %d" % n)
 		var grain_in: float = _base("farm", "grain") * (1.0 + 0.02 * n)
 		assert_almost_eq(float(Economy.net_rates(town)["grain"]), grain_in - unit_upkeep - upkeep, 0.001, "net grain at %d" % n)

@@ -102,7 +102,7 @@
 		0.45
 	],
 	"desertion_interval_s": 10.0,
-	"population": {"_comment": "Town centre Build Population (issue #144): each citizen costs grain_cost grain, adds bonus_per_pop to wood/stone/iron/grain production and eats grain_upkeep_per_min grain per minute. Units eat first. With the granary empty the bonus falls to the share of civilian food still covered, and while short one citizen starves every starve_interval_s.", "grain_cost": 25, "max": 50, "bonus_per_pop": 0.02, "grain_upkeep_per_min": 0.5, "starve_interval_s": 120.0},
+	"population": {"_comment": "Town centre Build Population (issue #144): each citizen costs grain_cost grain, adds bonus_per_pop to wood/stone/iron/grain production and eats grain_upkeep_per_min grain per minute. Units eat first. With the granary empty the bonus falls to the share of civilian food still covered, and while short one citizen starves every starve_interval_s.", "grain_cost": 25, "max": 50, "bonus_per_pop": 0.02, "grain_upkeep_per_min": 2.0, "starve_interval_s": 120.0},
 	"start": {
 		"stock": {
 			"wood": 50,
