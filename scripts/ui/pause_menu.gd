@@ -17,6 +17,7 @@ var how_to_play: ScreenPanel
 var save_panel: ScreenPanel
 var load_panel: ScreenPanel
 var _was_paused: bool = false
+var _menu_open: bool = false
 var _last_button: Control
 
 
@@ -91,7 +92,11 @@ func _sub(p: ScreenPanel) -> void:
 
 
 func _on_visibility_changed() -> void:
-	if visible:
+	# The camera can hide the entire overlay without opening or closing the menu.
+	if visible == _menu_open:
+		return
+	_menu_open = visible
+	if _menu_open:
 		_was_paused = Game.paused
 		Game.paused = true
 		_last_button = column.get_node("Resume")
