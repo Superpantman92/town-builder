@@ -56,13 +56,13 @@ func _init() -> void:
 	for m: int in Crowns.time_limits():
 		time_limit.add_item("%d min" % m if m > 0 else "Unlimited")
 	time_limit.select(maxi(Crowns.time_limits().find(Game.time_limit_min), 0))
-	time_limit.tooltip_text = "First to %d crowns wins. At the time limit the lord with the most crowns wins." % Crowns.target()
+	UiAccessibility.set_tip(time_limit, "First to %d crowns wins. At the time limit the lord with the most crowns wins." % Crowns.target())
 	time_limit.item_selected.connect(func(_i: int) -> void: Game.time_limit_min = chosen_time_limit())
 	_row(grid, "Time limit", time_limit)
 	guided = CheckButton.new()
 	guided.name = "Guided"
 	guided.text = "Objectives"
-	guided.tooltip_text = "Guided match: step-by-step objectives (build, train, stance, raid, report, market, commander, crowns). Skippable at any time."
+	UiAccessibility.set_tip(guided, "Guided match: step-by-step objectives (build, train, stance, raid, report, market, commander, crowns). Skippable at any time.")
 	guided.button_pressed = not Settings.guided_done
 	_row(grid, "Guided match", guided)
 	map_style = OptionButton.new()
@@ -85,7 +85,7 @@ func _init() -> void:
 	var seed_row := HBoxContainer.new()
 	seed_edit = LineEdit.new()
 	seed_edit.name = "Seed"
-	seed_edit.tooltip_text = "Share the seed, map style, size and rival count to reproduce a layout."
+	UiAccessibility.set_tip(seed_edit, "Share the seed, map style, size and rival count to reproduce a layout.")
 	seed_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	seed_row.add_child(seed_edit)
 	var random_button := _seed_button("Random", "Generate a new seed")
@@ -106,7 +106,7 @@ func _init() -> void:
 	start_button.theme_type_variation = "BigGold"
 	start_button.custom_minimum_size = UiTheme.MENU_BUTTON
 	start_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	start_button.tooltip_text = "Start the match (Enter)"
+	UiAccessibility.set_tip(start_button, "Start the match (Enter)")
 	start_button.pressed.connect(start)
 	seed_edit.text_submitted.connect(func(_t: String) -> void: start())
 	scroll.get_parent().add_child(start_button)
@@ -124,7 +124,7 @@ func _row(grid: GridContainer, text: String, field: Control) -> void:
 func _update_blurb() -> void:
 	var d: String = chosen_difficulty()
 	difficulty_blurb.text = Difficulty.blurb(d)
-	difficulty.tooltip_text = Difficulty.blurb(d)
+	UiAccessibility.set_tip(difficulty, Difficulty.blurb(d))
 
 
 func guided_chosen() -> bool:
@@ -176,7 +176,7 @@ func _seed_button(label: String, tip: String) -> Button:
 	var button := Button.new()
 	button.name = label + "Seed"
 	button.text = label
-	button.tooltip_text = tip
+	UiAccessibility.set_tip(button, tip)
 	return button
 
 
@@ -203,8 +203,8 @@ func _update_preview() -> void:
 	map_size.disabled = classic
 	if classic:
 		map_size.select(MapGen.SIZES.find(MapGen.NORMAL))
-	map_size.tooltip_text = "Classic always has four towns" if classic else "Small has the active lords. Normal has three or four towns. Large adds two neutral towns."
-	ai_count.tooltip_text = "Other capitals stay dormant" if classic else "Baron, then Warlord, then Merchant"
+	UiAccessibility.set_tip(map_size, "Classic always has four towns" if classic else "Small has the active lords. Normal has three or four towns. Large adds two neutral towns.")
+	UiAccessibility.set_tip(ai_count, "Other capitals stay dormant" if classic else "Baron, then Warlord, then Merchant")
 	seed_edit.placeholder_text = str(_random_seed)
 	preview.set_map(MapGen.generate(_effective_seed(), chosen_map_style(), chosen_map_size(), chosen_ai_count()))
 

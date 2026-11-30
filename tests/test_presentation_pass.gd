@@ -178,3 +178,151 @@ func _send_drag(main: Node, index: int, at: Vector2) -> void:
 	event.index = index
 	event.position = at
 	main.get_viewport().push_input(event, true)
+
+
+## #183 uses the logical canvas size. 853 × 480 is 1280 × 720 at 150%.
+const PRESENTATION_SIZES: Array[Vector2i] = [Vector2i(1280, 720), Vector2i(1920, 1080), Vector2i(853, 480)]
+const MENU := preload("res://scenes/menu.tscn")
+
+
+func test_title_campaign_and_new_game_fit_with_anchored_tooltips() -> void:
+	for dims: Vector2i in PRESENTATION_SIZES:
+		var viewport := SubViewport.new()
+		viewport.size = dims
+		add_child_autofree(viewport)
+		var title: Node3D = MENU.instantiate()
+		viewport.add_child(title)
+		var help := UiAccessibility.new()
+		viewport.add_child(help)
+		await wait_process_frames(4)
+		var new_game: Button = title.menu.get_node("NewGame")
+		var campaign: Button = title.menu.get_node("CampaignButton")
+		_assert_disjoint(new_game, campaign)
+		_assert_disjoint(title.menu, title._news)
+		var new_game_rect: Rect2 = new_game.get_global_rect()
+		await _hover_tooltip(viewport, help, new_game)
+		assert_eq(new_game.get_global_rect(), new_game_rect, "tooltip does not change its container")
+		_move_mouse(viewport, Vector2(dims) - Vector2(150, 2))
+		await wait_process_frames(2)
+		assert_false(help._tip.visible, "leaving a focused title button hides its hover tooltip")
+
+		title._open(title.campaign_panel)
+		await wait_process_frames(3)
+		var board: Control = title.campaign_panel.content.get_node("MissionRoute")
+		var seal: Button = board.get_child(0)
+		_assert_fits(title.campaign_panel)
+		_assert_disjoint(seal, board.get_child(1))
+		await _hover_tooltip(viewport, help, seal)
+		seal.pressed.emit()
+		await wait_process_frames(2)
+		assert_false(help._tip.visible, "a tooltip from the campaign map disappears in the briefing")
+		assert_true(title.campaign_panel.content.has_node("StartMission"))
+		_assert_fits(title.campaign_panel)
+		title.campaign_panel.close()
+		title.campaign_panel.close()
+
+		title._open(title.new_game)
+		await wait_process_frames(4)
+		_assert_fits(title.new_game)
+		_assert_disjoint(title.new_game.scroll, title.new_game.start_button)
+		await _hover_tooltip(viewport, help, title.new_game.guided)
+		assert_gt(help._text.get_line_count(), 1, "long help wraps")
+		help._on_window_blur()
+		assert_false(help._tip.visible, "window focus loss clears the tooltip")
+		viewport.free()
+
+
+func test_build_queue_and_trade_rows_fit_at_presentation_sizes() -> void:
+	var main: Node3D = _match(PRESENTATION_SIZES[0])
+	var viewport: SubViewport = main.get_viewport()
+	var town: Town = Game.player_town()
+	for resource: String in Defs.RESOURCE_IDS:
+		town.stock[resource] = 5000.0
+	town.set_level("market", 1)
+	assert_true(Game.request_upgrade(town.id, "town_hall"))
+	var merchant: Town = Game.town("merchant")
+	merchant.set_level("market", 1)
+	merchant.stock["wood"] = 300.0
+	var offer: Dictionary = Game.place_trade_offer(merchant.id, "wood", "stone", Vector2i(10, 10), 20.0)
+	assert_false(offer.is_empty())
+	var text_scale: float = Settings.text_scale
+	Settings.text_scale = 1.25
+	Settings._accessibility.refresh()
+	var ui: Control = main.ui
+	ui.select(ActionCatalog.sel_site(town.id))
+	ui.queue_chips.refresh()
+	for dims: Vector2i in PRESENTATION_SIZES:
+		viewport.size = dims
+		await wait_process_frames(6)
+		main.layout_overlays()
+		await wait_process_frames(2)
+		var town_card: Control = ui.panel.get_node("Zones/Portrait/TownCard")
+		assert_true(ui._queue_scroll.visible and ui.queue_chips.get_child(0).visible)
+		_assert_fits(ui._queue_scroll)
+		_assert_disjoint(ui._queue_scroll, town_card)
+
+		var rates: Array[Control] = []
+		for resource: String in ["wood", "stone", "iron", "grain"]:
+			var row: Control = ui.trade_strip.find_child("BuyPrice_" + resource, true, false)
+			var price: Label = row.get_node("Rate_" + resource)
+			assert_true(row.get_global_rect().encloses(price.get_global_rect()))
+			var rail: Rect2 = main._right_rail.get_global_rect().grow(1)
+			assert_gte(row.get_global_rect().position.x, rail.position.x)
+			assert_lte(row.get_global_rect().end.x, rail.end.x)
+			assert_gte(price.get_theme_font_size("font_size"), 16)
+			if not rates.is_empty():
+				_assert_disjoint(rates.back(), row)
+				assert_almost_eq(price.get_global_rect().end.x, rates[0].get_node("Rate_wood").get_global_rect().end.x, 1.0)
+			rates.append(row)
+		var card: TradeOfferCard = ui.trade_strip._tiles[int(offer["id"])]
+		_assert_disjoint(card._give, card._get)
+		assert_true(card._give_icon.visible and card._get_icon.visible)
+		assert_true(card.get_global_rect().grow(1).encloses(card._content.get_global_rect()))
+
+		ui.open_modal("build")
+		for i: int in town.plots.size():
+			if not bool(town.plots[i]["inside"]) and town.plots[i]["building"] == "":
+				ui.modal.build_tab.show_plot(i)
+				break
+		await wait_process_frames(4)
+		_assert_fits(ui.modal)
+		assert_false(ui._queue_scroll.visible, "queue steps aside while the build dialog is open")
+		assert_eq(town.queue.size(), 1)
+		var woodcutter: Dictionary = ui.modal.build_tab._rows["woodcutter"]
+		var label: Label = woodcutter["title"]
+		assert_string_starts_with(label.text, "Woodcutter")
+		assert_eq(label.text_overrun_behavior, TextServer.OVERRUN_NO_TRIMMING)
+		assert_true(label.autowrap_mode != TextServer.AUTOWRAP_OFF)
+		assert_eq(UiAccessibility.text_for(label), label.text)
+		_assert_disjoint(label, woodcutter["info"])
+		ui.modal.hide()
+	Settings.text_scale = text_scale
+	Settings._accessibility.refresh()
+
+
+func _assert_fits(control: Control) -> void:
+	assert_true(control.get_viewport_rect().grow(1.0).encloses(control.get_global_rect()),
+		"%s fits in %s" % [control.name, control.get_viewport_rect().size])
+
+
+func _assert_disjoint(a: Control, b: Control) -> void:
+	assert_false(a.get_global_rect().intersects(b.get_global_rect()),
+		"%s %s vs %s %s" % [a.name, a.get_global_rect(), b.name, b.get_global_rect()])
+
+
+func _move_mouse(viewport: Viewport, point: Vector2) -> void:
+	var motion := InputEventMouseMotion.new()
+	motion.position = point
+	viewport.push_input(motion, true)
+
+
+func _hover_tooltip(viewport: Viewport, help: UiAccessibility, target: Control) -> void:
+	_move_mouse(viewport, target.get_global_rect().get_center())
+	await wait_process_frames(2)
+	help._process(UiAccessibility.HOVER_DELAY)
+	assert_true(help._tip.visible, "shows help for " + String(target.name))
+	assert_eq(help._text.text, UiAccessibility.text_for(target))
+	assert_lte(help._tip.size.x, UiAccessibility.TIP_WIDTH)
+	assert_lte(help._tip.size.y, 96.0, "wraps to the content height")
+	_assert_fits(help._tip)
+	_assert_disjoint(help._tip, target)

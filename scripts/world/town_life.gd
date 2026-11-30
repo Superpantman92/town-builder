@@ -76,10 +76,15 @@ static func _make_routes(indoor_angles: PackedFloat32Array, field_angle: float, 
 	for i: int in 2:
 		var side: float = 1.0 if i == 0 else -1.0
 		var target: float = indoor_angles[i] if i < indoor_angles.size() else side * 2.2
+		var start: float = side * 0.44
 		var yard := Curve3D.new()
-		yard.add_point(Vector3(side * 3.0, 0.08, 3.8))
-		yard.add_point(_ring(side * 0.44, INNER_LANE))
-		_add_arc(yard, side * 0.44, target, INNER_LANE)
+		if indoor_angles.size() >= 2:
+			start = indoor_angles[(i + 1) % indoor_angles.size()]
+			yard.add_point(_ring(start, 10.6))
+		else:
+			yard.add_point(Vector3(side * 3.0, 0.08, 3.8))
+		yard.add_point(_ring(start, INNER_LANE))
+		_add_arc(yard, start, target, INNER_LANE)
 		yard.add_point(_ring(target, 10.6))
 		routes.append(yard)
 	var cart := Curve3D.new()

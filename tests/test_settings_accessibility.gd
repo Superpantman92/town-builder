@@ -123,10 +123,14 @@ func test_keyboard_focus_settings_tooltips_and_text_size() -> void:
 	add_child_autofree(title)
 	await wait_process_frames(1)
 	var settings_button: Button = title.menu.get_node("SettingsButton")
+	var tab := InputEventKey.new()
+	tab.keycode = KEY_TAB
+	tab.pressed = true
+	Settings._accessibility._input(tab)
 	settings_button.grab_focus()
 	await wait_process_frames(2)
 	assert_true(Settings._accessibility._tip.visible, "focused button shows a tooltip without a pointer")
-	assert_eq(Settings._accessibility._text.text, settings_button.tooltip_text)
+	assert_eq(Settings._accessibility._text.text, UiAccessibility.text_for(settings_button))
 	settings_button.pressed.emit()
 	var panel: ScreenPanel = title.settings
 	assert_same(get_viewport().gui_get_focus_owner(), panel.graphics_menu)

@@ -9,6 +9,7 @@ const WALL_RADIUS := 19.0
 const BUILDING_RING := 13.5
 const FIELD_RING := 30.0
 const FIELD_IDS: Array[String] = ["woodcutter", "quarry", "iron_mine", "farm"]
+const IDLE_SCAFFOLD_CAP := 4
 const PAD_COLOR := Color(0.5, 0.42, 0.3)
 const WALL_PANEL_SIZE := Vector3(5.0, 2.9, 1.2)
 const WALL_TOWER_SIZE := Vector3(2.4, 4.7, 2.4)
@@ -22,6 +23,8 @@ var _walls: Node3D
 var _gatehouse: Node3D
 var _hall: Node3D
 var _construction: Node3D
+var _pads: MultiMeshInstance3D
+static var _pad_mesh: BoxMesh
 var _life: TownLife
 var _town: Town
 var _accessible_palette: bool
@@ -31,6 +34,7 @@ var _plots: Dictionary[int, Node3D] = {}
 var _shown_plots: Dictionary[int, Dictionary] = {}
 var _burn_seen: Dictionary[int, int] = {}
 var _scaffolds: Dictionary[String, ConstructionSite] = {}
+var _idle_scaffolds: Array[ConstructionSite] = []
 var _jobs: Dictionary[String, Dictionary] = {}
 var _queued_count: int = 0
 
@@ -51,6 +55,9 @@ func _ready() -> void:
 func _refresh_palette() -> void:
 	if _accessible_palette != Settings.accessible_palette:
 		rebuild()
+	elif _town != null and _owns_town():
+		for index: int in _plots:
+			_apply_plot_dressing(_plots[index], _shown_plots[index])
 
 
 func _lord_color() -> Color:
@@ -66,6 +73,7 @@ func rebuild() -> void:
 	_plots.clear()
 	_shown_plots.clear()
 	_scaffolds.clear()
+	_idle_scaffolds.clear()
 	_jobs.clear()
 	_town = Game.town(town_id)
 	set_process(false)
@@ -78,7 +86,10 @@ func rebuild() -> void:
 	_build_hall()
 	for i: int in _town.plots.size():
 		_refresh_plot(i)
-	var label := SiteLabel.new(_town.display_name, 44, _lord_color().lightened(0.35))
+	_build_empty_pads()
+	var capital: bool = town_id in ["player", "baron", "warlord", "merchant"]
+	var priority: SiteLabel.Priority = SiteLabel.Priority.CAPITAL if capital else SiteLabel.Priority.TOWN
+	var label := SiteLabel.new(_town.display_name, 44 if capital else 36, _lord_color().lightened(0.35), priority)
 	label.position = Vector3(0, 14, 0)
 	_content.add_child(label)
 	_life = TownLife.new()
@@ -124,6 +135,7 @@ func _on_build_finished(id: String, target: String, level: int) -> void:
 				old_level = int(_shown_plots[index]["level"])
 				if _refresh_plot(index):
 					visual = _plots[index]
+					_update_empty_pads()
 	_sync_construction()
 	_refresh_life()
 	if visual != null:
@@ -141,6 +153,7 @@ func _on_fields_changed(id: String) -> void:
 		if _refresh_plot(index):
 			changed = true
 	if changed:
+		_update_empty_pads()
 		_refresh_life()
 
 
@@ -167,7 +180,7 @@ func _sync_construction() -> void:
 			_jobs[target] = entry
 	for target: String in _scaffolds.keys():
 		if not _jobs.has(target):
-			_retire(_scaffolds[target])
+			_release_scaffold(_scaffolds[target])
 			_scaffolds.erase(target)
 	for target: String in _jobs:
 		var needs_base: bool = _town.target_level(target) == 0 and target != "wall"
@@ -175,32 +188,60 @@ func _sync_construction() -> void:
 		var scaffold: ConstructionSite = _scaffolds.get(target)
 		if scaffold != null and scaffold.foundation_needed == needs_base and scaffold.repair == repair:
 			continue
-		_retire(scaffold)
+		_release_scaffold(scaffold)
 		_scaffolds[target] = _create_scaffold(target, needs_base, repair)
 	set_process(not _jobs.is_empty())
 	_update_construction_progress()
 
 
+func _release_scaffold(scaffold: ConstructionSite) -> void:
+	if scaffold == null:
+		return
+	if _idle_scaffolds.size() >= IDLE_SCAFFOLD_CAP:
+		scaffold.free()
+		return
+	scaffold.set_active(false)
+	scaffold.name = "IdleScaffold" + str(scaffold.get_instance_id())
+	_idle_scaffolds.append(scaffold)
+
+
 func _create_scaffold(target: String, needs_base: bool, repair: bool) -> ConstructionSite:
-	var scaffold := ConstructionSite.new()
-	scaffold.name = target.replace(":", "_")
-	scaffold.footprint = _site_size(target)
-	scaffold.foundation_needed = needs_base
-	scaffold.repair = repair
+	var footprint: Vector2 = _site_size(target)
+	var at: Vector3
+	var angle: float = 0.0
+	var height: float = 3.6
 	match target:
 		"town_hall":
-			scaffold.position = HALL_POSITION
-			scaffold.height = 7.8
+			at = HALL_POSITION
+			height = 7.8
 		"wall":
-			scaffold.position = Vector3(0, 0, WALL_RADIUS)
-			scaffold.height = WALL_HEIGHTS[clampi(_wall_level + 1, 0, WALL_HEIGHTS.size() - 1)] + 1.7
+			at = Vector3(0, 0, WALL_RADIUS)
+			height = WALL_HEIGHTS[clampi(_wall_level + 1, 0, WALL_HEIGHTS.size() - 1)] + 1.7
 		_:
 			var index: int = Town.plot_index(target)
-			scaffold.position = _plots[index].position
-			scaffold.rotation.y = _plots[index].rotation.y
+			at = _plots[index].position
+			angle = _plots[index].rotation.y
 			if _town.plots[index]["building"] == "watchtower":
-				scaffold.height = 7.0
-	_construction.add_child(scaffold)
+				height = 7.0
+	var scaffold: ConstructionSite
+	for i: int in _idle_scaffolds.size():
+		var idle: ConstructionSite = _idle_scaffolds[i]
+		if idle.foundation_needed == needs_base and idle.footprint == footprint and idle.height == height:
+			scaffold = idle
+			_idle_scaffolds.remove_at(i)
+			break
+	if scaffold == null:
+		scaffold = ConstructionSite.new()
+		scaffold.footprint = footprint
+		scaffold.height = height
+		scaffold.foundation_needed = needs_base
+	scaffold.name = target.replace(":", "_")
+	scaffold.position = at
+	scaffold.rotation.y = angle
+	scaffold.repair = repair
+	if scaffold.get_parent() == null:
+		_construction.add_child(scaffold)
+	scaffold.set_active(true)
 	return scaffold
 
 
@@ -450,6 +491,8 @@ func _refresh_plot(index: int) -> bool:
 	_plots[index] = root
 	_content.add_child(root)
 	_build_plot(root, index, plot, inside)
+	if _owns_town():
+		_apply_plot_dressing(root, plot)
 	return true
 
 
@@ -466,8 +509,6 @@ func _build_plot(root: Node3D, index: int, plot: Dictionary, inside: bool) -> vo
 	else:
 		_burn_seen.erase(index)
 	if building.is_empty() or level <= 0:
-		var pad := Vector3(2.8, 0.1, 2.4) if inside else Vector3(6.5, 0.1, 6.5)
-		MeshKit.box(root, pad, Vector3(0, 0.08, 0), PAD_COLOR)
 		return
 	if FIELD_IDS.has(building):
 		var field: Node3D = FIELD_SCENE.instantiate()
@@ -487,6 +528,47 @@ func _build_plot(root: Node3D, index: int, plot: Dictionary, inside: bool) -> vo
 		fire.size = 3.2 if inside else 6.5
 		fire.age = age
 		root.add_child(fire)
+
+
+## Empty pads keep the same footprint and draw as one batch per town.
+func _build_empty_pads() -> void:
+	if _pad_mesh == null:
+		_pad_mesh = BoxMesh.new()
+		_pad_mesh.material = MeshKit.material(PAD_COLOR)
+	var instances := MultiMesh.new()
+	instances.transform_format = MultiMesh.TRANSFORM_3D
+	instances.mesh = _pad_mesh
+	instances.instance_count = _town.plots.size()
+	_pads = MultiMeshInstance3D.new()
+	_pads.name = "EmptyPlotPads"
+	_pads.multimesh = instances
+	_pads.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_content.add_child(_pads)
+	_update_empty_pads()
+
+
+func _update_empty_pads() -> void:
+	var count: int = 0
+	for index: int in _shown_plots:
+		var plot: Dictionary = _shown_plots[index]
+		if not String(plot["building"]).is_empty() and int(plot["level"]) > 0:
+			continue
+		var root: Node3D = _plots[index]
+		var size: Vector3 = Vector3(2.8, 0.1, 2.4) if bool(plot["inside"]) else Vector3(6.5, 0.1, 6.5)
+		var at: Vector3 = root.position + Vector3.UP * 0.08
+		_pads.multimesh.set_instance_transform(count, Transform3D(root.basis.scaled_local(size), at))
+		count += 1
+	_pads.multimesh.visible_instance_count = count
+
+
+func _apply_plot_dressing(root: Node3D, plot: Dictionary) -> void:
+	var range_end: float = PlotDressing.RANGE[Settings.graphics_quality]
+	var detail: MeshInstance3D = root.get_node_or_null("PlotDressing")
+	if detail == null and range_end > 0.0 and not bool(plot["burned"]):
+		detail = PlotDressing.add(root, String(plot["building"]), bool(plot["inside"]))
+	if detail != null:
+		detail.visible = range_end > 0.0
+		detail.visibility_range_end = range_end
 
 
 func _refresh_life() -> void:

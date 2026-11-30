@@ -28,6 +28,7 @@ var panel: PanelContainer
 var grid: GridContainer
 var minimap: Control
 var queue_chips: HBoxContainer
+var _queue_scroll: ScrollContainer
 var toasts: VBoxContainer
 ## Combat v2 battle report list / panel.
 var report_panel: Control
@@ -93,13 +94,6 @@ func _ready() -> void:
 	top_bar.log_pressed.connect(func() -> void: _toggle(log_panel))
 	top_bar.menu_pressed.connect(func() -> void: _toggle(menu_popup))
 	_build_panel()
-	queue_chips = preload("res://scripts/ui/queue_chips.gd").new()
-	queue_chips.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
-	queue_chips.offset_left = 8
-	queue_chips.offset_top = -UiTheme.PANEL_H - 40
-	queue_chips.offset_bottom = -UiTheme.PANEL_H - 6
-	queue_chips.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	add_child(queue_chips)
 	toasts = preload("res://scripts/ui/toasts.gd").new()
 	(toast_parent if toast_parent != null else self).add_child(toasts)
 	_build_hint()
@@ -180,7 +174,7 @@ func _build_panel() -> void:
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_theme_constant_override("separation", 12)
 	panel.add_child(row)
-	# LEFT: town card (crest, name, lines) with the queue bar under it.
+	# LEFT: scrollable queue chips, town card and queue progress.
 	var touch: bool = TouchMap.available()
 	var left := VBoxContainer.new()
 	left.name = "Portrait"
@@ -190,6 +184,15 @@ func _build_panel() -> void:
 	left.add_theme_constant_override("separation", 6)
 	left.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(left)
+	_queue_scroll = ScrollContainer.new()
+	_queue_scroll.name = "QueueScroll"
+	_queue_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	_queue_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_queue_scroll.mouse_filter = Control.MOUSE_FILTER_PASS
+	left.add_child(_queue_scroll)
+	queue_chips = preload("res://scripts/ui/queue_chips.gd").new()
+	_queue_scroll.add_child(queue_chips)
+	_queue_scroll.hide()
 	var card := PanelContainer.new()
 	card.name = "TownCard"
 	card.clip_contents = true
@@ -628,6 +631,7 @@ func _on_army_removed(id: int) -> void:
 
 func _process(delta: float) -> void:
 	SiteLabel.hidden_by_ui = overlay_open()
+	_queue_scroll.visible = not SiteLabel.hidden_by_ui and queue_chips.get_combined_minimum_size().x > 0.0
 	# Toasts share the top-right corner with the centred pop-ups: hide them meanwhile.
 	toasts.visible = advisor_panel.visible or not (modal.visible or picker.visible or form.visible or log_panel.visible or armies_popup.visible or menu_popup.visible or place_trade_panel.visible)
 	# At narrow scaled sizes the centred modal can reach the right edge; give it
@@ -1199,4 +1203,5 @@ func _refresh_army_shortcut(button: Button) -> void:
 
 
 func _refresh_build_shortcut() -> void:
-	build_button.tooltip_text = "Build mode (%s): pick a glowing plot on the map" % ActionCatalog.key_label("build")
+	UiAccessibility.set_tip(build_button,
+		"Build mode (%s): pick a glowing plot on the map" % ActionCatalog.key_label("build"))

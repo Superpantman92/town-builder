@@ -36,7 +36,7 @@ func show_map() -> void:
 	_briefing = ""
 	_clear()
 	title_label.text = String(Defs.campaign["title"])
-	close_button.tooltip_text = "Back to title (Esc)"
+	UiAccessibility.set_tip(close_button, "Back to title (Esc)")
 	fit()
 	var board := RouteBoard.new()
 	board.name = "MissionRoute"
@@ -52,7 +52,7 @@ func show_briefing(id: String) -> void:
 	_briefing = id
 	_clear()
 	title_label.text = String(mission["name"])
-	close_button.tooltip_text = "Back to mission map (Esc)"
+	UiAccessibility.set_tip(close_button, "Back to mission map (Esc)")
 	fit()
 	var intro := HBoxContainer.new()
 	intro.add_theme_constant_override("separation", UiTheme.GAP)
@@ -154,7 +154,7 @@ class RouteBoard extends Control:
 			seal.text = str(_entries.size() + 1)
 			seal.custom_minimum_size = Vector2.ONE * SEAL_SIZE
 			seal.disabled = not available
-			seal.tooltip_text = String(mission["name"]) if available else "Complete the previous mission to unlock"
+			UiAccessibility.set_tip(seal, String(mission["name"]) if available else "Complete the previous mission to unlock")
 			seal.pressed.connect(func() -> void: selected.emit(id))
 			_style_seal(seal, completed_before)
 			add_child(seal)
@@ -170,7 +170,8 @@ class RouteBoard extends Control:
 			var stars: int = maxi(0, int(completed.get(id, 0)))
 			var possible: int = (mission.get("bonus", []) as Array).size() if completed_before else 0
 			status.text = "Complete" if completed_before else ("Ready" if available else "Locked")
-			status.tooltip_text = "%d of %d bonus stars" % [stars, possible] if possible > 0 else status.text
+			UiAccessibility.set_tip(status, "%d of %d bonus stars" % [stars, possible] if possible > 0 else status.text)
+			status.mouse_filter = Control.MOUSE_FILTER_PASS
 			status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			status.add_theme_font_size_override("font_size", 12)
 			status.add_theme_color_override("font_color", GOLD_INK)

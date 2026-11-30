@@ -291,7 +291,7 @@ static func get_theme() -> Theme:
 	var tip := box(Color("#10141B"), GOLD, 1)
 	tip.set_content_margin_all(GAP)
 	t.set_stylebox("panel", "TooltipPanel", tip)
-	t.set_type_variation("FocusTooltip", "PanelContainer")
+	t.set_type_variation("FocusTooltip", "Panel")
 	t.set_stylebox("panel", "FocusTooltip", tip)
 	t.set_color("font_color", "TooltipLabel", TEXT)
 	t.set_font_size("font_size", "TooltipLabel", 13)

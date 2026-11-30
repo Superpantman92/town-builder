@@ -133,7 +133,7 @@ func _build_ui() -> void:
 	var stress := Button.new()
 	stress.name = "StressTest"
 	stress.text = "Stress test"
-	stress.tooltip_text = "Debug: 300 soldiers fight a wall assault, FPS logged to the console (also ?stress=1)"
+	UiAccessibility.set_tip(stress, "Debug: 300 soldiers fight a wall assault, FPS logged to the console (also ?stress=1)")
 	stress.focus_mode = Control.FOCUS_ALL
 	stress.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
 	stress.offset_left = -130
@@ -145,6 +145,7 @@ func _build_ui() -> void:
 	stress.pressed.connect(start_stress_test)
 	ui.add_child(stress)
 	stress.visible = OS.is_debug_build()
+	_front.visibility_changed.connect(func() -> void: stress.visible = _front.visible and OS.is_debug_build())
 	ui.resized.connect(_fit_front)
 	_fit_front()
 	UiMotion.fade_in(_front)
@@ -190,7 +191,7 @@ func _button(n: String, text: String, tip: String, cb: Callable) -> Button:
 	var b := Button.new()
 	b.name = n
 	b.text = text
-	b.tooltip_text = tip
+	UiAccessibility.set_tip(b, tip)
 	b.theme_type_variation = "BigGold" if n == "NewGame" else "BigButton"
 	b.custom_minimum_size = UiTheme.MENU_BUTTON
 	b.pressed.connect(cb)
@@ -235,7 +236,7 @@ func refresh_continue() -> void:
 	continue_button.disabled = false
 	continue_button.text = "Continue"
 	if latest != "":
-		continue_button.tooltip_text = "Resume %s (%s)" % [SaveLoadPanel.slot_title(latest), SaveLoadPanel.slot_summary(latest)]
+		UiAccessibility.set_tip(continue_button, "Resume %s (%s)" % [SaveLoadPanel.slot_title(latest), SaveLoadPanel.slot_summary(latest)])
 
 
 ## Loads the newest save and starts the match. Returns "" or the error.
@@ -245,7 +246,7 @@ func continue_game() -> String:
 		return "No save"
 	var err: String = Game.load_match(slot)
 	if err != "":
-		continue_button.tooltip_text = err
+		UiAccessibility.set_tip(continue_button, err)
 		continue_button.disabled = true
 		continue_button.text = "Continue unavailable"
 		return err

@@ -108,6 +108,8 @@ func test_buy_fills_from_the_cheapest_sellers_with_whole_gold_rounding() -> void
 	assert_eq(Treasury.gold(player), 56)
 	assert_eq(Treasury.gold(Game.town("baron")), 35)
 	assert_eq(Treasury.gold(Game.town("merchant")), 9)
+	assert_almost_eq(float(player.stock["wood"]), 0.0, 0.001, "issue #202: the wood is on the road")
+	Game.trade_roads.deliver_all()
 	assert_almost_eq(float(player.stock["wood"]), 200.0, 0.001)
 	assert_almost_eq(float(Game.town("baron").stock["wood"]), 125.0, 0.001)
 	# A partial seller fill still rounds up: 4 units at 3:1 costs 2g.
@@ -146,6 +148,7 @@ func test_storage_room_and_no_self_purchase() -> void:
 	player.stock["wood"] = Economy.cap(player, "wood") - 10.0
 	var room: Dictionary = Game.buy_resource("player", "wood", 50.0, 0)
 	assert_eq(int(room["bought"]), 10, "only the free room is bought")
+	Game.trade_roads.deliver_all()
 	assert_almost_eq(float(player.stock["wood"]), Economy.cap(player, "wood"), 0.001)
 	assert_eq(int(room["gold_spent"]), 2, "ceil(10/5)")
 

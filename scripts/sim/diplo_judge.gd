@@ -64,6 +64,9 @@ static func evaluate(kind: String, terms: Dictionary, ctx: Dictionary) -> Dictio
 				parts["power"] = fear * 2.0
 		"trade_deal":
 			parts["trade"] = _w("w_trade") * clampf(float(ctx.get("trade_gain", 0.0)), -1.0, 1.0) * greed
+		"trade_pact":
+			# Issue #202: safe caravans and a toll share please the greedy.
+			parts["trade"] = _w("w_trade") * 0.5 * greed
 		"joint_attack":
 			var grudge: float = minf(float(ctx.get("target_grudge", 0.0)), _w("joint_grudge_cap"))
 			parts["target"] = _w("w_joint_grudge") * grudge \

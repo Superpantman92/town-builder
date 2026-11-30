@@ -32,7 +32,7 @@ func _ready() -> void:
 	MeshKit.box(self, Vector3(4.5, 6.0, 4.5), Vector3(0, 3.0, 0), Palette.STONE_DARK)
 	MeshKit.box(self, Vector3(5.0, 0.6, 5.0), Vector3(0, 6.3, 0), Palette.STONE)
 	_flag = MeshKit.banner(self, Vector3(0, 6.6, 0), Palette.NEUTRAL, 3.0)
-	label = SiteLabel.new(display_name, 32)
+	label = SiteLabel.new(display_name, 34, Color.WHITE, SiteLabel.Priority.FORT)
 	label.position = Vector3(0, 11, 0)
 	add_child(label)
 	Game.walls_changed.connect(_on_walls_changed)

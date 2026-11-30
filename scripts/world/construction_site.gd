@@ -22,28 +22,33 @@ func _ready() -> void:
 	_frame = Node3D.new()
 	_frame.name = "Frame"
 	add_child(_frame)
+	var framing := Node3D.new()
 	for side: int in [-1, 1]:
 		var x: float = side * half.x
 		for z: float in [-half.y, half.y]:
-			MeshKit.box(_frame, Vector3(0.17, height, 0.17), Vector3(x, height / 2.0, z), Palette.TIMBER)
+			MeshKit.box(framing, Vector3(0.17, height, 0.17), Vector3(x, height / 2.0, z), Palette.TIMBER)
 		for y: float in [height * 0.38, height * 0.85]:
-			MeshKit.box(_frame, Vector3(0.14, 0.14, footprint.y + 0.18), Vector3(x, y, 0), Palette.WOOD_DARK)
+			MeshKit.box(framing, Vector3(0.14, 0.14, footprint.y + 0.18), Vector3(x, y, 0), Palette.WOOD_DARK)
 		var diagonal := Vector3(0, height * 0.76, side * footprint.y)
-		var brace: MeshInstance3D = MeshKit.box(_frame, Vector3(0.12, diagonal.length(), 0.12),
+		var brace: MeshInstance3D = MeshKit.box(framing, Vector3(0.12, diagonal.length(), 0.12),
 			Vector3(x, diagonal.y / 2.0 + 0.15, 0), Palette.TIMBER)
 		brace.rotation.x = atan2(diagonal.z, diagonal.y)
 	for z: float in [-half.y, half.y]:
-		MeshKit.box(_frame, Vector3(footprint.x + 0.12, 0.16, 0.17), Vector3(0, height * 0.85, z), Palette.WOOD_DARK)
-	MeshKit.box(_frame, Vector3(0.72, 0.13, footprint.y), Vector3(-half.x, height * 0.80, 0), Palette.TIMBER)
+		MeshKit.box(framing, Vector3(footprint.x + 0.12, 0.16, 0.17), Vector3(0, height * 0.85, z), Palette.WOOD_DARK)
+	MeshKit.box(framing, Vector3(0.72, 0.13, footprint.y), Vector3(-half.x, height * 0.80, 0), Palette.TIMBER)
+	MeshKit.bake_primitives(_frame, framing, "Timber")
+	(_frame.get_node("Timber") as MeshInstance3D).visibility_range_end = WorldDetail.AMBIENT_DISTANCE
 	if foundation_needed:
 		_foundation = Node3D.new()
 		_foundation.name = "Foundation"
 		add_child(_foundation)
-		MeshKit.box(_foundation, Vector3(footprint.x * 0.88, 0.42, footprint.y * 0.84),
+		var masonry := Node3D.new()
+		MeshKit.box(masonry, Vector3(footprint.x * 0.88, 0.42, footprint.y * 0.84),
 			Vector3(0, 0.28, 0), Palette.STONE_DARK)
 		for i: int in 4:
-			MeshKit.box(_foundation, Vector3(footprint.x * 0.207, 0.27, footprint.y * 0.85),
+			MeshKit.box(masonry, Vector3(footprint.x * 0.207, 0.27, footprint.y * 0.85),
 				Vector3(footprint.x * (i - 1.5) * 0.218, 0.52, 0), Palette.STONE)
+		MeshKit.bake_primitives(_foundation, masonry, "Masonry")
 	set_progress(0.0)
 	set_process(false)
 	if DisplayServer.get_name() == "headless":
@@ -59,6 +64,15 @@ func _ready() -> void:
 	_dust.position = _worker.position + Vector3(-0.40, 0.62, 0)
 	Settings.changed.connect(_apply_quality)
 	set_process(true)
+
+
+func set_active(active: bool) -> void:
+	visible = active
+	_detail_wait = 0.0
+	_hammer_time = 0.0
+	set_process(active and _worker != null)
+	if _dust != null:
+		_dust.emitting = false
 
 
 func set_progress(progress: float) -> void:

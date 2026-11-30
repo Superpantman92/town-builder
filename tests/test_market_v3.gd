@@ -223,6 +223,8 @@ func test_ai_sets_asks_buys_needs_and_trades_in_a_sim() -> void:
 	var stone_before: float = float(baron.stock["stone"])
 	var gold_before: int = Treasury.gold(baron)
 	assert_true(Game.ai_buy_needs("baron", true), "rich in gold and short of stone")
+	assert_gt(Game.trade_roads.incoming("baron", "stone"), 0, "the stone is on the road (issue #202)")
+	Game.trade_roads.deliver_all()
 	assert_gt(float(baron.stock["stone"]), stone_before)
 	assert_lt(Treasury.gold(baron), gold_before)
 	assert_lt(float(merchant.stock["stone"]), 300.0)

@@ -21,6 +21,6 @@ func _ready() -> void:
 			MeshKit.box(self, Vector3(0.15, 2.4, 0.15), p + Vector3(s * 1.2, 1.2, 0).rotated(Vector3.UP, a), Palette.WOOD_DARK, a)
 		MeshKit.roof(self, Vector3(3.0, 0.8, 2.0), p + Vector3(0, 2.7, 0), AWNINGS[i], a)
 		MeshKit.box(self, Vector3(0.6, 0.5, 0.6), p + Vector3(0.6, 1.25, 0.2).rotated(Vector3.UP, a), Palette.WHEAT if i % 2 == 0 else Palette.ROCK, a)
-	var label := SiteLabel.new("Lumbria Exchange", 38, Color(1.0, 0.9, 0.6))
+	var label := SiteLabel.new("Lumbria Exchange", 32, Color(1.0, 0.9, 0.6), SiteLabel.Priority.LANDMARK)
 	label.position = Vector3(0, 10, 0)
 	add_child(label)
