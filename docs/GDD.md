@@ -959,3 +959,58 @@ AI lords review policies from **60 seconds** into the match and every **45 secon
 Reputation starts at **0** and ranges from **−100 to +100**. Betrayal costs **20**, ignored aid **6**, sacking another lord's town **8**, and a revolt **10**. Answering aid earns **4**. Without a net edict reputation effect, reputation drifts toward zero at up to **0.5 points per minute**. At **+40 or above** the lord is Just and gains **1 crown**. At **−40 or below** the lord is a Tyrant, loses **1 crown**, and cannot claim or challenge for Chancellor. Diplomacy weighs the proposing lord's reputation, scaled to **−1 to +1** and multiplied by weight **1.2** and the receiving lord's justice preference (**1.5** Baron, **0.5** Warlord, **1.0** Merchant).
 
 Save version **7** preserves mood, factors, unrest timers, defeats, active edicts, cooldowns, AI decision timers, reputation and town-life counters. Versions **1–6** remain readable and start this system with mood **60**, neutral reputation, and empty edicts and unrest. Town production, recruitment and swap modifiers are rebuilt on load.
+
+## 46. The living chronicle: moments, named heroes, grievances (issue #214)
+
+Each match keeps a chronicle (`Chronicle`, `scripts/sim/chronicle.gd`, tuning in `data/chronicle.json`). It is a sim-side recorder: Game calls it from the events that already happen (battles, sieges, treaties, wonders, titles, caravans, revolts, match end). It does no per-tick work and is saved with the match (save version **8**; older saves start an empty chronicle).
+
+### Moments and drama
+
+Every moment has a base drama score (0–100), **+15** when the player is involved and **+10** the first time that kind happens (not for first blood or the match end). Each entry gets a line in the lord-voice style from the `lines` pool. The chronicle keeps the **60** most dramatic entries and drops the lowest first.
+
+| Moment | Drama | When |
+| --- | ---: | --- |
+| First blood | 45 | First battle between two real lords |
+| Great battle | 30 + 2 per 10 soldiers over 60 (max +40) | Any fight with **60+** soldiers |
+| Betrayal | 70 | A treaty broken early |
+| Joint attack broken | 55 | An ally abandons a joint attack |
+| Wonder finished / seized | 65 / 60 | Late game |
+| Title claimed / stolen | 40 / 60 | A challenger wins a title vote |
+| Town captured | 50 | Any capture of a town by a lord |
+| Siege broken / relief | 55 / 75 | Defenders win after a breach; relief = an allied army or an army from another town in the defence |
+| Caravan fortune lost | 35 + gold/50 (max +30) | A caravan carrying 150+ gold is taken |
+| Revolt | 55 | Mood-triggered revolt |
+| Last town / comeback | 50 / 85 | A lord drops to one town / climbs back from one town to three |
+| Lord falls | 80 | A lord loses their last town |
+| Hero named / hero falls / company named | 40 / 70 / 30 | See heroes |
+| Crisis | 45 | An endgame crisis starts |
+| Match end | 100 | The verdict |
+
+The drama histogram uses the bucket edges **20 / 40 / 60 / 80**.
+
+### Named heroes
+
+After every battle a commander's deeds are counted. The first epithet whose need is met names the commander once (`Commander.epithet`, shown as "Edric the Unbroken" in battle reports, the commanders list, the battle panel and the lord feed):
+
+| Epithet | Need |
+| --- | --- |
+| the Unbroken | 3 defensive siege wins at one place |
+| the Giant-Slayer | 1 win while outnumbered **1.6 : 1** or worse |
+| the Conqueror | 2 town captures |
+| the Red | 120 kills |
+| the Bold | 5 wins |
+| the Scarred | 2 wounds and 2 wins |
+
+An army that reaches the **Elite** veterancy rank earns a company name from its home town ("Old Guard of Ashford"). A named commander's death is a **Hero falls** moment and a grievance for their lord. AI heroes speak in the lord feed; the player's heroes go to the event log.
+
+### Grievances
+
+AI lords remember specific grievances per culprit (the newest **3**): broken treaties, broken joint attacks, towns taken, caravans robbed, heroes slain, titles stolen and wonders seized. **60%** of threat, taunt, refuse and betrayed lines to the player add a remembered grievance ("We have not forgotten that you broke our joint attack at Redmoor."). Refusals of the player's proposals and joint attacks append it to the reason. Grudges and reputation still drive the decisions; grievances give them a history.
+
+### End-of-match chronicle
+
+The end screen opens on a parchment scroll with the **8** most dramatic moments in time order (each with a small drawn vignette), the realm's heroes and the realm's fate (winner, time and towns held). **Match stats** switches to the crowns chart and numbers. **Copy chronicle** puts a plain-text version on the clipboard.
+
+### Harness
+
+The playtest report adds a Chronicle line: entries per match, the drama histogram, entries by kind, heroes, companies, hero deaths, grievances and recalled grievances. A unit test checks that recording an entry costs well under a millisecond.

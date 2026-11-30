@@ -4,6 +4,8 @@
 	"scroll_top": 8,
 	"player_bonus": 15,
 	"caravan_min_gold": 150,
+	"great_battle_units": 60,
+	"great_battle_bonus_per_10": 2,
 	"first_bonus": 10,
 	"drama_buckets": [20, 40, 60, 80],
 	"moments": {
@@ -11,6 +13,9 @@
 		"first_blood": {"drama": 45, "lines": [
 			"First blood at {place}: {a} draws it from {b}, and the realm will not forget who struck first.",
 			"At {place} the first swords are wet. {a} over {b}; the long quarrel begins."]},
+		"great_battle": {"drama": 30, "lines": [
+			"{n} soldiers clash at {place}; {a} holds the field and {b} counts the dead.",
+			"The great battle of {place}: {n} men in the press, and {a} the last standing."]},
 		"betrayal": {"drama": 70, "lines": [
 			"{a} breaks faith with {b}: the {thing} is torn and every lord takes note.",
 			"Oathbreaker! {a} turns on {b} and the ink of the {thing} is still wet."]},

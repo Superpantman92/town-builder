@@ -202,3 +202,12 @@ func test_recording_is_cheap() -> void:
 		ch.record("caravan_lost", float(i), {"a": "x", "b": "y", "gold": 1, "place": "p"}, [], float(i % 50))
 	var per_us: float = float(Time.get_ticks_usec() - t0) / 2000.0
 	assert_lt(per_us, 200.0, "a record costs well under a millisecond (event-driven, no per-tick work)")
+
+
+func test_great_battle_moment_scales_with_size() -> void:
+	var ch := Chronicle.new()
+	ch.reset(1)
+	var small: Dictionary = ch.record("great_battle", 1.0, {"a": "x", "b": "y", "n": 60, "place": "p"}, [], 0.0)
+	var big: Dictionary = ch.record("great_battle", 2.0, {"a": "x", "b": "y", "n": 200, "place": "p"}, [], 28.0)
+	assert_gt(int(big["drama"]), int(small["drama"]))
+	assert_string_contains(String(big["text"]), "200")

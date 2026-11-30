@@ -8320,6 +8320,33 @@ func _chron_reset() -> void:
 		match_finished.connect(_chron_end)
 	if not caravan_ambushed.is_connected(_chron_caravan):
 		caravan_ambushed.connect(_chron_caravan)
+	if not engagement_ended.is_connected(_chron_engagement):
+		engagement_ended.connect(_chron_engagement)
+
+
+## Great battles: every fight with at least great_battle_units soldiers.
+func _chron_engagement(e: Engagement) -> void:
+	var n: int = 0
+	for k: Variant in e.joined_units:
+		for u: String in (e.joined_units[k] as Dictionary):
+			n += int(e.joined_units[k][u])
+	var cfg: Dictionary = Chronicle.cfg()
+	if n < int(cfg.get("great_battle_units", 60)) or e.sides[0].is_empty():
+		return
+	var att: String = (e.sides[0][0] as Army).owner
+	var s: Town = site(e.site_id)
+	var def: String = (e.sides[1][0] as Army).owner if not e.sides[1].is_empty() else (s.owner if s != null else "")
+	if e.siege and s != null and s.owner == att and def == att:
+		def = ""
+	var w: int = e.winner_side()
+	if w < 0:
+		return
+	var a: String = att if w == BattleSim.ATTACKER else def
+	var b: String = def if w == BattleSim.ATTACKER else att
+	if not _chron_real(a) and not _chron_real(b):
+		return
+	var bonus: float = float(n - int(cfg.get("great_battle_units", 60))) / 10.0 * float(cfg.get("great_battle_bonus_per_10", 2))
+	chron("great_battle", a, b, {"n": n, "place": battle_place(e)}, minf(bonus, 40.0))
 
 
 static func _chron_real(o: String) -> bool:
