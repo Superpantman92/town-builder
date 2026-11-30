@@ -60,6 +60,7 @@ func _init() -> void:
 	_slider("camera_speed", "Camera speed", Settings.CAMERA_SPEED_MIN, Settings.CAMERA_SPEED_MAX)
 	_check("show_hotkeys", "Show hotkey labels", "Display current shortcuts on the action buttons.")
 	_check("tips", "Advisor tips")
+	_check("hide_hints", "Don’t show hints", "Hide the first-time hints that link to the encyclopedia.")
 
 	add_heading("Keyboard shortcuts")
 	_binding_status = add_text("")

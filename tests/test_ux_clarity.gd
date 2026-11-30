@@ -1,5 +1,5 @@
 extends GutTest
-## Issue #170 UX clarity: the ? / F1 shortcut overlay, event log filters
+## UX clarity: keyboard help, event log filters
 ## and de-duplication of repeated lines.
 
 const Main := preload("res://scripts/main.gd")
@@ -31,7 +31,7 @@ func test_overlay_groups_list_every_shortcut() -> void:
 	assert_eq(Main.HOTKEYS[KEY_F1], "toggle_hotkeys")
 
 
-func test_f1_and_question_mark_toggle_the_overlay_and_esc_closes_it() -> void:
+func test_f1_opens_shortcuts_and_question_mark_opens_the_encyclopedia() -> void:
 	var main: Node3D = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	add_child_autofree(main)
 	await wait_process_frames(2)
@@ -48,8 +48,11 @@ func test_f1_and_question_mark_toggle_the_overlay_and_esc_closes_it() -> void:
 	ev.shift_pressed = true
 	ev.pressed = true
 	main._unhandled_input(ev)
-	assert_true(ui.hotkey_overlay.visible, "? opens it")
-	assert_gt(ui.hotkey_overlay.content.get_child_count(), 8)
+	assert_true(ui.menu_popup.encyclopedia.visible, "? opens the encyclopedia")
+	assert_false(ui.hotkey_overlay.visible)
+	ui.handle_key(KEY_ESCAPE)
+	await wait_seconds(0.4)
+	assert_false(ui.menu_popup.visible, "Escape returns to the match")
 
 
 func test_log_categories() -> void:

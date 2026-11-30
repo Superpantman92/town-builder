@@ -44,6 +44,7 @@ var show_hotkeys: bool = true
 var reduce_motion: bool = false
 var wonder_camera: bool = false
 var tips: bool = true
+var hide_hints: bool = false
 var guided_done: bool = false
 
 ## The chosen preset and the effective tier are separate when Auto is selected.
@@ -88,6 +89,7 @@ func load_settings() -> void:
 	reduce_motion = bool(cfg.get_value("ui", "reduce_motion", false))
 	wonder_camera = bool(cfg.get_value("ui", "wonder_camera", false))
 	tips = bool(cfg.get_value("ui", "tips", true))
+	hide_hints = bool(cfg.get_value("ui", "hide_hints", false))
 	guided_done = bool(cfg.get_value("ui", "guided_done", false))
 	# Older files stored an explicit Low/Medium/High quality in this same field.
 	graphics_preset = clampi(int(cfg.get_value("graphics", "quality", AUTO)), GraphicsQuality.LOW, AUTO)
@@ -133,6 +135,7 @@ func save_settings() -> void:
 	cfg.set_value("ui", "reduce_motion", reduce_motion)
 	cfg.set_value("ui", "wonder_camera", wonder_camera)
 	cfg.set_value("ui", "tips", tips)
+	cfg.set_value("ui", "hide_hints", hide_hints)
 	cfg.set_value("ui", "guided_done", guided_done)
 	for action: String in bindings:
 		cfg.set_value("bindings", action, bindings[action])
@@ -143,7 +146,7 @@ func set_option(key: String, value: Variant) -> void:
 	match key:
 		"volume", "music_volume", "sfx_volume", "ambience_volume":
 			set(key, clampf(float(value), 0.0, 1.0))
-		"muted", "day_night", "edge_scroll", "show_hotkeys", "reduce_motion", "wonder_camera", "tips", "guided_done", "high_contrast", "accessible_palette":
+		"muted", "day_night", "edge_scroll", "show_hotkeys", "reduce_motion", "wonder_camera", "tips", "hide_hints", "guided_done", "high_contrast", "accessible_palette":
 			set(key, bool(value))
 		"ui_scale":
 			ui_scale = clampf(snappedf(float(value), 0.05), UI_SCALE_MIN, UI_SCALE_MAX)

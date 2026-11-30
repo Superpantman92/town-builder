@@ -5,7 +5,7 @@ extends PanelContainer
 ## completes from game signals / state, never from the Next button (only the
 ## last, "watch", step has a Got it button). The matching HUD control pulses
 ## gold while its step is active. Runs on a player's first match and again
-## from the main menu's Guided Match; Skip step / End tutorial always work.
+## by enabling Guided match in New Game; Skip step / End tutorial always work.
 
 const STEPS: Array[Dictionary] = [
 	{"id": "producer", "title": "Build a Farm or Woodcutter", "highlight": "BuildModeButton",
@@ -17,7 +17,7 @@ const STEPS: Array[Dictionary] = [
 	{"id": "mixed_army", "title": "Train a mixed army", "highlight": "Actions",
 		"text": "Click the Military, then Train ({train}) at least two different unit types: roles counter each other (see each unit's Strong vs / weak vs). Your first recruits form your army. Watch your grain upkeep."},
 	{"id": "stance", "title": "Set a stance", "highlight": "SelectArmy",
-		"text": "Press {select_army} (or use the HUD Army button) to select your army, then pick a stance: Shield wall holds the line, Charge hits hard and fast."},
+		"text": "Press {select_army} (or use the HUD Army button) to select your army, then pick a stance: Shield Wall holds the line and Aggressive hits hard and fast."},
 	{"id": "raid", "title": "Raid a weak town", "highlight": "Minimap",
 		"text": "With the army selected press Raid ({raid}) and click a weak rival town (the Advisor Report ranks Military Power). Return ({return}) recalls it. Military Intelligence (Military 2) unlocks Split and New Army ({new_army}) for more armies."},
 	{"id": "report", "title": "Read the battle report", "highlight": "Toasts",
@@ -27,7 +27,7 @@ const STEPS: Array[Dictionary] = [
 	{"id": "commander", "title": "Hire or level a commander", "highlight": "Actions",
 		"text": "Your first army came with a commander. Click the Military and open Commanders to hire a second, or win battles to level one up (level 3 picks a trait)."},
 	{"id": "crowns", "title": "Watch the crown strip", "highlight": "CrownStrip", "manual": true,
-		"text": "Crowns come from towns, forts, Town Hall levels, battle wins and milestones (top right). The first lord to the crown target wins, or hold at least three quarters of the towns. Good luck!"},
+		"text": "Crowns come from towns, forts, Town Hall levels, battle wins and milestones (top right). The first lord to the crown target wins, or take enough towns to win by territory. Press ? any time to open the encyclopedia."},
 ]
 
 ## Real seconds between state checks (signals also trigger a check).
@@ -75,7 +75,7 @@ func _ready() -> void:
 	_got_it = _make_button(row, "Next", "Got it", advance)
 	_got_it.theme_type_variation = "GoldButton"
 	_make_button(row, "SkipStep", "Skip step", advance).tooltip_text = "Skip this objective"
-	_make_button(row, "Skip", "End tutorial", finish).tooltip_text = "End the guided match (replay it from the main menu: Guided Match)"
+	_make_button(row, "Skip", "End tutorial", finish).tooltip_text = "End the guided match (enable Guided match in New Game to play it again)"
 	for sig: Signal in [Game.build_started, Game.build_finished, Game.training_finished, Game.commanders_changed]:
 		sig.connect(_on_any)
 	Game.army_stance_changed.connect(func(_id: int, _s: String) -> void: _flag("stance"))

@@ -20,7 +20,7 @@ const GLOBAL := {
 	"toggle_pause": "Pause / resume",
 	"speed_1": "Speed 1x", "speed_2": "Speed 2x", "speed_3": "Speed 4x",
 	"back_out": "Back: close pop-up, cancel target, deselect, then pause menu",
-	"toggle_hotkeys": "Show / hide this list of shortcuts (also ?)",
+	"toggle_hotkeys": "Show / hide keyboard shortcuts",
 }
 ## Issue #170: hotkey overlay groups, selection kind -> heading.
 const CONTEXTS: Array = [
@@ -81,11 +81,12 @@ static func rows() -> Array:
 		out.append([OS.get_keycode_string(code_for(hk[code], code)), description(hk[code])])
 	for id: String in ActionCatalog.ACTIONS:
 		out.append([ActionCatalog.key_label(id), "%s: %s" % [ActionCatalog.label(id), ActionCatalog.ACTIONS[id][3]]])
+	out.append(["?", "Open the encyclopedia"])
 	out.append_array(CAMERA)
 	return out
 
 
-## Issue #170: [heading, rows] groups for the ? / F1 overlay: global keys,
+## Issue #170: [heading, rows] groups for the keyboard shortcut overlay: global keys,
 ## then every selection context with the keys its grid shows, then camera.
 static func groups() -> Array:
 	var out: Array = []
@@ -93,7 +94,7 @@ static func groups() -> Array:
 	var global: Array = []
 	for code: int in hk:
 		global.append([OS.get_keycode_string(code_for(hk[code], code)), description(hk[code])])
-	global.append(["?", "Show / hide this list of shortcuts"])
+	global.append(["?", "Open the encyclopedia"])
 	out.append(["Anywhere", global])
 	for c: Array in CONTEXTS:
 		var ids: Array[String] = []

@@ -1,8 +1,7 @@
 extends Control
 ## Pause menu (C3): Esc at the end of the Esc chain or the top bar's Menu.
 ## Dims the map, pauses the game while open (restores the previous pause
-## state on Resume) and offers Resume, Settings, How to Play, Restart and
-## Quit to Menu as 280x56 buttons.
+## state on Resume) and offers match controls, Settings and player reference.
 
 signal photo_requested
 
@@ -12,13 +11,17 @@ const MAIN_SCENE := "res://scenes/main.tscn"
 var column: VBoxContainer
 var _scroll: ScrollContainer
 var settings: ScreenPanel
-var how_to_play: ScreenPanel
+var how_to_play: HowToPlay
+var encyclopedia: Encyclopedia
 ## Issue #170: Save / Load screens.
 var save_panel: ScreenPanel
 var load_panel: ScreenPanel
 var _was_paused: bool = false
 var _menu_open: bool = false
 var _last_button: Control
+var _reference_only: bool = false
+var _return_to_guide: bool = false
+var _reference_focus: Control
 
 
 func _ready() -> void:
@@ -56,11 +59,13 @@ func _ready() -> void:
 	_button("LoadButton", "Load", "Load a saved match or an autosave", func() -> void: _sub(load_panel))
 	_button("PhotoButton", "Photo", "Frame and save a view of your realm", func() -> void: photo_requested.emit())
 	_button("SettingsButton", "Settings", "Graphics, audio, controls and accessibility", func() -> void: _sub(settings))
-	_button("HowToPlayButton", "How to Play", "The rules and every key", func() -> void: _sub(how_to_play))
+	_button("HowToPlayButton", "How to Play", "Learn the rules and controls", func() -> void: _sub(how_to_play))
+	_button("EncyclopediaButton", "Encyclopedia", "Search the reference (?)", open_encyclopedia)
 	_button("Restart", "Restart", "Start this match again (same seed, difficulty and rivals)", restart)
 	_button("QuitToMenu", "Quit to Menu", "Leave the match", quit_to_menu)
 	settings = preload("res://scripts/ui/settings_panel.gd").new()
-	how_to_play = preload("res://scripts/ui/how_to_play.gd").new()
+	how_to_play = HowToPlay.new()
+	encyclopedia = Encyclopedia.new()
 	save_panel = preload("res://scripts/ui/save_load_panel.gd").new("save")
 	load_panel = preload("res://scripts/ui/save_load_panel.gd").new("load")
 	for p: ScreenPanel in [settings, how_to_play, save_panel, load_panel]:
@@ -69,6 +74,10 @@ func _ready() -> void:
 		p.closed.connect(func() -> void:
 			if visible and not UiMotion.is_closing(self):
 				_show_buttons())
+	encyclopedia.hide()
+	add_child(encyclopedia)
+	encyclopedia.closed.connect(_on_encyclopedia_closed)
+	how_to_play.article_requested.connect(open_encyclopedia)
 	hide()
 	visibility_changed.connect(_on_visibility_changed)
 
@@ -100,11 +109,17 @@ func _on_visibility_changed() -> void:
 		_was_paused = Game.paused
 		Game.paused = true
 		_last_button = column.get_node("Resume")
-		for p: ScreenPanel in [settings, how_to_play, save_panel, load_panel]:
+		for p: ScreenPanel in [settings, how_to_play, save_panel, load_panel, encyclopedia]:
 			p.hide()
 		_show_buttons()
-	elif not Game.match_over:
-		Game.paused = _was_paused
+	else:
+		if not Game.match_over:
+			Game.paused = _was_paused
+		if is_instance_valid(_reference_focus) and _reference_focus.is_visible_in_tree():
+			_reference_focus.grab_focus()
+		_reference_focus = null
+		_reference_only = false
+		_return_to_guide = false
 	Game.speed_changed.emit(Game.speed)
 
 
@@ -135,9 +150,40 @@ func close() -> void:
 	UiMotion.dismiss(self)
 
 
+func encyclopedia_shortcut() -> void:
+	if encyclopedia.visible and is_visible_in_tree():
+		encyclopedia.close()
+	elif not visible or _scroll.visible or how_to_play.visible:
+		open_encyclopedia()
+
+
+func open_encyclopedia(id: String = "") -> void:
+	if not visible:
+		_reference_focus = get_viewport().gui_get_focus_owner()
+		open()
+		_reference_only = true
+	_return_to_guide = how_to_play.visible
+	if _return_to_guide:
+		how_to_play.hide()
+	elif _scroll.visible:
+		_last_button = get_viewport().gui_get_focus_owner()
+	_scroll.hide()
+	encyclopedia.open_article(id)
+
+
+func _on_encyclopedia_closed() -> void:
+	if _reference_only:
+		close()
+	elif _return_to_guide:
+		_return_to_guide = false
+		how_to_play.return_from_article()
+	else:
+		_show_buttons()
+
+
 ## Esc inside the menu: close a sub-screen, else resume.
 func back() -> void:
-	for p: ScreenPanel in [settings, how_to_play, save_panel, load_panel]:
+	for p: ScreenPanel in [encyclopedia, settings, how_to_play, save_panel, load_panel]:
 		if p.visible:
 			p.close()
 			return

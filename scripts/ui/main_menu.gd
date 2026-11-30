@@ -9,7 +9,8 @@ var ui: Control
 var menu: VBoxContainer
 var new_game: ScreenPanel
 var campaign_panel: CampaignMap
-var how_to_play: ScreenPanel
+var how_to_play: HowToPlay
+var encyclopedia: Encyclopedia
 var settings: ScreenPanel
 var credits: ScreenPanel
 var load_panel: ScreenPanel
@@ -110,7 +111,8 @@ func _build_ui() -> void:
 	_build_news()
 	new_game = preload("res://scripts/ui/new_game_panel.gd").new()
 	campaign_panel = CampaignMap.new()
-	how_to_play = preload("res://scripts/ui/how_to_play.gd").new()
+	how_to_play = HowToPlay.new()
+	encyclopedia = Encyclopedia.new()
 	settings = preload("res://scripts/ui/settings_panel.gd").new()
 	credits = preload("res://scripts/ui/credits_panel.gd").new()
 	load_panel = preload("res://scripts/ui/save_load_panel.gd").new("load")
@@ -128,6 +130,10 @@ func _build_ui() -> void:
 		p.hide()
 		ui.add_child(p)
 		p.closed.connect(_show_menu)
+	encyclopedia.hide()
+	ui.add_child(encyclopedia)
+	encyclopedia.closed.connect(how_to_play.return_from_article)
+	how_to_play.article_requested.connect(_open_article)
 	new_game.start_requested.connect(start_game)
 	campaign_panel.mission_requested.connect(start_mission)
 	var stress := Button.new()
@@ -205,6 +211,11 @@ func _open(p: ScreenPanel) -> void:
 	p.open()
 
 
+func _open_article(id: String) -> void:
+	how_to_play.hide()
+	encyclopedia.open_article(id)
+
+
 func _show_menu() -> void:
 	UiMotion.reveal(_front)
 	if is_instance_valid(_last_button) and _last_button.is_visible_in_tree():
@@ -222,7 +233,7 @@ func _process(_delta: float) -> void:
 ## Esc closes the open screen.
 func _unhandled_input(event: InputEvent) -> void:
 	if ui != null and event is InputEventKey and event.pressed and (event as InputEventKey).keycode == KEY_ESCAPE:
-		for p: ScreenPanel in [new_game, campaign_panel, how_to_play, settings, credits, load_panel]:
+		for p: ScreenPanel in [encyclopedia, new_game, campaign_panel, how_to_play, settings, credits, load_panel]:
 			if p.visible:
 				p.close()
 				get_viewport().set_input_as_handled()
@@ -250,6 +261,7 @@ func continue_game() -> String:
 		continue_button.disabled = true
 		continue_button.text = "Continue unavailable"
 		return err
+	Game.set_meta(ContextHints.LOAD_SLOT, slot)
 	get_tree().change_scene_to_file(MAIN_SCENE)
 	return ""
 

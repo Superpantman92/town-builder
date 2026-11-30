@@ -1,6 +1,6 @@
 class_name HotkeyOverlay
 extends ScreenPanel
-## Issue #170: ? / F1 overlay listing every shortcut, grouped by context
+## Issue #170: F1 overlay listing every shortcut, grouped by context
 ## (Keybinds.groups(): global keys, each selection's grid keys, the battle
 ## panel, camera and mouse).
 
