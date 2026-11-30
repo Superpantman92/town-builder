@@ -134,6 +134,7 @@ func test_buy_at_market_uses_the_cheapest_ask_and_spends_its_gold() -> void:
 	assert_string_contains(market.text, "5:1")
 	(rows["wood"]["amount"] as SpinBox).value = 10.0
 	market.pressed.emit()
+	Game.trade_roads.deliver_all()
 	assert_eq(int(player.stock["wood"]), 10, "one click buys the amount at the best ask")
 	assert_eq(Treasury.gold(player), 98, "10 units at 5:1 costs ceil(10/5) = 2g")
 	assert_eq(int(baron.stock["wood"]), 290)

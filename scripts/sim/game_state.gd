@@ -69,6 +69,11 @@ signal walls_changed(town_id: String)
 signal army_stance_changed(army_id: int, stance_id: String)
 signal ask_changed(town_id: String, resource: String)
 signal ui_milestone(id: String)
+## Issue #202 living trade roads.
+signal caravan_spawned(caravan: Dictionary)
+signal caravan_arrived(caravan: Dictionary)
+signal caravan_ambushed(caravan: Dictionary, raider: String, place: String, taken: bool)
+signal embargo_changed(by: String, against: String, on: bool)
 signal campaign_goals_changed
 signal campaign_goal_completed(goal: Dictionary)
 
@@ -129,6 +134,8 @@ var stats: Dictionary = {}
 var market := Market.new()
 ## The global standing-ask order book (Market v3).
 var order_book := OrderBook.new()
+## Issue #202: caravans, escorts, ambushes and embargoes on the trade roads.
+var trade_roads := TradeRoads.new()
 ## Live player-to-player resource offers. Each: {id, owner, town_id, from,
 ## give, give_amount, give_per_lot, accepts: [{res, per_lot}], want,
 ## want_per_lot, lot_size, lots_total, lots_left, trader_level, created_at}.
@@ -226,6 +233,7 @@ func new_game(seed_value: int = -1, p_difficulty: String = "", p_ai_count: int =
 	diplomacy = Diplomacy.new()
 	market = Market.new()
 	order_book.reset()
+	trade_roads.reset(seed_value)
 	trade_offers.clear()
 	_next_trade_offer_id = 1
 	_next_trade_match_at = 5.0
@@ -1075,6 +1083,9 @@ func _step_world(dt: float) -> void:
 		resources_changed.emit(id)
 	_assign_step()
 	_step_trade_maintenance()
+	trade_roads.step(dt)
+	if ai_enabled and campaign.allows("diplomacy"):
+		trade_roads.ai_step(lords(), _is_ai_lord)
 	_step_armies(dt)
 	for id: int in warnings.keys():
 		var w: Army = army(id)
@@ -2217,7 +2228,8 @@ func ai_buy_needs(town_id: String, force: bool = false) -> bool:
 		float(cfg.get("ai_buy_gold_reserve", 15.0)))
 	if float(Treasury.gold(t)) <= reserve:
 		return false
-	var target: float = floorf(OrderBook.default_reserve(t, res) - float(t.stock.get(res, 0.0)))
+	var target: float = floorf(OrderBook.default_reserve(t, res) - float(t.stock.get(res, 0.0))
+		- float(trade_roads.incoming(town_id, res)))
 	if target < 1.0:
 		return false
 	var amount: float = floorf(minf(target, float(cfg.get("ai_buy_max", 30.0))))
@@ -5452,6 +5464,8 @@ func treaty_block_reason(from: String, to: String, kind: String, terms: Dictiona
 		return "Unknown treaty"
 	if treaties.has(from, to, kind):
 		return "Already have a %s" % Treaties.kind_name(kind).to_lower()
+	if kind == "trade_pact" and trade_roads.embargoed(from, to):
+		return "An embargo is in force"
 	var cap: int = int(Treaties.num("max_peace_partners", 1))
 	if Treaties.PEACE.has(kind) and not at_peace(from, to):
 		if treaties.peace_partners(from).size() >= cap:
@@ -5845,6 +5859,9 @@ func _ai_propose(me: String, only_to: String = "") -> void:
 			continue
 		var options: Array[Dictionary] = []
 		for kind: String in Treaties.KINDS:
+			# Issue #202: trade pacts have their own cadence (TradeRoads.ai_step).
+			if kind == "trade_pact":
+				continue
 			options.append({"kind": kind, "terms": default_terms(kind, me, other)})
 		options.append({"kind": "tribute", "terms": {"payer": other, "payee": me,
 			"gold_per_min": int(Treaties.num("tribute_gold_per_min", 3))}})
@@ -7801,3 +7818,115 @@ func record_campaign_victory() -> Error:
 	if not campaign.active() or not match_over or match_winner != PLAYER_TOWN:
 		return ERR_INVALID_PARAMETER
 	return CampaignProgress.record(campaign.mission_id, campaign.stars())
+
+
+# --- Issue #202: living trade roads ---------------------------------------------
+
+func _is_ai_lord(owner: String) -> bool:
+	return owner != PLAYER_TOWN or _player_is_ai()
+
+
+func embargo_block_reason(by: String, against: String) -> String:
+	if not campaign.allows("diplomacy"):
+		return "Diplomacy unlocks in a later mission"
+	if match_over:
+		return "The match is over"
+	return trade_roads.block_reason(by, against)
+
+
+## `by` closes its land and its market to `against` for a while.
+func declare_embargo(by: String, against: String) -> bool:
+	if embargo_block_reason(by, against) != "":
+		return false
+	trade_roads.declare(by, against, clock)
+	diplomacy.change(by, against, int(TradeRoads.sub("embargo", "relation", -10)))
+	rivalry.hurt_by(against, by, TradeRoads.sub("embargo", "grudge", 1.0))
+	var mins: int = roundi(TradeRoads.sub("embargo", "duration_s", 360.0) / 60.0)
+	if by == PLAYER_TOWN or against == PLAYER_TOWN:
+		log_event("%s declares an embargo on %s (%d min): no trade, no caravans through %s land" % [
+			_them_name(by).capitalize(), _them_name(against), mins, "your" if by == PLAYER_TOWN else _late_poss(by)])
+	if against == PLAYER_TOWN:
+		_trade_say(by, "embargo", "My roads are closed to your caravans, and my market to your gold. %d minutes, perhaps more." % mins)
+	elif by == PLAYER_TOWN:
+		_trade_say(against, "embargoed", "An embargo? You will regret strangling the roads, my lord.")
+	embargo_changed.emit(by, against, true)
+	diplomacy_changed.emit()
+	return true
+
+
+func lift_embargo(by: String, against: String) -> bool:
+	if not trade_roads.lift(by, against):
+		return false
+	if by == PLAYER_TOWN or against == PLAYER_TOWN:
+		log_event("%s lifts the embargo on %s" % [_them_name(by).capitalize(), _them_name(against)])
+	embargo_changed.emit(by, against, false)
+	diplomacy_changed.emit()
+	return true
+
+
+## A lord-feed line from an AI lord about trade (ambushes, embargoes).
+func _trade_say(owner: String, kind: String, text: String) -> void:
+	if owner == PLAYER_TOWN or owner == "neutral" or owner == "bandits" or owner == "":
+		return
+	var m: Dictionary = voice.speak(owner, kind, clock, text)
+	lord_message.emit(m)
+
+
+## Called by TradeRoads after an ambush (taken = the cargo was lost).
+func _on_caravan_ambush(c: Dictionary, by: String, place: String, taken: bool) -> void:
+	var owner: String = String(c["owner"])
+	var cargo: String = "%d %s" % [int(c["units"]), String(c["resource"])]
+	var raider: String = "bandits" if by == "bandits" else owner_name(by)
+	if taken and by != "bandits":
+		rivalry.hurt_by(owner, by, 0.5)
+		diplomacy.change(owner, by, -3)
+	if owner == PLAYER_TOWN:
+		if taken:
+			log_event("Caravan ambushed at %s: %s lost to %s" % [place, cargo, raider])
+			_trade_say(by, "ambush", "Your caravan of %s made a fine prize at %s." % [cargo, place])
+		else:
+			log_event("Your escort beat off %s at %s; the caravan rolls on" % [raider, place])
+	elif by == PLAYER_TOWN:
+		if taken:
+			log_event("Your raiders took %s's caravan at %s: +%s" % [owner_name(owner), place, cargo])
+			_trade_say(owner, "robbed", "Thieves on my road at %s! I will remember this." % place)
+		else:
+			log_event("%s's escort beat off your raiders at %s" % [owner_name(owner), place])
+	caravan_ambushed.emit(c, by, place, taken)
+	resources_changed.emit(String(c["buyer"]))
+
+
+## Caravans the viewer can see: its own, its allies', and those inside the
+## road nodes it watches.
+func visible_caravans(viewer: String = PLAYER_TOWN) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var nodes: Dictionary = _visible_road_nodes(viewer, intel_level(viewer))
+	for c: Dictionary in trade_roads.caravans:
+		var o: String = String(c["owner"])
+		if o == viewer or String(c["seller_owner"]) == viewer or diplomacy.allied(viewer, o):
+			out.append(c)
+			continue
+		var path: Array = c["path"]
+		var i: int = int(c["edge"])
+		if nodes.has(String(path[i])) or (i + 1 < path.size() and nodes.has(String(path[i + 1]))):
+			out.append(c)
+	return out
+
+
+## Tooltip text for a caravan: goods, route, ETA, escort.
+func caravan_text(c: Dictionary) -> String:
+	var esc: Dictionary = c.get("escort", {})
+	var esc_text: String = "none"
+	if not esc.is_empty():
+		var parts: PackedStringArray = []
+		for u: String in esc:
+			parts.append("%d %s" % [int(esc[u]), String(Defs.unit(u).get("name", u))])
+		esc_text = ", ".join(parts)
+	var buyer: Town = town(String(c["buyer"]))
+	var seller: Town = town(String(c["seller"]))
+	return "%s caravan: %d %s\nFrom %s to %s\nETA %ds · %s route\nEscort: %s" % [
+		_them_name(String(c["owner"])).capitalize() if String(c["owner"]) != PLAYER_TOWN else "Your",
+		int(c["units"]), String(c["resource"]),
+		seller.display_name if seller != null else String(c["seller"]),
+		buyer.display_name if buyer != null else String(c["buyer"]),
+		roundi(trade_roads.eta(c)), String(c.get("pref", "safe")), esc_text]
