@@ -92,7 +92,7 @@ func test_live_overlay_rects_do_not_overlap_at_requested_view_sizes() -> void:
 		await wait_process_frames(5)
 		var view := Rect2(Vector2.ZERO, Vector2(dims))
 		var layout: Array[Control] = [main.ui.top_bar, main.arc_hud, main.ui.trade_strip, main.lord_feed,
-			main.tips_card, main.banner, main.combat_alert, main.ui.battle_panel, main.ui.panel]
+			main.tips_card, main.banner, main.combat_alert, main.ui.battle_panel, main.ui.build_button, main.ui.panel]
 		var rects: Array[Rect2] = []
 		for control: Control in layout:
 			assert_true(control.is_visible_in_tree(), "%s is enabled at %s" % [control.name, dims])
@@ -114,9 +114,12 @@ func test_touch_tap_drag_pinch_and_hold_use_match_commands() -> void:
 	TouchMap._hardware_touch = 1
 	var window: Window = get_tree().root
 	var previous: Vector2i = window.content_scale_size
-	var main: Node3D = _match(Vector2i(840, 480))
+	var main: Node3D = _match(Vector2i(840, 420))
 	window.content_scale_size = previous
 	await wait_process_frames(3)
+	assert_true(main._right_rail.get_global_rect().encloses(main.arc_hud.strip.get_global_rect()),
+		"the crown standings are readable in touch landscape")
+	assert_false(main.ui.build_button.get_global_rect().intersects(main.ui.minimap.get_global_rect()))
 	var rig: CameraRig = main.camera_rig
 	var at: Vector2 = rig.camera.unproject_position(Game.roads.position_of("player"))
 	assert_eq(main.ui.selection.kind, "none")
@@ -153,6 +156,13 @@ func test_touch_tap_drag_pinch_and_hold_use_match_commands() -> void:
 	_send_touch(main, 0, at, true)
 	assert_false(main._touch.active(0), "a modal owns the input")
 	assert_gte(main.ui.buttons["upgrade"].custom_minimum_size.x, TouchMap.ACTION_TARGET)
+	main.ui.modal.hide()
+	main.ui.enter_build_mode()
+	await wait_process_frames(4)
+	var notice: Rect2 = main.ui.build_bar.get_global_rect()
+	assert_false(notice.intersects(main._right_rail.get_global_rect()))
+	assert_false(notice.intersects(main._left_rail.get_global_rect()))
+	assert_false(notice.intersects(main.ui.grid.get_global_rect()))
 
 
 func _send_touch(main: Node, index: int, at: Vector2, pressed: bool) -> void:

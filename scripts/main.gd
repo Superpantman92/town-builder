@@ -276,21 +276,35 @@ func layout_overlays() -> Rect2:
 	var gap: float = UiTheme.GAP
 	var top: float = ui.top_bar.get_global_rect().end.y + gap
 	var bottom: float = ui.panel.get_global_rect().position.y - gap
+	var left_bottom: float = bottom
+	var right_bottom: float = bottom
+	if TouchMap.available():
+		# The touch command panel is transparent between its three groups.
+		# Each column can use the map space above the control in its own lane.
+		left_bottom = ui.panel.get_node("Zones/Portrait").get_global_rect().position.y - gap
+		right_bottom = ui.minimap.get_global_rect().position.y - gap
+		bottom = ui.grid.get_global_rect().position.y - gap
 	var width_left: float = clampf(view.x - 620.0, 184.0, 304.0)
 	var width_right: float = UiTheme.STRIP_W if view.x >= 820.0 else 184.0
 	var right_x: float = view.x - width_right - gap
-	var band_height: float = maxf(0.0, bottom - top)
 	_right_rail.position = Vector2(right_x, top)
 	var build_height: float = ui.build_button.get_combined_minimum_size().y
-	ui.build_button.position = Vector2(right_x, bottom - build_height)
+	ui.build_button.position = Vector2(right_x, maxf(top, right_bottom - build_height))
 	ui.build_button.size = Vector2(width_right, build_height)
-	var right_height: float = maxf(0.0, band_height - build_height - gap)
+	var right_height: float = maxf(0.0, right_bottom - top - build_height - gap)
 	_right_rail.size = Vector2(width_right, right_height)
 	ui.trade_strip.custom_minimum_size.y = maxf(ui.trade_strip.minimum_board_height(),
 		right_height - arc_hud.size.y - gap)
 
 	var center_left: float = width_left + gap * 2.0
 	var center_width: float = maxf(0.0, right_x - gap - center_left)
+	for notice: Control in [ui.build_bar, ui.hint]:
+		if not notice.visible:
+			continue
+		var width: float = minf(600.0 if notice == ui.build_bar else 440.0, center_width)
+		notice.size = Vector2(width, 0.0)
+		notice.position = Vector2(center_left + (center_width - width) / 2.0, maxf(top, bottom - notice.size.y))
+		bottom = notice.position.y - gap
 	var want := Vector2(minf(520.0, center_width), banner.get_combined_minimum_size().y)
 	var banner_rect: Rect2 = OverlayLayout.banner_rect(view, want, top, center_left - gap, right_x, [])
 	banner.responses_fit(banner_rect.size.x)
@@ -313,7 +327,7 @@ func layout_overlays() -> Rect2:
 				(view.y - flash.y) / 2.0, below_banner, maxf(below_banner, bottom - flash.y))
 			below_banner = combat_alert.position.y + flash.y + gap
 	_left_rail.position = Vector2(gap, left_top)
-	_left_rail.size = Vector2(width_left, clampf(_left_cards.get_combined_minimum_size().y, 0.0, maxf(bottom - left_top, 0.0)))
+	_left_rail.size = Vector2(width_left, clampf(_left_cards.get_combined_minimum_size().y, 0.0, maxf(left_bottom - left_top, 0.0)))
 	if ui.battle_panel.visible:
 		var battle_width: float = minf(420.0, center_width)
 		ui.battle_panel.fit_map_band(Rect2(center_left + center_width - battle_width, below_banner,

@@ -178,9 +178,10 @@ func _build_panel() -> void:
 	row.add_theme_constant_override("separation", 12)
 	panel.add_child(row)
 	# LEFT: town card (crest, name, lines) with the queue bar under it.
+	var touch: bool = TouchMap.available()
 	var left := VBoxContainer.new()
 	left.name = "Portrait"
-	left.custom_minimum_size.x = 180.0 if TouchMap.available() else UiTheme.CARD_W
+	left.custom_minimum_size.x = 180.0 if touch else UiTheme.CARD_W
 	left.size_flags_horizontal = Control.SIZE_FILL
 	left.size_flags_vertical = Control.SIZE_SHRINK_END
 	left.add_theme_constant_override("separation", 6)
@@ -194,12 +195,12 @@ func _build_panel() -> void:
 	card.add_theme_stylebox_override("panel", csb)
 	left.add_child(card)
 	var lrow := HBoxContainer.new()
-	lrow.add_theme_constant_override("separation", 12)
+	lrow.add_theme_constant_override("separation", UiTheme.GAP if touch else 12)
 	card.add_child(lrow)
 	_banner = TextureRect.new()
 	_banner.name = "Crest"
 	_banner.texture = UiTheme.icon("crest")
-	_banner.custom_minimum_size = Vector2(36, 40)
+	_banner.custom_minimum_size = Vector2(27, 30) if touch else Vector2(36, 40)
 	_banner.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_banner.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_banner.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
@@ -211,7 +212,7 @@ func _build_panel() -> void:
 	_portrait_title = Label.new()
 	_portrait_title.name = "Title"
 	_portrait_title.theme_type_variation = "Heading"
-	_portrait_title.add_theme_font_size_override("font_size", 18)
+	_portrait_title.add_theme_font_size_override("font_size", 16 if touch else 18)
 	_portrait_title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	lcol.add_child(_portrait_title)
 	# Town list: when you hold more than one town, cycle the managed town.
@@ -233,7 +234,7 @@ func _build_panel() -> void:
 	_portrait_lines.add_theme_font_size_override("font_size", 12)
 	_portrait_lines.add_theme_constant_override("line_spacing", 3)
 	_portrait_lines.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_portrait_lines.max_lines_visible = 5
+	_portrait_lines.max_lines_visible = 3 if touch else 5
 	lcol.add_child(_portrait_lines)
 	_portrait_bar = ProgressBar.new()
 	_portrait_bar.name = "Bar"
@@ -261,7 +262,7 @@ func _build_panel() -> void:
 	# RIGHT: square minimap in a gold-framed panel.
 	var right := AspectRatioContainer.new()
 	right.name = "MinimapZone"
-	var minimap_size: float = 108.0 if TouchMap.available() else UiTheme.MINIMAP
+	var minimap_size: float = 108.0 if touch else UiTheme.MINIMAP
 	right.custom_minimum_size = Vector2(minimap_size, minimap_size)
 	right.size_flags_vertical = Control.SIZE_SHRINK_END
 	right.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -358,17 +359,12 @@ func _refresh_queue_bar() -> void:
 func _build_hint() -> void:
 	hint = PanelContainer.new()
 	hint.name = "HintBar"
-	hint.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	hint.offset_left = -220
-	hint.offset_right = 220
-	hint.offset_top = -UiTheme.PANEL_H - 44
-	hint.offset_bottom = -UiTheme.PANEL_H - 8
-	hint.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var sb := UiTheme.panel_box()
 	sb.border_color = UiTheme.GOLD
 	hint.add_theme_stylebox_override("panel", sb)
 	_hint_label = Label.new()
+	_hint_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint.add_child(_hint_label)
 	hint.hide()
@@ -918,8 +914,8 @@ func _build_build_mode_ui() -> void:
 	build_button = Button.new()
 	build_button.name = "BuildModeButton"
 	build_button.theme_type_variation = "GoldButton"
-	build_button.text = "Build"
 	UiTheme.set_button_icon(build_button, "build")
+	build_button.text = "Build"
 	build_button.tooltip_text = "Build mode (Q): pick a glowing plot on the map"
 	build_button.focus_mode = Control.FOCUS_NONE
 	build_button.custom_minimum_size.y = TouchMap.CONTROL_TARGET if TouchMap.available() else 42.0
@@ -928,12 +924,6 @@ func _build_build_mode_ui() -> void:
 	# Build-mode bar: what to do, the zone legend and a Done button.
 	build_bar = PanelContainer.new()
 	build_bar.name = "BuildBar"
-	build_bar.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	build_bar.offset_left = -300
-	build_bar.offset_right = 300
-	build_bar.offset_top = -UiTheme.PANEL_H - 58
-	build_bar.offset_bottom = -UiTheme.PANEL_H - 8
-	build_bar.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	var sb := UiTheme.panel_box()
 	sb.border_color = UiTheme.GOLD
 	build_bar.add_theme_stylebox_override("panel", sb)
@@ -950,21 +940,25 @@ func _build_build_mode_ui() -> void:
 	legend.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	legend.add_theme_constant_override("separation", 0)
 	row.add_child(legend)
-	var zones := HBoxContainer.new()
-	zones.add_theme_constant_override("separation", 10)
+	var zones := HFlowContainer.new()
+	zones.add_theme_constant_override("h_separation", UiTheme.GAP)
 	legend.add_child(zones)
 	for z: Array in [[UiTheme.ZONE_INSIDE, "Inside the walls"], [UiTheme.ZONE_OUTSIDE, "Outside +25%"], [UiTheme.ZONE_LOCKED, "Locked"]]:
+		var chip := HBoxContainer.new()
+		chip.add_theme_constant_override("separation", 4)
+		zones.add_child(chip)
 		var sw := ColorRect.new()
 		sw.color = z[0]
 		sw.custom_minimum_size = Vector2(12, 12)
 		sw.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		zones.add_child(sw)
+		chip.add_child(sw)
 		var zl := Label.new()
 		zl.text = z[1]
 		zl.add_theme_font_size_override("font_size", 12)
-		zones.add_child(zl)
+		chip.add_child(zl)
 	_build_bar_label = Label.new()
 	_build_bar_label.name = "Hint"
+	_build_bar_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_build_bar_label.add_theme_font_size_override("font_size", 11)
 	_build_bar_label.add_theme_color_override("font_color", UiTheme.MUTED)
 	legend.add_child(_build_bar_label)
@@ -974,7 +968,7 @@ func _build_build_mode_ui() -> void:
 	done.theme_type_variation = "GoldButton"
 	done.tooltip_text = "Leave build mode (Esc / right-click)"
 	done.focus_mode = Control.FOCUS_NONE
-	done.custom_minimum_size = Vector2(84, 34)
+	done.custom_minimum_size = Vector2(72, TouchMap.CONTROL_TARGET) if TouchMap.available() else Vector2(84, 34)
 	done.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	done.pressed.connect(exit_build_mode)
 	row.add_child(done)
@@ -1055,7 +1049,8 @@ func _refresh_build_bar() -> void:
 	var left: int = t.plot_cap() - t.plots_used()
 	var main: String = ("Click a glowing plot  ·  Plots %d/%d" % [t.plots_used(), t.plot_cap()]) if left > 0 \
 		else "Plots %d/%d: upgrade the Town Hall for more" % [t.plots_used(), t.plot_cap()]
-	_build_bar_label.text = main + "  ·  Walls: upgrade from the Town Hall"
+	_build_bar_label.text = main.replace("Click", "Tap") if TouchMap.available() \
+		else main + "  ·  Walls: upgrade from the Town Hall"
 
 
 ## Mouse over plot `index` of the managed town (-1 = none) at `screen`.
