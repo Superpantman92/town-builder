@@ -1213,3 +1213,14 @@ Easy B is one win above the band: with aid armies now arriving (Easy: 33 of 55 r
    (watch the win rate).
 3. **Easy B** at 10/12: Easy `ai_income` 0.75 -> 0.8 if Easy should stay at 7-9.
 4. AI aid "I have nothing to send" (judged an army, but no free army and too small a garrison): a 2-unit floor still fails for emptied towns.
+
+# Round 9 (issue #204): Normal win rate, Warlord, joint-op frequency, caravans
+
+Harness: `./tools/playtest.sh --seeds 12 --minutes 45` on Classic, Normal, seed sets A (1000-1011) and B (2000-2011), AI-vs-AI and
+`--player human_like` (24 matches per row; four 12-seed jobs in parallel take about 70 s).
+
+## Cycles
+
+| Cycle | Change | Human-like Normal wins (A / B) | AI-vs-AI winners (B/M/P/W) | Human-like winners (B/M/P/W) | AI-vs-AI joint (won / executed) | Human-like joint (won / executed) |
+| --- | --- | ---: | --- | --- | ---: | ---: |
+| 0 baseline | main @ b1ad2eb | 3 / 6 | 7 / 7 / 8 / 2 | 7 / 4 / 9 / 4 | 6 / 7 (0.29 per match) | 3 / 9 (0.38 per match) |
