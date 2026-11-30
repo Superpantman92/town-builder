@@ -265,6 +265,7 @@ func focus_latest_battle() -> void:
 		var e: Engagement = Game.engagements[i]
 		if Game.engagement_visible(e, Game.PLAYER_TOWN):
 			camera_rig.focus(e.center)
+			ui.open_battle_panel(e.id)
 			return
 	if Game.has_latest_battle:
 		camera_rig.focus(Game.latest_battle_pos)
@@ -398,6 +399,20 @@ func _unhandled_input(event: InputEvent) -> void:
 				ui.click_target(world.site_at(ground))
 				return
 			ui.select(selection_at(ground))
+			var battle: int = engagement_at(ground)
+			if battle >= 0:
+				ui.open_battle_panel(battle)
+
+
+## Issue #170: visible engagement whose ring contains a ground point, or -1.
+static func engagement_at(ground: Vector3) -> int:
+	var radius: float = float(Defs.mil("engagement_radius"))
+	for i: int in range(Game.engagements.size() - 1, -1, -1):
+		var e: Engagement = Game.engagements[i]
+		if Game.engagement_visible(e, Game.PLAYER_TOWN) \
+				and Vector2(ground.x - e.center.x, ground.z - e.center.z).length() <= radius:
+			return e.id
+	return -1
 
 
 ## Build mode: left-click a plot picks it, right-click (or a click away from

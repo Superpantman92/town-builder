@@ -146,6 +146,9 @@ var _next_commander_id: int = 1
 ## town id -> commanders hired there (free first one included).
 var _commanders_hired: Dictionary = {}
 ## Where the most recent battle started (Space jumps there).
+## Issue #170: engagement id -> recent notable hits for the battle panel:
+## [{"t", "text", "n"}] (newest last, Tactics panel.recent_events long).
+var battle_feed: Dictionary = {}
 var latest_battle_pos: Vector3 = Vector3.ZERO
 var has_latest_battle: bool = false
 ## Where the camera looks (set by the main scene every frame). Engagements
@@ -188,6 +191,7 @@ func new_game(seed_value: int = -1, p_difficulty: String = "", p_ai_count: int =
 	commanders.clear()
 	_next_commander_id = 1
 	_commanders_hired.clear()
+	battle_feed.clear()
 	_next_engagement_id = 1
 	has_latest_battle = false
 	warnings.clear()
@@ -3016,6 +3020,15 @@ func join_side(e: Engagement, a: Army) -> int:
 				friend[s] = true
 			elif hostile(a, o):
 				foe[s] = true
+	# Issue #170: a siege's garrison is the defending side even with no army
+	# there, so a second attacker (Commit reserves) can join the assault.
+	if e.siege:
+		var st: Town = site(e.site_id)
+		if st != null:
+			if st.owner == a.owner or diplomacy.allied(st.owner, a.owner):
+				friend[BattleSim.DEFENDER] = true
+			else:
+				foe[BattleSim.DEFENDER] = true
 	for s: int in 2:
 		if foe[1 - s] and not foe[s] and (friend[s] or not friend[1 - s]):
 			return s
@@ -3049,6 +3062,7 @@ func _step_engagements(dt: float) -> void:
 	for e: Engagement in engagements.duplicate():
 		e.set_far(has_view and Vector2(e.center.x - view_point.x, e.center.z - view_point.z).length() > far_d)
 		var was_open: bool = e.breach_age >= 0.0
+		_sync_focus(e)
 		e.step(dt)
 		if e.siege and not was_open and e.breach_age >= 0.0:
 			_on_breach(e)
@@ -3143,6 +3157,7 @@ func _end_engagement(e: Engagement) -> void:
 	_recover_loot(e, win)
 	result.kills = e.sim.kills.duplicate()
 	engagements.erase(e)
+	battle_feed.erase(e.id)
 	var winner_owner: String = first[win].owner if win >= 0 and first[win] != null else ""
 	var loser_owner: String = first[1 - win].owner if win >= 0 and first[1 - win] != null else ""
 	_arc_battle(winner_owner, loser_owner)
@@ -3189,6 +3204,7 @@ func _end_siege(e: Engagement) -> void:
 	var win: int = e.winner_side()
 	var dest: Town = site(e.site_id)
 	engagements.erase(e)
+	battle_feed.erase(e.id)
 	var garrison_in: Dictionary = e.joined_units.get(Engagement.GARRISON_KEY, {})
 	var garrison_left: Dictionary = e.survivors_of(Engagement.GARRISON_KEY)
 	var def_owner: String = dest.owner
@@ -3854,6 +3870,7 @@ func set_burn_fields(army_id: int, on: bool) -> void:
 # --- Combat v2: hit feed and battle reports (issue #153) ---
 
 func _wire_combat(e: Engagement) -> void:
+	e.combat_hit.connect(_note_battle_hit)
 	e.combat_hit.connect(combat_hit.emit)
 	e.combat_casualty.connect(combat_casualty.emit)
 	e.combat_rout.connect(_on_combat_rout)
@@ -4649,3 +4666,167 @@ func _after_load() -> void:
 	for e: Engagement in engagements:
 		_wire_combat(e)
 	update_production_bonuses()
+
+
+# --- Issue #170: live battle panel and mid-battle commands ---
+
+## Remembers COUNTER! / volley / shield-wall hits per engagement (merged
+## when the same line repeats inside the merge window).
+func _note_battle_hit(engagement_id: int, attacker_army: int, defender_army: int, unit_type: String,
+		_damage: float, was_counter: bool, tag: String, _world_pos: Vector3) -> void:
+	if not was_counter and tag == "":
+		return
+	var label: String = "COUNTER!" if was_counter else tag.to_upper().replace("_", " ")
+	var text: String = "%s %s of %s hit %s" % [label, Defs.unit(unit_type).get("name", unit_type),
+		_army_label(attacker_army), _army_label(defender_army)]
+	var feed: Array = battle_feed.get(engagement_id, [])
+	var window: float = float(Tactics.value("panel", "merge_window_s", 3.0))
+	if not feed.is_empty() and String((feed[-1] as Dictionary)["text"]) == text \
+			and clock - float((feed[-1] as Dictionary)["t"]) <= window:
+		feed[-1]["n"] = int(feed[-1]["n"]) + 1
+		feed[-1]["t"] = clock
+	else:
+		feed.append({"t": clock, "text": text, "n": 1})
+		while feed.size() > int(Tactics.value("panel", "recent_events", 6)):
+			feed.pop_front()
+	battle_feed[engagement_id] = feed
+
+
+func _army_label(army_id: int) -> String:
+	if army_id == Engagement.GARRISON_KEY:
+		return "the garrison"
+	var a: Army = army(army_id)
+	return a.name if a != null and a.name != "" else "an army"
+
+
+## Copies every army's Focus target flag into its engagement's sim.
+func _sync_focus(e: Engagement) -> void:
+	for side: Array in e.sides:
+		for a: Army in side:
+			if a.focus_target:
+				e.sim.focus_armies[a.id] = true
+			elif e.sim.focus_armies.has(a.id):
+				e.sim.focus_armies.erase(a.id)
+
+
+## Reason the Focus target toggle is unavailable, or "".
+func focus_block_reason(army_id: int) -> String:
+	var a: Army = army(army_id)
+	if a == null:
+		return "No such army"
+	for u: String in a.units:
+		if int(a.units[u]) > 0 and not (Combat.role_of(u) in ["siege", "ram"]) \
+				and float(Defs.unit(u).get("range", 0.0)) <= 2.5:
+			return ""
+	return "Needs melee units (this army has only ranged / siege)"
+
+
+func set_focus_target(army_id: int, on: bool) -> bool:
+	if on and focus_block_reason(army_id) != "":
+		return false
+	var a: Army = army(army_id)
+	if a == null:
+		return false
+	a.focus_target = on
+	var e: Engagement = engagement(a.engagement_id) if a.engagement_id >= 0 else null
+	if e != null:
+		_sync_focus(e)
+	return true
+
+
+## Your armies that could join engagement `engagement_id` as reserves: not
+## in a fight, not retreating or walking, within Tactics reserves.max_distance
+## (nearest first).
+func reserve_candidates(engagement_id: int, p_owner: String = PLAYER_TOWN) -> Array[Army]:
+	var e: Engagement = engagement(engagement_id)
+	var out: Array[Army] = []
+	if e == null:
+		return out
+	var reach: float = float(Tactics.value("reserves", "max_distance", 140.0))
+	for a: Army in armies:
+		if a.owner != p_owner or a.engagement_id >= 0 or a.size() <= 0 or e.has_army(a):
+			continue
+		if a.order == Army.Order.RETREAT or a.reinforce_target >= 0 or a.mode == Army.Mode.RETURN and a.state != Army.State.IDLE:
+			continue
+		if not _reserve_side_ok(e, a):
+			continue
+		var p: Vector3 = a.world_pos if a.off_road else a.position(roads)
+		if Vector2(p.x - e.center.x, p.z - e.center.z).length() > reach:
+			continue
+		out.append(a)
+	out.sort_custom(func(x: Army, y: Army) -> bool:
+		return _dist_to(x, e.center) < _dist_to(y, e.center))
+	return out
+
+
+func _dist_to(a: Army, at: Vector3) -> float:
+	var p: Vector3 = a.world_pos if a.off_road else a.position(roads)
+	return Vector2(p.x - at.x, p.z - at.z).length()
+
+
+## True when `a` has a side to join in `e` (friends fight there).
+func _reserve_side_ok(e: Engagement, a: Army) -> bool:
+	for side: Array in e.sides:
+		for o: Army in side:
+			if not e.left.has(o.id) and (o.owner == a.owner or diplomacy.allied(o.owner, a.owner)):
+				return true
+	return e.siege and _friendly_site(a.owner, e.site_id)
+
+
+func commit_reserves_block_reason(engagement_id: int, p_owner: String = PLAYER_TOWN) -> String:
+	var e: Engagement = engagement(engagement_id)
+	if e == null or e.sim.finished:
+		return "The battle is over"
+	if reserve_candidates(engagement_id, p_owner).is_empty():
+		return "No idle army of yours within %d of the battle" % int(Tactics.value("reserves", "max_distance", 140.0))
+	return ""
+
+
+## Commit reserves: orders your nearest idle army (or `army_id`) to the
+## fight. A siege of an enemy site -> Attack it; a siege of your own site ->
+## Defend Walls; a road battle -> Halt at the nearest road point (it joins as
+## it enters the engagement ring). Returns the army sent, or null.
+func commit_reserves(engagement_id: int, p_owner: String = PLAYER_TOWN, army_id: int = -1) -> Army:
+	var cands: Array[Army] = reserve_candidates(engagement_id, p_owner)
+	if cands.is_empty():
+		return null
+	var a: Army = cands[0]
+	if army_id >= 0:
+		a = null
+		for c: Army in cands:
+			if c.id == army_id:
+				a = c
+		if a == null:
+			return null
+	var e: Engagement = engagement(engagement_id)
+	var order: Army.Order = Army.Order.HALT
+	var target: String = ""
+	if e.siege and e.site_id != "":
+		order = Army.Order.DEFEND_WALLS if _friendly_site(a.owner, e.site_id) else Army.Order.ATTACK
+		target = e.site_id
+	else:
+		target = _nearest_node(e.center)
+	if order_block_reason(a.id, order, target) != "" or not issue_order(a.id, order, target):
+		return null
+	if a.owner == PLAYER_TOWN:
+		log_event("%s committed to the battle at %s" % [a.name if a.name != "" else "Reserves", battle_place(e)])
+	return a
+
+
+func _nearest_node(at: Vector3) -> String:
+	var best: float = INF
+	var out: String = ""
+	for id: String in roads.nodes:
+		var d: float = roads.position_of(id).distance_to(at)
+		if d < best:
+			best = d
+			out = id
+	return out
+
+
+## Live battle panel rows for `engagement_id` (BattleIntel.panel_data).
+func battle_panel_data(engagement_id: int, viewer: String = PLAYER_TOWN) -> Dictionary:
+	var e: Engagement = engagement(engagement_id)
+	if e == null:
+		return {}
+	return BattleIntel.panel_data(self, e, viewer)

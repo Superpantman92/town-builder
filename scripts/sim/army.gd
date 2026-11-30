@@ -83,6 +83,8 @@ var stance: String = "balanced"
 var commander: Commander = null
 ## Veterancy points (Commander.vet_rank: Green / Seasoned / Veteran / Elite).
 var veterancy: float = 0.0
+## Issue #170: Focus target tactic (melee go for ranged / siege; data/tactics.json).
+var focus_target: bool = false
 var _roads_ref: RoadGraph
 
 

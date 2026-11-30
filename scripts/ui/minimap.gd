@@ -31,6 +31,8 @@ const MAX_NOTICES := 3
 
 ## A party marker on the minimap was clicked: the player's own army id.
 signal army_clicked(army_id: int)
+## Issue #170: a click on a battle X opens the live battle panel.
+signal battle_clicked(engagement_id: int)
 ## A raid / capture launch the player can see (tests and an AlertBus hook).
 signal party_alert(army_id: int, text: String, about_player: bool)
 
@@ -108,6 +110,13 @@ func _gui_input(event: InputEvent) -> void:
 	elif event is InputEventMouseMotion:
 		jump = ((event as InputEventMouseMotion).button_mask & MOUSE_BUTTON_MASK_LEFT) != 0
 	if event is InputEventMouseButton and jump:
+		var battle: int = battle_at((event as InputEventMouse).position)
+		if battle >= 0:
+			if camera_rig != null:
+				camera_rig.call("focus", (Game.engagement(battle) as Engagement).center)
+			battle_clicked.emit(battle)
+			accept_event()
+			return
 		var hit: Army = party_at((event as InputEventMouse).position)
 		if hit != null:
 			click_party(hit)
@@ -164,6 +173,14 @@ func party_at(m: Vector2) -> Army:
 			best = a
 			best_d = d
 	return best
+
+
+## Visible engagement whose X is within PICK_R of minimap point `m`, or -1.
+func battle_at(m: Vector2) -> int:
+	for e: Engagement in Game.engagements:
+		if Game.engagement_visible(e, Game.PLAYER_TOWN) and world_to_map(e.center).distance_to(m) <= PICK_R:
+			return e.id
+	return -1
 
 
 ## The player's own party is selected (and the camera follows); anyone else's

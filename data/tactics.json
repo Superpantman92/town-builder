@@ -1,0 +1,17 @@
+{
+	"_doc": "Issue #170 mid-battle tactics (read by Tactics, scripts/sim/tactics.gd). focus_target: melee of an army with Focus on treat ranged / siege enemies as if they were distance_mult times as far (squared distance x distance_mult^2), so they push past the front line to reach them. reserves: Commit reserves sends your nearest idle army within max_distance map units. panel: live battle panel feed.",
+	"focus_target": {
+		"name": "Focus target",
+		"distance_mult": 0.4,
+		"prefer_ranged": true,
+		"prefer_siege": true,
+		"tooltip": "Melee push past the front line to strike archers and siege engines"
+	},
+	"reserves": {
+		"max_distance": 140.0
+	},
+	"panel": {
+		"recent_events": 6,
+		"merge_window_s": 3.0
+	}
+}

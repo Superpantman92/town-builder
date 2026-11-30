@@ -28,6 +28,8 @@ var queue_chips: HBoxContainer
 var toasts: VBoxContainer
 ## Combat v2 battle report list / panel.
 var report_panel: Control
+## Issue #170: live battle panel (click a battle, the minimap X or ".").
+var battle_panel: BattlePanel
 var hint: PanelContainer
 var modal: PanelContainer
 var picker: PanelContainer
@@ -122,6 +124,14 @@ func _ready() -> void:
 	_build_armies_popup()
 	_build_menu()
 	_build_advisor()
+	battle_panel = BattlePanel.new()
+	battle_panel.theme = UiTheme.get_theme()
+	battle_panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	battle_panel.offset_left = -UiTheme.STRIP_W - 400
+	battle_panel.offset_right = -UiTheme.STRIP_W - 12
+	battle_panel.offset_top = UiTheme.TOP_BAR_H + 120
+	battle_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	add_child(battle_panel)
 	PurchaseFeedback.new().setup(self, top_bar.chips["gold"], top_bar.refresh)
 	Game.army_removed.connect(_on_army_removed)
 	Game.advisor_report_delivered.connect(_open_advisor)
@@ -256,6 +266,7 @@ func _build_panel() -> void:
 	right.add_child(minimap)
 	# Issue #150: clicking the player's party on the minimap selects it.
 	minimap.connect("army_clicked", func(id: int) -> void: select(ActionCatalog.sel_army(id)))
+	minimap.connect("battle_clicked", open_battle_panel)
 
 
 ## Training / build queue bar under the town card (mockup: "3 Footman 00:09").
@@ -513,6 +524,15 @@ func _refresh_armies_list() -> void:
 
 # --- Selection --------------------------------------------------------------
 
+## Issue #170: opens the live battle panel on a visible engagement.
+func open_battle_panel(engagement_id: int) -> bool:
+	var e: Engagement = Game.engagement(engagement_id)
+	if e == null or not Game.engagement_visible(e, Game.PLAYER_TOWN):
+		return false
+	battle_panel.open_for(engagement_id)
+	return true
+
+
 func select(sel: Dictionary) -> void:
 	# Clicking one of your towns (or its buildings) makes it the managed town.
 	if sel.get("kind", "") in ["own_town", "building", "plot"]:
@@ -744,6 +764,9 @@ func back_out() -> bool:
 		return true
 	if place_trade_panel.visible:
 		close_place_trade()
+		return true
+	if battle_panel != null and battle_panel.visible:
+		battle_panel.close()
 		return true
 	for p: Control in [picker, form, modal, log_panel, armies_popup]:
 		if p.visible:
