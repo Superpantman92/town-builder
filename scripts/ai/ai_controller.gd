@@ -481,7 +481,7 @@ func attack_plans(t: Town, force: Dictionary) -> Array[Dictionary]:
 		if mode == Army.Mode.RAID and float(c.get("raid_score", 0.0)) <= 0.0:
 			continue
 		var score: float = float(c.get("raid_score", 0.0)) if mode == Army.Mode.RAID else float(c["ratio"])
-		out.append({"mode": mode, "target": String(c["id"]), "score": score})
+		out.append({"mode": mode, "target": String(c["id"]), "score": score, "ratio": float(c["ratio"])})
 	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["score"]) > float(b["score"]))
 	return out
 
@@ -494,6 +494,8 @@ func attack(t: Town) -> String:
 		var mode: int = int(plan["mode"])
 		var a: Army = order_army(t, force, Army.Order.ATTACK if mode == Army.Mode.CAPTURE else Army.Order.RAID, plan["target"])
 		if a != null:
+			# Combat v2: charge weak targets, shield-wall when outmatched.
+			Game.set_army_stance(a.id, Combat.choose_stance(force, float(plan.get("ratio", 1.0))))
 			return "%s:%s" % [Army.MODE_NAMES[mode], plan["target"]]
 	return ""
 
@@ -544,6 +546,7 @@ func defend(t: Town) -> String:
 			var meet: Army = order_army(mine, mine.units.duplicate(), Army.Order.HALT, ahead[ahead.size() - 1])
 			if meet != null:
 				meet.intercept_army = a.id
+				Game.set_army_stance(meet.id, Combat.choose_stance(meet.units, power(meet.units) / maxf(estimate, 1.0)))
 				answer = "meet"
 				continue
 		answer = "hold"

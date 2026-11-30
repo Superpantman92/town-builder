@@ -31,7 +31,7 @@ const ACTIONS := {
 	"build_population": ["Build Population", "Po", KEY_6, "Spend grain on a new citizen: a workforce that raises output and eats grain"],
 	"research": ["Research", "Re", KEY_Y, "Blacksmith tiers and Watchtower intel (Military Intelligence, Spy Network, Royal Cartographers)"],
 	"trade": ["Trade", "Tr", KEY_T, "Trade board, Market swaps, offers and the Exchange"],
-	"bank": ["Bank", "Ba", KEY_9, "Buy or sell wood, stone, iron and grain at the town-centre Bank (needs Market L1)"],
+	"bank": ["Bank", "Ba", KEY_4, "Buy or sell wood, stone, iron and grain at the town-centre Bank (needs Market L1)"],
 	"place_trade": ["Place Trade", "Pl", KEY_K, "Post an offer on the trade board (needs a Market)"],
 	"diplomacy": ["Diplomacy", "Di", KEY_D, "Relations, gifts and alliances"],
 	"new_army": ["New Army", "Ne", KEY_N, "Form another army from the garrison (needs Military Intelligence)"],
@@ -50,6 +50,9 @@ const ACTIONS := {
 	"split": ["Split", "Sp", KEY_S, "Split some units into a new army (needs Military Intelligence)"],
 	"merge": ["Merge", "Me", KEY_M, "Merge into an army standing here"],
 	"fight_to_last": ["Fight to the Last", "Fi", KEY_5, "Toggle: never retreat on its own (normally at 25%)"],
+	"stance_aggressive": ["Aggressive", "Ag", KEY_7, "Stance toggle: +15% damage dealt, +10% taken, faster to engage, retreats later. Off = Balanced"],
+	"stance_defensive": ["Shield Wall", "Sh", KEY_8, "Stance toggle: -35% ranged and -15% melee damage taken, -10% dealt, slower, never pursues. Off = Balanced"],
+	"stance_skirmish": ["Skirmish", "Sk", KEY_9, "Stance toggle: archers kite back from melee and loose 15% faster; retreats at 35%. Off = Balanced"],
 	"disband": ["Disband", "Di", KEY_DELETE, "Send the units back into the garrison"],
 	"intercept": ["Intercept", "In", KEY_J, "Pick one of your armies to halt on the road ahead of it"],
 }
@@ -63,7 +66,8 @@ const SETS := {
 	"fort": ["capture", "intel"],
 	"exchange": ["trade", "info"],
 	"own_army": ["attack", "raid", "defend_outskirts", "defend_walls", "halt", "recall", "return", "retreat",
-		"split", "merge", "fight_to_last", "disband"],
+		"split", "merge", "fight_to_last", "disband",
+		"stance_aggressive", "stance_defensive", "stance_skirmish"],
 	"enemy_army": ["intel", "intercept"],
 }
 
@@ -267,6 +271,8 @@ static func is_active(sel: Dictionary, id: String) -> bool:
 	match id:
 		"fight_to_last":
 			return a.fight_to_last
+		"stance_aggressive", "stance_defensive", "stance_skirmish":
+			return a.stance == id.trim_prefix("stance_")
 	return false
 
 
@@ -429,6 +435,11 @@ static func disabled_reason(sel: Dictionary, id: String) -> String:
 				return "No army selected"
 			if free_armies().is_empty():
 				return "No army available"
+		"stance_aggressive", "stance_defensive", "stance_skirmish":
+			if a == null:
+				return "No army selected"
+			if a.owner != Game.PLAYER_TOWN:
+				return "Not your army"
 	return ""
 
 
@@ -627,10 +638,19 @@ static func run(sel: Dictionary, id: String) -> String:
 				return "select_army:%d" % other.id
 		"fight_to_last":
 			Game.set_fight_to_last(a.id, not a.fight_to_last)
+		"stance_aggressive", "stance_defensive", "stance_skirmish":
+			toggle_stance(a, id.trim_prefix("stance_"))
 		"disband":
 			Game.disband_army(a.id)
 			return "deselect"
 	return ""
+
+
+## Stance toggle: pressing the active stance drops back to Balanced.
+static func toggle_stance(a: Army, stance_id: String) -> void:
+	var next: String = Combat.BALANCED if a.stance == stance_id else stance_id
+	if Game.set_army_stance(a.id, next) and a.owner == Game.PLAYER_TOWN:
+		Game.log_event("%s: %s stance" % [a.name if a.name != "" else "Army", Combat.stance_name(next)])
 
 
 ## Own town "Defend Walls (all garrison)": every free army at home and the

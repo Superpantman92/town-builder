@@ -59,6 +59,16 @@ func _ready() -> void:
 	_army_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_army_label.add_theme_color_override("font_color", UiTheme.GOLD)
 	list.add_child(_army_label)
+	# Combat v2 (issue #153): the last battle reports.
+	var reports := Button.new()
+	reports.name = "BattleReports"
+	reports.text = "Battle Reports"
+	reports.theme_type_variation = "TextLink"
+	reports.focus_mode = Control.FOCUS_NONE
+	reports.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	reports.tooltip_text = "Your last battles: units before and after, stances, the counters that decided them"
+	reports.pressed.connect(func() -> void: get_tree().call_group("battle_reports", "open_list"))
+	list.add_child(reports)
 	_spawn_row = HBoxContainer.new()
 	_spawn_row.name = "SpawnTo"
 	_spawn_label = Label.new()
@@ -441,7 +451,7 @@ static func army_line(p_town_id: String) -> String:
 		return "No army yet: your first recruits form it."
 	var parts: PackedStringArray = []
 	for a: Army in formed:
-		parts.append("%s · %d units · %s" % [a.name, a.size(), Army.STATE_NAMES[a.state]])
+		parts.append("%s · %d units · %s · %s" % [a.name, a.size(), Army.STATE_NAMES[a.state], Combat.stance_name(a.stance)])
 	var tail: String = " New recruits join it wherever it is." if formed.size() == 1 else ""
 	return "Your army: " + "; ".join(parts) + "." + tail
 

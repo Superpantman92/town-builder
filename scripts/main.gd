@@ -15,6 +15,7 @@ const RoutePreview := preload("res://scripts/world/route_preview.gd")
 const EngagementLayer := preload("res://scripts/world/engagement_layer.gd")
 const StressTest := preload("res://scripts/world/stress_test.gd")
 const BuildHighlights := preload("res://scripts/world/build_highlights.gd")
+const CombatCallouts := preload("res://scripts/world/combat_callouts.gd")
 
 ## Phase C top bar, command panel, pop-ups.
 var ui: Control
@@ -28,6 +29,8 @@ func _ready() -> void:
 	var battles := EngagementLayer.new()
 	battles.name = "EngagementLayer"
 	add_child(battles)
+	# Combat v2 floating hit callouts (issue #153).
+	add_child(CombatCallouts.new())
 	route_preview = RoutePreview.new()
 	route_preview.name = "RoutePreview"
 	add_child(route_preview)

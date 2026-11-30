@@ -1,0 +1,126 @@
+{
+	"_comment": "Combat v2 tuning (GDD section 4.6, issue #153): unit roles, the counter matrix, stances, free volleys, point-blank penalty, structure multipliers, hit callouts and battle reports. Loaded by Defs.combat, read through the Combat helper (scripts/sim/combat.gd). Unit stats stay in units.json; roles are listed here by unit id, unknown units derive a role from class / flags.",
+	"roles": {
+		"footman": "infantry",
+		"trained_footman": "infantry",
+		"spearman": "spear",
+		"trained_spearman": "spear",
+		"bowman": "archer",
+		"skilled_bowman": "archer",
+		"crossbowman": "crossbow",
+		"skilled_arbalest": "crossbow",
+		"slinger": "slinger",
+		"catapult": "siege",
+		"siege_engine": "ram"
+	},
+	"role_names": {
+		"infantry": "footmen",
+		"spear": "spearmen",
+		"archer": "archers",
+		"crossbow": "crossbowmen",
+		"slinger": "slingers",
+		"siege": "siege crews",
+		"ram": "siege engines",
+		"cavalry": "cavalry"
+	},
+	"_counters_comment": "attacker role -> defender role -> damage multiplier. Missing pairs are 1.0. Spearmen vs siege is 1.0 here because units.json vs_siege_mult (x2) already applies.",
+	"counters": {
+		"infantry": {"archer": 1.4, "crossbow": 1.3, "slinger": 1.45, "siege": 1.3, "spear": 1.25},
+		"spear": {"cavalry": 1.6, "infantry": 0.85},
+		"archer": {"infantry": 1.3, "spear": 1.15, "cavalry": 0.75, "ram": 0.6, "siege": 0.8},
+		"crossbow": {"infantry": 1.3, "spear": 1.3, "cavalry": 1.15, "ram": 0.8},
+		"slinger": {"infantry": 1.35, "spear": 1.25, "archer": 0.7, "crossbow": 0.75, "cavalry": 0.6, "ram": 0.6},
+		"siege": {"infantry": 0.6, "spear": 0.6, "archer": 0.6, "crossbow": 0.6, "slinger": 0.6, "cavalry": 0.6, "siege": 1.25, "ram": 1.25},
+		"ram": {},
+		"cavalry": {"archer": 1.5, "crossbow": 1.4, "slinger": 1.5, "siege": 1.5, "spear": 0.6}
+	},
+	"_pierce_comment": "Extra armour pierce share by role (the higher of this and the unit flag wins).",
+	"role_armour_pierce": {"crossbow": 0.35},
+	"_structure_comment": "Gate / wall damage multiplier by role.",
+	"structure_mult": {"siege": 1.2, "ram": 1.0},
+	"_wall_comment": "Counters from wall-top shooters are damped: mult = 1 + (mult - 1) x wall_counter_share (the wall bonus already favours them).",
+	"wall_counter_share": 0.5,
+	"counter_callout_at": 1.2,
+	"resisted_callout_at": 0.8,
+	"volley": {
+		"_comment": "Ranged shots at a target further than distance m (not from a wall) are free volleys: the line looses faster (interval_mult) and harder (damage_mult). Within point_blank m the shooter is in melee and does point_blank_mult damage.",
+		"distance": 8.0,
+		"interval_mult": 0.85,
+		"damage_mult": 1.15,
+		"point_blank": 3.0,
+		"point_blank_mult": 0.7
+	},
+	"default_stance": "balanced",
+	"stance_order": ["aggressive", "balanced", "defensive", "skirmish"],
+	"stances": {
+		"aggressive": {
+			"name": "Aggressive",
+			"short": "Charge: +15% damage dealt, +10% taken, 15% faster, retreats later",
+			"dealt": 1.15, "taken_melee": 1.1, "taken_ranged": 1.1,
+			"battle_speed": 1.15, "march_speed": 1.05, "ranged_interval": 1.0,
+			"morale_delta": -0.05, "pursue": true, "kite": false, "first_strike": true
+		},
+		"balanced": {
+			"name": "Balanced",
+			"short": "No modifiers",
+			"dealt": 1.0, "taken_melee": 1.0, "taken_ranged": 1.0,
+			"battle_speed": 1.0, "march_speed": 1.0, "ranged_interval": 1.0,
+			"morale_delta": 0.0, "pursue": true, "kite": false, "first_strike": false
+		},
+		"defensive": {
+			"name": "Shield Wall",
+			"short": "Shields up: -15% melee and -35% ranged damage taken, -10% dealt, slower, never pursues",
+			"dealt": 0.9, "taken_melee": 0.85, "taken_ranged": 0.65,
+			"battle_speed": 0.8, "march_speed": 0.9, "ranged_interval": 1.0,
+			"morale_delta": -0.05, "pursue": false, "kite": false, "first_strike": false
+		},
+		"skirmish": {
+			"name": "Skirmish",
+			"short": "Ranged kite back from melee and loose 15% faster; retreats earlier (35%)",
+			"dealt": 1.0, "taken_melee": 1.1, "taken_ranged": 1.0,
+			"battle_speed": 1.1, "march_speed": 1.0, "ranged_interval": 0.85,
+			"morale_delta": 0.1, "pursue": true, "kite": true, "first_strike": false
+		}
+	},
+	"kite": {
+		"_comment": "Skirmish ranged soldiers step back when enemy melee is within distance m, for at most budget seconds per soldier.",
+		"distance": 5.0,
+		"budget": 7.0,
+		"speed_mult": 0.9
+	},
+	"ai": {
+		"_comment": "AI stance choice: power ratio own / enemy.",
+		"defensive_below": 0.9,
+		"aggressive_above": 1.8,
+		"skirmish_ranged_share": 0.6
+	},
+	"callouts": {
+		"pool": 28,
+		"lifetime": 1.1,
+		"rise": 2.2,
+		"min_gap": 0.12,
+		"plain_gap": 0.35,
+		"min_damage": 6.0,
+		"max_view_distance": 140.0,
+		"colors": {
+			"hit": "#f2f2f2",
+			"counter": "#ffb02e",
+			"shield_wall": "#6fc3ff",
+			"volley": "#c9f27a",
+			"resisted": "#9a9a9a",
+			"kill": "#ff5a4a"
+		},
+		"texts": {
+			"counter": "COUNTER!",
+			"shield_wall": "SHIELD WALL",
+			"volley": "VOLLEY",
+			"resisted": "RESISTED"
+		}
+	},
+	"reports": {
+		"keep": 20,
+		"max_counter_lines": 3,
+		"min_counter_damage": 40.0,
+		"decisive_ratio": 2.0
+	}
+}
