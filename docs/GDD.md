@@ -496,9 +496,8 @@ Data lives in `data/combat.json`, read through `Combat` (`scripts/sim/combat.gd`
   use 35% / 70% / 100% of the normal particle counts and set 3D MSAA to off / 2× / 4×.
   Low disables sun shadows. Medium uses two splits out to 120 m. High uses four splits with a
   300 m range that tapers to 180 m between camera distances of 150 m and 215 m.
-  With a fresh web profile, skip the first second of active match frames and sample three seconds.
-  Select Low if the average is under 40 FPS. A saved preset takes precedence.
-- Chimney smoke and town actor detail update at 12 Hz. Ambient actors, smoke, construction workers
+  See §39 for the web benchmark and manual overrides.
+- Chimney smoke updates at 12 Hz. See §39 for town actor updates. Ambient actors, smoke, construction workers
   and fire effects are visible within 125 m of the camera and when their area overlaps the view.
   Marching armies retain their normal column and use the strategic banner beyond 150 m.
 - Within 120 m, visible battles retain their detailed soldier animation, projectiles and impact FX.
@@ -693,7 +692,7 @@ All of this is cosmetic. No rule reads it, and a save holds no new state: the da
   - **Switching:** raising the mood is immediate. Lowering it waits 8 s (`min_hold_s`). Crossfades take 3 s. Under tension the theme drops to 60%. Under battle it drops to 45% and the tension layer plays at half volume.
   - **Stingers:** a victory or defeat stinger plays on `match_ended` and silences the loops.
   - **Baking:** loops bake 6000 samples per frame, calm first, so a web frame never stalls. Nothing is baked headless.
-- **Volumes.** Settings has Music (default 60%) and Sound effects (100%) sliders. They drive the `Music` and `SFX` buses, which are created at runtime and send to Master, so the master volume and Mute still silence everything. The sliders and a Day / night cycle toggle persist in `user://settings.cfg`.
+- **Volumes.** Settings has Music (default 60%), Sound effects (100%) and Ambience (100%) sliders. The corresponding buses are created at runtime and send to Master, so master volume and Mute affect all three. The sliders and a Day / night cycle toggle persist in `user://settings.cfg`.
 - **Soundscape** (`Soundscape`). Pooled `AudioStreamPlayer3D` voices: 3 / 5 / 8 on Low / Medium / High. Every 0.25 s the loudest emitter of each kind near the camera focus is kept and the top ones play. Emitters:
   - town bustle: 0.32 + 0.02 per citizen, at most 0.6
   - forge: a Blacksmith or Military in the town
@@ -867,3 +866,13 @@ Matches used to flatten out after Town Hall 3. The late game adds three long goa
 **UI**: the crown strip has a *Wonders & Titles* button that opens the `RealmPanel` (every lord's wonder progress, title holders with bonus / obligation, open contests with vote buttons, the active crisis with *Settle*). The arc HUD lists the active crisis and title contests. Wonder, title and crisis news go to the event log, toasts and the lord feed (new `wonder`, `title`, `crisis` lines per lord). The end screen lists wonders built, title holders and crises.
 
 **Save format 4** adds `Game.late_game`; older saves load with an empty late game.
+
+## 41. Settings and Classic scenery (issue #198)
+
+- Scenery batches use 112 m cells. Low, Medium and High display 50%, 75% and 100% of the scatter out to 260, 310 and 380 m. Medium swaps to full tree models within 85 m and High within 155 m. Far foliage uses five-sided crowns. Rocks and roadside props draw within 125 m. Scenery scatter and the ground receive shadows without casting them.
+- Town life updates at up to 12 Hz within 70 m and 4 Hz farther away. The existing 125 m visibility limit still applies.
+- The title and pause menus share settings stored in `user://settings.cfg`. Low, Medium and High render the world at 80%, 90% and 100% resolution by default. Selecting a preset restores its defaults. Shadows, particles, scenery density (25–100%) and render scale (50–100%) can then be adjusted individually.
+- Auto samples the first focused web view for 3 seconds after a 1-second warm-up. It chooses Low below 40 FPS, Medium from 40 FPS to below 55 FPS, and High from 55 FPS. The result is reused when returning to Auto. On desktop, Auto starts at High.
+- Master, music, sound effects and ambience use independent volume controls. Defaults are 80%, 60%, 100% and 100%. UI scale is 80–150%, text size is 90–125% and keyboard, edge-scroll and drag pan speed is 50–200%.
+- Tab and arrow keys navigate the title, pause and settings menus. Tooltips remain visible while their control has focus. Global and selection hotkeys can be rebound to a single key, with duplicate assignments rejected. Escape and navigation keys stay reserved. Reduce Motion skips camera tweens and shake and halves the preset particle budget.
+- The optional color-blind palette uses a blue triangle for the player, a pink square for the Baron, an orange diamond for the Warlord, a yellow circle for the Merchant and a gray cross for neutral sites. The site markers and territory markings share these symbols. Roads use solid lines, bridges use double lines, fords use dots, passes use long-short dashes and tracks use short dashes. High-contrast HUD adds opaque backing and brighter text and borders.

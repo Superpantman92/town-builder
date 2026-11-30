@@ -24,6 +24,7 @@ var _hall: Node3D
 var _construction: Node3D
 var _life: TownLife
 var _town: Town
+var _accessible_palette: bool
 var _wall_level: int
 var _hall_level: int
 var _plots: Dictionary[int, Node3D] = {}
@@ -35,6 +36,7 @@ var _queued_count: int = 0
 
 
 func _ready() -> void:
+	Settings.changed.connect(_refresh_palette)
 	Game.build_started.connect(_on_build_started)
 	Game.build_finished.connect(_on_build_finished)
 	Game.fields_changed.connect(_on_fields_changed)
@@ -46,7 +48,17 @@ func _ready() -> void:
 	rebuild()
 
 
+func _refresh_palette() -> void:
+	if _accessible_palette != Settings.accessible_palette:
+		rebuild()
+
+
+func _lord_color() -> Color:
+	return Palette.lord(_town.owner, _town.color)
+
+
 func rebuild() -> void:
+	_accessible_palette = Settings.accessible_palette
 	_retire(_content)
 	_content = Node3D.new()
 	_content.name = "Content"
@@ -66,7 +78,7 @@ func rebuild() -> void:
 	_build_hall()
 	for i: int in _town.plots.size():
 		_refresh_plot(i)
-	var label := SiteLabel.new(_town.display_name, 44, _town.color.lightened(0.35))
+	var label := SiteLabel.new(_town.display_name, 44, _lord_color().lightened(0.35))
 	label.position = Vector3(0, 14, 0)
 	_content.add_child(label)
 	_life = TownLife.new()
@@ -116,7 +128,7 @@ func _on_build_finished(id: String, target: String, level: int) -> void:
 	_refresh_life()
 	if visual != null:
 		var upgraded: bool = old_level > 0 and level > old_level
-		ConstructionFinish.play(visual, _site_size(target), _town.color, upgraded)
+		ConstructionFinish.play(visual, _site_size(target), _lord_color(), upgraded)
 		if _owns_town():
 			Sfx.construction_finished(upgraded)
 
@@ -251,7 +263,7 @@ func _build_walls(town: Town) -> void:
 		var mid: Vector3 = ring_pos(a, WALL_RADIUS)
 		var corner: Vector3 = ring_pos(a + PI / sides, WALL_RADIUS / cos(PI / sides))
 		if i == 0:
-			_build_gatehouse(mid, side_len, h, town.color, wall_level, town.breach)
+			_build_gatehouse(mid, side_len, h, _lord_color(), wall_level, town.breach)
 		else:
 			add_wall_span(_walls, mid, a, Vector3(side_len, h, 1.2), 5 if wall_level >= 3 else 0,
 				wall_model_id("segment", wall_level), timber)
@@ -259,7 +271,7 @@ func _build_walls(town: Town) -> void:
 		add_wall_tower(_walls, corner, a, Vector3(2.4, tower_h, 2.4), 0.5,
 			wall_model_id("tower", wall_level), timber)
 		if wall_level >= 3 and i % 2 == 1:
-			MeshKit.banner(_walls, corner + Vector3(0, (tower_h + 0.5) * 1.11, 0), town.color, 2.5)
+			MeshKit.banner(_walls, corner + Vector3(0, (tower_h + 0.5) * 1.11, 0), _lord_color(), 2.5)
 	MeshKit.batch_wall_parts(_walls)
 
 
@@ -408,7 +420,7 @@ func _build_hall() -> void:
 	_hall.name = "TownHall"
 	_hall.set("building_id", "town_hall")
 	_hall.set("level", _hall_level)
-	_hall.set("banner_color", _town.color)
+	_hall.set("banner_color", _lord_color())
 	_hall.position = HALL_POSITION
 	_content.add_child(_hall)
 
@@ -430,7 +442,7 @@ func _refresh_plot(index: int) -> bool:
 	if use_building_scene:
 		root.set("building_id", building)
 		root.set("level", level)
-		root.set("banner_color", Color(0.2, 0.2, 0.2) if burned else _town.color)
+		root.set("banner_color", Color(0.2, 0.2, 0.2) if burned else _lord_color())
 		root.set("producing", not Economy.plot_output(_town, index).is_empty())
 	root.name = "Plot%d" % index
 	root.position = plot_pos(_town, index)
@@ -493,7 +505,7 @@ func _refresh_life() -> void:
 		elif not has_field:
 			field_angle = atan2(_plots[i].position.x, _plots[i].position.z)
 			has_field = true
-	_life.configure(_town.color, indoor, field_angle, _wall_level == 0 and _town.breach.is_empty())
+	_life.configure(_lord_color(), indoor, field_angle, _wall_level == 0 and _town.breach.is_empty())
 
 
 ## Burnt look for a building: every mesh gets a soot-black, matte material.

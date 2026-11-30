@@ -4,6 +4,14 @@ extends RefCounted
 ## HOTKEYS), selection action keys (ActionCatalog.ACTIONS) and camera input.
 ## Each key does exactly one thing (tests/test_hotkeys.gd).
 
+const DEFAULT_GLOBAL := {
+	KEY_F: "focus_selection", KEY_SPACE: "select_army", KEY_PERIOD: "focus_latest_battle", KEY_P: "toggle_pause",
+	KEY_1: "speed_1", KEY_2: "speed_2", KEY_3: "speed_3", KEY_ESCAPE: "back_out",
+	KEY_HOME: "focus_home", KEY_F1: "toggle_hotkeys",
+}
+const RESERVED := [KEY_NONE, KEY_ESCAPE, KEY_TAB, KEY_BACKTAB, KEY_ENTER, KEY_KP_ENTER,
+	KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_QUESTION, KEY_SHIFT, KEY_CTRL, KEY_ALT, KEY_META]
+
 const GLOBAL := {
 	"focus_selection": "Centre on the selection (else home)",
 	"focus_home": "Reset the zoom and centre on your capital",
@@ -27,12 +35,50 @@ const CAMERA: Array = [
 ]
 
 
+static func defaults() -> Dictionary:
+	var keys: Dictionary = {}
+	for code: int in DEFAULT_GLOBAL:
+		keys[DEFAULT_GLOBAL[code]] = code
+	for action: String in ActionCatalog.ACTIONS:
+		keys[action] = int(ActionCatalog.ACTIONS[action][2])
+	return keys
+
+
+static func binding_error(action: String, code: int, bindings: Dictionary, default_keys: Dictionary) -> String:
+	if action == "back_out" or not default_keys.has(action):
+		return "This shortcut is fixed."
+	if code in RESERVED or (code & KEY_MODIFIER_MASK) != 0:
+		return "%s is reserved for navigation or another shortcut." % OS.get_keycode_string(code)
+	for other: String in default_keys:
+		if other != action and int(bindings.get(other, default_keys[other])) == code:
+			return "%s is already assigned to %s." % [OS.get_keycode_string(code), description(other)]
+	return ""
+
+
+static func description(action: String) -> String:
+	if GLOBAL.has(action):
+		return GLOBAL[action]
+	return ActionCatalog.label(action)
+
+
+static func code_for(action: String, fallback: int) -> int:
+	return int(Settings.bindings.get(action, fallback))
+
+
+static func global_action(code: int) -> String:
+	for default_code: int in DEFAULT_GLOBAL:
+		var action: String = DEFAULT_GLOBAL[default_code]
+		if code_for(action, default_code) == code:
+			return action
+	return ""
+
+
 ## [key label, what it does] rows: global, then actions, then camera / mouse.
 static func rows() -> Array:
 	var out: Array = []
-	var hk: Dictionary = preload("res://scripts/main.gd").HOTKEYS
+	var hk: Dictionary = DEFAULT_GLOBAL
 	for code: int in hk:
-		out.append([OS.get_keycode_string(code), String(GLOBAL.get(hk[code], hk[code]))])
+		out.append([OS.get_keycode_string(code_for(hk[code], code)), description(hk[code])])
 	for id: String in ActionCatalog.ACTIONS:
 		out.append([ActionCatalog.key_label(id), "%s: %s" % [ActionCatalog.label(id), ActionCatalog.ACTIONS[id][3]]])
 	out.append_array(CAMERA)
@@ -43,10 +89,10 @@ static func rows() -> Array:
 ## then every selection context with the keys its grid shows, then camera.
 static func groups() -> Array:
 	var out: Array = []
-	var hk: Dictionary = preload("res://scripts/main.gd").HOTKEYS
+	var hk: Dictionary = DEFAULT_GLOBAL
 	var global: Array = []
 	for code: int in hk:
-		global.append([OS.get_keycode_string(code), String(GLOBAL.get(hk[code], hk[code]))])
+		global.append([OS.get_keycode_string(code_for(hk[code], code)), description(hk[code])])
 	global.append(["?", "Show / hide this list of shortcuts"])
 	out.append(["Anywhere", global])
 	for c: Array in CONTEXTS:

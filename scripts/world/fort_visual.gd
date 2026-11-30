@@ -15,6 +15,7 @@ const DOOR_WIDTH := 2.6
 
 var label: SiteLabel
 var _gate: Node3D
+var _flag: MeshInstance3D
 
 
 func _ready() -> void:
@@ -30,12 +31,26 @@ func _ready() -> void:
 	MeshKit.batch_wall_parts(self)
 	MeshKit.box(self, Vector3(4.5, 6.0, 4.5), Vector3(0, 3.0, 0), Palette.STONE_DARK)
 	MeshKit.box(self, Vector3(5.0, 0.6, 5.0), Vector3(0, 6.3, 0), Palette.STONE)
-	MeshKit.banner(self, Vector3(0, 6.6, 0), Palette.NEUTRAL, 3.0)
+	_flag = MeshKit.banner(self, Vector3(0, 6.6, 0), Palette.NEUTRAL, 3.0)
 	label = SiteLabel.new(display_name, 32)
 	label.position = Vector3(0, 11, 0)
 	add_child(label)
 	Game.walls_changed.connect(_on_walls_changed)
+	Game.site_captured.connect(_on_site_captured)
+	Settings.changed.connect(_refresh_palette)
+	_refresh_palette()
 	rebuild_gate()
+
+
+func _on_site_captured(id: String, _owner: String) -> void:
+	if id == fort_id:
+		_refresh_palette()
+
+
+func _refresh_palette() -> void:
+	var site: Town = Game.site(fort_id)
+	if site != null:
+		_flag.material_override = MeshKit.material(Palette.lord(site.owner, site.color))
 
 
 func _build_entrance() -> void:

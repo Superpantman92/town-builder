@@ -43,7 +43,7 @@ func _ready() -> void:
 	camera.fov = 30.0
 	camera.far = 1000.0
 	_sun = get_parent().get_node_or_null("Sun") as DirectionalLight3D
-	Settings.changed.connect(_update_shadow_range)
+	Settings.changed.connect(_apply_settings)
 	_apply()
 
 
@@ -87,7 +87,7 @@ func _process(delta: float) -> void:
 			if m.y < edge_margin: move.y -= 1
 			elif m.y > size.y - edge_margin: move.y += 1
 	if move != Vector2.ZERO:
-		_pan(move.normalized() * pan_speed * (distance / 110.0) * delta)
+		_pan(move.normalized() * pan_speed * Settings.camera_speed * (distance / 110.0) * delta)
 
 
 func _input(event: InputEvent) -> void:
@@ -111,7 +111,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			_dragging = mb.pressed
 	elif event is InputEventMouseMotion and _dragging:
 		var mm := event as InputEventMouseMotion
-		_pan(-mm.relative * distance * 0.0025)
+		_pan(-mm.relative * distance * Settings.camera_speed * 0.0025)
 
 
 func zoom(step: float) -> void:
@@ -134,6 +134,10 @@ func touch_move(from: Vector2, to: Vector2, zoom_factor: float) -> void:
 
 ## Smoothly pans to `target` and zooms to `dist` (build mode framing).
 func glide(target: Vector3, dist: float, seconds: float = 0.45) -> void:
+	if Settings.reduce_motion:
+		focus(target)
+		_set_distance(clampf(dist, min_distance, max_distance))
+		return
 	_cancel_glide()
 	_glide = create_tween().set_parallel().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	_glide.tween_property(self, "position", Vector3(target.x, 0, target.z), seconds)
@@ -141,11 +145,7 @@ func glide(target: Vector3, dist: float, seconds: float = 0.45) -> void:
 
 
 func frame_battle(target: Vector3) -> void:
-	if Settings.reduce_motion:
-		focus(target)
-		_set_distance(clampf(BATTLE_VIEW_DISTANCE, min_distance, max_distance))
-	else:
-		glide(target, BATTLE_VIEW_DISTANCE)
+	glide(target, BATTLE_VIEW_DISTANCE)
 
 
 func _cancel_glide() -> void:
@@ -177,13 +177,20 @@ func _update_shake(delta: float) -> void:
 	camera.v_offset = sin(_shake_age * 103.0) * amount * 0.55
 
 
+func _apply_settings() -> void:
+	if Settings.reduce_motion:
+		_cancel_glide()
+		_update_shake(0.0)
+	_update_shadow_range()
+
+
 func _update_shadow_range() -> void:
 	if _sun == null:
 		return
 	var quality: Settings.GraphicsQuality = Settings.graphics_quality
 	var high: bool = quality == Settings.GraphicsQuality.HIGH
 	var strategic: float = smoothstep(SHADOW_FADE_START, SHADOW_FADE_END, distance)
-	_sun.shadow_enabled = high or (quality == Settings.GraphicsQuality.MEDIUM and strategic < 1.0)
+	_sun.shadow_enabled = Settings.shadows_enabled(strategic >= 1.0)
 	if high:
 		_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if strategic >= 1.0 \
 			else DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS

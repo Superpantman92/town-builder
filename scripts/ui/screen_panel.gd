@@ -39,7 +39,7 @@ func _init(p_title: String = "", p_size: Vector2 = Vector2(720, 480)) -> void:
 	close_button.name = "Close"
 	UiTheme.set_button_icon(close_button, "close")
 	close_button.tooltip_text = "Close (Esc)"
-	close_button.focus_mode = Control.FOCUS_NONE
+	close_button.accessibility_name = "Close " + p_title
 	close_button.custom_minimum_size = Vector2.ONE * TouchMap.CONTROL_TARGET if TouchMap.available() else Vector2(40, 36)
 	close_button.pressed.connect(close)
 	head.add_child(close_button)
@@ -49,6 +49,8 @@ func _init(p_title: String = "", p_size: Vector2 = Vector2(720, 480)) -> void:
 	scroll = ScrollContainer.new()
 	scroll.name = "Scroll"
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.follow_focus = true
+	scroll.focus_mode = Control.FOCUS_ALL
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	col.add_child(scroll)
 	content = VBoxContainer.new()
@@ -79,6 +81,22 @@ func fit() -> void:
 func open() -> void:
 	fit()
 	UiMotion.reveal(self)
+	scroll.set_deferred("scroll_vertical", 0)
+	var initial: Control = _first_control(content)
+	(initial if initial != null else scroll).grab_focus()
+
+
+static func _first_control(parent: Node) -> Control:
+	for node: Node in parent.get_children():
+		var control := node as Control
+		if control == null or not control.is_visible_in_tree():
+			continue
+		if control.focus_mode == Control.FOCUS_ALL and (not control is BaseButton or not (control as BaseButton).disabled):
+			return control
+		var nested: Control = _first_control(control)
+		if nested != null:
+			return nested
+	return null
 
 
 func close() -> void:

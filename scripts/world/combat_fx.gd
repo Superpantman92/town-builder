@@ -52,6 +52,8 @@ class ParticleBatch:
 
 	func emit(battle_id: int, at: Vector3, now: float, count: int, size: float,
 			lift: float, life: float, tint: Color, direction: Vector3 = Vector3.ZERO) -> void:
+		if not Settings.particles_enabled():
+			return
 		for index: int in Settings.particle_count(slots.size()):
 			var p: Particle = slots[index]
 			if p.lifetime > now - p.born:
@@ -77,6 +79,10 @@ class ParticleBatch:
 
 	func draw(now: float, streaks: bool = false) -> void:
 		if not active:
+			return
+		if not Settings.particles_enabled():
+			clear()
+			instances.visible_instance_count = 0
 			return
 		var used: int = 0
 		for index: int in Settings.particle_count(slots.size()):

@@ -13,6 +13,7 @@ func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	clip_contents = true
 	resized.connect(queue_redraw)
+	Settings.changed.connect(queue_redraw)
 
 
 func set_map(data: Dictionary) -> void:
@@ -56,7 +57,10 @@ func _draw() -> void:
 		var p: Vector2 = _project(_roads.position_of(id))
 		var radius: float = 5.0 if kind == "town" else 3.0
 		draw_circle(p, radius + 1.0, Color("#141912"), true, -1, true)
-		draw_circle(p, radius, _town_colors.get(id, Color("#d1b779")), true, -1, true)
+		draw_circle(p, radius, Palette.lord(id if kind == "town" else "neutral",
+			_town_colors.get(id, Color("#d1b779"))), true, -1, true)
+		if Settings.accessible_palette and kind != "exchange":
+			Palette.draw_lord_cue(self, id if kind == "town" else "neutral", p, radius * 0.66)
 		if id == Game.PLAYER_TOWN:
 			draw_arc(p, radius + 2.0, 0.0, TAU, 20, Color.WHITE, 1.0, true)
 	draw_rect(Rect2(Vector2.ZERO, size), UiTheme.BORDER, false, 1.0)

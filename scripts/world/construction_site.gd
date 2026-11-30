@@ -73,12 +73,12 @@ func _process(delta: float) -> void:
 		_detail_wait = WorldDetail.AMBIENT_INTERVAL
 		var camera: Camera3D = get_viewport().get_camera_3d()
 		_worker.visible = WorldDetail.near_camera(camera, global_position, WorldDetail.AMBIENT_DISTANCE, 5.0)
-		_dust.visible = _worker.visible
+		_dust.visible = _worker.visible and Settings.particles_enabled()
 	if not _worker.visible or Game.paused or Game.match_over:
 		return
 	var previous: float = _hammer_time
 	_hammer_time = fposmod(_hammer_time + delta * 1.6, 1.0)
-	if _hammer_time < previous:
+	if _hammer_time < previous and _dust.visible:
 		_dust.restart()
 	_worker.hammer_swing(_hammer_time)
 

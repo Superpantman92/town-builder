@@ -17,7 +17,7 @@ class Chimney extends CPUParticles3D:
 		update_detail()
 
 	func update_detail() -> void:
-		var near: bool = WorldDetail.near_camera(get_viewport().get_camera_3d(), global_position,
+		var near: bool = Settings.particles_enabled() and WorldDetail.near_camera(get_viewport().get_camera_3d(), global_position,
 			WorldDetail.AMBIENT_DISTANCE, 5.0)
 		if emitting != near:
 			emitting = near
@@ -27,6 +27,7 @@ class Chimney extends CPUParticles3D:
 		var desired: int = Settings.particle_count(FULL_COUNT)
 		if amount != desired:
 			amount = desired
+		update_detail()
 
 
 static func puffs(parent: Node3D, amount: int, lifetime: float, color: Color, size: float) -> CPUParticles3D:

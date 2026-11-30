@@ -43,7 +43,8 @@ func _ready() -> void:
 	dust.gravity = Vector3(0, 0.7, 0)
 	dust.one_shot = true
 	dust.explosiveness = 0.95
-	dust.restart()
+	if Settings.particles_enabled():
+		dust.restart()
 
 	var sparks: CPUParticles3D = TownParticles.puffs(self, 11, 0.72, Color(1.0, 0.84, 0.37), 0.24)
 	sparks.emission_shape = dust.emission_shape
@@ -58,12 +59,13 @@ func _ready() -> void:
 	sparks.gravity = Vector3(0, -2, 0)
 	sparks.one_shot = true
 	sparks.explosiveness = 0.84
-	sparks.restart()
+	if Settings.particles_enabled():
+		sparks.restart()
 
 	var lifetime: Tween = create_tween()
 	lifetime.tween_interval(DURATION)
 	lifetime.tween_callback(queue_free)
-	if upgraded:
+	if upgraded and not Settings.reduce_motion:
 		_raise_banner(radius)
 		_sweep(radius)
 

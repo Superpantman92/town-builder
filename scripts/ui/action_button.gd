@@ -13,6 +13,7 @@ var _icon: TextureRect
 var _name: Label
 var _key: Label
 var _active: bool = false
+var _selection: Dictionary = {}
 
 
 func _init(p_action: String = "") -> void:
@@ -67,7 +68,7 @@ func _init(p_action: String = "") -> void:
 	add_child(_key)
 	pressed.connect(func() -> void: action_pressed.emit(action_id))
 	_key.visible = Settings.show_hotkeys and not TouchMap.available()
-	Settings.changed.connect(func() -> void: _key.visible = Settings.show_hotkeys and not TouchMap.available())
+	Settings.changed.connect(_refresh_shortcut)
 	if p_action != "":
 		_icon.texture = UiTheme.icon(p_action)
 		# Flat SVG icon; the text glyph is only a fallback.
@@ -80,8 +81,8 @@ func _init(p_action: String = "") -> void:
 func update_for(sel: Dictionary, panel_active: bool = false) -> void:
 	var reason: String = ActionCatalog.disabled_reason(sel, action_id)
 	disabled = reason != ""
-	tooltip_text = ActionCatalog.tooltip_text(sel, action_id)
-	bbcode = ActionCatalog.tooltip_bbcode(sel, action_id)
+	_selection = sel
+	_refresh_shortcut()
 	modulate = Color(1, 1, 1, 0.4) if disabled else Color.WHITE
 	_glyph.modulate = Color(0.7, 0.7, 0.7) if disabled else UiTheme.TEXT
 	# Disabled: greyscale-ish icon (C4).
@@ -101,6 +102,16 @@ func update_for(sel: Dictionary, panel_active: bool = false) -> void:
 			remove_theme_stylebox_override("pressed")
 	if action_id == "upgrade" and not disabled:
 		_name.text = "Build" if ActionCatalog.title(sel, "upgrade").begins_with("Build") else "Upgrade"
+
+
+func _refresh_shortcut() -> void:
+	_key.visible = Settings.show_hotkeys and not TouchMap.available()
+	if action_id.is_empty():
+		return
+	_key.text = ActionCatalog.key_label(action_id)
+	if not _selection.is_empty():
+		tooltip_text = ActionCatalog.tooltip_text(_selection, action_id)
+		bbcode = ActionCatalog.tooltip_bbcode(_selection, action_id)
 
 
 func _make_custom_tooltip(_for_text: String) -> Object:

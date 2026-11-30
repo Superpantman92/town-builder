@@ -9,14 +9,17 @@ const TEST_CFG := "user://test_graphics_quality.cfg"
 
 var _saved_quality: SettingsScript.GraphicsQuality
 var _saved_motion: bool
-var _saved_choice: bool
+var _saved_preset: int
+var _saved_overrides: Dictionary
 var _saved_path: String
 
 
 func before_each() -> void:
 	_saved_quality = Settings.graphics_quality
 	_saved_motion = Settings.reduce_motion
-	_saved_choice = Settings._graphics_chosen
+	_saved_preset = Settings.graphics_preset
+	_saved_overrides = Settings.graphics_overrides.duplicate()
+	Settings.graphics_overrides.clear()
 	_saved_path = Settings.path
 	Settings.path = TEST_CFG
 	Settings.graphics_quality = Settings.GraphicsQuality.HIGH
@@ -34,7 +37,8 @@ func after_each() -> void:
 	Settings.path = _saved_path
 	Settings.graphics_quality = _saved_quality
 	Settings.reduce_motion = _saved_motion
-	Settings._graphics_chosen = _saved_choice
+	Settings.graphics_preset = _saved_preset
+	Settings.graphics_overrides = _saved_overrides
 	Settings.apply()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_CFG))
 	Game.paused = false
@@ -112,23 +116,33 @@ func test_stress_recognizes_each_explicit_graphics_preset() -> void:
 
 
 func test_web_sampler_uses_the_average_after_warmup() -> void:
-	var slow := SettingsScript.new()
-	autofree(slow)
-	slow.path = TEST_CFG
-	for i: int in 160:
-		slow._sample_graphics_frame(1.0 / 30.0)
-		if slow._graphics_sample_complete:
-			break
-	assert_true(slow._graphics_sample_complete)
-	assert_eq(slow.graphics_quality, Settings.GraphicsQuality.LOW)
-	var fast := SettingsScript.new()
-	autofree(fast)
-	for i: int in 280:
-		fast._sample_graphics_frame(1.0 / 60.0)
-		if fast._graphics_sample_complete:
-			break
-	assert_true(fast._graphics_sample_complete)
-	assert_eq(fast.graphics_quality, Settings.GraphicsQuality.HIGH)
+	for sample: Array in [[30.0, Settings.GraphicsQuality.LOW], [48.0, Settings.GraphicsQuality.MEDIUM],
+			[60.0, Settings.GraphicsQuality.HIGH]]:
+		var settings := SettingsScript.new()
+		autofree(settings)
+		settings.path = TEST_CFG
+		settings._sample_graphics_frame(Settings.GRAPHICS_WARMUP_SECONDS)
+		assert_eq(settings._auto_quality, -1, "warming up does not influence the estimate")
+		assert_eq(settings._graphics_frames, 0)
+		for i: int in 240:
+			settings._sample_graphics_frame(1.0 / float(sample[0]))
+		assert_eq(settings.graphics_quality, sample[1])
+		assert_eq(settings.graphics_preset, Settings.AUTO, "Auto remains the preference")
+		settings.graphics_quality = Settings.GraphicsQuality.HIGH
+		settings.load_settings()
+		assert_eq(settings.graphics_quality, sample[1], "the measured tier is available on the next launch")
+		settings.set_option("graphics_quality", Settings.GraphicsQuality.HIGH)
+		settings._sample_graphics_frame(5.0)
+		assert_eq(settings.graphics_quality, Settings.GraphicsQuality.HIGH, "a manual selection takes precedence")
+		settings.set_option("graphics_quality", Settings.AUTO)
+		assert_eq(settings.graphics_quality, sample[1], "returning to Auto reuses the measurement")
+
+
+func test_preset_picker_thresholds() -> void:
+	assert_eq(SettingsScript.pick_graphics_quality(39.9), Settings.GraphicsQuality.LOW)
+	assert_eq(SettingsScript.pick_graphics_quality(40.0), Settings.GraphicsQuality.MEDIUM)
+	assert_eq(SettingsScript.pick_graphics_quality(54.9), Settings.GraphicsQuality.MEDIUM)
+	assert_eq(SettingsScript.pick_graphics_quality(55.0), Settings.GraphicsQuality.HIGH)
 
 
 func test_column_batch_matches_node_figure_count_and_positions() -> void:
