@@ -237,6 +237,17 @@ var focus_armies: Dictionary = {}
 var ram_engine: bool = false
 
 
+## Issue #221: soldiers that target each other (and projectiles that target
+## soldiers) form RefCounted cycles; break them when the battle is freed so
+## every finished battle does not leak its soldiers.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE:
+		for s: Soldier in soldiers:
+			s.target = null
+		for p: Projectile in projectiles:
+			p.target = null
+
+
 func _init(p_context: Context = Context.ROAD, p_wall_level: int = 0, seed_value: int = 1) -> void:
 	rng.seed = seed_value
 	wall_level = p_wall_level if p_context != Context.ROAD else 0
