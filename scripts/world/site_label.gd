@@ -30,6 +30,7 @@ func _init(p_text: String = "", p_font_size: int = 40, p_color: Color = Color.WH
 	name = "NameLabel"
 	font = UiTheme.font(false)
 	text = p_text
+	layers = WorldDetail.HUD_LAYER
 	billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	fixed_size = true
 	pixel_size = SCREEN_PIXEL

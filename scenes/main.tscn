@@ -1,9 +1,10 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=9 format=3]
 
 [ext_resource type="Script" path="res://scripts/main.gd" id="1"]
 [ext_resource type="Script" path="res://scripts/world/map_builder.gd" id="2"]
 [ext_resource type="Script" path="res://scripts/world/camera_rig.gd" id="3"]
 [ext_resource type="Script" path="res://scripts/world/army_layer.gd" id="7"]
+[ext_resource type="Script" path="res://scripts/ui/match_hud.gd" id="8"]
 
 [sub_resource type="ProceduralSkyMaterial" id="sky_mat"]
 resource_local_to_scene = true
@@ -53,3 +54,4 @@ fov = 30.0
 far = 1000.0
 
 [node name="UI" type="CanvasLayer" parent="."]
+script = ExtResource("8")

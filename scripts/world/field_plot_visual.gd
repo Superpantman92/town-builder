@@ -13,7 +13,14 @@ extends Node3D
 var fire: PlotFire
 var _crop_rows: Array[MeshInstance3D] = []
 var _wind_time: float = 0.0
+var _model_crops: MeshInstance3D
+var _crop_material: Material
+var _crop_base_scale: float = 1.0
+var _withered: bool = false
 static var _wind_material: ShaderMaterial
+static var _dry_crop_material: ShaderMaterial
+const DRY_STUBBLE := Color("#827360")
+const RIPE_WHEAT := Color(0.84, 0.68, 0.25)
 
 const BUILDING_VISUAL := preload("res://scripts/world/building_visual.gd")
 const CROP_WIND := preload("res://scripts/world/crop_wind.gdshader")
@@ -32,8 +39,8 @@ func _ready() -> void:
 		add_child(model)
 		if producing:
 			TownParticles.chimney_on_model(self, model)
-		if field_type == "farm" and DisplayServer.get_name() != "headless":
-			_add_crop_wind(model)
+		if field_type == "farm":
+			_find_crops(model)
 	else:
 		_build_primitives()
 		set_process(not _crop_rows.is_empty() and DisplayServer.get_name() != "headless")
@@ -41,16 +48,44 @@ func _ready() -> void:
 	for i: int in mini(level, 10):
 		MeshKit.box(self, Vector3(0.18, 0.6, 0.18), Vector3(-SIZE / 2.0 + 0.3 + i * 0.7, 0.3, SIZE / 2.0 + 0.3), Palette.WOOD_DARK)
 
+	if field_type == "farm":
+		Game.late_game_changed.connect(_refresh_famine)
+		_refresh_famine()
 
-func _add_crop_wind(model: Node3D) -> void:
-	var crops: MeshInstance3D = model.find_child("Crops", true, false) as MeshInstance3D
-	if crops == null:
+
+func _find_crops(model: Node3D) -> void:
+	_model_crops = model.find_child("Crops", true, false) as MeshInstance3D
+	if _model_crops == null:
 		return
-	if _wind_material == null:
-		_wind_material = ShaderMaterial.new()
-		_wind_material.shader = CROP_WIND
-	crops.material_override = _wind_material
-	crops.custom_aabb = crops.get_aabb().grow(0.24)
+	_crop_base_scale = _model_crops.scale.y
+	_crop_material = _model_crops.material_override
+	if DisplayServer.get_name() != "headless":
+		if _wind_material == null:
+			_wind_material = ShaderMaterial.new()
+			_wind_material.shader = CROP_WIND
+		_crop_material = _wind_material
+		_model_crops.material_override = _crop_material
+		_model_crops.custom_aabb = _model_crops.get_aabb().grow(0.24)
+
+
+func _refresh_famine() -> void:
+	var withered: bool = Game.late_game.crisis.get("kind") == "famine"
+	if _withered == withered:
+		return
+	_withered = withered
+	if _model_crops != null:
+		if _dry_crop_material == null:
+			_dry_crop_material = ShaderMaterial.new()
+			_dry_crop_material.shader = CROP_WIND
+			_dry_crop_material.set_shader_parameter("withered", true)
+		_model_crops.material_override = _dry_crop_material if withered else _crop_material
+		_model_crops.scale.y = _crop_base_scale * (0.39 if withered else 1.0)
+	for row: MeshInstance3D in _crop_rows:
+		row.material_override = MeshKit.material(DRY_STUBBLE if withered else RIPE_WHEAT)
+		row.scale.y = 0.34 if withered else 1.0
+		if withered:
+			row.rotation.x = 0.0
+	set_process(not withered and not _crop_rows.is_empty() and DisplayServer.get_name() != "headless")
 
 
 func _process(delta: float) -> void:
@@ -102,7 +137,7 @@ func _build_primitives() -> void:
 		"farm":
 			for i: int in 5:
 				_crop_rows.append(MeshKit.box(self, Vector3(SIZE - 0.6, 0.25 + 0.04 * level, 0.5),
-					Vector3(0, 0.2, -2.6 + i * 1.3), Color(0.84, 0.68, 0.25)))
+					Vector3(0, 0.2, -2.6 + i * 1.3), RIPE_WHEAT))
 			if level >= 3:
 				MeshKit.box(self, Vector3(1.2, 1.0, 1.0), Vector3(2.8, 0.5, 2.8), Palette.TIMBER)
 

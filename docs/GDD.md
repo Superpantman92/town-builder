@@ -842,7 +842,7 @@ Matches used to flatten out after Town Hall 3. The late game adds three long goa
 - A raid on the host town delays the stage under way by 20 s (or spills 20% of the purse). Capturing the town hands the works (or the finished wonder, with its crowns) to the captor.
 - When one lord finishes a wonder, every other project of it is abandoned.
 - At stage 2 the other AI lords form a 240 s **wonder coalition** against the builder (once per project; the normal coalition cooldown applies), and every AI scores attacks on a lord whose wonder is at stage 2+ x1.8.
-- Each wonder appears next to its town as a procedural model (`WonderLayer`): it rises out of scaffolding with its progress and carries the builder's banner.
+- Each wonder appears next to its town in four construction stages and carries the builder’s banner. See §44 for the ceremony and distance detail.
 
 **Royal titles** (one per lord, +1 crown each, open from 15:00):
 
@@ -905,7 +905,16 @@ Tuning lives in `data/trade_roads.json` (read via `TradeRoads.cfg()`); the rules
 - Towns batch their empty plot pads in one MultiMesh. Owned sites use one shared dressing mesh per plot style. Fallow plots have tilled rows and active plots show fences and stockpiles appropriate to the building. The dressing appears within 85 m on Medium and 125 m on High. With two or more buildings, town walkers use the open yard lane between buildings.
 - Scaffolding uses one timber mesh and one optional foundation mesh. Towns keep up to four idle scaffold frames for reuse. Timber draws within 125 m and the foundation remains visible at strategic zoom. Marching armies share up to three dust emitters on Medium and six on High. Each emitter uses up to eight particles within 105 m. Low and Reduce Motion skip marching dust.
 
-## 44. Town life, realm edicts and reputation (issue #209)
+
+## 44. Late-game spectacle and photo mode (issue #207)
+
+- **Wonders.** The Great Cathedral, Grand Market Hall and Royal Citadel each have a foundation, scaffold and half-built mesh from 0%, one-third and two-thirds progress. The completed silhouette appears when the wonder is finished. A simpler version takes over at 135 m. Completion adds a 3.2 s light shaft and banner unfurl, with a crowd cheer audible nearby or for the player's wonder. *Wonder completion camera* is an opt-in setting. It takes 1.55 s to glide to the player's newly finished wonder when the map is available. Reduce Motion skips the glide and unfurl.
+- **Crises.** The Foreign Invasion's sea-green army wears a forked standard and a smoke plume rises behind its arrival point. Peasant Revolt places torches, fires and a nine-person crowd near the town hall, with a short angry crowd sound. Famine withers farm crops and dulls the ground immediately around each afflicted town. Succession Dispute installs two rival banners on the disputed keep. The visuals follow the current crisis when loading a save.
+- **Royal titles.** The Marshal, Treasurer and Chancellor use distinct crests next to lord standings, on town markers and in the minimap legend. A crest and animated notice announce a claim or contest for 3.5 s. Votes also get a result notice.
+- **Campaign.** Each new mission opens with its briefing over an 8 s fly-through of the mission terrain. A 6 s victory pan frames the towns and forts held by the player with the closing narration. The player can skip either shot with the on-screen button or Escape. Skip Story and Reduce Motion bypass these camera sequences, and loaded missions resume at the map.
+- **Photo.** Open *Photo* in the pause menu to fly the camera with WASD, Q/E and right-drag, or use the on-screen movement buttons and drag on touch devices. Scroll dollies along the view. The time-of-day slider previews lighting without advancing the match. The camera hides the HUD and map markings, and the PNG capture also hides the photo controls. It downloads in the browser and saves to Pictures on desktop, with the game's user folder as a fallback. Depth of field is available in Forward+ and Mobile. The shipping GL Compatibility renderer displays the control as unavailable.
+
+## 45. Town life, realm edicts and reputation (issue #209)
 
 ### Town mood and unrest
 

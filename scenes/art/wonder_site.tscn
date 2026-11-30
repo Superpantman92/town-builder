@@ -1,0 +1,10 @@
+[gd_scene format=3]
+
+[node name="WonderSite" type="Node3D"]
+
+[node name="Architecture" type="MeshInstance3D" parent="."]
+visibility_range_end = 135.0
+
+[node name="Silhouette" type="MeshInstance3D" parent="."]
+cast_shadow = 0
+visibility_range_begin = 135.0

@@ -54,6 +54,7 @@ func _init() -> void:
 	_slider("text_scale", "Text size", Settings.TEXT_SCALE_MIN, Settings.TEXT_SCALE_MAX, "Resize text independently of the interface.")
 	_check("high_contrast", "High-contrast HUD")
 	_check("accessible_palette", "Color-blind palette", "Use distinct lord colors and symbols, plus patterned route markers.")
+	_check("wonder_camera", "Wonder completion camera", "Briefly fly to your town when it completes a wonder.")
 	_check("reduce_motion", "Reduce motion", "Skip camera transitions and shake and reduce particle effects.")
 	_check("edge_scroll", "Edge scroll")
 	_slider("camera_speed", "Camera speed", Settings.CAMERA_SPEED_MIN, Settings.CAMERA_SPEED_MAX)
