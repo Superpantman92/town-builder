@@ -146,7 +146,7 @@ func _on_engagement_ended(e: Engagement) -> void:
 		if rig != null:
 			rig.shake_at(e.center, RESOLVE_SHAKE)
 		if _fx != null:
-			if not e.sim.far and _views.has(e.id):
+			if not Game.view_far(e) and _views.has(e.id):
 				_sample_combat(e, _views[e.id])
 			_fx.resolve(_side_position(e, winner), _side_position(e, 1 - winner), side_color(e, winner))
 	elif _fx != null:
@@ -460,7 +460,7 @@ func _update_detail(e: Engagement, v: Dictionary, near: bool, close: bool, dista
 			_update_soldiers(e, v, distance < COMBAT_MODEL_SHADOW_DISTANCE, tick_offset, close and not Settings.reduce_motion)
 			v["animated_detail"] = close
 			v["detail_wait"] = (CLOSE_REFRESH if close else DISTANT_REFRESH)[Settings.graphics_quality]
-	var fx_visible: bool = close and not e.sim.far
+	var fx_visible: bool = close and not Game.view_far(e)
 	if fx_visible:
 		_sample_combat(e, v)
 		_fx.add_projectiles(e, tick_offset)
@@ -477,7 +477,7 @@ func _update_soldiers(e: Engagement, v: Dictionary, model_shadows: bool, tick_of
 	var defender: Color = side_color(e, BattleSim.DEFENDER)
 	var batches: Dictionary = v["batches"]
 	var rout_step: int = int(e.sim.time / ROUT_DUST_INTERVAL)
-	var dust_step: bool = animated and not e.sim.far and rout_step != int(v["rout_step"])
+	var dust_step: bool = animated and not Game.view_far(e) and rout_step != int(v["rout_step"])
 	v["rout_step"] = rout_step
 	for key: String in batches:
 		var batch: SoldierBatch = batches[key]

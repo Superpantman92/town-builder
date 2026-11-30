@@ -25,6 +25,9 @@ var match_arc: bool = true
 var time_limit_min: int = 45
 var seed_base: int = DEFAULT_SEED_BASE
 var map_style: String = MapGen.CLASSIC
+## Issue #217 (--hash-trace): step in fixed Game.TICK ticks and print the
+## state hash every 10 s of sim time (also kept in the run's "hashes").
+var hash_trace: bool = false
 
 var _role_cache: Dictionary = {}
 ## Autoloads are looked up at call time: a --script main loop compiles global
@@ -135,6 +138,7 @@ func _run_seed(seed_value: int, minutes: float) -> Dictionary:
 	_g().new_game(seed_value, difficulty, 3, map_style)
 	_g().paused = true
 	_g().ai_enabled = true
+	_g().hash_trace_print = hash_trace
 	var bot: HumanLikePlayer = null
 	if _mode() == "human_like":
 		bot = HumanLikePlayer.new("player", "player")
@@ -159,7 +163,10 @@ func _run_seed(seed_value: int, minutes: float) -> Dictionary:
 		if _g().match_over:
 			break
 		var before: Dictionary = _populations()
-		_g().step(1.0)
+		if hash_trace:
+			_g().advance_ticks(10)  # 1 s = 10 fixed ticks of Game.TICK
+		else:
+			_g().step(1.0)
 		_track_starvation(before)
 		if _g().clock + 0.001 >= next_sample:
 			_cur["samples"].append(_sample())
@@ -169,6 +176,9 @@ func _run_seed(seed_value: int, minutes: float) -> Dictionary:
 	elif float(_g().clock) > float(_cur["samples"].back()["t"]) + 0.5:
 		_cur["samples"].append(_sample())
 
+	if hash_trace:
+		_cur["hashes"] = _g().hash_trace.duplicate()
+		_g().hash_trace_print = false
 	_cur["duration_s"] = float(_g().clock)
 	_cur["match_over"] = _g().match_over
 	_cur["summary"] = _run_summary()

@@ -316,6 +316,7 @@ func test_far_sim_matches_near_sim_over_200_seeds() -> void:
 
 
 func test_far_engagements_tick_at_5hz() -> void:
+	# Issue #217: the tick rate follows who fights, never the camera.
 	var a: Army = _army("player", {"footman": 10})
 	var b: Army = _army("baron", {"footman": 10})
 	Game.issue_order(a.id, Army.Order.ATTACK, "baron")
@@ -328,13 +329,20 @@ func test_far_engagements_tick_at_5hz() -> void:
 	Game.has_view = true
 	Game.view_point = e.center + Vector3(500, 0, 0)
 	Game.step(0.1)
-	assert_true(e.sim.far)
-	assert_almost_eq(e.sim.tick, 0.2, 0.0001, "far: 5 Hz")
+	assert_false(e.sim.far, "player fights stay near even when the camera is away")
+	assert_almost_eq(e.sim.tick, 0.1, 0.0001, "near: 10 Hz")
+	assert_true(Game.view_far(e), "visuals still know the camera is far")
 	Game.view_point = e.center
 	Game.step(0.1)
 	assert_false(e.sim.far)
-	assert_almost_eq(e.sim.tick, 0.1, 0.0001, "near: 10 Hz")
+	assert_false(Game.view_far(e))
 	Game.has_view = false
+	assert_true(Game._player_in_engagement(e))
+	# The same fight without the player (an AI-vs-AI battle) runs far.
+	a.owner = "merchant"
+	Game.step(0.1)
+	assert_true(e.sim.far, "AI-only fights run on the far tick")
+	assert_almost_eq(e.sim.tick, 0.2, 0.0001, "far: 5 Hz")
 
 
 func test_no_battle_scene_code_remains() -> void:

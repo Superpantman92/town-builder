@@ -20,6 +20,8 @@ var _time_limit: int = 45
 var _difficulty: String = "normal"
 ## Issue #182: --player ai | idle | human_like.
 var _player_mode: String = "ai"
+## Issue #217: --hash-trace prints the state hash every 10 s of sim time.
+var _hash_trace: bool = false
 
 
 func _initialize() -> void:
@@ -59,6 +61,8 @@ func _initialize() -> void:
 				value = args[i]
 			_player_mode = value.replace("-", "_")
 			_player_ai = _player_mode != "idle"
+		elif arg == "--hash-trace":
+			_hash_trace = true
 		elif arg == "--no-arc":
 			_arc = false
 		elif arg == "--time-limit":
@@ -103,6 +107,7 @@ func _run() -> void:
 	runner.difficulty = difficulty
 	runner.match_arc = _arc
 	runner.time_limit_min = _time_limit
+	runner.hash_trace = _hash_trace
 	print("Playtest: %d seed(s) x %.0f min, map: %s, player: %s, difficulty: %s" % [
 		seeds, minutes, _map_style.capitalize(), _player_mode if player_ai else "idle", difficulty])
 	var started: int = Time.get_ticks_msec()

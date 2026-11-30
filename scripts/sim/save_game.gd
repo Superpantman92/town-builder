@@ -44,7 +44,8 @@ const AUTOSAVE_INTERVAL_S := 120.0
 const INCOMPATIBLE := "Incompatible save (made by another version of the game)"
 
 ## Game variables that are per-session, not match state.
-const SKIP_GAME_VARS: Array[String] = ["SPEEDS", "paused", "stress_test", "loaded_from_save", "allow_loose_units", "march_cost_mult"]
+const SKIP_GAME_VARS: Array[String] = ["SPEEDS", "paused", "stress_test", "loaded_from_save", "allow_loose_units", "march_cost_mult",
+	"_tick_acc", "_in_step", "_cmd_depth", "playback", "hash_trace", "hash_trace_print"]
 
 const _REF := "\u0001ref"
 const _ARR := "\u0001arr"
@@ -209,8 +210,7 @@ static func restore(game: Object, snap: Dictionary, version: int = VERSION) -> S
 		game.set("_life_acc", 0.0)
 	if not root.has("sieges"):
 		var sw := SiegeWarfare.new()
-		sw.reset()
-		sw.rng.seed = int(game.get("match_seed")) * 31 + 212
+		sw.reset(int(game.get("match_seed")))
 		game.set("sieges", sw)
 	if not root.has("accords"):
 		var ac := Accords.new()
