@@ -38,7 +38,7 @@ func _init(p_title: String = "", p_size: Vector2 = Vector2(720, 480)) -> void:
 	close_button = Button.new()
 	close_button.name = "Close"
 	UiTheme.set_button_icon(close_button, "close")
-	close_button.tooltip_text = "Close (Esc)"
+	UiAccessibility.set_tip(close_button, "Close (Esc)")
 	close_button.accessibility_name = "Close " + p_title
 	close_button.custom_minimum_size = Vector2.ONE * TouchMap.CONTROL_TARGET if TouchMap.available() else Vector2(40, 36)
 	close_button.pressed.connect(close)

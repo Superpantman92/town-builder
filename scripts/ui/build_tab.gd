@@ -129,7 +129,8 @@ func _make_card(key: String) -> Control:
 	title.name = "Title"
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.add_theme_font_size_override("font_size", 15)
-	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	title.mouse_filter = Control.MOUSE_FILTER_PASS
 	var info := Label.new()
 	info.name = "Info"
 	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -245,7 +246,9 @@ func _refresh_grid(t: Town) -> void:
 	for b: String in _rows:
 		var row: Dictionary = _rows[b]
 		var d: Dictionary = Defs.building(b)
-		(row["title"] as Label).text = "%s  (max L%d)" % [d["name"], int(d["max_level"])]
+		var title: Label = row["title"]
+		title.text = "%s (max L%d)" % [d["name"], int(d["max_level"])]
+		UiAccessibility.set_tip(title, title.text)
 		(row["info"] as Label).text = output_text(b, 1, not bool(t.plots[plot_index]["inside"])) + String(d["description"])
 		(row["cost"] as Label).text = "Cost: %s  |  %s" % [cost_text(Town.level_cost(b, 1)), Game.format_clock(Town.level_time(b, 1))]
 		var reason: String = t.build_block_reason(plot_index, b)
@@ -254,7 +257,7 @@ func _refresh_grid(t: Town) -> void:
 		btn.text = "Build"
 		if reason == "Not enough resources":
 			reason = ActionCatalog.short_text(t, Town.level_cost(b, 1))
-		btn.tooltip_text = UiTheme.action_tooltip(reason, String(d["description"]))
+		btn.tooltip_text = UiTheme.action_tooltip(reason, title.text + "\n" + String(d["description"]))
 
 
 func _refresh_overview(t: Town) -> void:

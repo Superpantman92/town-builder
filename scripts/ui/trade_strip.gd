@@ -12,6 +12,7 @@ var _empty: Label
 ## Market v3: current buy price (cheapest ask) per resource.
 const SHOWN: Array[String] = ["wood", "stone", "iron", "grain"]
 var _buy_prices: Dictionary = {}
+var _sellers: Dictionary = {}
 var _tiles: Dictionary = {}
 ## Rival offer ids the player hid with the red x (own offers are withdrawn).
 var dismissed: Dictionary = {}
@@ -74,34 +75,45 @@ func _ready() -> void:
 	_place = place
 	var buy_header := VBoxContainer.new()
 	buy_header.name = "BuyPrices"
-	buy_header.add_theme_constant_override("separation", 0)
+	buy_header.add_theme_constant_override("separation", 3)
 	hcol.add_child(buy_header)
 	var bh := Label.new()
-	bh.text = "Buy prices (units per 1g)"
-	bh.add_theme_font_size_override("font_size", 9)
-	bh.add_theme_color_override("font_color", Color(UiTheme.TEXT, 0.55))
+	bh.text = "Buy prices · per gold"
+	bh.add_theme_font_size_override("font_size", 12)
+	bh.add_theme_color_override("font_color", UiTheme.MUTED)
 	buy_header.add_child(bh)
-	for r: String in SHOWN:
+	for i: int in SHOWN.size():
+		var r: String = SHOWN[i]
+		var stripe := PanelContainer.new()
+		stripe.mouse_filter = Control.MOUSE_FILTER_PASS
+		var fill: Color = Color("#202321") if i % 2 == 0 else Color("#2a2c27")
+		var style: StyleBoxFlat = UiTheme.box(fill, Color.TRANSPARENT, 0)
+		style.set_content_margin_all(3)
+		stripe.add_theme_stylebox_override("panel", style)
+		buy_header.add_child(stripe)
 		var prow := HBoxContainer.new()
 		prow.name = "BuyPrice_" + r
-		prow.add_theme_constant_override("separation", 4)
-		buy_header.add_child(prow)
-		var ic := TextureRect.new()
-		ic.texture = UiTheme.icon(r)
-		ic.custom_minimum_size = Vector2(12, 12)
-		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		prow.add_child(ic)
+		prow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		prow.add_theme_constant_override("separation", 6)
+		stripe.add_child(prow)
+		prow.add_child(UiTheme.icon_rect(r, 16))
 		var name_label := Label.new()
 		name_label.text = r.capitalize()
-		name_label.add_theme_font_size_override("font_size", 10)
-		name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		name_label.add_theme_font_size_override("font_size", 12)
 		prow.add_child(name_label)
+		var seller := Label.new()
+		seller.name = "Seller_" + r
+		seller.add_theme_font_size_override("font_size", 12)
+		seller.add_theme_color_override("font_color", UiTheme.MUTED)
+		seller.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		seller.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		prow.add_child(seller)
+		_sellers[r] = seller
 		var rate := Label.new()
 		rate.name = "Rate_" + r
-		rate.add_theme_font_size_override("font_size", 10)
-		rate.add_theme_color_override("font_color", UiTheme.GOLD)
+		rate.add_theme_font_size_override("font_size", 13)
+		rate.add_theme_font_override("font", UiTheme.semibold())
+		rate.add_theme_color_override("font_color", UiTheme.GOLD_LIGHT)
 		rate.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		prow.add_child(rate)
 		_buy_prices[r] = rate
@@ -197,10 +209,19 @@ func refresh() -> void:
 	_count.text = str(live.size())
 	for r: String in SHOWN:
 		var rate: Dictionary = Game.market_rate(r)
-		if int(rate["ratio"]) > 0:
-			(_buy_prices[r] as Label).text = "%d:1 · %s" % [int(rate["ratio"]), String(rate["seller_name"])]
-		else:
-			(_buy_prices[r] as Label).text = "no asks"
+		var price: Label = _buy_prices[r]
+		var seller: Label = _sellers[r]
+		var resource: Label = price.get_parent().get_child(1)
+		resource.custom_minimum_size.x = ceilf(resource.get_theme_font("font").get_string_size("Stone",
+			HORIZONTAL_ALIGNMENT_LEFT, -1, resource.get_theme_font_size("font_size")).x)
+		price.custom_minimum_size.x = ceilf(price.get_theme_font("font").get_string_size("0:0",
+			HORIZONTAL_ALIGNMENT_LEFT, -1, price.get_theme_font_size("font_size")).x)
+		var offered: bool = int(rate["ratio"]) > 0
+		price.text = "%d:1" % int(rate["ratio"]) if offered else "–"
+		seller.text = String(rate["seller_name"]) if offered else "No asks"
+		var row: Control = price.get_parent().get_parent()
+		var tip: String = "%s · %s units per gold" % [seller.text, rate["ratio"]] if offered else "No asks for " + r
+		UiAccessibility.set_tip(row, tip)
 	_empty.visible = live.is_empty()
 
 

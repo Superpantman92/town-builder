@@ -78,7 +78,9 @@ func rebuild() -> void:
 	_build_hall()
 	for i: int in _town.plots.size():
 		_refresh_plot(i)
-	var label := SiteLabel.new(_town.display_name, 44, _lord_color().lightened(0.35))
+	var capital: bool = town_id in ["player", "baron", "warlord", "merchant"]
+	var priority: SiteLabel.Priority = SiteLabel.Priority.CAPITAL if capital else SiteLabel.Priority.TOWN
+	var label := SiteLabel.new(_town.display_name, 44 if capital else 36, _lord_color().lightened(0.35), priority)
 	label.position = Vector3(0, 14, 0)
 	_content.add_child(label)
 	_life = TownLife.new()

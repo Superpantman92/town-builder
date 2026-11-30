@@ -7,6 +7,9 @@ var _lots: Label
 var _give: Label
 var _get: Label
 var _bonus: Label
+var _content: VBoxContainer
+var _give_icon: TextureRect
+var _get_icon: TextureRect
 var take_all_button: Button
 
 
@@ -26,22 +29,25 @@ func setup(offer: Dictionary, take: Callable, dismiss: Callable, take_all: Calla
 	button.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(button)
 	var content := VBoxContainer.new()
+	_content = content
 	content.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	content.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	content.offset_left = UiTheme.GAP
 	content.offset_right = -UiTheme.GAP
-	content.offset_top = 5
-	content.add_theme_constant_override("separation", 0)
+	content.offset_top = 6
+	content.offset_bottom = -6
+	content.add_theme_constant_override("separation", 3)
 	button.add_child(content)
+	content.minimum_size_changed.connect(_fit_height)
 	var heading := HBoxContainer.new()
 	heading.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	heading.add_theme_constant_override("separation", UiTheme.GAP)
 	content.add_child(heading)
-	_seller = _label(heading, UiTheme.SMALL_TEXT, UiTheme.TEXT)
+	_seller = _label(heading, 14, UiTheme.TEXT)
 	_seller.add_theme_font_override("font", UiTheme.semibold())
 	_seller.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_seller.name = "Offerer"
-	_lots = _label(heading, UiTheme.CAPTION_TEXT, UiTheme.MUTED)
+	_lots = _label(heading, 12, UiTheme.MUTED)
 	_lots.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
 	_lots.name = "Lots"
 	dismiss_button = Button.new()
@@ -52,11 +58,19 @@ func setup(offer: Dictionary, take: Callable, dismiss: Callable, take_all: Calla
 	dismiss_button.custom_minimum_size = Vector2(24, 22)
 	UiTheme.set_button_icon(dismiss_button, "close", 10)
 	heading.add_child(dismiss_button)
-	_give = _label(content, UiTheme.CAPTION_TEXT, UiTheme.MUTED)
+	var give_row: HBoxContainer = _term_row(content)
+	_give_icon = give_row.get_child(0)
+	_give = _label(give_row, 13, UiTheme.MUTED)
 	_give.name = "Give"
-	_get = _label(content, UiTheme.SMALL_TEXT, UiTheme.TEXT)
+	var get_row: HBoxContainer = _term_row(content)
+	_get_icon = get_row.get_child(0)
+	_get = _label(get_row, 13, UiTheme.TEXT)
 	_get.name = "Get"
-	_bonus = _label(content, UiTheme.CAPTION_TEXT, UiTheme.GOLD_LIGHT)
+	for term: Label in [_give, _get]:
+		term.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
+		term.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		term.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_bonus = _label(content, 12, UiTheme.GOLD_LIGHT)
 	_bonus.name = "Bonus"
 	take_all_button = Button.new()
 	take_all_button.name = "TakeAll"
@@ -65,8 +79,8 @@ func setup(offer: Dictionary, take: Callable, dismiss: Callable, take_all: Calla
 	take_all_button.theme_type_variation = "TextLink"
 	take_all_button.text = "Take all"
 	take_all_button.tooltip_text = "Take every lot you can afford"
-	heading.add_child(take_all_button)
-	heading.move_child(take_all_button, dismiss_button.get_index())
+	take_all_button.size_flags_horizontal = Control.SIZE_SHRINK_END
+	content.add_child(take_all_button)
 	if take_all.is_valid():
 		take_all_button.pressed.connect(_activate.bind(take_all, take_all_button))
 	button.pressed.connect(_activate.bind(take, button))
@@ -94,13 +108,15 @@ func update_offer(offer: Dictionary) -> void:
 	_lots.text = "%d lot%s" % [lots, "" if lots == 1 else "s"]
 	_give.text = "Give " + (offered if own else asked)
 	_get.text = "Get " + (asked if own else offered)
+	_give_icon.texture = UiTheme.icon(give if own else ask_res) if own or accepts.size() <= 1 else UiTheme.icon("trader")
+	_get_icon.texture = UiTheme.icon(ask_res if own else give)
 	var bonus: int = _bonus_you(offer, own)
 	_bonus.visible = bonus > 0
 	_bonus.text = "Bonus +%s" % ResourceChip.gold_text(bonus) if _bonus.visible else ""
-	custom_minimum_size.y = 76 if _bonus.visible else 60
 	dismiss_button.tooltip_text = "Withdraw your offer" if own else "Hide this offer"
 	if take_all_button != null:
 		take_all_button.visible = not own and lots > 1
+	_fit_height()
 	var expiry: String = "No expiry"
 	if own:
 		button.tooltip_text = "%s for %s (%d lots left)\n%s\nClick to withdraw the unsold lots." % [
@@ -115,6 +131,18 @@ func update_offer(offer: Dictionary) -> void:
 		if reason.begins_with("Not enough gold"):
 			reason = "Not enough gold for this lot"
 		button.tooltip_text = UiTheme.action_tooltip(reason, button.tooltip_text)
+
+
+func _fit_height() -> void:
+	custom_minimum_size.y = _content.get_combined_minimum_size().y + 12.0
+
+
+static func _term_row(parent: VBoxContainer) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(UiTheme.icon_rect("trader", 16))
+	parent.add_child(row)
+	return row
 
 
 ## "Bank", "Your offer", or the offering town's name.

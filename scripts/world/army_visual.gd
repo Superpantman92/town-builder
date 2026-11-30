@@ -71,7 +71,8 @@ func _ready() -> void:
 	_label = Label3D.new()
 	_label.font = UiTheme.font(false)
 	_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	_label.pixel_size = 0.06
+	_label.fixed_size = true
+	_label.pixel_size = SiteLabel.SCREEN_PIXEL
 	_label.font_size = 32
 	_label.outline_size = 7
 	_label.no_depth_test = true
@@ -327,6 +328,25 @@ func sync(a: Army) -> void:
 	_label.position.y = 10.0 * TOKEN_SCALE if strategic else 4.6
 	_label.font_size = 40 if own else 32
 	_label.text = label_text(a, warned)
+	var camera: Camera3D = get_viewport().get_camera_3d()
+	if camera != null:
+		var distance: float = camera.global_position.distance_to(_label.global_position)
+		_label.pixel_size = label_pixels(distance, own) * Settings.text_scale / \
+			(_label.font_size * maxf(SiteLabel.projection_scale(camera), 1.0))
+		_label.modulate.a = label_alpha(distance)
+		_label.outline_modulate.a = _label.modulate.a
+		_label.visible = _label.modulate.a > 0.05 and not SiteLabel.hidden_by_ui
+
+
+static func label_pixels(distance: float, own: bool) -> float:
+	var normal: float = 17.0 if own else 15.0
+	var close: float = smoothstep(30.0, 65.0, distance)
+	var far: float = smoothstep(205.0, 310.0, distance)
+	return lerpf(12.0, normal, close * (1.0 - far))
+
+
+static func label_alpha(distance: float) -> float:
+	return lerpf(0.65, 1.0, smoothstep(28.0, 65.0, distance)) * (1.0 - smoothstep(265.0, 365.0, distance))
 
 
 ## Captured gold in the army's loot, as "+12g" ("" when it carries none).
