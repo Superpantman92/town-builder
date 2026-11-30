@@ -1120,6 +1120,63 @@ Wonders went to every lord: AI-vs-AI baron 6, merchant 7, player 8, warlord 1; h
 3. **Invasions** are beaten only 3-4 times per 24 matches: AI armies are often away at 30:00. `ai_answer_units` and the host size are the knobs.
 4. Lead changes with the bot did not rise; a stronger succession penalty (2 crowns) is the next thing to try.
 
+# Round 8 (issue #199): joint attacks that win, aid, winner spread, difficulty re-check
+
+Harness: `./tools/playtest.sh --seeds 12 --minutes 45` on Classic, Normal, seed sets A (1000-1011) and B (2000-2011), AI-vs-AI and
+`--player human_like`. That gives 24 matches per row, and four 12-seed jobs run in parallel in about 95 s. The harness summary now has a per-op
+`joint_log` under `arc.diplomacy`: leg owners, sizes and power at launch, target defence and wall, sieges fought while the op was open, legs in
+the same siege, won / siege won / captured, and the spread. Refusal reasons are counted as `why:` (joint), `aid_why:` (aid) and `skip:too weak`
+(an AI did not propose because both legs together were too weak).
+
+## Diagnosis: two bugs, then balance
+
+1. **Bug: the op ended before the fight.** `_ops_step` marked a leg arrived when it entered the 9 m engagement ring and closed the op as
+   "ended" once both legs had arrived and neither was fighting yet. That happened before either army reached the gate. The siege they then
+   fought, and any win, was never credited: in the baseline **21 of 29 (AI-vs-AI) and 28 of 37 (human-like) ops had no siege at all** while
+   open. The op now stays open until every launched leg has fought and turned home (or stands still out of combat) and no siege runs at the
+   target. A won combined siege counts as a joint win even when nobody is left to hold the town (round-7 open item 2).
+2. **Bug: allied legs could not capture together.** The capture ring counts every attacker in it, but `_end_siege` then checked
+   `War.can_capture` against the biggest single leg. Joint legs are often 3-5 units and `capture_min_units` is 6, so a won ring ended with
+   "too few units are left to hold it". The check now counts the lead army plus its allies still in the siege, and the lead's owner takes
+   the site.
+3. **Balance:** after the fixes, joint attacks on capitals (often emptied by their own field armies) won 84% and ganged up on the crown
+   leader (Warlord 0/24). Sparing last towns moved the attacks to neutral forts, where small legs lost 26 of 27. The final rules: the AI
+   brings bigger legs, proposes only when both legs together have enough power, judges forts more carefully, and attacks a last town only to
+   stop a runaway leader.
+
+## Cycles (24 matches per cell; joint = won / executed, aid = armies sent / requests)
+
+| Cycle | Change | AI-vs-AI joint | Human-like joint | AI-vs-AI aid | Human-like aid | AI-vs-AI winners (B/M/P/W) | Human-like winners (B/M/P/W) |
+| --- | --- | ---: | ---: | ---: | ---: | --- | --- |
+| 0 baseline | main @ a618494 | 2 / 29 (7%) | 0 / 37 (0%) | 8 / 37 | 2 / 67 | 10 / 4 / 8 / 2 | 5 / 6 / 6 / 7 |
+| 1 | Bug 1: op stays open through the siege; won siege counts | 23 / 29 (79%) | 17 / 34 (50%) | 8 / 37 | 3 / 68 | 10 / 4 / 8 / 2 | 6 / 5 / 6 / 7 |
+| 2 | Bug 2 (joint capture); joint march free; ally judges both legs; aid counts the free field army and sends it first, `army_ratio` 0.6 -> 0.4 | 27 / 32 (84%) | 15 / 28 (54%) | 6 / 24 | 3 / 53 | 7 / 6 / 11 / **0** | 7 / 5 / 10 / 2 |
+| 3 | Spare a lord's last town unless near victory (-> other sites / neutral forts) | 3 / 29 (10%) | 4 / 44 (9%) | 8 / 49 | 3 / 85 | 4 / 7 / 7 / 6 | 6 / 6 / 5 / 7 |
+| 4 | Propose only at combined strength >= 1.2; aid base 0.1 -> 0.3, garrison share 0.6, min 2 units | 5 / 6 | 4 / 7 | 17 / 36 (47%) | 28 / 65 (43%) | 7 / 7 / 8 / 2 | 7 / 3 / 10 / 4 |
+| 5 | Strength gate 0.8 | 5 / 6 | 3 / 11 | 17 / 35 | 23 / 62 | 7 / 7 / 8 / 2 | 7 / 4 / 9 / 4 |
+| 6 | AI leg = stronger of free army / 70% garrison; last town also when the target leads by 2+ crowns | 12 / 14 (86%) | 9 / 16 (56%) | 12 / 31 | 19 / 60 | 5 / 9 / 9 / 1 | 8 / 5 / 8 / 3 |
+| 7 | Gate 0.6, lead 3 | 6 / 11 (55%) | 5 / 19 (26%) | 15 / 35 | 19 / 67 | 6 / 8 / 7 / 3 | 4 / 6 / 8 / 6 |
+| 8 | Forts judged at defence x2.0 | 7 / 8 | 4 / 7 | 16 / 35 | 26 / 64 | 5 / 8 / 9 / 2 | 7 / 3 / 9 / 5 |
+| 9 | Forts x1.5 | 7 / 8 | 4 / 10 | 16 / 34 | 23 / 60 | 5 / 8 / 9 / 2 | 7 / 4 / 9 / 4 |
+| **10 final** | Last-town lead 4 | **6 / 7** | **3 / 9** | **16 / 34 (47%)** | **25 / 61 (41%)** | **7 / 7 / 8 / 2** | **7 / 4 / 9 / 4** |
+
+Final detail: joint wins combined over 48 matches are **9 / 16 (56%)**, all of them captures except one siege win. The arrival spread
+is 11 s (was 38 s / 32 s): legs now usually fight the same siege (12 of 16). AI-vs-AI joint attacks still win more often than the bot's (6/7 vs 3/9); both
+samples are small. Aid refusals are now mostly "My army is too small to help" and "I have nothing to send"; "I need every spear at home"
+(threatened) is only 1 of 44 refusals. Allies who are not under threat send an army on about 43% of requests.
+
+## Difficulty (human-like player, 24 matches each)
+
+| Difficulty | Target (of 12) | Before (round 7 / late game) | Final |
+| --- | --- | --- | ---: |
+| Easy | 7-9 | 9 / 9 | 8 (A) + 10 (B) |
+| Normal | 3-5 | baseline here: 2 (A) + 4 (B) | 9 / 24 (4.5 / 12), 1 eliminated |
+| Hard | 1-3 | 2 / 2 | 2 (A) + 2 (B) |
+
+Crown pacing at the end of Normal: the bot finishes with 8.3 crowns against 9.8 for the best AI lord (baseline 7.8 vs 10.0). The bot uses the
+late game: it built 3 wonders in 24 matches (2 in the baseline) and held a royal title at the end of 11 matches (Marshal / Chancellor most often).
+Easy B is one win above the band: with aid armies now arriving (Easy: 33 of 55 requests), the bot's allies help more on Easy.
+
 # Living trade roads (issue #202)
 
 Harness: `./tools/playtest.sh --seeds 12 --minutes 45` on Classic, Normal, seeds 1000-1011, AI-vs-AI and `--player human_like`.
@@ -1151,6 +1208,39 @@ Baron 15 / 8, Merchant 15 / 14. Tolls: 0 in both (see below).
 
 | Target | Result |
 | --- | --- |
+| Joint attacks win 40-65% | 56% combined (9 / 16); was 0-7%. Per mode 86% (6/7) and 33% (3/9), both on small samples |
+| Allies send armies on >= 25% of requests when not under threat | 47% AI-vs-AI, 41% human-like (was 22% / 3%) |
+| AI-vs-AI winners spread over all four | baron 7, merchant 7, player 8, warlord 2 (baseline 10 / 4 / 8 / 2) |
+| Human-like Easy / Normal / Hard 7-9 / 3-5 / 1-3 | 9 avg / 4.5 / 2: met (Easy B 10) |
+| Bot uses wonders and titles | 3 wonders, a title held in 11 of 24 matches |
+
+## Changes (before -> after)
+
+- `scripts/sim/game_state.gd`: joint ops stay open until each leg has fought (`AllianceOps.leg_done`); `AllianceOps.op_won` counts
+  a won siege; `_ops_note_siege` records the sieges each op fought; `_capture_holders` lets allied attackers in the ring capture together.
+  `_op_ratio` counts wall defenders (`_site_defence`) and forts x `fort_defence_mult`. `_joint_strength` gates AI proposals.
+  `_joint_site` spares last towns. `_op_army` picks the stronger of the free army and the garrison share. Aid counts and sends the free field army
+  first, and falls back to gold when no army can march.
+- `data/diplomacy_ai.json` `joint_ops`: `march_cost_mult` 0.2 -> **0**, `share` 0.6 -> **0.7**, new `propose_ratio` **0.6**,
+  `spare_last_town` **1**, `last_town_lead` **4**, `fort_defence_mult` **1.5**, `target_distance_w` 0 (off).
+  `aid`: `base` 0.1 -> **0.3**, `army_ratio` 0.6 -> **0.4**, `share` 0.5 -> **0.6**, `min_units` 3 -> **2**.
+- `scripts/ai/human_like_player.gd`: the bot proposes joint attacks only when both legs together pass the same strength gate.
+- Harness: `joint_log` per op, `aid_why:` / `skip:` counters.
+
+## Tests
+
+- `tests/test_allies.gd`: the op stays open through the siege and credits the win (both legs in one siege); two allied 4-unit legs take a
+  town together (fails without the capture fix); `leg_done` / `op_won` rules.
+
+## Open (suited to DeepSeek)
+
+1. **Warlord in AI-vs-AI** wins 2 of 24 (as in the baseline). Its capital is often empty when it leads, so allied attacks near victory take it.
+   Try a home reserve in the Warlord's `data/ai.json` personality.
+2. **Joint ops per match** fell from about 1.3 to 0.35: the strength gate skips most chances. `propose_ratio` 0.5 or `share` 0.8 would add attacks
+   (watch the win rate).
+3. **Easy B** at 10/12: Easy `ai_income` 0.75 -> 0.8 if Easy should stay at 7-9.
+4. AI aid "I have nothing to send" (judged an army, but no free army and too small a garrison): a 2-unit floor still fails for emptied towns.
+
 | About 5-15% of caravans ambushed | 7.7% AI-vs-AI, 5.9% human-like (every tuning pass landed between 5.5% and 7.9%) |
 | Market healthy: fills within ±20% | +4% AI-vs-AI, +12% human-like; no bank fallback fills, no stalled economy (no starvation) |
 | Round-8 balance: battles 7-9, attacker share 40-55% | Battles 6.2 / 5.5 against a 6.5 / 6.2 baseline on today's `main` (the round-8 7.8 is no longer the baseline after the late game and Classic scenery passes); attacker share 54% AI-vs-AI (in band), 38% human-like (before 45%) |

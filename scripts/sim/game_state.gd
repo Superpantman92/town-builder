@@ -3511,7 +3511,7 @@ func _end_siege(e: Engagement) -> void:
 	var garrison_losses: Dictionary = e.losses_of(Engagement.GARRISON_KEY) if def_owner == PLAYER_TOWN else {}
 	_count_battle(att_owner if win == 0 else def_owner, def_owner if win == 0 else att_owner, garrison_losses)
 	var captured: bool = false
-	if win == BattleSim.ATTACKER and e.sim.captured and lead != null and armies.has(lead) and War.can_capture(lead.units):
+	if win == BattleSim.ATTACKER and e.sim.captured and lead != null and armies.has(lead) and War.can_capture(_capture_holders(e, lead)):
 		var home: Town = town(lead.origin)
 		# Issue #150: the player's capturing army is kept as a selectable army
 		# garrisoning the town (Defend Walls) instead of dissolving into the
@@ -3566,6 +3566,7 @@ func _end_siege(e: Engagement) -> void:
 		for a: Army in e.sides[0]:
 			for r: String in a.loot:
 				carried[r] = float(carried.get(r, 0.0)) + float(a.loot[r])
+	_ops_note_siege(e, win == BattleSim.ATTACKER, captured)
 	_file_report(e, win, {"captured": captured, "loot": carried, "defender_owner": def_owner})
 	resources_changed.emit(dest.id)
 	engagement_ended.emit(e)
@@ -6731,7 +6732,10 @@ func _op_ratio(owner: String, target: String, a: Army) -> float:
 	var pow_me: float = AiController.power(a.units) if a != null else AiController.power(_op_spare_units(owner))
 	if pow_me <= 0.0 or s == null:
 		return 0.0
-	return pow_me / maxf(AiController.power(s.units) * AiController.wall_mult(s.level("wall")) + 1.0, 1.0)
+	# Round 8: wall-2 forts with their archers beat combined legs at even
+	# power, so allies judge a fort's defence x fort_defence_mult.
+	var fort_k: float = AllianceOps.c("joint_ops", "fort_defence_mult", 1.0) if s.is_fort else 1.0
+	return pow_me / maxf(_site_defence(s) * fort_k + 1.0, 1.0)
 
 
 func _op_spare_units(owner: String) -> Dictionary:
@@ -6762,11 +6766,13 @@ func _op_army(owner: String, prefer_id: int = -1, form: bool = false) -> Army:
 	for a: Army in armies_of(owner):
 		if _op_army_ok(a) and (best == null or a.size() > best.size()):
 			best = a
-	if best != null:
+	var units: Dictionary = _op_spare_units(owner) if form else {}
+	# Round 8: an AI brings the stronger of its biggest free army and a
+	# garrison share (small leftover armies made joint legs of 3-4 units).
+	if best != null and (units.is_empty() or AiController.power(best.units) >= AiController.power(units)):
 		return best
 	if not form:
 		return null
-	var units: Dictionary = _op_spare_units(owner)
 	var t: Town = _first_town_of(owner)
 	if units.is_empty() or t == null:
 		return null
@@ -6782,12 +6788,15 @@ func _op_army_ok(a: Army) -> bool:
 		and a.mode != Army.Mode.RETURN
 
 
-func _joint_ctx(me: String, from: String, target: String, a: Army) -> Dictionary:
+func _joint_ctx(me: String, from: String, target: String, a: Army, theirs: Army = null) -> Dictionary:
 	var s: Town = site(target)
 	var tgt_owner: String = s.owner if s != null else ""
+	var own: float = _op_ratio(me, target, a)
+	# Round 8: an ally judges the strength of both legs together.
+	var both: float = own + (_op_ratio(from, target, theirs) if theirs != null and own > 0.0 else 0.0)
 	return {"relation": diplomacy.relation(me, from), "grudge": rivalry.grudge(me, tgt_owner),
 		"target_is_leader": tgt_owner == crown_leader(), "target_near_victory": near_victory(tgt_owner),
-		"ratio": _op_ratio(me, target, a), "betrayed_me": treaties.betrayals_by(from, me),
+		"ratio": both, "betrayed_me": treaties.betrayals_by(from, me),
 		"threatened": threatened(me),
 		"trust_bonus": AllianceOps.c("joint_ops", "player_trust_bonus", 0.2) if from == PLAYER_TOWN else 0.0}
 
@@ -6823,7 +6832,7 @@ func propose_joint_attack(from: String, to: String, target: String, at_clock: fl
 		treaties_changed.emit()
 		return {"accepted": false, "pending": p, "reason": "Waiting for your answer"}
 	var theirs: Army = _op_army(to, -1, not _is_human(to))
-	var v: Dictionary = AllianceOps.judge_joint(_joint_ctx(to, from, target, theirs))
+	var v: Dictionary = AllianceOps.judge_joint(_joint_ctx(to, from, target, theirs, mine))
 	if theirs == null:
 		v = {"accept": false, "reason": "I have no army to spare"}
 	elif _joint_cost_reason(theirs) != "":
@@ -6946,6 +6955,14 @@ func _break_op(o: Dictionary, by: String, why: String) -> void:
 	joint_op_changed.emit(o)
 
 
+## Garrison + wall-defender power x wall bonus at `s` (joint-op telemetry).
+func _site_defence(s: Town) -> float:
+	var u: Dictionary = s.units.duplicate()
+	for w: Army in stationed_defenders(s.id, "", false):
+		Town.add_units(u, w.units)
+	return AiController.power(u) * AiController.wall_mult(s.level("wall"))
+
+
 func _op_place(o: Dictionary) -> String:
 	var s: Town = site(String(o["target"]))
 	return s.display_name if s != null else String(o["target"])
@@ -7008,6 +7025,11 @@ func _ops_step() -> void:
 					march_cost_mult = 1.0
 					if went:
 						leg["departed"] = true
+						leg["power"] = AiController.power(ar.units)
+						leg["size"] = ar.size()
+						if not o.has("def_power"):
+							o["def_power"] = _site_defence(s)
+							o["wall"] = s.level("wall")
 						o["state"] = "marching"
 					elif s.owner != String(o["target_owner"]) or (s.owner != "neutral" and at_peace(k, s.owner)):
 						# The target changed hands or made peace: no one's fault.
@@ -7030,14 +7052,60 @@ func _ops_step() -> void:
 					leg["arrived_at"] = clock
 				elif ar.mode == Army.Mode.RETURN:
 					leg["arrived_at"] = clock
-				else:
-					all_arrived = false
+			# Round 8 fix: reaching the ring is not the end of the attack. A leg
+			# is done once it has fought and turned home (or is gone); until
+			# then the op stays open so the siege it starts is credited.
+			if not AllianceOps.leg_done(ar.mode == Army.Mode.RETURN, ar.engagement_id >= 0,
+					ar.state == Army.State.IDLE or ar.state == Army.State.HALTED or ar.state == Army.State.DEPLOYED):
+				all_arrived = false
 		if not AllianceOps.is_open(o):
 			continue
-		if all_arrived and not any_fighting:
-			_finish_op(o, s.owner == String(o["a"]) or s.owner == String(o["b"]))
+		if all_arrived and not any_fighting and siege_at(String(o["target"])) == null:
+			_finish_op(o, AllianceOps.op_won(o, s.owner))
 		elif clock > float(o["arrive_at"]) + AllianceOps.c("joint_ops", "timeout_s", 300.0):
-			_finish_op(o, false)
+			_finish_op(o, AllianceOps.op_won(o, s.owner))
+
+
+## Round 8 fix: units that hold a won capture ring for `lead`: its own
+## survivors plus those of allied attackers still in the siege (the ring
+## counts them all, so a joint attack of two small legs can take a town;
+## the lead's owner gets it and its allies march home).
+func _capture_holders(e: Engagement, lead: Army) -> Dictionary:
+	var out: Dictionary = lead.units.duplicate()
+	for a: Army in e.sides[BattleSim.ATTACKER]:
+		if a == lead or not armies.has(a) or a.engagement_id >= 0 or a.mode == Army.Mode.RETURN:
+			continue
+		if a.owner == lead.owner or diplomacy.allied(a.owner, lead.owner):
+			Town.add_units(out, a.units)
+	return out
+
+
+## A siege ended: joint ops whose legs fought in it remember the outcome
+## and how many of their legs were in the same fight.
+func _ops_note_siege(e: Engagement, attacker_won: bool, captured: bool) -> void:
+	for o: Dictionary in ops.open_ops():
+		if String(o["target"]) != e.site_id:
+			continue
+		var in_fight: int = 0
+		for k: String in o["legs"]:
+			if _engaged_ids(e).has(int(o["legs"][k]["army"])):
+				in_fight += 1
+		if in_fight == 0:
+			continue
+		o["sieges"] = int(o.get("sieges", 0)) + 1
+		o["legs_together"] = maxi(int(o.get("legs_together", 0)), in_fight)
+		if attacker_won:
+			o["siege_won"] = true
+		if captured:
+			o["captured"] = true
+
+
+func _engaged_ids(e: Engagement) -> Array[int]:
+	var out: Array[int] = []
+	for side: Array in e.sides:
+		for a: Army in side:
+			out.append(a.id)
+	return out
 
 
 func _finish_op(o: Dictionary, won: bool) -> void:
@@ -7066,6 +7134,7 @@ func _finish_op(o: Dictionary, won: bool) -> void:
 		ops.stats["joint_spread_max"] = maxi(int(ops.stats.get("joint_spread_max", 0)), roundi(sp))
 	if won:
 		ops.bump("joint_won")
+	ops.note_finished(o)
 	diplomacy.change(String(o["a"]), String(o["b"]), int(AllianceOps.c("joint_ops", "keep_relation", 8)))
 	if String(o["a"]) == PLAYER_TOWN or String(o["b"]) == PLAYER_TOWN:
 		log_event("Joint attack on %s %s (arrivals %ds apart)" % [_op_place(o), "won" if won else "ended", maxi(roundi(sp), 0)])
@@ -7122,12 +7191,23 @@ func _ai_joint_step() -> void:
 			# Only ask when the ally looks able to come.
 			if not _is_human(ally) and _op_army(ally) == null and _op_spare_units(ally).is_empty():
 				continue
+			# Round 8: and when both legs together can break the target.
+			if _joint_strength(me, ally, target) < AllianceOps.c("joint_ops", "propose_ratio", 0.0):
+				ops.bump("skip:too weak")
+				continue
 			propose_joint_attack(me, ally, target)
 			break
 
 
-## The site two allies would best attack together: a town of the crown
-## leader / worst grudge closest to `a`.
+## Round 8: the power both allies could bring (a free army or a garrison
+## share each) over the defence of `target`.
+func _joint_strength(a: String, b: String, target: String) -> float:
+	return _op_ratio(a, target, _op_army(a)) + _op_ratio(b, target, _op_army(b))
+
+
+## The site two allies would best attack together: a site of the crown
+## leader / worst grudge. Round 8: the weakest-held one (defence x wall,
+## plus a distance term), not simply the closest.
 func _joint_site(a: String, b: String) -> String:
 	var lord: String = _joint_target(a, b)
 	if lord == "" or diplomacy.allied(lord, a) or diplomacy.allied(lord, b) or at_peace(a, lord) or at_peace(b, lord):
@@ -7141,14 +7221,34 @@ func _joint_site(a: String, b: String) -> String:
 	var home: Town = _first_town_of(a)
 	var best: String = ""
 	var best_d: float = INF
-	for s: Town in _arc_sites():
-		if s.owner != lord:
-			continue
-		var d: float = roads.path_length(roads.shortest_path(home.id, s.id)) if home != null else 0.0
-		if d < best_d:
-			best_d = d
-			best = s.id
+	var per_m: float = AllianceOps.c("joint_ops", "target_distance_w", 0.0)
+	# Round 8: allies don't wipe a lord off the map (its last town) unless
+	# it threatens the crown; they go for its other sites, else a neutral fort.
+	var spare: bool = AllianceOps.c("joint_ops", "spare_last_town", 0.0) > 0.0 and not near_victory(lord) \
+		and crowns_of(lord) - maxi(crowns_of(a), crowns_of(b)) < int(AllianceOps.c("joint_ops", "last_town_lead", 99.0))
+	for pass_owner: String in [lord, "neutral"]:
+		for s: Town in _arc_sites():
+			if s.owner != pass_owner or (pass_owner == "neutral" and not s.is_fort):
+				continue
+			if spare and pass_owner == lord and not s.is_fort and _towns_of_kind(lord) <= 1:
+				continue
+			var d: float = roads.path_length(roads.shortest_path(home.id, s.id)) if home != null else 0.0
+			var score: float = d * maxf(per_m, 0.0001) + (_site_defence(s) if per_m > 0.0 else 0.0)
+			if score < best_d:
+				best_d = score
+				best = s.id
+		if best != "" or not spare:
+			break
 	return best
+
+
+## Non-fort towns `owner` holds.
+func _towns_of_kind(owner: String) -> int:
+	var n: int = 0
+	for s: Town in _arc_sites():
+		if s.owner == owner and not s.is_fort:
+			n += 1
+	return n
 
 
 # --- aid and defence ---
@@ -7228,9 +7328,15 @@ func request_aid(from: String, to: String, town_id: String = "", attacker_id: in
 		return {"answer": "pending", "reason": "Waiting for your answer"}
 	var v: Dictionary = _judge_aid(to, from, town_id, attacker_id)
 	var answer: String = String(v["answer"])
-	if answer != "refuse" and not _send_aid(to, from, town_id, answer):
+	if answer == "army" and not _send_aid(to, from, town_id, answer):
+		# No army could march after all: fall back to gold / grain.
+		answer = "gold" if Treasury.gold(_first_town_of(to)) >= int(AllianceOps.c("aid", "gold", 40.0)) * 2 else "refuse"
+		v["reason"] = "I can't spare soldiers, take this gold" if answer == "gold" else "I have nothing to send"
+	if answer != "refuse" and answer != "army" and not _send_aid(to, from, town_id, answer):
 		answer = "refuse"
 		v["reason"] = "I have nothing to send"
+	if answer == "refuse":
+		ops.bump("aid_why:" + String(v["reason"]))
 	_note_aid_answer(to, from, answer)
 	if from == PLAYER_TOWN:
 		if answer == "refuse":
@@ -7246,8 +7352,10 @@ func _judge_aid(me: String, from: String, town_id: String, attacker_id: int) -> 
 	var home: Town = _first_town_of(me)
 	var att: Army = army(attacker_id)
 	var att_pow: float = AiController.power(att.units) if att != null else 10.0
+	var free: Army = _op_army(me)
+	var my_pow: float = (AiController.power(home.units) if home != null else 0.0) + (AiController.power(free.units) if free != null else 0.0)
 	var ctx: Dictionary = {"relation": diplomacy.relation(me, from), "threatened": threatened(me),
-		"ratio": (AiController.power(home.units) / maxf(att_pow, 1.0)) if home != null else 0.0,
+		"ratio": my_pow / maxf(att_pow, 1.0),
 		"gold": Treasury.gold(home) if home != null else 0, "grain": float(home.stock.get("grain", 0.0)) if home != null else 0.0,
 		"betrayed_me": treaties.betrayals_by(from, me), "roll": treaties.rng.randf()}
 	return AllianceOps.judge_aid(ctx)
@@ -7283,9 +7391,9 @@ func _send_aid(by: String, to: String, town_id: String, kind: String) -> bool:
 		"grain":
 			return gift(home.id, to, "grain", AllianceOps.c("aid", "grain", 60.0))
 		"army":
-			var ar: Army = null
-			if _is_human(by) or by == PLAYER_TOWN:
-				ar = _op_army(by)
+			# Round 8: a free field army goes first (AI lords too), else a
+			# share of the garrison.
+			var ar: Army = _op_army(by)
 			if ar == null:
 				var share: float = AllianceOps.c("aid", "share", 0.5)
 				var units: Dictionary = {}

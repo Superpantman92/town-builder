@@ -96,6 +96,68 @@ func test_ai_joint_attack_is_planned_synced_and_executed() -> void:
 	assert_true(sp >= 0.0 and sp <= 20.0, "both armies arrive together (spread %.1f s)" % sp)
 
 
+## Round 8 (issue #199) bug: the op closed as "ended" the moment both legs
+## entered the engagement ring, before either reached the gate, so the
+## siege they then fought (and any win) was never credited.
+func test_joint_attack_stays_open_through_the_siege_and_credits_the_win() -> void:
+	_ally("baron", "merchant")
+	var w: Town = Game.town("warlord")
+	w.units = {"footman": 2}
+	w.set_level("wall", 0)
+	var ba: Army = _army("baron", {"footman": 15, "bowman": 5})
+	var ma: Army = _army("merchant", {"footman": 15, "bowman": 5})
+	assert_not_null(ba)
+	assert_not_null(ma)
+	var r: Dictionary = Game.propose_joint_attack("baron", "merchant", "warlord")
+	assert_true(bool(r["accepted"]), String(r["reason"]))
+	var o: Dictionary = r["op"]
+	var guard: int = 0
+	while AllianceOps.is_open(o) and guard < 8000:
+		Game.step(0.5)
+		guard += 1
+	assert_eq(String(o["state"]), "done")
+	assert_gte(int(o.get("sieges", 0)), 1, "the siege at the target is fought while the op is open")
+	assert_eq(int(o.get("legs_together", 0)), 2, "both allies fight in the same siege")
+	assert_true(bool(o["won"]), "the combined siege win is credited")
+	assert_eq(int(Game.ops.stats["joint_won"]), 1)
+
+
+## Round 8 (issue #199) bug: the capture ring counts every attacker in it,
+## but the capture was checked against the lead army alone, so two allied
+## legs of 4 (capture needs 6) won the ring and still could not take the town.
+func test_two_small_allied_legs_can_take_a_town_together() -> void:
+	_ally("baron", "merchant")
+	var w: Town = Game.town("warlord")
+	w.units = {}
+	w.set_level("wall", 0)
+	var need: int = int(Defs.mil("capture_min_units"))
+	var each: int = need - 2
+	assert_lt(each, need, "neither leg could capture alone")
+	_army("baron", {"footman": each})
+	_army("merchant", {"footman": each})
+	var r: Dictionary = Game.propose_joint_attack("baron", "merchant", "warlord")
+	assert_true(bool(r["accepted"]), String(r["reason"]))
+	var o: Dictionary = r["op"]
+	var guard: int = 0
+	while AllianceOps.is_open(o) and guard < 8000:
+		Game.step(0.5)
+		guard += 1
+	assert_true(w.owner == "baron" or w.owner == "merchant", "the allies took Redmoor together (owner %s)" % w.owner)
+	assert_true(bool(o["won"]))
+
+
+func test_leg_done_and_op_won_rules() -> void:
+	assert_false(AllianceOps.leg_done(false, false, false), "still marching")
+	assert_false(AllianceOps.leg_done(true, true, false), "retreating legs still in the fight are not done")
+	assert_true(AllianceOps.leg_done(true, false, false), "turned home after the fight")
+	assert_true(AllianceOps.leg_done(false, false, true), "standing still after the fight")
+	var o: Dictionary = {"a": "baron", "b": "merchant"}
+	assert_false(AllianceOps.op_won(o, "warlord"))
+	assert_true(AllianceOps.op_won(o, "merchant"), "captured by an ally")
+	o["siege_won"] = true
+	assert_true(AllianceOps.op_won(o, "warlord"), "a won siege counts without the capture")
+
+
 func test_breaking_a_joint_attack_hurts_trust() -> void:
 	_ally("player", "merchant")
 	var pa: Army = _army("player", {"footman": 10})
