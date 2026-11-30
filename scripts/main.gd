@@ -76,6 +76,7 @@ func _ready() -> void:
 	add_child(crises)
 	# Issue #202: caravans on the trade roads.
 	add_child(CaravanLayer.new())
+	add_child(SiegeCampLayer.new())
 	map_overlay = MapOverlay.new()
 	map_overlay.camera_rig = camera_rig
 	add_child(map_overlay)

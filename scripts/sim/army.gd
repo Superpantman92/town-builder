@@ -85,6 +85,9 @@ var commander: Commander = null
 var veterancy: float = 0.0
 ## Issue #170: Focus target tactic (melee go for ranged / siege; data/tactics.json).
 var focus_target: bool = false
+## Issue #212: at enemy walls "assault" storms at once, "invest" pitches a
+## siege camp; "" lets the AI choose (the player's default is assault).
+var siege_plan: String = ""
 var _roads_ref: RoadGraph
 
 

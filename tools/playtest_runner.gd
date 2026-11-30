@@ -716,6 +716,7 @@ func _run_summary() -> Dictionary:
 		"arc": _arc_summary(),
 		"trade_roads": _trade_roads_summary(),
 		"town_life": (_g().town_life.stats as Dictionary).duplicate(true),
+		"sieges": _g().sieges.summary(),
 		"chronicle": _chronicle_summary(),
 	}
 	var owners: Array[String] = _g().lords()
@@ -779,6 +780,28 @@ func _trade_roads_summary() -> Dictionary:
 	var out: Dictionary = (_g().trade_roads.stats as Dictionary).duplicate(true)
 	out["in_transit"] = (_g().trade_roads.caravans as Array).size()
 	return out
+
+
+## Issue #212: one line over every run's siege stats (camps, assaults vs
+## starvations, sallies, breaches, relief armies, average siege length).
+static func sieges_line(runs: Array) -> String:
+	var tot: Dictionary = {}
+	var len_sum: float = 0.0
+	for run: Dictionary in runs:
+		var sw: Dictionary = (run.get("summary", {}) as Dictionary).get("sieges", {})
+		for k: String in sw:
+			if k != "avg_len_s":
+				tot[k] = int(tot.get(k, 0)) + int(sw[k])
+		len_sum += float(sw.get("avg_len_s", 0.0)) * float(sw.get("sieges", 0))
+	var n: int = int(tot.get("sieges", 0))
+	return "Sieges: %d (%.1f/match), avg length %.1f min. Camps %d, assaults %d (from camp %d; captured %d, won %d, failed %d), starvations %d, lifted %d, broken %d. Sallies %d (won %d), breaches %d (repaired %d), relief armies %d (won %d), oil %d, ladder climbers %d, archer kills %d." % [
+		n, float(n) / maxf(1.0, float(runs.size())), (len_sum / maxf(1.0, float(n))) / 60.0,
+		int(tot.get("camps", 0)), int(tot.get("assaults", 0)), int(tot.get("camp_assaults", 0)),
+		int(tot.get("assault_captures", 0)), int(tot.get("assault_wins", 0)), int(tot.get("assault_fails", 0)),
+		int(tot.get("starvations", 0)), int(tot.get("ended_lifted", 0)), int(tot.get("ended_broken", 0)),
+		int(tot.get("sallies", 0)), int(tot.get("sally_wins", 0)), int(tot.get("breaches", 0)), int(tot.get("breaches_repaired", 0)),
+		int(tot.get("reliefs", 0)), int(tot.get("relief_wins", 0)), int(tot.get("oil_used", 0)),
+		int(tot.get("ladder_climbers", 0)), int(tot.get("archer_kills", 0))]
 
 
 ## Issue #202: one summary line over every run's trade-road stats.
@@ -1285,6 +1308,7 @@ static func markdown(report: Dictionary) -> String:
 	lines.append("Joint-op refusals / breaks: %s." % ", ".join(whys))
 	lines.append("Ask ratios: %s." % _json_inline(agg["ask_ratios"]))
 	lines.append(trade_roads_line(report["runs"], dip))
+	lines.append(sieges_line(report["runs"]))
 	lines.append(chronicle_line(report["runs"]))
 	if String(meta.get("player_mode", "ai")) == "human_like":
 		lines.append_array(human_markdown(report))

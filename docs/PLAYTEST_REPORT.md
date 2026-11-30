@@ -1335,3 +1335,43 @@ The harness samples each held town's mood every 30 simulated seconds. The baseli
 | Forced Labour | 36 | 31 |
 
 The human-like bot spent **52** actions on policies across its 24 matches, including **37** enactments. The first pass treated slow grain income as a reason to proclaim Harvest Tithe, leading to **129** proclamations across the two set-A modes and **7/12** Normal wins for the human-like bot. Using a local grain reserve warning at 150 seconds reduced set-A Tithe enactments to **13** and brought the win rate into range. This also restored the seeded AI march regression check.
+
+# Siege warfare (issue #212)
+
+Classic, Normal, 12 seeds × 45 minutes per mode and seed set: A (1000–1011), B (2000–2011) and C (3000–3011). The baseline is `main` at `6391b4d`.
+
+```sh
+./tools/playtest.sh --seed 1000 --seeds 12 --minutes 45 --difficulty normal
+./tools/playtest.sh --seed 1000 --seeds 12 --minutes 45 --difficulty normal --player human_like
+```
+
+Repeat both commands with `--seed 2000` and `--seed 3000`. The new `Sieges:` line in the report sums the siege counters.
+
+| Mode | Set | Build | Wins (Baron / Merchant / Player / Warlord) | Captures | Sieges | Camps | Starvations | Relief armies (won) |
+| --- | --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
+| AI-vs-AI | A | Baseline | 3 / 1 / 3 / 5 | 2 | – | – | – | – |
+| AI-vs-AI | A | Sieges | 3 / 1 / 3 / 5 | 3 | 3 | 1 | 0 | 0 |
+| AI-vs-AI | B | Baseline | 6 / 2 / 1 / 3 | 1 | – | – | – | – |
+| AI-vs-AI | B | Sieges | 5 / 3 / 2 / 2 | 2 | 5 | 3 | 1 | 0 |
+| AI-vs-AI | C | Baseline | 1 / 3 / 7 / 1 | 1 | – | – | – | – |
+| AI-vs-AI | C | Sieges | 1 / 3 / 7 / 1 | 1 | 1 | 0 | 0 | 0 |
+| Human-like | A | Baseline | 1 / 3 / 5 / 3 | 1 | – | – | – | – |
+| Human-like | A | Sieges | 1 / 3 / 5 / 3 | 1 | 1 | 1 | 0 | 0 |
+| Human-like | B | Baseline | 4 / 1 / 6 / 1 | 1 | – | – | – | – |
+| Human-like | B | Sieges | 4 / 1 / 6 / 1 | 1 | 1 | 0 | 0 | 0 |
+| Human-like | C | Baseline | 2 / 3 / 4 / 3 | 1 | – | – | – | – |
+| Human-like | C | Sieges | 2 / 3 / 4 / 3 | 1 | 2 | 2 | 1 | 2 (1) |
+
+Results against the targets:
+
+- **Captures.** There were **9** in 72 matches, against **7** at baseline (+29%), which is inside the ±30% band. Both counts are small, because most AI attacks in the current meta are raids.
+- **Siege length.** The **13** sieges averaged **3.4 minutes** from the first army at the walls to the end, inside the 2–6 minute target. Immediate assaults take about 1.5–2.5 minutes; camps that end in starvation or a late assault take 4–6.
+- **Relief.** Relief arrived **2** times and won **1**. The won relief broke a camp in set C, where the town's own field army came home through the camp.
+- **Win rate.** Human-like Normal won **15/36 (41.7%)**: 5/12, 6/12 and 4/12 by set. Set C is unchanged from its baseline of 4/12, and the 35–55% target holds overall.
+
+Across the 72 matches there were **15** assaults, **4** of them from camps (**8** captured, **2** failed), **2** starvation surrenders, **10** breaches (from catapult bombardment and walls brought down in assaults), and one ram and one set of ladders built. No AI garrison sallied. With the tuned thresholds, invested garrisons were always weaker than **0.8 : 1**, and none reached the desperate sally at **0.45 : 1** before surrendering. Sallies are covered by tests and are available to the player.
+
+### Tuning cycles
+1. First pass. AI camp armies were pulled out of joint ops: a camp leg counted as "standing", so the op finished and re-ordered it. These camps were wrongly reported as "broken". Legs in a camp now stay in the op, and an emptied camp is reported as "abandoned".
+2. Invest bias rose from **0.65 / 0.75 / 0.25** to **0.8 / 0.85 / 0.45** (Baron / Merchant / Warlord), and AI attackers always invest below **1.6 : 1**. Defenders now call for aid **95 s** into the siege, because the incoming-attack warning had already used the aid cooldown.
+3. A town's own field army coming home now counts as relief, and AI defenders summon their idle field armies. AI assault thresholds rose from **1.4 / 1.6 / 1.05** to **1.8 / 2.0 / 1.3**, with **1.5** for the bot. Failed camp assaults fell, and camps last long enough for relief and starvation to happen.

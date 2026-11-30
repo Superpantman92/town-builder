@@ -960,7 +960,54 @@ Reputation starts at **0** and ranges from **−100 to +100**. Betrayal costs **
 
 Save version **7** preserves mood, factors, unrest timers, defeats, active edicts, cooldowns, AI decision timers, reputation and town-life counters. Versions **1–6** remain readable and start this system with mood **60**, neutral reputation, and empty edicts and unrest. Town production, recruitment and swap modifiers are rebuilt on load.
 
-## 46. The living chronicle: moments, named heroes, grievances (issue #214)
+## 46. Siege warfare: camps, engines, sallies, breaches, starvation (issue #212)
+
+Captures used to be one fight at the gate. A siege is now a phase with choices for both sides. Tuning lives in `data/siege.json` (`SiegeWarfare.cfg()`); the rules are in `scripts/sim/siege_warfare.gd` and the "Issue #212" section of `game_state.gd`.
+
+### Assault or invest
+
+An army with an Attack (capture) order that reaches enemy walls either **assaults now** (the live siege battle as before) or **invests** the site and pitches a **siege camp** outside the gate (tents and a banner on the map). The player picks the plan in the siege panel while the army marches (Assault is the default). AI lords choose by personality and strength (power over the site's defence): they assault at once at **2.2 : 1** when the wall needs nothing more, always invest below **1.6 : 1**, and otherwise invest with chance **0.8** Baron, **0.85** Merchant, **0.45** Warlord and **0.6** for the human-like bot. Friendly armies that reach an invested site join the camp.
+
+While a site is invested:
+
+- **Caravans** to and from it cannot be sent, and **gold or grain aid** cannot reach it. Only an army can break the siege.
+- The camp cuts the fields: the town loses its grain income, and grain drains by **max(0.6, 0.65% of the stock at investment) + 0.01 per garrison soldier** each second (**×1.4** with archers on the walls). Forts hold **110 s** of stores.
+- Once the granary is empty the town **starves**: garrison morale falls by **0.0125/s** (fed, it creeps back toward **0.55** at most). Morale multiplies the garrison's damage in an assault from **55%** (morale 0) to **100%**.
+- At morale **0** the garrison **surrenders**: it is lost and the camp's strongest army takes the town (the normal capture rules: levels −1, stock halved).
+
+### Engines built on site
+
+Engines are paid in wood (and stone for a catapult) by the camp's home town and built one after another:
+
+| Engine | Cost | Time | Effect in the assault |
+| --- | --- | ---: | --- |
+| Ladders | 30 wood | 14 s | **30%** of the melee climb over the wall at once; **35%** of the climbers fall |
+| Ram | 60 wood | 30 s | Gate HP **−65%**; batters an L3+ gate like a Siege Engine |
+| Siege tower | 110 wood | 50 s | Wall-top defenders' accuracy **×0.55** |
+| Catapult | 80 wood, 20 stone | 40 s | Bombards wall sections at **14 HP/s** during the camp; gate HP **−20%** |
+
+An army's own Siege Engine units count as a ram, its Catapult units as catapults (each bombards at **9 HP/s**). Against an **L3+** wall bombardment is halved. The wall level decides what an assault needs (any one set): L1 ladders or a ram; L2 a ram, or ladders and a tower; L3 ram and tower, or ram and catapult; L4–L5 ram, tower and catapult. A breach opens any wall. The Assault button storms with every camp army; storming without the engines is allowed but the gate holds as before.
+
+### Wall sections and breaches
+
+Each wall has **4 sections** with a quarter of the wall's HP each. Bombardment hits the most damaged standing section. A section at 0 is a **breach**: the assault starts with the wall open, and the town shows the gap. A wall brought down in an assault also leaves a breach. **Breaches stay after the siege until repaired**: the owner sets masons to work (**18 HP/s** for **0.06 stone per HP**). AI lords repair at once.
+
+### Defender choices
+
+- **Sally out**: the biggest wall army (else **65%** of the garrison's non-siege units) charges the camp in a field battle; the surprise gives the camp **0.35** morale shock. A won sally burns every engine and the build queue and gives **+0.15** morale; a lost one costs **0.12**. **60 s** cooldown.
+- **Boiling oil** (30 wood, 15 gold): kills **12%** of the attacker's melee at the start of the next assault.
+- **Archers on walls**: each ranged defender kills **0.0018** camp soldiers per second, but the garrison eats **×1.4** grain.
+- **Call allies** through the aid system. Allied relief armies that reach the invested town attack the camp; a won relief battle burns the engines, gives **+0.25** morale and breaks the siege once the camp armies have fled.
+
+AI defenders put archers on the walls when they have **3+** ranged soldiers (and take them down when grain falls under a quarter), heat oil when they can pay, repair breaches, call their allies again **95 s** into the siege (the warning already asked once) and sally at **0.8 : 1** (or desperately at **0.45 : 1** when starving with morale under **0.35**). AI attackers queue the cheapest missing engine set, add a catapult against L2+ walls, storm when ready at **1.8 : 1** Baron, **2.0 : 1** Merchant, **1.3 : 1** Warlord, **1.5 : 1** human-like bot, storm anyway after **330 s** if ready at **0.9 : 1**, and lift the siege **60 s** later. Joint-op legs in a camp stay in the op.
+
+### UI and saves
+
+The **siege panel** (top left) shows the camp (armies, soldiers, odds), food left, a garrison morale bar, wall sections and breaches, engines built, the build queue and what is still needed, with the attacker's engine buttons, Assault and Lift siege, or the defender's Sally out, Boiling oil, Archers on walls, Repair wall and Call allies. Lords announce camps, starvation, relief and lifted sieges in the lord feed; the event log reports breaches, starvation and engines.
+
+Save version **8** stores the camps, build queues, repairs and per-section wall damage. Versions **1–7** load with no camps and whole walls.
+
+## 47. The living chronicle: moments, named heroes, grievances (issue #214)
 
 Each match keeps a chronicle (`Chronicle`, `scripts/sim/chronicle.gd`, tuning in `data/chronicle.json`). It is a sim-side recorder: Game calls it from the events that already happen (battles, sieges, treaties, wonders, titles, caravans, revolts, match end). It does no per-tick work and is saved with the match (save version **8**; older saves start an empty chronicle).
 
