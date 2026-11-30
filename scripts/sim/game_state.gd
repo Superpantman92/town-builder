@@ -4647,7 +4647,7 @@ func _quiet_fire(kind: String) -> String:
 			_lord_say(lord, "envoy", {}, true)
 			# The envoy carries an offer when the lord wants one with the player.
 			treaties.next_player_proposal = minf(treaties.next_player_proposal, clock)
-			_ai_propose(lord)
+			_ai_propose(lord, PLAYER_TOWN)
 			return "%s sends an envoy to %s" % [owner_name(lord), t.display_name]
 		"probe":
 			var p: Dictionary = QuietSpell.sub("probe")
@@ -5572,11 +5572,11 @@ func _ai_consider_betrayal(me: String) -> void:
 
 
 ## An AI picks the deal it wants most (judged from its own side) and sends it.
-func _ai_propose(me: String) -> void:
+func _ai_propose(me: String, only_to: String = "") -> void:
 	var best: Dictionary = {}
 	var best_s: float = Treaties.num("propose_desire_at", 1.0)
 	for other: String in lords():
-		if other == me or towns_held(other) == 0:
+		if other == me or towns_held(other) == 0 or (only_to != "" and other != only_to):
 			continue
 		if other == PLAYER_TOWN and clock < treaties.next_player_proposal and not _player_is_ai():
 			continue

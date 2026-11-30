@@ -152,7 +152,7 @@
 		"ai_buy_max": 30.0,
 		"ai_buy_gold_reserve": 5.0,
 		"ai_ask_reserve": 30,
-		"player_ask_reserve": 30,
+		"player_ask_reserve": 40,
 		"ai_buy_chance": 0.8
 	},
 	"market": {

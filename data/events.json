@@ -36,8 +36,8 @@
 				3,
 				5
 			],
-			"reward_gold_per_unit": 3,
-			"build_reward_gold": 10
+			"reward_gold_per_unit": 2,
+			"build_reward_gold": 8
 		},
 		"caravan": {
 			"amount": 50
