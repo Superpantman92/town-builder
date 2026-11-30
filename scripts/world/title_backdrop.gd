@@ -21,7 +21,7 @@ func _ready() -> void:
 	environment.environment.ambient_light_energy = 0.50
 	environment.environment.fog_enabled = true
 	environment.environment.fog_light_color = Color("#B4A187")
-	environment.environment.fog_density = 0.006
+	environment.environment.fog_density = 0.004
 	add_child(environment)
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-28, -35, 0)
@@ -35,6 +35,7 @@ func _ready() -> void:
 	camera.fov = 46.0
 	add_child(camera)
 	camera.current = true
+	get_viewport().size_changed.connect(_place_camera)
 	_place_camera()
 	_building("town_hall", Vector3(0, 0, -3), 3)
 	_building("watchtower", Vector3(9, 0, -7), 2)

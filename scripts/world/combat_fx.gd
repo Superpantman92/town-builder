@@ -16,7 +16,7 @@ const FLAG_CAP := 4
 const FALL_TIME := 0.38
 const BODY_LIFETIME := 1.7
 const FLAG_LIFETIME := 2.4
-const MAX_HIT_BURSTS := 6 # Per effect between rendered frames.
+const HIT_BURSTS: Array[int] = [2, 4, 6] # Per effect between rendered frames.
 const PROJECTILE_COLORS := {
 	"arrow": Color(1.0, 0.91, 0.62),
 	"bolt": Color(0.82, 0.84, 0.92),
@@ -42,6 +42,7 @@ class ParticleBatch:
 	var slots: Array[Particle] = []
 	var serial: int = 0
 	var gravity: float
+	var active: bool = false
 
 	func _init(parent: Node3D, label: String, mesh: Mesh, capacity: int, acceleration: float) -> void:
 		instances = CombatFx._batch(parent, label, mesh, capacity, Color.WHITE, true)
@@ -58,6 +59,7 @@ class ParticleBatch:
 			# Spread successive particles evenly with a deterministic variation in speed.
 			var angle: float = serial * 2.399963
 			var spread: float = 0.45 + 0.1 * (serial % 7)
+			active = true
 			p.battle_id = battle_id
 			p.born = now
 			p.lifetime = life * (0.78 + 0.23 * spread)
@@ -74,6 +76,8 @@ class ParticleBatch:
 				break
 
 	func draw(now: float, streaks: bool = false) -> void:
+		if not active:
+			return
 		var used: int = 0
 		for index: int in Settings.particle_count(slots.size()):
 			var p: Particle = slots[index]
@@ -96,8 +100,11 @@ class ParticleBatch:
 			instances.set_instance_color(used, tint)
 			used += 1
 		instances.visible_instance_count = used
+		active = used > 0
 
 	func clear(battle_id: int = -1) -> void:
+		if not active:
+			return
 		for p: Particle in slots:
 			if battle_id < 0 or p.battle_id == battle_id:
 				p.lifetime = 0.0
@@ -150,18 +157,6 @@ func _ready() -> void:
 	_flashes = ParticleBatch.new(self, "ShieldFlashes", _pebble(0.75), FLASH_CAP, 0.0)
 	_streaks = ParticleBatch.new(self, "VolleyStreaks", chip, STREAK_CAP, 0.0)
 	_smoke = ParticleBatch.new(self, "DefeatSmoke", _pebble(0.75), SMOKE_CAP, 0.0)
-	for i: int in CASUALTY_CAP:
-		var c := Casualty.new()
-		c.figure = MeshInstance3D.new()
-		c.figure.name = "Casualty%d" % i
-		c.figure.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		c.figure.hide()
-		c.material = StandardMaterial3D.new()
-		c.material.vertex_color_use_as_albedo = true
-		c.material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		c.figure.material_override = c.material
-		add_child(c.figure)
-		_casualties.append(c)
 	for i: int in FLAG_CAP:
 		_flags.append(_make_flag("VictoryFlag%d" % i))
 		_fallen_flags.append(_make_flag("CommanderFlag%d" % i, 0.66))
@@ -169,6 +164,27 @@ func _ready() -> void:
 	Game.combat_casualty.connect(_on_casualty)
 	Game.combat_rout.connect(_on_rout)
 	Game.commander_down.connect(_on_commander_down)
+
+
+func _free_casualty() -> Casualty:
+	var cap: int = Settings.particle_count(CASUALTY_CAP)
+	for i: int in mini(cap, _casualties.size()):
+		if not _casualties[i].figure.visible:
+			return _casualties[i]
+	if _casualties.size() >= cap:
+		return null
+	var c := Casualty.new()
+	c.figure = MeshInstance3D.new()
+	c.figure.name = "Casualty%d" % _casualties.size()
+	c.figure.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	c.figure.hide()
+	c.material = StandardMaterial3D.new()
+	c.material.vertex_color_use_as_albedo = true
+	c.material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	c.figure.material_override = c.material
+	add_child(c.figure)
+	_casualties.append(c)
+	return c
 
 
 func _make_flag(label: String, size: float = 1.0) -> Flag:
@@ -263,7 +279,7 @@ static func impact_for_tag(tag: String, was_counter: bool = false) -> Impact:
 func _on_hit(battle_id: int, attacker: int, _defender: int, unit: String, _damage: float,
 		was_counter: bool, tag: String, at: Vector3) -> void:
 	var kind: Impact = impact_for_tag(tag, was_counter)
-	if _hit_bursts[kind] >= MAX_HIT_BURSTS:
+	if _hit_bursts[kind] >= HIT_BURSTS[Settings.graphics_quality]:
 		return
 	var e: Engagement = _event_battle(battle_id, at)
 	if e == null:
@@ -354,19 +370,18 @@ func dust(battle_id: int, at: Vector3, amount: int, size: float) -> void:
 
 
 func fall(battle_id: int, mesh: Mesh, at: Vector3, heading: Basis, tint: Color) -> void:
-	for c: Casualty in _casualties:
-		if c.figure.visible:
-			continue
-		c.battle_id = battle_id
-		c.born = _time
-		c.figure.mesh = mesh
-		c.origin = at
-		c.heading = heading
-		var bounds: AABB = mesh.get_aabb()
-		c.ground_offset = Vector2(-bounds.position.y, -bounds.position.z)
-		c.material.albedo_color = tint.darkened(0.28)
-		_draw_casualty(c)
+	var c: Casualty = _free_casualty()
+	if c == null:
 		return
+	c.battle_id = battle_id
+	c.born = _time
+	c.figure.mesh = mesh
+	c.origin = at
+	c.heading = heading
+	var bounds: AABB = mesh.get_aabb()
+	c.ground_offset = Vector2(-bounds.position.y, -bounds.position.z)
+	c.material.albedo_color = tint.darkened(0.28)
+	_draw_casualty(c)
 
 
 func resolve(winner_at: Vector3, loser_at: Vector3, tint: Color) -> void:

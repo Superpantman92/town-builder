@@ -36,6 +36,7 @@ var _nodes: int = 0
 var _objects: int = 0
 var _reported: bool = false
 var _close_view: bool = false
+var _preset_before: int = -1
 var _quit_after: float = -1.0
 ## --stress-shots=DIR: screenshots of the assault, the breach and the fight in the gap.
 var _shot_dir: String = ""
@@ -71,16 +72,24 @@ static func _web_option(key: String) -> String:
 	return ""
 
 
+## An explicit benchmark preset is temporary and bypasses the web sampler.
+static func quality_id(label: String) -> int:
+	return Settings.GRAPHICS_LABELS.find(label.to_lower().capitalize())
+
+
 func _ready() -> void:
 	late_game = late_game or _web_option("stress") == "late"
 	_close_view = _web_option("view") == "close"
 	_quit_after = float(_web_option("seconds"))
 	_sample_target = int(_web_option("frames"))
+	var quality: String = _web_option("quality")
 	for arg: String in OS.get_cmdline_user_args():
 		if arg.begins_with("--stress-seconds="):
 			_quit_after = float(arg.get_slice("=", 1))
 		elif arg.begins_with("--stress-frames="):
 			_sample_target = int(arg.get_slice("=", 1))
+		elif arg.begins_with("--stress-quality="):
+			quality = arg.get_slice("=", 1)
 		elif arg == "--stress-late":
 			late_game = true
 		elif arg == "--stress-close":
@@ -89,6 +98,11 @@ func _ready() -> void:
 			_shot_dir = arg.get_slice("=", 1)
 		elif arg.begins_with("--stress-speed="):
 			Game.set_speed(float(arg.get_slice("=", 1)))
+	var preset: int = quality_id(quality)
+	if preset >= 0:
+		_preset_before = Settings.graphics_quality
+		Settings.graphics_quality = preset as Settings.GraphicsQuality
+		Settings.apply()
 	if late_game:
 		Game.rng.seed = 157
 		_prepare_towns()
@@ -104,11 +118,11 @@ func _ready() -> void:
 		for c: Node in ui.get_children():
 			if c.get_script() == Tutorial:
 				(c as Control).hide()
-	if _sample_target > 0:
-		# Compare renders at the configured preset. Opt in separately to test
-		# the web fallback under the same workload.
+	if _sample_target > 0 or preset >= 0:
+		# A fixed preset and the automatic sampler are separate comparisons.
 		var rig: CameraRig = get_parent().get_node("CameraRig")
-		rig.sample_web_quality = _web_option("auto") == "1"
+		rig.sample_web_quality = preset < 0 and _web_option("auto") == "1"
+	if _sample_target > 0:
 		# Equal simulated work in every measured frame, independent of the renderer's FPS.
 		_game_was_processing = Game.is_processing()
 		_driving_clock = true
@@ -211,6 +225,10 @@ static func soldier_count() -> int:
 
 func _exit_tree() -> void:
 	_restore_clock()
+	if _preset_before >= 0:
+		Settings.graphics_quality = _preset_before as Settings.GraphicsQuality
+		if not get_tree().root.is_queued_for_deletion():
+			Settings.apply.call_deferred()
 
 
 func _restore_clock() -> void:

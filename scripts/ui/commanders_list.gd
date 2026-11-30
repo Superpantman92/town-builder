@@ -112,6 +112,11 @@ func _row(c: Commander) -> Control:
 	l.tooltip_text = "\n".join(tips)
 	l.mouse_filter = Control.MOUSE_FILTER_PASS
 	row.add_child(l)
+	for t: String in c.traits:
+		var picture: TextureRect = UiTheme.icon_rect(t, 24)
+		picture.mouse_filter = Control.MOUSE_FILTER_PASS
+		picture.tooltip_text = "%s — %s" % [Commander.trait_name(t), Commander.trait_def(t).get("short", "")]
+		row.add_child(picture)
 	var pick := OptionButton.new()
 	pick.name = "Lead"
 	pick.focus_mode = Control.FOCUS_NONE
@@ -142,6 +147,9 @@ func _row(c: Commander) -> Control:
 		for t: String in trait_choices(c):
 			var b := Button.new()
 			b.text = Commander.trait_name(t)
+			b.icon = UiTheme.icon(t)
+			b.add_theme_constant_override("icon_max_width", 24)
+			UiTheme.illustrate_tooltip(b, t)
 			b.focus_mode = Control.FOCUS_NONE
 			b.add_theme_font_size_override("font_size", 12)
 			b.tooltip_text = String(Commander.trait_def(t).get("short", ""))
@@ -164,7 +172,7 @@ static func trait_choices(c: Commander) -> Array[String]:
 	return out
 
 
-## Portrait icon: initials on a coloured shield-like badge (gold when ready).
+## A commander portrait with a readiness frame and initials for missing art.
 static func badge(c: Commander) -> Control:
 	var p := PanelContainer.new()
 	p.name = "Badge"
@@ -176,7 +184,13 @@ static func badge(c: Commander) -> Control:
 	sb.corner_radius_bottom_left = 12
 	sb.corner_radius_bottom_right = 12
 	p.add_theme_stylebox_override("panel", sb)
-	p.custom_minimum_size = Vector2(30, 32)
+	p.custom_minimum_size = Vector2(36, 36)
+	var picture: TextureRect = UiTheme.icon_rect("commander", 30)
+	if picture.texture != null:
+		p.add_child(picture)
+		p.tooltip_text = c.name
+		return p
+	picture.free()
 	var l := Label.new()
 	l.text = c.initials()
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

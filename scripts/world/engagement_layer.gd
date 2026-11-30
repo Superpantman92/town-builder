@@ -15,6 +15,8 @@ const SIEGE_SHAKE := 0.14
 const BREACH_SHAKE := 0.30
 const RESOLVE_SHAKE := 0.25
 const ROUT_DUST_INTERVAL := 0.20
+const CLOSE_REFRESH: Array[float] = [1.0 / 16.0, 1.0 / 24.0, 0.0]
+const DISTANT_REFRESH: Array[float] = [1.0 / 8.0, 1.0 / 10.0, WorldDetail.AMBIENT_INTERVAL]
 const EQUIPMENT_SHADER := preload("res://scripts/world/battle_equipment.gdshader")
 
 static var _construction_dust_mesh: SphereMesh
@@ -173,7 +175,7 @@ static func _camera_rig(camera: Camera3D) -> CameraRig:
 
 func _unhandled_input(event: InputEvent) -> void:
 	var click := event as InputEventMouseButton
-	if click == null or click.button_index != MOUSE_BUTTON_LEFT or not click.pressed or not click.double_click:
+	if click == null or click.device == InputEvent.DEVICE_ID_EMULATION or click.button_index != MOUSE_BUTTON_LEFT or not click.pressed or not click.double_click:
 		return
 	if Game.paused or Game.match_over:
 		return
@@ -439,9 +441,10 @@ func _update_detail(e: Engagement, v: Dictionary, near: bool, close: bool, dista
 		v["detail_wait"] = 0.0
 	else:
 		v["detail_wait"] = float(v["detail_wait"]) - delta
-		if close or v["detail_wait"] <= 0.0:
+		if v["detail_wait"] <= 0.0 or close != bool(v.get("animated_detail", false)):
 			_update_soldiers(e, v, distance < COMBAT_MODEL_SHADOW_DISTANCE, tick_offset, close and not Settings.reduce_motion)
-			v["detail_wait"] = WorldDetail.AMBIENT_INTERVAL
+			v["animated_detail"] = close
+			v["detail_wait"] = (CLOSE_REFRESH if close else DISTANT_REFRESH)[Settings.graphics_quality]
 	var fx_visible: bool = close and not e.sim.far
 	if fx_visible:
 		_sample_combat(e, v)

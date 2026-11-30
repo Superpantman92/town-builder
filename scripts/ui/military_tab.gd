@@ -224,13 +224,16 @@ static func unit_card_text(t: Town, u: String) -> String:
 func _make_unit_row(u: String) -> Control:
 	var row := HBoxContainer.new()
 	row.name = "Unit_" + u
+	row.add_child(UiTheme.icon_rect(u, 40))
 	var l := Label.new()
 	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	l.add_theme_font_size_override("font_size", 12)
 	l.mouse_filter = Control.MOUSE_FILTER_STOP
+	UiTheme.illustrate_tooltip(l, u)
 	row.add_child(l)
 	var button := Button.new()
 	button.name = "Train"
+	UiTheme.illustrate_tooltip(button, u)
 	button.theme_type_variation = "GoldButton"
 	button.custom_minimum_size = Vector2(150, 32)
 	button.focus_mode = Control.FOCUS_NONE

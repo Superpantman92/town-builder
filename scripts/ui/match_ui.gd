@@ -19,6 +19,8 @@ var pending: String = ""
 ## Set by main.
 var camera_rig: Node3D
 var route_preview: Node3D
+var trade_parent: Control
+var toast_parent: Control
 
 var top_bar: PanelContainer
 var panel: PanelContainer
@@ -97,17 +99,14 @@ func _ready() -> void:
 	queue_chips.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	add_child(queue_chips)
 	toasts = preload("res://scripts/ui/toasts.gd").new()
-	toasts.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-	toasts.offset_left = -UiTheme.STRIP_W - 330
-	toasts.offset_right = -UiTheme.STRIP_W - 8
-	toasts.offset_top = UiTheme.TOP_BAR_H + 8
-	toasts.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	add_child(toasts)
+	(toast_parent if toast_parent != null else self).add_child(toasts)
 	_build_hint()
 	_build_build_mode_ui()
 	trade_strip = preload("res://scripts/ui/trade_strip.gd").new()
 	trade_strip.connect("place_trade_pressed", open_place_trade)
-	add_child(trade_strip)
+	(trade_parent if trade_parent != null else self).add_child(trade_strip)
+	if trade_parent != null:
+		trade_strip.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	modal = preload("res://scripts/ui/sub_modal.gd").new()
 	modal.connect("place_trade_requested", open_place_trade)
 	add_child(modal)
@@ -135,12 +134,11 @@ func _ready() -> void:
 	(get_node("AdvisorLayer") as CanvasLayer).add_child(hotkey_overlay)
 	battle_panel = BattlePanel.new()
 	battle_panel.theme = UiTheme.get_theme()
-	battle_panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	battle_panel.offset_left = -UiTheme.STRIP_W - 400
-	battle_panel.offset_right = -UiTheme.STRIP_W - 12
-	battle_panel.offset_top = UiTheme.TOP_BAR_H + 120
-	battle_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	add_child(battle_panel)
+	move_child(battle_panel, modal.get_index())
+	# Modal dialogs sit above the map HUD even while a combat alert is animating.
+	for popup: Control in [modal, picker, form, log_panel, armies_popup, menu_popup, place_trade_panel]:
+		popup.z_index = 10
 	PurchaseFeedback.new().setup(self, top_bar.chips["gold"], top_bar.refresh)
 	Game.army_removed.connect(_on_army_removed)
 	Game.advisor_report_delivered.connect(_open_advisor)
@@ -167,7 +165,7 @@ func _build_panel() -> void:
 	panel = PanelContainer.new()
 	panel.name = "CommandPanel"
 	panel.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	panel.offset_top = -UiTheme.PANEL_H
+	panel.offset_top = -184.0 if TouchMap.available() else -UiTheme.PANEL_H
 	panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var sb := StyleBoxEmpty.new()
@@ -182,7 +180,7 @@ func _build_panel() -> void:
 	# LEFT: town card (crest, name, lines) with the queue bar under it.
 	var left := VBoxContainer.new()
 	left.name = "Portrait"
-	left.custom_minimum_size.x = UiTheme.CARD_W
+	left.custom_minimum_size.x = 180.0 if TouchMap.available() else UiTheme.CARD_W
 	left.size_flags_horizontal = Control.SIZE_FILL
 	left.size_flags_vertical = Control.SIZE_SHRINK_END
 	left.add_theme_constant_override("separation", 6)
@@ -263,7 +261,8 @@ func _build_panel() -> void:
 	# RIGHT: square minimap in a gold-framed panel.
 	var right := AspectRatioContainer.new()
 	right.name = "MinimapZone"
-	right.custom_minimum_size = Vector2(UiTheme.MINIMAP, UiTheme.MINIMAP)
+	var minimap_size: float = 108.0 if TouchMap.available() else UiTheme.MINIMAP
+	right.custom_minimum_size = Vector2(minimap_size, minimap_size)
 	right.size_flags_vertical = Control.SIZE_SHRINK_END
 	right.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(right)
@@ -923,13 +922,7 @@ func _build_build_mode_ui() -> void:
 	UiTheme.set_button_icon(build_button, "build")
 	build_button.tooltip_text = "Build mode (Q): pick a glowing plot on the map"
 	build_button.focus_mode = Control.FOCUS_NONE
-	build_button.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
-	build_button.offset_left = -UiTheme.MINIMAP - 18
-	build_button.offset_right = -18
-	build_button.offset_top = -UiTheme.PANEL_H - 50
-	build_button.offset_bottom = -UiTheme.PANEL_H - 8
-	build_button.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	build_button.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	build_button.custom_minimum_size.y = TouchMap.CONTROL_TARGET if TouchMap.available() else 42.0
 	build_button.pressed.connect(toggle_build_mode)
 	add_child(build_button)
 	# Build-mode bar: what to do, the zone legend and a Done button.

@@ -22,6 +22,7 @@ var _news: PanelContainer
 
 
 func _ready() -> void:
+	TouchMap.configure_view(get_tree().root)
 	Game.paused = true
 	if StressTest.should_auto_start():
 		start_stress_test.call_deferred()
@@ -49,9 +50,9 @@ func _build_ui() -> void:
 	ramp.fill_from = Vector2(0, 0)
 	ramp.fill_to = Vector2(1, 0)
 	ramp.gradient = Gradient.new()
-	ramp.gradient.offsets = PackedFloat32Array([0.0, 0.36, 0.75, 1.0])
+	ramp.gradient.offsets = PackedFloat32Array([0.0, 0.31, 0.65, 1.0])
 	ramp.gradient.colors = PackedColorArray([Color("#111820"), Color(0.06, 0.08, 0.11, 0.88),
-		Color(0.06, 0.08, 0.11, 0.10), Color(0.06, 0.08, 0.11, 0.25)])
+		Color(0.06, 0.08, 0.11, 0.04), Color(0.06, 0.08, 0.11, 0.22)])
 	shade.texture = ramp
 	ui.add_child(shade)
 	_front = ScrollContainer.new()
@@ -93,7 +94,10 @@ func _build_ui() -> void:
 	sub.theme_type_variation = "Heading"
 	sub.add_theme_color_override("font_color", UiTheme.TEXT)
 	col.add_child(sub)
-	col.add_child(HSeparator.new())
+	var rule := HSeparator.new()
+	rule.custom_minimum_size.x = UiTheme.MENU_BUTTON.x
+	rule.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	col.add_child(rule)
 	menu = VBoxContainer.new()
 	menu.name = "Menu"
 	menu.add_theme_constant_override("separation", UiTheme.GAP)
@@ -162,12 +166,12 @@ func _build_news() -> void:
 
 func _fit_front() -> void:
 	var size: Vector2 = ui.size
-	_columns.vertical = size.x < 680.0
+	_columns.vertical = size.x < 680.0 or size.x < size.y
 	_title.add_theme_font_size_override("font_size", 52 if _columns.vertical else 70)
 	_news.custom_minimum_size.x = minf(272.0, maxf(0.0, size.x - 64.0))
 	for b: Button in menu.get_children():
 		b.custom_minimum_size = Vector2(minf(UiTheme.MENU_BUTTON.x, maxf(0.0, size.x - 64.0)),
-			48.0 if size.y < 560.0 else UiTheme.MENU_BUTTON.y)
+			60.0 if TouchMap.available() else (48.0 if size.y < 560.0 else UiTheme.MENU_BUTTON.y))
 
 
 func _button(n: String, text: String, tip: String, cb: Callable) -> Button:
@@ -207,6 +211,7 @@ func refresh_continue() -> void:
 	var latest: String = SaveGame.latest()
 	continue_button.visible = latest != ""
 	continue_button.disabled = false
+	continue_button.text = "Continue"
 	if latest != "":
 		continue_button.tooltip_text = "Resume %s (%s)" % [SaveLoadPanel.slot_title(latest), SaveLoadPanel.slot_summary(latest)]
 
@@ -220,6 +225,7 @@ func continue_game() -> String:
 	if err != "":
 		continue_button.tooltip_text = err
 		continue_button.disabled = true
+		continue_button.text = "Continue unavailable"
 		return err
 	get_tree().change_scene_to_file(MAIN_SCENE)
 	return ""

@@ -7,11 +7,10 @@ extends VBoxContainer
 
 ## Set by main.gd so events can ping the minimap.
 var minimap: Control
-## Toast column pushed down below this HUD.
-var toasts: Control
 
 var strip: PanelContainer
 var standings: Label
+var title: Label
 var clock_label: Label
 var danger: Label
 var event_panel: PanelContainer
@@ -41,18 +40,20 @@ func _ready() -> void:
 	ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	head.add_child(ic)
-	var title := Label.new()
-	title.text = "Crowns (first to %d)" % Crowns.target()
+	title = Label.new()
+	title.text = "Crowns"
 	title.add_theme_font_size_override("font_size", 12)
-	title.add_theme_color_override("font_color", UiTheme.GOLD)
+	title.theme_type_variation = "Heading"
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(title)
 	clock_label = Label.new()
 	clock_label.name = "TimeLeft"
+	clock_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	clock_label.add_theme_font_size_override("font_size", 12)
 	head.add_child(clock_label)
 	standings = Label.new()
 	standings.name = "Standings"
+	standings.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	standings.add_theme_font_size_override("font_size", 13)
 	row.add_child(standings)
 	danger = Label.new()
@@ -116,7 +117,8 @@ static func events_text() -> String:
 func refresh() -> void:
 	standings.text = standings_text()
 	var left: float = Game.time_left()
-	clock_label.text = "No time limit" if left < 0.0 else "%s left" % Game.format_clock(left)
+	clock_label.text = "No limit" if left < 0.0 else "%s left" % Game.format_clock(left)
+	title.text = "Crowns · %d" % Crowns.target()
 	var text: String = events_text()
 	event_panel.visible = text != ""
 	event_label.text = text
@@ -139,8 +141,6 @@ func _process(delta: float) -> void:
 		danger.modulate.a = 0.6 + 0.4 * sin(_danger_left * 6.0)
 		if _danger_left <= 0.0:
 			danger.hide()
-	if toasts != null:
-		toasts.offset_top = offset_top + size.y + 6.0
 
 
 func _on_danger(owner: String, crowns: int) -> void:

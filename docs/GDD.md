@@ -714,3 +714,11 @@ All of this is cosmetic. No rule reads it, and a save holds no new state: the da
   - **Minimap legend:** hovering the minimap shows every lord's colour, the four party marker shapes and the battle mark.
 - **Licensed music slots:** `data/audio.json` → `music_files` maps calm/winter/tension/battle/victory/defeat to `res://assets/music/lumbria_music/` `music_peace_1.ogg`, `music_peace_2.ogg`, `music_tension.ogg`, `music_battle.ogg`, `sting_victory.ogg`, `sting_defeat.ogg` (the Artlist brief). A present file replaces that procedural layer or stinger; missing files fall back to the procedural score.
 - **Track swap for licensed music:** when any `lumbria_music/` file is present (`Music.uses_licensed_tracks()`), `MusicDirector.exclusive` makes only the current mood's track play (calm/winter, tension or battle) and moods crossfade over 3 s instead of layering drums over the calm theme; licensed tracks start from the top since their lengths differ.
+
+## 34. Presentation pass 2 (issue #183)
+
+- The title screen stages an independent town vignette with existing models, banners, and chimney smoke. The camera eases through a bounded arc at 0.09 radians per second, with a fixed view when Reduce Motion is on. Continue selects the newest readable save. Load always opens the slot list.
+- Inventory art is rendered at 96 × 96 in Blender, with the original icons or text used when rendered art is missing.
+- Match HUD cards use an 8 px gap. Sidebars scroll within the map band between the top bar and command panel. Battle commands scroll within their panel when space is tight.
+- Touch uses a 760 × 420 reference viewport, 78 px action buttons, and 48 px navigation and close targets. Movement past 12 logical px starts a drag. A steady touch for 0.55 seconds uses the context action. A two-finger gesture pans and zooms around its midpoint.
+- The strategic view at camera distance 215 or farther uses one sun-shadow split on High and skips sun shadows on Medium. Close battle poses update up to 16 Hz on Low and 24 Hz on Medium, and each frame on High. Distant visible poses update at 8, 10, and 12 Hz respectively. Low, Medium and High budget 2, 4, and 6 impact bursts per effect per frame. The casualty pool grows on demand within the existing particle-scaled cap.

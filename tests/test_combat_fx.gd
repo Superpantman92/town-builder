@@ -345,7 +345,7 @@ func test_particle_and_casualty_pools_stay_bounded() -> void:
 	layer.sync()
 	assert_eq(_batch(fx, "Dust").visible_instance_count, CombatFx.DUST_CAP)
 	assert_eq(_batch(fx, "Sparks").visible_instance_count, CombatFx.SPARK_CAP)
-	assert_eq(fx.get_child_count(), starting_nodes)
+	assert_eq(fx.get_child_count(), starting_nodes + CombatFx.CASUALTY_CAP, "only the bounded casualty pool grows")
 
 
 func test_tagged_bursts_cannot_overflow_the_new_pools() -> void:
