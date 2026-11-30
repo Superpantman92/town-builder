@@ -3,19 +3,32 @@ extends Node
 ## wall assault on the world map (150 attackers with rams and catapults vs a
 ## 150-strong garrison on an L3 wall) and logs the frame rate to the console
 ## once a second. Start it from the menu ("Stress test"), with `?stress=1` on
-## the web build, or `-- --stress` on the command line (`--stress-seconds=N`
-## quits after N seconds and prints a summary).
+## the web build, or `-- --stress` on desktop. Use `?stress=late` or
+## `-- --stress-late` for the late-game workload and `--stress-seconds=N`
+## (web: `&seconds=N`) to print an aggregate after N seconds.
 
 const ATTACKERS := {"trained_footman": 95, "spearman": 20, "bowman": 30, "catapult": 2, "siege_engine": 3}
 const DEFENDERS := {"footman": 70, "spearman": 30, "bowman": 30, "crossbowman": 20}
 const TARGET := "baron"
+const EXTRA_TOWN := "stress_south"
+const COMBAT_UNITS := {"footman": 35, "bowman": 15, "spearman": 10}
+const MARCH_UNITS := {"footman": 15, "spearman": 8, "bowman": 8, "catapult": 2}
+const WARMUP_SECONDS := 2.0
 const Tutorial := preload("res://scripts/ui/tutorial.gd")
 
 var engagement: Engagement
 var _t: float = 0.0
 var _next_log: float = 1.0
-var _frames: int = 0
-var _samples: Array[float] = []
+var late_game: bool = false
+var sampled_frames: int = 0
+var _started_ms: int
+var _last_frame_ms: int
+var _frame_ms: int = 0
+var _draw_calls: int = 0
+var _nodes: int = 0
+var _objects: int = 0
+var _reported: bool = false
+var _close_view: bool = false
 var _quit_after: float = -1.0
 ## --stress-shots=DIR: screenshots of the assault, the breach and the fight in the gap.
 var _shot_dir: String = ""
@@ -36,32 +49,115 @@ static func should_auto_start() -> bool:
 ## True when the URL (?stress=1) or the command line (--stress) asks for it.
 static func requested() -> bool:
 	for arg: String in OS.get_cmdline_user_args():
-		if arg == "--stress" or arg.begins_with("--stress-seconds"):
+		if arg in ["--stress", "--stress-late"] or arg.begins_with("--stress-seconds="):
 			return true
+	return _web_option("stress") in ["1", "late"]
+
+
+static func _web_option(key: String) -> String:
 	if OS.has_feature("web"):
-		var q: Variant = JavaScriptBridge.eval("window.location.search", true)
-		return q is String and String(q).contains("stress=1")
-	return false
+		var query: JavaScriptObject = JavaScriptBridge.create_object("URLSearchParams",
+			JavaScriptBridge.get_interface("window").location.search)
+		var value: Variant = query.get(key)
+		if value is String:
+			return value
+	return ""
 
 
 func _ready() -> void:
+	late_game = late_game or _web_option("stress") == "late"
+	_close_view = _web_option("view") == "close"
+	_quit_after = float(_web_option("seconds"))
 	for arg: String in OS.get_cmdline_user_args():
 		if arg.begins_with("--stress-seconds="):
 			_quit_after = float(arg.get_slice("=", 1))
+		elif arg == "--stress-late":
+			late_game = true
+		elif arg == "--stress-close":
+			_close_view = true
 		elif arg.begins_with("--stress-shots="):
 			_shot_dir = arg.get_slice("=", 1)
 		elif arg.begins_with("--stress-speed="):
 			Game.set_speed(float(arg.get_slice("=", 1)))
+	if late_game:
+		Game.rng.seed = 157
+		_prepare_towns()
 	engagement = spawn()
-	_look_at_gate()
-	# Again after the first frame, in case the match view re-centred on home.
-	_look_at_gate.call_deferred()
+	if late_game:
+		_spawn_late_armies()
+	if late_game and not _close_view:
+		_look_at_map()
+	else:
+		_look_at_gate()
 	var ui: Node = get_parent().get_node_or_null("UI")
 	if ui != null:
 		for c: Node in ui.get_children():
 			if c.get_script() == Tutorial:
 				(c as Control).hide()
-	print("[stress] 300-unit wall assault started: %d soldiers on the map" % soldier_count())
+	_started_ms = Time.get_ticks_msec()
+	_last_frame_ms = _started_ms
+	print("[stress] towns=%d armies=%d battles=%d soldiers=%d" %
+		[Game.town_order.size(), Game.armies.size(), Game.engagements.size(), soldier_count()])
+
+
+func _prepare_towns() -> void:
+	var home: Town = Game.player_town()
+	var extra := Town.create_start(EXTRA_TOWN, "Southwatch", home.owner, home.color, false)
+	Game.towns[extra.id] = extra
+	Game.town_order.append(extra.id)
+	Game.roads.add_node(extra.id, Vector3(0, 0, 117), "town", extra.display_name)
+	Game.roads.add_edge("wp_s", extra.id)
+	for id: String in Game.town_order:
+		var town: Town = Game.town(id)
+		town.set_level("town_hall", 3)
+		town.set_level("wall", 3)
+		town.population = 80
+		town.stock["grain"] = 80000
+		town.stock["gold"] = 80000
+		for building: String in ["farm", "woodcutter", "quarry", "iron_mine", "barracks",
+			"archery_range", "market", "storehouse", "blacksmith", "watchtower"]:
+			town.set_level(building, 2)
+	home.set_level("watchtower", 3)
+	home.research["spy_network"] = 1
+	home.research["royal_cartographers"] = 1
+	for id: String in ["player", "merchant"]:
+		var town: Town = Game.town(id)
+		town.plots[town.plots_of("farm")[0]]["burned"] = true
+		town.queue.append({"target": Town.plot_target(town.plots_of("quarry")[0]),
+			"to_level": 3, "time_left": 60.0, "time_total": 90.0})
+	var world: Node3D = get_parent().get_node("World")
+	world.rebuild()
+	var battles: Node3D = get_parent().get_node("EngagementLayer")
+	battles._build_borders()
+
+
+func _spawn_late_armies() -> void:
+	# Two road fights and five independent marching columns in addition to the siege.
+	_add_road_battle("player", "baron", "wp_w")
+	_add_road_battle("merchant", "warlord", "wp_e")
+	for route: Array in [["player", "merchant"], ["merchant", "warlord"],
+		["baron", "warlord"], ["warlord", "merchant"], [EXTRA_TOWN, "player"]]:
+		var a: Army = _add_army(route[0], route[1], MARCH_UNITS)
+		a.travelled = 20.0
+
+
+static func _add_army(origin: String, target: String, units: Dictionary) -> Army:
+	var town: Town = Game.town(origin)
+	var army := Army.create(Game._next_army_id, town.owner, origin, target, Army.Mode.REINFORCE, units, Game.roads)
+	Game._next_army_id += 1
+	army.name = "Army %d" % army.id
+	army.disband_on_return = false
+	army.fight_to_last = true
+	Town.add_units(town.away, units)
+	Game.armies.append(army)
+	return army
+
+
+static func _add_road_battle(left: String, right: String, center_node: String) -> void:
+	var a: Army = _add_army(left, center_node, COMBAT_UNITS)
+	var b: Army = _add_army(right, center_node, COMBAT_UNITS)
+	var center: Vector3 = Game.roads.position_of(center_node)
+	Game._start_engagement(a, center - Vector3.RIGHT * 5.0, b, center + Vector3.RIGHT * 5.0)
 
 
 ## Builds the battle through the normal order API: a player army ordered to
@@ -91,31 +187,40 @@ static func soldier_count() -> int:
 	return n
 
 
-func _process(delta: float) -> void:
-	_t += delta
-	_frames += 1
+func _process(_delta: float) -> void:
+	var now: int = Time.get_ticks_msec()
+	_t = (now - _started_ms) / 1000.0
 	if _shot_dir != "":
 		_take_shots()
-	if _t < _next_log:
-		return
-	var fps: float = Engine.get_frames_per_second()
-	_samples.append(fps)
-	var alive: int = 0
-	for e: Engagement in Game.engagements:
-		alive += e.sim.alive_count(0) + e.sim.alive_count(1)
-	# Process time per frame: sim + MultiMesh updates (the CPU side of the budget).
-	var cpu_ms: float = Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0
-	print("[stress] t=%ds fps=%d soldiers=%d alive=%d process=%.2fms" % [roundi(_t), roundi(fps), soldier_count(), alive, cpu_ms])
-	_next_log += 1.0
-	if _quit_after > 0.0 and _t >= _quit_after:
-		var sum: float = 0.0
-		var lo: float = INF
-		for f: float in _samples.slice(2):
-			sum += f
-			lo = minf(lo, f)
-		var n: int = maxi(_samples.size() - 2, 1)
-		print("[stress] summary: mean fps=%.1f min fps=%.1f over %d s" % [sum / n, lo, n])
-		get_tree().quit()
+	if _t >= WARMUP_SECONDS and not _reported:
+		sampled_frames += 1
+		_frame_ms += now - _last_frame_ms
+		_draw_calls += RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)
+		_nodes += int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
+		_objects += int(Performance.get_monitor(Performance.OBJECT_COUNT))
+	_last_frame_ms = now
+	if _t >= _next_log:
+		print("[stress] t=%.1fs frame=%.2fms draws=%d nodes=%d objects=%d armies=%d battles=%d" % [
+			_t, 1000.0 / maxf(Engine.get_frames_per_second(), 1.0),
+			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
+			int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)),
+			int(Performance.get_monitor(Performance.OBJECT_COUNT)), Game.armies.size(), Game.engagements.size()])
+		_next_log = floorf(_t) + 1.0
+	if _quit_after > 0.0 and _t >= _quit_after and not _reported:
+		_reported = true
+		var n: float = maxf(sampled_frames, 1)
+		print("[stress] summary frames=%d mean_frame=%.2fms mean_draws=%.1f mean_nodes=%.1f mean_objects=%.1f" %
+			[sampled_frames, _frame_ms / n, _draw_calls / n, _nodes / n, _objects / n])
+		if not OS.has_feature("web"):
+			get_tree().quit()
+
+
+func _look_at_map() -> void:
+	var rig: Node3D = get_parent().get_node("CameraRig")
+	rig.set("yaw_deg", 0.0)
+	rig.set("pitch_deg", 55.0)
+	rig.set("distance", 260.0)
+	rig.call("focus", Vector3(0, 0, 12))
 
 
 ## Camera outside the gate, a little off-axis, looking in at the walls.
@@ -146,6 +251,8 @@ func _take_shots() -> void:
 			rig.call("focus", engagement.to_world(engagement.sim.capture_point))
 	if _shots.has("siege_fight_in_the_gap") and engagement.sim.capture_progress > 5.0:
 		_shot("siege_capture_ring", 1.0)
+
+
 func _shot(name: String, delay: float = 0.0) -> void:
 	if _shots.has(name):
 		if delay > 0.0 and float(_shots[name]) > 0.0 and _t >= float(_shots[name]):
