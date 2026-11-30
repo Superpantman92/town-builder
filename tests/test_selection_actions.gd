@@ -90,10 +90,10 @@ func test_plot_build_reasons() -> void:
 	var sel: Dictionary = ActionCatalog.sel_building("player", Town.plot_target(t.outside_plots()[0]))
 	assert_eq(ActionCatalog.disabled_reason(sel, "build"), "")
 	assert_eq(ActionCatalog.run(sel, "build"), "modal:build")
-	for b: String in ["woodcutter", "quarry", "farm", "iron_mine", "military", "sawmill", "storehouse"]:
+	for b: String in ["woodcutter", "quarry", "farm", "iron_mine", "military", "sawmill", "storehouse", "mill"]:
 		t.set_level(b, 1)
-	assert_eq(t.plots_used(), 7)
-	assert_eq(ActionCatalog.disabled_reason(sel, "build"), "Plots 7/7")
+	assert_eq(t.plots_used(), 8)
+	assert_eq(ActionCatalog.disabled_reason(sel, "build"), "Plots 8/8")
 
 
 func test_demolish_action() -> void:

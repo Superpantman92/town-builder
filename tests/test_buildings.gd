@@ -36,7 +36,7 @@ func test_start_state() -> void:
 	assert_eq(inside, 8)
 	assert_eq(town.outside_plots().size(), 12)
 	assert_eq(town.plots_used(), 0)
-	assert_eq(town.plot_cap(), 7)
+	assert_eq(town.plot_cap(), 8)
 	for r: String in ["wood", "stone", "iron", "grain"]:
 		assert_eq(float(town.stock[r]), 50.0, r)
 	assert_eq(Treasury.gold(town), 30, "the opening treasury is 30g")
@@ -45,7 +45,7 @@ func test_start_state() -> void:
 
 
 func test_plot_caps_by_town_hall_level() -> void:
-	for pair: Array in [[1, 7], [2, 11], [3, 15]]:
+	for pair: Array in [[1, 8], [2, 12], [3, 16]]:
 		town.set_level("town_hall", pair[0])
 		assert_eq(town.plot_cap(), int(pair[1]), "TH%d" % pair[0])
 
@@ -80,29 +80,29 @@ func test_level_costs_and_times_match_spec() -> void:
 		assert_eq(Town.level_cost(b, 2), {"wood": 180.0, "stone": 135.0, "iron": 45.0, "gold": 5.0}, b)
 		assert_eq(Town.level_cost(b, 3), {"wood": 461.0, "stone": 384.0, "iron": 154.0, "gold": 15.0}, b)
 		assert_eq([Town.level_time(b, 1), Town.level_time(b, 2), Town.level_time(b, 3)], [30.0, 90.0, 204.0], b)
-	assert_eq(Town.level_cost("town_hall", 2), {"wood": 384.0, "stone": 288.0, "iron": 128.0, "gold": 30.0})
-	assert_eq(Town.level_time("town_hall", 2), 180.0)
-	assert_eq(Town.level_cost("town_hall", 3), {"wood": 1024.0, "stone": 832.0, "iron": 288.0, "gold": 80.0})
-	assert_eq(Town.level_time("town_hall", 3), 360.0)
+	assert_eq(Town.level_cost("town_hall", 2), {"wood": 120.0, "stone": 80.0, "iron": 35.0, "gold": 8.0})
+	assert_eq(Town.level_time("town_hall", 2), 45.0)
+	assert_eq(Town.level_cost("town_hall", 3), {"wood": 240.0, "stone": 180.0, "iron": 70.0, "gold": 15.0})
+	assert_eq(Town.level_time("town_hall", 3), 90.0)
 	assert_eq(Town.level_cost("military", 1), {"wood": 10.0, "stone": 30.0}, "tuned from 30/30 so section 9 plays out")
-	assert_eq(Town.level_cost("siege_workshop", 1), {"wood": 120.0, "stone": 100.0, "iron": 50.0})
+	assert_eq(Town.level_cost("siege_workshop", 1), {"wood": 80.0, "stone": 60.0, "iron": 30.0})
 	assert_eq(Town.level_cost("wall", 3), {"stone": 500.0, "gold": 25.0})
 	assert_eq(Town.level_cost("storehouse", 2), {"wood": 158.0, "stone": 113.0, "iron": 23.0, "gold": 5.0})
 
 
-func test_plot_cap_blocks_the_eighth_building() -> void:
+func test_plot_cap_blocks_the_ninth_building() -> void:
 	_rich()
-	var ids: Array[String] = ["woodcutter", "quarry", "farm", "iron_mine", "woodcutter", "farm", "quarry"]
+	var ids: Array[String] = ["woodcutter", "quarry", "farm", "iron_mine", "woodcutter", "farm", "quarry", "farm"]
 	for i: int in ids.size():
 		assert_eq(town.build_block_reason(_out(i), ids[i]), "", ids[i])
 		town.start_build(_out(i), ids[i])
 		_finish_queue()
-	assert_eq(town.plots_used(), 7)
-	assert_eq(town.build_block_reason(_out(7), "farm"), "Plots 7/7")
-	assert_eq(town.build_block_reason(0, "military"), "Plots 7/7")
+	assert_eq(town.plots_used(), 8)
+	assert_eq(town.build_block_reason(_out(8), "farm"), "Plots 8/8")
+	assert_eq(town.build_block_reason(0, "military"), "Plots 8/8")
 	town.set_level("town_hall", 2)
 	assert_eq(town.build_block_reason(0, "military"), "")
-	assert_eq(town.plot_cap(), 11)
+	assert_eq(town.plot_cap(), 12)
 
 
 func test_no_building_above_the_town_hall() -> void:
@@ -172,12 +172,13 @@ func test_unique_buildings_only_once() -> void:
 
 func test_queue_slots_by_town_hall() -> void:
 	_rich()
-	assert_eq(town.queue_slots(), 2)
+	assert_eq(town.queue_slots(), 3)
 	assert_true(town.start_build(_out(0), "woodcutter"))
 	assert_true(town.start_build(_out(1), "quarry"))
-	assert_eq(town.build_block_reason(_out(2), "farm"), "Build queue full")
+	assert_true(town.start_build(_out(2), "farm"))
+	assert_eq(town.build_block_reason(_out(3), "iron_mine"), "Build queue full")
 	town.set_level("town_hall", 3)
-	assert_eq(town.queue_slots(), 3)
+	assert_eq(town.queue_slots(), 5)
 
 
 func test_not_enough_resources() -> void:

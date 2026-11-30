@@ -73,17 +73,17 @@ func test_cost_rounding_is_half_up_with_a_minimum_of_one_gold() -> void:
 
 
 func test_units_buildings_and_market_use_gold_prices() -> void:
-	assert_eq(Treasury.cost_gold(Defs.unit("footman")["cost"]), 7)
-	assert_eq(int(Defs.unit("footman")["cost"]["iron"]), 3)
-	assert_eq(Treasury.cost_gold(Defs.unit("spearman")["cost"]), 7)
+	assert_eq(Treasury.cost_gold(Defs.unit("footman")["cost"]), 5)
+	assert_eq(int(Defs.unit("footman")["cost"]["iron"]), 2)
+	assert_eq(Treasury.cost_gold(Defs.unit("spearman")["cost"]), 5)
 	assert_eq(int(Defs.unit("spearman")["cost"]["wood"]), 2)
-	assert_eq(Treasury.cost_gold(Defs.unit("bowman")["cost"]), 5)
+	assert_eq(Treasury.cost_gold(Defs.unit("bowman")["cost"]), 7)
 	assert_eq(Treasury.cost_gold(Defs.unit("slinger")["cost"]), 3)
-	for pair: Array in [["trained_footman", 25], ["trained_spearman", 25], ["crossbowman", 30],
-			["skilled_bowman", 28], ["skilled_arbalest", 56], ["catapult", 63], ["siege_engine", 125]]:
+	for pair: Array in [["trained_footman", 25], ["trained_spearman", 25], ["crossbowman", 10],
+			["skilled_bowman", 28], ["skilled_arbalest", 56], ["catapult", 5], ["siege_engine", 40]]:
 		assert_eq(Treasury.cost_gold(Defs.unit(String(pair[0]))["cost"]), int(pair[1]), String(pair[0]))
-	assert_eq(Treasury.cost_gold(Town.level_cost("town_hall", 2)), 30)
-	assert_eq(Treasury.cost_gold(Town.level_cost("town_hall", 3)), 80)
+	assert_eq(Treasury.cost_gold(Town.level_cost("town_hall", 2)), 8)
+	assert_eq(Treasury.cost_gold(Town.level_cost("town_hall", 3)), 15)
 	assert_eq(Treasury.cost_gold(Town.level_cost("woodcutter", 2)), 5)
 	assert_eq(Treasury.cost_gold(Town.level_cost("woodcutter", 3)), 15)
 	assert_eq(OrderBook.default_ratio(), 3, "market v3 default ask is 3:1")

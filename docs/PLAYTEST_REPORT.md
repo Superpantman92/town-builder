@@ -293,3 +293,155 @@ The changed numbers were intentional, so these hard-coded assertions were update
 
 Full suite after the changes: **548 tests, 548 passing**. The harness itself is covered
 by `tests/test_playtest_smoke.gd`.
+
+---
+
+# Round 2 — Town Hall arc, live market, late sieges
+
+Branch: `deepseek/balance-2`, clean checkout of `main` after the Military building merge.
+Engine: Godot 4.7.2. Harness: `GODOT=/workspace/godot/godot ./tools/playtest.sh --seeds 6 --minutes 30`
+and the same with `--minutes 45`.
+
+## Baseline after the Military merge
+
+The merge kept round 1's unit mix but replaced Barracks + Archery Range with one Military. The
+baseline was measured with the same 6 seeds:
+
+| metric | 30 min | 45 min |
+| --- | --- | --- |
+| battles / match | 3.7 | 5.5 |
+| attacker / defender wins | 2 / 20 | 3 / 30 |
+| captures / winners | 0 / 0 | 0 / 0 |
+| towns reaching TH2 / TH3 | 0 / 24, 0 / 24 | 0 / 24, 0 / 24 |
+| Market order-book fills / Bank | 0 / 0 | 0 / 0 |
+| units trained | bowman 306, spearman 96, footman 90 | bowman 434, spearman 145, footman 149 |
+| raids / tiles / loot | 44 / 88 / 353 g | 75 / 161 / 639 g |
+
+The merge also left `data/economy.json` Town Hall costs at 384/288/128 + 30g (TH2) and
+1024/832/288 + 80g (TH3), with a TH1 cap of 7 plots and `max_producers_by_town_hall` [5, 6, 8].
+
+## Problems found
+
+1. **The AI could not save.** `ai_bank_sell` sold every resource above 40 and `spend_build` rolled a
+   personality weight, while the Town Hall needed 384 wood. Opening buildings and unit training
+   consumed the rest. TH2 was never affordable in 24 town-games.
+2. **The AI had no gold plan.** TH2 also needed 30 gold, but the opening spent the 30 starting coins
+   on units and TH1 taxes are 0. There was no economic building and no reserve for the upgrade.
+3. **The order book was dry by construction.** AI asks used the player reserve (`max(50, 25% cap)`),
+   which was above AI stock, and their ask price was computed from that same high reserve. An ask
+   with 1-2 units available was priced at 1:1, below the AI's 3:1 bid, so nothing filled.
+4. **Defenders always won.** Attackers left 70-90% of the garrison at home, defenders met with the
+   full garrison, and the AI attacked at a low power ratio. 20 of 22 battles went to the defender.
+5. **Bowman dominance.** Cheap bowmen (5g, no iron) were the only unit the AI could afford. The
+   class-share rule counted the four starting Footmen as "infantry", so the AI trained only archers
+   until it hit 50/50, then stopped to save for the Town Hall.
+6. **No late game.** With no TH3 there was no Siege Workshop (`needs_max_town_hall`) and no capture.
+
+## Changes made (before -> after)
+
+| area | before | after | reason |
+| --- | --- | --- | --- |
+| TH2 cost/time | 384/288/128 + 30g, 180 s | 120/80/35 + 8g, 45 s | The target is at 8-12 min; the old cost was unreachable even with perfect saving |
+| TH3 cost/time | 1024/832/288 + 80g, 360 s | 240/180/70 + 15g, 90 s | TH3 at 20-28 min needs a step, not a second full game |
+| TH1/2/3 plot cap | 7 / 11 / 15 | 8 / 12 / 16 | One extra plot lets the opening fit two Woodcutters and two Quarries |
+| Build queue slots | 2 / 2 / 3 | 3 / 4 / 5 | Repairs no longer block Military 3 / Siege Workshop for the rest of the match |
+| AI opening | 1 Woodcutter, 1 Quarry | 2 Woodcutters, 2 Quarries (`opening_counts`) | Doubles wood/stone income from ~5 min |
+| `max_producers_by_town_hall` | [5, 6, 8] | [6, 8, 9] | Uses the extra plots for the economy, not only military |
+| AI Town Hall saving | none | `_saving_for_town_hall`; TH taken before weighted builds; Bank sales and generic training stop while saving; `_gold_reserve` keeps the next TH gold | This is the actual blocker: resources now reach 120/80/35 + 8g |
+| Late build order | random weights | after TH3: Siege Workshop -> one Catapult -> Military 3 -> Crossbowmen | Makes a capture possible in a 45-minute match |
+| AI ask buffer/price | player reserve, price from that reserve | `ai_ask_reserve` 30, ask ratio computed from the AI's own surplus | Player rules (1:1-5:1, Bank fallbacks) unchanged; AI-to-AI fills now happen |
+| AI buying | 60% chance, 15g reserve | 80% chance, 5g reserve, 30-unit cap | Small buys keep the book moving without draining Town Hall savings |
+| Army share | Baron/Warlord/Merchant 0.7/0.9/0.7 (round 1) | 1.0 / 1.0 / 1.0 | Attackers no longer fight with 70% of the garrison against a full defence; leaving home empty is now a real risk |
+| Defender meeting | meets at 1.0x estimate | `defend_meet_ratio` 0.8 | More road battles, without giving defenders a free win |
+| Capture ratio | 1.7 | 1.2 (siege only) | The AI tries a capture once it has a catapult |
+| AI attack ratios | Baron 1.8, Warlord 1.1, Merchant 1.3 | 1.5 / 1.0 / 1.2 | More early raids; attackers won ~40-50% in the final runs |
+| AI train class share | 0.4 | 0.7 | Infantry is trained before the AI stops to save |
+| Footman / Spearman | 7g + 3 iron / 7g + 2 wood + 2 iron | 5g + 2 iron / 5g + 2 wood + 1 iron | Melee is affordable next to the bowman |
+| Bowman | 5g + 3 wood | 7g + 4 wood | Removes the cost advantage that made it the only unit trained |
+| Crossbowman / Catapult / Siege Engine | 30g, 63g, 125g | 10g + 4 wood + 4 iron, 5g + 3/3/3, 40g + 20/16/20 | Late units must be trainable after a TH3 economy, not a pipe dream |
+| Military L2/L3 | 180/180/45 + 5g, 512/512/205 + 15g | 80/80/20 + 2g, 80/80/30 + 2g | TH3 unlocks crossbows within the 45-minute window |
+| Siege Workshop L1/L2 | 120/100/50, 563/450/225 + 5g | 80/60/30, 300/220/100 + 3g | A siege building after TH3 still leaves time to train a catapult |
+
+AI logic changes are confined to `scripts/ai/ai_controller.gd`; the order-book pricing helper gained
+an optional `reserve` argument in `scripts/sim/order_book.gd` and `Game.ai_set_asks` uses the AI
+buffer. No player-facing market rule changed.
+
+## After: 30 minutes
+
+6 seeds (1000-1005), player AI on. Captures still need the late game, so 0 here is expected.
+
+| seed | battles | raids | tiles | loot g | captures | market fills | TH2 | TH3 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1000 | 2 | 5 | 22 | 108 | 0 | 138 | 13m | - |
+| 1001 | 2 | 7 | 33 | 155 | 0 | 129 | 13m | 27m |
+| 1002 | 1 | 4 | 15 | 72 | 0 | 122 | 12m | - |
+| 1003 | 1 | 4 | 16 | 70 | 0 | 159 | 13m | 27m |
+| 1004 | 2 | 5 | 17 | 70 | 0 | 150 | 13m | 27m |
+| 1005 | 2 | 5 | 9 | 47 | 0 | 152 | 12m | 23m |
+
+Aggregate: 1.7 battles/match (10 total), attacker 1 / defender 9, 30 raids, 112 tiles, 522 g loot,
+850 order-book fills (0 Bank), TH2 in 6/6 towns at 12-13 min, TH3 in 4/6 towns at 23-27 min,
+units bowman 99 / spearman 62 / footman 75 / catapult 5.
+
+## After: 45 minutes
+
+| seed | length | battles | raids | tiles | loot g | captures | market fills | TH2 | TH3 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1000 | 45m | 5 | 10 | 49 | 275 | 0 | 247 | 13m | 32m |
+| 1001 | 38m | 4 | 9 | 37 | 167 | 1 | 182 | 13m | 27m |
+| 1002 | 45m | 6 | 9 | 36 | 174 | 0 | 253 | 12m | 32m |
+| 1003 | 39m | 7 | 5 | 28 | 121 | 1 | 197 | 13m | 29m |
+| 1004 | 40m | 7 | 6 | 35 | 175 | 1 | 207 | 13m | 28m |
+| 1005 | 45m | 3 | 9 | 36 | 212 | 0 | 267 | 12m | 30m |
+
+Aggregate: 5.3 battles/match (32 total), attacker 16 / defender 16 (50% attacker wins), 3 captures in
+3 seeds, 48 raids, 221 tiles, 1124 g loot, 1353 order-book fills (0 Bank), TH2 12-13 min, TH3 27-32
+min. Units trained: footman 216, spearman 183, bowman 171, crossbowman 17, catapult 19. No unit is
+over 50% of trained units and all four requested types see use. Three matches ended early at 38-40
+minutes because a town was captured; the 3-town victory condition was not reached, so there was no
+declared winner.
+
+## What improved / what is still open
+
+- TH2 is now reached by every AI (12-13 min); TH3 by most (27-32 min, target 20-28 is close but the
+  slowest seeds are 30-32). The Town Hall arc exists.
+- The order book has fills in all 12 measured seeds, and 850-1353 units-gold trades per run. Ask
+  ratios are 3-4:1, so the market is liquid without touching the player's reserved rules.
+- Attacks and defences are near parity in the 45-minute run (50% attacker wins). In the 30-minute
+  run defenders still win 9 of 10 field battles; early armies are small and the defender gets the
+  full garrison, so the first battles remain defender-favoured. This is a reasonable early-game
+  pressure curve, but it is not yet the 35-50% target at 30 minutes.
+- Captures now happen (3/6 45-minute seeds) once the Siege Workshop and Catapult are up. No AI reached
+  a 3-town win in these 6 seeds; the captured town plus the 60 s hold is the next thing to watch.
+- Crossbows (17) and catapults (19) see use, but only in the last ~10 minutes. The 30-minute run has
+  catapults but no crossbows yet.
+
+## Tests updated for intentional number changes
+
+- `test_buildings.gd`, `test_balance_pass.gd`, `test_pacing.gd`: TH/plot/queue/Military/Siege/unit
+  cost and time values.
+- `test_raids_v2.gd`, `test_raids_v3.gd`, `test_armies.gd`: Town Hall build times now 45/90/90 s,
+  so repair/smoulder expectations are 18/27, 36/54 instead of 72/108, 144/216.
+- `test_ai.gd`: opening now has two Woodcutters and two Quarries; Town Hall is taken as soon as it
+  is affordable; Baron ratio is 1.5 and capture is allowed at 1.2 with siege.
+- `test_walls.gd`: the raid-wall check still wins once the opening is complete and TH2 is not
+  affordable.
+- `test_advisor_report.gd`: unit cost value changed with the new gold/iron/wood costs.
+- `test_build_mode.gd`, `test_phase_d_ui.gd`, `test_selection_actions.gd`, `test_main_scene.gd`:
+  plot cap is 8 at TH1 and build queue is 3/4/5.
+- `test_military.gd`, `test_military_building.gd`, `test_defs.gd`, `test_gold_only.gd`: new
+  Footman/Spearman/Bowman, Crossbowman, Catapult, Siege Engine, Military L2/L3 and Siege Workshop
+  prices/times.
+
+Full suite: `GODOT=/workspace/godot/godot ./tools/run_tests.sh` is green (569/569).
+
+## Next ideas (not done here)
+
+1. The 30-minute field battle is still defender-heavy. Raise the AI's early strike force or lower
+   `defend_meet_ratio` further only in the first 10 minutes.
+2. Close the last TH3 gap (seeds at 30-32 min) by making the second/third producer upgrade cheaper,
+   or give the AI a second build queue at TH2 (already 4 slots; the bottleneck is stock).
+3. Captures are working but the 3-town win is rare. Watch the 60 s capture hold and the attacker's
+   reinforcement behaviour in the 38-45 minute window.
+4. Crossbows only appear after Military 3; consider moving one crossbow unlock to Military 2 if
+   players want a ranged answer before the max Town Hall.

@@ -32,16 +32,16 @@ Cost = base x 1.6^level; build time = 12 s x 1.5^level. One build queue (+1 at T
 - Embassy L1–3: alliances, 1/2/2 ally slots.
 
 ## 4. Units (cost W/S/I/G + gold, upkeep grain/min, HP, armour, damage, range, accuracy, speed m/s, carry, train time, req)
-- Footman 4/2/3/1 +0g, 0.1, 100, 2, 11–15, melee, -, 5, 4, 20s, Barracks 1
+- Footman 0/0/2/0 +5g, 0.6, 100, 2, 11–15, melee, -, 5, 4, 4s, Military 1
 - Trained Footman 6/3/6/2 +1g, 0.1, 140, 4, 14–18, melee, -, 5, 5, 30s, Barracks 3
-- Spearman 5/1/4/1 +0g, 0.1, 110, 3, 10–14 reach 2 m, strikes first, x2 vs siege, 5, 3, 22s, Barracks 1
+- Spearman 2/0/1/0 +5g, 0.6, 110, 3, 10–14 reach 2 m, strikes first, x2 vs siege, 5, 3, 4s, Military 1
 - Trained Spearman 7/2/7/2 +1g, 0.1, 150, 5, 13–17 reach 2 m, x2 vs siege, 5, 4, 32s, Barracks 3
-- Bowman 6/0/2/1 +0g, 0.1, 75, 0, 8–12, 20 m, 58%, 6, 2, 20s, Range 1
+- Bowman 4/0/0/0 +7g, 0.6, 75, 0, 8–12, 20 m, 58%, 6, 2, 5s, Military 1
 - Skilled Bowman 8/0/4/2 +1g, 0.1, 80, 1, 10–14, 24 m, 70%, 6, 3, 30s, Range 3
-- Crossbowman 5/1/7/2 +1g, 0.1, 90, 3, 18–24 every 2.5 s, 18 m, 70%, 4.5, 3, 30s, Range 2 + Blacksmith 2
+- Crossbowman 4/0/4/0 +10g, 1.2, 90, 3, 18–24 every 2.5 s, 18 m, 70%, 4.5, 3, 7s, Military 3
 - Skilled Arbalest 7/2/11/2 +2g, 0.2, 110, 4, 26–34 every 3 s ignores 50% armour, 22 m, 80%, 4, 3, 40s, Range 4
-- Short-range Catapult 15/12/6/3 +2g, 0.3, 200, 2, 60 to units (2 m splash, falloff, max 4 hit) or 150 to walls/buildings, 30 m, 40%, 3, 0, 60s, Siege 1; can't breach walls L3+ alone
-- Siege Engine (covered ram) 25/15/15/4 +4g, 0.4, 450, 8, 300 to walls/gates/buildings only, melee, 2.5, 0, 90s, Siege 3
+- Short-range Catapult 3/3/3/0 +5g, 2.0, 200, 2, 60 to units (2 m splash, falloff, max 4 hit) or 150 to walls/buildings, 30 m, 40%, 3, 0, 8s, Siege 1; can't breach walls L3+ alone
+- Siege Engine (covered ram) 20/16/20/0 +40g, 3.0, 450, 8, 300 to walls/gates/buildings only, melee, 2.5, 0, 20s, Siege 2
 Combat: damage = uniform roll - armour (min 1). Real projectiles; a miss deviates and can hit someone else. Units target nearest enemy. Spears beat melee charge, archers beat slow units, catapults beat clumps, melee beats archers once closed. Wall defenders +25% range, -50% ranged damage taken. Gate HP = 40% of wall HP, default breach point. Combat v2 counter matrix, free volleys, stances and battle reports: section 23 (`data/combat.json`).
 
 ## 5. Marches, raids, captures
@@ -329,8 +329,8 @@ panel's quick amounts scale by the same factor: gift 10, direct offer 20 for 10,
 All values live in `data/economy.json` (buildings, levels, outputs, plots, raid/repair, speeds, start).
 `data/buildings.json` and the `economy` / `start` blocks of `resources.json` are gone.
 
-- **Plots:** 6 inside + 10 outside per town; zoned: raw production (Woodcutter, Quarry, Iron Mine, Farm) outside only, economic and civic buildings inside the walls only; Town Hall and Wall use none.
-  Buildable plots TH1/2/3: 5/9/13 (top bar "Plots 4/5"). A plot under construction counts as used.
+- **Plots:** 8 inside + 12 outside per town; zoned: raw production (Woodcutter, Quarry, Iron Mine, Farm) outside only, economic and civic buildings inside the walls only; Town Hall and Wall use none.
+  Buildable plots TH1/2/3: 8/12/16 (top bar "Plots 4/8"). A plot under construction counts as used.
 - **Level cap:** no building above the Town Hall's level. Siege Workshop needs the Town Hall at its max level (TH3, §24);
   Embassy needs TH2. All buildings except producers are unique (one per town).
 - **Outputs/min** (L1/L2/L3, +25% on an outside plot, 0 while burned or under construction):
@@ -340,9 +340,9 @@ All values live in `data/economy.json` (buildings, levels, outputs, plots, raid/
 - **Costs W/S/I/G and times:** as in the spec section 2-3. Production L1: Woodcutter 15/10,
   Quarry 20/5, Farm 15/10, Iron Mine 20/15; L2 60/40/10, L3 150/120/40/30; 20 / 45 / 90 s.
   Economic 30/25/5, 80/60/20, 180/150/50/40; 30 / 60 / 120 s. Other buildings and the Wall use
-  30 / 60 / 120 s (not in the spec). TH2 200/150/40 in 90 s, TH3 500/400/120/100 in 180 s.
+  30 / 60 / 120 s (not in the spec). TH2 120/80/35 + 8g in 45 s, TH3 240/180/70 + 15g in 90 s.
   **Tuned:** Military (was Barracks) L1 is **10/30** (spec 30/30) so the section 9 order is affordable at 4:30.
-- **Build queue:** 2 parallel builds at TH1/TH2, 3 at TH3 (needed for the 0:00 Woodcutter + Quarry).
+- **Build queue:** 3 parallel builds at TH1, 4 at TH2, 5 at TH3 (Round 2: the extra slot keeps repairs from blocking the late Military/Siege Workshop).
 - **Demolish:** free and instant, refunds 50% of the wood and stone of all its levels, frees the plot.
   Blocked while the plot has a queued build (cancel first; cancelling a new build frees the plot).
 - **Storage:** TH 300/800/2000 per resource + Storehouse 300/700/1500. Gold is uncapped.
@@ -351,19 +351,19 @@ All values live in `data/economy.json` (buildings, levels, outputs, plots, raid/
   Population and Houses are removed (no pop cap on training).
 - **Raids:** raiders loot and burn EVERY built outside plot they spend 8 s on
   (`raid_burn_time_s`); the default target list is the 3 richest, an explicit order can list up to 5 plots across towns. Burned buildings produce / work at level 0 until repaired.
-  Repair: 50% of the current level's cost, resources only, uses a queue slot. Downtime = the defender's next Town Hall build time (TH1 90s, TH2/TH3 180s), split 60% smoulder + 40% repair.
+  Repair: 50% of the current level's cost, resources only, uses a queue slot. Downtime = the defender's next Town Hall build time (TH1 45s, TH2/TH3 90s), split 60% smoulder + 40% repair.
 - **Capture:** every building -1 level, down to L1 (a Wall at 0 stays 0); unfinished buildings are lost.
 - **Units:** gates per §24: Military L2 Trained Footman/Spearman and Skilled Bowman, L3
   Crossbowman, L4 Skilled Arbalest, Siege Workshop L2 Siege Engine; Military L3
   -25% train time (`train_time_mult`) and +1 army cap, L4 +1 more. Start garrison 4 footmen. Costs/upkeep are E2.
 - **Market:** Quick Swap 3:1, 2:1 at Market L3 (`ai.json` `trade.swap_ratio*`).
 - **Speeds:** 1x / 2x / 4x on keys 1 / 2 / 3. AI grace period 6:00 (`player_grace_period` 360).
-- **AI:** opening Woodcutter, Quarry, Market, Farm, Military (`ai.json` `opening`); then
-  production buildings up to `max_producers_by_town_hall` [4, 6, 8] on outside plots; with plots
-  full it saves for the next Town Hall; repairs burned plots; personality weights pick the rest.
-- **Pacing note:** the first five minutes play out (tests/test_pacing.gd). With 5 TH1 plots and one
-  Woodcutter (7.5 wood/min) TH2 (200 wood) lands around 30 minutes, not the 12-15 target; the next
-  tuning pass should lower TH2's cost or raise TH1 output.
+- **AI:** opening 2 Woodcutters, 2 Quarries, Iron Mine, Market, Farm, Military (`ai.json` `opening` + `opening_counts`); then
+  production buildings up to `max_producers_by_town_hall` [6, 8, 9] on outside plots; it saves for the
+  next Town Hall and stops Bank liquidation/training while saving; repairs burned plots; personality weights pick the rest.
+- **Pacing note (Round 2):** the first five minutes play out (tests/test_pacing.gd). Two Woodcutters,
+  two Quarries and the Town Hall priority put TH2 at 12-13 min and TH3 at 27-32 min in the 45-minute
+  AI harness; the scripted player build order reaches TH2 at ~8 min and TH3 at ~18 min.
 
 ## 20. Phase E3: fog, Watchtower intel and advisor reports (E3a + E3b)
 
@@ -509,10 +509,32 @@ Data lives in `data/combat.json`, read through `Combat` (`scripts/sim/combat.gd`
 
 ## 24. Military building (issue #158)
 
-- **One Military building** (`military`, model `bld_military`) replaces the Barracks and the Archery Range. Inside plot, unique, max level 4. Costs W/S/I/G and time (Barracks curve plus a new L4): L1 10/30 in 30 s, L2 180/180/45 + 5g in 90 s, L3 512/512/205 + 15g in 204 s, **L4 900/900/400 + 30g in 300 s**. Town Hall needed per level 1/2/3/3 (`town_hall_for_level`), so L4 is reachable at TH3.
+- **One Military building** (`military`, model `bld_military`) replaces the Barracks and the Archery Range. Inside plot, unique, max level 4. Costs W/S/I/G and time (Barracks curve plus a new L4): L1 10/30 in 30 s, L2 80/80/20 + 2g in 45 s, L3 80/80/30 + 2g in 45 s, **L4 900/900/400 + 30g in 300 s** (Round 2 lowered L2/L3 so a max-Town-Hall AI can unlock crossbows before 45 min). Town Hall needed per level 1/2/3/3 (`town_hall_for_level`), so L4 is reachable at TH3.
 - **Unlocks:** L1 Footman, Spearman, Slinger, Bowman; L2 Trained Footman, Trained Spearman, Skilled Bowman and the Military Intelligence research; L3 Crossbowman, -25% train time and +1 army cap; L4 Skilled Arbalest and +1 army cap (`army_cap_military_from` 3: cap 2/2/3/4).
 - **One shared training queue** for every ground unit (`Military.queue_of(town, "military")`, 30 batches). Parallel slots **8/14/20/26** by level (was 5/10/15 per building on two buildings) so a mixed army trains about as fast as before.
 - **Train screen:** units grouped Infantry / Ranged, each card shows cost, train time and a Combat v2 counter hint (`Combat.counter_hint`, e.g. Footman "Strong vs slingers, archers · weak vs ..."); the tooltip adds the role.
 - **Military Intelligence** is researched at the Military L2 (`intel.research.military_intelligence.at` = `military`, `needs_level` 2). The Military has a Research button. Spy Network and Royal Cartographers stay at the Watchtower.
-- **Siege Workshop** needs the Town Hall at its max level for every level (`needs_max_town_hall`; tooltip "Needs Town Hall 3"). The AI goes through the same build check.
+- **Siege Workshop** needs the Town Hall at its max level for every level (`needs_max_town_hall`; tooltip "Needs Town Hall 3"). L1 80/60/30 in 20 s, L2 300/220/100 + 3g in 60 s. The AI goes through the same build check and builds it before Military 3 after TH3.
 - **AI build weights:** Baron military 4, Warlord 6, Merchant 3 (the old Barracks + Archery Range weights summed). The opening ends with the Military.
+
+
+## 25. Round 2 balance (this branch)
+
+The 30/45-minute AI harness (`tools/playtest.sh`) drove these changes; the full table and reasoning
+are in `docs/PLAYTEST_REPORT.md`.
+
+- **Town Hall reachability:** TH2 120W/80S/35I + 8g in 45 s; TH3 240W/180S/70I + 15g in 90 s.
+  Plot caps 8/12/16. TH1 opening now includes two Woodcutters and two Quarries; producer cap 6/8/9.
+  The AI keeps the next Town Hall's gold and resources, stops Bank liquidation and generic training
+  while saving, and takes the Town Hall before discretionary builds.
+- **Order book:** AI asks use a 30-unit buffer above the player reserve and are priced from that
+  surplus (`ai_ask_reserve`), so AI-to-AI fills happen without changing the player's 1:1-5:1 band
+  or the Bank fallbacks.
+- **Late game:** after TH3 the AI builds a Siege Workshop first, trains one Catapult and then
+  upgrades Military 3 for Crossbowmen. Captures were 3/6 seeds in the final 45-minute run.
+- **Units:** Footman 5g + 2 iron; Spearman 5g + 2 wood + 1 iron; Bowman 7g + 4 wood;
+  Crossbowman 10g + 4 wood + 4 iron; Catapult 5g + 3/3/3; Siege Engine 40g + 20/16/20.
+  AI class share is 0.7 infantry, and the train weights include crossbows.
+- **Combat/AI:** attackers send the whole garrison, defenders meet when their power is at least
+  0.8x the estimate, capture ratio 1.2. In the final 45-minute run attackers won 16 of 32 road
+  battles (50%).

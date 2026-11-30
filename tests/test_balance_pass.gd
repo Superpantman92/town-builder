@@ -120,10 +120,10 @@ func test_twenty_unit_army_eats_at_least_twelve_grain_per_minute() -> void:
 # --- 3) Upgrades -----------------------------------------------------------
 
 func test_town_hall_2_and_3_costs_and_times() -> void:
-	assert_eq(Town.level_cost("town_hall", 2), {"wood": 384.0, "stone": 288.0, "iron": 128.0, "gold": 30.0})
-	assert_eq(Town.level_time("town_hall", 2), 180.0)
-	assert_eq(Town.level_cost("town_hall", 3), {"wood": 1024.0, "stone": 832.0, "iron": 288.0, "gold": 80.0})
-	assert_eq(Town.level_time("town_hall", 3), 360.0)
+	assert_eq(Town.level_cost("town_hall", 2), {"wood": 120.0, "stone": 80.0, "iron": 35.0, "gold": 8.0})
+	assert_eq(Town.level_time("town_hall", 2), 45.0)
+	assert_eq(Town.level_cost("town_hall", 3), {"wood": 240.0, "stone": 180.0, "iron": 70.0, "gold": 15.0})
+	assert_eq(Town.level_time("town_hall", 3), 90.0)
 
 
 func test_l2_and_l3_costs_and_times_follow_the_multipliers() -> void:
@@ -137,8 +137,8 @@ func test_l2_and_l3_costs_and_times_follow_the_multipliers() -> void:
 		"stonemason": [{"wood": 180.0, "stone": 135.0, "iron": 45.0, "gold": 5.0}, 90.0],
 		"foundry": [{"wood": 180.0, "stone": 135.0, "iron": 45.0, "gold": 5.0}, 90.0],
 		"mill": [{"wood": 180.0, "stone": 135.0, "iron": 45.0, "gold": 5.0}, 90.0],
-		"military": [{"wood": 180.0, "stone": 180.0, "iron": 45.0, "gold": 5.0}, 90.0],
-		"siege_workshop": [{"wood": 563.0, "stone": 450.0, "iron": 225.0, "gold": 5.0}, 90.0],
+		"military": [{"wood": 80.0, "stone": 80.0, "iron": 20.0, "gold": 2.0}, 45.0],
+		"siege_workshop": [{"wood": 300.0, "stone": 220.0, "iron": 100.0, "gold": 3.0}, 60.0],
 		"blacksmith": [{"wood": 225.0, "stone": 225.0, "iron": 90.0, "gold": 5.0}, 90.0],
 		"market": [{"wood": 180.0, "stone": 113.0, "iron": 23.0, "gold": 5.0}, 67.5],
 		"embassy": [{"wood": 360.0, "stone": 360.0, "iron": 90.0, "gold": 5.0}, 90.0],
@@ -158,7 +158,7 @@ func test_l2_and_l3_costs_and_times_follow_the_multipliers() -> void:
 		"stonemason": [{"wood": 461.0, "stone": 384.0, "iron": 154.0, "gold": 15.0}, 204.0],
 		"foundry": [{"wood": 461.0, "stone": 384.0, "iron": 154.0, "gold": 15.0}, 204.0],
 		"mill": [{"wood": 461.0, "stone": 384.0, "iron": 154.0, "gold": 15.0}, 204.0],
-		"military": [{"wood": 512.0, "stone": 512.0, "iron": 205.0, "gold": 15.0}, 204.0],
+		"military": [{"wood": 80.0, "stone": 80.0, "iron": 30.0, "gold": 2.0}, 45.0],
 		"blacksmith": [{"wood": 563.0, "stone": 563.0, "iron": 307.0, "gold": 15.0}, 204.0],
 		"market": [{"wood": 410.0, "stone": 307.0, "iron": 38.0, "gold": 15.0}, 153.0],
 		"watchtower": [{"wood": 640.0, "stone": 768.0, "iron": 358.0, "gold": 15.0}, 204.0],
@@ -175,7 +175,7 @@ func test_l2_and_l3_costs_and_times_follow_the_multipliers() -> void:
 
 
 func test_raid_downtime_still_follows_the_town_hall_build_time() -> void:
-	for case: Array in [[1, 180.0], [2, 360.0], [3, 360.0]]:
+	for case: Array in [[1, 45.0], [2, 90.0], [3, 90.0]]:
 		town.set_level("town_hall", int(case[0]))
 		var total: float = float(case[1])
 		assert_almost_eq(Economy.raid_downtime_s(town), total, 0.001, "TH%d" % int(case[0]))
@@ -190,7 +190,7 @@ func test_twenty_plots_and_the_new_caps() -> void:
 	assert_eq(town.plots.size(), 20)
 	assert_eq(town.inside_plots().size(), 8)
 	assert_eq(town.outside_plots().size(), 12)
-	for pair: Array in [[1, 7], [2, 11], [3, 15]]:
+	for pair: Array in [[1, 8], [2, 12], [3, 16]]:
 		town.set_level("town_hall", int(pair[0]))
 		assert_eq(town.plot_cap(), int(pair[1]), "TH%d" % int(pair[0]))
 
@@ -234,9 +234,9 @@ func test_town_layout_places_all_twenty_plots_on_their_rings() -> void:
 
 func test_cheap_unit_cost_table() -> void:
 	var expected: Dictionary = {
-		"footman": [7, {"stone": 0.0, "iron": 3.0, "wood": 0.0}],
-		"spearman": [7, {"stone": 0.0, "iron": 2.0, "wood": 2.0}],
-		"bowman": [5, {"stone": 0.0, "iron": 0.0, "wood": 3.0}],
+		"footman": [5, {"stone": 0.0, "iron": 2.0, "wood": 0.0}],
+		"spearman": [5, {"stone": 0.0, "iron": 1.0, "wood": 2.0}],
+		"bowman": [7, {"stone": 0.0, "iron": 0.0, "wood": 4.0}],
 		"slinger": [3, {"stone": 3.0, "iron": 0.0, "wood": 0.0}],
 	}
 	for u: String in expected:
@@ -248,8 +248,8 @@ func test_cheap_unit_cost_table() -> void:
 
 func test_trained_skilled_and_siege_costs_are_125_percent_in_gold() -> void:
 	var expected_gold: Dictionary = {
-		"trained_footman": 25, "trained_spearman": 25, "crossbowman": 30,
-		"skilled_bowman": 28, "skilled_arbalest": 56, "catapult": 63, "siege_engine": 125,
+		"trained_footman": 25, "trained_spearman": 25, "crossbowman": 10,
+		"skilled_bowman": 28, "skilled_arbalest": 56, "catapult": 5, "siege_engine": 40,
 	}
 	for u: String in expected_gold:
 		var d: Dictionary = Defs.unit(u)
@@ -259,8 +259,8 @@ func test_trained_skilled_and_siege_costs_are_125_percent_in_gold() -> void:
 	# Resource add-ons are unchanged from the old table.
 	assert_eq(float(Defs.unit("trained_footman")["cost"]["wood"]), 2.0)
 	assert_eq(float(Defs.unit("trained_footman")["cost"]["iron"]), 8.0)
-	assert_eq(float(Defs.unit("catapult")["cost"]["stone"]), 15.0)
-	assert_eq(float(Defs.unit("siege_engine")["cost"]["iron"]), 30.0)
+	assert_eq(float(Defs.unit("catapult")["cost"]["stone"]), 3.0)
+	assert_eq(float(Defs.unit("siege_engine")["cost"]["iron"]), 20.0)
 
 
 func test_income_values_are_back_to_10_20_40_and_10_20() -> void:

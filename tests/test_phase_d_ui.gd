@@ -34,7 +34,7 @@ func test_layout_hooks() -> void:
 	var plots: Label = ui.top_bar.find_child("Plots", true, false)
 	assert_not_null(plots, "plots counter in the top bar")
 	ui.top_bar.call("refresh")
-	assert_eq(plots.text, "Plots 0/7")
+	assert_eq(plots.text, "Plots 0/8")
 	ui.select(ActionCatalog.sel_site("player"))
 	assert_eq(ui.grid.get_child_count(), 3, "town centre: Build Population, Upgrade and Bank (#144, #141)")
 	assert_eq(ui.grid.columns, 5, "two rows of five")
@@ -242,7 +242,7 @@ func test_plot_opens_the_build_grid_with_reasons() -> void:
 	assert_false(tab._rows.has("town_hall"), "no plot for the Town Hall")
 	assert_false(tab._rows.has("military"), "military buildings are inside only")
 	assert_false(tab._rows.has("sawmill"), "economic buildings are inside only")
-	assert_string_contains(tab._header.text, "Plots 0/7")
+	assert_string_contains(tab._header.text, "Plots 0/8")
 	assert_eq((tab._rows["woodcutter"]["button"] as Button).text, "Build")
 	for b: String in ["sawmill", "market", "military", "embassy", "storehouse", "siege_workshop"]:
 		assert_false(tab._rows.has(b), "%s goes inside the walls: not offered outside" % b)
@@ -255,10 +255,10 @@ func test_plot_opens_the_build_grid_with_reasons() -> void:
 	assert_eq(Sfx.coins, coins + 1, "queuing construction plays one clink")
 	assert_eq(t.plots[plot]["building"], "woodcutter", "one click builds on that plot")
 	assert_eq(tab.plot_index, -1, "back to the town overview")
-	for b: String in ["quarry", "farm", "iron_mine", "military", "sawmill", "stonemason"]:
+	for b: String in ["quarry", "farm", "iron_mine", "military", "sawmill", "stonemason", "mill"]:
 		t.set_level(b, 1)
 	tab.show_plot(t.free_plot(true))
-	assert_string_starts_with((tab._rows["storehouse"]["button"] as Button).tooltip_text, "Plots 7/7")
+	assert_string_starts_with((tab._rows["storehouse"]["button"] as Button).tooltip_text, "Plots 8/8")
 	assert_false(tab._rows.has("woodcutter"), "production goes outside: not offered inside")
-	assert_string_starts_with((tab._rows["siege_workshop"]["button"] as Button).tooltip_text, "Plots 7/7")
+	assert_string_starts_with((tab._rows["siege_workshop"]["button"] as Button).tooltip_text, "Plots 8/8")
 	Game.paused = false

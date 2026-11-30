@@ -1392,8 +1392,13 @@ func ai_set_asks(town_id: String, force: bool = false) -> int:
 			return 0
 	_ai_ask_at[town_id] = clock + float(OrderBook.config().get("ai_ask_interval_s", 30.0))
 	var count: int = 0
+	var ask_reserve: int = int(OrderBook.config().get("ai_ask_reserve", -1))
 	for r: String in Bank.RESOURCES:
-		order_book.set_ask(town_id, r, OrderBook.suggested_ratio(t, r))
+		# Grain keeps its upkeep reserve so AI towns cannot sell themselves
+		# into a famine; the other resources use the AI's smaller buffer,
+		# which keeps the order book liquid while the player rules stay put.
+		var reserve: int = ask_reserve if r != "grain" else -1
+		order_book.set_ask(town_id, r, OrderBook.suggested_ratio(t, r, reserve), reserve)
 		count += 1
 	return count
 
@@ -1991,7 +1996,7 @@ func ai_buy_needs(town_id: String, force: bool = false) -> bool:
 	var t: Town = town(town_id)
 	if t == null:
 		return false
-	if not force and rng.randf() > 0.6:
+	if not force and rng.randf() > float(OrderBook.config().get("ai_buy_chance", 0.6)):
 		return false
 	var res: String = Trade.deficit(t)
 	if res == "" or not Bank.RESOURCES.has(res):
@@ -2005,7 +2010,7 @@ func ai_buy_needs(town_id: String, force: bool = false) -> bool:
 	var target: float = floorf(OrderBook.default_reserve(t, res) - float(t.stock.get(res, 0.0)))
 	if target < 1.0:
 		return false
-	var amount: float = floorf(minf(target, float(cfg.get("ai_buy_max", 20.0))))
+	var amount: float = floorf(minf(target, float(cfg.get("ai_buy_max", 30.0))))
 	amount = floorf(minf(amount, OrderBook.room(t, res)))
 	if amount < 1.0:
 		return false

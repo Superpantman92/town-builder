@@ -44,30 +44,34 @@ func test_fix_deficit_picks_lowest_stock() -> void:
 ## Opening done, Town Hall 2, a little stock.
 func _open(t: Town) -> void:
 	for b: String in (Defs.ai["opening"] as Array):
-		t.set_level(b, 1)
+		if t.count_of(b) == 0:
+			t.set_level(b, 1)
+	for b: String in ["woodcutter", "quarry"]:
+		while t.count_of(b) < AiController.opening_wanted(b):
+			var plot: int = t.free_plot_for(b)
+			assert_gte(plot, 0)
+			assert_true(t.start_build(plot, b))
+	t.advance_queue(1000.0)
 	t.set_level("town_hall", 2)
 	for r: String in Defs.RESOURCE_IDS:
 		t.stock[r] = maxf(float(t.stock[r]), 100.0)
 
 
-func test_ai_opening_fills_the_plots_then_saves_for_the_town_hall() -> void:
+func test_ai_opening_fills_the_plots_then_takes_the_town_hall() -> void:
 	var t: Town = Game.town("baron")
+	for b: String in (Defs.ai["opening"] as Array):
+		if t.count_of(b) == 0:
+			t.set_level(b, 1)
+	for b: String in ["woodcutter", "quarry"]:
+		while t.count_of(b) < AiController.opening_wanted(b):
+			t.start_build(t.free_plot_for(b), b)
+	t.advance_queue(1000.0)
+	assert_true(AiController.opening_done(t))
 	for r: String in Defs.RESOURCE_IDS:
 		t.stock[r] = 200.0
+	Treasury.add(t, 300)
 	var ai: AiController = Game.ai["baron"]
-	for i: int in 20:
-		ai.fix_deficit(t)
-		ai.spend_build(t)
-		t.advance_queue(1000.0)
-	for b: String in (Defs.ai["opening"] as Array):
-		assert_gte(t.count_of(b), 1, b)
-	assert_eq(t.plots_used(), 7)
-	assert_eq(ai.spend_build(t), "", "plots 7/7: saving for Town Hall 2")
-	t.stock["wood"] = 400.0
-	t.stock["stone"] = 400.0
-	t.stock["iron"] = 400.0
-	t.stock["gold"] = 300
-	assert_eq(ai.spend_build(t), "town_hall")
+	assert_eq(ai.spend_build(t), "town_hall", "an affordable Town Hall is taken before discretionary builds")
 
 
 func test_training_keeps_grain_positive() -> void:
@@ -85,8 +89,9 @@ func test_mode_by_ratio() -> void:
 	assert_eq(ai.choose_mode(2.0, false, false, false), Army.Mode.RAID)
 	assert_eq(ai.choose_mode(2.0, true, false, false), Army.Mode.CAPTURE)
 	var baron: AiController = Game.ai["baron"]
-	assert_eq(baron.choose_mode(1.7, false, false, false), -1, "Baron needs > 1.8")
-	assert_eq(baron.choose_mode(1.9, false, false, false), Army.Mode.RAID)
+	assert_eq(baron.choose_mode(1.4, false, false, false), -1, "Baron needs > 1.5")
+	assert_eq(baron.choose_mode(1.6, false, false, false), Army.Mode.RAID)
+	assert_eq(ai.choose_mode(1.3, true, false, false), Army.Mode.CAPTURE, "siege unlocks captures at 1.2")
 
 
 func test_grace_period_protects_player() -> void:
