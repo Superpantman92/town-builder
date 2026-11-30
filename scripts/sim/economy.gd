@@ -6,7 +6,7 @@ extends RefCounted
 ## Nothing produces until its building exists and the Town Hall itself
 ## produces nothing. Production and economic buildings make their output by
 ## level, +25% on an outside plot, 0 while burned. The only flat income is
-## the Town Hall's taxes (0 / 10 / 20 silver per minute; 10 silver = 1 gold).
+## the Town Hall's taxes (0 / 1 / 2 gold per minute).
 
 const PRODUCED: Array[String] = ["wood", "stone", "iron", "grain"]
 const TOOL_FOR: Dictionary = {"wood": "axes", "stone": "picks", "iron": "picks", "grain": "ploughs"}
@@ -149,14 +149,14 @@ static func gold_upkeep(town: Town) -> float:
 ## True while gold is at 0 and at least one unit is owed wages. These units
 ## fight at reduced damage and no new units train until gold comes in.
 static func wages_unpaid(town: Town) -> bool:
-	return float(town.stock.get("gold", 0.0)) <= 0.0 and gold_upkeep(town) > 0.0
+	return Treasury.gold(town) <= 0 and gold_upkeep(town) > 0.0
 
 
-## Flat Town Hall taxes, silver per minute.
+## Flat Town Hall taxes, gold per minute.
 static func taxes(town: Town) -> float:
 	if town.is_fort:
 		return 0.0
-	return float(Defs.effect_at("town_hall", "taxes_silver_per_min", town.level("town_hall"), 0.0))
+	return float(Defs.effect_at("town_hall", "taxes_gold_per_min", town.level("town_hall"), 0.0))
 
 
 ## Net change per minute for every resource (grain minus unit and civilian
@@ -183,6 +183,36 @@ static func cap(town: Town, resource: String) -> float:
 	if String(Defs.resources[resource].get("capped_by", "")) == "":
 		return INF
 	return storage_cap(town)
+
+
+## Total time a burned tile is offline (smoulder + repair), derived from the
+## defender's NEXT Town Hall level so it follows the building data. At the
+## max Town Hall level it uses the max level's build time. Game seconds at
+## 1x; the world clock applies the game-speed multiplier like every timer.
+static func raid_downtime_s(town: Town) -> float:
+	if town == null:
+		return 0.0
+	var cfg: Dictionary = Defs.econ("raid_downtime")
+	if String(cfg.get("match", "town_hall_next_level")) != "town_hall_next_level":
+		return 0.0
+	var levels: Array = Defs.building("town_hall").get("levels", [])
+	if levels.is_empty():
+		return 0.0
+	var current: int = maxi(int(town.level("town_hall")), 1)
+	var next: int = mini(current + 1, levels.size())
+	var build_time: float = float((levels[next - 1] as Dictionary).get("time", 0.0))
+	return maxf(0.0, build_time * float(cfg.get("mult", 1.0)))
+
+
+## First part of the downtime: the tile smoulders and no repair may start.
+static func raid_smoulder_s(town: Town) -> float:
+	var share: float = clampf(float((Defs.econ("raid_downtime") as Dictionary).get("smoulder_share", 0.0)), 0.0, 1.0)
+	return raid_downtime_s(town) * share
+
+
+## Remaining downtime once the smoulder ends: the repair job's duration.
+static func raid_repair_s(town: Town) -> float:
+	return maxf(0.0, raid_downtime_s(town) - raid_smoulder_s(town))
 
 
 ## True when the Storehouse is high enough to work as the Hideout.
@@ -248,10 +278,11 @@ static func tick(town: Town, dt: float, rng: RandomNumberGenerator) -> Array[Str
 	return deserted
 
 
-## The treasury holds whole silver only. Fractional income accrues on the town
-## and is credited once it crosses 1s; a fractional charge likewise waits for
-## the next whole silver. If the treasury is empty the unpaid remainder is
-## dropped (wages are already handled by wages_unpaid / desertion).
+## The treasury holds whole gold only. Fractional income accrues on the town
+## and is credited once it crosses 1g; a fractional charge likewise waits for
+## the next whole gold. If the treasury is empty the unpaid remainder is
+## dropped (wages are already handled by wages_unpaid / desertion). Each whole
+## credit/debit goes through Treasury.
 static func _tick_treasury(town: Town, delta: float) -> void:
 	town.gold_remainder += delta
 	var whole: int = 0
@@ -262,12 +293,10 @@ static func _tick_treasury(town: Town, delta: float) -> void:
 	if whole == 0:
 		return
 	town.gold_remainder -= float(whole)
-	var current: int = int(town.stock.get("gold", 0))
 	if whole > 0:
-		town.stock["gold"] = current + whole
+		Treasury.add(town, whole)
 	else:
-		var paid: int = mini(-whole, current)
-		town.stock["gold"] = current - paid
+		var paid: int = Treasury.take(town, -whole)
 		if paid < -whole:
 			town.gold_remainder = 0.0
 
@@ -312,9 +341,10 @@ static func _desert_one(town: Town, wage_only: bool) -> String:
 		var d: Dictionary = Defs.unit(u)
 		if wage_only and float(d.get("gold_upkeep", 0.0)) <= 0.0:
 			continue
-		var value: float = 0.0
-		for r: String in (d.get("cost", {}) as Dictionary):
-			value += float(d["cost"][r])
+		var cost: Dictionary = d.get("cost", {})
+		var value: float = float(Treasury.cost_gold(cost))
+		for r: String in ["wood", "stone", "iron", "grain"]:
+			value += float(cost.get(r, 0.0))
 		if value < pick_value:
 			pick_value = value
 			pick = u

@@ -106,16 +106,20 @@ func _ready() -> void:
 	ex.add_child(_lbl("Exchange"))
 	_ex_amt = _spin(ex, 10)
 	_ex_res = _options(ex, RES)
-	_btn(ex, "Buy", "Buy at the market price (5% spread)", func() -> bool:
+	_btn(ex, "Buy", "Buy from the Bank at 130% of the market price (rounded up)", func() -> bool:
 		var r: String = RES[_ex_res.selected]
 		var a: float = _ex_amt.value
 		var reason: String = Game.exchange_block_reason(Game.PLAYER_TOWN, r, a, true)
 		return _say(reason == "" and Game.exchange_trade(Game.PLAYER_TOWN, r, a, true), "Bought", reason if reason != "" else "Can't buy"), true)
-	_btn(ex, "Sell", "Sell at the market price (5% spread)", func() -> void:
+	_btn(ex, "Sell", "Sell at the market price in gold (spread falls with Market level)", func() -> void:
 		var r: String = RES[_ex_res.selected]
 		var a: float = _ex_amt.value
 		var reason: String = Game.exchange_block_reason(Game.PLAYER_TOWN, r, a, false)
 		_say(reason == "" and Game.exchange_trade(Game.PLAYER_TOWN, r, a, false), "Sold", reason if reason != "" else "Can't sell"))
+	_btn(ex, "Bulk Sell", "L3: up to 50 at the mid price, once per 60s", func() -> void:
+		var r: String = RES[_ex_res.selected]
+		var reason: String = Game.bulk_sell_block_reason(Game.PLAYER_TOWN, r, 50.0)
+		_say(reason == "" and Game.bulk_sell(Game.PLAYER_TOWN, r, 50.0), "Bulk sold", reason if reason != "" else "Can't bulk sell"))
 	_ex_info = _lbl("")
 	col.add_child(_ex_info)
 	_status = _lbl("")
@@ -133,11 +137,15 @@ func _process(_delta: float) -> void:
 		var r: String = RES[maxi(_ex_res.selected, 0)]
 		var t: Town = Game.player_town()
 		var left: float = t.exchange_volume_left(Game.clock) if t != null else 0.0
-		_ex_info.text = "%s: market %s · buy %s / sell %s each · Exchange %d/%d units left" % [r.capitalize(),
-			Game.market.price_text(r),
-			Currency.format(Game.exchange.buy_cost(r, 1.0)),
-			Currency.format(Game.exchange.sell_gain(r, 1.0)),
-			int(left), Market.exchange_volume_per_min(Game.trader_level(Game.PLAYER_TOWN))]
+		var level: int = Game.trader_level(Game.PLAYER_TOWN)
+		var trend: String = ""
+		if level >= 2:
+			trend = " · trend %+.1f%%/2m" % Game.market.trend(r)
+		_ex_info.text = "%s: market %s%s · buy %s / sell %s each · Exchange %d/%d units left" % [r.capitalize(),
+			Game.market.price_text(r), trend,
+			Currency.format(Game.exchange.buy_cost(r, 1.0, level)),
+			Currency.format(Game.exchange.sell_gain(r, 1.0, level)),
+			int(left), Market.exchange_volume_per_min(level)]
 
 
 ## Trade with a rival from its town card: preselects it as the partner.

@@ -80,8 +80,8 @@ static func train_block_reason(town: Town, unit_id: String, count: int) -> Strin
 	var b: String = training_building(unit_id)
 	if queue_of(town, b).size() >= int(Defs.mil("max_batches_per_queue")):
 		return "Queue full"
-	if float(town.stock.get("gold", 0.0)) <= 0.0:
-		return "No gold"
+	if Treasury.gold(town) <= 0:
+		return "No money"
 	if not town.can_afford(batch_cost(unit_id, count)):
 		return "Not enough resources"
 	return ""
@@ -94,11 +94,7 @@ static func queue_training(town: Town, unit_id: String, count: int, spawn_to: St
 	if train_block_reason(town, unit_id, count) != "":
 		return false
 	var cost: Dictionary = batch_cost(unit_id, count)
-	for r: String in cost:
-		if r == "gold":
-			town.stock[r] = int(town.stock[r]) - Currency.round_half_up(float(cost[r]))
-		else:
-			town.stock[r] = float(town.stock[r]) - float(cost[r])
+	town._pay(cost)
 	var t: float = unit_train_time(town, unit_id)
 	var timers: Array[float] = []
 	timers.resize(count)
@@ -283,8 +279,7 @@ static func start_research(town: Town, line: String) -> bool:
 		return false
 	var next: int = planned_tier(town, line) + 1
 	var cost: Dictionary = research_cost(next)
-	for r: String in cost:
-		town.stock[r] = float(town.stock[r]) - float(cost[r])
+	town._pay(cost)
 	var t: float = research_time(next)
 	town.research_queue.append({"line": line, "to_tier": next, "time_total": t, "time_left": t, "cost": cost})
 	return true
@@ -313,6 +308,16 @@ static func set_tier(town: Town, line: String, value: int) -> void:
 
 # --- Combatant stats (used by the battle resolver and phase 3) -------------
 
+## Data-driven Wall defender bonus at `level` (0.15 / 0.30 / 0.50 / 0.75 / 1.00).
+static func wall_defence_bonus(level: int) -> float:
+	if level <= 0:
+		return 0.0
+	var arr: Array = (Defs.building("wall").get("effects", {}) as Dictionary).get("defender_bonus", [])
+	if arr.is_empty():
+		return 0.0
+	return float(arr[clampi(level, 1, arr.size()) - 1])
+
+
 ## Effective stats of one unit type for a town: base + Blacksmith tiers.
 ## Keys: hp, armour, damage_min, damage_max, damage_avg, range, accuracy,
 ## attack_interval, speed, carry, upkeep, class, flags.
@@ -324,7 +329,7 @@ static func combatant_stats(unit_id: String, town: Town) -> Dictionary:
 	var dmg_mult: float = 1.0 + float(rd["weapons_damage_per_tier"]) * weapons
 	# Phase E2: while gold is at 0, wage-drawing units fight at -30% damage.
 	var unpaid: bool = town != null and float(u.get("gold_upkeep", 0.0)) > 0.0 \
-		and float(town.stock.get("gold", 0.0)) <= 0.0
+		and Treasury.gold(town) <= 0
 	if unpaid:
 		dmg_mult *= float(Defs.econ("gold_unpaid_damage_mult"))
 	var dmin: float = float(u["damage_min"]) * dmg_mult

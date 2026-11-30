@@ -24,18 +24,19 @@ extends RefCounted
 const ACTIONS := {
 	"upgrade": ["Upgrade", "Up", KEY_U, "Queue the next level"],
 	"info": ["Info", "i", KEY_I, "What it does and what the next level gives"],
-	"repair": ["Repair", "Re", KEY_Z, "Repair the burned building: 50% of its last cost, half its build time (output 0 until then)"],
+	"repair": ["Repair", "Re", KEY_Z, "Repair the burned building: 50% of its last cost, then 40% of the next Town Hall's build time (output 0 until then)"],
 	"demolish": ["Demolish", "Dm", KEY_BACKSPACE, "Free: refunds 50% of its wood and stone and frees the plot"],
 	"build": ["Build", "Bu", KEY_Q, "Build mode: the camera frames your town and the free plots glow (gold inside the walls, green outside). Click one to build"],
 	"train": ["Train", "Tr", KEY_E, "Train this building's units: they join your army wherever it is"],
 	"build_population": ["Build Population", "Po", KEY_6, "Spend grain on a new citizen: a workforce that raises output and eats grain"],
 	"research": ["Research", "Re", KEY_Y, "Blacksmith tiers and Watchtower intel (Military Intelligence, Spy Network, Royal Cartographers)"],
 	"trade": ["Trade", "Tr", KEY_T, "Trade board, Market swaps, offers and the Exchange"],
+	"bank": ["Bank", "Ba", KEY_9, "Buy or sell wood, stone, iron and grain at the town-centre Bank (needs Market L1)"],
 	"place_trade": ["Place Trade", "Pl", KEY_K, "Post an offer on the trade board (needs a Market)"],
 	"diplomacy": ["Diplomacy", "Di", KEY_D, "Relations, gifts and alliances"],
 	"new_army": ["New Army", "Ne", KEY_N, "Form another army from the garrison (needs Military Intelligence)"],
 	"defend_walls": ["Defend Walls", "De", KEY_W, "Man the walls (wall bonus)"],
-	"raid": ["Raid", "Ra", KEY_R, "Loot the outskirts, optionally burn fields"],
+	"raid": ["Raid", "Ra", KEY_R, "Loot and burn the outskirts; every raided tile is burned"],
 	"capture": ["Capture", "Ca", KEY_C, "Siege the town and take it"],
 	"alliance": ["Offer Alliance", "Of", KEY_L, "Propose an alliance (needs an Embassy slot and +30 relation)"],
 	"gift": ["Send Gift", "Se", KEY_G, "Gift 10 of your most plentiful resource (+2 relation)"],
@@ -44,10 +45,10 @@ const ACTIONS := {
 	"defend_outskirts": ["Defend Outskirts", "De", KEY_O, "Hold the field ring (no wall bonus)"],
 	"halt": ["Halt", "Ha", KEY_H, "Stop and block the road here"],
 	"return": ["Return", "Re", KEY_B, "March back home"],
+	"recall": ["Recall", "Rc", KEY_0, "Stop raiding, head home and bank the captured gold"],
 	"retreat": ["Retreat", "Re", KEY_X, "Fast run home (pulls out of a battle)"],
 	"split": ["Split", "Sp", KEY_S, "Split some units into a new army (needs Military Intelligence)"],
 	"merge": ["Merge", "Me", KEY_M, "Merge into an army standing here"],
-	"burn_fields": ["Burn Fields", "Bu", KEY_4, "Toggle: raids set looted fields on fire"],
 	"fight_to_last": ["Fight to the Last", "Fi", KEY_5, "Toggle: never retreat on its own (normally at 25%)"],
 	"disband": ["Disband", "Di", KEY_DELETE, "Send the units back into the garrison"],
 	"intercept": ["Intercept", "In", KEY_J, "Pick one of your armies to halt on the road ahead of it"],
@@ -56,13 +57,13 @@ const ACTIONS := {
 ## Button set per selection kind, in grid order (5 x 3 = 15 max).
 const SETS := {
 	"none": ["build", "research", "trade", "place_trade", "diplomacy"],
-	"own_town": ["build_population", "upgrade"],
+	"own_town": ["build_population", "upgrade", "bank"],
 	"plot": ["build", "info"],
 	"enemy_town": ["raid", "capture", "alliance", "trade", "gift", "intel"],
 	"fort": ["capture", "intel"],
 	"exchange": ["trade", "info"],
-	"own_army": ["attack", "raid", "defend_outskirts", "defend_walls", "halt", "return", "retreat",
-		"split", "merge", "burn_fields", "fight_to_last", "disband"],
+	"own_army": ["attack", "raid", "defend_outskirts", "defend_walls", "halt", "recall", "return", "retreat",
+		"split", "merge", "fight_to_last", "disband"],
 	"enemy_army": ["intel", "intercept"],
 }
 
@@ -71,7 +72,7 @@ const SETS := {
 ## Intelligence is researched).
 const BUILDING_SPECIALS := {
 	"barracks": ["train", "new_army"], "archery_range": ["train", "new_army"], "siege_workshop": ["train", "new_army"],
-	"market": ["trade", "place_trade"], "embassy": ["diplomacy"], "watchtower": ["intel", "research"], "blacksmith": ["research"],
+	"market": ["trade", "bank", "place_trade"], "embassy": ["diplomacy"], "watchtower": ["intel", "research"], "blacksmith": ["research"],
 }
 
 const ORDERS := {
@@ -229,13 +230,13 @@ static func upgrade_target(sel: Dictionary) -> String:
 ## "Short 40 iron" (the biggest gaps first, at most two), or "".
 static func short_text(t: Town, cost: Dictionary) -> String:
 	var parts: PackedStringArray = []
-	for r: String in Defs.RESOURCE_IDS:
+	for r: String in ["wood", "stone", "iron", "grain"]:
 		var gap: float = float(cost.get(r, 0.0)) - float(t.stock.get(r, 0.0))
 		if gap > 0.0:
-			if r == "gold":
-				parts.append(Currency.format(ceili(gap)))
-			else:
-				parts.append("%d %s" % [ceili(gap), r])
+			parts.append("%d %s" % [ceili(gap), r])
+	var coin_gap: int = Treasury.cost_gold(cost) - Treasury.gold(t)
+	if coin_gap > 0:
+		parts.append(Currency.format(coin_gap))
 	if parts.is_empty():
 		return ""
 	return "Short " + ", ".join(parts.slice(0, 2))
@@ -264,8 +265,6 @@ static func is_active(sel: Dictionary, id: String) -> bool:
 	if a == null:
 		return false
 	match id:
-		"burn_fields":
-			return a.burn_fields
 		"fight_to_last":
 			return a.fight_to_last
 	return false
@@ -332,6 +331,11 @@ static func disabled_reason(sel: Dictionary, id: String) -> String:
 		"trade":
 			if me == null:
 				return "No town"
+		"bank":
+			if me == null:
+				return "No town"
+			if me.level("market") < 1:
+				return "Build a Market"
 		"place_trade":
 			if me == null:
 				return "No town"
@@ -379,6 +383,14 @@ static func disabled_reason(sel: Dictionary, id: String) -> String:
 				return _order_reason(a, id)
 			if (me == null or me.unit_count() == 0) and _home_armies(sel.get("site", Game.player_town_id())).is_empty():
 				return "No garrison or army at home"
+		"recall":
+			if a == null:
+				return "No army selected"
+			if a.owner != Game.PLAYER_TOWN:
+				return "Not your army"
+			if a.state != Army.State.RAIDING:
+				return "Only while raiding"
+			return ""
 		"attack", "defend_outskirts", "halt", "return", "retreat":
 			if a == null:
 				return "No army selected"
@@ -515,12 +527,16 @@ static func tooltip_bbcode(sel: Dictionary, id: String) -> String:
 	var t: Town = Game.player_town()
 	if not c.is_empty():
 		var parts: PackedStringArray = []
-		for r: String in Defs.RESOURCE_IDS:
+		for r: String in ["wood", "stone", "iron", "grain"]:
 			var n: float = float((c["cost"] as Dictionary).get(r, 0.0))
 			if n <= 0.0:
 				continue
 			var ok: bool = t != null and float(t.stock.get(r, 0.0)) >= n
 			parts.append("[color=%s]%s %d[/color]" % ["#7bd88f" if ok else "#ff6b5e", UiTheme.icon_bb(r), int(n)])
+		var coin: int = Treasury.cost_gold(c["cost"] as Dictionary)
+		if coin > 0:
+			var coin_ok: bool = t != null and Treasury.can_pay(t, coin)
+			parts.append("[color=%s]%s[/color]" % ["#7bd88f" if coin_ok else "#ff6b5e", Currency.format(coin)])
 		lines.append("  ".join(parts))
 		if float(c["time"]) > 0.0:
 			lines.append(UiTheme.icon_bb("time") + " " + Game.format_clock(float(c["time"])))
@@ -529,9 +545,12 @@ static func tooltip_bbcode(sel: Dictionary, id: String) -> String:
 
 static func cost_text(cost: Dictionary) -> String:
 	var parts: PackedStringArray = []
-	for r: String in Defs.RESOURCE_IDS:
+	for r: String in ["wood", "stone", "iron", "grain"]:
 		if float(cost.get(r, 0.0)) > 0.0:
 			parts.append("%d %s" % [int(cost[r]), r])
+	var coin: String = Treasury.format_cost(cost)
+	if coin != "free":
+		parts.append(coin)
 	return ", ".join(parts)
 
 
@@ -560,7 +579,7 @@ static func run(sel: Dictionary, id: String) -> String:
 		"build_population":
 			if not Game.build_population(String(sel["site"])):
 				return "blocked"
-		"train", "research", "diplomacy", "info":
+		"train", "research", "diplomacy", "bank", "info":
 			return "modal:" + id
 		"trade":
 			return "modal:trade"
@@ -597,14 +616,15 @@ static func run(sel: Dictionary, id: String) -> String:
 				Game.issue_order(a.id, Army.Order.DEFEND_WALLS)
 			else:
 				defend_walls_all(sel.get("site", Game.player_town_id()))
+		"recall":
+			if not Game.recall_army(a.id):
+				return "blocked"
 		"defend_outskirts", "halt", "return", "retreat":
 			Game.issue_order(a.id, int(ORDERS[id]))
 		"merge":
 			var other: Army = co_located_army(a)
 			if other != null and Game.merge_armies(a.id, other.id):
 				return "select_army:%d" % other.id
-		"burn_fields":
-			Game.set_burn_fields(a.id, not a.burn_fields)
 		"fight_to_last":
 			Game.set_fight_to_last(a.id, not a.fight_to_last)
 		"disband":
@@ -648,7 +668,7 @@ static func outcome_band(p_units: Dictionary, target: String) -> String:
 	if dest == null:
 		return "Even"
 	var mine: float = power(p_units, Game.player_town())
-	var theirs: float = power(dest.units, dest) * (1.0 + float(Defs.mil("wall_defence_bonus_per_level")) * dest.level("wall"))
+	var theirs: float = power(dest.units, dest) * (1.0 + Military.wall_defence_bonus(dest.level("wall")))
 	for d: Army in Game.stationed_defenders(target, Game.PLAYER_TOWN, false):
 		theirs += power(d.units, Game.town(d.origin))
 	if theirs <= 0.0:

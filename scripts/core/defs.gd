@@ -145,9 +145,12 @@ func validate_units() -> Array[String]:
 			if not u.has(key):
 				problems.append("%s missing %s" % [id, key])
 		if u.has("cost"):
-			for r: String in RESOURCE_IDS:
+			for r: String in ["wood", "stone", "iron", "grain"]:
 				if not (u["cost"] as Dictionary).has(r):
 					problems.append("%s cost missing %s" % [id, r])
+			var cost: Dictionary = u["cost"]
+			if not cost.has("gold"):
+				problems.append("%s cost missing gold" % id)
 		if u.get("damage_min", 0) > u.get("damage_max", 0):
 			problems.append("%s damage_min > damage_max" % id)
 		for b: String in (u.get("requires", {}) as Dictionary):

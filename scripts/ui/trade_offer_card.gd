@@ -7,9 +7,10 @@ var _lots: Label
 var _give: Label
 var _get: Label
 var _bonus: Label
+var take_all_button: Button
 
 
-func setup(offer: Dictionary, take: Callable, dismiss: Callable) -> void:
+func setup(offer: Dictionary, take: Callable, dismiss: Callable, take_all: Callable = Callable()) -> void:
 	name = "TradeCard"
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	button = Button.new()
@@ -55,6 +56,17 @@ func setup(offer: Dictionary, take: Callable, dismiss: Callable) -> void:
 	_get.name = "Get"
 	_bonus = _label(content, UiTheme.CAPTION_TEXT, UiTheme.GOLD_LIGHT)
 	_bonus.name = "Bonus"
+	take_all_button = Button.new()
+	take_all_button.name = "TakeAll"
+	take_all_button.focus_mode = Control.FOCUS_NONE
+	take_all_button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	take_all_button.theme_type_variation = "TextLink"
+	take_all_button.text = "Take all"
+	take_all_button.tooltip_text = "Take every lot you can afford"
+	heading.add_child(take_all_button)
+	heading.move_child(take_all_button, dismiss_button.get_index())
+	if take_all.is_valid():
+		take_all_button.pressed.connect(_activate.bind(take_all, take_all_button))
 	button.pressed.connect(_activate.bind(take, button))
 	dismiss_button.pressed.connect(_activate.bind(dismiss, dismiss_button))
 	update_offer(offer)
@@ -65,36 +77,65 @@ func update_offer(offer: Dictionary) -> void:
 	var owner: String = String(offer["owner"])
 	var own: bool = owner == Game.PLAYER_TOWN
 	var give: String = String(offer["give"])
-	var want: String = String(offer["want"])
 	var lots: int = int(offer["lots_left"])
-	var seller: String = Game.owner_name(owner)
+	var accepts: Array[Dictionary] = TradeBoard.accepts_of(offer)
+	var ask_res: String = String(accepts[0]["res"]) if not accepts.is_empty() else String(offer.get("want", "gold"))
+	var ask_amt: float = float(accepts[0]["per_lot"]) if not accepts.is_empty() else float(offer.get("want_per_lot", 0.0))
 	var offered: String = _amount_text(give, float(offer["give_per_lot"]))
-	var asked: String = _amount_text(want, float(offer["want_per_lot"]))
-	var fee: int = TradeBoard.fee_silver(offer)
-	var bonus: int = TradeBoard.bonus_silver(offer)
-	_seller.text = "Your offer" if own else seller
+	var asked: String = _amount_text(ask_res, ask_amt)
+	if not own and accepts.size() > 1:
+		var parts: PackedStringArray = []
+		for a: Dictionary in accepts:
+			parts.append(_amount_text(String(a["res"]), float(a["per_lot"])))
+		asked = " or ".join(parts)
+	_seller.text = _offerer_text(offer, own)
 	_lots.text = "%d lot%s" % [lots, "" if lots == 1 else "s"]
 	_give.text = "Give " + (offered if own else asked)
-	if not own and fee > 0:
-		_give.text += " + %s fee" % ResourceChip.gold_text(fee)
 	_get.text = "Get " + (asked if own else offered)
-	_bonus.visible = own and bonus > 0
+	var bonus: int = _bonus_you(offer, own)
+	_bonus.visible = bonus > 0
 	_bonus.text = "Bonus +%s" % ResourceChip.gold_text(bonus) if _bonus.visible else ""
 	custom_minimum_size.y = 76 if _bonus.visible else 60
 	dismiss_button.tooltip_text = "Withdraw your offer" if own else "Hide this offer"
-
-	var expiry: String = "Expires in %s" % Game.format_clock(ceilf(TradeBoard.expiry_left(offer, Game.clock)))
+	if take_all_button != null:
+		take_all_button.visible = not own and lots > 1
+	var left: float = TradeBoard.expiry_left(offer, Game.clock)
+	var expiry: String = ("Expires in %s" % Game.format_clock(ceilf(left))) if left >= 0.0 else "No expiry"
 	if own:
 		button.tooltip_text = "%s for %s (%d lots left)\n%s\nClick to withdraw the unsold lots." % [
-			_amount_text(give, float(offer["give_amount"])), _amount_text(want, float(offer["want_amount"])), lots, expiry]
+			_amount_text(give, float(offer["give_amount"])), asked, lots, expiry]
 	else:
 		var reason: String = TradeBoard.buy_block_reason(offer, Game.player_town(), Game.town(String(offer["town_id"])))
 		button.disabled = reason != ""
-		button.tooltip_text = "Buy one lot\n%s\n%s\n%d of %d lots left · %s L%d\n%s" % [
-			_give.text, _get.text, lots, int(offer["lots_total"]), seller, int(offer["trader_level"]), expiry]
+		if take_all_button != null:
+			take_all_button.disabled = reason != ""
+		button.tooltip_text = "Take one lot\n%s\n%s\n%d of %d lots left · %s L%d\n%s" % [
+			_give.text, _get.text, lots, int(offer["lots_total"]), _seller.text, int(offer.get("trader_level", 1)), expiry]
 		if reason.begins_with("Not enough gold"):
 			reason = "Not enough gold for this lot"
 		button.tooltip_text = UiTheme.action_tooltip(reason, button.tooltip_text)
+
+
+## "Bank", "Your offer", or the offering town's name.
+static func _offerer_text(offer: Dictionary, own: bool) -> String:
+	if TradeBoard.is_bank(offer):
+		return "Bank"
+	if own:
+		return "Your offer"
+	var town: Town = Game.town(String(offer.get("town_id", "")))
+	if town != null:
+		return town.display_name
+	return Game.owner_name(String(offer.get("owner", "")))
+
+
+## Whole-gold bonus the player earns when this offer completes (both parties
+## earn one; Bank offers pay none).
+static func _bonus_you(offer: Dictionary, own: bool) -> int:
+	if TradeBoard.is_bank(offer):
+		return 0
+	var viewer: Town = Game.player_town()
+	var lv: int = viewer.level("market") if viewer != null else 0
+	return TradeBoard.bonus_gold(offer, lv) if own else TradeBoard.taker_bonus_gold(offer, lv)
 
 
 func _activate(action: Callable, source: Button) -> void:

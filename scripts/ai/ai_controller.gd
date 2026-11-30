@@ -56,6 +56,7 @@ func think() -> void:
 	recall_idle()
 	last["defend"] = defend(t)
 	last["repair"] = repair_burned(t)
+	last["bank_buy"] = Game.ai_bank_buy(t.id)
 	last["fix"] = fix_deficit(t)
 	last["build"] = spend_build(t)
 	last["train"] = spend_train(t)
@@ -76,6 +77,8 @@ func _econ(key: String, fallback: float) -> float:
 
 
 func fix_deficit(t: Town) -> String:
+	if _saving_for_repair(t):
+		return ""
 	var grain_net: float = float(Economy.net_rates(t)["grain"])
 	var res: String = "grain" if grain_net <= _econ("grain_upgrade_threshold", 0.1) else Trade.deficit(t)
 	if res == "":
@@ -132,6 +135,19 @@ func _missing_resource(t: Town) -> String:
 	return ""
 
 
+## True while a burned farm (or other plot) still needs a repair that the
+## town cannot pay for. The AI stops discretionary building so the wood and
+## stone pile up for the repair instead of being spent elsewhere.
+func _saving_for_repair(t: Town) -> bool:
+	for i: int in t.plots.size():
+		if not bool(t.plots[i]["burned"]):
+			continue
+		var reason: String = t.repair_block_reason(i)
+		if reason == "Not enough resources" or reason.begins_with("Still smouldering") or reason == "Build queue full":
+			return true
+	return false
+
+
 ## Repairs burned plots when it can pay.
 func repair_burned(t: Town) -> String:
 	for i: int in t.plots.size():
@@ -162,6 +178,8 @@ func _weighted_pick(weights: Dictionary, ok: Callable) -> String:
 ## Picks a building from the personality's weights that it can build (on a
 ## free plot) or upgrade now, and queues it. Returns the building id or "".
 func spend_build(t: Town) -> String:
+	if _saving_for_repair(t):
+		return ""
 	# Opening (data/ai.json "opening"): the first missing one is built before
 	# anything else, saving up for it when short.
 	for b: String in (Defs.ai.get("opening", []) as Array):
@@ -171,6 +189,17 @@ func spend_build(t: Town) -> String:
 				return b
 			if t.plots_used() < t.plot_cap():
 				return ""
+	# Once the opening is done, get the Barracks up as soon as TH2 frees a
+	# plot: without it the AI can never form an army.
+	if opening_done(t) and t.count_of("barracks") == 0:
+		var barracks_target: String = build_target(t, "barracks")
+		if barracks_target.begins_with("new:") and Game.request_build(t.id, int(barracks_target.substr(4)), "barracks"):
+			return "barracks"
+	# Under sustained raiding the Wall comes first: every level is a large
+	# defender bonus (data/economy.json wall.effects.defender_bonus).
+	if Game.raids_suffered_recent(owner) >= 2 and t.can_upgrade("wall"):
+		if Game.request_upgrade(t.id, "wall"):
+			return "wall"
 	# Plots full: the Town Hall comes first; other spending must leave its cost.
 	var th_cost: Dictionary = {}
 	if t.plots_used() >= t.plot_cap() and t.upgrade_block_reason("town_hall") not in ["Max level", "Unknown building"]:
@@ -194,9 +223,11 @@ func _cost_of(t: Town, b: String, target: String) -> Dictionary:
 
 ## True when paying `cost` still leaves `keep` in stock.
 static func _leaves(t: Town, cost: Dictionary, keep: Dictionary) -> bool:
-	for r: String in Defs.RESOURCE_IDS:
+	for r: String in ["wood", "stone", "iron", "grain"]:
 		if float(t.stock.get(r, 0.0)) - float(cost.get(r, 0.0)) < float(keep.get(r, 0.0)):
 			return false
+	if Treasury.gold(t) - Treasury.cost_gold(cost) < Treasury.cost_gold(keep):
+		return false
 	return true
 
 
@@ -226,8 +257,8 @@ func _gold_reserve(t: Town) -> float:
 func _can_train(t: Town, u: String, count: int) -> bool:
 	if not Defs.units.has(u) or Military.train_block_reason(t, u, count) != "":
 		return false
-	var gold_cost: float = float(Military.batch_cost(u, count).get("gold", 0.0))
-	return float(t.stock.get("gold", 0.0)) - gold_cost >= _gold_reserve(t)
+	var coin_cost: int = Treasury.cost_gold(Military.batch_cost(u, count))
+	return float(Treasury.gold(t) - coin_cost) >= _gold_reserve(t)
 
 
 ## Trains the largest affordable batch while grain stays net positive and a
@@ -238,6 +269,11 @@ func spend_train(t: Town) -> String:
 	if grain_net < _econ("grain_train_threshold", 0.3):
 		return ""
 	var count: int = clampi(int(grain_net / _econ("batch_grain_divisor", 0.2)), 1, 5)
+	# Under sustained raiding (>= 2 in the last 300s) train bowmen first and
+	# keep them home: ranged defenders are the answer to outskirts raids.
+	if Game.raids_suffered_recent(owner) >= 2 and _can_train(t, "bowman", count):
+		if Game.request_training(t.id, "bowman", count):
+			return "bowman"
 	for c: int in range(count, 0, -1):
 		var pick: String = _weighted_pick(personality["train"], func(u: String) -> bool:
 			return _can_train(t, u, c))
@@ -263,7 +299,7 @@ static func defence(site: Town) -> float:
 
 
 static func wall_mult(level: int) -> float:
-	return 1.0 + float(Defs.mil("wall_defence_bonus_per_level")) * level
+	return 1.0 + Military.wall_defence_bonus(level)
 
 
 # --- Intel (E3 section 8): each AI acts on its own intel level --------------
@@ -367,7 +403,10 @@ func _has_army_out() -> bool:
 func strike_force(t: Town) -> Dictionary:
 	var out: Dictionary = {}
 	var share: float = float(personality.get("army_share", 0.5))
+	var keep_archers: bool = Game.raids_suffered_recent(owner) >= 2
 	for u: String in t.units:
+		if keep_archers and String(Defs.unit(u).get("class", "")) == "ranged":
+			continue
 		var n: int = int(floor(int(t.units[u]) * share))
 		if n > 0:
 			out[u] = n
@@ -391,7 +430,17 @@ func rank_targets(t: Town, force: Dictionary) -> Array[Dictionary]:
 		if s.is_fort and not bool(personality.get("prefers_forts", false)) and own < def * 2.5:
 			continue
 		var ratio: float = own / maxf(def, 1.0) if def > 0.0 else 99.0
-		out.append({"id": id, "ratio": ratio, "defence": def, "fort": s.is_fort})
+		var raid_value: float = 0.0
+		var reward: int = Game.raid_reward_pct(s.owner)
+		var send_cost: int = 0
+		if not s.is_fort:
+			var pv: Dictionary = Game.raid_preview(t.id, id, force)
+			send_cost = int(pv.get("send_cost_gold", 0))
+			for r: String in (pv.get("expected_loot", {}) as Dictionary):
+				var amt: float = float(pv["expected_loot"][r])
+				raid_value += amt if r == "gold" else Game.market.value(r, amt)
+		out.append({"id": id, "ratio": ratio, "defence": def, "fort": s.is_fort,
+			"raid_score": raid_value - float(send_cost), "reward": reward})
 	if bool(personality.get("target_weakest", false)):
 		out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["defence"]) < float(b["defence"]))
 	else:
@@ -423,8 +472,16 @@ func attack_plans(t: Town, force: Dictionary) -> Array[Dictionary]:
 	for c: Dictionary in rank_targets(t, force):
 		var s: Town = Game.site(c["id"])
 		var mode: int = choose_mode(float(c["ratio"]), has_siege, known_empty(s), bool(c["fort"]))
-		if mode >= 0:
-			out.append({"mode": mode, "target": String(c["id"])})
+		if mode < 0:
+			continue
+		# A raid must be worth more than its send cost after the target's
+		# reward scaling (raid_preview already applies it). High-reward,
+		# high-value targets sort first.
+		if mode == Army.Mode.RAID and float(c.get("raid_score", 0.0)) <= 0.0:
+			continue
+		var score: float = float(c.get("raid_score", 0.0)) if mode == Army.Mode.RAID else float(c["ratio"])
+		out.append({"mode": mode, "target": String(c["id"]), "score": score})
+	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["score"]) > float(b["score"]))
 	return out
 
 
@@ -436,7 +493,6 @@ func attack(t: Town) -> String:
 		var mode: int = int(plan["mode"])
 		var a: Army = order_army(t, force, Army.Order.ATTACK if mode == Army.Mode.CAPTURE else Army.Order.RAID, plan["target"])
 		if a != null:
-			a.burn_fields = mode == Army.Mode.RAID and bool(personality.get("burn", false))
 			return "%s:%s" % [Army.MODE_NAMES[mode], plan["target"]]
 	return ""
 
@@ -521,6 +577,8 @@ func diplomacy(t: Town) -> void:
 		# Same Embassy slots and acceptance rule as the player (Game.propose_alliance).
 		if bias > 0 and other_bias > 0:
 			Game.propose_alliance(owner, other)
+	# Bank: sell a surplus at the same standing BUY price the player gets.
+	Game.ai_bank_sell(t.id)
 	# Trade board: post a fair offer from surplus and take a player's lot.
 	Game.ai_post_trade(t.id)
 	Game.ai_take_trade(t.id)

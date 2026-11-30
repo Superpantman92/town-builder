@@ -23,27 +23,6 @@
 			"trained_at": "barracks"
 		},
 		{
-			"id": "trained_footman",
-			"name": "Trained Footman",
-			"hp": 140,
-			"armour": 4,
-			"damage_min": 14,
-			"damage_max": 18,
-			"range": 1.2,
-			"accuracy": 1.0,
-			"attack_interval": 1.0,
-			"speed": 5,
-			"carry": 5,
-			"requires": {
-				"barracks": 2
-			},
-			"class": "infantry",
-			"flags": {
-				"melee": true
-			},
-			"trained_at": "barracks"
-		},
-		{
 			"id": "spearman",
 			"name": "Spearman",
 			"hp": 110,
@@ -63,6 +42,48 @@
 				"melee": true,
 				"strikes_first": true,
 				"vs_siege_mult": 2.0
+			},
+			"trained_at": "barracks"
+		},
+		{
+			"id": "slinger",
+			"name": "Slinger",
+			"hp": 70,
+			"armour": 0,
+			"damage_min": 6,
+			"damage_max": 8,
+			"range": 16.0,
+			"accuracy": 0.5,
+			"attack_interval": 1.5,
+			"speed": 6,
+			"carry": 2,
+			"requires": {
+				"barracks": 1
+			},
+			"class": "ranged",
+			"flags": {
+				"archer": true
+			},
+			"trained_at": "barracks"
+		},
+		{
+			"id": "trained_footman",
+			"name": "Trained Footman",
+			"hp": 140,
+			"armour": 4,
+			"damage_min": 14,
+			"damage_max": 18,
+			"range": 1.2,
+			"accuracy": 1.0,
+			"attack_interval": 1.0,
+			"speed": 5,
+			"carry": 5,
+			"requires": {
+				"barracks": 2
+			},
+			"class": "infantry",
+			"flags": {
+				"melee": true
 			},
 			"trained_at": "barracks"
 		},
@@ -234,7 +255,6 @@
 		"capture_min_units": 10,
 		"fort_production_bonus": 0.1,
 		"battle_random": 0.1,
-		"wall_defence_bonus_per_level": 0.1,
 		"capture_needs_siege_engine_wall_level": 3,
 		"battle_tick": 0.1,
 		"battle_time_limit": 180.0,
@@ -270,7 +290,7 @@
 		"outskirts_inner": 19.0,
 		"outskirts_outer": 45.0,
 		"field_ring": 30.0,
-		"raid_max_fields": 3,
+		"raid_max_fields": 99,
 		"wall_archer_reach": 20.0,
 		"wall_archer_efficiency": 0.35,
 		"map_sim_step": 0.5,

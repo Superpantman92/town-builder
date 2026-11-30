@@ -186,9 +186,8 @@ func test_place_trade_is_visible_from_the_start_and_esc_closes_it() -> void:
 	var place_button: Button = ui.place_trade_panel.find_child("PlaceButton", true, false)
 	assert_not_null(place_button, "the panel has its Place Trade button")
 	place_button.pressed.emit()
-	assert_eq(Game.trade_offers.size(), 1, "the panel posts the offer")
-	var offer: Dictionary = Game.trade_offers[0]
-	assert_eq(String(offer["owner"]), "player")
+	assert_eq(Game.trade_offers_of("player").size(), 1, "the panel posts the offer")
+	var offer: Dictionary = Game.trade_offers_of("player")[0]
 	assert_gt(int(offer["lots_total"]), 0)
 	assert_true(ui.handle_key(KEY_ESCAPE), "Esc closes Place Trade")
 	assert_false(ui.place_trade_panel.visible)
@@ -240,7 +239,7 @@ func test_offer_strip_click_buys_one_lot() -> void:
 	await wait_seconds(TradeCardMotion.LOCK_TIME + 0.08)
 	tile.pressed.emit()
 	assert_almost_eq(float(p.stock["wood"]), wood_before + float(offer["give_per_lot"]), 0.001)
-	assert_almost_eq(int(p.stock["gold"]), int(gold_before) - int(offer["want_per_lot"]) - TradeBoard.fee_silver(offer), 0.001, "ask plus the 5% fee")
+	assert_almost_eq(int(p.stock["gold"]), int(gold_before) - int(offer["want_per_lot"]) + TradeBoard.taker_bonus_gold(offer, 1), 0.001, "ask minus the taker bonus")
 	assert_eq(int(offer["lots_left"]), 4, "one lot ticked off")
 	assert_eq(Sfx.trades, chimes + 1, "trade chime")
 	var leaving: TradeCardMotion = tile.get_parent()

@@ -8,7 +8,7 @@ const HINTS: Array[String] = [
 	"Arrows, screen edge or middle-drag pan; wheel zooms. Click a rival town for Raid, Capture, Alliance and Trade.",
 	"Press Space (or the HUD Army button) to select your army, then RAID (R) or ATTACK (A) and click a target. Every new recruit walks to join it, wherever it is. Return (B) recalls it; recall is free until 75% of the march. Military Intelligence (Watchtower 2) unlocks Split and New Army (N) for more armies.",
 	"A red banner means an attack is coming. Build a Watchtower for better intel, then answer with Defend Outskirts, Defend Walls or Meet on road.",
-	"A cheap Market L1 (20 wood, 15 stone, 15s, buildable at Town Hall 1) unlocks trade; L2/L3 only raise the amounts. Embassy is only needed for alliances. Trade is T, Place Trade is K, Diplomacy is D. P pauses.",
+	"A cheap Market L1 (15 wood, 10 stone, 10s, buildable at Town Hall 1) unlocks trade; L2 adds price trends, L3 adds Bulk Sell. Embassy is only needed for alliances. Trade is T, Place Trade is K, Diplomacy is D. P pauses.",
 	"Goal: hold 3 of the 4 towns. AIs leave you alone for the first 6 minutes. Good luck!",
 ]
 

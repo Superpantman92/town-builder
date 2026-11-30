@@ -4,10 +4,10 @@ extends RefCounted
 ## sections 1-4). Scene-independent so it can be unit-tested and driven by
 ## the AI. Economy math lives in Economy; numbers in data/economy.json.
 ##
-## A town has 6 inside and 10 outside plots (inside first). Zoning: raw
-## production (`kind == "production"`) goes on outside plots only, every other
-## plot building (economic and civic) inside the walls only. The Town Hall and
-## the Wall do not use a plot.
+## A town has 8 inside and 12 outside plots (inside first). Data drives which
+## building may go where: every economy.json building has a "zone" ("outside"
+## raw production, "inside" everything else); the Town Hall and Wall skip
+## plots and the Bank is a Market-L1 town-centre service with no plot.
 
 var id: String = ""
 var display_name: String = ""
@@ -18,7 +18,7 @@ var is_capital: bool = true
 var stock: Dictionary = {}
 ## Levels of the buildings without a plot: "town_hall" and "wall".
 var levels: Dictionary = {}
-## 16 plots: {"building": id or "" (empty), "level": int (0 = under
+## 20 plots: {"building": id or "" (empty), "level": int (0 = under
 ## construction), "burned": bool, "inside": bool}. Inside plots come first.
 var plots: Array[Dictionary] = []
 ## Entries: {"target": "town_hall" / "wall" / "plot:N", "building": id,
@@ -35,13 +35,17 @@ var pending_refunds: Dictionary = {}
 ## "units": resource units}]. Both buy and sell units count toward
 ## Market.exchange_volume_per_min(level).
 var exchange_volume_events: Array[Dictionary] = []
+## Trade bonuses paid in the rolling 60s cap window: [{"at", "gold"}].
+var trade_bonus_events: Array[Dictionary] = []
+## Last L3 Bulk Sell timestamp (game seconds).
+var bulk_sell_at: float = -10000.0
 ## Blacksmith tool tiers 0..3.
 var tools: Dictionary = {"axes": 0, "picks": 0, "ploughs": 0}
 var desertion_timer: float = 0.0
 ## Seconds of unpaid gold wages since the treasury last had gold.
 var gold_unpaid_timer: float = 0.0
-## Fractional silver per minute not yet credited to / charged from the
-## integer treasury (Economy.tick). Keeps tax and wage rates smooth.
+## Fractional gold per minute not yet credited to / charged from the
+## integer treasury (Economy.tick). Keeps tax, income and wage rates smooth.
 var gold_remainder: float = 0.0
 ## Lifetime counters, used by balance tests.
 var grain_desertions: int = 0
@@ -88,7 +92,7 @@ static func create_start(p_id: String, p_name: String, p_owner: String, p_color:
 	t.is_capital = p_capital
 	var start: Dictionary = Defs.start
 	for r: String in Defs.RESOURCE_IDS:
-		t.stock[r] = int(start["stock"].get(r, 0)) if r == "gold" else float(start["stock"].get(r, 0))
+		t.stock[r] = maxi(0, int(start["stock"].get(r, 0))) if r == "gold" else float(start["stock"].get(r, 0))
 	t._init_plots()
 	for b: String in ["town_hall", "wall"]:
 		t.levels[b] = int(Defs.building(b).get("start_level", 0))
@@ -102,7 +106,50 @@ func _init_plots() -> void:
 	var n_in: int = int(Defs.econ("plots")["inside"])
 	var n_out: int = int(Defs.econ("plots")["outside"])
 	for i: int in n_in + n_out:
-		plots.append({"building": "", "level": 0, "burned": false, "inside": i < n_in})
+		plots.append({"building": "", "level": 0, "burned": false, "smoulder_until": 0.0, "inside": i < n_in})
+
+
+## The four raw-production buildings (fallback if a definition has no zone).
+const RAW_PRODUCTION: Array[String] = ["woodcutter", "quarry", "iron_mine", "farm"]
+
+
+## The zone a building needs, from data/economy.json. The four raw producers
+## are "outside"; every other building is "inside". Missing data falls back to
+## the old raw-production list so partial test data still behaves.
+static func zone_of(building_id: String) -> String:
+	var zone: String = String(Defs.building(building_id).get("zone", ""))
+	if zone == "outside" or zone == "inside":
+		return zone
+	return "outside" if RAW_PRODUCTION.has(building_id) else "inside"
+
+
+static func is_raw_production(building_id: String) -> bool:
+	return zone_of(building_id) == "outside"
+
+
+## True when `building_id` may go on plot `index`: outside plots accept only
+## zone "outside", inside plots only zone "inside".
+func plot_allows_building(index: int, building_id: String) -> bool:
+	if not _plot_ok(index):
+		return false
+	if not uses_plot(building_id) or Defs.building(building_id).is_empty():
+		return false
+	var inside: bool = bool(plots[index]["inside"])
+	return (zone_of(building_id) == "inside") == inside
+
+
+## Named helper used by placement paths and tests: building on a plot side.
+func can_place(building_id: String, index: int) -> bool:
+	return plot_allows_building(index, building_id)
+
+
+## Every building the Build UI may list for plot `index` (data order).
+func allowed_buildings_for_plot(index: int) -> Array[String]:
+	var out: Array[String] = []
+	for b: String in Defs.plot_building_ids():
+		if plot_allows_building(index, b):
+			out.append(b)
+	return out
 
 
 static func uses_plot(building_id: String) -> bool:
@@ -177,7 +224,7 @@ func free_plot(prefer_inside: bool = true) -> int:
 ## True when `building_id` belongs inside the walls (economic and civic),
 ## false for raw production, which goes on outside plots.
 static func zone_inside(building_id: String) -> bool:
-	return str(Defs.building(building_id).get("kind", "")) != "production"
+	return zone_of(building_id) == "inside"
 
 
 ## True when `building_id` may be placed on a plot on that side.
@@ -208,6 +255,7 @@ func clear_plot(i: int) -> void:
 	plots[i]["building"] = ""
 	plots[i]["level"] = 0
 	plots[i]["burned"] = false
+	plots[i]["smoulder_until"] = 0.0
 
 
 func plots_used() -> int:
@@ -220,6 +268,15 @@ func plots_used() -> int:
 
 func plot_cap() -> int:
 	return mini(int(Defs.effect_at("town_hall", "plot_cap", level("town_hall"), 0)), plots.size())
+
+
+## Inside plot indices (empty or built).
+func inside_plots() -> Array[int]:
+	var out: Array[int] = []
+	for i: int in plots.size():
+		if bool(plots[i]["inside"]):
+			out.append(i)
+	return out
 
 
 ## Outside plot indices (empty or built).
@@ -346,9 +403,11 @@ func queue_slots() -> int:
 
 func can_afford(cost: Dictionary) -> bool:
 	for r: String in cost:
+		if is_currency(r):
+			continue
 		if float(stock.get(r, 0.0)) < float(cost[r]):
 			return false
-	return true
+	return Treasury.can_afford_cost(self, cost)
 
 
 ## Adds a refund / credit without ever destroying the overflow: what does not
@@ -358,7 +417,7 @@ func credit(resource: String, amount: float) -> void:
 	if amount <= 0.0:
 		return
 	if resource == "gold":
-		stock["gold"] = int(stock.get("gold", 0)) + int(amount)
+		Treasury.add(self, Currency.round_half_up(float(amount)))
 		return
 	var cap: float = Economy.cap(self, resource)
 	var room: float = INF if is_inf(cap) else maxf(0.0, cap - float(stock.get(resource, 0.0)))
@@ -407,12 +466,62 @@ func _prune_exchange_volume(now: float) -> void:
 			exchange_volume_events.remove_at(i)
 
 
+# --- Trade bonuses (Market v2: rolling 60s cap per town) --------------------
+
+func trade_bonus_cap() -> int:
+	return Market.trade_bonus_cap(level("market"))
+
+
+func _prune_trade_bonus(now: float) -> void:
+	var window: float = Market.trade_bonus_window()
+	for i: int in range(trade_bonus_events.size() - 1, -1, -1):
+		if now - float(trade_bonus_events[i].get("at", now)) >= window:
+			trade_bonus_events.remove_at(i)
+
+
+func trade_bonus_used(now: float) -> int:
+	_prune_trade_bonus(now)
+	var used: int = 0
+	for e: Dictionary in trade_bonus_events:
+		used += int(e.get("gold", 0))
+	return used
+
+
+func trade_bonus_left(now: float) -> int:
+	return maxi(0, trade_bonus_cap() - trade_bonus_used(now))
+
+
+## Credits a trade bonus up to the rolling cap. Returns the whole gold paid
+## and whether any part of `raw` was capped away.
+func credit_trade_bonus(raw: int, now: float) -> Dictionary:
+	var amount: int = maxi(raw, 0)
+	if amount <= 0:
+		return {"gold": 0, "capped": false}
+	var left: int = trade_bonus_left(now)
+	var paid: int = mini(amount, left)
+	if paid > 0:
+		Treasury.add(self, paid)
+		trade_bonus_events.append({"at": now, "gold": paid})
+	return {"gold": paid, "capped": paid < amount}
+
+
+## Deducts resources and gold. Gold goes through Treasury.
 func _pay(cost: Dictionary) -> void:
 	for r: String in cost:
-		if r == "gold":
-			stock[r] = int(stock.get(r, 0)) - Currency.round_half_up(float(cost[r]))
-		else:
-			stock[r] = float(stock.get(r, 0.0)) - float(cost[r])
+		if is_currency(r):
+			continue
+		stock[r] = float(stock.get(r, 0.0)) - float(cost[r])
+	Treasury.pay_cost(self, cost)
+
+
+## True for the gold key (not a resource).
+static func is_currency(key: String) -> bool:
+	return key == "gold"
+
+
+## Whole gold in the treasury.
+func gold() -> int:
+	return Treasury.gold(self)
 
 
 ## Town Hall level a building needs to reach level `lv`: the level itself
@@ -420,15 +529,19 @@ func _pay(cost: Dictionary) -> void:
 static func town_hall_needed(building_id: String, lv: int) -> int:
 	if building_id == "town_hall":
 		return 0
-	var need: int = lv
 	var per: Array = Defs.building(building_id).get("town_hall_for_level", [])
+	if building_id == "wall":
+		# The Wall is bought from the town centre: its own gates are explicit
+		# (L1/L2 TH1, L3 TH2, L4/L5 TH3), not the generic "L2 needs TH2" rule.
+		return int(per[lv - 1]) if lv >= 1 and lv <= per.size() else 0
+	var need: int = lv
 	if lv >= 1 and lv <= per.size():
 		need = maxi(need, int(per[lv - 1]))
 	return need
 
 
 ## "" when `building_id` can be built on empty plot `index`, else a short
-## reason for the UI ("Plots 5/5", "Needs Town Hall 2", ...).
+## reason for the UI ("Plots 7/7", "Needs Town Hall 2", ...).
 func build_block_reason(index: int, building_id: String) -> String:
 	var d: Dictionary = Defs.building(building_id)
 	if d.is_empty() or not uses_plot(building_id):
@@ -469,6 +582,7 @@ func start_build(index: int, building_id: String) -> bool:
 	plots[index]["building"] = building_id
 	plots[index]["level"] = 0
 	plots[index]["burned"] = false
+	plots[index]["smoulder_until"] = 0.0
 	queue.append({"target": plot_target(index), "building": building_id, "to_level": 1,
 		"time_total": time, "time_left": time, "cost": cost, "repair": false})
 	return true
@@ -551,6 +665,7 @@ func advance_queue(dt: float) -> Array[Dictionary]:
 			var i: int = plot_index(entry["target"])
 			if _plot_ok(i):
 				plots[i]["burned"] = false
+				plots[i]["smoulder_until"] = 0.0
 		else:
 			_apply_level(entry["target"], int(entry["to_level"]))
 	return done
@@ -636,7 +751,7 @@ func repair_cost(index: int) -> Dictionary:
 		return out
 	var full: Dictionary = level_cost(plots[index]["building"], maxi(int(plots[index]["level"]), 1))
 	for r: String in full:
-		if r == "gold":
+		if is_currency(r):
 			continue
 		var v: float = roundf(float(full[r]) * float(Defs.econ("repair_cost_share")))
 		if v > 0.0:
@@ -644,16 +759,55 @@ func repair_cost(index: int) -> Dictionary:
 	return out
 
 
-## Half the build time of its current level.
+## Repair time: the part of the town's raid downtime that is left after the
+## smoulder. The total follows the NEXT Town Hall level's build time (data),
+## so it needs no separate repair constant.
 func repair_time(index: int) -> float:
 	if not _plot_ok(index) or plots[index]["building"] == "":
 		return 0.0
-	return level_time(plots[index]["building"], maxi(int(plots[index]["level"]), 1)) * float(Defs.econ("repair_time_share"))
+	return Economy.raid_repair_s(self)
 
 
-func repair_block_reason(index: int) -> String:
+func _now(now: float = -1.0) -> float:
+	return Game.clock if now < 0.0 else now
+
+
+## Marks plot `index` burned and (re)starts its smoulder timer. Re-burning an
+## already smouldering tile resets the timer.
+func burn_plot(index: int, now: float = -1.0) -> bool:
+	if not _plot_ok(index) or plots[index]["building"] == "":
+		return false
+	plots[index]["burned"] = true
+	plots[index]["smoulder_until"] = _now(now) + Economy.raid_smoulder_s(self)
+	return true
+
+
+## Seconds of smoulder left on a burned plot (0 when it may be repaired).
+func smoulder_left(index: int, now: float = -1.0) -> float:
+	if not _plot_ok(index) or not bool(plots[index]["burned"]):
+		return 0.0
+	return maxf(0.0, float(plots[index].get("smoulder_until", 0.0)) - _now(now))
+
+
+## Seconds until the plot is back online: smoulder left plus the repair that
+## still has to run (queued or not). 0 when the tile is working. For the UI.
+func tile_downtime_left(index: int, now: float = -1.0) -> float:
+	if not _plot_ok(index) or not bool(plots[index]["burned"]):
+		return 0.0
+	var left: float = smoulder_left(index, now)
+	var target: String = plot_target(index)
+	for e: Dictionary in queue:
+		if e["target"] == target and bool(e.get("repair", false)):
+			return left + maxf(0.0, float(e["time_left"]))
+	return left + repair_time(index)
+
+
+func repair_block_reason(index: int, now: float = -1.0) -> String:
 	if not _plot_ok(index) or not bool(plots[index]["burned"]):
 		return "Not burned"
+	var smoulder: float = smoulder_left(index, now)
+	if smoulder > 0.0:
+		return "Still smouldering (%s)" % Game.format_clock(ceilf(smoulder))
 	if _repairing(plot_target(index)):
 		return "Repairing"
 	if queue.size() >= queue_slots():

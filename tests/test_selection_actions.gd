@@ -40,8 +40,8 @@ func test_selection_kinds() -> void:
 
 
 func test_button_sets_per_selection() -> void:
-	assert_eq(_ids(ActionCatalog.sel_site("player")), ["build_population", "upgrade"] as Array[String],
-		"town centre: only Build Population and Upgrade (#144)")
+	assert_eq(_ids(ActionCatalog.sel_site("player")), ["build_population", "upgrade", "bank"] as Array[String],
+		"town centre: Build Population, Upgrade and the Bank (#144, #141)")
 	assert_eq(_ids(ActionCatalog.sel_none()), ["build", "research", "trade", "place_trade", "diplomacy"] as Array[String],
 		"empty HUD: no Train, no New Army")
 	assert_eq(_ids(ActionCatalog.sel_site("baron")),
@@ -49,7 +49,7 @@ func test_button_sets_per_selection() -> void:
 	assert_eq(_ids(ActionCatalog.sel_site("fort_east")), ["capture", "intel"] as Array[String])
 	var b: Array[String] = _ids(_sel_of("barracks"))
 	assert_eq(b, ["upgrade", "info", "train", "new_army", "demolish"] as Array[String], "Barracks: Train, New Army, Demolish")
-	for pair: Array in [["market", "trade"], ["embassy", "diplomacy"], ["watchtower", "intel"], ["blacksmith", "research"]]:
+	for pair: Array in [["market", "trade"], ["market", "bank"], ["embassy", "diplomacy"], ["watchtower", "intel"], ["blacksmith", "research"]]:
 		assert_true(_ids(_sel_of(pair[0])).has(pair[1]), "%s: %s" % pair)
 	assert_true(_ids(_sel_of("market")).has("place_trade"), "Market: Place Trade")
 	var free: int = Game.player_town().free_plot()
@@ -58,7 +58,7 @@ func test_button_sets_per_selection() -> void:
 	var a: Army = Game.create_army("player", {"footman": 5})
 	var army_ids: Array[String] = _ids(ActionCatalog.sel_army(a.id))
 	for id: String in ["attack", "raid", "defend_outskirts", "defend_walls", "halt", "return", "retreat",
-			"split", "merge", "burn_fields", "fight_to_last"]:
+			"split", "merge", "fight_to_last"]:
 		assert_true(army_ids.has(id), "army has %s" % id)
 	assert_lte(army_ids.size(), 15, "fits the 5x3 grid")
 	Game.town("baron").units = {"footman": 10}
@@ -90,9 +90,10 @@ func test_plot_build_reasons() -> void:
 	var sel: Dictionary = ActionCatalog.sel_building("player", Town.plot_target(t.outside_plots()[0]))
 	assert_eq(ActionCatalog.disabled_reason(sel, "build"), "")
 	assert_eq(ActionCatalog.run(sel, "build"), "modal:build")
-	for b: String in ["woodcutter", "quarry", "farm", "iron_mine", "barracks"]:
+	for b: String in ["woodcutter", "quarry", "farm", "iron_mine", "barracks", "sawmill", "storehouse"]:
 		t.set_level(b, 1)
-	assert_eq(ActionCatalog.disabled_reason(sel, "build"), "Plots 5/5")
+	assert_eq(t.plots_used(), 7)
+	assert_eq(ActionCatalog.disabled_reason(sel, "build"), "Plots 7/7")
 
 
 func test_demolish_action() -> void:
@@ -107,7 +108,9 @@ func test_demolish_action() -> void:
 func test_disabled_reasons() -> void:
 	var t: Town = Game.player_town()
 	t.set_level("town_hall", 2)
-	t.stock["wood"] = 100.0
+	t.stock["wood"] = 200.0
+	t.stock["stone"] = 200.0
+	t.stock["iron"] = 200.0
 	var field: Dictionary = _sel_of("farm")
 	assert_eq(ActionCatalog.disabled_reason(field, "upgrade"), "")
 	assert_eq(ActionCatalog.disabled_reason(ActionCatalog.sel_site("player"), "trade"), "", "Trade opens from Town Hall 1")
@@ -138,9 +141,9 @@ func test_outcome_band_uses_the_data_wall_bonus() -> void:
 	Game.player_town().units = {"footman": 10}
 	Game.town("baron").units = {"footman": 10}
 	Game.town("baron").set_level("wall", 1)
-	# Equal power with Wall L1 (+10%): 1 / 1.1 = 0.91, i.e. Even. The old
-	# hardcoded 25% would have made this Risky (1 / 1.25 = 0.8).
-	assert_eq(ActionCatalog.outcome_band({"footman": 10}, "baron"), "Even")
+	# Equal power with the data Wall L1 (+15%): 1 / 1.15 = 0.87, i.e. Risky.
+	# The old +10% scalar gave 0.91 (Even), so this proves the new data is used.
+	assert_eq(ActionCatalog.outcome_band({"footman": 10}, "baron"), "Risky")
 
 
 func test_army_reasons() -> void:
@@ -176,9 +179,6 @@ func test_run_actions() -> void:
 	var a: Army = Game.create_army("player", {"footman": 4})
 	var sel: Dictionary = ActionCatalog.sel_army(a.id)
 	assert_eq(ActionCatalog.run(sel, "attack"), "target:attack")
-	assert_eq(ActionCatalog.run(sel, "burn_fields"), "")
-	assert_true(a.burn_fields)
-	assert_true(ActionCatalog.is_active(sel, "burn_fields"))
 	assert_eq(ActionCatalog.run(sel, "halt"), "")
 	assert_eq(a.order, Army.Order.HALT)
 	assert_eq(ActionCatalog.run(sel, "unknown"), "blocked")

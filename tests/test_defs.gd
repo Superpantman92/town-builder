@@ -31,16 +31,16 @@ func test_only_town_hall_and_wall_skip_plots() -> void:
 	assert_eq(Defs.plot_building_ids().size(), EXPECTED_BUILDINGS.size() - 2)
 	assert_false(Defs.plot_building_ids().has("town_hall"))
 	assert_false(Defs.plot_building_ids().has("wall"))
-	assert_eq(int(Defs.econ("plots")["inside"]), 6)
-	assert_eq(int(Defs.econ("plots")["outside"]), 10)
+	assert_eq(int(Defs.econ("plots")["inside"]), 8)
+	assert_eq(int(Defs.econ("plots")["outside"]), 12)
 
 
 func test_speeds_are_1_2_4() -> void:
 	assert_eq(Game.SPEEDS, [1.0, 2.0, 4.0] as Array[float])
 
 
-func test_all_ten_units_load_and_validate() -> void:
-	assert_eq(Defs.unit_order.size(), 10)
+func test_all_eleven_units_load_and_validate() -> void:
+	assert_eq(Defs.unit_order.size(), 11)
 	assert_eq(Defs.validate_units(), [] as Array[String])
 
 
@@ -48,20 +48,20 @@ func test_unit_stats_match_gdd() -> void:
 	var f: Dictionary = Defs.unit("footman")
 	assert_eq(int(f["hp"]), 100)
 	assert_eq(int(f["armour"]), 2)
-	assert_eq(int(f["cost"]["gold"]), 60, "silver is the main soldier cost (10s = 1g)")
-	assert_eq(int(f["cost"]["iron"]), 2)
+	assert_eq(int(f["cost"]["gold"]), 7, "early soldiers cost 7 whole gold")
+	assert_eq(int(f["cost"]["iron"]), 3)
 	assert_eq(int(f["cost"]["wood"]), 0)
 	assert_eq(int(f["carry"]), 4)
-	assert_almost_eq(float(f["upkeep"]), 0.2, 0.001)
+	assert_almost_eq(float(f["upkeep"]), 0.6, 0.001)
 	assert_almost_eq(float(f["gold_upkeep"]), 0.0, 0.001)
 	assert_almost_eq(float(f["train_time"]), 4.0, 0.001)
 	var xbow: Dictionary = Defs.unit("crossbowman")
 	assert_eq(float(xbow["attack_interval"]), 2.5)
 	assert_eq(int(xbow["requires"]["archery_range"]), 2)
-	assert_eq(int(xbow["cost"]["gold"]), 240)
+	assert_eq(Treasury.cost_gold(xbow["cost"]), 30, "30 whole gold")
 	assert_almost_eq(float(xbow["gold_upkeep"]), 1.5, 0.001)
 	var ram: Dictionary = Defs.unit("siege_engine")
-	assert_almost_eq(float(ram["upkeep"]), 1.5, 0.001)
+	assert_almost_eq(float(ram["upkeep"]), 3.0, 0.001)
 	assert_almost_eq(float(ram["gold_upkeep"]), 6.0, 0.001)
 	assert_eq(float(ram["speed"]), 2.5)
 	assert_true(ram["flags"]["structures_only"])

@@ -1,6 +1,6 @@
 extends Node3D
 ## Town visuals: wall ring (palisade at Wall 0), gatehouse, Town Hall,
-## the 6 inside plots and the 10 outside plots (docs/REDESIGN_ECONOMY_SLOTS.md).
+## the 8 inside plots and the 12 outside plots (docs/REDESIGN_ECONOMY_SLOTS.md).
 ## Empty plots show a bare pad; production buildings show their field.
 ## The gate faces local +Z. Rebuilds when one of its builds finishes, and
 ## when a siege breaks the gate (ModelLibrary `wall_gate_broken`) or the wall

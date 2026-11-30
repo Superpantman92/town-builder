@@ -151,8 +151,7 @@ static func start_research(town: Town, line: String) -> bool:
 	if research_block_reason(town, line) != "":
 		return false
 	var cost: Dictionary = research_cost(line)
-	for r: String in cost:
-		town.stock[r] = float(town.stock[r]) - float(cost[r])
+	town._pay(cost)
 	var t: float = research_time(line)
 	town.research_queue.append({"line": line, "to_tier": 1, "time_total": t, "time_left": t, "cost": cost})
 	return true

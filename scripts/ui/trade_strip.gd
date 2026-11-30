@@ -160,7 +160,7 @@ func _make_tile(offer: Dictionary) -> TradeOfferCard:
 	_list.add_child(card)
 	_list.move_child(card, _empty.get_index())
 	_tiles[id] = card
-	card.setup(offer, _take.bind(id), dismiss.bind(id))
+	card.setup(offer, _take.bind(id), dismiss.bind(id), _take_all.bind(id))
 	return card
 
 
@@ -172,6 +172,19 @@ func dismiss(id: int) -> void:
 	else:
 		dismissed[id] = true
 	refresh()
+
+
+## Take every lot of a rival's offer the player can afford (issue #141 Take All).
+func _take_all(id: int) -> void:
+	var offer: Dictionary = Game.trade_offer(id)
+	if offer.is_empty() or String(offer["owner"]) == Game.PLAYER_TOWN:
+		refresh()
+		return
+	var lots: int = Game.take_trade_all(id)
+	if lots <= 0:
+		_say("No lot could be taken")
+	else:
+		_say("Took %d lot%s" % [lots, "" if lots == 1 else "s"])
 
 
 func _take(id: int) -> void:

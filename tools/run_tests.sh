@@ -11,6 +11,13 @@ cd "$root"
 
 godot_bin="${GODOT:-godot}"
 
+# Godot's user:// data dir is not writable under some sandboxes (or CI homes).
+# Tests that persist settings / fixture files need a writable user data home.
+if [[ -z "${XDG_DATA_HOME:-}" || ! -w "${XDG_DATA_HOME}" ]]; then
+	export XDG_DATA_HOME="$root/.test_user"
+	mkdir -p "$XDG_DATA_HOME"
+fi
+
 echo "Importing project with ${godot_bin}"
 "$godot_bin" --headless --path "$root" --import
 

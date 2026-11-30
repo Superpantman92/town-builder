@@ -12,23 +12,27 @@
 	"opening": [
 		"woodcutter",
 		"quarry",
+		"market",
 		"farm",
-		"iron_mine",
 		"barracks"
 	],
 	"economy": {
 		"grain_upgrade_threshold": 0.1,
-		"grain_train_threshold": 0.3,
-		"batch_grain_divisor": 0.2,
+		"grain_train_threshold": 0.6,
+		"batch_grain_divisor": 0.6,
 		"military_plot_reserve": 1,
 		"max_producers_by_town_hall": [
 			4,
 			6,
 			8
 		],
-		"gold_reserve_min": 120.0,
+		"gold_reserve_min": 12.0,
 		"gold_wage_reserve_minutes": 3.0,
-		"gold_low": 150.0
+		"gold_low": 15.0,
+		"ai_bank_buy_reserve": 15.0,
+		"ai_bank_buy_max": 20.0,
+		"grain_sell_reserve_minutes": 2.0,
+		"ai_bank_reserve": 40.0
 	},
 	"personalities": {
 		"baron": {
@@ -54,7 +58,8 @@
 				"spearman": 2,
 				"bowman": 3,
 				"footman": 1,
-				"catapult": 0.5
+				"catapult": 0.5,
+				"slinger": 3
 			}
 		},
 		"warlord": {
@@ -80,7 +85,8 @@
 				"footman": 4,
 				"spearman": 2,
 				"bowman": 1,
-				"catapult": 1
+				"catapult": 1,
+				"slinger": 3
 			}
 		},
 		"merchant": {
@@ -105,7 +111,8 @@
 				"footman": 2,
 				"spearman": 2,
 				"bowman": 2,
-				"catapult": 0.5
+				"catapult": 0.5,
+				"slinger": 2
 			}
 		}
 	},
@@ -156,12 +163,15 @@
 			],
 			"ai_offer_chance": 0.5,
 			"ai_buy_chance": 0.6,
+			"ai_first_offer_s": 90.0,
+			"ai_early_until_s": 300.0,
+			"ai_early_offer_chance": 1.0,
 			"ai_stock_share": 0.25,
 			"ai_min_stock": 10,
 			"ai_want_ratio": 0.75,
-			"board_cap": 8,
-			"expiry_s": 90.0,
-			"ai_gold_low": 150.0
+			"board_cap": 30,
+			"ai_gold_low": 15.0,
+			"ai_stale_s": 300.0
 		}
 	}
 }

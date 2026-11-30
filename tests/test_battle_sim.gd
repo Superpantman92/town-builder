@@ -136,7 +136,7 @@ func test_wall_archers_get_range_and_accuracy() -> void:
 	var sim: BattleSim = _sim(BattleSim.Context.TOWN_HOLD, 3)
 	var s: BattleSim.Soldier = sim.add_soldier("bowman", 1, Vector2(0, 0.6), null, true)
 	assert_almost_eq(s.reach, 25.0, 0.001)
-	assert_almost_eq(s.accuracy, 0.55 * 1.3, 0.001)
+	assert_almost_eq(s.accuracy, 0.55 * 1.5, 0.001, "Wall L3 gives +50%")
 	assert_almost_eq(sim.gate_max_hp, 5000.0 * 0.4, 0.001)
 
 
@@ -191,7 +191,7 @@ func test_archers_win_at_range_but_lose_in_melee() -> void:
 func test_raid_plunder_window_and_wall_archers() -> void:
 	var town: Town = Town.create_start("d", "D", "baron", Color.RED)
 	town.set_level("wall", 2)
-	var r: BattleResult = Runner.resolve({"footman": 10}, null, {"footman": 6, "bowman": 8}, town, {"seed": 3, "mode": Army.Mode.RAID})
+	var r: BattleResult = Runner.resolve({"footman": 16}, null, {"footman": 6, "bowman": 8}, town, {"seed": 3, "mode": Army.Mode.RAID})
 	assert_eq(r.context, BattleSim.Context.RAID)
 	assert_true(r.attacker_won, "raiders leave with loot")
 	assert_almost_eq(r.duration, float(Defs.mil("raid_plunder_time")), 0.2)

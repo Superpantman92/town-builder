@@ -55,16 +55,18 @@ func test_ai_opening_fills_the_plots_then_saves_for_the_town_hall() -> void:
 	for r: String in Defs.RESOURCE_IDS:
 		t.stock[r] = 120.0
 	var ai: AiController = Game.ai["baron"]
-	for i: int in 10:
+	for i: int in 20:
 		ai.fix_deficit(t)
 		ai.spend_build(t)
 		t.advance_queue(1000.0)
 	for b: String in (Defs.ai["opening"] as Array):
-		assert_eq(t.count_of(b), 1, b)
-	assert_eq(t.plots_used(), 5)
-	assert_eq(ai.spend_build(t), "", "plots 5/5: saving for Town Hall 2")
-	for r: String in Defs.RESOURCE_IDS:
-		t.stock[r] = 300.0
+		assert_gte(t.count_of(b), 1, b)
+	assert_eq(t.plots_used(), 7)
+	assert_eq(ai.spend_build(t), "", "plots 7/7: saving for Town Hall 2")
+	t.stock["wood"] = 400.0
+	t.stock["stone"] = 400.0
+	t.stock["iron"] = 400.0
+	t.stock["gold"] = 300
 	assert_eq(ai.spend_build(t), "town_hall")
 
 
@@ -134,8 +136,8 @@ func test_fast_forward_match_runs_and_ais_send_armies() -> void:
 	Game.attack_warned.disconnect(ocb)
 	assert_gt(sent.size(), 0, "AIs sent at least one army")
 	assert_gt(_ordered.size(), 0, "AI armies march on the shared order API")
-	# E1 economy is slow by design: in 20 minutes each AI fills its 5 TH1 plots
-	# (the opening) and then saves for Town Hall 2.
+	# E1 economy is slow by design: in 20 minutes each AI fills its 7 TH1 plots
+	# (the opening plus farms / an iron mine) and then saves for Town Hall 2.
 	assert_gte(_total_levels(), before + 15, "AIs built")
 	for id: String in Game.ai:
 		assert_true(AiController.opening_done(Game.town(id)), "%s finished its opening" % id)

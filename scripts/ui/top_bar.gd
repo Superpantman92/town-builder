@@ -17,6 +17,7 @@ var row: HBoxContainer
 ## True when narrow: chips drop the storage cap.
 var compact: bool = false
 var _plots: Label
+var _sell_grain: Button
 var _pop: Label
 var _food: Label
 var _clock: Label
@@ -83,15 +84,26 @@ func _ready() -> void:
 			price.mouse_filter = Control.MOUSE_FILTER_PASS
 			price.add_theme_font_size_override("font_size", 9)
 			price.add_theme_color_override("font_color", Color(UiTheme.TEXT, 0.65))
-			price.tooltip_text = "Market price per %s" % r
+			price.tooltip_text = "Market price per %s in gold" % r
 			cell.add_child(price)
 			prices[r] = price
 		left.add_child(cell)
+	# One-click grain sale without opening the Bank (PR #141).
+	_sell_grain = Button.new()
+	_sell_grain.name = "SellSurplusGrain"
+	_sell_grain.text = "Sell grain"
+	_sell_grain.theme_type_variation = "BarButton"
+	_sell_grain.focus_mode = Control.FOCUS_NONE
+	_sell_grain.custom_minimum_size = Vector2(72, 24)
+	_sell_grain.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_sell_grain.tooltip_text = "Sell surplus grain to the Bank, keeping max(50, 25% of storage) and 2 minutes of upkeep"
+	_sell_grain.pressed.connect(_sell_surplus_grain)
+	left.add_child(_sell_grain)
 	left.add_child(_chip_icon("build"))
 	_plots = Label.new()
 	_plots.name = "Plots"
 	_plots.mouse_filter = Control.MOUSE_FILTER_PASS
-	_plots.tooltip_text = "Plots used / buildable (Town Hall 1: 5, 2: 9, 3: 13). 6 inside the walls, 10 outside."
+	_plots.tooltip_text = "Plots used / buildable (Town Hall 1: 7, 2: 11, 3: 15). 8 inside the walls, 12 outside."
 	left.add_child(_plots)
 	# Population: citizens, applied production bonus and food in vs needed.
 	var pop_cell := VBoxContainer.new()
@@ -233,10 +245,29 @@ func refresh() -> void:
 		var cap: float = Economy.cap(t, r) if r != "gold" else INF
 		chip.update_stock(float(t.stock[r]), float(net.get(r, 0.0)), cap, compact, t.get_instance_id())
 		if prices.has(r):
-			(prices[r] as Label).text = Game.market.price_text(r)
+			var price_text: String = Game.market.price_text(r)
+			if t.level("market") >= 2:
+				var trend: float = Game.market.trend(r)
+				if absf(trend) >= 0.05:
+					price_text += " %s%.0f%%" % ["+" if trend > 0.0 else "", trend]
+			(prices[r] as Label).text = price_text
 	_plots.text = "Plots %d/%d" % [t.plots_used(), t.plot_cap()]
+	_sell_grain.disabled = t.level("market") < 1 or Game.bank_surplus_amount(t.id, "grain") < 1.0
 	_refresh_population(t)
 	_clock.text = "Day %d  %s" % [int(Game.clock / 600.0) + 1, Game.format_clock(Game.clock)]
+
+
+## Quick one-click grain sale from the top bar (same reserve rules as the Bank).
+func _sell_surplus_grain() -> void:
+	var t: Town = Game.player_town()
+	if t == null:
+		return
+	var sold: int = Game.bank_sell_surplus_grain_units(t.id)
+	if sold > 0:
+		Game.log_event("Sold %d surplus grain to the Bank" % sold)
+	else:
+		Game.log_event("No surplus grain above the reserve to sell")
+	refresh()
 
 
 ## Population chip: amber while the bonus is cut by a food shortage, red when

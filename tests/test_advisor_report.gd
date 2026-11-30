@@ -73,15 +73,15 @@ func test_leaderboards_reveal_only_the_fields_for_each_level() -> void:
 
 func test_power_includes_output_stock_and_units_away_once() -> void:
 	var player: Town = Game.player_town()
-	player.stock = {"wood": 20.0, "iron": 10.0, "gold": 50.0}
+	player.stock = {"wood": 20.0, "iron": 10.0, "gold": 5}
 	player.set_level("town_hall", 2)
 	player.set_level("woodcutter", 1)
 	player.units = {"footman": 3, "bowman": 2}
 	var army: Army = Game.create_army("player", {"footman": 1, "bowman": 2})
 	assert_not_null(army)
 	var snapshot: Dictionary = AdvisorReport.snapshot(0.0, ["player"], [player], Game.armies, Game.engagements, Game.diplomacy)
-	assert_eq(snapshot["economy"]["player"], 18.0, "12.5 wood + 1 tax + (20 wood + 10 iron × 2 + 5 gold) / 10")
-	assert_eq(snapshot["military"]["player"], 46.0, "3 Footmen at 10 and 2 Bowmen at 8")
+	assert_eq(snapshot["economy"]["player"], 18.0, "12.5 wood + 1.0 tax + (20 wood + 10 iron × 2 + 5 gold) / 10")
+	assert_eq(snapshot["military"]["player"], 55.0, "3 Footmen at 13 and 2 Bowmen at 8")
 
 
 func test_report_uses_five_minute_old_scores_and_alliances() -> void:
@@ -89,7 +89,7 @@ func test_report_uses_five_minute_old_scores_and_alliances() -> void:
 	Game.diplomacy.make_alliance("warlord", "merchant")
 	Game.town("baron").set_level("watchtower", 3)
 	var player: Town = Game.player_town()
-	player.stock = {"wood": 100.0, "stone": 0.0, "iron": 0.0, "grain": 0.0, "gold": 0.0}
+	player.stock = {"wood": 100.0, "stone": 0.0, "iron": 0.0, "grain": 0.0, "gold": 0}
 	player.units = {}
 	Game.step(300.0)
 	assert_true(Game.advisor_reports.is_empty())

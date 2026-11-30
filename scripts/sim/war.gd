@@ -16,11 +16,12 @@ static func lootable_share(town: Town) -> float:
 static func take_loot(town: Town, carry: float) -> Dictionary:
 	var loot: Dictionary = {}
 	var left: float = maxf(carry, 0.0)
-	var gold: float = floorf(minf(float(town.stock.get("gold", 0.0)) * float(Defs.mil("raid_gold_share")), left))
+	var gold: float = floorf(minf(float(Treasury.gold(town)) * float(Defs.mil("raid_gold_share")), left))
 	if gold > 0.0:
-		loot["gold"] = gold
-		town.stock["gold"] = int(town.stock["gold"]) - int(gold)
-		left -= gold
+		var taken: int = Treasury.take(town, int(gold))
+		if taken > 0:
+			loot["gold"] = taken
+			left -= float(taken)
 	var share: float = lootable_share(town)
 	var avail: Dictionary = {}
 	var total: float = 0.0
@@ -49,7 +50,7 @@ static func burn_fields(town: Town, count: int) -> Array[int]:
 		return int(town.plots[a]["level"]) > int(town.plots[b]["level"]))
 	var burned: Array[int] = []
 	for i: int in order.slice(0, count):
-		town.plots[i]["burned"] = true
+		town.burn_plot(i)
 		burned.append(i)
 	return burned
 
@@ -89,4 +90,7 @@ static func apply_capture(town: Town, new_owner: String, new_color: Color, garri
 			continue
 		plot["level"] = maxi(int(plot["level"]) - loss, floor_lv)
 	for r: String in town.stock:
-		town.stock[r] = floorf(float(town.stock[r]) / 2.0)
+		if r == "gold":
+			town.stock[r] = int(town.stock[r]) / 2
+		else:
+			town.stock[r] = floorf(float(town.stock[r]) / 2.0)

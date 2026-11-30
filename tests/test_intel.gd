@@ -219,7 +219,8 @@ func test_watchtower_costs_resources_at_each_level() -> void:
 	for level: int in range(1, 4):
 		var cost: Dictionary = Town.level_cost("watchtower", level)
 		assert_false(cost.is_empty())
-		assert_eq(float(cost.get("gold", 0.0)), 0.0)
+		var expected_gold: float = 0.0 if level == 1 else (5.0 if level == 2 else 15.0)
+		assert_eq(float(cost.get("gold", 0.0)), expected_gold)
 
 
 func test_town_visual_keeps_inner_plots_private_until_capture() -> void:

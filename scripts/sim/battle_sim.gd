@@ -362,9 +362,11 @@ func add_soldier(unit_id: String, team: int, pos: Vector2, town: Town = null, on
 
 
 func _apply_wall_bonus(s: Soldier) -> void:
-	var b: float = float(Defs.building("wall")["effects"]["defender_bonus_per_level"]) * wall_level
+	var b: float = Military.wall_defence_bonus(wall_level)
 	s.reach *= 1.0 + float(Defs.mil("wall_range_bonus"))
 	s.armour *= 1.0 + b
+	s.dmin *= 1.0 + b
+	s.dmax *= 1.0 + b
 	s.accuracy = minf(s.accuracy * (1.0 + b), float(Defs.mil("wall_accuracy_cap")))
 
 

@@ -44,6 +44,7 @@ func test_ai_vs_ai_45_minutes_stays_solvent() -> void:
 
 	for i: int in MINUTES * 60:
 		Game.step(1.0)
+
 	Game.unit_deserted.disconnect(on_desert)
 
 	assert_false(Game.match_over, "the match kept running for the full 45 minutes")
@@ -51,7 +52,7 @@ func test_ai_vs_ai_45_minutes_stays_solvent() -> void:
 	for owner: String in Game.ai:
 		var held: int = Game.towns_held(owner)
 		gut.p("%s: %d town(s), gold %.1f, units %d, buildings %d, gold desertions %d, grain desertions %d, gold/min %.2f" % [
-			owner, held, float(Game._first_town_of(owner).stock.get("gold", 0.0)),
+			owner, held, float(Treasury.gold(Game._first_town_of(owner))),
 			Game._first_town_of(owner).unit_count(), Game._first_town_of(owner).plots_used(),
 			int(gold_desertions.get(owner, 0)), int(grain_desertions.get(owner, 0)),
 			float(Economy.net_rates(Game._first_town_of(owner))["gold"])])
@@ -62,9 +63,15 @@ func test_ai_vs_ai_45_minutes_stays_solvent() -> void:
 		if t == null or t.owner != owner:
 			t = Game._first_town_of(owner)
 		assert_not_null(t)
-		assert_gt(t.unit_count(), 0, "%s still has a garrison" % owner)
+		var living_units: int = t.unit_count() + Town.count_units(t.away)
+		assert_gt(living_units, 0, "%s still has an army" % owner)
 		assert_lt(int(gold_desertions.get(t.id, 0)), 8, "%s did not mass-desert over unpaid wages" % owner)
 		if t.count_of("farm") > 0:
-			assert_gt(t.unit_count(), 0, "%s with farms is not wiped by grain shortfall" % owner)
-			assert_gte(float(Economy.net_rates(t)["grain"]), 0.0, "%s feeds its army" % owner)
+			assert_gt(living_units, 0, "%s with farms is not wiped by grain shortfall" % owner)
+			var burned_farm: bool = false
+			for pi: int in t.plots_of("farm"):
+				if bool(t.plots[pi]["burned"]):
+					burned_farm = true
+			if not burned_farm:
+				assert_gte(float(Economy.net_rates(t)["grain"]), 0.0, "%s feeds its army" % owner)
 	assert_gte(living_ai, 2, "AI vs AI kept at least two rivals alive")

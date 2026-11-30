@@ -12,7 +12,9 @@ func before_each() -> void:
 	Game.paused = true
 	Game.ai_enabled = false
 	for id: String in Game.town_order:
-		(Game.towns[id] as Town).units = {}
+		var t: Town = Game.towns[id]
+		t.units = {}
+		t.stock["gold"] = 10000
 
 
 func after_each() -> void:

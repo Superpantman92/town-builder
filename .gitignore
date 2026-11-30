@@ -25,3 +25,6 @@ Thumbs.db
 *~
 __pycache__/
 *.pyc
+
+# Headless test user data (tools/run_tests.sh fallback).
+.test_user/

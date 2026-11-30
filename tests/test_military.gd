@@ -6,15 +6,17 @@ var town: Town
 
 func before_each() -> void:
 	town = Town.create_start("t", "Test", "player", Color.BLUE)
-	for r: String in Defs.RESOURCE_IDS:
-		town.stock[r] = 3000 if r == "gold" else 300.0
+	for r: String in ["wood", "stone", "iron", "grain"]:
+		town.stock[r] = 300.0
+	# A large whole-gold treasury for the training tests.
+	town.stock["gold"] = 300
 	town.set_level("barracks", 1)
 
 
 func test_every_unit_has_a_training_building() -> void:
 	for u: String in Defs.unit_order:
 		assert_true((Defs.mil("training_buildings") as Array).has(Military.training_building(u)), u)
-	assert_eq(Military.units_for("barracks").size(), 4)
+	assert_eq(Military.units_for("barracks").size(), 5)
 	assert_eq(Military.units_for("archery_range").size(), 4)
 	assert_eq(Military.units_for("siege_workshop").size(), 2)
 
@@ -22,6 +24,7 @@ func test_every_unit_has_a_training_building() -> void:
 func test_requirements_gate_units() -> void:
 	assert_eq(Military.requirement_reason(town, "footman"), "")
 	assert_eq(Military.requirement_reason(town, "spearman"), "")
+	assert_eq(Military.requirement_reason(town, "slinger"), "")
 	assert_eq(Military.requirement_reason(town, "trained_footman"), "Needs Barracks 2")
 	assert_eq(Military.requirement_reason(town, "bowman"), "Needs Archery Range 1")
 	town.set_level("archery_range", 1)
@@ -41,11 +44,11 @@ func test_requirements_gate_units() -> void:
 
 func test_cost_deducted_on_queue_and_refunded_on_cancel() -> void:
 	assert_true(Military.queue_training(town, "footman", 3))
-	assert_almost_eq(float(town.stock["gold"]), 3000.0 - 180.0, 0.01)
-	assert_almost_eq(float(town.stock["iron"]), 300.0 - 6.0, 0.01)
+	assert_almost_eq(float(Treasury.gold(town)), 300.0 - 21.0, 0.01)
+	assert_almost_eq(float(town.stock["iron"]), 300.0 - 9.0, 0.01)
 	assert_almost_eq(float(town.stock["wood"]), 300.0, 0.01, "cheap soldiers cost no wood")
 	assert_true(Military.cancel_training(town, "barracks", 0))
-	assert_almost_eq(float(town.stock["gold"]), 3000.0, 0.01)
+	assert_almost_eq(float(Treasury.gold(town)), 300.0, 0.01)
 	assert_almost_eq(float(town.stock["iron"]), 300.0, 0.01)
 	assert_eq(Military.queue_of(town, "barracks").size(), 0)
 
@@ -56,8 +59,8 @@ func test_cancel_refunds_only_untrained_part() -> void:
 	Military.advance_training(town, 4.01)
 	assert_eq(int(town.units["footman"]), 9, "five of six footmen trained in parallel")
 	Military.cancel_training(town, "barracks", 0)
-	assert_almost_eq(float(town.stock["gold"]), 3000.0 - 300.0, 0.01, "the one waiting unit's silver refunded")
-	assert_almost_eq(float(town.stock["iron"]), 300.0 - 10.0, 0.01)
+	assert_almost_eq(float(Treasury.gold(town)), 300.0 - 35.0, 0.01, "the one waiting unit's 7g refunded")
+	assert_almost_eq(float(town.stock["iron"]), 300.0 - 15.0, 0.01)
 
 
 func test_queue_completes_in_train_time() -> void:
@@ -101,7 +104,7 @@ func test_batch_waiting_list_cap_is_thirty() -> void:
 
 func test_halved_train_times_live_in_data() -> void:
 	var expected: Dictionary = {
-		"footman": 4.0, "spearman": 4.0, "bowman": 5.0,
+		"footman": 4.0, "spearman": 4.0, "slinger": 4.0, "bowman": 5.0,
 		"trained_footman": 8.0, "trained_spearman": 8.0,
 		"crossbowman": 9.0, "skilled_bowman": 9.0,
 		"skilled_arbalest": 13.0, "catapult": 20.0, "siege_engine": 30.0,
@@ -153,33 +156,33 @@ func test_grain_upkeep_rises_with_army() -> void:
 	var before: float = Economy.upkeep(town)
 	Military.queue_training(town, "footman", 2)
 	Military.advance_training(town, 16.0)
-	assert_almost_eq(Economy.upkeep(town), before + 0.4, 0.001)
+	assert_almost_eq(Economy.upkeep(town), before + 1.2, 0.001)
 	town.away = {"catapult": 1}
-	assert_almost_eq(Economy.upkeep(town), before + 1.4, 0.001, "catapult: 1 grain/min")
+	assert_almost_eq(Economy.upkeep(town), before + 3.2, 0.001, "catapult: 2 grain/min")
 
 
 func test_gold_wages_only_on_skilled_and_siege_units() -> void:
 	assert_almost_eq(Economy.gold_upkeep(town), 0.0, 0.001, "footmen draw no wages")
 	town.units["trained_footman"] = 2
 	town.units["catapult"] = 1
-	assert_almost_eq(Economy.gold_upkeep(town), 5.0, 0.001, "2 x 1s + 3s")
+	assert_almost_eq(Economy.gold_upkeep(town), 5.0, 0.001, "2 x 1g + 3g")
 	town.away = {"siege_engine": 2}
 	assert_almost_eq(Economy.gold_upkeep(town), 17.0, 0.001, "away units still draw wages")
 
 
 func test_gold_at_zero_blocks_training_and_lowers_wage_damage() -> void:
 	var base: Dictionary = Military.combatant_stats("trained_footman", town)
-	town.stock["gold"] = 0.0
+	town.stock["gold"] = 0
 	var unpaid: Dictionary = Military.combatant_stats("trained_footman", town)
 	assert_almost_eq(float(unpaid["damage_avg"]), float(base["damage_avg"]) * 0.7, 0.001)
 	assert_true(bool(unpaid["wages_unpaid"]))
 	assert_almost_eq(float(Military.combatant_stats("footman", town)["damage_avg"]),
 		(float(Defs.unit("footman")["damage_min"]) + float(Defs.unit("footman")["damage_max"])) / 2.0, 0.001,
 		"cheap units draw no wages, so they keep full damage")
-	town.stock["gold"] = 100.0
+	town.stock["gold"] = 10
 	assert_eq(Military.train_block_reason(town, "footman", 1), "")
-	town.stock["gold"] = 0.0
-	assert_eq(Military.train_block_reason(town, "footman", 1), "No gold")
+	town.stock["gold"] = 0
+	assert_eq(Military.train_block_reason(town, "footman", 1), "No money")
 
 
 func test_research_needs_blacksmith_level_and_costs_scale() -> void:

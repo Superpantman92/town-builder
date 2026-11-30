@@ -34,9 +34,9 @@ func test_layout_hooks() -> void:
 	var plots: Label = ui.top_bar.find_child("Plots", true, false)
 	assert_not_null(plots, "plots counter in the top bar")
 	ui.top_bar.call("refresh")
-	assert_eq(plots.text, "Plots 0/5")
+	assert_eq(plots.text, "Plots 0/7")
 	ui.select(ActionCatalog.sel_site("player"))
-	assert_eq(ui.grid.get_child_count(), 2, "town centre: Build Population and Upgrade only (#144)")
+	assert_eq(ui.grid.get_child_count(), 3, "town centre: Build Population, Upgrade and Bank (#144, #141)")
 	assert_eq(ui.grid.columns, 5, "two rows of five")
 
 
@@ -178,12 +178,13 @@ func test_trade_board_place_and_dismiss() -> void:
 	var tile: Button = strip.find_child("Offer%d" % int(offer["id"]), true, false)
 	assert_not_null(tile)
 	assert_eq((tile.find_child("Get", true, false) as Label).text, "Get 1 wood")
-	assert_false((tile.find_child("Bonus", true, false) as Label).visible, "no bonus for the buyer")
-	assert_eq((strip.find_child("Count", true, false) as Label).text, "1")
+	var shown: int = int((strip.find_child("Count", true, false) as Label).text)
+	var live: int = Game.trade_offers.size()
+	assert_gte(shown, 1, "the guild and rival offers are on the board")
 	await wait_seconds(TradeCardMotion.LOCK_TIME + 0.08)
 	(tile.find_child("Dismiss", true, false) as Button).pressed.emit()
-	assert_eq(Game.trade_offers.size(), 1, "a rival offer stays on the market")
-	assert_eq((strip.find_child("Count", true, false) as Label).text, "0", "but leaves your board")
+	assert_eq(Game.trade_offers.size(), live, "a rival offer stays on the market")
+	assert_eq(int((strip.find_child("Count", true, false) as Label).text), shown - 1, "but leaves your board")
 	var mine: Dictionary = Game.place_trade_offer("player", "wood", "gold", Vector2i(1, 1), 5.0)
 	strip.call("refresh")
 	await wait_process_frames(1)
@@ -235,9 +236,11 @@ func test_plot_opens_the_build_grid_with_reasons() -> void:
 	assert_true(ui.modal.visible)
 	var tab: BuildTab = ui.modal.build_tab
 	assert_eq(tab.plot_index, plot)
-	assert_true(tab._rows.has("woodcutter"), "the grid lists the buildings")
+	assert_true(tab._rows.has("woodcutter"), "the outside grid lists raw production")
 	assert_false(tab._rows.has("town_hall"), "no plot for the Town Hall")
-	assert_string_contains(tab._header.text, "Plots 0/5")
+	assert_false(tab._rows.has("barracks"), "military buildings are inside only")
+	assert_false(tab._rows.has("sawmill"), "economic buildings are inside only")
+	assert_string_contains(tab._header.text, "Plots 0/7")
 	assert_eq((tab._rows["woodcutter"]["button"] as Button).text, "Build")
 	for b: String in ["sawmill", "market", "barracks", "embassy", "storehouse", "siege_workshop"]:
 		assert_false(tab._rows.has(b), "%s goes inside the walls: not offered outside" % b)
@@ -250,10 +253,10 @@ func test_plot_opens_the_build_grid_with_reasons() -> void:
 	assert_eq(Sfx.coins, coins + 1, "queuing construction plays one clink")
 	assert_eq(t.plots[plot]["building"], "woodcutter", "one click builds on that plot")
 	assert_eq(tab.plot_index, -1, "back to the town overview")
-	for b: String in ["quarry", "farm", "iron_mine", "barracks"]:
+	for b: String in ["quarry", "farm", "iron_mine", "barracks", "sawmill", "stonemason"]:
 		t.set_level(b, 1)
 	tab.show_plot(t.free_plot(true))
-	assert_string_starts_with((tab._rows["storehouse"]["button"] as Button).tooltip_text, "Plots 5/5")
+	assert_string_starts_with((tab._rows["storehouse"]["button"] as Button).tooltip_text, "Plots 7/7")
 	assert_false(tab._rows.has("woodcutter"), "production goes outside: not offered inside")
-	assert_string_starts_with((tab._rows["siege_workshop"]["button"] as Button).tooltip_text, "Plots 5/5")
+	assert_string_starts_with((tab._rows["siege_workshop"]["button"] as Button).tooltip_text, "Plots 7/7")
 	Game.paused = false

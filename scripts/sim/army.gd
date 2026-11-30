@@ -32,8 +32,12 @@ var mode: Mode = Mode.RAID
 var units: Dictionary = {}
 ## Resource id -> amount carried home.
 var loot: Dictionary = {}
-## Raid option: burn up to 2 outer fields.
+## Deprecated save/UI field: raids now always burn every tile. The sim never
+## reads it; kept so old saves and the army info text do not break.
 var burn_fields: bool = false
+## Multi-target raid list: [{town_id, plot}, ...] (max raid_max_targets).
+## Empty means the single-target API picks the town's richest fields.
+var raid_targets: Array[Dictionary] = []
 ## Node ids from the start node to `target`.
 var path: Array[String] = []
 var path_length: float = 0.0
@@ -239,6 +243,9 @@ func can_recall() -> bool:
 func recall_block_reason() -> String:
 	if mode == Mode.RETURN:
 		return "Already returning"
+	# Off the road looting, the army is at the end of its march: always recallable.
+	if state == State.RAIDING:
+		return ""
 	if progress() >= float(Defs.mil("recall_max_progress")):
 		return "Too close to recall (%d%%)" % roundi(float(Defs.mil("recall_max_progress")) * 100.0)
 	return ""
@@ -256,6 +263,7 @@ func recall() -> bool:
 func turn_home() -> void:
 	off_road = false
 	raid = {}
+	raid_targets.clear()
 	if order != Order.NONE and _roads_ref != null:
 		if order != Order.RETREAT:
 			order = Order.RETURN
@@ -292,10 +300,12 @@ func distance_to_node(node: String) -> float:
 	return INF
 
 
-## Free carry left for more loot.
+## Free carry left for more loot. Gold ignores carry (Market v3).
 func carry_left() -> float:
 	var used: float = 0.0
 	for r: String in loot:
+		if r == "gold":
+			continue
 		used += float(loot[r])
 	return maxf(total_carry(units) - used, 0.0)
 
