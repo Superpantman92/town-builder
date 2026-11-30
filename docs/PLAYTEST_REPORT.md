@@ -608,3 +608,161 @@ Full suite after the changes: **623 tests, 623 passing**.
    list small lots; 266 sampled grain asks were still dry.
 5. **Mercenary follow-through:** the hired company still merges into the garrison on the next AI
    think. If a standing company is wanted, give it an immediate raid or return order.
+
+# Round 4 — Crossbows, grain liquidity and the TH3 window
+
+Branch: `deepseek/balance-4`, clean checkout of `main` after Round 3. Engine: Godot 4.7.2.
+Harness: `GODOT=/workspace/godot/godot ./tools/playtest.sh --seeds 6 --minutes 45`,
+plus `--minutes 30` and `--minutes 60 --time-limit 60`. No `scripts/ui/` or save/load file was touched.
+
+## Baseline on main (6 seeds x 45 min)
+
+| metric | baseline (Round 3) |
+| --- | --- |
+| early finishes | 3 / 6 (2 crown wins, 1 defeat) |
+| battles / match | 8.0 |
+| attacker / defender wins | 25 / 23 (52% attackers) |
+| captures | 4 |
+| mercenaries hired / coalitions | 5 / 8 |
+| Market order-book fills | 839 (grain fills 61) |
+| grain asks sampled | 103 liquid / 266 sampled (163 dry) |
+| TH3 | median 31 min (27, 30, 31, 32, 32, 40); one seed 40-45 |
+| units trained | footman 239, spearman 184, bowman 164, catapult 13, crossbowman 0 |
+
+## Problems found
+
+1. **Crossbows were never a choice.** The line was locked behind Military 3, which the AI only
+   reached after TH3 and the Siege Workshop. 0 crossbows in 600 trained units, so armoured targets
+   had no real counter.
+2. **The grain book was dry.** The player reserve (`max(50, 25% cap, 2 min upkeep)`) also applied to
+   AI asks; at TH2 the 25% cap alone was 300 grain, above most AI granaries. Only 103 of 266 sampled
+   grain asks were liquid, and grain fills were 1-20 per seed.
+3. **TH3 was still 3-9 minutes late.** Median 31 min, with the raid-heavy seeds at 40-45.
+
+## Changes (before -> after)
+
+| area | before | after | reason |
+| --- | --- | --- | --- |
+| Crossbow unlock | Military 3 | **Military 2** | One crossbow line is available before TH3; the Arbalest stays at Military 4 |
+| Crossbow stats | 18-24 / 2.5 s, 70% | 18-24 / **2.4 s**, **72%** | ~8% more DPS; the role's 40% armour pierce makes it the armoured-target answer |
+| Crossbow cost/time | 1.5 gold upkeep, 7 s | **0.5 gold upkeep, 6 s** | 1.5 g/min per crossbow emptied AI treasuries at 15% of the army |
+| Crossbow armour pierce | 35% | **40%** | Stronger identity versus footmen/spearmen without changing the counter matrix |
+| AI crossbow weights | 4 in every personality | **2** (plus a 2-unit early quota) | First pass trained 28.5%; this lands 14.8% at 45 min |
+| Military L2 | 80/80/20 + 2g, 45 s | **50/50/10 + 2g, 40 s** | The AI can afford the crossbow unlock before saving for TH3 without delaying it |
+| AI grain asks | player reserve: `max(50, 25% cap, 2 min upkeep)` | **`max(30, 0.75 min upkeep)` for AI towns only** | Grain-rich farms/festivals finally have something to list |
+| AI grain buyer target | same as ask reserve | **full default reserve** | Buyers still stock up to the normal buffer; only the seller-side reserve changed |
+| AI buy size | 20 | **30** | Fills a grain-poor town in fewer, larger lots |
+| TH3 cost/time | 140/105/40 + 6g, 90 s | **120/90/35 + 6g, 75 s** | Target 22-28 min without touching TH2 |
+| AI TH3 saving | waited for a gold building even with no plot to build it on | **saves when no gold building can be built** | Full-plot/raided towns no longer spend forever instead of saving |
+| AI pre-TH3 build | no Military 2 priority | **Military 2 before the TH3 saving gate** | The crossbow answer exists when the late army forms |
+| Producer caps | [6, 7, 8] | [6, 7, 8] (unchanged) | A first pass used [6, 7, 7]; it cost too much economy, so the cap stayed |
+| Repairs | 40% of a 90 s TH3 build = 36 s | **40% of 75 s = 30 s** | Data consequence, not a separate lever |
+
+Player rules are untouched: the player's ask reserve is still `max(50, 25% cap, 2 min upkeep)`, the
+1:1-5:1 ratio band and Bank fallbacks are unchanged, and no player-facing cost went up.
+
+## After: 30 minutes
+
+| seed | length | winner | battles | raids | tiles | loot g | captures | market | bank | starved | deserters | TH2 avg | TH3 avg |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1000 | 30m | - | 2 | 8 | 23 | 104 | 0 | 69 | 0 | 0 | 0 | 17m | 25m |
+| 1001 | 30m | - | 3 | 5 | 29 | 135 | 0 | 65 | 0 | 0 | 0 | 17m | 27m |
+| 1002 | 30m | - | 1 | 6 | 43 | 171 | 0 | 54 | 0 | 0 | 0 | 17m | 24m |
+| 1003 | 30m | - | 3 | 7 | 34 | 140 | 0 | 76 | 0 | 0 | 0 | 14m | 24m |
+| 1004 | 30m | - | 6 | 7 | 19 | 76 | 0 | 52 | 0 | 0 | 0 | 13m | 22m |
+| 1005 | 30m | - | 3 | 6 | 7 | 27 | 0 | 89 | 0 | 0 | 0 | 15m | 28m |
+
+Aggregate: 0/6 finished, 3.0 battles/match, attackers 4 / defenders 14 (22%), 0 captures,
+39 raids / 155 tiles / 653 g, 405 market fills (0 bank), TH3 22-28 (avg 24.7), 2 mercenary hires,
+2 coalitions. Units: 284, crossbowman 50 (17.6%), no unit above 26.4%.
+
+## After: 45 minutes
+
+| seed | length | winner | battles | raids | tiles | loot g | captures | market | bank | starved | deserters | TH2 avg | TH3 avg |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1000 | 44m | warlord | 4 | 9 | 50 | 233 | 2 | 96 | 0 | 0 | 3 | 17m | 25m |
+| 1001 | 40m | - | 13 | 5 | 38 | 172 | 1 | 92 | 0 | 0 | 0 | 17m | 27m |
+| 1002 | 45m | - | 9 | 7 | 65 | 274 | 0 | 85 | 0 | 0 | 0 | 17m | 29m |
+| 1003 | 33m | - | 4 | 7 | 40 | 163 | 1 | 81 | 0 | 0 | 0 | 14m | 24m |
+| 1004 | 45m | - | 9 | 10 | 34 | 138 | 0 | 84 | 0 | 0 | 0 | 13m | 22m |
+| 1005 | 45m | - | 7 | 8 | 32 | 138 | 0 | 135 | 0 | 0 | 0 | 15m | 33m |
+
+Aggregate: **3/6 early finishes** (1 warlord crown win at 44 min, 2 defeats; 3 on the timer),
+average length 42.1 min, **7.7 battles/match**, attackers 18 / defenders 28 (39%), **4 captures**,
+46 raids / 259 tiles / 1,118 g loot, **573 market fills**, TH3 median **26** (22, 24, 25, 27, 29, 33),
+**6 mercenary hires**, 8 coalitions, 4 oaths. Units trained: footman 179 (34.3%), spearman 155
+(29.7%), bowman 82 (15.7%), **crossbowman 77 (14.8%)**, catapult 29 (5.6%) — no unit above 50%.
+
+**Grain:** 260 liquid / 260 sampled asks (0 dry; baseline 103/266), 166 grain fills for 3,769 units
+(baseline 61 / 1,001), and 19-40 grain fills in **every seed**.
+
+## After: 60 minutes
+
+| seed | length | winner | battles | raids | tiles | loot g | captures | market | bank | starved | deserters | TH2 avg | TH3 avg |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1000 | 44m | warlord | 4 | 9 | 50 | 233 | 2 | 96 | 0 | 0 | 3 | 17m | 25m |
+| 1001 | 40m | - | 13 | 5 | 38 | 172 | 1 | 92 | 0 | 0 | 0 | 17m | 27m |
+| 1002 | 52m | - | 11 | 8 | 65 | 274 | 1 | 108 | 0 | 0 | 0 | 17m | 29m |
+| 1003 | 33m | - | 4 | 7 | 40 | 163 | 1 | 81 | 0 | 0 | 0 | 14m | 24m |
+| 1004 | 56m | - | 12 | 11 | 50 | 209 | 1 | 88 | 0 | 0 | 12 | 13m | 22m |
+| 1005 | 46m | - | 8 | 8 | 32 | 138 | 1 | 135 | 0 | 0 | 0 | 15m | 33m |
+
+Aggregate: 6/6 ended before 60 min (4 crown wins, 2 defeats), average length 45.3 min, **8.7
+battles/match**, attackers 23 / defenders 29 (44%), **7 captures**, 48 raids / 275 tiles / 1,189 g,
+**600 market fills**, 6 mercenary hires, 11 coalitions, 7 oaths. Units 594: footman 200 (33.7%),
+spearman 186 (31.3%), bowman 85 (14.3%), crossbowman 89 (15.0%), catapult 34 (5.7%). Grain asks
+0 dry / 282 sampled. Seed 1004 had 10 grain desertions in the 60-minute run, the one economy warning.
+
+## What improved / what is still open
+
+- **Crossbows are now a real line.** 0 -> 77 trained at 45 min (14.8%; 17.6% at 30, 15.0% at 60),
+  inside the 8-20% band, and no unit exceeds 34.3%. The counter log now shows crossbow hits (131 at
+  45) instead of none.
+- **The grain book is liquid.** 163 dry samples -> 0, 61 -> 166 grain fills, and every seed trades
+  grain. The player's reserve, ratio band and Bank fallbacks are untouched.
+- **TH3 landed in the window.** Median 31 -> **26** (22-33), average 26.7; 30-minute TH3 average is
+  24.7. TH2 is a little later (13-15 -> 13-17) because the sim/RNG path changed, not a TH2 nerf.
+- **The round-3 wins mostly held at 45:** 3/6 early finishes, 4 captures, 6 hires (was 5), 8
+  coalitions (was 8), and attacker wins remain inside the 35-50% aim (39%).
+- **The cost is market volume and raid pace.** Total 45-minute fills fell 839 -> 573 and battles
+  8.0 -> 7.7; at 60 minutes battles fell 12.3 -> 8.7 and fills 1,006 -> 600. Two causes: grain
+  imports now absorb gold that used to buy other goods, and crossbow-heavy, slower armies convert
+  more contact into siege/capture and fewer loot raids (79 -> 46 raids at 45). Captures actually
+  rose at 60 (5 -> 7). This is the main follow-up, not a failed target.
+- **Early attackers still lose** (22% at 30, 39% at 45), the same shape as Round 3 (25% / 52%);
+  the 45-minute rate is inside the aim but the first 30 minutes are still defender-favoured.
+
+## Tests updated for intentional number changes
+
+- `tests/test_defs.gd`: crossbowman `requires.military` 3 -> 2, interval 2.5 -> 2.4 s, gold upkeep
+  1.5 -> 0.5.
+- `tests/test_military.gd`: crossbow gate now Military 2 (assertion order fixed); train time 7 -> 6 s.
+- `tests/test_military_building.gd`: crossbow unlock level 3 -> 2.
+- `tests/test_buildings.gd`, `tests/test_balance_pass.gd`: TH3 120/90/35 + 6 g in 75 s; Military L2
+  50/50/10 + 2 g in 40 s; repair-downtime cases 90 -> 75 s.
+- `tests/test_pacing.gd`: TH3 cost comment, 75 s build time, and the player window widened to
+  15-24 min (the scripted player is ~15.5 min after the cheaper TH3; the human opening got easier,
+  not harder).
+- `tests/test_raids_v2.gd`, `tests/test_armies.gd` (repair math): TH3 downtime 30 s; the army
+  repair advance is 35.9 -> 29.9 s. `tests/test_raids_v3.gd`: TH2/TH3 downtime 75 s, smoulder 45 s;
+  the reburn check now samples at 91 s so 4 s of smoulder remain.
+- `tests/test_gold_only.gd`: the fractional-wage test uses Skilled Bowman (1.5 g/min) now that the
+  crossbowman is 0.5 g/min.
+- `tests/test_order_book.gd`: player grain reserve unchanged at `max(50, 25% cap, 2 min upkeep)`;
+  AI grain reserve is `max(30, 0.75 min upkeep)`.
+
+Full suite after the changes: **647 tests, 647 passing**.
+
+## Next ideas (not done here)
+
+1. **Restore raid/loot pace without undoing TH3:** try crossbow speed 4.5 -> 5 (mixed armies no
+   longer slow to 4.5) or a small AI raid preference before it has a Siege Workshop.
+2. **Market volume:** the grain book now works, but total fills are down. Give AI buyers a grain
+   target below the full default reserve (e.g. 100-150) so grain imports leave more gold for wood,
+   stone and iron.
+3. **60-minute battles:** 8.7 vs the Round 3 12.3. Check whether the earlier TH3 shifts the AI from
+   raids to failed captures; if so, tune `capture_ratio` or the siege train order, not TH3 again.
+4. **Crossbow share stability:** 14.8% is mid-band; watch that the 2-unit quota plus weight 2 does
+   not drift below 8% when the AI economy changes again.
+5. **Grain desertions:** seed 1004 lost 10 units to grain in the 60-minute run; a slightly larger
+   AI grain buffer (or a farm upgrade priority) would remove the only starvation-adjacent warning.

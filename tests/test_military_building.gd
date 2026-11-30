@@ -8,7 +8,7 @@ const GROUND := ["footman", "spearman", "slinger", "trained_footman", "trained_s
 const UNLOCK := {
 	"footman": 1, "spearman": 1, "slinger": 1, "bowman": 1,
 	"trained_footman": 2, "trained_spearman": 2, "skilled_bowman": 2,
-	"crossbowman": 3, "skilled_arbalest": 4,
+	"crossbowman": 2, "skilled_arbalest": 4,
 }
 
 var town: Town

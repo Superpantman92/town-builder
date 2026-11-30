@@ -142,12 +142,14 @@
 		"reserve_base": 50.0,
 		"reserve_cap_share": 0.25,
 		"grain_reserve_upkeep_minutes": 2.0,
+		"ai_grain_reserve": 30.0,
+		"ai_grain_reserve_upkeep_minutes": 0.75,
 		"ai_ask_interval_s": 30.0,
 		"ai_big_surplus": 200.0,
 		"ai_medium_surplus": 100.0,
 		"ai_small_surplus": 40.0,
 		"ai_buy_bid": 3,
-		"ai_buy_max": 20.0,
+		"ai_buy_max": 30.0,
 		"ai_buy_gold_reserve": 5.0,
 		"ai_ask_reserve": 30,
 		"ai_buy_chance": 0.8
@@ -232,12 +234,12 @@
 				},
 				{
 					"cost": {
-						"wood": 140,
-						"stone": 105,
-						"iron": 40,
+						"wood": 120,
+						"stone": 90,
+						"iron": 35,
 						"gold": 6
 					},
-					"time": 90
+					"time": 75
 				}
 			],
 			"effects": {
@@ -728,12 +730,12 @@
 				},
 				{
 					"cost": {
-						"wood": 80,
-						"stone": 80,
-						"iron": 20,
+						"wood": 50,
+						"stone": 50,
+						"iron": 10,
 						"gold": 2
 					},
-					"time": 45.0
+					"time": 40.0
 				},
 				{
 					"cost": {
@@ -754,7 +756,7 @@
 					"time": 300.0
 				}
 			],
-			"description": "Trains every ground unit in one shared queue. L1 Footman, Spearman, Slinger and Bowman; L2 Trained Footman, Trained Spearman, Skilled Bowman and Military Intelligence research; L3 Crossbowman, -25% train time and +1 army cap; L4 Skilled Arbalest and +1 army cap.",
+			"description": "Trains every ground unit in one shared queue. L1 Footman, Spearman, Slinger and Bowman; L2 Trained Footman, Trained Spearman, Skilled Bowman, Crossbowman and Military Intelligence research; L3 -25% train time and +1 army cap; L4 Skilled Arbalest and +1 army cap.",
 			"town_hall_for_level": [
 				1,
 				2,
@@ -1098,8 +1100,8 @@
 				"grain": 0
 			},
 			"upkeep": 1.2,
-			"gold_upkeep": 1.5,
-			"train_time": 7
+			"gold_upkeep": 0.5,
+			"train_time": 6
 		},
 		"skilled_bowman": {
 			"cost": {

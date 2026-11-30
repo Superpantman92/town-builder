@@ -131,7 +131,7 @@ func test_bank_totals_are_whole_gold() -> void:
 func test_fractional_income_keeps_a_remainder() -> void:
 	var t: Town = Game.player_town()
 	t.set_level("town_hall", 2)
-	t.units = {"crossbowman": 1}
+	t.units = {"skilled_bowman": 1}
 	t.stock["grain"] = 300.0
 	t.stock["gold"] = 30
 	Economy.tick(t, 60.0, Game.rng)

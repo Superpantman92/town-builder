@@ -63,7 +63,7 @@
 				"bowman": 2,
 				"slinger": 0.0,
 				"catapult": 1.0,
-				"crossbowman": 4
+				"crossbowman": 2
 			}
 		},
 		"warlord": {
@@ -90,7 +90,7 @@
 				"bowman": 1,
 				"slinger": 0.0,
 				"catapult": 1.0,
-				"crossbowman": 4
+				"crossbowman": 2
 			}
 		},
 		"merchant": {
@@ -117,7 +117,7 @@
 				"bowman": 3,
 				"slinger": 0.0,
 				"catapult": 1.0,
-				"crossbowman": 4
+				"crossbowman": 2
 			}
 		}
 	},
