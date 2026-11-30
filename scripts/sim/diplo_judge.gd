@@ -35,7 +35,10 @@ static func evaluate(kind: String, terms: Dictionary, ctx: Dictionary) -> Dictio
 	s += float((pers.get("kinds", {}) as Dictionary).get(kind, 0.0))
 	var parts: Dictionary = {}
 	parts["relation"] = _w("w_relation") * float(ctx.get("relation", 0)) / 100.0
-	parts["goodwill"] = _w("w_goodwill") * float(ctx.get("goodwill", 0.0))
+	var goodwill: float = float(ctx.get("goodwill", 0.0))
+	if kind == "joint_attack":
+		goodwill = minf(goodwill, _w("joint_goodwill_cap"))
+	parts["goodwill"] = _w("w_goodwill") * goodwill
 	parts["grudge"] = -_w("w_grudge") * float(ctx.get("grudge", 0.0))
 	parts["oathbreaker"] = -_w("w_betrayed_me") * float(ctx.get("betrayed_me", 0)) \
 		- _w("w_betrayals") * float(ctx.get("betrayals", 0))
@@ -62,9 +65,10 @@ static func evaluate(kind: String, terms: Dictionary, ctx: Dictionary) -> Dictio
 		"trade_deal":
 			parts["trade"] = _w("w_trade") * clampf(float(ctx.get("trade_gain", 0.0)), -1.0, 1.0) * greed
 		"joint_attack":
-			parts["target"] = _w("w_joint_grudge") * float(ctx.get("target_grudge", 0.0)) \
+			var grudge: float = minf(float(ctx.get("target_grudge", 0.0)), _w("joint_grudge_cap"))
+			parts["target"] = _w("w_joint_grudge") * grudge \
 				+ (_w("w_joint_leader") if bool(ctx.get("target_is_leader", false)) else 0.0) \
-				+ (_w("w_joint_leader") if bool(ctx.get("target_near_victory", false)) else 0.0)
+				+ (_w("w_joint_near_victory") if bool(ctx.get("target_near_victory", false)) else 0.0)
 	var best_k: String = ""
 	var best_v: float = 0.0
 	for k: String in parts:
@@ -120,11 +124,10 @@ static func _reason(key: String, v: float, accept: bool) -> String:
 	return "Not interested"
 
 
-## True when an AI breaks `kind` with a partner now: never for an honourable
-## lord; a treacherous one when it is `betray_ratio` stronger and the roll
-## passes its treachery.
+## True when an AI breaks a peace treaty with a partner. A treacherous lord
+## can reopen a front when it is `betray_ratio` stronger and the roll passes.
 static func should_betray(personality_id: String, kind: String, my_ratio: float, roll: float) -> bool:
-	if not Treaties.PEACE.has(kind) and kind != "trade_deal":
+	if not Treaties.PEACE.has(kind):
 		return false
 	var p: Dictionary = personality(personality_id)
 	var treachery: float = float(p.get("treachery", 0.0))
