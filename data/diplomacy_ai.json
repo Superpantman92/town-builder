@@ -18,11 +18,11 @@
 	"tribute_ratio": 1.6,
 	"trade_deal_per_min": 10,
 	"ceasefire_min_grudge": 1.0,
-	"joint_attack_bias": 1.5,
+	"joint_attack_bias": 1.25,
 	"tribute_payer_bias": 0.3,
 	"join_defence": {
 		"share": 0.5,
-		"min_units": 4,
+		"min_units": 3,
 		"cooldown_s": 90
 	},
 	"betrayal": {
@@ -32,18 +32,18 @@
 		"oathbreaker_crowns": 1,
 		"oathbreaker_s": 600,
 		"check_every_s": 60,
-		"betray_ratio": 1.6
+		"betray_ratio": 1.4
 	},
 	"judge": {
 		"accept_at": 0.0,
 		"counter_band": 2.0,
 		"kind_base": {
 			"pact": -0.3,
-			"alliance": -1.0,
+			"alliance": 0.4,
 			"tribute": 0.0,
 			"trade_deal": 0.3,
-			"joint_attack": -0.3,
-			"ceasefire": 0.0
+			"joint_attack": -1.9,
+			"ceasefire": -0.7
 		},
 		"w_relation": 1.5,
 		"w_goodwill": 0.6,
@@ -55,8 +55,11 @@
 		"w_ally_power": 0.8,
 		"w_gold": 0.35,
 		"w_trade": 1.0,
-		"w_joint_grudge": 0.4,
-		"w_joint_leader": 1.5,
+		"w_joint_grudge": 0.25,
+		"joint_grudge_cap": 4.0,
+		"joint_goodwill_cap": 2.0,
+		"w_joint_leader": 0.5,
+		"w_joint_near_victory": 2.5,
 		"w_at_war": 0.8
 	},
 	"personalities": {
@@ -88,7 +91,7 @@
 		},
 		"merchant": {
 			"label": "mercenary",
-			"treachery": 0.05,
+			"treachery": 0.02,
 			"greed": 1.5,
 			"kinds": {
 				"pact": 0.2,

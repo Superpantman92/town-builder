@@ -325,6 +325,11 @@ func spend_build(t: Town) -> String:
 		var crossbow_mil: String = build_target(t, "military")
 		if crossbow_mil.begins_with("plot:") and Game.request_upgrade(t.id, crossbow_mil):
 			return "military"
+	# A diplomatic lord needs one Embassy before the Town Hall saving gate.
+	if Game.arc_enabled and float(personality["build"].get("embassy", 0.0)) > 0.0 and t.count_of("embassy") == 0:
+		var embassy: String = build_target(t, "embassy")
+		if embassy.begins_with("new:") and Game.request_build(t.id, int(embassy.substr(4)), "embassy"):
+			return "embassy"
 	# Stockpiling for the Town Hall: no wall, market or other luxury now.
 	if _saving_for_town_hall(t):
 		return ""
@@ -613,7 +618,8 @@ func strike_force(t: Town) -> Dictionary:
 	for u: String in t.units:
 		if keep_archers and String(Defs.unit(u).get("class", "")) == "ranged":
 			continue
-		var n: int = int(floor(int(t.units[u]) * share))
+		# Bring the siege crews even when the escort leaves a reserve at home.
+		var n: int = int(t.units[u]) if SIEGE.has(u) else int(floor(int(t.units[u]) * share))
 		if n > 0:
 			out[u] = n
 	return out
@@ -786,8 +792,8 @@ func diplomacy(t: Town) -> void:
 			continue
 		var other_bias: int = int(Defs.ai["personalities"][other].get("ally_bias", 0))
 		Game.diplomacy.change(owner, other, signi(bias + other_bias))
-		# Same Embassy slots and acceptance rule as the player (Game.propose_alliance).
-		if bias > 0 and other_bias > 0:
+		# The match arc handles timed offers on its own proposal cadence.
+		if not Game.arc_enabled and bias > 0 and other_bias > 0:
 			Game.propose_alliance(owner, other)
 	# Bank: sell a surplus at the same standing BUY price the player gets,
 	# except while the next Town Hall needs that stock.

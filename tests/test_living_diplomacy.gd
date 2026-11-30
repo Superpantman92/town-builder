@@ -66,8 +66,19 @@ func test_close_misses_get_a_counter_offer() -> void:
 
 func test_honourable_baron_never_betrays_warlord_can() -> void:
 	assert_false(DiploJudge.should_betray("baron", "pact", 5.0, 0.0))
-	assert_true(DiploJudge.should_betray("warlord", "pact", 2.0, 0.0))
+	assert_true(DiploJudge.should_betray("warlord", "pact", 1.4, 0.0))
 	assert_false(DiploJudge.should_betray("warlord", "pact", 1.0, 0.0), "only when much stronger")
+	assert_false(DiploJudge.should_betray("warlord", "trade_deal", 2.0, 0.0), "breaking a trade deal does not open a front")
+	assert_false(DiploJudge.should_betray("merchant", "pact", 2.0, 0.03), "Merchant has a lower appetite for betrayal")
+
+
+func test_joint_attack_prefers_a_crown_threat_and_limits_accumulated_grievances() -> void:
+	var ctx: Dictionary = {"personality": "warlord", "target_is_leader": true, "target_grudge": 40.0, "goodwill": 10.0}
+	var ordinary: Dictionary = DiploJudge.evaluate("joint_attack", {}, ctx)
+	assert_lt(float(ordinary["score"]), Treaties.num("propose_desire_at"), "old grudges alone do not drive repeated offers")
+	ctx["target_near_victory"] = true
+	var threat: Dictionary = DiploJudge.evaluate("joint_attack", {}, ctx)
+	assert_gt(float(threat["score"]), Treaties.num("propose_desire_at"), "near-victory targets can draw a joint attack")
 
 
 # --- treaty effects ---------------------------------------------------------
@@ -131,9 +142,11 @@ func test_alliance_joins_defence() -> void:
 	Game.ai_enabled = true
 	Game.town("baron").set_level("embassy", 1)
 	Game.town("merchant").set_level("embassy", 1)
-	_force("alliance", "baron", "merchant")
-	assert_true(Game.diplomacy.allied("baron", "merchant"))
+	Game.diplomacy.change("baron", "merchant", 100)
 	Game.town("baron").units = {"footman": 20}
+	Game.town("merchant").units = {"footman": 20}
+	Game._ai_propose("baron")
+	assert_true(Game.diplomacy.allied("baron", "merchant"))
 	var w: Town = Game.town("warlord")
 	w.units = {"footman": 10}
 	var att: Army = Game.create_army("warlord", {"footman": 10})

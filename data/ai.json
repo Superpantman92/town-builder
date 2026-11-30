@@ -6,7 +6,7 @@
 		"normal": 1.0,
 		"hard": 1.25
 	},
-	"raid_ratio": 1.0,
+	"raid_ratio": 0.9,
 	"capture_ratio": 1.1,
 	"min_army": 5,
 	"opening": [
@@ -40,18 +40,19 @@
 	"personalities": {
 		"baron": {
 			"name": "The Baron",
-			"attack_ratio": 1.5,
+			"attack_ratio": 1.15,
 			"ally_bias": 10,
 			"trade_bias": 1.0,
 			"burn": false,
 			"prefers_forts": false,
-			"army_share": 1.0,
+			"army_share": 0.85,
 			"build": {
 				"wall": 4,
 				"watchtower": 3,
 				"storehouse": 2,
 				"town_hall": 8,
 				"market": 1,
+				"embassy": 2,
 				"military": 5,
 				"mill": 1,
 				"stonemason": 1,
@@ -68,7 +69,7 @@
 		},
 		"warlord": {
 			"name": "The Warlord",
-			"attack_ratio": 1.0,
+			"attack_ratio": 0.9,
 			"ally_bias": -20,
 			"trade_bias": 0.2,
 			"burn": true,
@@ -95,12 +96,12 @@
 		},
 		"merchant": {
 			"name": "The Merchant",
-			"attack_ratio": 1.2,
+			"attack_ratio": 1.1,
 			"ally_bias": 25,
 			"trade_bias": 2.0,
 			"burn": false,
 			"prefers_forts": true,
-			"army_share": 1.0,
+			"army_share": 0.85,
 			"build": {
 				"market": 4,
 				"storehouse": 2,

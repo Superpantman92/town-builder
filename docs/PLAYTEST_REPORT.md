@@ -766,3 +766,85 @@ Full suite after the changes: **647 tests, 647 passing**.
    not drift below 8% when the AI economy changes again.
 5. **Grain desertions:** seed 1004 lost 10 units to grain in the 60-minute run; a slightly larger
    AI grain buffer (or a farm upgrade priority) would remove the only starvation-adjacent warning.
+
+# Round 5 — Living diplomacy
+
+Godot 4.7.2, Normal difficulty, player town run by AI. The handoff baseline followed the living
+diplomacy merge and covered seeds 1000–1005 at 45 minutes. Three tuning cycles used the 6-seed
+cohort, then seeds 1000–1011 for each of the last two cycles. The final configuration also ran the
+30- and 60-minute checks. Temporary telemetry recorded treaty participants and who broke them.
+
+An early finish here is a crown win or elimination before the cutoff. The harness headline also
+counts 45-minute time verdicts under “Matches ended early,” so the handoff's reported 6/6 is shown
+as supplied. Winner counts below use the harness crown verdict. In seed 1004 the Merchant captured
+the last player town, ending the game in defeat while the verdict still named the player as the
+crown leader at the time of capture.
+
+## 45-minute runs
+
+| Metric | Handoff 1000–1005 | Final 1000–1005 | Final 1006–1011 | Final all 12 |
+| --- | ---: | ---: | ---: | ---: |
+| Early finishes | 6/6 reported | 3/6 | 2/6 | 5/12 |
+| Mean duration | 38.1 min | 42.1 min | 41.4 min | 41.7 min |
+| Battles per match | 7.0 | 5.2 | 4.7 | 4.9 |
+| Attacker / defender wins | 31 / 11 (74%) | 13 / 18 (42%) | 12 / 16 (43%) | 25 / 34 (42%) |
+| Baron / Warlord / Merchant / player-AI verdicts | 2 / 0 / 4 / 0 | 1 / 3 / 1 / 1 | 1 / 0 / 3 / 2 | 2 / 3 / 4 / 3 |
+| Captures | 8 | 5 | 2 | 7 |
+| Raid launches | 46 | 40 | 30 | 70 |
+| Market fills | 505 | 676 | 464 | 1,140 |
+| Pacts | 22 | 34 | 40 | 74 |
+| Alliances | 0 | 16 | 9 | 25 |
+| Allied defence marches | 0 | 2 | 3 | 5 |
+| Joint attacks | 87 | 1 | 3 | 4 |
+| Betrayals | 6 | 6 | 3 | 9 |
+| Tribute agreements | 26 | 43 | 32 | 75 |
+| Trade deals | 98 | 144 | 154 | 298 |
+| Ceasefires | 30 | 55 | 59 | 114 |
+| Lord messages | 42 | 48 | 43 | 91 |
+
+- The first cohort reached the three-early-finish target with one crown win and two eliminations.
+  The second cohort finished early twice, both through elimination. The attacker share was 42–43%
+  across the cohorts. No personality took more than three verdicts in either cohort.
+- Alliances formed in all six first-cohort matches and in 11 of 12 overall. Five matches had an
+  allied defence march. Joint attacks signed in four matches, with at most one per lord in any
+  match. The number is an observed rate under these weights.
+- The Warlord broke four treaties and the Merchant broke two in the first cohort. Across all 12,
+  the Merchant broke five and the Warlord four. The Baron kept every treaty. The broader sample
+  still fell short of the goal for the Warlord to break the most treaties.
+- The first cohort added 171 market fills with 40 raid launches. The raid target of about 60 launches
+  remains open. Tribute and ceasefire counts rose as joint attacks became less attractive.
+
+## 30- and 60-minute checks
+
+Both checks used seeds 1000–1005. The 30-minute run stopped the simulation mid-match. The 60-minute
+run used a 60-minute in-game clock. Four matches finished before that clock, and two went to time.
+
+| Window | Early finishes | Attacker / defender wins | Captures | Raid launches | Market fills | Alliances | Defence marches | Joint attacks | Betrayals |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 30 min | 0/6 | 5 / 10 (33%) | 1 | 30 | 412 | 9 | 1 | 1 | 5 |
+| 60 min | 4/6 | 18 / 21 (46%) | 8 | 40 | 739 | 20 | 2 | 1 | 6 |
+
+## Tuning decisions
+
+- A Town Hall 2 Embassy now costs 35 wood, 35 stone and 10 iron. The Baron and Merchant check for an
+  affordable Military 2 upgrade first and then try to build an Embassy before the Town Hall 3 saving
+  gate. The match arc uses the timed proposal system for alliances, ending the older AI loop's
+  repeated signatures after a crown-led void. An ally can now dispatch a three-unit detachment.
+- Joint attack judgement caps goodwill and grievance contributions and favours credible crown
+  threats. AI betrayal checks apply to peace deals, with a 1.4x advantage required and individual
+  rates of 12% for the Warlord and 2% for the Merchant. The ceasefire score was reduced in the final
+  cycle to reopen more raid opportunities.
+- The Baron and Merchant field 85% of each troop type and bring any siege crews. The first cycle's
+  rounding left single Catapults at home, and it had only one early finish. Keeping the crews in the
+  strike force restored siege opportunities in the next cycle. The last cycle lowered the Normal
+  raid thresholds to 1.15 for the Baron and 0.9 for the Warlord. The Merchant threshold is 1.1.
+
+## Tests updated
+
+- `tests/test_ai.gd` updates the Baron and Warlord raid thresholds and checks Embassy build priority
+  and the single-Catapult case when forming a strike force.
+- `tests/test_living_diplomacy.gd` updates the betrayal checks for the 1.4x threshold and the Merchant's
+  lower rate, verifies that trade deals are excluded from AI betrayal, and covers joint attack
+  scoring and an AI-negotiated alliance that sends defence.
+
+`./tools/run_tests.sh` passed all 700 tests. Godot emitted ObjectDB leak warnings at shutdown.

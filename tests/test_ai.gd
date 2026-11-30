@@ -81,17 +81,41 @@ func test_training_keeps_grain_positive() -> void:
 	assert_eq(ai.spend_train(t), "")
 
 
+func test_diplomatic_ai_builds_an_embassy_while_saving_for_town_hall() -> void:
+	var t: Town = Game.town("baron")
+	_open(t)
+	assert_true(t.start_build(t.free_plot_for("farm"), "farm"))
+	t.advance_queue(1000.0)
+	t.set_level("military", 2)
+	t.set_level("mill", 1)
+	t.stock["gold"] = 0
+	var ai: AiController = Game.ai["baron"]
+	assert_true(ai._saving_for_town_hall(t))
+	var previous_arc: bool = Game.arc_enabled
+	Game.arc_enabled = true
+	assert_eq(ai.spend_build(t), "embassy")
+	Game.arc_enabled = previous_arc
+
+
+func test_strike_force_keeps_a_reserve_and_brings_its_only_catapult() -> void:
+	var t: Town = Game.town("baron")
+	t.units = {"footman": 20, "catapult": 1}
+	var ai: AiController = Game.ai["baron"]
+	assert_eq(ai.strike_force(t), {"footman": 17, "catapult": 1})
+
+
 func test_mode_by_ratio() -> void:
 	var ai: AiController = Game.ai["warlord"]
-	assert_eq(ai.choose_mode(1.0, false, false, false), -1)
+	assert_eq(ai.choose_mode(0.9, false, false, false), -1, "Warlord needs > 0.9")
+	assert_eq(ai.choose_mode(1.0, false, false, false), Army.Mode.RAID)
 	assert_eq(ai.choose_mode(1.3, false, false, false), Army.Mode.RAID)
 	assert_eq(ai.choose_mode(0.5, false, true, false), Army.Mode.RAID)
 	assert_eq(ai.choose_mode(2.0, false, false, false), Army.Mode.RAID)
 	assert_eq(ai.choose_mode(2.0, true, false, false), Army.Mode.CAPTURE)
 	var baron: AiController = Game.ai["baron"]
-	assert_eq(baron.choose_mode(1.4, false, false, false), -1, "Baron needs > 1.5")
-	assert_eq(baron.choose_mode(1.6, false, false, false), Army.Mode.RAID)
-	assert_eq(ai.choose_mode(1.3, true, false, false), Army.Mode.CAPTURE, "siege unlocks captures at 1.2")
+	assert_eq(baron.choose_mode(1.15, false, false, false), -1, "Baron needs > 1.15")
+	assert_eq(baron.choose_mode(1.2, false, false, false), Army.Mode.RAID)
+	assert_eq(ai.choose_mode(1.3, true, false, false), Army.Mode.CAPTURE, "siege unlocks captures")
 
 
 func test_grace_period_protects_player() -> void:

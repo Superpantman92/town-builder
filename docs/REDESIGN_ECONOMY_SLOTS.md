@@ -41,7 +41,7 @@ All use a plot except the Wall. L2 needs TH2 and L3 needs TH3 (the Wall has its 
 - **Siege Workshop** (needs TH2): L1 120/100/50 unlocks the Catapult. L2 (TH3) 563/450/225 +5g unlocks the Siege Engine. Maximum level is 2.
 - **Blacksmith:** weapons, armour and tools research tiers 1-3, one tier per Blacksmith level. L1 40/40/10, L2 225/225/90 +5g, L3 563/563/307 +15g.
 - **Market:** L1 unlocks the trade board, Quick Swap and the Exchange; L2 adds price trends and larger limits, L3 adds Bulk Sell. L1 15/10 (10s), L2 180/113/23 +5g (67.5s, TH2), L3 410/307/38 +15g (153s, TH3).
-- **Embassy** (needs TH2): alliance slots, 1 at L1 and 2 at L2. L1 80/80/20, L2 360/360/90 +5g.
+- **Embassy** (needs TH2) grants 1 alliance slot at L1 and 2 at L2. L1 costs 35/35/10 and L2 costs 360/360/90 +5g.
 - **Watchtower:** intel L1 to L3 (section 8). L1 40/60, L2 270/360/135 +5g, L3 640/768/358 +15g.
 - **Storehouse:** L1 30/20, L2 158/113/23 +5g, L3 384/307/102 +15g. At L2 and above it also works as the Hideout, protecting 15% of stock from raids.
 - **Wall** (no plot): five levels, bought from the town centre. L1 60 stone +2g (30s), L2 200 stone +10g (60s), L3 500 stone +25g (120s, TH2), L4 900 stone +50g (180s, TH3), L5 1500 stone +80g (240s, TH3). Defender bonus +15/30/50/75/100%; each level also gives +15% outskirts archer damage.

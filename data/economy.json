@@ -905,9 +905,9 @@
 			"levels": [
 				{
 					"cost": {
-						"wood": 80,
-						"stone": 80,
-						"iron": 20
+						"wood": 35,
+						"stone": 35,
+						"iron": 10
 					},
 					"time": 30
 				},
