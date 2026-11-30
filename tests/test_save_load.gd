@@ -217,7 +217,7 @@ func test_main_menu_continue_appears_with_a_save() -> void:
 	menu.refresh_continue()
 	assert_true(menu.continue_button.visible)
 	assert_true(menu.load_button.visible)
-	assert_string_contains(menu.continue_button.tooltip_text, "Autosave 1")
+	assert_string_contains(UiAccessibility.text_for(menu.continue_button), "Autosave 1")
 
 
 func test_v2_classic_migration_keeps_a_marching_army_on_its_original_edge() -> void:

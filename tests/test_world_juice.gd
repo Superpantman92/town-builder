@@ -35,6 +35,8 @@ func test_queued_foundation_rises_and_clears_on_completion() -> void:
 	var plot: int = _town.free_plot_for("woodcutter")
 	var target: String = Town.plot_target(plot)
 	var completions: int = Sfx.construction_completions
+	var pads: MultiMeshInstance3D = site.get_node("Content/EmptyPlotPads")
+	var before: int = pads.multimesh.visible_instance_count
 	assert_true(Game.request_build(_town.id, plot, "woodcutter"))
 	var scaffold: ConstructionSite = _scaffold(site, target)
 	assert_not_null(scaffold)
@@ -49,6 +51,7 @@ func test_queued_foundation_rises_and_clears_on_completion() -> void:
 	Game.step(duration / 2.0 + 0.01)
 	assert_null(_scaffold(site, target))
 	assert_not_null(site.get_node_or_null("Content/Plot%d/FieldPlot" % plot))
+	assert_eq(pads.multimesh.visible_instance_count, before - 1)
 	assert_eq(Sfx.construction_completions, completions + 1)
 	assert_gt(Sfx.construction_complete_stream.data.size(), 0)
 
@@ -201,3 +204,22 @@ func test_smoke_is_attached_to_working_chimneys_and_wind_to_crops() -> void:
 		assert_true(smoke.emitting)
 		assert_eq(smoke.global_position, chimney.global_position)
 		assert_true(crops.material_override is ShaderMaterial)
+
+
+func test_cancelled_scaffold_is_reused_on_a_plot_with_the_same_footprint() -> void:
+	var site: Node3D = _site()
+	var plots: Array[int] = _town.outside_plots()
+	var first: String = Town.plot_target(plots[0])
+	var next: String = Town.plot_target(plots[1])
+	assert_true(Game.request_build(_town.id, plots[0], "farm"))
+	var scaffold: ConstructionSite = _scaffold(site, first)
+	assert_not_null(scaffold)
+	assert_eq(scaffold.get_node("Frame").get_child_count(), 1, "frame is a single mesh")
+	assert_true(Game.cancel_upgrade(_town.id, 0))
+	assert_null(_scaffold(site, first))
+	assert_false(scaffold.visible)
+	assert_false(scaffold.is_processing())
+	assert_true(Game.request_build(_town.id, plots[1], "woodcutter"))
+	assert_same(_scaffold(site, next), scaffold)
+	assert_true(scaffold.visible)
+	assert_eq(scaffold.position, TownVisual.plot_pos(_town, plots[1]))

@@ -18,6 +18,9 @@ var _track_marks: Dictionary[String, MeshInstance3D] = {}
 var icons: Array[Sprite3D] = []
 var node_labels: Array[Label3D] = []
 var strategic: bool = false
+var _show_icons: bool = false
+var _labels: Array[SiteLabel] = []
+var _labels_dirty: bool = true
 
 
 static func cfg() -> Dictionary:
@@ -68,6 +71,8 @@ func _ready() -> void:
 	Game.site_captured.connect(_on_captured)
 	Game.match_started.connect(build)
 	Settings.changed.connect(_recolor)
+	get_tree().node_added.connect(_notice_label)
+	get_tree().node_removed.connect(_notice_label)
 
 
 func _exit_tree() -> void:
@@ -79,6 +84,11 @@ func _exit_tree() -> void:
 		Settings.changed.disconnect(_recolor)
 
 
+func _notice_label(node: Node) -> void:
+	if node is SiteLabel:
+		_labels_dirty = true
+
+
 func build() -> void:
 	for c: Node in get_children():
 		c.free()
@@ -87,6 +97,7 @@ func build() -> void:
 	_route_marks = null
 	_track_marks.clear()
 	icons.clear()
+	_show_icons = false
 	node_labels.clear()
 	if Game.roads == null:
 		return
@@ -142,11 +153,9 @@ func build() -> void:
 				n = node_name(id)
 			if n == "":
 				continue
-			var l := SiteLabel.new(n, 22, Color(0.95, 0.92, 0.82, 0.9))
+			var l := SiteLabel.new(n, 22, Color(0.95, 0.92, 0.82, 0.9), SiteLabel.Priority.ROAD)
 			l.name = "NodeLabel_" + id
 			l.position = Game.roads.position_of(id) + Vector3(0, 1.5, -3.5)
-			l.visible = false
-			l.set_meta("strategic_only", true)
 			add_child(l)
 			node_labels.append(l)
 
@@ -257,13 +266,53 @@ func _process(_delta: float) -> void:
 		_update_track_marks()
 	var d: float = float(camera_rig.get("distance")) if camera_rig != null else 110.0
 	set_strategic(icons_visible(d))
+	_layout_labels(d)
 
 
 func set_strategic(on: bool) -> void:
-	if on == strategic and not icons.is_empty() and icons[0].visible == on:
-		return
 	strategic = on
-	for s: Sprite3D in icons:
-		s.visible = on and not SiteLabel.hidden_by_ui
-	for l: Label3D in node_labels:
-		l.set_meta("allowed", on)
+	var show_icons: bool = on and not SiteLabel.hidden_by_ui
+	if _show_icons != show_icons:
+		_show_icons = show_icons
+		for icon: Sprite3D in icons:
+			icon.visible = _show_icons
+
+
+func _layout_labels(zoom: float) -> void:
+	var camera: Camera3D = get_viewport().get_camera_3d()
+	if camera == null:
+		return
+	if _labels_dirty:
+		_labels.clear()
+		for label: SiteLabel in get_tree().get_nodes_in_group(SiteLabel.GROUP):
+			if label.get_viewport() == get_viewport():
+				_labels.append(label)
+		_labels.sort_custom(func(a: SiteLabel, b: SiteLabel) -> bool:
+			return a.priority < b.priority if a.priority != b.priority else a.text.naturalnocasecmp_to(b.text) < 0)
+		_labels_dirty = false
+	var view: Rect2 = get_viewport().get_visible_rect()
+	var screen_scale: float = SiteLabel.projection_scale(camera)
+	var occupied: Array[Rect2] = []
+	for label: SiteLabel in _labels:
+		var rect: Rect2 = label.layout(camera, zoom, screen_scale)
+		label.visible = rect.has_area() and view.encloses(rect) and not collides(rect, occupied)
+		if label.visible:
+			occupied.append(rect)
+	if _show_icons:
+		for icon: Sprite3D in icons:
+			var position_3d: Vector3 = icon.global_position
+			if camera.is_position_behind(position_3d):
+				icon.hide()
+				continue
+			var footprint: Vector2 = icon.texture.get_size() * icon.pixel_size * screen_scale
+			var rect := Rect2(camera.unproject_position(position_3d) - footprint * 0.5, footprint)
+			icon.visible = view.encloses(rect) and not collides(rect, occupied)
+			if icon.visible:
+				occupied.append(rect)
+
+
+static func collides(rect: Rect2, occupied: Array[Rect2]) -> bool:
+	for used: Rect2 in occupied:
+		if rect.intersects(used):
+			return true
+	return false

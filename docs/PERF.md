@@ -67,3 +67,24 @@ The before and after builds ran on the same four-vCPU Intel Xeon 6975P-C runner,
 At equal resolution, mean frame time fell by 5.9%. The Low default cut 8.4% and finished below the original 257.80 ms Classic result. Compare the rows above to isolate the improvement on the current runner. The earlier checks used a different host.
 
 Spatial batches let the renderer cull foliage in groups. Low uses simple crowns throughout the map, while Medium and High use the full tree models near the camera. Roadside props and rocks disappear at strategic distance, scenery stops casting shadows, and distant town-life updates cap at 4 Hz. Auto selected Low during stress warm-up and retained some pools created with the initial High tier. A separate fresh profile also selected and saved Low on the title screen before any match started.
+
+## Live-build presentation (#205)
+
+Chromium 158 ran the Godot 4.7.2 single-threaded web export at 1280 × 720 with ANGLE on Mesa 26.0.8 llvmpipe, using four AMD EPYC 9V74 runner vCPUs. Each run used its preset’s default render scale and 30 warm-up frames followed by 30 sampled frames. The fixed workload started five towns, ten armies and three battles with 540 soldiers, and it reached about 5.1 seconds of simulation time. The reference build was `b1ad2eb`.
+
+| View and build | Mean frame time (ms) | Draw calls | Nodes | Objects |
+| --- | ---: | ---: | ---: | ---: |
+| Strategic Low, reference | 255.30 | 707.3 | 3494.1 | 10140.9 |
+| Strategic Low, before batching empty plot pads | 261.20 | 694.2 | 3485.1 | 10185.9 |
+| Strategic Low, final | 260.50 | 672.3 | 3442.1 | 10100.9 |
+| Strategic Low, repeat | 259.67 | 672.3 | 3442.1 | 10100.6 |
+| Siege Low, reference | 214.40 | 360.2 | 3530.1 | 10274.7 |
+| Siege Low, final | 211.20 | 360.2 | 3478.1 | 10234.7 |
+| Strategic Medium, reference | 936.50 | 714.2 | 3536.1 | 10211.6 |
+| Strategic Medium, presentation pass | 843.70 | 705.3 | 3568.1 | 10319.0 |
+| Strategic High, reference | 1184.47 | 717.3 | 3629.1 | 10376.0 |
+| Strategic High, presentation pass | 1137.00 | 707.8 | 3661.1 | 10483.0 |
+| Siege Medium, presentation pass | 795.47 | 436.3 | 3605.1 | 10455.7 |
+| Siege High, presentation pass | 1025.97 | 651.3 | 3698.1 | 10619.5 |
+
+The final Strategic Low samples used 5.0% fewer draw calls and took 1.7–2.0% more wall-clock time than the reference. Siege Low took 1.5% less time at the same draw count. The Medium and High samples preceded the empty-plot batching change. Medium and High add depth haze, ground texture, animated water and local plot detail. High enables bloom inside 135 m. Low keeps its flat terrain materials and skips the new post effects and marching dust. The renderer now reserves space for higher-priority names before drawing terrain icons, bakes scaffolding into up to two meshes per site, and batches empty plot pads by town. These timings measure the software renderer. Laptop GPU timing remains unmeasured.

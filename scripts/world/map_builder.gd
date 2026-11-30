@@ -19,6 +19,15 @@ const FOLIAGE_DETAIL: Array[float] = [0.0, 85.0, 155.0]
 var _foliage: Array[MultiMeshInstance3D] = []
 var _detailed_foliage: Array[MultiMeshInstance3D] = []
 var _rocks: Array[MultiMeshInstance3D] = []
+var _ground: MeshInstance3D
+var _river: MeshInstance3D
+var _verges: MeshInstance3D
+var _shallows: MeshInstance3D
+var _ground_finish: ShaderMaterial
+var _water_finish: ShaderMaterial
+var _lake_sites: Array[Dictionary] = []
+var _fords: Array[Array] = []
+var _snow_mix: float = 0.0
 
 ## Node id -> spawned Node3D for towns, forts and the Exchange.
 var sites: Dictionary = {}
@@ -37,14 +46,20 @@ func rebuild() -> void:
 	_foliage.clear()
 	_detailed_foliage.clear()
 	_rocks.clear()
+	_verges = null
+	_shallows = null
+	_lake_sites.clear()
+	_fords.clear()
 	build()
 
 
 func build() -> void:
 	var roads: RoadGraph = Game.roads
 	var extent: float = Game.map_extent()
-	MeshKit.box(self, Vector3(extent * 6.0, 1.0, extent * 6.0), Vector3(0, -0.5, 0), Palette.GRASS).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	MapScenery.build(self, Game.map_data)
+	_ground = MeshKit.box(self, Vector3(extent * 6.0, 1.0, extent * 6.0), Vector3(0, -0.5, 0), Palette.GRASS)
+	_ground.name = "Ground"
+	_ground.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_river = MapScenery.build(self, Game.map_data)
 	var classic: bool = Game.map_data.has("classic_revision")
 	var props: Array[Dictionary] = []
 	if classic:
@@ -53,6 +68,15 @@ func build() -> void:
 		ClassicScenery.build(self, props)
 	else:
 		_build_roads(roads)
+	var landmarks: Array = props if classic else Game.map_data.get("landmarks", [])
+	for feature: Dictionary in landmarks:
+		if feature["id"] == "shrine":
+			_lake_sites.append(feature)
+		var caption: String = feature.get("name", "")
+		if caption != "":
+			var label := SiteLabel.new(caption, 26, Color("#e8d5a6"), SiteLabel.Priority.LANDMARK)
+			label.position = MapGen.point(feature["pos"]) + Vector3.UP * 7.5
+			add_child(label)
 	for id: String in roads.nodes:
 		var n: Dictionary = roads.nodes[id]
 		var site: Node3D = null
@@ -109,6 +133,7 @@ func _build_classic_roads(roads: RoadGraph) -> void:
 					MapScenery.bridge(pieces, crossing[0], crossing[1])
 				else:
 					MapScenery.ford(pieces, crossing[0], crossing[1])
+					_fords.append(crossing)
 	for id: String in roads.ids_of_kind("waypoint"):
 		if MapScenery.river_distance(points, roads.position_of(id)) < float(river["width"]) * 0.5:
 			continue
@@ -125,9 +150,16 @@ func _build_roads(roads: RoadGraph) -> void:
 	for e: Array in roads.edges:
 		var a: Vector3 = roads.position_of(e[0])
 		var b: Vector3 = roads.position_of(e[1])
-		if Game.map_data.has("river") and Terrain.of_edge(e[0], e[1], roads) == "bridge":
-			MapScenery.bridge(self, a, b)
-			continue
+		var route: String = Terrain.of_edge(e[0], e[1], roads)
+		if Game.map_data.has("river"):
+			if route == "bridge":
+				MapScenery.bridge(self, a, b)
+				continue
+			if route == "ford":
+				var crossing: Array[Vector3] = MapScenery.river_crossing(a, b, Game.map_data["river"])
+				if not crossing.is_empty():
+					MapScenery.ford(self, crossing[0], crossing[1])
+					_fords.append(crossing)
 		var d: Vector3 = b - a
 		var mid: Vector3 = (a + b) / 2.0
 		MeshKit.box(self, Vector3(ROAD_WIDTH, 0.06, d.length()), mid + Vector3(0, 0.03, 0), Palette.ROAD, atan2(d.x, d.z))
@@ -226,6 +258,7 @@ func _scatter_type(scene: PackedScene, transforms: Array[Transform3D]) -> void:
 
 func _apply_scenery_quality() -> void:
 	var quality: int = Settings.graphics_quality
+	_apply_surface_quality(quality > Settings.GraphicsQuality.LOW)
 	var density: float = Settings.scenery_density()
 	var detail: float = FOLIAGE_DETAIL[quality]
 	for batch: MultiMeshInstance3D in _foliage:
@@ -239,6 +272,30 @@ func _apply_scenery_quality() -> void:
 	for batch: MultiMeshInstance3D in _rocks:
 		batch.visibility_range_end = WorldDetail.SMALL_PROP_RANGE
 		batch.multimesh.visible_instance_count = ceili(batch.multimesh.instance_count * density)
+
+
+func _apply_surface_quality(detailed: bool) -> void:
+	if detailed:
+		if _ground_finish == null:
+			_ground_finish = TerrainFinish.ground()
+			_ground_finish.set_shader_parameter("snow_mix", _snow_mix)
+			_water_finish = TerrainFinish.water()
+		if _verges == null:
+			_verges = TerrainFinish.shoulders(Game.roads, Game.map_data.has("classic_revision"), self)
+			_shallows = TerrainFinish.shallows(self, _lake_sites, _fords, _water_finish)
+		_water_finish.set_shader_parameter("flow_speed", 0.0 if Settings.reduce_motion else 1.0)
+	_ground.material_override = _ground_finish if detailed else MeshKit.material(Palette.GRASS)
+	if _river != null:
+		_river.material_override = _water_finish if detailed else null
+	for detail: MeshInstance3D in [_verges, _shallows]:
+		if detail != null:
+			detail.visible = detailed
+
+
+func set_snow_mix(value: float) -> void:
+	_snow_mix = value
+	if _ground_finish != null:
+		_ground_finish.set_shader_parameter("snow_mix", value)
 
 
 ## Nearest site (town / fort / exchange id) within `radius` of a ground point.

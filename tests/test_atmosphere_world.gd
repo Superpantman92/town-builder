@@ -228,3 +228,36 @@ func test_minimap_legend_lists_lords_and_markers() -> void:
 	assert_true(labels.has(Game.owner_name("warlord")))
 	for l: String in ["Raid", "Capture", "Returning", "Battle"]:
 		assert_true(labels.has(l), "legend explains %s" % l)
+
+
+func test_overlapping_names_follow_map_priority_and_roads_fade_at_wide_zoom() -> void:
+	var main: Node3D = preload("res://scenes/main.tscn").instantiate()
+	add_child_autofree(main)
+	var rig: CameraRig = main.camera_rig
+	rig.distance = 178.0
+	rig.focus(Vector3.ZERO)
+	var overlay: MapOverlay = main.map_overlay
+	for existing: SiteLabel in get_tree().get_nodes_in_group(SiteLabel.GROUP):
+		if main.is_ancestor_of(existing):
+			existing.remove_from_group(SiteLabel.GROUP)
+	var labels: Array[SiteLabel] = []
+	var names: Array[String] = ["Road", "Landmark", "Town", "Fort", "Capital"]
+	for i: int in names.size():
+		var priority: SiteLabel.Priority = (names.size() - 1 - i) as SiteLabel.Priority
+		var label := SiteLabel.new(names[i], 30, Color.WHITE, priority)
+		label.position = Vector3(0, 26, 0)
+		main.add_child(label)
+		labels.append(label)
+	for index: int in range(labels.size() - 1, -1, -1):
+		overlay._layout_labels(rig.distance)
+		assert_true(labels[index].visible, "%s has priority" % names[index])
+		for lower_priority: int in index:
+			assert_false(labels[lower_priority].visible, "%s collides" % names[lower_priority])
+		if index > 0:
+			labels[index].free()
+	var road: SiteLabel = labels[0]
+	var alpha: float = road.modulate.a
+	rig.distance = 260.0
+	rig.focus(Vector3.ZERO)
+	overlay._layout_labels(rig.distance)
+	assert_lt(road.modulate.a, alpha)

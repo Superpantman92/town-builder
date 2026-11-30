@@ -26,7 +26,7 @@ func test_main_scene_builds_world_and_ui() -> void:
 	assert_not_null(ui.get_node("CommandPanel/Zones/Portrait"))
 	assert_not_null(ui.get_node("CommandPanel/Zones/Actions/Grid"))
 	assert_not_null(ui.get_node("CommandPanel/Zones/MinimapZone/Minimap"))
-	assert_not_null(ui.get_node("QueueChips"))
+	assert_not_null(ui.queue_chips)
 	assert_not_null(ui.toasts)
 	assert_not_null(ui.trade_strip)
 	assert_not_null(ui.get_node("PlaceTradePanel"))

@@ -57,6 +57,7 @@ func _ready() -> void:
 	add_child(CombatCallouts.new())
 	atmosphere = Atmosphere.new()
 	atmosphere.world = world
+	atmosphere.camera_rig = camera_rig
 	add_child(atmosphere)
 	soundscape = Soundscape.new()
 	soundscape.camera_rig = camera_rig
