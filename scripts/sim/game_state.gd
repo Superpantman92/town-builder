@@ -210,6 +210,7 @@ func new_game(seed_value: int = -1, p_difficulty: String = "", p_ai_count: int =
 		rng.randomize()
 		seed_value = rng.randi() % 1000000
 	match_seed = seed_value
+	_reset_determinism(mission_id, skip_story)
 	allow_loose_units = false
 	map_style = p_map_style if p_map_style in MapGen.STYLES else MapGen.CLASSIC
 	map_size = p_map_size if map_style != MapGen.CLASSIC and p_map_size in MapGen.SIZES else MapGen.NORMAL
@@ -229,6 +230,7 @@ func new_game(seed_value: int = -1, p_difficulty: String = "", p_ai_count: int =
 	battle_feed.clear()
 	_next_engagement_id = 1
 	has_latest_battle = false
+	latest_battle_pos = Vector3.ZERO
 	warnings.clear()
 	diplomacy = Diplomacy.new()
 	market = Market.new()
@@ -360,6 +362,7 @@ func player_town_id() -> String:
 
 ## Switches the managed town. Only towns the player owns can be selected.
 func select_player_town(town_id: String) -> bool:
+	var _cmd_guard: RefCounted = _record_command("select_player_town", [town_id])
 	var t: Town = town(town_id)
 	if t == null or t.is_fort or t.owner != PLAYER_TOWN:
 		return false
@@ -384,6 +387,7 @@ func set_speed(value: float) -> void:
 
 
 func request_upgrade(town_id: String, target: String) -> bool:
+	var _cmd_guard: RefCounted = _record_command("request_upgrade", [town_id, target])
 	var t: Town = town(town_id)
 	if t == null or not campaign_build_allowed(t, t.building_of(target)) or not t.start_upgrade(target):
 		return false
@@ -417,6 +421,7 @@ func cancel_research(town_id: String, index: int) -> bool:
 ## Repairs a burned plot building (queued, the repair share of the town's
 ## raid downtime after the smoulder).
 func request_repair(town_id: String, index: int) -> bool:
+	var _cmd_guard: RefCounted = _record_command("request_repair", [town_id, index])
 	var t: Town = town(town_id)
 	if t == null or not t.repair_plot(index):
 		return false
@@ -427,6 +432,7 @@ func request_repair(town_id: String, index: int) -> bool:
 
 ## Builds `building_id` on empty plot `index`.
 func request_build(town_id: String, index: int, building_id: String) -> bool:
+	var _cmd_guard: RefCounted = _record_command("request_build", [town_id, index, building_id])
 	var t: Town = town(town_id)
 	if t == null or not campaign_build_allowed(t, building_id) or not t.start_build(index, building_id):
 		return false
@@ -438,6 +444,7 @@ func request_build(town_id: String, index: int, building_id: String) -> bool:
 
 ## Demolishes the building on plot `index` (free, refunds 50% wood and stone).
 func request_demolish(town_id: String, index: int) -> bool:
+	var _cmd_guard: RefCounted = _record_command("request_demolish", [town_id, index])
 	var t: Town = town(town_id)
 	if t == null or not t.demolish(index):
 		return false
@@ -452,6 +459,7 @@ func request_demolish(town_id: String, index: int) -> bool:
 ## any unit that building does not train. Until Military Intelligence a
 ## player batch always joins the one army: "garrison" falls back to it.
 func request_training(town_id: String, unit_id: String, count: int, spawn_to: String = "", at_building: String = "") -> bool:
+	var _cmd_guard: RefCounted = _record_command("request_training", [town_id, unit_id, count, spawn_to, at_building])
 	var t: Town = town(town_id)
 	if t == null or not campaign.allows("military"):
 		return false
@@ -468,6 +476,7 @@ func request_training(town_id: String, unit_id: String, count: int, spawn_to: St
 
 
 func cancel_training(town_id: String, building_id: String, index: int) -> bool:
+	var _cmd_guard: RefCounted = _record_command("cancel_training", [town_id, building_id, index])
 	var t: Town = town(town_id)
 	if t == null or not Military.cancel_training(t, building_id, index):
 		return false
@@ -476,6 +485,7 @@ func cancel_training(town_id: String, building_id: String, index: int) -> bool:
 
 
 func request_research(town_id: String, line: String) -> bool:
+	var _cmd_guard: RefCounted = _record_command("request_research", [town_id, line])
 	var t: Town = town(town_id)
 	if t == null or not campaign.allows("military"):
 		return false
@@ -504,6 +514,7 @@ func population_block_reason(town_id: String) -> String:
 
 ## Spends grain and adds one citizen to the town. False when blocked.
 func build_population(town_id: String) -> bool:
+	var _cmd_guard: RefCounted = _record_command("build_population", [town_id])
 	if population_block_reason(town_id) != "":
 		return false
 	var t: Town = town(town_id)
@@ -613,6 +624,7 @@ func send_block_reason(from_town: String, target: String, p_units: Dictionary, m
 ## CAPTURE go through the order API (RAID / ATTACK orders), so every road and
 ## outskirts fight they meet is a live Engagement on the map, never instant.
 func send_army(from_town: String, target: String, p_units: Dictionary, mode: Army.Mode, burn_fields: bool = false) -> Army:
+	var _cmd_guard: RefCounted = _record_command("send_army", [from_town, target, p_units, mode, burn_fields])
 	if send_block_reason(from_town, target, p_units, mode) != "":
 		return null
 	var t: Town = town(from_town)
@@ -698,6 +710,7 @@ func raid_targets_block_reason(from_town: String, targets: Array, p_units: Dicti
 ## send cost is paid once at launch; the army visits them in order and walks
 ## the roads between towns. Old single-target send_army still works.
 func send_raid(from_town: String, targets: Array, p_units: Dictionary) -> Army:
+	var _cmd_guard: RefCounted = _record_command("send_raid", [from_town, targets, p_units])
 	var reason: String = raid_targets_block_reason(from_town, targets, p_units)
 	if reason != "":
 		return null
@@ -730,6 +743,7 @@ func send_raid(from_town: String, targets: Array, p_units: Dictionary) -> Army:
 
 ## Changes an existing army to a multi-target raid (cost paid once here).
 func issue_raid(army_id: int, targets: Array) -> bool:
+	var _cmd_guard: RefCounted = _record_command("issue_raid", [army_id, targets])
 	var a: Army = army(army_id)
 	if a == null:
 		return false
@@ -899,6 +913,7 @@ func meet_on_road(army_id: int, node_id: String, p_units: Dictionary, from_town:
 
 
 func recall_army(army_id: int) -> bool:
+	var _cmd_guard: RefCounted = _record_command("recall_army", [army_id])
 	var a: Army = army(army_id)
 	if a == null:
 		return false
@@ -926,13 +941,34 @@ func update_production_bonuses() -> void:
 		t.production_bonus = per * held
 
 
+## Issue #217: live play advances the sim in fixed TICK steps, never by the
+## frame delta, so the same commands on the same ticks give the same match.
 func _process(delta: float) -> void:
-	if not paused:
-		step(delta * speed)
+	if paused:
+		return
+	_tick_acc += delta * speed
+	var n: int = 0
+	while _tick_acc >= TICK - 0.0000001 and n < MAX_TICKS_PER_FRAME:
+		_tick_acc -= TICK
+		advance_tick()
+		n += 1
+		if paused:
+			_tick_acc = 0.0
+			break
+	if n >= MAX_TICKS_PER_FRAME:
+		# A very slow frame: drop the backlog instead of spiralling.
+		_tick_acc = 0.0
 
 
 ## Advances the world by dt seconds of game time.
 func step(dt: float) -> void:
+	var was_in: bool = _in_step
+	_in_step = true
+	_step_body(dt)
+	_in_step = was_in
+
+
+func _step_body(dt: float) -> void:
 	var remaining: float = dt
 	if campaign.active():
 		var left: float = campaign.time_left(clock)
@@ -1386,6 +1422,7 @@ func trade_block_reason(from_town: String, give_amt: float) -> String:
 ## Player offer to an AI town: give `give_amt` of `give`, want `want_amt` of `want`.
 ## Delivered instantly in the prototype. Returns true if the AI accepted.
 func propose_trade(from_town: String, to_town: String, give: String, give_amt: float, want: String, want_amt: float) -> bool:
+	var _cmd_guard: RefCounted = _record_command("propose_trade", [from_town, to_town, give, give_amt, want, want_amt])
 	var a: Town = town(from_town)
 	var b: Town = town(to_town)
 	if a == null or b == null or a.owner == b.owner or trade_block_reason(from_town, give_amt) != "":
@@ -1411,6 +1448,7 @@ func propose_trade(from_town: String, to_town: String, give: String, give_amt: f
 
 
 func market_swap(town_id: String, give: String, want: String, amount: float) -> bool:
+	var _cmd_guard: RefCounted = _record_command("market_swap", [town_id, give, want, amount])
 	var t: Town = town(town_id)
 	if t == null or not campaign.allows("market") or not Trade.swap(t, give, want, amount):
 		return false
@@ -1430,6 +1468,7 @@ func market_swap_block_reason(town_id: String, give: String, want: String, amoun
 ## Sets a town's standing ask: N units for 1 gold. `reserve` < 0 keeps the
 ## automatic max(50, 25% of the storage cap) / grain upkeep reserve.
 func set_ask(town_id: String, resource: String, ratio: int, reserve: int = -1) -> Dictionary:
+	var _cmd_guard: RefCounted = _record_command("set_ask", [town_id, resource, ratio, reserve])
 	if not campaign.allows("market"):
 		return {}
 	var out: Dictionary = order_book.set_ask(town_id, resource, ratio, reserve)
@@ -1469,6 +1508,7 @@ func market_value(resource: String, amount: float) -> float:
 ## Buys from the cheapest seller(s), never above bid L (N >= L); any price
 ## (L <= 0) also allows the Bank's 1.5g/unit fallback. See OrderBook.buy.
 func buy_resource(town_id: String, resource: String, amount: float, max_ratio_bid: int = 0) -> Dictionary:
+	var _cmd_guard: RefCounted = _record_command("buy_resource", [town_id, resource, amount, max_ratio_bid])
 	if not campaign.allows("market"):
 		return {"bought": 0, "gold_spent": 0, "fills": []}
 	return order_book.buy(town_id, resource, amount, max_ratio_bid)
@@ -1493,6 +1533,7 @@ func bank_block_reason(town_id: String, resource: String, amount: float) -> Stri
 ## Sells `amount` to the Bank at 1g per 8 units. Always possible: no Market
 ## and no volume cap.
 func bank_sell(town_id: String, resource: String, amount: float) -> bool:
+	var _cmd_guard: RefCounted = _record_command("bank_sell", [town_id, resource, amount])
 	var t: Town = town(town_id)
 	if t == null or not campaign.allows("market") or not Bank.sell(t, resource, amount):
 		return false
@@ -1525,6 +1566,7 @@ func bank_sell_surplus_grain(town_id: String) -> bool:
 
 
 func bank_sell_surplus_grain_units(town_id: String) -> int:
+	var _cmd_guard: RefCounted = _record_command("bank_sell_surplus_grain_units", [town_id])
 	return bank_sell_surplus_resource_units(town_id, "grain")
 
 
@@ -1541,6 +1583,7 @@ func bank_sell_surplus_resource_units(town_id: String, resource: String) -> int:
 
 ## The same sale, returning the total units sold (the Bank panel's status).
 func bank_sell_surplus_units(town_id: String) -> int:
+	var _cmd_guard: RefCounted = _record_command("bank_sell_surplus_units", [town_id])
 	var t: Town = town(town_id)
 	if t == null:
 		return 0
@@ -1795,6 +1838,7 @@ func place_trade_offer(town_id: String, give: String, want: String,
 ## `per_lot` units of that resource (or whole gold) per lot.
 func place_trade_offer_multi(town_id: String, give: String, give_amount: float,
 		accepts: Array) -> Dictionary:
+	var _cmd_guard: RefCounted = _record_command("place_trade_offer_multi", [town_id, give, give_amount, accepts])
 	var t: Town = town(town_id)
 	if t == null or trade_board_block_multi_reason(town_id, give, give_amount, accepts) != "":
 		return {}
@@ -2093,6 +2137,7 @@ func _trade_log_line(moved: Dictionary, buyer: Town, seller: Town) -> String:
 ## Buys exactly one lot. Rejects (and charges nothing) when either store is
 ## full or the buyer cannot pay. Returns true when the lot moved.
 func take_trade_lot(offer_id: int, buyer_town_id: String = PLAYER_TOWN) -> bool:
+	var _cmd_guard: RefCounted = _record_command("take_trade_lot", [offer_id, buyer_town_id])
 	if not campaign.allows("market"):
 		return false
 	var offer: Dictionary = trade_offer(offer_id)
@@ -2118,6 +2163,7 @@ func take_trade_lot(offer_id: int, buyer_town_id: String = PLAYER_TOWN) -> bool:
 ## Takes every remaining lot the taker can afford/fit in one action. Bonuses
 ## are credited per lot and obey each town's rolling cap. Returns lots taken.
 func take_trade_all(offer_id: int, taker_town_id: String = PLAYER_TOWN) -> int:
+	var _cmd_guard: RefCounted = _record_command("take_trade_all", [offer_id, taker_town_id])
 	if not campaign.allows("market"):
 		return 0
 	var offer: Dictionary = trade_offer(offer_id)
@@ -2165,6 +2211,7 @@ func take_trade_all(offer_id: int, taker_town_id: String = PLAYER_TOWN) -> int:
 
 ## Withdraws an offer and refunds every unsold lot to the seller's store.
 func cancel_trade_offer(offer_id: int, town_id: String = "") -> bool:
+	var _cmd_guard: RefCounted = _record_command("cancel_trade_offer", [offer_id, town_id])
 	var offer: Dictionary = trade_offer(offer_id)
 	if offer.is_empty():
 		return false
@@ -2293,6 +2340,7 @@ func ai_take_trade(town_id: String, force: bool = false) -> bool:
 ## Gift resources to another owner's capital (+1 relation per 5). Sends only
 ## what fits in the receiver's store and charges the giver for that amount.
 func gift(from_town: String, to_owner: String, resource: String, amount: float) -> bool:
+	var _cmd_guard: RefCounted = _record_command("gift", [from_town, to_owner, resource, amount])
 	if not campaign.allows("diplomacy"):
 		return false
 	var a: Town = town(from_town)
@@ -2354,6 +2402,7 @@ func alliance_block_reason(from_owner: String, to_owner: String) -> String:
 ## Asks for an alliance (no gold cost since Phase E2); the AI accepts at
 ## relation >= +30.
 func propose_alliance(from_owner: String, to_owner: String) -> bool:
+	var _cmd_guard: RefCounted = _record_command("propose_alliance", [from_owner, to_owner])
 	if alliance_block_reason(from_owner, to_owner) != "":
 		return false
 	# Issue #173: with the match arc, alliances are judged, timed treaties.
@@ -2373,6 +2422,7 @@ func propose_alliance(from_owner: String, to_owner: String) -> bool:
 
 
 func break_alliance(a: String, b: String) -> void:
+	var _cmd_guard: RefCounted = _record_command("break_alliance", [a, b])
 	for t: Dictionary in treaties.between(a, b, "alliance"):
 		break_treaty(a, int(t["id"]))
 		return
@@ -2714,6 +2764,7 @@ func create_block_reason(town_id: String, p_units: Dictionary) -> String:
 
 ## New Army: takes units from the garrison and forms up in the town square.
 func create_army(town_id: String, p_units: Dictionary) -> Army:
+	var _cmd_guard: RefCounted = _record_command("create_army", [town_id, p_units])
 	if create_block_reason(town_id, p_units) != "":
 		return null
 	var t: Town = town(town_id)
@@ -2744,6 +2795,7 @@ func co_located(a: Army, b: Army) -> bool:
 
 ## Split: moves `p_units` out of army `army_id` into a new army at the same spot.
 func split_army(army_id: int, p_units: Dictionary) -> Army:
+	var _cmd_guard: RefCounted = _record_command("split_army", [army_id, p_units])
 	var src: Army = army(army_id)
 	if src == null or src.state == Army.State.MARCHING or src.state == Army.State.RAIDING or src.name == "":
 		return null
@@ -2777,6 +2829,7 @@ func split_army(army_id: int, p_units: Dictionary) -> Army:
 
 ## Merge: drops army `src_id` onto the co-located army `dst_id`.
 func merge_armies(src_id: int, dst_id: int) -> bool:
+	var _cmd_guard: RefCounted = _record_command("merge_armies", [src_id, dst_id])
 	var src: Army = army(src_id)
 	var dst: Army = army(dst_id)
 	if src == null or dst == null or src == dst or src.owner != dst.owner or src.origin != dst.origin:
@@ -2798,6 +2851,7 @@ func merge_armies(src_id: int, dst_id: int) -> bool:
 
 ## Disband an army standing in its home town: units rejoin the garrison.
 func disband_army(army_id: int) -> bool:
+	var _cmd_guard: RefCounted = _record_command("disband_army", [army_id])
 	var a: Army = army(army_id)
 	if a == null or a.state == Army.State.MARCHING or a.location() != a.origin:
 		return false
@@ -2929,6 +2983,7 @@ func _order_route(a: Army, target: String, via: String) -> Dictionary:
 
 ## Issues an order. The single order API used by the player UI and the AI.
 func issue_order(army_id: int, order: Army.Order, target: String = "", via: String = "") -> bool:
+	var _cmd_guard: RefCounted = _record_command("issue_order", [army_id, order, target, via])
 	if order_block_reason(army_id, order, target, via) != "":
 		return false
 	var a: Army = army(army_id)
@@ -3324,11 +3379,29 @@ func _join_engagements() -> void:
 			a.engagement_id = e.id
 
 
+## Issue #217: true when a player army fights in `e` or it is a siege of a player site.
+func _player_in_engagement(e: Engagement) -> bool:
+	for a: Army in e.active_armies():
+		if a.owner == PLAYER_TOWN:
+			return true
+	if e.siege:
+		var s: Town = site(e.site_id)
+		if s != null and s.owner == PLAYER_TOWN:
+			return true
+	return false
+
+
+## Presentation only: the camera is far from `e` (skip close-up FX).
+func view_far(e: Engagement) -> bool:
+	return has_view and Vector2(e.center.x - view_point.x, e.center.z - view_point.z).length() > float(Defs.mil("far_view_distance"))
+
+
 func _step_engagements(dt: float) -> void:
 	var morale: float = float(Defs.mil("morale_retreat_strength"))
-	var far_d: float = float(Defs.mil("far_view_distance"))
 	for e: Engagement in engagements.duplicate():
-		e.set_far(has_view and Vector2(e.center.x - view_point.x, e.center.z - view_point.z).length() > far_d)
+		# Issue #217: the tick rate is a sim input, so it must not follow the
+		# camera. Fights the player takes part in run near (10 Hz), the rest far.
+		e.set_far(not _player_in_engagement(e))
 		var was_open: bool = e.breach_age >= 0.0
 		_sync_focus(e)
 		e.step(dt)
@@ -4125,6 +4198,7 @@ func best_intercept_node(attacker: Army, defender: Army) -> String:
 ## One-click answers to an incoming attack: "outskirts", "walls" or "road".
 ## Sends the garrison or the nearest home army; returns it (null if none).
 func respond_to_warning(attacker_id: int, kind: String, owner: String = PLAYER_TOWN) -> Army:
+	var _cmd_guard: RefCounted = _record_command("respond_to_warning", [attacker_id, kind, owner])
 	var att: Army = army(attacker_id)
 	if att == null or not warnings.has(attacker_id):
 		return null
@@ -4146,6 +4220,7 @@ func respond_to_warning(attacker_id: int, kind: String, owner: String = PLAYER_T
 
 
 func set_fight_to_last(army_id: int, on: bool) -> void:
+	var _cmd_guard: RefCounted = _record_command("set_fight_to_last", [army_id, on])
 	var a: Army = army(army_id)
 	if a != null:
 		a.fight_to_last = on
@@ -4191,6 +4266,7 @@ func _file_report(e: Engagement, win: int, extra: Dictionary) -> void:
 
 ## Sets an army's stance (launch or on the march; live fights take it at once).
 func set_army_stance(army_id: int, stance_id: String) -> bool:
+	var _cmd_guard: RefCounted = _record_command("set_army_stance", [army_id, stance_id])
 	var a: Army = army(army_id)
 	if a == null or not campaign.allows("stances") or not a.set_stance(stance_id):
 		return false
@@ -4278,6 +4354,7 @@ func commander_hire_block_reason(town_id: String) -> String:
 
 ## Hires a commander at the Military, who takes an army without one if any.
 func hire_commander(town_id: String) -> Commander:
+	var _cmd_guard: RefCounted = _record_command("hire_commander", [town_id])
 	if commander_hire_block_reason(town_id) != "":
 		return null
 	var t: Town = town(town_id)
@@ -4314,6 +4391,7 @@ func assign_block_reason(commander_id: int, army_id: int) -> String:
 
 ## Puts a commander at the head of an army (the old one goes to the reserve).
 func assign_commander(commander_id: int, army_id: int) -> bool:
+	var _cmd_guard: RefCounted = _record_command("assign_commander", [commander_id, army_id])
 	if assign_block_reason(commander_id, army_id) != "":
 		return false
 	var c: Commander = commander(commander_id)
@@ -4331,6 +4409,7 @@ func assign_commander(commander_id: int, army_id: int) -> bool:
 
 ## Sends a commander back to the reserve.
 func unassign_commander(commander_id: int) -> bool:
+	var _cmd_guard: RefCounted = _record_command("unassign_commander", [commander_id])
 	var c: Commander = commander(commander_id)
 	if c == null or c.army_id < 0:
 		return false
@@ -4346,6 +4425,7 @@ func unassign_commander(commander_id: int) -> bool:
 
 ## The level-3 trait pick.
 func pick_commander_trait(commander_id: int, trait_id: String) -> bool:
+	var _cmd_guard: RefCounted = _record_command("pick_commander_trait", [commander_id, trait_id])
 	var c: Commander = commander(commander_id)
 	if c == null or not c.pick_trait(trait_id):
 		return false
@@ -5114,6 +5194,7 @@ func mercenary_block_reason(town_id: String) -> String:
 
 ## Hires the mercenary company into `town_id`: a ready army with a commander.
 func hire_mercenaries(town_id: String) -> Army:
+	var _cmd_guard: RefCounted = _record_command("hire_mercenaries", [town_id])
 	if mercenary_block_reason(town_id) != "":
 		return null
 	var e: Dictionary = mercenary_offer()
@@ -5246,6 +5327,7 @@ func focus_block_reason(army_id: int) -> String:
 
 
 func set_focus_target(army_id: int, on: bool) -> bool:
+	var _cmd_guard: RefCounted = _record_command("set_focus_target", [army_id, on])
 	if on and focus_block_reason(army_id) != "":
 		return false
 	var a: Army = army(army_id)
@@ -5311,6 +5393,7 @@ func commit_reserves_block_reason(engagement_id: int, p_owner: String = PLAYER_T
 ## Defend Walls; a road battle -> Halt at the nearest road point (it joins as
 ## it enters the engagement ring). Returns the army sent, or null.
 func commit_reserves(engagement_id: int, p_owner: String = PLAYER_TOWN, army_id: int = -1) -> Army:
+	var _cmd_guard: RefCounted = _record_command("commit_reserves", [engagement_id, p_owner, army_id])
 	var cands: Array[Army] = reserve_candidates(engagement_id, p_owner)
 	if cands.is_empty():
 		return null
@@ -5603,6 +5686,7 @@ func _player_is_ai() -> bool:
 ## {"accepted", "reason", "counter", "treaty"}; to a human player it becomes
 ## a pending proposal card: {"pending": proposal}.
 func propose_treaty(from: String, to: String, kind: String, terms: Dictionary = {}) -> Dictionary:
+	var _cmd_guard: RefCounted = _record_command("propose_treaty", [from, to, kind, terms])
 	var t: Dictionary = _resolve_terms(terms, from, to) if not terms.is_empty() else default_terms(kind, from, to)
 	var block: String = treaty_block_reason(from, to, kind, t)
 	if block != "":
@@ -5668,6 +5752,7 @@ func _begin_treaty(kind: String, a: String, b: String, terms: Dictionary) -> Dic
 ## Answers a pending proposal: "accept", "decline" or "counter". Returns
 ## {"ok", "text"} (a counter is judged by the proposing lord at once).
 func answer_proposal(proposal_id: int, answer: String) -> Dictionary:
+	var _cmd_guard: RefCounted = _record_command("answer_proposal", [proposal_id, answer])
 	var p: Dictionary = treaties.proposal(proposal_id)
 	if p.is_empty():
 		return {"ok": false, "text": "That offer has expired"}
@@ -5733,6 +5818,7 @@ func counter_terms(p: Dictionary) -> Dictionary:
 ## Breaks treaty `treaty_id` early on behalf of `by`: a betrayal (grudge,
 ## relations, "Oathbreaker" crown penalty, remembered by every AI).
 func break_treaty(by: String, treaty_id: int) -> bool:
+	var _cmd_guard: RefCounted = _record_command("break_treaty", [by, treaty_id])
 	var t: Dictionary = treaties.treaty(treaty_id)
 	if t.is_empty() or not Treaties.involves(t, by):
 		return false
@@ -6162,6 +6248,7 @@ func wonder_start_reason(town_id: String, wonder: String) -> String:
 
 ## Begins `wonder` in `town_id`; resources go in with contribute_wonder.
 func start_wonder(town_id: String, wonder: String) -> bool:
+	var _cmd_guard: RefCounted = _record_command("start_wonder", [town_id, wonder])
 	if wonder_start_reason(town_id, wonder) != "":
 		return false
 	var t: Town = town(town_id)
@@ -6226,6 +6313,7 @@ func contribute_wonder(owner: String, share: float = 1.0, keep: Dictionary = {})
 
 ## Player button: give everything the wonder's town can spare.
 func fund_wonder_stage(owner: String) -> bool:
+	var _cmd_guard: RefCounted = _record_command("fund_wonder_stage", [owner])
 	return contribute_wonder(owner, 1.0) > 0.0
 
 
@@ -6320,6 +6408,7 @@ func title_claim_reason(owner: String, title: String) -> String:
 
 
 func claim_title(owner: String, title: String) -> bool:
+	var _cmd_guard: RefCounted = _record_command("claim_title", [owner, title])
 	if title_claim_reason(owner, title) != "":
 		return false
 	late_game.claim(title, owner, clock)
@@ -6345,6 +6434,7 @@ func title_contest_reason(owner: String, title: String) -> String:
 ## Challenges the holder of `title`: the lords vote for a while; battles won
 ## between the two count as extra votes.
 func contest_title(owner: String, title: String) -> bool:
+	var _cmd_guard: RefCounted = _record_command("contest_title", [owner, title])
 	if title_contest_reason(owner, title) != "":
 		return false
 	var c: Dictionary = late_game.open_contest(title, owner, clock)
@@ -6355,6 +6445,7 @@ func contest_title(owner: String, title: String) -> bool:
 
 
 func vote_title(voter: String, title: String, candidate: String) -> bool:
+	var _cmd_guard: RefCounted = _record_command("vote_title", [voter, title, candidate])
 	if not late_game.vote(title, voter, candidate):
 		return false
 	if voter == PLAYER_TOWN:
@@ -6675,6 +6766,7 @@ func settle_succession_reason(owner: String) -> String:
 
 ## Buys off the pretender: pays the gold and ends the dispute early.
 func settle_succession(owner: String) -> bool:
+	var _cmd_guard: RefCounted = _record_command("settle_succession", [owner])
 	if settle_succession_reason(owner) != "":
 		return false
 	Treasury.pay(_late_home(owner), int(LateGame.crisis_def("succession").get("settle_gold", 15)))
@@ -6883,6 +6975,7 @@ func _joint_ctx(me: String, from: String, target: String, a: Army, theirs: Army 
 ## Round 9: `mode` "raid" makes it a joint raid (both legs raid the fields).
 func propose_joint_attack(from: String, to: String, target: String, at_clock: float = -1.0, army_id: int = -1,
 		mode: String = "attack") -> Dictionary:
+	var _cmd_guard: RefCounted = _record_command("propose_joint_attack", [from, to, target, at_clock, army_id, mode])
 	var raid: bool = mode == "raid"
 	var block: String = joint_block_reason(from, to, target)
 	if block != "":
@@ -7008,6 +7101,7 @@ func joint_op_army_ids() -> Array[int]:
 
 ## `by` backs out of a promised joint attack: trust and a grudge with the ally.
 func cancel_joint_attack(by: String, op_id: int) -> bool:
+	var _cmd_guard: RefCounted = _record_command("cancel_joint_attack", [by, op_id])
 	var o: Dictionary = ops.op(op_id)
 	if o.is_empty() or not AllianceOps.is_open(o) or not (o["legs"] as Dictionary).has(by):
 		return false
@@ -7441,6 +7535,7 @@ func _attacked_site(owner: String) -> String:
 ## `from` asks its ally `to` for aid at `town_id` (default: its attacked town).
 ## AI allies answer now: {"answer": army|gold|grain|refuse|pending, "reason"}.
 func request_aid(from: String, to: String, town_id: String = "", attacker_id: int = -1) -> Dictionary:
+	var _cmd_guard: RefCounted = _record_command("request_aid", [from, to, town_id, attacker_id])
 	if town_id == "":
 		town_id = _attacked_site(from)
 	var block: String = aid_block_reason(from, to, town_id)
@@ -7674,6 +7769,7 @@ func rally_army(town_id: String) -> Army:
 
 
 func set_rally_army(town_id: String, army_id: int) -> bool:
+	var _cmd_guard: RefCounted = _record_command("set_rally_army", [town_id, army_id])
 	var t: Town = town(town_id)
 	if t == null:
 		return false
@@ -7786,6 +7882,7 @@ func transfer_block_reason(src_id: int, dst_id: int, unit: String = "", count: i
 ## Moves `units` from army `src_id` to `dst_id` (same place). An emptied
 ## source army merges away. Returns true on success.
 func transfer_units(src_id: int, dst_id: int, p_units: Dictionary) -> bool:
+	var _cmd_guard: RefCounted = _record_command("transfer_units", [src_id, dst_id, p_units])
 	var picked: Dictionary = _clean_units(p_units)
 	if picked.is_empty():
 		return false
@@ -7816,6 +7913,7 @@ func _after_transfer(dst: Army) -> bool:
 
 ## Split half of every stack (at least one unit stays) into a new army.
 func split_half(army_id: int) -> Army:
+	var _cmd_guard: RefCounted = _record_command("split_half", [army_id])
 	var a: Army = army(army_id)
 	if a == null:
 		return null
@@ -7980,6 +8078,7 @@ func embargo_block_reason(by: String, against: String) -> String:
 
 ## `by` closes its land and its market to `against` for a while.
 func declare_embargo(by: String, against: String) -> bool:
+	var _cmd_guard: RefCounted = _record_command("declare_embargo", [by, against])
 	if embargo_block_reason(by, against) != "":
 		return false
 	trade_roads.declare(by, against, clock)
@@ -7999,6 +8098,7 @@ func declare_embargo(by: String, against: String) -> bool:
 
 
 func lift_embargo(by: String, against: String) -> bool:
+	var _cmd_guard: RefCounted = _record_command("lift_embargo", [by, against])
 	if not trade_roads.lift(by, against):
 		return false
 	if by == PLAYER_TOWN or against == PLAYER_TOWN:
@@ -8287,6 +8387,7 @@ func edict_block_reason(owner: String, edict: String) -> String:
 
 ## Enacts (or, when active, revokes) `edict` for `owner`. Returns true on success.
 func toggle_edict(owner: String, edict: String) -> bool:
+	var _cmd_guard: RefCounted = _record_command("toggle_edict", [owner, edict])
 	if edict_block_reason(owner, edict) != "":
 		return false
 	var d: Dictionary = TownMood.edict_def(edict)
@@ -8346,8 +8447,7 @@ var sieges := SiegeWarfare.new()
 
 func _siege_reset() -> void:
 	sieges = SiegeWarfare.new()
-	sieges.reset()
-	sieges.rng.seed = match_seed * 31 + 212
+	sieges.reset(match_seed)
 
 
 ## The camp at `site_id` ({} when not invested).
@@ -8369,6 +8469,7 @@ func camp_of_army(army_id: int) -> Dictionary:
 
 ## "assault" / "invest" / "" (AI default: by personality and strength).
 func set_siege_plan(army_id: int, plan: String) -> bool:
+	var _cmd_guard: RefCounted = _record_command("set_siege_plan", [army_id, plan])
 	var a: Army = army(army_id)
 	if a == null or plan not in ["", "assault", "invest"]:
 		return false
@@ -8558,6 +8659,7 @@ func _cost_text(cost: Dictionary) -> String:
 
 ## Queues a siege engine at the camp (paid by the camp's home town).
 func build_engine(site_id: String, engine: String, owner: String = PLAYER_TOWN) -> bool:
+	var _cmd_guard: RefCounted = _record_command("build_engine", [site_id, engine, owner])
 	if engine_block_reason(site_id, engine, owner) != "":
 		return false
 	var c: Dictionary = siege_camp(site_id)
@@ -8586,6 +8688,7 @@ func assault_block_reason(site_id: String, owner: String = PLAYER_TOWN) -> Strin
 ## Storms the walls from the camp: one live SIEGE engagement with every camp
 ## army, the engines, breaches and the garrison's morale applied.
 func siege_assault(site_id: String, owner: String = PLAYER_TOWN) -> bool:
+	var _cmd_guard: RefCounted = _record_command("siege_assault", [site_id, owner])
 	if assault_block_reason(site_id, owner) != "":
 		return false
 	var c: Dictionary = siege_camp(site_id)
@@ -8710,6 +8813,7 @@ func _sally_army(t: Town, make: bool) -> Army:
 
 
 func siege_sally(site_id: String, owner: String = PLAYER_TOWN) -> bool:
+	var _cmd_guard: RefCounted = _record_command("siege_sally", [site_id, owner])
 	if sally_block_reason(site_id, owner) != "":
 		return false
 	var c: Dictionary = siege_camp(site_id)
@@ -8821,6 +8925,7 @@ func oil_block_reason(site_id: String, owner: String = PLAYER_TOWN) -> String:
 
 
 func prepare_oil(site_id: String, owner: String = PLAYER_TOWN) -> bool:
+	var _cmd_guard: RefCounted = _record_command("prepare_oil", [site_id, owner])
 	if oil_block_reason(site_id, owner) != "":
 		return false
 	var t: Town = site(site_id)
@@ -8836,6 +8941,7 @@ func prepare_oil(site_id: String, owner: String = PLAYER_TOWN) -> bool:
 
 ## Archers on the walls pick off camp soldiers but eat more grain.
 func set_wall_archers(site_id: String, on: bool, owner: String = PLAYER_TOWN) -> bool:
+	var _cmd_guard: RefCounted = _record_command("set_wall_archers", [site_id, on, owner])
 	var c: Dictionary = siege_camp(site_id)
 	var t: Town = site(site_id)
 	if c.is_empty() or t == null or t.owner != owner:
@@ -8867,6 +8973,7 @@ func repair_block_reason(site_id: String, owner: String = PLAYER_TOWN) -> String
 
 ## Starts (or stops) repairing the wall: stone is spent as the masons work.
 func repair_breach(site_id: String, owner: String = PLAYER_TOWN, on: bool = true) -> bool:
+	var _cmd_guard: RefCounted = _record_command("repair_breach", [site_id, owner, on])
 	if not on:
 		sieges.repairing.erase(site_id)
 		siege_changed.emit(site_id)
@@ -8901,6 +9008,7 @@ func _siege_call_aid(site_id: String) -> int:
 
 ## Player button: ask every ally to break the siege of `site_id`.
 func call_siege_aid(site_id: String) -> int:
+	var _cmd_guard: RefCounted = _record_command("call_siege_aid", [site_id])
 	var t: Town = site(site_id)
 	if t == null or t.owner != PLAYER_TOWN or not invested(site_id):
 		return 0
@@ -8909,6 +9017,7 @@ func call_siege_aid(site_id: String) -> int:
 
 ## Attacker gives up: camp armies march home.
 func lift_siege(site_id: String, owner: String = PLAYER_TOWN) -> bool:
+	var _cmd_guard: RefCounted = _record_command("lift_siege", [site_id, owner])
 	var c: Dictionary = siege_camp(site_id)
 	if c.is_empty() or String(c["owner"]) != owner:
 		return false
@@ -9461,3 +9570,184 @@ func realm_fate() -> String:
 ## Clipboard text of this match's chronicle.
 func chronicle_text() -> String:
 	return chronicle.share_text("The Chronicle of Lumbria", realm_fate())
+
+
+# --- Issue #217: fixed ticks, state hash, replays ---------------------------
+
+## Emitted every HASH_EVERY_TICKS ticks (10 s of sim time) with the state hash.
+signal state_hashed(tick: int, state_hash: String)
+## A replay reached its recorded end tick (`matched` = same end-state hash).
+signal replay_finished(matched: bool)
+
+## The fixed simulation step (game seconds). Live play, the harness, tests
+## and replays all advance the world in whole ticks.
+const TICK := 0.1
+## 100 ticks = 10 s of sim time between state hashes.
+const HASH_EVERY_TICKS := 100
+const MAX_TICKS_PER_FRAME := 64
+## Replay speeds (1x / 4x / 16x).
+const REPLAY_SPEEDS: Array[float] = [1.0, 4.0, 16.0]
+
+## Fixed ticks run since the match started (saved; commands are stamped with it).
+var tick_count: int = 0
+var _tick_acc: float = 0.0
+var _in_step: bool = false
+var _cmd_depth: int = 0
+## The recording of this match (saved with the match so a loaded game keeps it).
+var recorder: Replay = Replay.new()
+## The replay being played back (spectator mode), or null.
+var playback: Replay = null
+## State hashes of this session, one per HASH_EVERY_TICKS ticks.
+var hash_trace: Array[String] = []
+## Harness --hash-trace: print every hash.
+var hash_trace_print: bool = false
+
+
+## Releases the command depth when the recorded API call returns.
+class CommandGuard extends RefCounted:
+	var game: Object
+
+	func _notification(what: int) -> void:
+		if what == NOTIFICATION_PREDELETE and game != null:
+			game.set("_cmd_depth", int(game.get("_cmd_depth")) - 1)
+
+
+func _reset_determinism(mission_id: String, skip_story: bool) -> void:
+	tick_count = 0
+	_tick_acc = 0.0
+	hash_trace.clear()
+	# A new match ends any replay; start_replay() sets playback after this.
+	playback = null
+	recorder = Replay.new()
+	recorder.seed_value = match_seed
+	recorder.difficulty = difficulty
+	recorder.ai_count = ai_count
+	recorder.mission_id = mission_id
+	recorder.skip_story = skip_story
+
+
+## Records a player command (a public API call made outside the sim step and
+## not nested in another recorded call). Returns a guard that must stay in a
+## local until the call returns.
+func _record_command(cmd: String, args: Array) -> RefCounted:
+	if _cmd_depth == 0 and not _in_step and playback == null and recorder != null and not match_over:
+		recorder.add(tick_count, clock, cmd, args)
+	_cmd_depth += 1
+	var g := CommandGuard.new()
+	g.game = self
+	return g
+
+
+## Hash of the canonical simulation state (sorted keys; see StateHash).
+func state_hash() -> String:
+	return StateHash.of(self)
+
+
+## Advances exactly one fixed tick: due replay commands, the sim, and the
+## 10 s state hash.
+func advance_tick() -> void:
+	if tick_count == 0 and recorder != null and playback == null and recorder.flags.is_empty():
+		recorder.map_style = map_style
+		recorder.map_size = map_size
+		recorder.flags = {"ai_enabled": ai_enabled, "arc_enabled": arc_enabled}
+	if playback != null:
+		_apply_due_commands()
+	var was_over: bool = match_over
+	step(TICK)
+	tick_count += 1
+	if playback != null and playback.end_tick >= 0 and tick_count >= playback.end_tick and not match_over:
+		paused = true
+		_finish_replay()
+	if tick_count % HASH_EVERY_TICKS == 0:
+		var h: String = state_hash()
+		hash_trace.append(h)
+		if recorder != null and playback == null:
+			recorder.hashes.append(h)
+		if hash_trace_print:
+			print("hash tick=%d t=%ds %s" % [tick_count, tick_count / 10, h])
+		state_hashed.emit(tick_count, h)
+	if match_over and not was_over:
+		_on_match_finished()
+
+
+## Runs `n` fixed ticks (tests and the harness).
+func advance_ticks(n: int) -> void:
+	for i: int in n:
+		advance_tick()
+
+
+func _on_match_finished() -> void:
+	if playback != null:
+		_finish_replay()
+		return
+	if recorder == null:
+		return
+	recorder.end_tick = tick_count
+	recorder.end_hash = state_hash()
+	recorder.save()
+
+
+## Saves the recording of the match so far (end = now). Returns the path.
+func save_replay() -> String:
+	if recorder == null:
+		return ""
+	recorder.end_tick = tick_count
+	recorder.end_hash = state_hash()
+	return recorder.save()
+
+
+func _apply_due_commands() -> void:
+	while playback.cursor < playback.commands.size():
+		var c: Dictionary = playback.commands[playback.cursor]
+		if int(c["tick"]) > tick_count:
+			break
+		playback.cursor += 1
+		var cmd: String = String(c["cmd"])
+		if has_method(cmd):
+			callv(cmd, Replay.decode_args(c))
+
+
+## Starts a new match from `r` in spectator mode. The caller opens the match
+## scene; ticks then apply the recorded commands on their ticks.
+func start_replay(r: Replay) -> void:
+	playback = null
+	if r.mission_id != "":
+		new_game(r.seed_value, r.difficulty, r.ai_count, r.map_style, r.map_size, r.mission_id, r.skip_story)
+	else:
+		new_game(r.seed_value, r.difficulty, r.ai_count, r.map_style, r.map_size)
+	recorder = null
+	playback = r
+	playback.cursor = 0
+	ai_enabled = bool(r.flags.get("ai_enabled", true))
+	arc_enabled = bool(r.flags.get("arc_enabled", true))
+	speed = REPLAY_SPEEDS[0]
+	paused = false
+
+
+## Spectator mode: a replay is playing (the HUD shows but takes no orders).
+func is_spectating() -> bool:
+	return playback != null
+
+
+func stop_replay() -> void:
+	playback = null
+
+
+## Runs a replay headless to its end tick. Returns the final state hash.
+func run_replay(r: Replay) -> String:
+	start_replay(r)
+	paused = true
+	while tick_count < r.end_tick and not match_over:
+		advance_tick()
+	if not match_over:
+		_finish_replay()
+	return state_hash()
+
+
+func _finish_replay() -> void:
+	if playback == null:
+		return
+	var matched: bool = playback.end_hash == "" or state_hash() == playback.end_hash
+	if not matched:
+		push_warning("Replay desync: end hash %s, recorded %s" % [state_hash(), playback.end_hash])
+	replay_finished.emit(matched)
