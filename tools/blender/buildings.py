@@ -232,7 +232,7 @@ def military(model):
             model.box((x, y, 0.53), (0.16, 0.16, 0.68), TIMBER, 0.03)
         model.beam((x, -2.65, 0.59), (x, 0.02, 0.59), 0.11, WOOD_DARK)
     for x in (0.96, 2.17):
-        target_butt(model, x, 0.02, 0.22)
+        target_butt(model, x, 0.02, 0.22, front_leg_depth=0.22)
         for y in (-2.36, -2.10):
             model.box((x, y, 0.224), (0.68, 0.08, 0.026), PLASTER)
     # Crossbars hold practice weapons and a shield beside the drill square.

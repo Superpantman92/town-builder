@@ -230,10 +230,10 @@ def flagpole(model, x, y, base, height=0.95):
     model.flag_top = (x, y, top)
 
 
-def target_butt(model, x, y, base):
+def target_butt(model, x, y, base, front_leg_depth=0.56):
     """A straw target facing the firing line, on a timber tripod."""
     for dx in (-0.39, 0.39):
-        model.beam((x + dx, y - 0.56, base), (x, y, base + 1.54), 0.11, TIMBER)
+        model.beam((x + dx, y - front_leg_depth, base), (x, y, base + 1.54), 0.11, TIMBER)
     model.beam((x, y + 0.38, base), (x, y, base + 1.54), 0.11, WOOD_DARK)
     for radius, offset, colour in ((0.49, -0.06, WHEAT), (0.36, -0.16, PLASTER),
                                    (0.23, -0.20, ROOF_TILE), (0.11, -0.24, WOOD_DARK)):
