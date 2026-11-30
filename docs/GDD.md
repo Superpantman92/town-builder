@@ -783,3 +783,46 @@ Save format 3 upgrades older Classic saves to the expanded layout. Existing marc
 The 7 m river has four fords and four road bridges. Cliffs bracket the northern passes. Patchwork fields, hamlets, watchtowers, ruins, Windmill Hill, Lake Shrine and roadside signs sit clear of roads and town plots. Classic uses up to 440 pines and broadleaves and 105 rocks, clustered in woodlands and rendered as instances.
 
 The minimap reveals a forest track after a player army marches on it or while the player has map-wide intel. It remembers tracks charted by armies across saves. Road tooltips show march speed and combat terrain. With a formed army in Attack or Raid mode, select a road junction before the destination to preview a detour. Select the junction again to clear it. The preview colours each leg by route type and uses the march time of the chosen route.
+
+## 38. Late game: wonders, royal titles, endgame crises (issue #195)
+
+Matches used to flatten out after Town Hall 3. The late game adds three long goals that every lord can see and contest. Tuning lives in `data/late_game.json`; bookkeeping in `LateGame` (`scripts/sim/late_game.gd`, own seeded RNG), Game wiring in the "Issue #195" section of `game_state.gd`, AI use in `LateGameAi` (`scripts/ai/late_game_ai.gd`). It runs with the match arc.
+
+**Wonders** (one lord can finish each; needs Town Hall 3 in the host town, one project per lord, one wonder per town):
+
+| Wonder | Favoured by | Stage cost (x3 stages, 50 s each) | Crowns | Lasting effect |
+| --- | --- | --- | ---: | --- |
+| Great Cathedral | Baron | 80 wood, 130 stone, 20 iron, 2 gold | 2 | the lord's towns are spared plague and peasant revolts, famine hits them half as hard; its vote counts double in title contests |
+| Grand Market Hall | Merchant | 130 wood, 80 stone, 20 iron, 2 gold | 2 | +3 gold / min in the town that holds it |
+| Royal Citadel | Warlord | 80 wood, 110 stone, 50 iron, 2 gold | 2 | a free Spearman joins the garrison every 60 s (up to 16 units at home) |
+
+- Resources trickle into the next stage's purse (Wonders & Titles panel: *Contribute*); a fully paid stage takes 50 s to raise. Progress = stages + half for the purse, half for the stage timer.
+- A raid on the host town delays the stage under way by 20 s (or spills 20% of the purse). Capturing the town hands the works (or the finished wonder, with its crowns) to the captor.
+- When one lord finishes a wonder, every other project of it is abandoned.
+- At stage 2 the other AI lords form a 240 s **wonder coalition** against the builder (once per project; the normal coalition cooldown applies), and every AI scores attacks on a lord whose wonder is at stage 2+ x1.8.
+- Each wonder appears next to its town as a procedural model (`WonderLayer`): it rises out of scaffolding with its progress and carries the builder's banner.
+
+**Royal titles** (one per lord, +1 crown each, open from 15:00):
+
+| Title | Favoured by | Bonus | Obligation |
+| --- | --- | --- | --- |
+| Marshal | Warlord | +1 army cap in every town | loses the title when an ally loses a town to a third lord, or when a foreign invasion is beaten without the Marshal |
+| Treasurer | Merchant | +2 gold / min at home | pays a 6 gold levy to the lord with the fewest crowns every 5 min; failing to pay loses the title |
+| Chancellor | Baron | vote counts double | breaking a treaty (betrayal) loses the title |
+
+- **Claim**: a vacant title, at least 6 crowns, and at most 1 crown behind the leader. A stripped lord cannot claim for 360 s.
+- **Contest**: a lord without a title and at most 1 crown behind the holder can challenge it after the holder has held it 180 s (then a 300 s cooldown per title). For 120 s every other lord votes (AI: relations / 50, +2 when allied, +0.3 x goodwill, -0.4 x grudge, -0.5 against the crown leader; the player votes in the panel). Each battle won between the two contestants during the contest counts as one vote. Ties keep the holder.
+- AIs claim their favourite title first (a lord short of 12 gold leaves the Treasurer alone), and contest it every 90 s when the expected vote favours them or the holder is their declared target.
+
+**Endgame crises** (from 30:00, checked every 60 s): 18% chance per check, 45% when the leader is 3+ crowns ahead of second place. At most 2 per match, never the same kind twice, 420 s apart, one at a time.
+
+| Crisis | Weight | Effect |
+| --- | ---: | --- |
+| Succession dispute | 2 | the crown leader loses 1 crown for 240 s and the runner-up (without a title) contests its title; pay 15 gold to settle early (AI after 30 s) |
+| Peasant revolt | 2 | rebels (8 footmen, 4 spearmen, 3 bowmen, +3% per citizen) raid the most populous town not under the Great Cathedral |
+| Foreign invasion | 3 | a foreign host (5 footmen, 4 spearmen, 3 bowmen, 2 crossbowmen) lands at the waypoint farthest from the crown leader's largest town and raids it for up to 420 s. AI lords with a free army of 4+ hold the road ahead of it (the invaded lord defends its outskirts). When the host is beaten or worn down to half strength, every lord that fought it (and the invaded lord) earns **+1 crown** for the rest of the match |
+| Famine | 2 | for 240 s every town loses 0.5 grain per citizen per minute |
+
+**UI**: the crown strip has a *Wonders & Titles* button that opens the `RealmPanel` (every lord's wonder progress, title holders with bonus / obligation, open contests with vote buttons, the active crisis with *Settle*). The arc HUD lists the active crisis and title contests. Wonder, title and crisis news go to the event log, toasts and the lord feed (new `wonder`, `title`, `crisis` lines per lord). The end screen lists wonders built, title holders and crises.
+
+**Save format 4** adds `Game.late_game`; older saves load with an empty late game.
