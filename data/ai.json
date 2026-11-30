@@ -6,12 +6,13 @@
 		"normal": 1.0,
 		"hard": 1.25
 	},
-	"raid_ratio": 1.2,
-	"capture_ratio": 1.8,
-	"min_army": 6,
+	"raid_ratio": 1.05,
+	"capture_ratio": 1.7,
+	"min_army": 5,
 	"opening": [
 		"woodcutter",
 		"quarry",
+		"iron_mine",
 		"market",
 		"farm",
 		"military"
@@ -23,12 +24,12 @@
 		"military_plot_reserve": 1,
 		"train_min_class_share": 0.4,
 		"max_producers_by_town_hall": [
-			4,
+			5,
 			6,
 			8
 		],
-		"gold_reserve_min": 12.0,
-		"gold_wage_reserve_minutes": 3.0,
+		"gold_reserve_min": 2.0,
+		"gold_wage_reserve_minutes": 1.5,
 		"gold_low": 15.0,
 		"ai_bank_buy_reserve": 15.0,
 		"ai_bank_buy_max": 20.0,
@@ -38,79 +39,79 @@
 	"personalities": {
 		"baron": {
 			"name": "The Baron",
-			"attack_ratio": 2.5,
+			"attack_ratio": 1.8,
 			"ally_bias": 10,
 			"trade_bias": 1.0,
 			"burn": false,
 			"prefers_forts": false,
-			"army_share": 0.5,
+			"army_share": 0.7,
 			"build": {
-				"wall": 5,
+				"wall": 4,
 				"watchtower": 3,
 				"storehouse": 2,
-				"town_hall": 3,
+				"town_hall": 8,
 				"market": 1,
-				"military": 4,
+				"military": 5,
 				"mill": 1,
 				"stonemason": 1
 			},
 			"train": {
-				"spearman": 2,
-				"bowman": 3,
-				"footman": 1,
-				"catapult": 0.5,
-				"slinger": 3
+				"footman": 5,
+				"spearman": 5,
+				"bowman": 2,
+				"slinger": 0.0,
+				"catapult": 0.5
 			}
 		},
 		"warlord": {
 			"name": "The Warlord",
-			"attack_ratio": 1.2,
+			"attack_ratio": 1.1,
 			"ally_bias": -20,
 			"trade_bias": 0.2,
 			"burn": true,
 			"prefers_forts": false,
-			"army_share": 0.8,
+			"army_share": 0.9,
 			"target_weakest": true,
 			"build": {
-				"military": 6,
+				"military": 8,
 				"storehouse": 1,
-				"town_hall": 3,
+				"town_hall": 8,
 				"market": 1,
 				"blacksmith": 1,
-				"siege_workshop": 1,
+				"siege_workshop": 2,
 				"foundry": 1
 			},
 			"train": {
-				"footman": 4,
-				"spearman": 2,
+				"footman": 6,
+				"spearman": 4,
 				"bowman": 1,
-				"catapult": 1,
-				"slinger": 3
+				"slinger": 0.0,
+				"catapult": 1
 			}
 		},
 		"merchant": {
 			"name": "The Merchant",
-			"attack_ratio": 1.5,
+			"attack_ratio": 1.3,
 			"ally_bias": 25,
 			"trade_bias": 2.0,
 			"burn": false,
 			"prefers_forts": true,
-			"army_share": 0.6,
+			"army_share": 0.7,
 			"build": {
 				"market": 4,
-				"storehouse": 3,
-				"town_hall": 3,
+				"storehouse": 2,
+				"town_hall": 8,
 				"embassy": 2,
-				"military": 3,
+				"military": 5,
 				"sawmill": 1,
 				"mill": 1
 			},
 			"train": {
-				"footman": 2,
-				"spearman": 2,
-				"bowman": 2,
-				"catapult": 0.5,
-				"slinger": 2
+				"footman": 4,
+				"spearman": 4,
+				"bowman": 3,
+				"slinger": 0.0,
+				"catapult": 0.5
 			}
 		}
 	},
