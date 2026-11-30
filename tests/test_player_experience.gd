@@ -258,3 +258,39 @@ func test_main_scene_banner_never_covers_the_crown_strip() -> void:
 	var tut: Control = main.find_child("Tutorial", true, false)
 	if tut.visible:
 		assert_false(r.intersects(tut.get_global_rect()))
+
+
+# --- Scripted full match (bug sweep) -----------------------------------------
+
+## A scripted "player" (the AI controller on the player town) plays 12 game
+## minutes on Hard while the real match UI runs: the tutorial, tip card,
+## grain warning and banner layout must never error or overlap the crowns.
+func test_scripted_match_runs_the_ui_without_errors() -> void:
+	Game.new_game(11, "hard", 3)
+	Game.tutorial_done = false
+	Game.guided_match = true
+	var main: Node3D = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	add_child_autofree(main)
+	await wait_process_frames(2)
+	Game.paused = true
+	Game.ai["player"] = AiController.new("player", "player")
+	var card: Control = main.find_child("AdvisorTipCard", true, false)
+	var tut: Control = main.find_child("Tutorial", true, false)
+	var crowns: Control = main.find_child("CrownStrip", true, false)
+	var seen: Dictionary = {}
+	for i: int in 1440:
+		Game.step(0.5)
+		if i % 40 == 0:
+			var c: Dictionary = card.refresh()
+			if not c.is_empty():
+				seen[String(c.get("id", c.get("kind", "")))] = true
+				card.dismiss()
+			tut.check()
+			var r: Rect2 = main.layout_overlays()
+			assert_false(r.intersects(crowns.get_global_rect()), "banner vs crowns at %s" % Game.format_clock(Game.clock))
+		if Game.match_over:
+			break
+	Game.ai.erase("player")
+	assert_gt(Game.clock, 300.0)
+	assert_gt(tut.index, 0, "the scripted player completed objectives")
+	assert_false(seen.is_empty(), "the advisor spoke at least once")
