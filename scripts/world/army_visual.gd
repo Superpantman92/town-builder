@@ -337,7 +337,7 @@ static func loot_suffix(a: Army) -> String:
 
 static func label_text(a: Army, warned: bool = false) -> String:
 	var gold: String = loot_suffix(a)
-	var tail: String = Game.format_clock(ceilf(a.eta())) if a.state == Army.State.MARCHING else Army.STATE_NAMES[a.state]
+	var tail: String = Game.format_clock(ceilf(Game.army_eta(a))) if a.state == Army.State.MARCHING else Army.STATE_NAMES[a.state]
 	if gold != "":
 		tail += " " + gold
 	if a.owner != Game.PLAYER_TOWN:

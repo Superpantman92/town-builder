@@ -7,6 +7,7 @@ const TOWN_SCENE: PackedScene = preload("res://scenes/art/town.tscn")
 const FORT_SCENE: PackedScene = preload("res://scenes/art/fort.tscn")
 const EXCHANGE_SCENE: PackedScene = preload("res://scenes/art/exchange.tscn")
 const PINE_SCENE: PackedScene = preload("res://scenes/art/pine_tree.tscn")
+const BROADLEAF_SCENE: PackedScene = preload("res://scenes/art/broadleaf_tree.tscn")
 const ROCK_SCENE: PackedScene = preload("res://scenes/art/rock.tscn")
 const ROAD_WIDTH := 3.2
 const TREE_COUNT := 260
@@ -33,7 +34,14 @@ func build() -> void:
 	var extent: float = Game.map_extent()
 	MeshKit.box(self, Vector3(extent * 6.0, 1.0, extent * 6.0), Vector3(0, -0.5, 0), Palette.GRASS)
 	MapScenery.build(self, Game.map_data)
-	_build_roads(roads)
+	var classic: bool = Game.map_data.has("classic_revision")
+	var props: Array[Dictionary] = []
+	if classic:
+		_build_classic_roads(roads)
+		props = ClassicScenery.features(roads, Game.map_data)
+		ClassicScenery.build(self, props)
+	else:
+		_build_roads(roads)
 	for id: String in roads.nodes:
 		var n: Dictionary = roads.nodes[id]
 		var site: Node3D = null
@@ -57,7 +65,45 @@ func build() -> void:
 			site.rotation.y = atan2(-pos.x, -pos.z)
 		add_child(site)
 		sites[id] = site
-	_scatter(roads)
+	if classic:
+		_scatter_classic(roads, props)
+	else:
+		_scatter(roads)
+
+
+func _build_classic_roads(roads: RoadGraph) -> void:
+	var pieces := Node3D.new()
+	var river: Dictionary = Game.map_data["river"]
+	var points: Array[Vector3] = MapScenery.river_points(river)
+	for e: Array in roads.edges:
+		var a: Vector3 = roads.position_of(e[0])
+		var b: Vector3 = roads.position_of(e[1])
+		var type: String = Terrain.route_type(e[0], e[1], roads)
+		var ink: Color = Palette.ROAD
+		match type:
+			"track":
+				ink = Color("#7f794d")
+			"pass":
+				ink = Color("#8d8176")
+			"ford":
+				ink = Color("#8f9176")
+		var d: Vector3 = b - a
+		MeshKit.box(pieces, Vector3(RoadStyle.WIDTHS[type], 0.04, d.length()),
+			(a + b) * 0.5 + Vector3.UP * 0.02, ink, atan2(d.x, d.z))
+		if type == "bridge" or type == "ford":
+			var crossing: Array[Vector3] = MapScenery.river_crossing(a, b, river)
+			if not crossing.is_empty():
+				if type == "bridge":
+					MapScenery.bridge(pieces, crossing[0], crossing[1])
+				else:
+					MapScenery.ford(pieces, crossing[0], crossing[1])
+	for id: String in roads.ids_of_kind("waypoint"):
+		if MapScenery.river_distance(points, roads.position_of(id)) < float(river["width"]) * 0.5:
+			continue
+		var t: String = Terrain.of_node(id, roads)
+		var color: Color = Palette.ROAD if t not in ["pass", "forest", "ford"] else RoadStyle.color("track" if t == "forest" else t).darkened(0.22)
+		MeshKit.cylinder(pieces, 1.6, 0.04, roads.position_of(id) + Vector3.UP * 0.021, color, 8)
+	MeshKit.bake_primitives(self, pieces, "ClassicRoads")
 
 
 func _build_roads(roads: RoadGraph) -> void:
@@ -121,6 +167,13 @@ func _scatter(roads: RoadGraph) -> void:
 			rock_xf.append(xf)
 	_multimesh_from(PINE_SCENE, tree_xf)
 	_multimesh_from(ROCK_SCENE, rock_xf)
+
+
+func _scatter_classic(roads: RoadGraph, props: Array[Dictionary]) -> void:
+	var instances: Dictionary = ClassicScenery.scatter(roads, Game.map_data, props, Game.map_extent())
+	_multimesh_from(PINE_SCENE, instances["pines"])
+	_multimesh_from(BROADLEAF_SCENE, instances["broadleaves"])
+	_multimesh_from(ROCK_SCENE, instances["rocks"])
 
 
 ## One MultiMeshInstance3D per mesh part of the art scene.

@@ -208,3 +208,90 @@ func test_diplomacy_lists_only_lords_in_the_generated_match() -> void:
 	assert_eq(panel.get("_rivals"), ["baron"])
 	assert_eq((panel.get("_offer_to") as OptionButton).item_count, 1)
 	assert_eq(Game.alliance_block_reason("player", "neutral"), "No such rival")
+
+
+func test_classic_scenery_keeps_roads_and_town_plots_clear() -> void:
+	Game.new_game(190, "normal", 3)
+	var roads: RoadGraph = Game.roads
+	var props: Array[Dictionary] = ClassicScenery.features(roads, Game.map_data)
+	var authored: Array = Game.map_data["landmarks"] + Game.map_data["scenery"]
+	for prop: Dictionary in authored:
+		assert_true(props.has(prop), "authored prop %s at %s fits" % [prop["id"], prop["pos"]])
+	var kinds: Dictionary = {}
+	for prop: Dictionary in props:
+		kinds[prop["id"]] = true
+		var p: Vector3 = MapGen.point(prop["pos"])
+		var radius: float = float(prop["radius"])
+		for edge: Array in roads.edges:
+			var a: Vector3 = roads.position_of(edge[0])
+			var b: Vector3 = roads.position_of(edge[1])
+			assert_gte(MapScenery.segment_distance(p, a, b), radius + 2.5)
+		for id: String in Game.town_order:
+			var town: Town = Game.town(id)
+			for plot: int in town.outside_plots():
+				var at: Vector3 = Outskirts.field_position(roads.position_of(id), town, plot)
+				assert_gt(p.distance_to(at), radius + 4.0)
+	assert_true(kinds.has("signpost"))
+	assert_true(kinds.has("milestone"))
+
+	var world: Node3D = load("res://scripts/world/map_builder.gd").new()
+	add_child_autofree(world)
+	assert_not_null(world.get_node_or_null("ClassicScenery"))
+	assert_not_null(world.get_node_or_null("ClassicRoads"))
+	var batches: int = 0
+	for child: Node in world.get_children():
+		if child is MultiMeshInstance3D:
+			batches += 1
+	assert_eq(batches, 6, "pines, broadleaves and rocks are instanced by mesh part")
+
+	var instances: Dictionary = ClassicScenery.scatter(roads, Game.map_data, props, Game.map_extent())
+	var river: Dictionary = Game.map_data["river"]
+	var points: Array[Vector3] = MapScenery.river_points(river)
+	var width: float = float(river["width"])
+	var footprints_clear: bool = true
+	for kind: String in instances:
+		for xf: Transform3D in instances[kind]:
+			var radius: float = (0.96 if kind == "rocks" else 1.65) * xf.basis.x.length()
+			footprints_clear = footprints_clear and ClassicScenery.is_clear(roads, xf.origin, radius, points, width)
+	assert_true(footprints_clear, "instance footprints clear of roads, towns, and riverbanks")
+
+
+func test_classic_tracks_are_charted_on_the_minimap_after_scouting() -> void:
+	Game.new_game(190, "normal", 3)
+	Game.player_town().set_level("watchtower", 0)
+	var minimap: Control = preload("res://scripts/ui/minimap.gd").new()
+	add_child_autofree(minimap)
+	minimap.size = Vector2(260, 260)
+	var edge: Array = ["player", "ashwood"]
+	var midpoint: Vector3 = Game.roads.position_of("player").lerp(Game.roads.position_of("ashwood"), 0.5)
+	assert_false(minimap._route_visible(edge))
+	assert_false(minimap._get_tooltip(minimap.world_to_map(midpoint)).contains("Forest track"))
+	var a := Army.create(1, "player", "player", "ashwood", Army.Mode.RAID, {"footman": 1}, Game.roads)
+	Game._advance_on_roads(a, 0.1)
+	assert_true(minimap._route_visible(edge))
+	assert_string_contains(minimap._get_tooltip(minimap.world_to_map(midpoint)), "Forest track")
+	assert_false(minimap._route_visible(["ashwood", "crossroads"]))
+	var snap: Dictionary = SaveGame.snapshot(Game)
+	Game.new_game(193)
+	assert_false(minimap._route_visible(edge))
+	assert_eq(SaveGame.restore(Game, snap), "")
+	assert_true(minimap._route_visible(edge))
+	Game.player_town().set_level("watchtower", 3)
+	assert_true(minimap._route_visible(["ashwood", "crossroads"]))
+
+
+func test_classic_river_roads_have_fords_or_bridges() -> void:
+	Game.new_game(190, "normal", 3)
+	var roads: RoadGraph = Game.roads
+	var counts: Dictionary = {"bridge": 0, "ford": 0}
+	for e: Array in roads.edges:
+		var from: Vector3 = roads.position_of(e[0])
+		var to: Vector3 = roads.position_of(e[1])
+		var crossing: Array[Vector3] = MapScenery.river_crossing(from, to, Game.map_data["river"])
+		if crossing.is_empty():
+			continue
+		var type: String = Terrain.route_type(e[0], e[1], roads)
+		assert_true(counts.has(type), "%s crosses water" % str(e))
+		counts[type] = int(counts.get(type, 0)) + 1
+	assert_eq(counts["bridge"], 4)
+	assert_eq(counts["ford"], 4)

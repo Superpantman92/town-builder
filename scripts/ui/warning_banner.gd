@@ -108,7 +108,7 @@ func current() -> Army:
 	for a: Army in list:
 		if not answered.has(a.id):
 			return a
-		if pick == null or a.eta() < pick.eta():
+		if pick == null or Game.army_eta(a) < Game.army_eta(pick):
 			pick = a
 	return pick
 

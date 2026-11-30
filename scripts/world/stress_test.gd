@@ -17,7 +17,6 @@ const MARCH_UNITS := {"footman": 15, "spearman": 8, "bowman": 8, "catapult": 2}
 const WARMUP_SECONDS := 2.0
 const WARMUP_FRAMES := 30
 const BENCHMARK_STEP := 1.0 / 12.0
-const Tutorial := preload("res://scripts/ui/tutorial.gd")
 
 var engagement: Engagement
 var _t: float = 0.0
@@ -104,6 +103,9 @@ func _ready() -> void:
 		Settings.graphics_quality = preset as Settings.GraphicsQuality
 		Settings.apply()
 	if late_game:
+		# The boosted towns already qualify for Crown victory. Keep this
+		# fixture running so the score screen can't freeze the workload.
+		Game.arc_enabled = false
 		Game.rng.seed = 157
 		_prepare_towns()
 	engagement = spawn()
@@ -113,11 +115,9 @@ func _ready() -> void:
 		_look_at_map()
 	else:
 		_look_at_gate()
-	var ui: Node = get_parent().get_node_or_null("UI")
-	if ui != null:
-		for c: Node in ui.get_children():
-			if c.get_script() == Tutorial:
-				(c as Control).hide()
+	var tutorial: Control = get_parent().get("tut")
+	if tutorial != null:
+		tutorial.hide()
 	if _sample_target > 0 or preset >= 0:
 		# A fixed preset and the automatic sampler are separate comparisons.
 		var rig: CameraRig = get_parent().get_node("CameraRig")
@@ -264,8 +264,8 @@ func _process(_delta: float) -> void:
 		_reported = true
 		_restore_clock()
 		var n: float = maxf(sampled_frames, 1)
-		print("[stress] summary frames=%d mean_frame=%.2fms mean_draws=%.1f mean_nodes=%.1f mean_objects=%.1f quality=%s" %
-			[sampled_frames, _frame_ms / n, _draw_calls / n, _nodes / n, _objects / n,
+		print("[stress] summary frames=%d mean_frame=%.2fms mean_draws=%.1f mean_nodes=%.1f mean_objects=%.1f clock=%.2fs quality=%s" %
+			[sampled_frames, _frame_ms / n, _draw_calls / n, _nodes / n, _objects / n, Game.clock,
 			Settings.GRAPHICS_LABELS[Settings.graphics_quality]])
 		if not OS.has_feature("web"):
 			get_tree().quit()

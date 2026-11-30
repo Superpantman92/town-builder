@@ -78,7 +78,7 @@ func shutdown() -> void:
 	for sig: String in ["unit_deserted", "training_finished", "build_finished", "combat_hit",
 			"engagement_ended", "site_captured", "raid_launched", "tile_raided", "trade_completed",
 			"engagement_started", "raid_incoming", "capture_incoming", "crowns_changed", "quiet_event",
-			"world_event_started"]:
+			"world_event_started", "march_ordered"]:
 		var cb: Callable = Callable(self, "_on_" + sig)
 		if _g().is_connected(sig, cb):
 			_g().disconnect(sig, cb)
@@ -116,6 +116,7 @@ func _connect() -> void:
 	# Issue #187: quiet-spell happenings and world events that touch the player.
 	_g().quiet_event.connect(_on_quiet_event)
 	_g().world_event_started.connect(_on_world_event_started)
+	_g().march_ordered.connect(_on_march_ordered)
 	_connected = true
 
 
@@ -202,6 +203,7 @@ func _blank_run(seed_value: int, original_owner: Dictionary) -> Dictionary:
 		},
 		"stances": {"armies": {}, "units": {}, "winner": {}},
 		"raids": {"launched": 0, "target_tiles": 0, "tiles_raided": 0, "loot_gold": 0},
+		"route_usage": _blank_route_usage(),
 		"captures": [],
 		"market": {
 			"trades": 0, "units": 0, "gold": 0, "bank_fills": 0, "bank_units": 0,
@@ -442,6 +444,11 @@ func _player_event(kind: String) -> void:
 
 
 func _on_engagement_started(e: Engagement) -> void:
+	var site: Town = _g().site(e.site_id)
+	var site_type: String = "fort" if site != null and site.is_fort else e.terrain
+	var counts: Dictionary = _cur["route_usage"]["battles_by_terrain"]
+	if site_type == "fort" or bool(Terrain.route_def(site_type).get("chokepoint", false)):
+		_count(counts, site_type)
 	var side: int = _player_side_of(e)
 	if side >= 0:
 		_player_side[e.id] = side
@@ -603,6 +610,57 @@ func _on_raid_launched(_army_id: int, targets: Array) -> void:
 	_cur["raids"]["target_tiles"] = int(_cur["raids"]["target_tiles"]) + targets.size()
 
 
+static func _blank_route_usage() -> Dictionary:
+	return {
+		"army_routes": {}, "army_types": {}, "attack_routes": {}, "attack_types": {},
+		"attack_edges": {}, "raid_routes": {}, "raid_types": {},
+		"battles_by_terrain": {"fort": 0, "ford": 0, "pass": 0, "bridge": 0},
+	}
+
+
+func _on_march_ordered(a: Army, offensive: bool) -> void:
+	if a.path.size() < 2:
+		return
+	var usage: Dictionary = _cur["route_usage"]
+	var path: Array[String] = a.path.duplicate()
+	# Count both directions as the same route, and omit any already walked
+	# edges when a march was ordered from partway along the road.
+	var roads: RoadGraph = _g().roads
+	var walked: float = a.travelled
+	while path.size() > 1 and walked >= roads.edge_length(path[0], path[1]):
+		walked -= roads.edge_length(path[0], path[1])
+		path.pop_front()
+	if path.size() < 2:
+		return
+	if path[0] > path[-1]:
+		path.reverse()
+	var key: String = " > ".join(path)
+	var raid: bool = offensive and a.mode == Army.Mode.RAID
+	_count(usage["army_routes"], key)
+	if offensive:
+		_count(usage["attack_routes"], key)
+	if raid:
+		_count(usage["raid_routes"], key)
+	var types: Dictionary = {}
+	var edges: Dictionary = {}
+	for i: int in range(1, path.size()):
+		types[Terrain.route_type(path[i - 1], path[i], roads)] = true
+		edges[RoadGraph.edge_key(path[i - 1], path[i])] = true
+	for type: String in types:
+		_count(usage["army_types"], type)
+		if offensive:
+			_count(usage["attack_types"], type)
+		if raid:
+			_count(usage["raid_types"], type)
+	if offensive:
+		for edge: String in edges:
+			_count(usage["attack_edges"], edge)
+
+
+static func _count(counts: Dictionary, key: String) -> void:
+	counts[key] = int(counts.get(key, 0)) + 1
+
+
 func _on_tile_raided(_town_id: String, _plot: int, gold: int) -> void:
 	_cur["raids"]["tiles_raided"] = int(_cur["raids"]["tiles_raided"]) + 1
 	_cur["raids"]["loot_gold"] = int(_cur["raids"]["loot_gold"]) + gold
@@ -647,6 +705,7 @@ func _run_summary() -> Dictionary:
 		"combat": _cur["combat"],
 		"stances": _cur["stances"],
 		"raids": _cur["raids"],
+		"route_usage": _cur["route_usage"],
 		"captures": (_cur["captures"] as Array).size(),
 		"market": _cur["market"],
 		"ask_ratios": _ask_summary(),
@@ -914,6 +973,7 @@ func _aggregate() -> Dictionary:
 		"ask_ratios": {}, "grain_negative_town_samples": 0, "grain_town_samples": 0,
 		"crown_winners": {}, "crown_reasons": {}, "events": {}, "coalitions": 0, "oaths": 0,
 		"mercenaries": 0, "bandit_raids": 0, "diplomacy": {},
+		"route_usage": _blank_route_usage(),
 	}
 	var runs: Array = _report["runs"]
 	var n: int = runs.size()
@@ -941,6 +1001,8 @@ func _aggregate() -> Dictionary:
 		agg["raids_launched"] = int(agg["raids_launched"]) + int(raids["launched"])
 		agg["tiles_raided"] = int(agg["tiles_raided"]) + int(raids["tiles_raided"])
 		agg["loot_gold"] = int(agg["loot_gold"]) + int(raids["loot_gold"])
+		for key: String in agg["route_usage"]:
+			_add_counts(agg["route_usage"][key], s["route_usage"][key])
 		agg["captures"] = int(agg["captures"]) + int(s["captures"])
 		var m: Dictionary = s["market"]
 		agg["market_trades"] = int(agg["market_trades"]) + int(m["trades"])
@@ -1003,6 +1065,15 @@ func _aggregate() -> Dictionary:
 		var ar: Dictionary = agg["ask_ratios"][r]
 		ar["avg_ratio"] = (float(ar["sum"]) / float(ar["n"])) if int(ar["n"]) > 0 else 0.0
 		ar.erase("sum")
+	var usage: Dictionary = agg["route_usage"]
+	var attacks: Array = (usage["attack_routes"] as Dictionary).values()
+	var total: int = 0
+	for count: int in attacks:
+		total += count
+	usage["attacks"] = total
+	usage["peak_route_share"] = float(attacks.max()) / total if total > 0 else 0.0
+	var edge_counts: Array = (usage["attack_edges"] as Dictionary).values()
+	usage["peak_edge_share"] = float(edge_counts.max()) / total if total > 0 else 0.0
 	return agg
 
 
@@ -1053,6 +1124,7 @@ static func markdown(report: Dictionary) -> String:
 			int(s["raids"]["loot_gold"]), int(s["captures"]), int(s["market"]["trades"]),
 			int(s["market"]["bank_fills"]), starved, deserters, th2, th3])
 	var winners: Dictionary = agg["winners"]
+	var usage: Dictionary = agg["route_usage"]
 	lines.append("")
 	lines.append("Winners: %s. Matches finished: %d/%d. Avg length: %.1f min. Avg battles: %.1f. Captures: %d. Starvation: %d, grain desertions: %d, gold desertions: %d." % [
 		_json_inline(winners), int(agg["match_over"]), int(agg["runs"]),
@@ -1065,6 +1137,20 @@ static func markdown(report: Dictionary) -> String:
 		int(agg["board_trades"])])
 	lines.append("Side stances (armies): %s. Counter hits by role: %s. Tags: %s." % [
 		_json_inline(agg["stances_armies"]), _json_inline(agg["counter_roles"]), _json_inline(agg["tags"])])
+	lines.append("Attack legs: %d across %d routes. Busiest route: %.1f%%. Busiest edge: %.1f%%." % [
+		int(usage["attacks"]), (usage["attack_routes"] as Dictionary).size(),
+		float(usage["peak_route_share"]) * 100.0, float(usage["peak_edge_share"]) * 100.0])
+	lines.append("Route types by army order, attack and raid: %s / %s / %s. Chokepoint battles: %s." % [
+		_json_inline(usage["army_types"]), _json_inline(usage["attack_types"]),
+		_json_inline(usage["raid_types"]), _json_inline(usage["battles_by_terrain"])])
+	lines.append("")
+	lines.append("| Busiest attack routes (both directions) | Attacks | Raids |")
+	lines.append("| --- | ---: | ---: |")
+	var routes: Dictionary = usage["attack_routes"]
+	var route_keys: Array = routes.keys()
+	route_keys.sort_custom(func(a: String, b: String) -> bool: return int(routes[a]) > int(routes[b]))
+	for route: String in route_keys.slice(0, 5):
+		lines.append("| %s | %d | %d |" % [route, int(routes[route]), int(usage["raid_routes"].get(route, 0))])
 	lines.append("Units trained: %s." % _json_inline(agg["unit_trained"]))
 	lines.append("Crowns: winners %s, reasons %s. Final crowns per run: %s." % [
 		_json_inline(agg["crown_winners"]), _json_inline(agg["crown_reasons"]), _crowns_runs(report["runs"])])

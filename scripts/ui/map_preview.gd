@@ -37,13 +37,14 @@ func _draw() -> void:
 		var color := Color("#45623f") if feature["type"] == "forest" else Color("#727153")
 		draw_circle(_project(MapGen.point(feature["pos"])), float(feature["radius"]) * _scale, color, true, -1, true)
 	var river: Dictionary = _map.get("river", {})
-	if not river.is_empty():
-		draw_line(_project(MapGen.point(river["from"])), _project(MapGen.point(river["to"])),
-			Color("#4f8497"), float(river["width"]) * _scale, true)
+	var points: PackedVector2Array = []
+	for p: Vector3 in MapScenery.river_points(river):
+		points.append(_project(p))
+	if points.size() >= 2:
+		draw_polyline(points, MapScenery.WATER, float(river["width"]) * _scale, true)
 	for edge: Array in _roads.edges:
-		var bridge: bool = Terrain.of_edge(edge[0], edge[1], _roads) == "bridge"
-		draw_line(_project(_roads.position_of(edge[0])), _project(_roads.position_of(edge[1])),
-			UiTheme.BORDER if bridge else Palette.ROAD, 3.0 if bridge else 1.5, true)
+		RoadStyle.draw_segment(self, _project(_roads.position_of(edge[0])), _project(_roads.position_of(edge[1])),
+			Terrain.route_type(edge[0], edge[1], _roads))
 	for field: Dictionary in _map.get("outskirts", []):
 		draw_circle(_project(MapGen.point(field["pos"])), 1.0, Color("#718557"))
 	for landmark: Dictionary in _map.get("landmarks", []):

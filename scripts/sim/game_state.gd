@@ -16,6 +16,8 @@ signal advisor_report_delivered(report: Dictionary)
 ## The town the player manages (Build, Train, top bar) changed.
 signal player_town_changed(town_id: String)
 signal army_sent(army: Army)
+## A march was routed. Offensive legs are marked for the playtest harness.
+signal march_ordered(army: Army, offensive: bool)
 signal army_recalled(army: Army)
 signal army_arrived(army: Army)
 signal army_removed(army_id: int)
@@ -113,6 +115,8 @@ var map_style: String = MapGen.CLASSIC
 var map_size: String = MapGen.NORMAL
 ## The original layout (including scenery) stays intact through the match.
 var map_data: Dictionary = {}
+## Forest tracks charted by player armies. Map-wide intel also reveals them.
+var scouted_tracks: Dictionary = {}
 ## One AiController per AI town id (phase 4). Off in tests unless enabled.
 var ai: Dictionary = {}
 var ai_enabled: bool = false
@@ -193,6 +197,7 @@ func new_game(seed_value: int = -1, p_difficulty: String = "", p_ai_count: int =
 	map_style = p_map_style if p_map_style in MapGen.STYLES else MapGen.CLASSIC
 	map_size = p_map_size if map_style != MapGen.CLASSIC and p_map_size in MapGen.SIZES else MapGen.NORMAL
 	map_data = MapGen.generate(match_seed, map_style, map_size, ai_count)
+	scouted_tracks.clear()
 	rng.seed = seed_value
 	clock = 0.0
 	events.clear()
@@ -597,10 +602,11 @@ func send_army(from_town: String, target: String, p_units: Dictionary, mode: Arm
 		army_sent.emit(a)
 		resources_changed.emit(from_town)
 		return a
+	march_ordered.emit(a, false)
 	army_sent.emit(a)
 	resources_changed.emit(from_town)
 	if t.owner == "player":
-		log_event("%s sent: %d units to %s, ETA %s" % [a.mode_name(), a.size(), site(target).display_name, format_clock(a.eta())])
+		log_event("%s sent: %d units to %s, ETA %s" % [a.mode_name(), a.size(), site(target).display_name, format_clock(army_eta(a))])
 	return a
 
 
@@ -755,7 +761,9 @@ func intel_report(army_id: int, viewer: String) -> Dictionary:
 		return {}
 	var w: Dictionary = warnings[army_id]
 	var t: Town = site(w["town"])
-	var r: Dictionary = Intel.report(a, intel_level(viewer), t.unit_count(), float(w["skew"]))
+	var level: int = intel_level(viewer)
+	var r: Dictionary = Intel.report(a, level, t.unit_count(), float(w["skew"]))
+	r["eta"] = army_eta(a) * (1.0 if level >= 1 else float(w["skew"]))
 	r["town"] = w["town"]
 	return r
 
@@ -785,6 +793,11 @@ func _visible_road_nodes(viewer: String, level: int) -> Dictionary:
 	var hops: Array = config["territory_road_hops"]
 	nodes.merge(roads.nodes_within(territory, int(hops[clampi(level, 0, hops.size() - 1)])))
 	return nodes
+
+
+func track_charted(from: String, to: String) -> bool:
+	return scouted_tracks.has(RoadGraph.edge_key(from, to)) \
+		or intel_level(PLAYER_TOWN) >= int(Intel.config()["map_wide_level"])
 
 
 func _army_in_sight(a: Army, viewer: String, nodes: Dictionary) -> bool:
@@ -2521,7 +2534,7 @@ func _step_walker(a: Army, dt: float) -> void:
 		if not a.off_road:
 			var goal: String = _reinforce_goal(dest)
 			_route_walker(a, goal)
-			if a.advance(dt):
+			if _advance_on_roads(a, dt):
 				var here: Vector3 = a.position(roads)
 				a.off_road = true
 				a.world_pos = here
@@ -2530,7 +2543,7 @@ func _step_walker(a: Army, dt: float) -> void:
 		_walk_off_road(a, dest, dt)
 		return
 	_route_walker(a, _reinforce_goal(dest))
-	a.advance(dt)
+	_advance_on_roads(a, dt)
 
 
 func _route_walker(a: Army, goal: String) -> void:
@@ -2730,7 +2743,7 @@ func default_target(a: Army, order: Army.Order) -> String:
 
 
 ## "" when army `army_id` may take `order` towards `target` now.
-func order_block_reason(army_id: int, order: Army.Order, target: String = "") -> String:
+func order_block_reason(army_id: int, order: Army.Order, target: String = "", via: String = "") -> String:
 	var a: Army = army(army_id)
 	if a == null:
 		return "No such army"
@@ -2762,6 +2775,8 @@ func order_block_reason(army_id: int, order: Army.Order, target: String = "") ->
 		Army.Order.HALT:
 			if target != "" and not roads.nodes.has(target):
 				return "Unknown road point"
+	if via != "" and (order not in [Army.Order.ATTACK, Army.Order.RAID] or _order_route(a, target, via).is_empty()):
+		return "No road through that junction"
 	if target != "" and a.location() != target and (a.route_to(target, roads)["path"] as Array).is_empty():
 		return "No road"
 	if (order == Army.Order.ATTACK or order == Army.Order.RAID) \
@@ -2774,7 +2789,7 @@ func order_block_reason(army_id: int, order: Army.Order, target: String = "") ->
 
 
 ## Path preview {"path", "length", "eta", "target"} for an order (no state change).
-func preview_order(army_id: int, order: Army.Order, target: String = "") -> Dictionary:
+func preview_order(army_id: int, order: Army.Order, target: String = "", via: String = "") -> Dictionary:
 	var a: Army = army(army_id)
 	if a == null:
 		return {}
@@ -2782,17 +2797,29 @@ func preview_order(army_id: int, order: Army.Order, target: String = "") -> Dict
 		target = default_target(a, order)
 	if target == "" or a.location() == target:
 		return {"path": [] as Array[String], "length": 0.0, "eta": 0.0, "target": target}
-	var r: Dictionary = a.route_to(target, roads)
+	var r: Dictionary = _order_route(a, target, via)
+	if r.is_empty():
+		return {}
 	var left: float = float(r["length"]) - float(r["travelled"])
 	var mult: float = float(Defs.mil("retreat_speed_mult")) if order == Army.Order.RETREAT else 1.0
-	var out: Dictionary = {"path": r["path"], "length": left, "eta": Army.eta_for(left, a.units, mult), "target": target, "route": r}
+	var march: float = roads.march_length(r["path"], float(r["travelled"]))
+	var eta: float = a.reform_left + Army.eta_for(march, a.units, mult * a.stance_march_mult())
+	var out: Dictionary = {"path": r["path"], "length": left, "eta": eta, "target": target, "route": r}
 	_preview_terrain(out, target)
 	return out
 
 
+func _order_route(a: Army, target: String, via: String) -> Dictionary:
+	if via == "":
+		return a.route_to(target, roads)
+	if via == target or a.location() == target or roads.nodes.get(via, {}).get("kind", "") != "waypoint":
+		return {}
+	return roads.route_via(a.current_edge(), roads.position_along(a.path, a.travelled), via, target)
+
+
 ## Issues an order. The single order API used by the player UI and the AI.
-func issue_order(army_id: int, order: Army.Order, target: String = "") -> bool:
-	if order_block_reason(army_id, order, target) != "":
+func issue_order(army_id: int, order: Army.Order, target: String = "", via: String = "") -> bool:
+	if order_block_reason(army_id, order, target, via) != "":
 		return false
 	var a: Army = army(army_id)
 	if target == "":
@@ -2838,7 +2865,8 @@ func issue_order(army_id: int, order: Army.Order, target: String = "") -> bool:
 	elif a.location() == target:
 		_on_order_reached(a)
 	else:
-		a.follow(a.route_to(target, roads))
+		a.follow(_order_route(a, target, via))
+		march_ordered.emit(a, launching)
 	if order == Army.Order.ATTACK or order == Army.Order.RAID:
 		_met.clear()
 		if towns.has(target):
@@ -2855,7 +2883,7 @@ func issue_order(army_id: int, order: Army.Order, target: String = "") -> bool:
 	if a.owner == PLAYER_TOWN:
 		var where: String = site(target).display_name if site(target) != null else String(roads.nodes.get(target, {}).get("name", target))
 		log_event("%s: %s %s%s" % [a.name if a.name != "" else "Army", a.order_name(), where,
-			", ETA %s" % format_clock(a.eta()) if a.state == Army.State.MARCHING else ""])
+			", ETA %s" % format_clock(army_eta(a)) if a.state == Army.State.MARCHING else ""])
 	return true
 
 
@@ -3039,6 +3067,41 @@ func engagement(engagement_id: int) -> Engagement:
 	return null
 
 
+## Keep Army's physical distance for positioning and pay each edge's march cost.
+func _advance_on_roads(a: Army, dt: float) -> bool:
+	if roads.march_speeds.is_empty() or a.off_road or a.state != Army.State.MARCHING \
+			or a.engagement_id >= 0 or dt <= a.reform_left:
+		return a.advance(dt)
+	var budget: float = (dt - a.reform_left) * a.speed * a.speed_mult * a.stance_march_mult()
+	var before: float = a.travelled
+	a.reform_left = 0.0
+	a.travelled += roads.march_distance(a.path, a.travelled, budget)
+	if is_equal_approx(a.travelled, a.path_length):
+		a.travelled = a.path_length
+	if a.owner == PLAYER_TOWN and a.travelled > before:
+		_scout_tracks(a.path, before, a.travelled)
+	return a.arrived()
+
+
+func _scout_tracks(path: Array[String], from: float, to: float) -> void:
+	var offset: float = 0.0
+	for i: int in range(1, path.size()):
+		if offset >= to:
+			break
+		offset += roads.edge_length(path[i - 1], path[i])
+		if offset > from:
+			var key: String = RoadGraph.edge_key(path[i - 1], path[i])
+			if roads.routes.get(key, "") == "track":
+				scouted_tracks[key] = true
+
+
+func army_eta(a: Army) -> float:
+	if a.state != Army.State.MARCHING or a.engagement_id >= 0:
+		return 0.0
+	var march: float = roads.march_length(a.path, a.travelled)
+	return a.reform_left + march / maxf(a.speed * a.speed_mult * a.stance_march_mult(), 0.001)
+
+
 ## Moves armies, starts / joins / steps battles and raids. Long steps are cut
 ## into slices (map_sim_step) so armies can't walk through each other.
 func _step_armies(dt: float) -> void:
@@ -3053,7 +3116,7 @@ func _step_armies(dt: float) -> void:
 			if a.reinforce_target >= 0:
 				_step_walker(a, h)
 				continue
-			if a.advance(h):
+			if _advance_on_roads(a, h):
 				_on_arrival(a)
 			elif armies.has(a) and a.state == Army.State.MARCHING and a.engagement_id < 0:
 				_check_raid_entry(a)
@@ -3676,6 +3739,7 @@ func _leave_raid_town(a: Army, t: Town) -> void:
 	a.travelled = 0.0
 	a.target = next_town
 	a.state = Army.State.MARCHING
+	march_ordered.emit(a, true)
 	if a.owner == PLAYER_TOWN:
 		log_event("%s marches on to %s" % [a.name if a.name != "" else "Army", town(next_town).display_name])
 
@@ -3898,11 +3962,13 @@ func best_intercept_node(attacker: Army, defender: Army) -> String:
 	var town_id: String = String(warnings.get(attacker.id, {}).get("town", attacker.order_target))
 	var first: String = ""
 	for n: String in attacker.nodes_ahead():
-		var att_t: float = attacker.distance_to_node(n) / maxf(attacker.speed * attacker.speed_mult, 0.001)
+		var prefix: Array[String] = attacker.path.slice(0, attacker.path.find(n) + 1)
+		var attack_distance: float = roads.march_length(prefix, attacker.travelled)
+		var att_t: float = attack_distance / maxf(attacker.speed * attacker.speed_mult, 0.001)
 		var r: Dictionary = defender.route_to(n, roads)
 		if defender.location() != n and (r["path"] as Array).is_empty():
 			continue
-		var dist: float = 0.0 if defender.location() == n else float(r["length"]) - float(r["travelled"])
+		var dist: float = roads.march_length(r["path"], float(r["travelled"]))
 		var def_t: float = Army.eta_for(dist, defender.units)
 		if def_t + float(Defs.mil("deploy_time")) < att_t:
 			# Combat v3 (issue #161): hold the best ground in reach (hill,
@@ -4791,6 +4857,7 @@ func _spawn_bandits(town_id: String, d: Dictionary) -> Army:
 	a.stance = "aggressive" if Combat.stance("aggressive").size() > 0 else a.stance
 	armies.append(a)
 	warnings[a.id] = {"town": town_id, "skew": 1.0}
+	march_ordered.emit(a, true)
 	army_sent.emit(a)
 	attack_warned.emit(a, town_id)
 	return a
@@ -4822,7 +4889,12 @@ func _apply_world_event(e: Dictionary, dt: float) -> void:
 			var mult: float = world_events.march_mult()
 			for a: Army in armies:
 				if a.state == Army.State.MARCHING and a.engagement_id < 0 and not a.off_road and a.reform_left <= 0.0:
-					a.travelled = maxf(a.travelled - a.speed * a.speed_mult * a.stance_march_mult() * dt * (1.0 - mult), 0.0)
+					var rewind: float = a.speed * a.speed_mult * a.stance_march_mult() * dt * (1.0 - mult)
+					if not roads.march_speeds.is_empty():
+						var reversed: Array[String] = a.path.duplicate()
+						reversed.reverse()
+						rewind = roads.march_distance(reversed, a.path_length - a.travelled, rewind)
+					a.travelled = maxf(a.travelled - rewind, 0.0)
 			var per: float = float(d.get("grain_per_unit_per_min", 0.0)) * dt / 60.0
 			for id: String in town_order:
 				var t: Town = towns[id]

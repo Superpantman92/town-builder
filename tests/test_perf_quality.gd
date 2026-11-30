@@ -289,8 +289,7 @@ func test_only_a_double_click_frames_a_visible_battle() -> void:
 func test_late_game_stress_scene_runs_headless_frames() -> void:
 	var main: Node3D = MAIN.instantiate()
 	add_child_autofree(main)
-	# The main scene turns the match arc on in _ready.
-	Game.arc_enabled = false
+	assert_true(Game.arc_enabled, "the real match enables Crown scoring")
 	var stress := StressTest.new()
 	stress.late_game = true
 	main.add_child(stress)
@@ -299,6 +298,7 @@ func test_late_game_stress_scene_runs_headless_frames() -> void:
 	await wait_process_frames(12)
 	assert_gte(stress.rendered_frames, 10)
 	assert_gt(Game.clock, start_clock)
+	assert_false(Game.match_over)
 	assert_eq(Game.town_order.size(), 5)
 	for id: String in Game.town_order:
 		assert_eq(Game.town(id).level("town_hall"), 3)

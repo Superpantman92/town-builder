@@ -92,9 +92,23 @@ func show_for(id: String, mouse: Vector2) -> bool:
 		site_id = ""
 		return false
 	site_id = id
-	_title.text = String(d["name"])
-	_title.add_theme_color_override("font_color", (d["color"] as Color).lightened(0.25))
-	_body.text = "\n".join(lines(d))
+	_show_at(String(d["name"]), "\n".join(lines(d)), d["color"], mouse)
+	return true
+
+
+func show_route(edge: Array, mouse: Vector2) -> void:
+	if edge.is_empty() or SiteLabel.hidden_by_ui:
+		visible = false
+		return
+	site_id = ""
+	var type: String = Terrain.route_type(edge[0], edge[1], Game.roads)
+	_show_at(Terrain.route_name(type), Terrain.route_details(edge[0], edge[1], Game.roads), RoadStyle.color(type), mouse)
+
+
+func _show_at(title: String, body: String, color: Color, mouse: Vector2) -> void:
+	_title.text = title
+	_title.add_theme_color_override("font_color", color.lightened(0.25))
+	_body.text = body
 	visible = true
 	reset_size()
 	var view: Vector2 = get_viewport_rect().size if is_inside_tree() else Vector2(1280, 720)
@@ -102,4 +116,3 @@ func show_for(id: String, mouse: Vector2) -> bool:
 	p.x = minf(p.x, view.x - size.x - 4.0)
 	p.y = minf(p.y, view.y - size.y - 4.0)
 	position = p
-	return true

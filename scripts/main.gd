@@ -460,6 +460,17 @@ static func road_node_at(ground: Vector3, radius: float = 14.0) -> String:
 	return best
 
 
+static func road_edge_at(ground: Vector3) -> Array:
+	var best: Array = []
+	var nearest: float = 3.2
+	for e: Array in Game.roads.edges:
+		var d: float = MapScenery.segment_distance(ground, Game.roads.position_of(e[0]), Game.roads.position_of(e[1]))
+		if d < nearest:
+			best = e
+			nearest = d
+	return best
+
+
 # Catch the rest of a map gesture before GUI picking, even if a finger crosses a card.
 # Contacts that start on controls stay with Godot's native UI touch handling.
 func _input(event: InputEvent) -> void:
@@ -495,16 +506,22 @@ func _unhandled_input(event: InputEvent) -> void:
 		# Emulated mouse clicks belong to Controls. Map taps resolve on release.
 		return
 	elif event is InputEventMouseMotion and ui.build_mode:
+		hover_card.hide()
 		var mm := event as InputEventMouseMotion
 		var i: int = managed_plot_at(camera_rig.ground_at(mm.position))
 		highlights.call("set_hover", i)
 		ui.hover_plot(i, mm.position)
 	elif event is InputEventMouseMotion and ui.pending != "":
+		hover_card.hide()
 		ui.hover_target(world.site_at(camera_rig.ground_at((event as InputEventMouseMotion).position)))
 	elif event is InputEventMouseMotion:
-		# Issue #177: hover card over enemy / neutral towns and forts.
 		var pos: Vector2 = (event as InputEventMouseMotion).position
-		hover_card.show_for(world.site_at(camera_rig.ground_at(pos), 20.0), pos)
+		var ground: Vector3 = camera_rig.ground_at(pos)
+		var site_id: String = world.site_at(ground, 20.0)
+		if site_id != "":
+			hover_card.show_for(site_id, pos)
+		else:
+			hover_card.show_route(road_edge_at(ground), pos)
 	elif event is InputEventMouseButton and event.pressed:
 		_map_click(event.position, event.button_index)
 
@@ -523,7 +540,8 @@ func _map_click(at: Vector2, button: MouseButton) -> void:
 		else:
 			ui.right_click(world.site_at(ground), road_node_at(ground))
 	elif ui.pending != "":
-		ui.click_target(world.site_at(ground))
+		if not ui.choose_route_waypoint(road_node_at(ground, 6.5)):
+			ui.click_target(world.site_at(ground))
 	else:
 		ui.select(selection_at(ground))
 		var battle: int = engagement_at(ground)

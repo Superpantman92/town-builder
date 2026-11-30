@@ -50,3 +50,31 @@ func test_playtest_report_has_expected_keys() -> void:
 	assert_string_contains(PlaytestRunner.markdown(report), "Diplomacy: pacts")
 	for key: String in ["trades", "bank_fills", "by_resource"]:
 		assert_true((summary["market"] as Dictionary).has(key), "market summary has %s" % key)
+
+
+func test_route_usage_records_attack_and_raid_marches_and_chokepoint_battles() -> void:
+	Game.new_game(190, "normal", 3)
+	Game.player_town().units = {"footman": 10}
+	var runner := PlaytestRunner.new()
+	runner._cur = runner._blank_run(190, {})
+	runner._connect()
+	var a: Army = Game.send_army("player", "warlord", {"footman": 6}, Army.Mode.RAID)
+	assert_not_null(a)
+	var usage: Dictionary = runner._cur["route_usage"]
+	var route: String = " > ".join(a.path)
+	assert_eq(usage["army_routes"].get(route), 1)
+	assert_eq(usage["attack_routes"].get(route), 1)
+	assert_eq(usage["raid_routes"].get(route), 1)
+	assert_eq(usage["attack_types"].get("track"), 1)
+	assert_eq(usage["raid_types"].get("pass"), 1)
+
+	var b := Army.create(999, "warlord", "warlord", "warlord", Army.Mode.INTERCEPT, {"footman": 1}, Game.roads)
+	for site: String in ["wp_s_in", "red_pass"]:
+		a.station(site)
+		b.station(site)
+		var pos: Vector3 = Game.roads.position_of(site)
+		Game._start_engagement(a, pos, b, pos)
+	assert_eq(usage["battles_by_terrain"]["ford"], 1)
+	assert_eq(usage["battles_by_terrain"]["pass"], 1)
+	runner.shutdown()
+	Game.new_game(190)
