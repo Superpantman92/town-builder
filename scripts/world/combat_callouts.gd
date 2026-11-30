@@ -1,7 +1,7 @@
 extends Node3D
 ## Combat v2 hit callouts (issue #153): floating damage numbers and
 ## "COUNTER!" / "SHIELD WALL" / "VOLLEY" / "RESISTED" tags over live fights.
-## Listens to Game.combat_hit only; a fixed pool of Label3D nodes is reused,
+## Listens to Game combat signals; a fixed pool of Label3D nodes is reused,
 ## throttled per engagement (combat.json "callouts"), and only near, visible
 ## fights show them. Colours come from combat.json.
 
@@ -130,7 +130,7 @@ func _process(delta: float) -> void:
 	if _age.is_empty():
 		return
 	var life: float = float(_cfg.get("lifetime", 1.1))
-	var rise: float = float(_cfg.get("rise", 2.2))
+	var rise: float = 0.0 if Settings.reduce_motion else float(_cfg.get("rise", 2.2))
 	for l: Label3D in _age.keys():
 		var a: float = float(_age[l]) + delta
 		if a >= life:

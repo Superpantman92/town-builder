@@ -9,14 +9,15 @@ const COMBAT_MODEL_LOD_BIAS := 0.25
 const COMBAT_MODEL_SHADOW_DISTANCE := 60.0
 const FLASH_TIME := 0.20
 const LOD_DISTANCE := 165.0
-const FX_DISTANCE := 120.0
-const BATTLE_VIEW_RADIUS := 45.0
+const FX_DISTANCE := WorldDetail.BATTLE_FX_DISTANCE
+const BATTLE_VIEW_RADIUS := WorldDetail.BATTLE_VIEW_RADIUS
 const SIEGE_SHAKE := 0.14
 const BREACH_SHAKE := 0.30
 const RESOLVE_SHAKE := 0.25
+const ROUT_DUST_INTERVAL := 0.20
+const EQUIPMENT_SHADER := preload("res://scripts/world/battle_equipment.gdshader")
 
 static var _construction_dust_mesh: SphereMesh
-const MAX_HIT_BURSTS := 6
 
 ## Set before adding the layer to the tree. Headless still draws markers and bars.
 var combat_fx_enabled: bool = DisplayServer.get_name() != "headless"
@@ -25,12 +26,16 @@ class SoldierBatch:
 	var soldiers: Array[BattleSim.Soldier] = []
 	var from_feet: bool
 	var height: float
+	var model_id: String
+	var articulated: bool
+	var mounted_marker: bool
 
 
 var _fx: CombatFx
 var _views: Dictionary = {}
 var _unit_meshes: Dictionary[String, Mesh] = {}
 var _soldier_material: StandardMaterial3D
+var _equipment_material: ShaderMaterial
 var _live_views: Dictionary[int, bool] = {}
 var _player_sieges: Dictionary[int, bool] = {}
 ## army id -> Label3D raid progress
@@ -42,8 +47,11 @@ func _ready() -> void:
 	if combat_fx_enabled:
 		_soldier_material = StandardMaterial3D.new()
 		_soldier_material.vertex_color_use_as_albedo = true
+		_equipment_material = ShaderMaterial.new()
+		_equipment_material.shader = EQUIPMENT_SHADER
 		_fx = CombatFx.new()
 		_fx.name = "CombatFx"
+		_fx.casualty_visible.connect(_on_visible_casualty)
 		add_child(_fx)
 	_build_borders()
 	Game.site_captured.connect(func(_s: String, _o: String) -> void: _build_borders())
@@ -67,6 +75,13 @@ func sync(delta: float = 0.0) -> void:
 		if not Game.engagement_visible(e, Game.PLAYER_TOWN):
 			continue
 		_live_views[e.id] = true
+		if _views.has(e.id) and _views[e.id]["engagement"] != e:
+			# A restored match can reuse the same ids with entirely new soldiers.
+			if _fx != null:
+				_fx.clear_battle(e.id)
+			_remove_view(e.id)
+			_player_sieges.erase(e.id)
+			_remember_defender(e)
 		if not _views.has(e.id):
 			_views[e.id] = _make_view(e)
 		_update_view(e, _views[e.id], camera, delta)
@@ -129,8 +144,8 @@ func _on_engagement_ended(e: Engagement) -> void:
 		if rig != null:
 			rig.shake_at(e.center, RESOLVE_SHAKE)
 		if _fx != null:
-			if not e.sim.far:
-				_sample_combat(e, _views.get(e.id, {}))
+			if not e.sim.far and _views.has(e.id):
+				_sample_combat(e, _views[e.id])
 			_fx.resolve(_side_position(e, winner), _side_position(e, 1 - winner), side_color(e, winner))
 	elif _fx != null:
 		_fx.clear_battle(e.id)
@@ -249,10 +264,10 @@ func _make_view(e: Engagement) -> Dictionary:
 	MeshKit.box(bar, Vector3(10.4, 0.8, 0.2), Vector3.ZERO, Color(0.05, 0.05, 0.07))
 	var bar_a: MeshInstance3D = MeshKit.box(bar, Vector3(10, 0.6, 0.3), Vector3.ZERO, side_color(e, 0))
 	var bar_b: MeshInstance3D = MeshKit.box(bar, Vector3(10, 0.6, 0.3), Vector3.ZERO, side_color(e, 1))
-	var v: Dictionary = {"root": root, "marker": marker, "bar": bar, "bar_a": bar_a,
+	var v: Dictionary = {"engagement": e, "root": root, "marker": marker, "bar": bar, "bar_a": bar_a,
 		"bar_b": bar_b, "batches": {}, "indexed_soldiers": 0,
 		"balance_time": -1.0, "balance_count": -1, "detail_wait": 0.0, "fx_visible": false,
-		"sample_time": maxf(0.0, e.sim.time - e.sim.tick), "sample_hp": {}}
+		"sample_time": maxf(0.0, e.sim.time - e.sim.tick), "rout_step": -1}
 	if e.siege and e.sim.capture_mode:
 		var cring := MeshInstance3D.new()
 		cring.name = "CaptureRing"
@@ -300,6 +315,8 @@ static func unit_mesh(unit_id: String) -> Mesh:
 			b.size = Vector3(1.8, 1.7, 4.2)
 		"catapult":
 			b.size = Vector3(2.2, 1.3, 2.6)
+		"commander":
+			b.size = Vector3(0.9, 2.4, 2.05)
 		"spearman", "trained_spearman":
 			b.size = Vector3(0.5, 1.95, 0.5)
 		_:
@@ -322,25 +339,37 @@ func _index_soldiers(e: Engagement, v: Dictionary) -> void:
 	var batches: Dictionary = v["batches"]
 	for index: int in range(int(v["indexed_soldiers"]), e.sim.soldiers.size()):
 		var soldier: BattleSim.Soldier = e.sim.soldiers[index]
-		var key: String = "%d|%s" % [soldier.team, soldier.unit]
-		if not batches.has(key):
-			var batch := SoldierBatch.new()
-			var mesh: Mesh = _mesh_for(soldier.unit)
-			batch.from_feet = not mesh is BoxMesh
-			batch.height = 0.0 if batch.from_feet else mesh.get_aabb().size.y * 0.5
-			batch.node = MultiMeshInstance3D.new()
-			batch.node.name = "Units_%d_%s" % [soldier.team, soldier.unit]
-			batch.node.multimesh = MultiMesh.new()
-			batch.node.multimesh.transform_format = MultiMesh.TRANSFORM_3D
-			batch.node.multimesh.use_colors = true
-			batch.node.multimesh.mesh = mesh
-			if mesh is ArrayMesh:
-				batch.node.lod_bias = COMBAT_MODEL_LOD_BIAS
-			batch.node.material_override = _soldier_material
-			(v["root"] as Node3D).add_child(batch.node)
-			batches[key] = batch
-		batches[key].soldiers.append(soldier)
+		_add_to_batch(batches, v["root"], soldier, soldier.unit)
+		if soldier.bodyguard:
+			_add_to_batch(batches, v["root"], soldier, "commander")
 	v["indexed_soldiers"] = e.sim.soldiers.size()
+
+
+func _add_to_batch(batches: Dictionary, root: Node3D, soldier: BattleSim.Soldier, model_id: String) -> void:
+	var key: String = "%d|%s" % [soldier.team, model_id]
+	if not batches.has(key):
+		var batch := SoldierBatch.new()
+		var mesh: Mesh = _mesh_for(model_id)
+		batch.model_id = model_id
+		batch.mounted_marker = model_id == "commander"
+		batch.articulated = mesh is ArrayMesh and (mesh.surface_get_format(0) & Mesh.ARRAY_FORMAT_TEX_UV2) != 0
+		batch.from_feet = not mesh is BoxMesh
+		batch.height = 0.0 if batch.from_feet else mesh.get_aabb().size.y * 0.5
+		batch.node = MultiMeshInstance3D.new()
+		batch.node.name = "Units_%d_%s" % [soldier.team, model_id]
+		batch.node.multimesh = MultiMesh.new()
+		batch.node.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+		batch.node.multimesh.use_colors = true
+		batch.node.multimesh.use_custom_data = batch.articulated
+		batch.node.multimesh.mesh = mesh
+		if batch.articulated:
+			batch.node.extra_cull_margin = 1.5
+		if mesh is ArrayMesh:
+			batch.node.lod_bias = COMBAT_MODEL_LOD_BIAS
+		batch.node.material_override = _soldier_material
+		root.add_child(batch.node)
+		batches[key] = batch
+	batches[key].soldiers.append(soldier)
 
 
 func _mesh_for(unit_id: String) -> Mesh:
@@ -351,7 +380,7 @@ func _mesh_for(unit_id: String) -> Mesh:
 
 func _update_view(e: Engagement, v: Dictionary, camera: Camera3D, delta: float) -> void:
 	var t: float = Time.get_ticks_msec() / 1000.0
-	var pulse: float = 1.0 + 0.2 * sin(t * 6.0)
+	var pulse: float = 1.0 if Settings.reduce_motion else 1.0 + 0.2 * sin(t * 6.0)
 	var marker: Label3D = v["marker"]
 	marker.scale = Vector3(pulse, pulse, pulse)
 	if e.deploying():
@@ -411,7 +440,7 @@ func _update_detail(e: Engagement, v: Dictionary, near: bool, close: bool, dista
 	else:
 		v["detail_wait"] = float(v["detail_wait"]) - delta
 		if close or v["detail_wait"] <= 0.0:
-			_update_soldiers(e, v, distance < COMBAT_MODEL_SHADOW_DISTANCE, tick_offset, close)
+			_update_soldiers(e, v, distance < COMBAT_MODEL_SHADOW_DISTANCE, tick_offset, close and not Settings.reduce_motion)
 			v["detail_wait"] = WorldDetail.AMBIENT_INTERVAL
 	var fx_visible: bool = close and not e.sim.far
 	if fx_visible:
@@ -419,7 +448,6 @@ func _update_detail(e: Engagement, v: Dictionary, near: bool, close: bool, dista
 		_fx.add_projectiles(e, tick_offset)
 	elif v["fx_visible"]:
 		_fx.clear_battle(e.id)
-		(v["sample_hp"] as Dictionary).clear()
 	v["fx_visible"] = fx_visible
 	v["sample_time"] = e.sim.time
 
@@ -430,6 +458,9 @@ func _update_soldiers(e: Engagement, v: Dictionary, model_shadows: bool, tick_of
 	var attacker: Color = side_color(e, BattleSim.ATTACKER)
 	var defender: Color = side_color(e, BattleSim.DEFENDER)
 	var batches: Dictionary = v["batches"]
+	var rout_step: int = int(e.sim.time / ROUT_DUST_INTERVAL)
+	var dust_step: bool = animated and not e.sim.far and rout_step != int(v["rout_step"])
+	v["rout_step"] = rout_step
 	for key: String in batches:
 		var batch: SoldierBatch = batches[key]
 		var multi: MultiMesh = batch.node.multimesh
@@ -437,14 +468,30 @@ func _update_soldiers(e: Engagement, v: Dictionary, model_shadows: bool, tick_of
 			else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if multi.instance_count < batch.soldiers.size():
 			multi.instance_count = batch.soldiers.size() + 8
+		var articulate: bool = animated and batch.articulated
+		var material: Material = _equipment_material if articulate else _soldier_material
+		if batch.node.material_override != material:
+			batch.node.material_override = material
 		var used: int = 0
 		for s: BattleSim.Soldier in batch.soldiers:
 			if not s.alive or s.left_field:
 				continue
-			var heading: Basis = _heading(e, s)
+			var heading: Basis = _heading(e, UnitAnimator.facing(s, tick_offset, animated))
 			var p: Vector3 = e.soldier_world(s)
-			var pose: Transform3D = UnitAnimator.combat(s, e.sim.time + tick_offset, tick_offset) if animated \
-				else Transform3D.IDENTITY
+			var pose := Transform3D.IDENTITY
+			if batch.mounted_marker:
+				p += heading * Vector3(0.95, 0.0, -1.20)
+				if animated:
+					pose = UnitAnimator.gait(e.sim.time + tick_offset, s.id * 0.68, s.moving)
+			elif animated:
+				var state: UnitAnimator.State = UnitAnimator.state_for(s)
+				var phase: Vector2 = UnitAnimator.attack_phase(s, state, tick_offset)
+				pose = UnitAnimator.pose_for(s, e.sim.time + tick_offset, state, phase)
+				if articulate:
+					multi.set_instance_custom_data(used, UnitAnimator.equipment_motion(batch.model_id, state, phase))
+			if dust_step and not batch.mounted_marker and s.rout_left > 0.0 and s.retreat_wait <= 0.0 \
+					and s.moving and (s.id + rout_step) % 4 == 0:
+				_fx.dust(e.id, p - heading.z * 0.45, 3, 0.6)
 			var basis: Basis = heading * pose.basis * MODEL_TURN if batch.from_feet else heading * pose.basis
 			var pos: Vector3 = p + heading * pose.origin + Vector3.UP * batch.height
 			multi.set_instance_transform(used, Transform3D(basis, pos))
@@ -460,9 +507,17 @@ func _update_soldiers(e: Engagement, v: Dictionary, model_shadows: bool, tick_of
 		batch.node.visible = used > 0
 
 
-static func _heading(e: Engagement, s: BattleSim.Soldier) -> Basis:
-	var dir: Vector3 = e.right * s.facing.x + e.fwd * s.facing.y
+static func _heading(e: Engagement, facing: Vector2) -> Basis:
+	var dir: Vector3 = e.right * facing.x + e.fwd * facing.y
 	return Basis(Vector3.UP, atan2(dir.x, dir.z))
+
+
+func _on_visible_casualty(e: Engagement, s: BattleSim.Soldier) -> void:
+	var mesh: Mesh = _mesh_for(s.unit)
+	var heading: Basis = _heading(e, s.facing)
+	if not mesh is BoxMesh:
+		heading *= MODEL_TURN
+	_fx.fall(e.id, mesh, e.soldier_world(s), heading, side_color(e, s.team))
 
 
 func _sample_combat(e: Engagement, view: Dictionary) -> void:
@@ -484,34 +539,8 @@ func _sample_combat(e: Engagement, view: Dictionary) -> void:
 		return
 	var melee_at: Vector3 = Vector3.ZERO
 	var strikes: int = 0
-	var hits: int = 0
-	var colors: Array[Color] = [side_color(e, 0), side_color(e, 1)]
-	var sampled_hp: Dictionary = view.get("sample_hp", {})
 	for s: BattleSim.Soldier in e.sim.soldiers:
-		if s.left_field:
-			continue
-		# A victim processed after its attacker can already have aged one tick.
-		# Comparing HP avoids both dropping that impact and replaying it next tick.
-		var recent: bool = s.since_hit <= time_span + 0.00001
-		var before: float = sampled_hp.get(s.id, s.max_hp if recent else s.hp)
-		sampled_hp[s.id] = s.hp
-		var hurt: bool = recent and s.hp < before
-		var hit: bool = hurt and hits < MAX_HIT_BURSTS
-		var fell: bool = hurt and not s.alive
-		var attacked: bool = s.alive and s.since_attack < time_span - 0.00001
-		if not (hit or fell or attacked):
-			continue
-		var at: Vector3 = e.soldier_world(s)
-		if hit:
-			hits += 1
-			_fx.hit(e.id, at + Vector3.UP * 1.0)
-		if fell:
-			var mesh: Mesh = _mesh_for(s.unit)
-			var heading: Basis = _heading(e, s)
-			if not mesh is BoxMesh:
-				heading *= MODEL_TURN
-			_fx.fall(e.id, mesh, at, heading, colors[s.team])
-		if not attacked:
+		if s.left_field or not s.alive or s.since_attack >= time_span - 0.00001:
 			continue
 		if s.unit == "slinger":
 			_fx.cue(CombatFx.Cue.SLING)
@@ -520,7 +549,7 @@ func _sample_combat(e: Engagement, view: Dictionary) -> void:
 				_fx.cue(CombatFx.Cue.ARROW)
 		else:
 			strikes += 1
-			melee_at += at
+			melee_at += e.soldier_world(s)
 	if strikes > 0:
 		_fx.cue(CombatFx.Cue.CLASH)
 		_fx.dust(e.id, melee_at / float(strikes) + Vector3.UP * 0.32, mini(3 + strikes, 10), 2.0)

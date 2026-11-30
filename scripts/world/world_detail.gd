@@ -4,6 +4,8 @@ extends RefCounted
 
 const AMBIENT_DISTANCE := 125.0
 const AMBIENT_INTERVAL := 1.0 / 12.0
+const BATTLE_FX_DISTANCE := 120.0
+const BATTLE_VIEW_RADIUS := 45.0
 
 
 static func near_camera(camera: Camera3D, at: Vector3, distance: float, radius: float) -> bool:

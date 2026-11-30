@@ -28,6 +28,9 @@ MODELS = {
     "bld_mill": buildings.mill,
     "bld_watchtower": buildings.watchtower,
     "bld_military": buildings.military,
+    "bld_military_l2": lambda model: buildings.military(model, 2),
+    "bld_military_l3": lambda model: buildings.military(model, 3),
+    "bld_military_l4": lambda model: buildings.military(model, 4),
     "bld_siege_workshop": buildings.siege_workshop,
     "bld_blacksmith": buildings.blacksmith,
     "bld_market": buildings.market,
@@ -51,6 +54,8 @@ MODELS = {
     "unit_spearman": units.spearman,
     "unit_slinger": units.slinger,
     "unit_bowman": units.bowman,
+    "unit_catapult": units.catapult,
+    "unit_commander": units.commander,
     "army_banner": units.army_banner,
 }
 
@@ -77,6 +82,12 @@ def prepare_mesh(model, material):
     bpy.ops.uv.smart_project(island_margin=0.004)
     bpy.ops.object.mode_set(mode="OBJECT")
     obj.select_set(False)
+
+    if model.motion_weights:
+        # TEXCOORD_1.x is the weight used by the battle equipment shader.
+        weights = obj.data.uv_layers.new(name="BattleMotion", do_init=False)
+        for loop in obj.data.loops:
+            weights.data[loop.index].uv = (model.motion_weights.get(loop.vertex_index, 0.0), 0.0)
 
     obj.data.calc_loop_triangles()
     return obj

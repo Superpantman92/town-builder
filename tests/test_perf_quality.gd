@@ -172,8 +172,17 @@ func test_battle_lod_hides_figures_and_projectiles_but_keeps_marker() -> void:
 	var view: Node3D = layer.get_node("Engagement%d" % e.id)
 	var figures: MultiMeshInstance3D = view.get_node("Units_0_bowman")
 	var arrows: MultiMeshInstance3D = layer.get_node("CombatFx/Projectiles_arrow")
+	var sparks: MultiMeshInstance3D = layer.get_node("CombatFx/Sparks")
 	assert_true(figures.visible)
+	assert_true(figures.material_override is ShaderMaterial)
 	assert_eq(arrows.multimesh.visible_instance_count, 1)
+
+	rig.zoom(0.75)
+	Game.combat_hit.emit(e.id, e.sides[0][0].id, e.sides[1][0].id, "bowman", 10.0, true, "counter", e.center)
+	layer.sync(0.1)
+	assert_true(figures.visible, "soldiers are still drawn at middle distance")
+	assert_true(figures.material_override is StandardMaterial3D, "equipment poses stop at middle distance")
+	assert_eq(sparks.multimesh.visible_instance_count, 0, "distant combat signals do not create sparks")
 
 	rig.zoom(2.0)
 	layer.sync()

@@ -28,6 +28,7 @@ var _label: Label3D
 ## Red marker under armies the player is warned about (phase 4).
 var _alert: Node3D
 var _column: Node3D
+var _commander_marker: Node3D
 var _token: Node3D
 var _bar_fill: MeshInstance3D
 var _chevrons: Array[MeshInstance3D] = []
@@ -129,7 +130,7 @@ func _rebuild(a: Army) -> void:
 	for kind: String in _batches:
 		var batch: ColumnBatch = _batches[kind]
 		batch.node.multimesh.instance_count = batch.slots.size()
-	_update_column(a, _animate)
+	_update_column(a, _animate and not Settings.reduce_motion)
 
 
 func _make_batch(figure: Node3D, part: MeshInstance3D) -> ColumnBatch:
@@ -159,12 +160,43 @@ func _update_column(a: Army, animated: bool) -> void:
 			var origin := Vector3(_slots[i].x, pose.origin.y, _slots[i].y)
 			var basis: Basis = (pose.basis * MODEL_TURN).scaled_local(batch.model_scale)
 			multi.set_instance_transform(index, Transform3D(basis, origin) * batch.part_transform)
-	if animated:
-		for i: int in _figures:
-			var figure: Node3D = _figures[i]
-			var pose: Transform3D = UnitAnimator.gait(Game.clock, i * 0.67 + phase, moving)
-			figure.position.y = pose.origin.y
-			figure.quaternion = (pose.basis * MODEL_TURN).get_rotation_quaternion()
+	for i: int in _figures:
+		var figure: Node3D = _figures[i]
+		var pose: Transform3D = UnitAnimator.gait(Game.clock, i * 0.67 + phase, moving) if animated \
+			else Transform3D.IDENTITY
+		figure.position.y = pose.origin.y
+		figure.quaternion = (pose.basis * MODEL_TURN).get_rotation_quaternion()
+
+
+func _update_commander(a: Army, animated: bool) -> void:
+	var ready: bool = a.commander != null and a.commander.is_ready()
+	if _commander_marker == null and ready:
+		_commander_marker = ModelLibrary.instance("unit_commander", _primitive_commander)
+		_commander_marker.name = "Commander"
+		_apply_owner_colour(_commander_marker)
+		_column.add_child(_commander_marker)
+	if _commander_marker == null:
+		return
+	_commander_marker.visible = ready
+	if ready:
+		var pose: Transform3D = UnitAnimator.gait(Game.clock, a.id * 0.39, a.state == Army.State.MARCHING) \
+			if animated else Transform3D.IDENTITY
+		_commander_marker.transform = Transform3D(pose.basis * MODEL_TURN,
+			Vector3(-1.1, pose.origin.y * 0.7, 0.0))
+
+
+func _primitive_commander() -> Node3D:
+	var marker := Node3D.new()
+	for x: float in [-0.23, 0.23]:
+		for z: float in [-0.46, 0.49]:
+			MeshKit.box(marker, Vector3(0.17, 0.74, 0.18), Vector3(x, 0.37, z), Palette.WOOD_DARK)
+	MeshKit.box(marker, Vector3(0.66, 0.67, 1.40), Vector3(0, 0.91, 0), Palette.WOOD_DARK)
+	MeshKit.box(marker, Vector3(0.39, 0.62, 0.40), Vector3(0, 1.27, -0.55), Palette.WOOD_DARK)
+	MeshKit.box(marker, Vector3(0.36, 0.27, 0.51), Vector3(0, 1.57, -0.71), Palette.WOOD_DARK)
+	MeshKit.box(marker, Vector3(0.52, 0.63, 0.31), Vector3(0, 1.58, 0.03), color)
+	MeshKit.box(marker, Vector3(0.58, 0.75, 0.10), Vector3(0, 1.49, 0.24), color)
+	MeshKit.sphere(marker, 0.18, Vector3(0, 2.04, 0.03), Palette.STONE)
+	return marker
 
 
 ## Unit type per drawn figure (at most MAX_FIGURES). Issue #150: every type
@@ -270,7 +302,8 @@ func sync(a: Army) -> void:
 			_shown_units = a.units.duplicate()
 			_rebuild(a)
 		elif _animate:
-			_update_column(a, true)
+			_update_column(a, not Settings.reduce_motion)
+		_update_commander(a, _animate and not Settings.reduce_motion)
 	var s: float = a.strength()
 	var own: bool = a.owner == Game.PLAYER_TOWN
 	_bar_fill.visible = own
@@ -281,13 +314,14 @@ func sync(a: Army) -> void:
 		_chevrons[i].visible = i < rank
 	_selected_ring.visible = selected
 	if selected:
-		var grow: float = (TOKEN_SCALE if strategic else 1.0) * (1.0 + 0.08 * sin(Time.get_ticks_msec() / 200.0))
+		var pulse: float = 1.0 if Settings.reduce_motion else 1.0 + 0.08 * sin(Time.get_ticks_msec() / 200.0)
+		var grow: float = (TOKEN_SCALE if strategic else 1.0) * pulse
 		_selected_ring.scale = Vector3(grow, 1.0, grow)
 	var warned: bool = Game.warnings.has(a.id) and Game.watches(Game.PLAYER_TOWN, Game.warnings[a.id]["town"]) \
 			and Game.intel_level(Game.PLAYER_TOWN) >= 1
 	_alert.visible = warned
 	if warned:
-		var pulse: float = 1.0 + 0.25 * sin(Time.get_ticks_msec() / 150.0)
+		var pulse: float = 1.0 if Settings.reduce_motion else 1.0 + 0.25 * sin(Time.get_ticks_msec() / 150.0)
 		_alert.scale = Vector3(pulse, 1.0, pulse)
 	_label.modulate = Color(1, 0.35, 0.3) if warned else (UiTheme.GOLD if selected else Color.WHITE)
 	_label.position.y = 10.0 * TOKEN_SCALE if strategic else 4.6
