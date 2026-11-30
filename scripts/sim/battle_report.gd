@@ -146,6 +146,9 @@ static func bbcode(r: Dictionary) -> String:
 	var lines: Array[String] = []
 	lines.append("[b]%s[/b]" % String(r.get("title", "Battle")))
 	lines.append(String(r.get("verdict", "")))
+	var terrain_line: String = terrain_text(r)
+	if terrain_line != "":
+		lines.append(terrain_line)
 	var sides: Array = r.get("sides", [])
 	for i: int in sides.size():
 		var sd: Dictionary = sides[i]
@@ -162,6 +165,14 @@ static func bbcode(r: Dictionary) -> String:
 			var after: int = int((sd.get("after", {}) as Dictionary).get(u, 0))
 			lines.append("  %s: %d -> %d" % [plural(u), int(before[u]), after])
 		lines.append("  Total: %d -> %d (lost %d)" % [int(sd.get("before_total", 0)), int(sd.get("after_total", 0)), int(sd.get("lost_total", 0))])
+		for cl: String in side_lines(sd):
+			lines.append("  " + cl)
+	var cnotes: Array = r.get("commander_notes", [])
+	if not cnotes.is_empty():
+		lines.append("")
+		lines.append("[b]Commanders[/b]")
+		for n: Variant in cnotes:
+			lines.append("  " + String(n))
 	var counters: Array = r.get("counters", [])
 	if not counters.is_empty():
 		lines.append("")
@@ -218,8 +229,24 @@ static func gather(e: Engagement, win: int, player: String, names: Dictionary, l
 				before[u] = int(before.get(u, 0)) + int(brought[u])
 			for u: String in surv:
 				after[u] = int(after.get(u, 0)) + int(surv[u])
+		var cmds: Array = []
+		var vet: float = 0.0
+		var vet_n: int = 0
+		for a: Army in e.sides[s]:
+			if e.commanders_in.has(a.id):
+				var c: Dictionary = (e.commanders_in[a.id] as Dictionary).duplicate()
+				c["fate"] = String(e.commander_fate.get(a.id, ""))
+				cmds.append(c)
+			var n: int = Town.count_units(e.joined_units.get(a.id, {}))
+			vet = Commander.vet_merge(vet, vet_n, float(e.veterancy_in.get(a.id, 0.0)), n)
+			vet_n += n
+		var routed: Array[String] = []
+		for rt: Dictionary in e.sim.routs:
+			if int(rt["team"]) == s:
+				routed.append(String(rt["unit"]))
 		sides.append({"owner": owner, "name": String(names.get(owner, owner)), "armies": army_names,
-			"stance": stance, "before": before, "after": after})
+			"stance": stance, "before": before, "after": after, "commanders": cmds,
+			"veterancy": vet, "veterancy_name": Commander.vet_rank_name(vet), "routed": routed})
 	var kind: String = "Battle"
 	if e.siege:
 		kind = "Raid" if e.sim.context == BattleSim.Context.RAID else "Siege"
@@ -233,4 +260,41 @@ static func gather(e: Engagement, win: int, player: String, names: Dictionary, l
 		"tally": e.sim.tally.duplicate(true), "volley_hits": e.sim.volley_hits.duplicate(),
 		"loot": extra.get("loot", {}), "captured": bool(extra.get("captured", false)),
 		"note": e.sim.note,
+		"terrain": e.terrain if not e.siege else "walls",
+		"commander_notes": e.commander_notes.duplicate(),
 	}
+
+
+## Combat v3: "Fought on: Hill (defender holds the high ground ...)".
+static func terrain_text(r: Dictionary) -> String:
+	var t: String = String(r.get("terrain", ""))
+	if t == "" or t == "walls":
+		return "Fought at the walls." if t == "walls" else ""
+	if not Terrain.valid(t) or t == Terrain.OPEN:
+		return "Fought on: %s" % Terrain.display_name(Terrain.OPEN)
+	return "Fought on: %s (%s)" % [Terrain.display_name(t), Terrain.short(t)]
+
+
+## Combat v3 lines for one side: commander, veterancy, routs.
+static func side_lines(sd: Dictionary) -> Array[String]:
+	var out: Array[String] = []
+	for c: Dictionary in sd.get("commanders", []):
+		var names: PackedStringArray = []
+		for t: Variant in c.get("traits", []):
+			names.append(Commander.trait_name(String(t)))
+		var fate: String = String(c.get("fate", ""))
+		var tail: String = ""
+		if fate == "killed":
+			tail = " · fell"
+		elif fate == "wounded":
+			tail = " · wounded"
+		out.append("Commander: %s (L%d, %s)%s" % [String(c.get("name", "?")), int(c.get("level", 1)), ", ".join(names), tail])
+	var vet: float = float(sd.get("veterancy", 0.0))
+	out.append("Veterancy: %s %s" % [Commander.vet_rank_name(vet), Commander.chevrons(vet)])
+	var routed: Array = sd.get("routed", [])
+	if not routed.is_empty():
+		var names2: PackedStringArray = []
+		for u: Variant in routed:
+			names2.append(plural(String(u)))
+		out.append("Routed: " + ", ".join(names2))
+	return out

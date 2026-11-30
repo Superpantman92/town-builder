@@ -8,12 +8,14 @@ const DIFFICULTIES: Array[String] = ["easy", "normal", "hard"]
 
 var difficulty: OptionButton
 var ai_count: OptionButton
+## Issue #164: match time limit (30 / 45 / 60 min / unlimited).
+var time_limit: OptionButton
 var seed_edit: LineEdit
 var start_button: Button
 
 
 func _init() -> void:
-	super("New Game", Vector2(520, 380))
+	super("New Game", Vector2(520, 430))
 	name = "NewGamePanel"
 	var grid := GridContainer.new()
 	grid.columns = 2
@@ -34,6 +36,14 @@ func _init() -> void:
 	ai_count.select(2)
 	ai_count.tooltip_text = "Active AI rivals (Baron, then Warlord, then Merchant). The others stay dormant: they grow and hold their walls but never march."
 	_row(grid, "AI rivals", ai_count)
+	time_limit = OptionButton.new()
+	time_limit.name = "TimeLimit"
+	for m: int in Crowns.time_limits():
+		time_limit.add_item("%d min" % m if m > 0 else "Unlimited")
+	time_limit.select(maxi(Crowns.time_limits().find(Game.time_limit_min), 0))
+	time_limit.tooltip_text = "First to %d crowns wins. At the time limit the lord with the most crowns wins." % Crowns.target()
+	time_limit.item_selected.connect(func(_i: int) -> void: Game.time_limit_min = chosen_time_limit())
+	_row(grid, "Time limit", time_limit)
 	seed_edit = LineEdit.new()
 	seed_edit.name = "Seed"
 	seed_edit.placeholder_text = "Random"
@@ -70,6 +80,11 @@ func chosen_ai_count() -> int:
 	return maxi(ai_count.selected, 0) + 1
 
 
+## Chosen time limit in minutes (0 = unlimited).
+func chosen_time_limit() -> int:
+	return Crowns.time_limits()[maxi(time_limit.selected, 0)]
+
+
 ## Seed from the field: digits as a number, other text hashed, blank = -1 (random).
 func chosen_seed() -> int:
 	var t: String = seed_edit.text.strip_edges()
@@ -81,6 +96,7 @@ func chosen_seed() -> int:
 
 
 func start() -> void:
+	Game.time_limit_min = chosen_time_limit()
 	start_requested.emit(chosen_seed(), chosen_difficulty(), chosen_ai_count())
 
 

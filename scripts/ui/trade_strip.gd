@@ -229,7 +229,7 @@ func _take_all(id: int) -> void:
 	if lots <= 0:
 		_say("No lot could be taken")
 	else:
-		_say("Took %d lot%s" % [lots, "" if lots == 1 else "s"])
+		_say_success("Took %d lot%s" % [lots, "" if lots == 1 else "s"])
 
 
 func _take(id: int) -> void:
@@ -259,7 +259,7 @@ func _on_trade_completed(_offer_id: int, seller_town_id: String, taker_town_id: 
 		return
 	var mine: int = taker_bonus if taker_town_id == player_id else seller_bonus
 	Sfx.confirm()
-	_say("Trade complete! +%s" % Currency.format(mine) if mine > 0 else "Trade complete!")
+	_say_success("Trade complete! +%s" % Currency.format(mine) if mine > 0 else "Trade complete!")
 
 
 func _on_lot_taken(offer: Dictionary, buyer_owner: String, _give: String,
@@ -284,6 +284,18 @@ func _fade_out(id: int, accepted: bool = false) -> void:
 
 
 func _say(text: String) -> void:
+	_show_status(text, UiTheme.RED, false)
+
+
+## Confirmation style: green/gold with a short coin sparkle, not an error.
+func _say_success(text: String) -> void:
+	_show_status(text, UiTheme.GREEN, true)
+
+
+func _show_status(text: String, color: Color, success: bool) -> void:
 	_status.text = text
 	_status.visible = true
+	_status.add_theme_color_override("font_color", color)
 	_status_timer = 2.5
+	if success:
+		UiJuice.success(_status)

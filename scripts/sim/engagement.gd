@@ -52,11 +52,43 @@ var breach_age: float = -1.0
 ## and logs. Army ids are Army.id or GARRISON_KEY; world_pos is on the ground.
 signal combat_hit(engagement_id: int, attacker_army: int, defender_army: int, unit_type: String, damage: float, was_counter: bool, tag: String, world_pos: Vector3)
 signal combat_casualty(engagement_id: int, killer_army: int, victim_army: int, killer_unit: String, victim_unit: String, world_pos: Vector3)
+## Combat v3 (issue #161): a unit group routed / a commander fell.
+signal combat_rout(engagement_id: int, army_id: int, unit_type: String, world_pos: Vector3)
+signal commander_down(engagement_id: int, army_id: int, killed: bool, world_pos: Vector3)
+
+## Combat v3: terrain of the field (Terrain type id).
+var terrain: String = "open"
+## army id -> commander summary at the moment it joined ({} without one):
+## {"name", "level", "traits"} (reports).
+var commanders_in: Dictionary = {}
+## army id -> veterancy points it brought in (reports).
+var veterancy_in: Dictionary = {}
+## Lines about commanders after the fight ("Sir Aldric fell at Greywatch").
+var commander_notes: Array[String] = []
+## army id -> "killed" / "wounded" for commanders hurt in this fight.
+var commander_fate: Dictionary = {}
 
 
 func _wire_sim() -> void:
 	sim.hit_landed.connect(_on_sim_hit)
 	sim.soldier_fell.connect(_on_sim_fell)
+	sim.group_routed.connect(_on_sim_rout)
+	sim.commander_fell.connect(_on_sim_commander)
+	sim.morale_on = Commander.morale_enabled()
+
+
+func _on_sim_rout(_team: int, army_id: int, unit_type: String, pos: Vector2) -> void:
+	combat_rout.emit(id, army_id, unit_type, to_world(pos))
+
+
+func _on_sim_commander(_team: int, army_id: int, killed: bool, pos: Vector2) -> void:
+	commander_down.emit(id, army_id, killed, to_world(pos))
+
+
+## Sets the field's terrain (road battles; sieges fight at the wall).
+func set_terrain(type_id: String) -> void:
+	terrain = type_id if Terrain.valid(type_id) else Terrain.OPEN
+	sim.set_terrain(terrain)
 
 
 func _on_sim_hit(att: int, vic: int, unit_type: String, _victim_unit: String, damage: float, was_counter: bool, tag: String, pos: Vector2) -> void:
@@ -173,6 +205,14 @@ func active_armies() -> Array[Army]:
 func add_army(a: Army, side: int, at: Vector3, town: Town) -> void:
 	sides[side].append(a)
 	_add_units(a.id, a.units, side, at, town)
+	var cmd: Dictionary = {}
+	if a.commander != null and a.commander.is_ready():
+		cmd = a.commander.battle_mods()
+		commanders_in[a.id] = {"name": a.commander.name, "level": a.commander.level, "traits": a.commander.traits.duplicate(), "id": a.commander.id}
+	veterancy_in[a.id] = a.veterancy
+	sim.apply_army_mods(side, a.id, cmd, Commander.vet_bonus(a.veterancy))
+	if a.fight_to_last:
+		sim.no_rout[a.id] = true
 	apply_stance(a)
 
 
@@ -398,3 +438,15 @@ func set_far(on: bool) -> void:
 
 func winner_side() -> int:
 	return sim.winner if sim.finished else -1
+
+
+## Combat v3: strength at which army `a` breaks: the base morale share, its
+## stance, its commander's Iron Will (while the commander stands) and the rout shock.
+func retreat_threshold(a: Army, base: float) -> float:
+	var side: int = side_of(a)
+	var t: float = base + Combat.stance_value(a.stance, "morale_delta", 0.0)
+	var k: String = BattleSim.army_key(side, a.id)
+	if commanders_in.has(a.id) and not sim.commander_fates.has(k) and a.commander != null:
+		t += a.commander.effect("morale_threshold", 0.0)
+	t += sim.shock_of(side, a.id) * Commander.morale("army_shock_share", 0.5)
+	return t

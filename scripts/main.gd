@@ -26,6 +26,8 @@ var highlights: Node3D
 
 func _ready() -> void:
 	Game.ai_enabled = true
+	# Issue #164: crowns, world events and AI rivalry run in real matches.
+	Game.arc_enabled = true
 	var battles := EngagementLayer.new()
 	battles.name = "EngagementLayer"
 	add_child(battles)
@@ -70,13 +72,25 @@ func _ready() -> void:
 	end.anchor_right = 0.5
 	end.anchor_top = 0.5
 	end.anchor_bottom = 0.5
-	end.offset_left = -200.0
-	end.offset_right = 200.0
-	end.offset_top = -120.0
-	end.offset_bottom = 120.0
+	end.offset_left = -290.0
+	end.offset_right = 290.0
+	end.offset_top = -250.0
+	end.offset_bottom = 250.0
+	end.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	end.grow_vertical = Control.GROW_DIRECTION_BOTH
 	end.theme = UiTheme.get_theme()
 	$UI.add_child(end)
 	Game.match_ended.connect(_on_match_ended)
+	var arc_hud: Control = preload("res://scripts/ui/arc_hud.gd").new()
+	arc_hud.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	arc_hud.offset_left = -UiTheme.STRIP_W - 330
+	arc_hud.offset_right = -UiTheme.STRIP_W - 8
+	arc_hud.offset_top = UiTheme.TOP_BAR_H + 8
+	arc_hud.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	arc_hud.theme = UiTheme.get_theme()
+	arc_hud.set("minimap", ui.minimap)
+	arc_hud.set("toasts", ui.toasts)
+	$UI.add_child(arc_hud)
 	focus_player()
 	camera_rig.edge_pan = Settings.edge_scroll
 	Settings.changed.connect(_on_settings_changed)
@@ -96,6 +110,7 @@ func _exit_tree() -> void:
 	if Settings.changed.is_connected(_on_settings_changed):
 		Settings.changed.disconnect(_on_settings_changed)
 	Game.ai_enabled = false
+	Game.arc_enabled = false
 	Game.has_view = false
 	if Game.match_ended.is_connected(_on_match_ended):
 		Game.match_ended.disconnect(_on_match_ended)

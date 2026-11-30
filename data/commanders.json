@@ -1,0 +1,75 @@
+{
+	"_comment": "Combat v3 (issue #161): commanders, veterancy and morale cascades. Loaded by Defs.commanders, read through Commander (scripts/sim/commander.gd), BattleSim and Engagement. GDD section 25.",
+	"names": {
+		"_comment": "Each name set pairs titles with first names; Captain / Marshal go with any set.",
+		"sets": [
+			{"titles": ["Sir", "Lord"], "first": ["Aldric", "Bertram", "Cedric", "Edmund", "Godric", "Hugh", "Leofric", "Oswin", "Roland", "Wystan", "Anselm", "Baldwin", "Corwin", "Drogo", "Emeric", "Fulke", "Gerald", "Humbert", "Ivo"]},
+			{"titles": ["Dame", "Lady"], "first": ["Aelfwyn", "Brienne", "Edith", "Gwendolyn", "Isolde", "Maud", "Rowena", "Sibyl", "Wilona", "Yseult", "Jocelyn", "Mathilde", "Elswyth", "Odile"]}
+		],
+		"any_titles": ["Captain", "Marshal"],
+		"epithets": ["the Bold", "the Grey", "Ironhand", "the Younger", "of the Ford", "Halfshield", "the Stern", "Oakheart", "the Red", "Longstride"]
+	},
+
+	"_traits_comment": "Effects by key: shield_wall_taken (x on Shield Wall damage taken), ranged_range / ranged_accuracy / volley_damage (ranged soldiers), march_speed (army march x), raid_loot (raid gold x), structure_damage (x vs gate and wall), morale_threshold (added to the retreat strength), cascade_resist (share of a rout shock ignored), aggressive_dealt / aggressive_taken (x while Aggressive), xp_mult (veterancy and commander XP gain), dealt (x all damage), hp (x soldier hp).",
+	"traits": {
+		"shieldbearer": {"name": "Shieldbearer", "short": "Shield Wall takes 15% less damage and steadies nearby routs", "shield_wall_taken": 0.85, "cascade_resist": 0.15},
+		"hawkeye": {"name": "Hawkeye", "short": "Archers +12% range, +8% accuracy, volleys +10%", "ranged_range": 1.12, "ranged_accuracy": 1.08, "volley_damage": 1.1},
+		"raider": {"name": "Raider", "short": "Marches 10% faster, +20% raid loot", "march_speed": 1.1, "raid_loot": 1.2},
+		"siegewright": {"name": "Siegewright", "short": "+35% damage to gates and walls", "structure_damage": 1.35},
+		"iron_will": {"name": "Iron Will", "short": "Retreats 8% later; rout shocks halved", "morale_threshold": -0.08, "cascade_resist": 0.5},
+		"reckless": {"name": "Reckless", "short": "Aggressive deals +12% more but takes +10% more", "aggressive_dealt": 1.12, "aggressive_taken": 1.1},
+		"drillmaster": {"name": "Drillmaster", "short": "+50% veterancy and XP from battles", "xp_mult": 1.5},
+		"stalwart": {"name": "Stalwart", "short": "Soldiers +6% hp", "hp": 1.06}
+	},
+	"starting_traits": ["shieldbearer", "hawkeye", "raider", "siegewright", "iron_will", "reckless", "drillmaster", "stalwart"],
+	"second_trait_chance": 0.35,
+	"max_level": 5,
+	"_xp_comment": "XP needed to reach level 2..5 (cumulative). A battle gives xp_battle, +xp_win on a win, +xp_per_kill per enemy unit killed (capped at xp_kill_cap). At trait_level the commander picks one more trait.",
+	"xp_levels": [0, 60, 150, 280, 450],
+	"xp_battle": 20,
+	"xp_win": 25,
+	"xp_per_kill": 1.5,
+	"xp_kill_cap": 40,
+	"trait_level": 3,
+	"_level_comment": "Each level above 1 adds this damage x to the army (level 5 = +8%).",
+	"level_dealt": 0.02,
+	"_hire_comment": "The first commander per town is free when an army forms; more are hired at the Military (gold cost x hired so far, capped). Roster cap per owner.",
+	"hire_gold": 40,
+	"hire_gold_step": 20,
+	"roster_cap": 6,
+	"_fate_comment": "The commander rides with a bodyguard soldier (hp x bodyguard_hp). If it falls the commander is killed with fall_kill_chance, else wounded. An army wiped out loses its commander (killed with wipe_kill_chance, else wounded and back home). A losing army's commander is wounded with lose_wound_chance. Wounded commanders sit out wound_time seconds.",
+	"bodyguard_hp": 1.5,
+	"fall_kill_chance": 0.5,
+	"wipe_kill_chance": 0.75,
+	"lose_wound_chance": 0.25,
+	"wound_time": 180.0,
+	"veterancy": {
+		"_comment": "Army veterancy points: +win per battle won, +loss per battle survived otherwise (x commander xp_mult); only when the army killed at least min_kills units. Ranks at thresholds; bonus = damage and hp x (1 + bonus). Recruits join Green and dilute it by headcount.",
+		"ranks": ["Green", "Seasoned", "Veteran", "Elite"],
+		"thresholds": [0.0, 1.0, 2.5, 4.5],
+		"bonus": [0.0, 0.05, 0.1, 0.15],
+		"win": 1.0,
+		"loss": 0.5,
+		"min_kills": 1,
+		"max": 6.0
+	},
+	"callouts": {
+		"_comment": "Floating callouts over near fights (scripts/world/combat_callouts.gd).",
+		"rout": {"text": "ROUT!", "color": "#ff7a3a"},
+		"commander_killed": {"text": "COMMANDER FALLS!", "color": "#ff4a4a"},
+		"commander_wounded": {"text": "COMMANDER WOUNDED", "color": "#ffb02e"}
+	},
+	"morale": {
+		"_comment": "Morale cascades in every live fight with more than one unit group. A group (one unit type of one army) routs when its alive share drops to group_rout_share + its army's shock. Friendly groups within cascade_radius m take cascade_shock (less cascade_resist from an Iron Will / Shieldbearer commander and shield_wall_resist on Shield Wall). Killing a commander adds commander_shock to its whole army. Shock adds army_shock_share of itself to the army retreat strength. Routed soldiers run for rout_time s (free hits) and leave the field alive.",
+		"enabled": true,
+		"group_rout_share": 0.3,
+		"min_group_soldiers": 3,
+		"cascade_radius": 14.0,
+		"cascade_shock": 0.12,
+		"shield_wall_resist": 0.35,
+		"commander_shock": 0.2,
+		"army_shock_share": 0.5,
+		"max_shock": 0.45,
+		"rout_time": 3.0
+	}
+}

@@ -717,6 +717,10 @@ static func picker_options(kind: String, target: String, enemy_id: int = -1) -> 
 			row["eta"] = float(pv.get("eta", 0.0))
 			row["band"] = _band_vs(a.units, enemy.units)
 			row["reason"] = Game.order_block_reason(a.id, Army.Order.HALT, node) if node != "" else "No road ahead"
+			# Combat v3 (issue #161): intercept on the hill, not in the ford.
+			row["terrain"] = String(pv.get("terrain", Terrain.OPEN))
+			if node != "" and row["terrain"] != Terrain.OPEN:
+				row["label"] = "%s · %s" % [row["label"], Terrain.display_name(row["terrain"])]
 		else:
 			var pv: Dictionary = Game.preview_order(a.id, order, target)
 			row["eta"] = float(pv.get("eta", 0.0))

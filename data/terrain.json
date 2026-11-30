@@ -1,0 +1,34 @@
+{
+	"_comment": "Combat v3 (issue #161): terrain at battle sites. Road edges ('a|b', either order) and nodes get a type; unlisted = open field. A battle on a node (a halted interceptor, a town's outskirts) uses the node's type, else the edge's. Sieges fight at the wall and ignore terrain. GDD section 25.",
+	"default": "open",
+	"types": {
+		"open": {"name": "Open field", "short": "No modifiers"},
+		"forest": {"name": "Forest", "short": "Ranged accuracy -30%, no Skirmish kiting", "ranged_accuracy": 0.7, "no_kite": true},
+		"hill": {"name": "Hill", "short": "Defender holds the high ground: +15% damage, archers +15% range", "defender_dealt": 1.15, "defender_ranged_range": 1.15},
+		"ford": {"name": "River ford", "short": "Attackers cross on a narrow front (6 m), -5% damage while wading", "front_half_width": 3.0, "attacker_dealt": 0.95},
+		"bridge": {"name": "Bridge", "short": "Attackers cross on a very narrow front (4 m)", "front_half_width": 2.0}
+	},
+	"nodes": {
+		"wp_w": "hill",
+		"wp_e": "hill",
+		"wp_s_in": "ford",
+		"wp_n_in": "ford",
+		"wp_nw": "forest",
+		"wp_se": "forest",
+		"exchange": "bridge"
+	},
+	"edges": {
+		"player|wp_sw": "forest",
+		"wp_sw|fort_west": "open",
+		"fort_west|wp_nw": "forest",
+		"warlord|wp_ne": "forest",
+		"fort_east|wp_se": "forest",
+		"wp_s|wp_s_in": "ford",
+		"wp_n|wp_n_in": "ford",
+		"wp_w|exchange": "bridge",
+		"exchange|wp_e": "bridge",
+		"player|wp_s": "open",
+		"baron|wp_n": "hill",
+		"wp_ne|fort_east": "hill"
+	}
+}
