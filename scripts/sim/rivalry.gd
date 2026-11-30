@@ -120,6 +120,13 @@ func target_bias(owner: String, target_owner: String) -> float:
 ## "formed" / "ended" / "".
 func update_coalition(clock: float, leader: String, leader_crowns: int, danger: int, ai_owners: Array[String]) -> String:
 	if not coalition.is_empty():
+		# Issue #195: a coalition against a wonder builder lasts its full term.
+		if String(coalition.get("reason", "")) == "wonder":
+			if clock < float(coalition["until"]):
+				return ""
+			coalition = {}
+			_coalition_ready_at = clock + float(cfg().get("coalition_cooldown_s", 300))
+			return "ended"
 		if clock >= float(coalition["until"]) or String(coalition["against"]) != leader or leader_crowns < danger - 1:
 			coalition = {}
 			_coalition_ready_at = clock + float(cfg().get("coalition_cooldown_s", 300))
