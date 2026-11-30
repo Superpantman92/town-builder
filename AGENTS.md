@@ -75,6 +75,8 @@ Run the suite headless from the repo root. `godot` on `PATH` must be 4.7.2 (or s
 
 The script imports the project, runs GUT, and fails if GUT exits non-zero, if it does not report that all tests passed, or if it ran zero tests. A wrong directory or prefix makes GUT exit 0 with nothing executed, so the extra check stays.
 
+The script also fails when the `ObjectDB instances were leaked at exit` count is over `tools/leak_budget.txt` (0, issue #221). A new leak usually means a RefCounted cycle, such as two objects referencing each other or a lambda that captures its owner, or a signal that was never disconnected. `tools/save_fuzz.gd` fuzzes save -> load -> continue against straight runs (see `docs/DETERMINISM.md`).
+
 GUT reads `.gutconfig.json`. Add new tests as `res://tests/test_<feature>.gd` extending `GutTest`.
 
 ## Web export and CI
