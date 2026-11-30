@@ -54,7 +54,7 @@ const ICON_DIR := "res://assets/icons/"
 const ICON_ALIASES := {"place_trade": "trade"}
 ## Main menu / pause menu buttons (C4).
 const MENU_BUTTON := Vector2(280, 56)
-## Right-edge trade offer strip and its Place Trade panel.
+## Crown HUD width and the Place Trade form width.
 const STRIP_W := 208.0
 const TRADE_PANEL_W := 360.0
 
@@ -173,10 +173,14 @@ static func box(fill: Color, border: Color = Color(0, 0, 0, 0), width: int = 0, 
 
 
 static func panel_box() -> StyleBoxFlat:
-	var sb := box(PANEL, FRAME, 1, 10)
+	var sb := box(PANEL, FRAME, 1, 8)
+	sb.border_width_top = 2
+	sb.border_width_bottom = 2
+	sb.border_blend = true
 	sb.set_content_margin_all(GAP)
-	sb.shadow_color = Color(0, 0, 0, 0.35)
-	sb.shadow_size = 6
+	sb.shadow_color = Color(0.02, 0.015, 0.01, 0.55)
+	sb.shadow_offset = Vector2(0, 2)
+	sb.shadow_size = 5
 	return sb
 
 

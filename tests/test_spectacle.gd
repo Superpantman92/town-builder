@@ -137,7 +137,8 @@ func test_royal_title_events_show_distinct_crests() -> void:
 	assert_true(Game.claim_title("player", "marshal"))
 	assert_true(ceremony.visible)
 	assert_eq(ceremony._icon.texture, UiTheme.icon("title_marshal"))
-	assert_string_contains(main.arc_hud.standings.text, "title_marshal.svg")
+	var player_crest: TextureRect = main.arc_hud.standings.get_node("Crowns_player/Icon")
+	assert_eq(player_crest.texture, UiTheme.icon("title_marshal"))
 	Game.clock += LateGame.rule("title_rules", "min_hold_s", 180.0) + 1.0
 	assert_true(Game.contest_title("baron", "marshal"))
 	ceremony._show_next()

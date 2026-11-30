@@ -23,7 +23,7 @@ const STEPS: Array[Dictionary] = [
 	{"id": "report", "title": "Read the battle report", "highlight": "Toasts",
 		"text": "After a fight a report toast appears: click it to see who countered whom. A red banner means an attack is coming: answer with Defend Outskirts, Defend Walls or Meet on road."},
 	{"id": "sell_price", "title": "Set a sell price", "highlight": "Resources",
-		"text": "Click a resource in the top bar and move its sell-price slider: other towns buy your surplus at your price. A Market L1 unlocks the trade board (Trade {trade}, Place Trade {place_trade})."},
+		"text": "Build a Market, then click a resource in the top bar. Set its price and amount, then press Sell to list it."},
 	{"id": "commander", "title": "Hire or level a commander", "highlight": "Actions",
 		"text": "Your first army came with a commander. Click the Military and open Commanders to hire a second, or win battles to level one up (level 3 picks a trait)."},
 	{"id": "crowns", "title": "Watch the crown strip", "highlight": "CrownStrip", "manual": true,

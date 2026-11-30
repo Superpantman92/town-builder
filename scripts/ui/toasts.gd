@@ -14,6 +14,7 @@ func _ready() -> void:
 	name = "Toasts"
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	alignment = BoxContainer.ALIGNMENT_BEGIN
+	add_theme_constant_override("separation", 4)
 	Game.event_logged.connect(push)
 
 
@@ -23,15 +24,29 @@ func _exit_tree() -> void:
 
 
 func push(line: String) -> void:
-	var p := PanelContainer.new()
-	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var l := Label.new()
-	l.text = line
-	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.add_theme_font_size_override("font_size", 12)
-	p.add_child(l)
-	p.set_meta("age", 0.0)
-	add_child(p)
+	var p: PanelContainer = _toast(line)
+	_add_toast(p, LIFETIME)
+
+
+func _toast(line: String) -> PanelContainer:
+	var panel := PanelContainer.new()
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var border: StyleBoxFlat = UiTheme.panel_box()
+	border.set_content_margin_all(6)
+	border.content_margin_top = 4
+	border.content_margin_bottom = 4
+	panel.add_theme_stylebox_override("panel", border)
+	var label := Label.new()
+	label.text = line.replace("\r", " ").replace("\n", " ").strip_edges()
+	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	label.add_theme_font_size_override("font_size", 12)
+	panel.add_child(label)
+	return panel
+
+
+func _add_toast(panel: PanelContainer, lifetime: float) -> void:
+	panel.set_meta("age", LIFETIME - lifetime)
+	add_child(panel)
 	while get_child_count() > MAX_SHOWN:
 		var old: Node = get_child(0)
 		remove_child(old)
@@ -41,31 +56,29 @@ func push(line: String) -> void:
 ## Combat v2: a clickable battle report toast (gold edge for a win, red
 ## for a defeat).
 func push_report(report: Dictionary) -> PanelContainer:
-	var p := PanelContainer.new()
+	var result: String = "Battle report"
+	var color: Color = UiTheme.TEXT
+	match int(report.get("won", -1)):
+		1:
+			result = "Victory"
+			color = UiTheme.GOLD
+		0:
+			result = "Defeat"
+			color = UiTheme.RED
+	var p: PanelContainer = _toast("%s · %s" % [result, String(report.get("title", "Battle"))])
 	p.name = "ReportToast"
 	p.mouse_filter = Control.MOUSE_FILTER_STOP
 	p.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	p.tooltip_text = "Open the battle report"
-	var l := Label.new()
-	l.text = BattleReport.toast_text(report) + "  [Open report]"
-	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.add_theme_font_size_override("font_size", 12)
-	match int(report.get("won", -1)):
-		1:
-			l.add_theme_color_override("font_color", UiTheme.GOLD)
-		0:
-			l.add_theme_color_override("font_color", Color(1.0, 0.55, 0.5))
-	p.add_child(l)
-	p.set_meta("age", LIFETIME - REPORT_LIFETIME)
+	var label: Label = p.get_child(0)
+	label.add_theme_color_override("font_color", color)
+	var border: StyleBoxFlat = p.get_theme_stylebox("panel")
+	border.border_color = color
 	p.gui_input.connect(func(ev: InputEvent) -> void:
 		var mb := ev as InputEventMouseButton
 		if mb != null and mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
 			report_clicked.emit(report))
-	add_child(p)
-	while get_child_count() > MAX_SHOWN:
-		var old: Node = get_child(0)
-		remove_child(old)
-		old.queue_free()
+	_add_toast(p, REPORT_LIFETIME)
 	return p
 
 

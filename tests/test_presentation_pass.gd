@@ -91,7 +91,7 @@ func test_live_overlay_rects_do_not_overlap_at_requested_view_sizes() -> void:
 		viewport.size = dims
 		await wait_process_frames(5)
 		var view := Rect2(Vector2.ZERO, Vector2(dims))
-		var layout: Array[Control] = [main.ui.top_bar, main.arc_hud, main.ui.trade_strip, main.lord_feed,
+		var layout: Array[Control] = [main.ui.top_bar, main.arc_hud, main.lord_feed,
 			main.tips_card, main.banner, main.combat_alert, main.ui.battle_panel, main.ui.build_button, main.ui.panel]
 		var rects: Array[Rect2] = []
 		for control: Control in layout:
@@ -99,8 +99,6 @@ func test_live_overlay_rects_do_not_overlap_at_requested_view_sizes() -> void:
 			var rect: Rect2 = control.get_global_rect()
 			if main._left_rail.is_ancestor_of(control):
 				rect = rect.intersection(main._left_rail.get_global_rect())
-			elif main._right_rail.is_ancestor_of(control):
-				rect = rect.intersection(main._right_rail.get_global_rect())
 			if rect.has_area():
 				assert_true(view.grow(1.0).encloses(rect), "%s fits %s (%s)" % [control.name, dims, rect])
 			rects.append(rect)
@@ -117,7 +115,7 @@ func test_touch_tap_drag_pinch_and_hold_use_match_commands() -> void:
 	var main: Node3D = _match(Vector2i(840, 420))
 	window.content_scale_size = previous
 	await wait_process_frames(3)
-	assert_true(main._right_rail.get_global_rect().encloses(main.arc_hud.strip.get_global_rect()),
+	assert_true(main.arc_hud.get_global_rect().encloses(main.arc_hud.strip.get_global_rect()),
 		"the crown standings are readable in touch landscape")
 	assert_false(main.ui.build_button.get_global_rect().intersects(main.ui.minimap.get_global_rect()))
 	var rig: CameraRig = main.camera_rig
@@ -160,7 +158,7 @@ func test_touch_tap_drag_pinch_and_hold_use_match_commands() -> void:
 	main.ui.enter_build_mode()
 	await wait_process_frames(4)
 	var notice: Rect2 = main.ui.build_bar.get_global_rect()
-	assert_false(notice.intersects(main._right_rail.get_global_rect()))
+	assert_false(notice.intersects(main.arc_hud.get_global_rect()))
 	assert_false(notice.intersects(main._left_rail.get_global_rect()))
 	assert_false(notice.intersects(main.ui.grid.get_global_rect()))
 
@@ -261,20 +259,24 @@ func test_build_queue_and_trade_rows_fit_at_presentation_sizes() -> void:
 		_assert_fits(ui._queue_scroll)
 		_assert_disjoint(ui._queue_scroll, town_card)
 
+		ui.open_modal("trade")
+		await wait_process_frames(3)
 		var rates: Array[Control] = []
 		for resource: String in ["wood", "stone", "iron", "grain"]:
-			var row: Control = ui.trade_strip.find_child("BuyPrice_" + resource, true, false)
+			var row: Control = ui.modal.trade_board.find_child("BuyPrice_" + resource, true, false)
 			var price: Label = row.get_node("Rate_" + resource)
 			assert_true(row.get_global_rect().encloses(price.get_global_rect()))
-			var rail: Rect2 = main._right_rail.get_global_rect().grow(1)
-			assert_gte(row.get_global_rect().position.x, rail.position.x)
-			assert_lte(row.get_global_rect().end.x, rail.end.x)
+			var board: Rect2 = ui.modal.trade_board.get_global_rect().grow(1)
+			assert_gte(row.get_global_rect().position.x, board.position.x)
+			assert_lte(row.get_global_rect().end.x, board.end.x)
 			assert_gte(price.get_theme_font_size("font_size"), 16)
 			if not rates.is_empty():
 				_assert_disjoint(rates.back(), row)
-				assert_almost_eq(price.get_global_rect().end.x, rates[0].get_node("Rate_wood").get_global_rect().end.x, 1.0)
+				if rates.size() >= 2:
+					var matching: Label = rates[rates.size() - 2].get_child(-1)
+					assert_almost_eq(price.get_global_rect().end.x, matching.get_global_rect().end.x, 1.0)
 			rates.append(row)
-		var card: TradeOfferCard = ui.trade_strip._tiles[int(offer["id"])]
+		var card: TradeOfferCard = ui.modal.trade_board._tiles[int(offer["id"])]
 		_assert_disjoint(card._give, card._get)
 		assert_true(card._give_icon.visible and card._get_icon.visible)
 		assert_true(card.get_global_rect().grow(1).encloses(card._content.get_global_rect()))
@@ -290,14 +292,80 @@ func test_build_queue_and_trade_rows_fit_at_presentation_sizes() -> void:
 		assert_eq(town.queue.size(), 1)
 		var woodcutter: Dictionary = ui.modal.build_tab._rows["woodcutter"]
 		var label: Label = woodcutter["title"]
-		assert_string_starts_with(label.text, "Woodcutter")
-		assert_eq(label.text_overrun_behavior, TextServer.OVERRUN_NO_TRIMMING)
-		assert_true(label.autowrap_mode != TextServer.AUTOWRAP_OFF)
-		assert_eq(UiAccessibility.text_for(label), label.text)
-		_assert_disjoint(label, woodcutter["info"])
+		assert_eq(label.text, "Woodcutter")
+		assert_eq(label.get_line_count(), 1)
+		assert_eq((woodcutter["badge"] as Label).text, "L1")
+		assert_string_contains((woodcutter["card"] as Control).tooltip_text, "Production")
+		_assert_disjoint(label, woodcutter["cost"])
 		ui.modal.hide()
 	Settings.text_scale = text_scale
 	Settings._accessibility.refresh()
+
+
+func test_build_grid_pages_show_complete_cards_at_narrow_size() -> void:
+	var text_scale: float = Settings.text_scale
+	Settings.text_scale = Settings.TEXT_SCALE_MAX
+	Settings._accessibility.refresh()
+	var main: Node3D = _match(Vector2i(853, 480))
+	var tab: BuildTab = main.ui.modal.build_tab
+	var town: Town = Game.player_town()
+	for i: int in town.plots.size():
+		if bool(town.plots[i]["inside"]) and town.plots[i]["building"] == "":
+			main.ui.open_modal("build")
+			tab.show_plot(i)
+			break
+	await wait_process_frames(5)
+	assert_true(tab.find_children("*", "ScrollContainer", true, false).is_empty())
+	var military: Dictionary = tab._rows["military"]
+	assert_eq((military["title"] as Label).text, "Military")
+	assert_eq((military["badge"] as Label).text, "L1")
+	assert_string_contains((military["card"] as Control).tooltip_text, "shared queue")
+	var seen: Dictionary = {}
+	while true:
+		for id: String in tab._rows:
+			var card: Control = tab._rows[id]["card"]
+			if card.visible:
+				assert_false(seen.has(id))
+				seen[id] = true
+				assert_true(tab.get_global_rect().encloses(card.get_global_rect()), "%s fully visible" % id)
+				var title: Label = tab._rows[id]["title"]
+				assert_gte(title.size.x, title.get_minimum_size().x, "%s shows the whole name" % id)
+				_assert_disjoint(title, tab._rows[id]["badge"])
+				if tab._pager.visible:
+					_assert_disjoint(card, tab._pager)
+		if tab._next.disabled:
+			break
+		tab._next.pressed.emit()
+		await wait_process_frames(3)
+	assert_eq(seen.size(), tab._rows.size())
+	Settings.text_scale = text_scale
+	Settings._accessibility.refresh()
+
+
+func test_sell_popover_leaves_notifications_and_attack_banner_clear() -> void:
+	var main: Node3D = _match(Vector2i(1280, 720))
+	var top: Control = main.ui.top_bar
+	Game.player_town().set_level("market", 1)
+	main.ui.toasts.push("Training complete")
+	await wait_process_frames(3)
+	var starting_y: float = main._left_rail.position.y
+	top.call("_open_sell", "wood")
+	await wait_process_frames(2)
+	var sell: Rect2 = top.sell_popover_rect()
+	assert_gt(main._left_rail.position.y, starting_y)
+	assert_false(sell.intersects(main._left_rail.get_global_rect()))
+	top.close_popovers()
+	await wait_process_frames(2)
+	assert_eq(main._left_rail.position.y, starting_y)
+
+	Game.town("merchant").units["footman"] = 5
+	assert_not_null(Game.send_army("merchant", "player", {"footman": 3}, Army.Mode.RAID))
+	await wait_process_frames(2)
+	assert_true(main.banner.visible)
+	assert_true(top.get_global_rect().end.y < main.banner.get_global_rect().end.y)
+	top.call("_open_sell", "grain")
+	await wait_process_frames(2)
+	assert_false(top.sell_popover_rect().intersects(main.banner.get_global_rect()))
 
 
 func _assert_fits(control: Control) -> void:

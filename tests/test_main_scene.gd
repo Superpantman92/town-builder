@@ -33,7 +33,7 @@ func test_main_scene_builds_world_and_ui() -> void:
 	assert_not_null(ui.get_node("CommandPanel/Zones/MinimapZone/Minimap"))
 	assert_not_null(ui.queue_chips)
 	assert_not_null(ui.toasts)
-	assert_not_null(ui.trade_strip)
+	assert_not_null(ui.modal.trade_board)
 	assert_not_null(ui.get_node("PlaceTradePanel"))
 
 
@@ -191,7 +191,7 @@ func test_place_trade_is_visible_from_the_start_and_esc_closes_it() -> void:
 	assert_false((ui.buttons["place_trade"] as ActionButton).disabled, "Market L1 unlocks Place Trade")
 	(ui.buttons["place_trade"] as ActionButton).pressed.emit()
 	assert_true(ui.place_trade_panel.visible, "the right-side panel opens")
-	assert_false(ui.trade_strip.visible, "the strip steps aside while placing")
+	assert_false(ui.modal.trade_board.is_visible_in_tree(), "the Market remains closed from a shortcut")
 	var place_button: Button = ui.place_trade_panel.find_child("PlaceButton", true, false)
 	assert_not_null(place_button, "the panel has its Place Trade button")
 	place_button.pressed.emit()
@@ -200,33 +200,33 @@ func test_place_trade_is_visible_from_the_start_and_esc_closes_it() -> void:
 	assert_gt(int(offer["lots_total"]), 0)
 	assert_true(ui.handle_key(KEY_ESCAPE), "Esc closes Place Trade")
 	assert_false(ui.place_trade_panel.visible)
-	assert_true(ui.trade_strip.visible)
-	ui.trade_strip.call("refresh")
-	assert_not_null(ui.trade_strip.find_child("Offer%d" % int(offer["id"]), true, false), "offer tile appears")
+	assert_false(ui.modal.trade_board.is_visible_in_tree(), "the HUD has no list of offers")
+	ui.open_modal("trade")
+	ui.modal.trade_board.call("refresh")
+	assert_not_null(ui.modal.trade_board.find_child("Offer%d" % int(offer["id"]), true, false), "offer tile appears")
 	Game.paused = false
 
 
-func test_trade_tab_has_a_place_trade_button() -> void:
+func test_market_offer_form_returns_to_the_board() -> void:
 	var main: Node3D = _main()
 	await wait_process_frames(1)
 	Game.paused = true
 	var ui: Control = main.ui
+	Game.player_town().set_level("market", 1)
 	ui.open_modal("trade")
 	await wait_process_frames(1)
-	var found: bool = false
-	for b: Node in ui.modal.trade_tab.find_children("*", "Button", true, false):
-		if (b as Button).text == "Place Trade":
-			found = true
-			(b as Button).pressed.emit()
-			break
-	assert_true(found, "the Trade tab exposes Place Trade")
-	assert_true(ui.place_trade_panel.visible, "it opens the right-side panel")
+	var place: Button = ui.modal.trade_board.find_child("Place", true, false)
+	assert_true(place.is_visible_in_tree())
+	place.pressed.emit()
+	assert_true(ui.place_trade_panel.visible, "the Market opens the offer form")
 	await wait_for_signal(ui.modal.visibility_changed, 0.5)
-	assert_false(ui.modal.visible, "the centred modal steps aside")
+	assert_false(ui.modal.visible)
+	assert_true(ui.handle_key(KEY_ESCAPE))
+	assert_true(ui.modal.trade_board.is_visible_in_tree(), "Esc returns to the offers")
 	Game.paused = false
 
 
-func test_offer_strip_click_buys_one_lot() -> void:
+func test_market_offer_click_buys_one_lot() -> void:
 	var main: Node3D = _main()
 	await wait_process_frames(1)
 	Game.paused = true
@@ -237,9 +237,10 @@ func test_offer_strip_click_buys_one_lot() -> void:
 	Game.player_town().stock["stone"] = 100.0
 	var offer: Dictionary = Game.place_trade_offer("merchant", "wood", "stone", Vector2i(1, 1), 5.0)
 	assert_false(offer.is_empty())
-	ui.trade_strip.call("refresh")
+	ui.open_modal("trade")
+	ui.modal.trade_board.call("refresh")
 	await wait_process_frames(1)
-	var tile: Button = ui.trade_strip.find_child("Offer%d" % int(offer["id"]), true, false)
+	var tile: Button = ui.modal.trade_board.find_child("Offer%d" % int(offer["id"]), true, false)
 	assert_not_null(tile, "the AI offer has a strip tile")
 	var p: Town = Game.player_town()
 	var wood_before: float = float(p.stock["wood"])
@@ -254,7 +255,7 @@ func test_offer_strip_click_buys_one_lot() -> void:
 	assert_eq(int(offer["lots_left"]), 4, "one lot ticked off")
 	assert_eq(Sfx.trades, chimes + 1, "trade chime")
 	var leaving: TradeCardMotion = tile.get_parent()
-	var next: TradeOfferCard = ui.trade_strip._tiles[int(offer["id"])]
+	var next: TradeOfferCard = ui.modal.trade_board._tiles[int(offer["id"])]
 	assert_ne(next.button, tile, "the next lot has a fresh card")
 	assert_true(leaving._deal_flash.visible, "the accepted card flashes before closing")
 	next.button.pressed.emit()

@@ -18,12 +18,17 @@ func test_layout_hooks() -> void:
 	var main: Node3D = _main()
 	await wait_process_frames(2)
 	var ui: Control = main.ui
-	var strip: Control = ui.trade_strip
-	var column: Control = strip.get_node("Column")
-	assert_lte(column.size.x, strip.size.x, "the trade header fits inside its strip")
+	assert_false(ui.modal.trade_board.is_visible_in_tree())
+	assert_true(ui.modal.is_ancestor_of(ui.modal.trade_board))
+	assert_false(ui.build_button.get_global_rect().intersects(main.arc_hud.get_global_rect()))
 	assert_not_null(ui.get_node("CommandPanel/Zones/Portrait/TownCard"), "bottom-left town card")
 	assert_not_null(ui.get_node("CommandPanel/Zones/Portrait/QueueBar"), "queue bar under the card")
-	assert_not_null(ui.get_node("CommandPanel/Zones/MinimapZone/Frame"), "framed minimap")
+	var frame: Control = ui.get_node("CommandPanel/Zones/MinimapZone/Frame")
+	var viewport_frame: Control = ui.get_node("ViewportFrame")
+	assert_eq(frame.mouse_filter, Control.MOUSE_FILTER_IGNORE)
+	assert_eq(viewport_frame.mouse_filter, Control.MOUSE_FILTER_IGNORE)
+	assert_eq(frame.get_global_rect(), ui.minimap.get_global_rect())
+	assert_eq(viewport_frame.get_global_rect(), ui.get_viewport_rect())
 	var crest: TextureRect = ui.find_child("Crest", true, false)
 	assert_not_null(crest.texture, "crest is an SVG icon, not a glyph")
 	for n: String in ["ArmiesButton", "DiplomacyButton", "LogButton", "MenuButton"]:
@@ -70,9 +75,9 @@ func test_build_window_tabs_and_cards() -> void:
 		assert_eq(tabs.is_tab_hidden(i), not (id in ["build", "info"]), "Build | Info only: " + id)
 	assert_eq(ui.modal._title.text, "BUILD")
 	var th: Dictionary = ui.modal.build_tab._rows["town_hall"]
-	assert_string_contains((th["title"] as Label).text, "Town Hall")
-	assert_string_contains((th["title"] as Label).text, "L1/")
-	assert_string_starts_with((th["cost"] as Label).text, "Next: ")
+	assert_eq((th["title"] as Label).text, "Town Hall")
+	assert_eq((th["badge"] as Label).text, "L1")
+	assert_true((th["cost"] as Control).visible)
 	var b: Button = th["button"]
 	assert_eq(b.theme_type_variation, "GoldButton")
 	# A blocked card keeps a short action label and explains the reason on hover.
@@ -166,9 +171,10 @@ func test_trade_board_place_and_dismiss() -> void:
 	await wait_process_frames(1)
 	Game.paused = true
 	var ui: Control = main.ui
-	var strip: Control = ui.trade_strip
+	var strip: Control = ui.modal.trade_board
 	Game.player_town().set_level("market", 1)
 	Game.town("merchant").set_level("market", 1)
+	ui.open_modal("trade")
 	(strip.find_child("Place", true, false) as Button).pressed.emit()
 	assert_true(ui.place_trade_panel.visible, "Place opens the Place Trade panel")
 	ui.close_place_trade()
@@ -251,7 +257,7 @@ func test_plot_opens_the_build_grid_with_reasons() -> void:
 	for b: String in ["quarry", "iron_mine", "farm"]:
 		assert_true(tab._rows.has(b), b)
 	assert_string_contains(tab._header.text, "Outside the walls")
-	assert_string_contains(tab._zone_note.text, "Inside the walls only")
+	assert_string_contains(tab._header.tooltip_text, "Can be raided")
 	var coins: int = Sfx.coins
 	(tab._rows["woodcutter"]["button"] as Button).pressed.emit()
 	assert_eq(Sfx.coins, coins + 1, "queuing construction plays one clink")
@@ -264,3 +270,20 @@ func test_plot_opens_the_build_grid_with_reasons() -> void:
 	assert_false(tab._rows.has("woodcutter"), "production goes outside: not offered inside")
 	assert_string_starts_with((tab._rows["siege_workshop"]["button"] as Button).tooltip_text, "Plots 8/8")
 	Game.paused = false
+
+
+func test_toasts_stay_on_one_line_and_cap_the_stack() -> void:
+	var toasts: VBoxContainer = preload("res://scripts/ui/toasts.gd").new()
+	add_child_autofree(toasts)
+	toasts.size.x = 180.0
+	for i: int in 7:
+		toasts.push("Build finished\n%s" % "More detail. ".repeat(i + 1))
+	await wait_process_frames(2)
+	assert_eq(toasts.get_child_count(), 4)
+	assert_eq(toasts.size.x, 180.0)
+	for panel: PanelContainer in toasts.get_children():
+		var label: Label = panel.get_child(0)
+		assert_eq(label.get_line_count(), 1)
+		assert_false(label.text.contains("\n"))
+		assert_eq(label.mouse_filter, Control.MOUSE_FILTER_IGNORE)
+		assert_eq(panel.mouse_filter, Control.MOUSE_FILTER_IGNORE)
