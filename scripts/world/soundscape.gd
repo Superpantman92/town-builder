@@ -94,7 +94,7 @@ static func emitters(game: Node, night: float) -> Array[Dictionary]:
 		var kind: String = String(game.roads.nodes[id]["kind"])
 		if kind == "exchange":
 			out.append({"kind": "market", "pos": game.roads.position_of(id), "gain": float(kind_cfg("market").get("gain", 0.28))})
-		match Terrain.of_node(id):
+		match Terrain.of_node(id, game.roads):
 			"hill":
 				out.append({"kind": "wind", "pos": game.roads.position_of(id), "gain": float(kind_cfg("wind").get("gain", 0.3))})
 			"ford", "bridge":

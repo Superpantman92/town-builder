@@ -29,6 +29,10 @@ var tut: Control
 var tips_card: Control
 var arc_hud: Control
 var lord_feed: LordFeed
+var _left_rail: ScrollContainer
+var _right_rail: ScrollContainer
+var _left_cards: VBoxContainer
+var _right_cards: VBoxContainer
 ## Issue #177: day / night + winter look, ambient soundscape, map overlay.
 var atmosphere: Atmosphere
 var soundscape: Soundscape
@@ -37,9 +41,11 @@ var hover_card: HoverCard
 ## Issue #170: real seconds of unpaused play since the last autosave.
 var autosave_timer: float = 0.0
 var _js_visibility: Variant = null
+var _touch := TouchMap.new()
 
 
 func _ready() -> void:
+	TouchMap.configure_view(get_tree().root)
 	Game.ai_enabled = true
 	# Issue #164: crowns, world events and AI rivalry run in real matches.
 	Game.arc_enabled = true
@@ -60,7 +66,13 @@ func _ready() -> void:
 	route_preview = RoutePreview.new()
 	route_preview.name = "RoutePreview"
 	add_child(route_preview)
+	_left_rail = _overlay_rail("WestHud")
+	_right_rail = _overlay_rail("EastHud")
+	_left_cards = _left_rail.get_child(0)
+	_right_cards = _right_rail.get_child(0)
 	ui = MatchUI.new()
+	ui.trade_parent = _right_cards
+	ui.toast_parent = _left_cards
 	ui.camera_rig = camera_rig
 	ui.route_preview = route_preview
 	$UI.add_child(ui)
@@ -75,30 +87,16 @@ func _ready() -> void:
 			_on_build_mode_changed(true))
 	Game.build_started.connect(_on_build_started)
 	banner = WarningBanner.new()
-	# Placed every frame by layout_overlays() (issue #167: no overlap with the
-	# crown strip, tutorial card or tips at 1280x720 / 150% UI scale).
-	banner.position = Vector2(0, UiTheme.TOP_BAR_H + 6.0)
 	banner.theme = UiTheme.get_theme()
 	$UI.add_child(banner)
 	combat_alert = preload("res://scripts/ui/combat_alert.gd").new()
 	$UI.add_child(combat_alert)
+	combat_alert.set_anchors_preset(Control.PRESET_TOP_LEFT, true)
 	tut = Tutorial.new()
-	# Town-card width so it clears the centred Build window (Phase D).
-	tut.offset_left = 10.0
-	tut.offset_right = 10.0 + UiTheme.CARD_W
-	tut.offset_top = UiTheme.TOP_BAR_H + 8.0
-	tut.theme = UiTheme.get_theme()
-	$UI.add_child(tut)
-	# Issue #167: advisor tips and the grain warning, bottom-left above the HUD.
+	_left_cards.add_child(tut)
+	tut.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	tips_card = preload("res://scripts/ui/advisor_tip_card.gd").new()
-	tips_card.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	tips_card.offset_left = 10.0
-	tips_card.offset_right = 10.0 + UiTheme.CARD_W + 40.0
-	tips_card.offset_bottom = -UiTheme.PANEL_H - 12.0
-	tips_card.offset_top = tips_card.offset_bottom - 10.0
-	tips_card.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	tips_card.theme = UiTheme.get_theme()
-	$UI.add_child(tips_card)
+	_left_cards.add_child(tips_card)
 	var end := EndScreen.new()
 	end.anchor_left = 0.5
 	end.anchor_right = 0.5
@@ -114,26 +112,18 @@ func _ready() -> void:
 	$UI.add_child(end)
 	Game.match_ended.connect(_on_match_ended)
 	arc_hud = preload("res://scripts/ui/arc_hud.gd").new()
-	arc_hud.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-	arc_hud.offset_left = -UiTheme.STRIP_W - 330
-	arc_hud.offset_right = -UiTheme.STRIP_W - 8
-	arc_hud.offset_top = UiTheme.TOP_BAR_H + 8
-	arc_hud.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	arc_hud.theme = UiTheme.get_theme()
 	arc_hud.set("minimap", ui.minimap)
-	arc_hud.set("toasts", ui.toasts)
-	$UI.add_child(arc_hud)
-	# Issue #173: lord messages + AI proposal card, left edge below the tutorial.
+	_right_cards.add_child(arc_hud)
+	_right_cards.move_child(arc_hud, 0)
 	lord_feed = LordFeed.new()
-	lord_feed.anchor_top = 0.3
-	lord_feed.anchor_bottom = 0.3
-	lord_feed.offset_left = 10.0
-	lord_feed.offset_right = 10.0 + UiTheme.CARD_W + 30.0
-	lord_feed.theme = UiTheme.get_theme()
-	$UI.add_child(lord_feed)
+	_left_cards.add_child(lord_feed)
+	_left_cards.move_child(ui.toasts, -1)
 	hover_card = HoverCard.new()
 	hover_card.theme = UiTheme.get_theme()
 	$UI.add_child(hover_card)
+	var map_extent: float = Game.map_extent()
+	camera_rig.bounds = maxf(camera_rig.bounds, map_extent)
+	camera_rig.max_distance *= map_extent / MapGen.BASE_EXTENT
 	focus_player()
 	camera_rig.edge_pan = Settings.edge_scroll
 	Settings.changed.connect(_on_settings_changed)
@@ -141,6 +131,9 @@ func _ready() -> void:
 		Game.loaded_from_save = false
 		Game.log_event("Match loaded (%s)" % Game.format_clock(Game.clock))
 	_hook_tab_hide()
+	_touch.tapped.connect(_map_click.bind(MOUSE_BUTTON_LEFT))
+	_touch.held.connect(_map_click.bind(MOUSE_BUTTON_RIGHT))
+	_touch.moved.connect(camera_rig.touch_move)
 	if Game.stress_test or StressTest.should_auto_start():
 		Game.stress_test = false
 		StressTest.consumed = true
@@ -227,6 +220,8 @@ func autosave_now() -> String:
 
 ## Autosave when the window loses focus or the browser tab is hidden.
 func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		_touch.cancel()
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_CLOSE_REQUEST:
 		if is_inside_tree() and autosave_timer > 5.0:
 			autosave_now()
@@ -249,24 +244,97 @@ func _process(delta: float) -> void:
 	Game.view_point = camera_rig.position
 	Game.has_view = true
 	layout_overlays()
+	if ui.overlay_open() or Game.match_over:
+		_touch.cancel()
+	else:
+		_touch.tick(delta)
 
 
-## Keeps the attack banner in the free map band: right of the tutorial card,
-## left of the crown strip / toasts, below whatever it would still cover.
+
+## Both sidebars scroll when event cards or trade controls need more space.
+func _overlay_rail(rail_name: String) -> ScrollContainer:
+	var rail := ScrollContainer.new()
+	rail.name = rail_name
+	rail.theme = UiTheme.get_theme()
+	rail.mouse_filter = Control.MOUSE_FILTER_PASS
+	rail.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	var cards := VBoxContainer.new()
+	cards.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cards.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cards.add_theme_constant_override("separation", UiTheme.GAP)
+	rail.add_child(cards)
+	$UI.add_child(rail)
+	return rail
+
+
+## Keep the sidebars, center notices and live battle within the map band.
 func layout_overlays() -> Rect2:
 	if banner == null:
 		return Rect2()
-	var view: Vector2 = banner.get_viewport_rect().size
-	var left: float = tut.get_global_rect().end.x if tut.visible else 0.0
-	var right: float = arc_hud.get_global_rect().position.x if arc_hud.visible else view.x - UiTheme.STRIP_W - 8.0
-	var blockers: Array[Rect2] = []
-	for c: Control in [tut, arc_hud, tips_card, combat_alert]:
-		if c != null and c.visible:
-			blockers.append(c.get_global_rect())
-	var want := Vector2(520.0, banner.get_combined_minimum_size().y)
-	var r: Rect2 = OverlayLayout.banner_rect(view, want, UiTheme.TOP_BAR_H + 6.0, left, right, blockers)
-	banner.position = r.position
-	banner.size = Vector2(r.size.x, 0.0)
+	var view: Vector2 = ui.get_viewport_rect().size
+	var modals: bool = ui.overlay_open()
+	_left_rail.visible = not modals
+	_right_rail.visible = not modals
+	banner.mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_DISABLED if modals else Control.MOUSE_BEHAVIOR_INHERITED
+	var gap: float = UiTheme.GAP
+	var top: float = ui.top_bar.get_global_rect().end.y + gap
+	var bottom: float = ui.panel.get_global_rect().position.y - gap
+	var left_bottom: float = bottom
+	var right_bottom: float = bottom
+	if TouchMap.available():
+		# The touch command panel is transparent between its three groups.
+		# Each column can use the map space above the control in its own lane.
+		left_bottom = ui.panel.get_node("Zones/Portrait").get_global_rect().position.y - gap
+		right_bottom = ui.minimap.get_global_rect().position.y - gap
+		bottom = ui.grid.get_global_rect().position.y - gap
+	var width_left: float = clampf(view.x - 620.0, 184.0, 304.0)
+	var width_right: float = UiTheme.STRIP_W if view.x >= 820.0 else 184.0
+	var right_x: float = view.x - width_right - gap
+	_right_rail.position = Vector2(right_x, top)
+	var build_height: float = ui.build_button.get_combined_minimum_size().y
+	ui.build_button.position = Vector2(right_x, maxf(top, right_bottom - build_height))
+	ui.build_button.size = Vector2(width_right, build_height)
+	var right_height: float = maxf(0.0, right_bottom - top - build_height - gap)
+	_right_rail.size = Vector2(width_right, right_height)
+	ui.trade_strip.custom_minimum_size.y = maxf(ui.trade_strip.minimum_board_height(),
+		right_height - arc_hud.size.y - gap)
+
+	var center_left: float = width_left + gap * 2.0
+	var center_width: float = maxf(0.0, right_x - gap - center_left)
+	for notice: Control in [ui.build_bar, ui.hint]:
+		if not notice.visible:
+			continue
+		var width: float = minf(600.0 if notice == ui.build_bar else 440.0, center_width)
+		notice.size = Vector2(width, 0.0)
+		notice.position = Vector2(center_left + (center_width - width) / 2.0, maxf(top, bottom - notice.size.y))
+		bottom = notice.position.y - gap
+	var want := Vector2(minf(520.0, center_width), banner.get_combined_minimum_size().y)
+	var banner_rect: Rect2 = OverlayLayout.banner_rect(view, want, top, center_left - gap, right_x, [])
+	banner.responses_fit(banner_rect.size.x)
+	banner.position = banner_rect.position
+	banner.size = Vector2(banner_rect.size.x, 0.0)
+	var r: Rect2 = banner.get_rect()
+	var below_banner: float = r.end.y + gap if banner.visible and not modals else top
+	var left_top: float = top
+	if combat_alert.visible:
+		var needs_room: bool = ui.battle_panel.visible and bottom - below_banner < 200.0
+		combat_alert.fit_width(width_left if needs_room else center_width)
+		var flash: Vector2 = combat_alert.size
+		if needs_room:
+			combat_alert.position = Vector2(gap, top)
+			left_top += flash.y + gap
+		else:
+			combat_alert.position.x = clampf((view.x - flash.x) / 2.0, center_left,
+				maxf(center_left, center_left + center_width - flash.x))
+			combat_alert.position.y = below_banner if ui.battle_panel.visible else clampf(
+				(view.y - flash.y) / 2.0, below_banner, maxf(below_banner, bottom - flash.y))
+			below_banner = combat_alert.position.y + flash.y + gap
+	_left_rail.position = Vector2(gap, left_top)
+	_left_rail.size = Vector2(width_left, clampf(_left_cards.get_combined_minimum_size().y, 0.0, maxf(left_bottom - left_top, 0.0)))
+	if ui.battle_panel.visible:
+		var battle_width: float = minf(420.0, center_width)
+		ui.battle_panel.fit_map_band(Rect2(center_left + center_width - battle_width, below_banner,
+			battle_width, maxf(0.0, bottom - below_banner)))
 	return r
 
 
@@ -392,6 +460,17 @@ static func road_node_at(ground: Vector3, radius: float = 14.0) -> String:
 	return best
 
 
+# Catch the rest of a map gesture before GUI picking, even if a finger crosses a card.
+# Contacts that start on controls stay with Godot's native UI touch handling.
+func _input(event: InputEvent) -> void:
+	if event is InputEventScreenDrag and _touch.active(event.index):
+		_touch.drag(event.index, event.position)
+		get_viewport().set_input_as_handled()
+	elif event is InputEventScreenTouch and not event.pressed and _touch.active(event.index):
+		_touch.release(event.index, event.position, event.canceled)
+		get_viewport().set_input_as_handled()
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		var key: int = (event as InputEventKey).keycode
@@ -409,6 +488,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		# A centred modal / picker / pause menu owns the screen: do not let a
 		# stray map click change the selection (and the form's target) behind it.
 		return
+	elif event is InputEventScreenTouch and event.pressed and not Game.match_over:
+		_touch.press(event.index, event.position)
+		get_viewport().set_input_as_handled()
+	elif event.device == InputEvent.DEVICE_ID_EMULATION:
+		# Emulated mouse clicks belong to Controls. Map taps resolve on release.
+		return
 	elif event is InputEventMouseMotion and ui.build_mode:
 		var mm := event as InputEventMouseMotion
 		var i: int = managed_plot_at(camera_rig.ground_at(mm.position))
@@ -420,28 +505,30 @@ func _unhandled_input(event: InputEvent) -> void:
 		# Issue #177: hover card over enemy / neutral towns and forts.
 		var pos: Vector2 = (event as InputEventMouseMotion).position
 		hover_card.show_for(world.site_at(camera_rig.ground_at(pos), 20.0), pos)
-	elif event is InputEventMouseButton:
-		var mb := event as InputEventMouseButton
-		if not mb.pressed:
-			return
-		var ground: Vector3 = camera_rig.ground_at(mb.position)
-		if ui.build_mode and mb.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
-			_build_mode_click(mb.button_index, ground)
-			get_viewport().set_input_as_handled()
-			return
-		if mb.button_index == MOUSE_BUTTON_RIGHT:
-			if ui.pending != "":
-				ui.cancel_target()
-			else:
-				ui.right_click(world.site_at(ground), road_node_at(ground))
-		elif mb.button_index == MOUSE_BUTTON_LEFT:
-			if ui.pending != "":
-				ui.click_target(world.site_at(ground))
-				return
-			ui.select(selection_at(ground))
-			var battle: int = engagement_at(ground)
-			if battle >= 0:
-				ui.open_battle_panel(battle)
+	elif event is InputEventMouseButton and event.pressed:
+		_map_click(event.position, event.button_index)
+
+
+func _map_click(at: Vector2, button: MouseButton) -> void:
+	if ui.overlay_open() or Game.match_over or button not in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
+		return
+	var ground: Vector3 = camera_rig.ground_at(at)
+	if ui.build_mode:
+		_build_mode_click(button, ground)
+		get_viewport().set_input_as_handled()
+		return
+	if button == MOUSE_BUTTON_RIGHT:
+		if ui.pending != "":
+			ui.cancel_target()
+		else:
+			ui.right_click(world.site_at(ground), road_node_at(ground))
+	elif ui.pending != "":
+		ui.click_target(world.site_at(ground))
+	else:
+		ui.select(selection_at(ground))
+		var battle: int = engagement_at(ground)
+		if battle >= 0:
+			ui.open_battle_panel(battle)
 
 
 ## Issue #170: visible engagement whose ring contains a ground point, or -1.

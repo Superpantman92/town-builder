@@ -40,7 +40,7 @@ func _init(p_title: String = "", p_size: Vector2 = Vector2(720, 480)) -> void:
 	UiTheme.set_button_icon(close_button, "close")
 	close_button.tooltip_text = "Close (Esc)"
 	close_button.focus_mode = Control.FOCUS_NONE
-	close_button.custom_minimum_size = Vector2(40, 36)
+	close_button.custom_minimum_size = Vector2.ONE * TouchMap.CONTROL_TARGET if TouchMap.available() else Vector2(40, 36)
 	close_button.pressed.connect(close)
 	head.add_child(close_button)
 	var rule := HSeparator.new()

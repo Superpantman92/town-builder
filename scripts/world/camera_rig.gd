@@ -43,8 +43,7 @@ func _ready() -> void:
 	camera.fov = 30.0
 	camera.far = 1000.0
 	_sun = get_parent().get_node_or_null("Sun") as DirectionalLight3D
-	Settings.changed.connect(_apply_quality)
-	_apply_quality()
+	Settings.changed.connect(_update_shadow_range)
 	_apply()
 
 
@@ -92,7 +91,7 @@ func _process(delta: float) -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if event is InputEventMouseMotion:
+	if event is InputEventMouseMotion and event.device != InputEvent.DEVICE_ID_EMULATION:
 		mouse_seen = true
 
 
@@ -119,6 +118,18 @@ func zoom(step: float) -> void:
 	_cancel_glide()
 	distance = clampf(distance * (1.0 + step), min_distance, max_distance)
 	_apply()
+
+
+## Preserve the ground under the fingers as they translate or spread.
+func touch_move(from: Vector2, to: Vector2, zoom_factor: float) -> void:
+	mouse_seen = false
+	_cancel_glide()
+	var anchor: Vector3 = ground_at(from)
+	if not is_equal_approx(zoom_factor, 1.0):
+		_set_distance(clampf(distance * zoom_factor, min_distance, max_distance))
+	var target: Vector3 = position + anchor - ground_at(to)
+	position.x = clampf(target.x, -bounds, bounds)
+	position.z = clampf(target.z, -bounds, bounds)
 
 
 ## Smoothly pans to `target` and zooms to `dist` (build mode framing).
@@ -166,23 +177,20 @@ func _update_shake(delta: float) -> void:
 	camera.v_offset = sin(_shake_age * 103.0) * amount * 0.55
 
 
-func _apply_quality() -> void:
-	if _sun == null:
-		return
-	var high: bool = Settings.graphics_quality == Settings.GraphicsQuality.HIGH
-	_sun.shadow_enabled = Settings.graphics_quality != Settings.GraphicsQuality.LOW
-	_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if high \
-		else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	_update_shadow_range()
-
-
 func _update_shadow_range() -> void:
 	if _sun == null:
 		return
+	var quality: Settings.GraphicsQuality = Settings.graphics_quality
+	var high: bool = quality == Settings.GraphicsQuality.HIGH
 	var strategic: float = smoothstep(SHADOW_FADE_START, SHADOW_FADE_END, distance)
-	var high_range: float = lerpf(HIGH_SHADOW_DISTANCE, STRATEGIC_SHADOW_DISTANCE, strategic)
-	_sun.directional_shadow_max_distance = high_range if Settings.graphics_quality == Settings.GraphicsQuality.HIGH \
-		else MEDIUM_SHADOW_DISTANCE
+	_sun.shadow_enabled = high or (quality == Settings.GraphicsQuality.MEDIUM and strategic < 1.0)
+	if high:
+		_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if strategic >= 1.0 \
+			else DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+		_sun.directional_shadow_max_distance = lerpf(HIGH_SHADOW_DISTANCE, STRATEGIC_SHADOW_DISTANCE, strategic)
+	else:
+		_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+		_sun.directional_shadow_max_distance = MEDIUM_SHADOW_DISTANCE
 
 
 func _set_distance(d: float) -> void:

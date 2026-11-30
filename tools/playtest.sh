@@ -2,7 +2,7 @@
 # Headless AI-vs-AI playtest. Imports the project (so global classes resolve
 # in --script mode) and runs tools/playtest.gd at full simulation speed.
 #
-#   ./tools/playtest.sh --seeds 6 --minutes 30
+#   ./tools/playtest.sh --map riverlands --seed 1000 --seeds 6 --minutes 45
 #
 # The JSON report goes to user://playtest/ (printed at the end). GODOT can
 # point at a specific binary, like tools/run_tests.sh.

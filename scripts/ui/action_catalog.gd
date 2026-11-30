@@ -350,7 +350,7 @@ static func disabled_reason(sel: Dictionary, id: String) -> String:
 				return "Build a Market"
 			if Game.trade_offers.size() >= TradeBoard.board_cap():
 				return "Trade board full (%d/%d)" % [Game.trade_offers.size(), TradeBoard.board_cap()]
-			var cap_offers: int = TradeBoard.max_offers_per_owner(Game.trader_level(Game.PLAYER_TOWN))
+			var cap_offers: int = Game.trade_offer_limit(Game.trader_level(Game.PLAYER_TOWN))
 			if Game.trade_offers_of(Game.PLAYER_TOWN).size() >= cap_offers:
 				return "You already have offers up (%d/%d)" % [Game.trade_offers_of(Game.PLAYER_TOWN).size(), cap_offers]
 		"new_army":
@@ -534,7 +534,12 @@ static func tooltip_bbcode(sel: Dictionary, id: String) -> String:
 	var reason: String = disabled_reason(sel, id)
 	if reason != "":
 		lines.append("[color=#ff6b5e]%s[/color]" % reason)
-	lines.append("[b]%s[/b]" % title(sel, id))
+	var heading: String = title(sel, id)
+	if id == "upgrade":
+		var building: String = "town_hall" if sel.get("kind", "") == "own_town" else _upgrade_building_id(sel)
+		if UiTheme.icon_path(building) != "":
+			heading = UiTheme.icon_bb(building, 26) + " " + heading
+	lines.append("[b]%s[/b]" % heading)
 	lines.append(description(id))
 	var c: Dictionary = cost_of(sel, id)
 	var t: Town = Game.player_town()
@@ -549,11 +554,16 @@ static func tooltip_bbcode(sel: Dictionary, id: String) -> String:
 		var coin: int = Treasury.cost_gold(c["cost"] as Dictionary)
 		if coin > 0:
 			var coin_ok: bool = t != null and Treasury.can_pay(t, coin)
-			parts.append("[color=%s]%s[/color]" % ["#7bd88f" if coin_ok else "#ff6b5e", Currency.format(coin)])
+			parts.append("[color=%s]%s %s[/color]" % ["#7bd88f" if coin_ok else "#ff6b5e", UiTheme.icon_bb("gold"), Currency.format(coin)])
 		lines.append("  ".join(parts))
 		if float(c["time"]) > 0.0:
 			lines.append(UiTheme.icon_bb("time") + " " + Game.format_clock(float(c["time"])))
 	return "\n".join(lines)
+
+
+static func _upgrade_building_id(sel: Dictionary) -> String:
+	var town: Town = Game.town(String(sel.get("site", "")))
+	return town.building_of(String(sel.get("target", ""))) if town != null else ""
 
 
 static func cost_text(cost: Dictionary) -> String:

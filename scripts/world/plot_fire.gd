@@ -199,7 +199,8 @@ func set_stage(s: String) -> void:
 	for p: CPUParticles3D in [flames, smoke, embers]:
 		# Start mid-cycle so a rebuilt plot does not "ignite" from nothing.
 		p.preprocess = p.lifetime
-		p.restart()
+		if _near:
+			p.restart()
 	if light != null:
 		light.omni_range = size * (1.0 if blaze else 0.65)
 	if _coal_mat != null:
@@ -223,9 +224,13 @@ static func _set_amount(particles: CPUParticles3D, full_count: int) -> void:
 func _update_visibility() -> void:
 	var camera: Camera3D = get_viewport().get_camera_3d()
 	_near = WorldDetail.near_camera(camera, global_position, WorldDetail.AMBIENT_DISTANCE, size + 8.0)
-	flames.visible = _near
-	smoke.visible = _near
-	embers.visible = _near
+	for particles: CPUParticles3D in [flames, smoke, embers]:
+		particles.visible = _near
+		if particles.emitting != _near:
+			if _near:
+				particles.restart()
+			else:
+				particles.emitting = false
 	if light != null:
 		light.visible = _near
 

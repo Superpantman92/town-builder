@@ -33,18 +33,19 @@ func _ready() -> void:
 	col.add_child(head)
 	_card_crest = _crest(head, 28)
 	_card_title = Label.new()
+	_card_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_card_title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_card_title.theme_type_variation = "Heading"
 	_card_title.add_theme_font_size_override("font_size", 15)
 	head.add_child(_card_title)
 	_card_text = Label.new()
 	_card_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_card_text.custom_minimum_size = Vector2(UiTheme.CARD_W, 0)
 	col.add_child(_card_text)
 	_card_deadline = Label.new()
 	_card_deadline.add_theme_font_size_override("font_size", UiTheme.CAPTION_TEXT)
 	_card_deadline.add_theme_color_override("font_color", UiTheme.AMBER)
 	col.add_child(_card_deadline)
-	var row := HBoxContainer.new()
+	var row := HFlowContainer.new()
 	col.add_child(row)
 	for a: Array in [["Accept", "accept", "Agree to the deal"], ["Decline", "decline", "Refuse (relations -3)"],
 			["Counter", "counter", "Ask for better terms; the lord judges your counter at once"]]:
@@ -60,7 +61,6 @@ func _ready() -> void:
 	_answer_text = Label.new()
 	_answer_text.add_theme_font_size_override("font_size", UiTheme.CAPTION_TEXT)
 	_answer_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_answer_text.custom_minimum_size = Vector2(UiTheme.CARD_W, 0)
 	_answer_text.hide()
 	add_child(_answer_text)
 	_lines = VBoxContainer.new()
@@ -138,6 +138,7 @@ func refresh() -> void:
 		return
 	_shown_lines = key
 	for c: Node in _lines.get_children():
+		_lines.remove_child(c)
 		c.queue_free()
 	for m: Dictionary in shown:
 		_lines.add_child(_line_row(m))
@@ -157,7 +158,7 @@ func _line_row(m: Dictionary) -> Control:
 	l.fit_content = true
 	l.scroll_active = false
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	l.custom_minimum_size = Vector2(UiTheme.CARD_W - 20, 0)
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	l.add_theme_font_size_override("normal_font_size", UiTheme.SMALL_TEXT)
 	l.text = "[color=#%s][b]%s:[/b][/color] %s" % [_color(owner).to_html(false), Game.owner_name(owner), String(m["text"])]
 	row.add_child(l)

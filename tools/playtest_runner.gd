@@ -24,6 +24,7 @@ var difficulty: String = "normal"
 var match_arc: bool = true
 var time_limit_min: int = 45
 var seed_base: int = DEFAULT_SEED_BASE
+var map_style: String = MapGen.CLASSIC
 
 var _role_cache: Dictionary = {}
 ## Autoloads are looked up at call time: a --script main loop compiles global
@@ -33,6 +34,10 @@ var _defs_node: Node = null
 var _report: Dictionary = {}
 var _cur: Dictionary = {}
 var _connected: bool = false
+
+
+static func valid_map_style(style: String) -> bool:
+	return style in MapGen.STYLES
 
 
 ## Runs `count` matches of `minutes` game minutes each and returns the report.
@@ -50,6 +55,7 @@ func run(count: int = 6, minutes: float = 30.0) -> Dictionary:
 			"player_ai": player_ai,
 			"player_mode": _mode(),
 			"difficulty": difficulty,
+			"map_style": map_style,
 		},
 		"aggregate": {},
 		"human": {},
@@ -125,7 +131,7 @@ func _run_seed(seed_value: int, minutes: float) -> Dictionary:
 	# Issue #164: run the match arc (crowns, events, rivalry) like the real game.
 	_g().arc_enabled = match_arc
 	_g().time_limit_min = time_limit_min
-	_g().new_game(seed_value, difficulty)
+	_g().new_game(seed_value, difficulty, 3, map_style)
 	_g().paused = true
 	_g().ai_enabled = true
 	var bot: HumanLikePlayer = null
@@ -650,20 +656,17 @@ func _run_summary() -> Dictionary:
 		"builds": _cur["builds"],
 		"arc": _arc_summary(),
 	}
-	var owners: Array[String] = ["player", "baron", "warlord", "merchant"]
-	var best_owner: String = ""
-	var best_towns: int = 0
+	var owners: Array[String] = _g().lords()
+	var most_towns: int = 0
 	for owner: String in owners:
 		var held: int = _g().towns_held(owner)
 		summary["held"][owner] = held
-		if held > best_towns:
-			best_towns = held
-			best_owner = owner
+		most_towns = maxi(most_towns, held)
 		if held == 0:
 			(summary["eliminated_owners"] as Array).append(owner)
-	summary["winner_towns"] = best_towns
-	if best_towns >= int(_d().ai.get("win_towns", 3)):
-		summary["winner"] = best_owner
+	var winner: String = _g().match_winner
+	summary["winner"] = winner
+	summary["winner_towns"] = int(summary["held"].get(winner, most_towns))
 	var original: Dictionary = _cur["original_owner"]
 	for id: String in original:
 		var t: Town = _g().town(id)
@@ -1015,8 +1018,8 @@ static func markdown(report: Dictionary) -> String:
 	var meta: Dictionary = report["meta"]
 	lines.append("# Playtest summary")
 	lines.append("")
-	lines.append("%d seeds x %d min, sampled every %ds. Player town AI: %s. Difficulty: %s." % [
-		(meta["seeds"] as Array).size(), int(meta["minutes"]), int(meta["sample_every_s"]),
+	lines.append("%d seeds x %d min, sampled every %ds. Map: %s. Player town AI: %s. Difficulty: %s." % [
+		(meta["seeds"] as Array).size(), int(meta["minutes"]), int(meta["sample_every_s"]), String(meta["map_style"]).capitalize(),
 		("human-like" if String(meta.get("player_mode", "ai")) == "human_like" else "yes") if bool(meta["player_ai"]) else "no (idle)", String(meta.get("difficulty", "normal")).capitalize()])
 	lines.append("")
 	var agg: Dictionary = report["aggregate"]
@@ -1051,7 +1054,7 @@ static func markdown(report: Dictionary) -> String:
 			int(s["market"]["bank_fills"]), starved, deserters, th2, th3])
 	var winners: Dictionary = agg["winners"]
 	lines.append("")
-	lines.append("Winners: %s. Matches ended early: %d/%d. Avg length: %.1f min. Avg battles: %.1f. Captures: %d. Starvation: %d, grain desertions: %d, gold desertions: %d." % [
+	lines.append("Winners: %s. Matches finished: %d/%d. Avg length: %.1f min. Avg battles: %.1f. Captures: %d. Starvation: %d, grain desertions: %d, gold desertions: %d." % [
 		_json_inline(winners), int(agg["match_over"]), int(agg["runs"]),
 		float(agg["match_length_avg_s"]) / 60.0, float(agg["battles_avg"]), int(agg["captures"]),
 		int(agg["starvation"]), int(agg["grain_desertions"]), int(agg["gold_desertions"])])

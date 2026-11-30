@@ -1,8 +1,7 @@
 extends ScreenPanel
-## New Game (C3): difficulty Easy / Normal / Hard, AI count 1-3, seed
-## (blank = random), Start.
+## New Game options and a preview of the exact layout that Start will use.
 
-signal start_requested(seed_value: int, difficulty: String, ai_count: int)
+signal start_requested(seed_value: int, difficulty: String, ai_count: int, map_style: String, map_size: String)
 
 const DIFFICULTIES: Array[String] = ["easy", "normal", "hard"]
 
@@ -15,10 +14,14 @@ var ai_count: OptionButton
 var time_limit: OptionButton
 var seed_edit: LineEdit
 var start_button: Button
+var map_style: OptionButton
+var map_size: OptionButton
+var preview: Control
+var _random_seed: int = randi() % 1000000000
 
 
 func _init() -> void:
-	super("New Game", Vector2(520, 480))
+	super("New Game", Vector2(560, 632))
 	name = "NewGamePanel"
 	var grid := GridContainer.new()
 	grid.columns = 2
@@ -46,7 +49,7 @@ func _init() -> void:
 	for n: int in [1, 2, 3]:
 		ai_count.add_item("%d rival%s" % [n, "" if n == 1 else "s"])
 	ai_count.select(2)
-	ai_count.tooltip_text = "Active AI rivals (Baron, then Warlord, then Merchant). The others stay dormant: they grow and hold their walls but never march."
+	ai_count.item_selected.connect(func(_i: int) -> void: _update_preview())
 	_row(grid, "AI rivals", ai_count)
 	time_limit = OptionButton.new()
 	time_limit.name = "TimeLimit"
@@ -62,12 +65,40 @@ func _init() -> void:
 	guided.tooltip_text = "Guided match: step-by-step objectives (build, train, stance, raid, report, market, commander, crowns). Skippable at any time."
 	guided.button_pressed = not Settings.guided_done
 	_row(grid, "Guided match", guided)
+	map_style = OptionButton.new()
+	map_style.name = "MapStyle"
+	for style: String in MapGen.STYLES:
+		map_style.add_item(style.capitalize())
+	map_style.set_item_tooltip(0, "The original hand-built map")
+	map_style.set_item_tooltip(1, "A river divides the towns. Bridges control crossings.")
+	map_style.set_item_tooltip(2, "Hills and narrow approaches to the Exchange")
+	map_style.set_item_tooltip(3, "More roads and an extra Market offer slot per lord")
+	map_style.item_selected.connect(func(_i: int) -> void: _update_preview())
+	_row(grid, "Map style", map_style)
+	map_size = OptionButton.new()
+	map_size.name = "MapSize"
+	for map_size_id: String in MapGen.SIZES:
+		map_size.add_item(map_size_id.capitalize())
+	map_size.select(MapGen.SIZES.find(MapGen.NORMAL))
+	map_size.item_selected.connect(func(_i: int) -> void: _update_preview())
+	_row(grid, "Map size", map_size)
+	var seed_row := HBoxContainer.new()
 	seed_edit = LineEdit.new()
 	seed_edit.name = "Seed"
-	seed_edit.placeholder_text = "Random"
-	seed_edit.tooltip_text = "Same seed = same match (blank for a random one)"
-	seed_edit.custom_minimum_size = Vector2(220, 36)
-	_row(grid, "Seed", seed_edit)
+	seed_edit.tooltip_text = "Share the seed, map style, size and rival count to reproduce a layout."
+	seed_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	seed_row.add_child(seed_edit)
+	var random_button := _seed_button("Random", "Generate a new seed")
+	random_button.pressed.connect(_randomize_seed)
+	seed_row.add_child(random_button)
+	var copy_button := _seed_button("Copy", "Copy the numeric seed")
+	copy_button.pressed.connect(_copy_seed)
+	seed_row.add_child(copy_button)
+	_row(grid, "Seed", seed_row)
+	preview = preload("res://scripts/ui/map_preview.gd").new()
+	content.add_child(preview)
+	seed_edit.text_changed.connect(func(_t: String) -> void: _update_preview())
+	_update_preview()
 	start_button = Button.new()
 	start_button.name = "Start"
 	start_button.text = "Start"
@@ -78,7 +109,7 @@ func _init() -> void:
 	start_button.focus_mode = Control.FOCUS_NONE
 	start_button.pressed.connect(start)
 	seed_edit.text_submitted.connect(func(_t: String) -> void: start())
-	content.add_child(start_button)
+	scroll.get_parent().add_child(start_button)
 
 
 func _row(grid: GridContainer, text: String, field: Control) -> void:
@@ -124,13 +155,58 @@ func chosen_seed() -> int:
 	if t == "":
 		return -1
 	if t.is_valid_int():
-		return absi(t.to_int()) % 1000000000
+		return absi(t.to_int() % 1000000000)
 	return absi(t.hash()) % 1000000000
 
 
 func start() -> void:
 	Game.time_limit_min = chosen_time_limit()
-	start_requested.emit(chosen_seed(), chosen_difficulty(), chosen_ai_count())
+	start_requested.emit(_effective_seed(), chosen_difficulty(), chosen_ai_count(), chosen_map_style(), chosen_map_size())
+
+
+func chosen_map_style() -> String:
+	return MapGen.STYLES[map_style.selected]
+
+
+func chosen_map_size() -> String:
+	return MapGen.NORMAL if chosen_map_style() == MapGen.CLASSIC else MapGen.SIZES[map_size.selected]
+
+
+func _seed_button(label: String, tip: String) -> Button:
+	var button := Button.new()
+	button.name = label + "Seed"
+	button.text = label
+	button.tooltip_text = tip
+	return button
+
+
+func _effective_seed() -> int:
+	var seed_value: int = chosen_seed()
+	return _random_seed if seed_value < 0 else seed_value
+
+
+func _randomize_seed() -> void:
+	_random_seed = randi() % 1000000000
+	seed_edit.text = str(_random_seed)
+	_update_preview()
+
+
+func _copy_seed() -> void:
+	seed_edit.text = str(_effective_seed())
+	seed_edit.grab_focus()
+	seed_edit.select_all()
+	DisplayServer.clipboard_set(seed_edit.text)
+
+
+func _update_preview() -> void:
+	var classic: bool = chosen_map_style() == MapGen.CLASSIC
+	map_size.disabled = classic
+	if classic:
+		map_size.select(MapGen.SIZES.find(MapGen.NORMAL))
+	map_size.tooltip_text = "Classic always has four towns" if classic else "Small has the active lords. Normal has three or four towns. Large adds two neutral towns."
+	ai_count.tooltip_text = "Other capitals stay dormant" if classic else "Baron, then Warlord, then Merchant"
+	seed_edit.placeholder_text = str(_random_seed)
+	preview.set_map(MapGen.generate(_effective_seed(), chosen_map_style(), chosen_map_size(), chosen_ai_count()))
 
 
 ## "Start (Enter)" in the tooltip is a real binding when the seed field is not

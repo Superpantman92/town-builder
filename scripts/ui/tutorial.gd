@@ -27,7 +27,7 @@ const STEPS: Array[Dictionary] = [
 	{"id": "commander", "title": "Hire or level a commander", "highlight": "Actions",
 		"text": "Your first army came with a commander. Click the Military and open Commanders to hire a second, or win battles to level one up (level 3 picks a trait)."},
 	{"id": "crowns", "title": "Watch the crown strip", "highlight": "CrownStrip", "manual": true,
-		"text": "Crowns come from towns, forts, Town Hall levels, battle wins and milestones (top right). The first lord to the crown target wins, or hold 3 of the 4 towns. Good luck!"},
+		"text": "Crowns come from towns, forts, Town Hall levels, battle wins and milestones (top right). The first lord to the crown target wins, or hold at least three quarters of the towns. Good luck!"},
 ]
 
 ## Real seconds between state checks (signals also trigger a check).
@@ -48,7 +48,6 @@ var _poll_left: float = 0.0
 func _ready() -> void:
 	name = "Tutorial"
 	add_to_group("tutorial")
-	custom_minimum_size = Vector2(UiTheme.CARD_W, 0)
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 4)
 	add_child(col)
@@ -70,7 +69,7 @@ func _ready() -> void:
 	_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_label.add_theme_font_size_override("font_size", 12)
 	col.add_child(_label)
-	var row := HBoxContainer.new()
+	var row := HFlowContainer.new()
 	col.add_child(row)
 	_got_it = _make_button(row, "Next", "Got it", advance)
 	_got_it.theme_type_variation = "GoldButton"
@@ -93,7 +92,7 @@ func _ready() -> void:
 		hide()
 
 
-func _make_button(row: HBoxContainer, n: String, text: String, cb: Callable) -> Button:
+func _make_button(row: Container, n: String, text: String, cb: Callable) -> Button:
 	var b := Button.new()
 	b.name = n
 	b.text = text

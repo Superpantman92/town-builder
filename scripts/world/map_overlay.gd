@@ -41,13 +41,13 @@ static func terrain_markers(roads: RoadGraph) -> Array[Dictionary]:
 	if roads == null:
 		return out
 	for id: String in roads.nodes:
-		var t: String = Terrain.of_node(id)
+		var t: String = Terrain.of_node(id, roads)
 		if ICON_TYPES.has(t):
 			out.append({"type": t, "pos": roads.position_of(id) + Vector3(0, 0, 4.5), "where": id})
 	for e: Array in roads.edges:
-		var t: String = Terrain.of_edge(e[0], e[1])
+		var t: String = Terrain.of_edge(e[0], e[1], roads)
 		# An edge inheriting from a typed node doesn't need a second icon.
-		if not ICON_TYPES.has(t) or t == Terrain.of_node(e[0]) or t == Terrain.of_node(e[1]):
+		if (not ICON_TYPES.has(t) and t != "pass") or t == Terrain.of_node(e[0], roads) or t == Terrain.of_node(e[1], roads):
 			continue
 		out.append({"type": t, "pos": (roads.position_of(e[0]) + roads.position_of(e[1])) / 2.0,
 			"where": "%s|%s" % [e[0], e[1]]})
@@ -114,7 +114,8 @@ func build() -> void:
 	for mk: Dictionary in terrain_markers(Game.roads):
 		var s := Sprite3D.new()
 		s.name = "Terrain_" + String(mk["where"]).replace("|", "_")
-		s.texture = UiTheme.icon("terrain_" + String(mk["type"]))
+		var terrain_type: String = mk["type"]
+		s.texture = UiTheme.icon("terrain_" + ("hill" if terrain_type == "pass" else terrain_type))
 		s.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		s.fixed_size = true
 		s.pixel_size = px
@@ -127,7 +128,12 @@ func build() -> void:
 		icons.append(s)
 	if bool(cfg().get("node_labels", true)):
 		for id: String in Game.roads.nodes:
-			var n: String = node_name(id)
+			var entry: Dictionary = Game.roads.nodes[id]
+			if entry["kind"] != "waypoint":
+				continue
+			var n: String = String(entry["name"])
+			if n.is_empty():
+				n = node_name(id)
 			if n == "":
 				continue
 			var l := SiteLabel.new(n, 22, Color(0.95, 0.92, 0.82, 0.9))

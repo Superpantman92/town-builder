@@ -139,6 +139,11 @@ func _ready() -> void:
 	refresh()
 
 
+## Leave room for the price header and a scrollable offers preview.
+func minimum_board_height() -> float:
+	return get_node("Column").get_combined_minimum_size().y + 56.0
+
+
 func _exit_tree() -> void:
 	if Game.trade_board_changed.is_connected(refresh):
 		Game.trade_board_changed.disconnect(refresh)

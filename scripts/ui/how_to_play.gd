@@ -10,7 +10,7 @@ const TOPICS: Array = [
 	[Color(0.85, 0.15, 0.1), "Enemy towns", "Click a rival: Raid, Capture (pick an army, then Send), Offer Alliance, Trade, Send Gift, View Intel. A red banner warns you of incoming attacks."],
 	[Color(0.85, 0.6, 0.2), "Intel", "Enemy armies disappear outside your territory and the roads you can see. Build a Watchtower to see farther and learn more from attack warnings and advisor reports. The first report arrives at 10:00. Reopen it from the Log."],
 	[Color(0.88, 0.66, 0.16), "Trade and alliances", "Every town posts a standing ask per resource from minute one: N units for 1 gold, N 1..5. Hover a top-bar resource chip to set your ask, see the stock-market arrow and reserve, and List surplus. Hover Gold to buy from the cheapest seller first; a bid of K units per gold accepts sellers at K:1 or better, while Any price allows the Bank's 1.5g/unit fallback. The Bank always buys at 1g per 8 units. Market L1 (15 wood, 10 stone, 10s at Town Hall 1) unlocks posting and taking player-to-player resource-for-resource trades (no gold): 25/250/1000 units per offer, 3/4/5 active slots, no expiry, Take 1 or Take all, and a 10/12/15% seller / 5/6/8% taker gold bonus capped at 4/8/15g per rolling minute. The Bank matches compatible offers automatically. Embassy: allies share intel and can't attack each other."],
-	[Color(0.55, 0.25, 0.7), "Win", "Hold 3 of the 4 towns to win. You lose when your last town falls. No AI attacks you in the first 6 minutes."],
+	[Color(0.55, 0.25, 0.7), "Win", "Hold at least three quarters of the towns to win. You lose when your last town falls. No AI attacks you in the first 6 minutes."],
 ]
 
 
@@ -32,5 +32,7 @@ func _init() -> void:
 		l.text = "[b][color=#E2B54A]%s[/color][/b]  %s" % [t[1], t[2]]
 		row.add_child(l)
 		content.add_child(row)
+	add_heading("Touch controls")
+	add_text("Tap the map to select. Drag with one finger to pan, and pinch with two to zoom. Hold a site or road to use the selected army’s context order. While choosing a target or building plot, hold the map to cancel.")
 	add_heading("Keys")
 	content.add_child(Keybinds.build_grid())

@@ -988,7 +988,7 @@ or end on crowns. The winners now include the player-AI but lean towards the Mer
 | Human-like wins Easy 7–9, Normal 3–5, Hard 1–3 (of 12) | 9 / 4 / 2 on both seed sets: met (Easy at the top edge) |
 | Player gold at 20 min within ~25% of the median AI (Normal) | +19% (+25% A, +13% B): met |
 | Units trained within ~30% of the AI lords (Normal) | +5% over 24 seeds (A +38%, B -25%): met on average |
-| One capture rarely eliminates the player before 25 min | 0 of 72 final matches, 1 of 360 over the round; earliest final loss at 35 min. No last-stand rule needed (GDD §34) |
+| One capture rarely eliminates the player before 25 min | 0 of 72 final matches, 1 of 360 over the round; earliest final loss at 35 min. No last-stand rule needed (GDD §36) |
 | Boring stretches ≤ 1 per match | 0.00 (was 3.5–4.0); the longest quiet stretch averages 2.8 min (was 7–11) |
 | AI-vs-AI: attackers 40–60%, 4–7 battles, spread winners, few early endings | 46–48%, 6.6 battles, 4 different winners; Baron is weak (1/24) |
 

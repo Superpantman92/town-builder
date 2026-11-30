@@ -63,6 +63,16 @@ func _ready() -> void:
 	hide()
 
 
+## The same alert can occupy the left column while battle commands are open.
+func fit_width(width: float) -> void:
+	var narrow: bool = width < BANNER_SIZE.x
+	custom_minimum_size = Vector2(minf(width, BANNER_SIZE.x), BANNER_SIZE.y)
+	title.add_theme_font_size_override("font_size", 18 if narrow else 26)
+	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS if narrow else TextServer.OVERRUN_NO_TRIMMING
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL if narrow else Control.SIZE_FILL
+	size = custom_minimum_size
+
+
 func _center_pivot() -> void:
 	pivot_offset = size / 2.0
 
