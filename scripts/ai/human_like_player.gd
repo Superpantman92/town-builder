@@ -46,6 +46,9 @@ var events: Array[float] = []
 
 func _init(p_town_id: String, p_owner: String) -> void:
 	super(p_town_id, p_owner)
+	# The human-like bot has its own scripted think(); never run a planner.
+	_planner = null
+	planner_mode = "legacy"
 	human_stand_in = true
 	cfg = Defs.ai.get("human_like_player", {})
 	if cfg.has("personality"):
