@@ -79,6 +79,10 @@ var wounds: float = 0.0
 ## Combat v2 stance id (data/combat.json "stances"): aggressive, balanced,
 ## defensive (shield wall) or skirmish. Chosen at launch or while marching.
 var stance: String = "balanced"
+## Combat v3 (issue #161): commander leading this army (null = none).
+var commander: Commander = null
+## Veterancy points (Commander.vet_rank: Green / Seasoned / Veteran / Elite).
+var veterancy: float = 0.0
 var _roads_ref: RoadGraph
 
 
@@ -369,7 +373,11 @@ func nodes_ahead() -> Array[String]:
 
 ## March speed factor of the stance (shield walls plod, charges hurry).
 func stance_march_mult() -> float:
-	return Combat.stance_value(stance, "march_speed", 1.0)
+	var m: float = Combat.stance_value(stance, "march_speed", 1.0)
+	if commander != null and commander.is_ready():
+		# Combat v3: a Raider commander marches faster.
+		m *= commander.effect("march_speed")
+	return m
 
 
 ## Sets the stance; false for an unknown id.
@@ -378,3 +386,13 @@ func set_stance(stance_id: String) -> bool:
 		return false
 	stance = stance_id
 	return true
+
+
+## Combat v3: veterancy rank name ("Green" .. "Elite").
+func veterancy_name() -> String:
+	return Commander.vet_rank_name(veterancy)
+
+
+## Adds `n` fresh (Green) recruits' worth of dilution to the veterancy.
+func dilute_veterancy(old_size: int, added: int) -> void:
+	veterancy = Commander.vet_merge(veterancy, old_size, 0.0, added)

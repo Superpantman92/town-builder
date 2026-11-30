@@ -35,6 +35,10 @@ const KILL_LOG_MAX := 200
 signal hit_landed(attacker_army: int, victim_army: int, unit_type: String, victim_unit: String, damage: float, was_counter: bool, tag: String, pos: Vector2)
 ## A soldier died.
 signal soldier_fell(killer_army: int, victim_army: int, killer_unit: String, victim_unit: String, pos: Vector2)
+## Combat v3 (issue #161): a unit group (one unit type of one army) broke and runs.
+signal group_routed(team: int, army: int, unit_type: String, pos: Vector2)
+## Combat v3: the soldier carrying an army's commander fell (`killed` or wounded).
+signal commander_fell(team: int, army: int, killed: bool, pos: Vector2)
 
 
 class Soldier:
@@ -99,6 +103,20 @@ class Soldier:
 	var kite: bool = false
 	## Seconds of kiting (Skirmish) left.
 	var kite_left: float = 0.0
+	## Combat v3: permanent damage x (commander level, terrain) on top of the stance.
+	var mod_dealt: float = 1.0
+	## Commander battle mods of its army (Commander.battle_mods), {} without one.
+	var cmd: Dictionary = {}
+	## Gate / wall damage x (Siegewright).
+	var structure_mult: float = 1.0
+	## Free-volley damage x (Hawkeye).
+	var volley_mult: float = 1.0
+	## Carries the army's commander (bodyguard).
+	var bodyguard: bool = false
+	## Seconds left running in a group rout before leaving the field (0 = not routed).
+	var rout_left: float = 0.0
+	var mods_applied: bool = false
+	var terrain_applied: bool = false
 
 
 class Projectile:
@@ -125,6 +143,8 @@ class Projectile:
 	var dealt: float = 1.0
 	## Loosed at a target still out in the open (free volley).
 	var volley: bool = false
+	## Gate / wall damage x of the shooter (Siegewright).
+	var structure_mult: float = 1.0
 
 	func progress() -> float:
 		return clampf(t / duration, 0.0, 1.0)
@@ -188,6 +208,27 @@ var far: bool = false
 var tally: Array[Dictionary] = [{}, {}]
 ## Free-volley hits landed per team.
 var volley_hits: Array[int] = [0, 0]
+## Combat v3 (issue #161): terrain type (data/terrain.json) of the field.
+var terrain: String = "open"
+## Attackers squeeze into |x| <= front_half once within front_depth m of the
+## crossing (ford / bridge); 0 = no narrow front.
+var front_half: float = 0.0
+var front_depth: float = 8.0
+## Morale cascades on (Engagement turns them on; bare sims stay classic).
+var morale_on: bool = false
+## Group key "team:army:unit" -> {"team", "army", "unit", "n", "routed"}.
+var groups: Dictionary = {}
+## Army key "team:army" -> morale shock (0..max_shock) from routs / a fallen commander.
+var shock: Dictionary = {}
+## Army ids that never rout (fight to the last).
+var no_rout: Dictionary = {}
+## Army key "team:army" -> "killed" / "wounded" once its commander fell.
+var commander_fates: Dictionary = {}
+## Routs in order: {"team", "army", "unit", "time"}.
+var routs: Array[Dictionary] = []
+## Army id -> enemy units killed (unit_value), for veterancy and commander XP.
+var army_kills: Dictionary = {}
+var _morale_check_in: float = 0.0
 
 
 func _init(p_context: Context = Context.ROAD, p_wall_level: int = 0, seed_value: int = 1) -> void:
@@ -391,6 +432,8 @@ func add_soldier(unit_id: String, team: int, pos: Vector2, town: Town = null, on
 	soldiers.append(s)
 	_team[team].append(s)
 	_alive[team] += 1
+	if terrain != Terrain.OPEN:
+		_apply_terrain(s)
 	return s
 
 
@@ -398,12 +441,21 @@ func add_soldier(unit_id: String, team: int, pos: Vector2, town: Town = null, on
 func set_stance(s: Soldier, stance_id: String) -> void:
 	var st: Dictionary = Combat.stance(stance_id)
 	s.stance = stance_id if Combat.valid_stance(stance_id) else Combat.BALANCED
-	s.dealt = float(st.get("dealt", 1.0))
+	s.dealt = float(st.get("dealt", 1.0)) * s.mod_dealt
 	s.taken_melee = float(st.get("taken_melee", 1.0))
 	s.taken_ranged = float(st.get("taken_ranged", 1.0))
+	if not s.cmd.is_empty():
+		# Combat v3 commander traits that work through the stance.
+		if s.stance == "defensive":
+			s.taken_melee *= float(s.cmd.get("shield_wall_taken", 1.0))
+			s.taken_ranged *= float(s.cmd.get("shield_wall_taken", 1.0))
+		elif s.stance == "aggressive":
+			s.dealt *= float(s.cmd.get("aggressive_dealt", 1.0))
+			s.taken_melee *= float(s.cmd.get("aggressive_taken", 1.0))
+			s.taken_ranged *= float(s.cmd.get("aggressive_taken", 1.0))
 	s.ranged_interval = float(st.get("ranged_interval", 1.0))
 	s.pursue = bool(st.get("pursue", true))
-	s.kite = bool(st.get("kite", false)) and s.ranged and not s.siege
+	s.kite = bool(st.get("kite", false)) and s.ranged and not s.siege and not bool(Terrain.def(terrain).get("no_kite", false))
 	s.kite_left = Combat.kite("budget") if s.kite else 0.0
 	if not s.retreating:
 		s.speed = s.base_speed * float(st.get("battle_speed", 1.0))
@@ -548,8 +600,11 @@ func step() -> void:
 			s.retarget_in = 0.5
 		_act(s, dt)
 	_separate()
+	if front_half > 0.0:
+		_squeeze_front()
 	advance_projectiles(dt)
 	_step_capture(dt)
+	_step_routs(dt)
 	_check_end()
 
 
@@ -710,7 +765,7 @@ func _attack_gate(s: Soldier) -> void:
 	var dmg: float = s.structure_damage
 	if dmg <= 0.0:
 		dmg = rng.randf_range(s.dmin, s.dmax) * float(Defs.mil("gate_hack_damage_mult"))
-	_damage_gate(dmg * Combat.structure_mult(s.role), Vector2(_gate_point(s).x, 0.0))
+	_damage_gate(dmg * Combat.structure_mult(s.role) * s.structure_mult, Vector2(_gate_point(s).x, 0.0))
 
 
 func _damage_gate(dmg: float, at: Vector2) -> void:
@@ -804,6 +859,10 @@ func _hurt(e: Soldier, dmg: float, by_unit: String, by_team: int, by_army: int =
 		e.alive = false
 		e.since_death = 0.0
 		_alive[e.team] -= 1
+		if by_team != e.team:
+			army_kills[by_army] = float(army_kills.get(by_army, 0.0)) + e.unit_value
+		if e.bodyguard:
+			_commander_fell(e)
 		if kills.size() < KILL_LOG_MAX:
 			kills.append({"time": time, "killer": by_unit, "killer_team": by_team, "victim": e.unit, "victim_team": e.team, "friendly": by_team == e.team})
 		soldier_fell.emit(by_army, e.army_id, by_unit, e.unit, e.pos)
@@ -831,6 +890,7 @@ func _fill_projectile(p: Projectile, s: Soldier, to: Vector2) -> void:
 	p.shooter_role = s.role
 	p.shooter_army = s.army_id
 	p.dealt = s.dealt
+	p.structure_mult = s.structure_mult
 	var spd: float = float(Defs.mil("projectile_speed")[p.kind])
 	p.duration = maxf(s.pos.distance_to(to) / spd, 0.2)
 
@@ -847,7 +907,7 @@ func launch(s: Soldier, e: Soldier) -> Projectile:
 	_fill_projectile(p, s, e.pos)
 	p.volley = open
 	if open:
-		p.dealt *= Combat.volley("damage_mult")
+		p.dealt *= Combat.volley("damage_mult") * s.volley_mult
 	if not s.on_wall and dist <= Combat.volley("point_blank"):
 		# Melee reached the shooter: point-blank shots in the press are weak.
 		p.dealt *= Combat.volley("point_blank_mult")
@@ -875,7 +935,7 @@ func advance_projectiles(dt: float) -> void:
 
 func _land(p: Projectile) -> void:
 	impacts.append({"pos": p.to, "kind": p.kind})
-	var smult: float = Combat.structure_mult(p.shooter_role)
+	var smult: float = Combat.structure_mult(p.shooter_role) * p.structure_mult
 	if p.target_gate and p.hit:
 		_damage_gate((p.structure_damage if p.structure_damage > 0.0 else p.dmax) * smult, p.to)
 		if wall_level >= 3:
@@ -1105,3 +1165,233 @@ func result() -> BattleResult:
 	r.attacker_power = health_share(ATTACKER)
 	r.defender_power = health_share(DEFENDER)
 	return r
+
+
+# --- Combat v3 (issue #161): commanders, veterancy, terrain, morale ---------
+
+static func army_key(team: int, p_army_id: int) -> String:
+	return "%d:%d" % [team, p_army_id]
+
+
+static func group_key(team: int, p_army_id: int, unit_id: String) -> String:
+	return "%d:%d:%s" % [team, p_army_id, unit_id]
+
+
+## Applies an army's commander mods (`Commander.battle_mods()`, {} for none)
+## and veterancy bonus (0.05 = +5% damage and hp) to its soldiers, once.
+## `p_army_id` -99 = every soldier of `team` (bare sims in tests). The
+## commander rides with a bodyguard: the rearmost melee soldier (any soldier
+## without melee), hp x bodyguard_hp.
+func apply_army_mods(team: int, p_army_id: int, cmd: Dictionary, vet_bonus: float = 0.0) -> void:
+	var mine: Array[Soldier] = []
+	for s: Soldier in _team[team]:
+		if (p_army_id == -99 or s.army_id == p_army_id) and s.alive and not s.mods_applied:
+			mine.append(s)
+	var guard: Soldier = null
+	for s: Soldier in mine:
+		s.mods_applied = true
+		var vb: float = 1.0 + maxf(vet_bonus, 0.0)
+		var hp_mult: float = vb * float(cmd.get("hp", 1.0))
+		s.hp *= hp_mult
+		s.max_hp *= hp_mult
+		s.dmin *= vb
+		s.dmax *= vb
+		if not cmd.is_empty():
+			s.cmd = cmd
+			s.mod_dealt *= float(cmd.get("dealt", 1.0))
+			s.structure_mult *= float(cmd.get("structure_damage", 1.0))
+			if s.ranged and not s.siege:
+				s.reach *= float(cmd.get("ranged_range", 1.0))
+				s.accuracy = minf(s.accuracy * float(cmd.get("ranged_accuracy", 1.0)), 0.98)
+				s.volley_mult *= float(cmd.get("volley_damage", 1.0))
+			if not s.siege and not s.on_wall and (guard == null or (not s.ranged and (guard.ranged or rank_of(s.unit) >= rank_of(guard.unit)))):
+				guard = s
+		set_stance(s, s.stance)
+	if guard != null:
+		guard.bodyguard = true
+		var bh: float = float(Commander.cfg().get("bodyguard_hp", 1.5))
+		guard.hp *= bh
+		guard.max_hp *= bh
+
+
+## Sets the field's terrain (data/terrain.json) for every soldier, present and later.
+func set_terrain(type_id: String) -> void:
+	terrain = type_id if Terrain.valid(type_id) else Terrain.OPEN
+	front_half = Terrain.value(terrain, "front_half_width", 0.0)
+	for s: Soldier in soldiers:
+		_apply_terrain(s)
+		set_stance(s, s.stance)
+
+
+func _apply_terrain(s: Soldier) -> void:
+	if s.terrain_applied or terrain == Terrain.OPEN:
+		return
+	s.terrain_applied = true
+	if s.ranged and not s.on_wall:
+		s.accuracy *= Terrain.value(terrain, "ranged_accuracy", 1.0)
+	if s.team == DEFENDER:
+		s.mod_dealt *= Terrain.value(terrain, "defender_dealt", 1.0)
+		if s.ranged and not s.siege:
+			s.reach *= Terrain.value(terrain, "defender_ranged_range", 1.0)
+	else:
+		s.mod_dealt *= Terrain.value(terrain, "attacker_dealt", 1.0)
+	s.dealt = Combat.stance_value(s.stance, "dealt", 1.0) * s.mod_dealt
+
+
+## Ford / bridge: attackers near the crossing squeeze into the narrow front.
+func _squeeze_front() -> void:
+	for s: Soldier in _team[ATTACKER]:
+		if s.alive and not s.retreating and s.pos.y >= -front_depth:
+			s.pos.x = clampf(s.pos.x, -front_half, front_half)
+
+
+## Attacking melee soldiers in contact with an enemy right now.
+func melee_in_contact(team: int) -> int:
+	var n: int = 0
+	for s: Soldier in _team[team]:
+		if s.alive and not s.ranged and s.in_contact and not s.retreating:
+			n += 1
+	return n
+
+
+func shock_of(team: int, p_army_id: int) -> float:
+	return float(shock.get(army_key(team, p_army_id), 0.0))
+
+
+func add_shock(team: int, p_army_id: int, amount: float) -> void:
+	var k: String = army_key(team, p_army_id)
+	shock[k] = minf(float(shock.get(k, 0.0)) + maxf(amount, 0.0), Commander.morale("max_shock", 0.45))
+
+
+## Share of a rout shock army `p_army_id` shrugs off: its commander's
+## cascade_resist (Iron Will, Shieldbearer; gone once the commander fell)
+## and Shield Wall, combined.
+func cascade_resist(team: int, p_army_id: int) -> float:
+	var keep: float = 1.0
+	for s: Soldier in _team[team]:
+		if s.army_id != p_army_id or not s.alive:
+			continue
+		if not commander_fates.has(army_key(team, p_army_id)):
+			keep *= 1.0 - float(s.cmd.get("cascade_resist", 0.0))
+		if s.stance == "defensive":
+			keep *= 1.0 - Commander.morale("shield_wall_resist", 0.35)
+		break
+	return 1.0 - keep
+
+
+func _register_groups() -> void:
+	for s: Soldier in soldiers:
+		var k: String = group_key(s.team, s.army_id, s.unit)
+		if not groups.has(k):
+			groups[k] = {"team": s.team, "army": s.army_id, "unit": s.unit, "n": 0, "routed": false, "ids": {}}
+		var g: Dictionary = groups[k]
+		if not (g["ids"] as Dictionary).has(s.id):
+			g["ids"][s.id] = true
+			g["n"] = int(g["n"]) + 1
+
+
+func _group_state(k: String) -> Dictionary:
+	var g: Dictionary = groups[k]
+	var alive: int = 0
+	var c := Vector2.ZERO
+	for s: Soldier in _team[int(g["team"])]:
+		if s.alive and not s.retreating and s.army_id == int(g["army"]) and s.unit == String(g["unit"]):
+			alive += 1
+			c += s.pos
+	return {"alive": alive, "center": c / float(maxi(alive, 1))}
+
+
+## Morale cascades (every 0.5 s): a group down to group_rout_share + its
+## army's shock routs; friendly groups within cascade_radius take a shock.
+func _step_routs(dt: float) -> void:
+	for s: Soldier in soldiers:
+		if s.rout_left > 0.0 and s.alive:
+			s.rout_left -= dt
+			if s.rout_left <= 0.0:
+				withdraw(s)
+	if not morale_on:
+		return
+	_morale_check_in -= dt
+	if _morale_check_in > 0.0:
+		return
+	_morale_check_in = 0.5
+	_register_groups()
+	var share: float = Commander.morale("group_rout_share", 0.3)
+	var min_n: int = int(Commander.morale("min_group_soldiers", 3))
+	for k: String in groups.keys():
+		var g: Dictionary = groups[k]
+		var team: int = int(g["team"])
+		if bool(g["routed"]) or int(g["n"]) < min_n or no_rout.has(int(g["army"])):
+			continue
+		if team == DEFENDER and has_wall():
+			# Wall defenders are home: they hold.
+			continue
+		if _live_groups(team) < 2:
+			continue
+		var st: Dictionary = _group_state(k)
+		var alive: int = int(st["alive"])
+		if alive <= 0:
+			continue
+		if float(alive) / float(g["n"]) <= share + shock_of(team, int(g["army"])):
+			rout_group(k)
+
+
+## Groups of `team` that still stand (some alive, not routed).
+func _live_groups(team: int) -> int:
+	var n: int = 0
+	for k: String in groups:
+		var g: Dictionary = groups[k]
+		if int(g["team"]) == team and not bool(g["routed"]) and int(_group_state(k)["alive"]) > 0:
+			n += 1
+	return n
+
+
+## Routs group `k`: its soldiers turn and run (free hits for rout_time s, then
+## they leave the field alive). Nearby friendly armies take the cascade shock.
+func rout_group(k: String) -> void:
+	if not groups.has(k):
+		_register_groups()
+	if not groups.has(k) or bool(groups[k]["routed"]):
+		return
+	var g: Dictionary = groups[k]
+	g["routed"] = true
+	var team: int = int(g["team"])
+	var st: Dictionary = _group_state(k)
+	var center: Vector2 = st["center"]
+	var dir := Vector2(0, -1.0 if team == ATTACKER else 1.0)
+	for s: Soldier in _team[team]:
+		if s.alive and not s.retreating and s.army_id == int(g["army"]) and s.unit == String(g["unit"]):
+			s.retreating = true
+			s.retreat_dir = dir
+			s.speed = s.base_speed * float(Defs.mil("retreat_speed_mult"))
+			s.retreat_wait = float(Defs.mil("retreat_turn_time"))
+			s.rout_left = Commander.morale("rout_time", 3.0) + s.retreat_wait
+			s.target = null
+	for s: Soldier in _team[1 - team]:
+		s.retarget_in = minf(s.retarget_in, 0.1)
+	routs.append({"team": team, "army": int(g["army"]), "unit": String(g["unit"]), "time": time})
+	group_routed.emit(team, int(g["army"]), String(g["unit"]), center)
+	# Cascade: every friendly army with a standing group close by is shaken.
+	var radius: float = Commander.morale("cascade_radius", 14.0)
+	var hit: Dictionary = {}
+	for ok: String in groups:
+		var og: Dictionary = groups[ok]
+		if ok == k or int(og["team"]) != team or bool(og["routed"]) or hit.has(int(og["army"])):
+			continue
+		var os: Dictionary = _group_state(ok)
+		if int(os["alive"]) <= 0 or (os["center"] as Vector2).distance_to(center) > radius:
+			continue
+		hit[int(og["army"])] = true
+	for aid: int in hit:
+		add_shock(team, aid, Commander.morale("cascade_shock", 0.12) * (1.0 - cascade_resist(team, aid)))
+
+
+func _commander_fell(e: Soldier) -> void:
+	e.bodyguard = false
+	var k: String = army_key(e.team, e.army_id)
+	if commander_fates.has(k):
+		return
+	var killed: bool = rng.randf() < float(Commander.cfg().get("fall_kill_chance", 0.5))
+	commander_fates[k] = "killed" if killed else "wounded"
+	add_shock(e.team, e.army_id, Commander.morale("commander_shock", 0.2))
+	commander_fell.emit(e.team, e.army_id, killed, e.pos)
