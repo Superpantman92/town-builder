@@ -714,6 +714,7 @@ func _run_summary() -> Dictionary:
 		"trained": _cur["trained"],
 		"builds": _cur["builds"],
 		"arc": _arc_summary(),
+		"trade_roads": _trade_roads_summary(),
 	}
 	var owners: Array[String] = _g().lords()
 	var most_towns: int = 0
@@ -732,6 +733,38 @@ func _run_summary() -> Dictionary:
 		if t != null and t.owner != String(original[id]):
 			(summary["changed_towns"] as Array).append({"town": id, "from": original[id], "to": t.owner})
 	return summary
+
+
+## Issue #202: caravans, ambushes, tolls and embargoes of this run.
+func _trade_roads_summary() -> Dictionary:
+	var out: Dictionary = (_g().trade_roads.stats as Dictionary).duplicate(true)
+	out["in_transit"] = (_g().trade_roads.caravans as Array).size()
+	return out
+
+
+## Issue #202: one summary line over every run's trade-road stats.
+static func trade_roads_line(runs: Array, dip: Dictionary) -> String:
+	var tot: Dictionary = {}
+	var by_route: Dictionary = {}
+	var by_raider: Dictionary = {}
+	for run: Dictionary in runs:
+		var tr: Dictionary = (run.get("summary", {}) as Dictionary).get("trade_roads", {})
+		for k: String in tr:
+			if tr[k] is Dictionary:
+				var dst: Dictionary = by_route if k == "by_route" else by_raider
+				for kk: String in tr[k]:
+					dst[kk] = int(dst.get(kk, 0)) + int(tr[k][kk])
+			else:
+				tot[k] = float(tot.get(k, 0.0)) + float(tr[k])
+	var sent: float = maxf(1.0, float(tot.get("sent", 0.0)))
+	return "Trade roads: caravans sent %d, delivered %d, ambushed %d (%.1f%%; land %d, army %d, bandit %d), repelled by escort %d, escorts lost %d, gold lost %d, units lost %d of %d sent, in transit at end %d, tolls %d (%d gold), embargoes %d, trade pacts %d, fills skipped by embargo %d. Ambushes by route %s, by raider %s." % [
+		int(tot.get("sent", 0)), int(tot.get("delivered", 0)), int(tot.get("ambushed", 0)),
+		100.0 * float(tot.get("ambushed", 0.0)) / sent, int(tot.get("land_ambushes", 0)), int(tot.get("army_ambushes", 0)),
+		int(tot.get("bandit_ambushes", 0)), int(tot.get("repelled", 0)), int(tot.get("escort_lost", 0)),
+		int(tot.get("gold_lost", 0)), int(tot.get("units_lost", 0)), int(tot.get("units_sent", 0)),
+		int(tot.get("in_transit", 0)), int(tot.get("tolls", 0)), int(tot.get("toll_gold", 0)),
+		int(tot.get("embargoes", 0)), int(dip.get("trade_pacts", 0)), int(tot.get("skipped_embargo", 0)),
+		JSON.stringify(by_route), JSON.stringify(by_raider)]
 
 
 func _ask_summary() -> Dictionary:
@@ -976,7 +1009,7 @@ static func _diplomacy_summary() -> Dictionary:
 	var g: Node = (Engine.get_main_loop() as SceneTree).root.get_node("Game")
 	var out: Dictionary = {}
 	for k: String in ["pacts", "alliances", "tributes", "trade_deals", "joint_attacks", "ceasefires", "betrayals",
-			"tribute_gold", "trade_units", "defence_joins", "proposals", "voided", "defaults"]:
+			"tribute_gold", "trade_units", "defence_joins", "proposals", "voided", "defaults", "trade_pacts"]:
 		out[k] = int((g.treaties as Treaties).stats.get(k, 0))
 	out["messages"] = (g.voice as LordVoice).said
 	# Issue #191: synced joint attacks and aid requests.
@@ -1194,6 +1227,7 @@ static func markdown(report: Dictionary) -> String:
 			whys.append("%s=%d" % [k, int(dip[k])])
 	lines.append("Joint-op refusals / breaks: %s." % ", ".join(whys))
 	lines.append("Ask ratios: %s." % _json_inline(agg["ask_ratios"]))
+	lines.append(trade_roads_line(report["runs"], dip))
 	if String(meta.get("player_mode", "ai")) == "human_like":
 		lines.append_array(human_markdown(report))
 	return "\n".join(lines)

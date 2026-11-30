@@ -9,7 +9,7 @@ const RES: Array[String] = ["wood", "stone", "iron", "grain"]
 ## Issue #173 treaty picker: [label, kind, tribute payer ("from" = you)].
 const DEALS: Array = [["Non-aggression pact", "pact", ""], ["Alliance", "alliance", ""],
 	["Offer tribute", "tribute", "from"], ["Demand tribute", "tribute", "to"], ["Trade deal", "trade_deal", ""],
-	["Joint attack on", "joint_attack", ""], ["Ceasefire", "ceasefire", ""]]
+	["Joint attack on", "joint_attack", ""], ["Ceasefire", "ceasefire", ""], ["Trade pact", "trade_pact", ""]]
 
 var _rows: Dictionary = {}
 var _lords: Array[String] = []
@@ -23,6 +23,9 @@ var _swap_give: OptionButton
 var _swap_want: OptionButton
 var _swap_amt: SpinBox
 var _rate_info: Label
+var _route_pref: OptionButton
+var _escort: SpinBox
+var _roads_info: Label
 var _board_info: Label
 var _status: Label
 ## "diplomacy", "trade" or "all".
@@ -88,11 +91,13 @@ func _ready() -> void:
 		tlabel.add_theme_font_size_override("font_size", 11)
 		tlabel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		trow.add_child(tlabel)
+		var emb := _btn(trow, "Embargo", "Declare an embargo: no trade with this lord and none of their caravans through your land", func() -> void: _toggle_embargo(o))
+		emb.name = "Embargo_%s" % o
 		var tbreak := _btn(trow, "Break treaty", "Break your treaty early: OATHBREAKER (-1 crown, big grudge, every lord remembers)", func() -> void: _break_treaty(o))
 		deal.item_selected.connect(func(_i: int) -> void: refresh())
 		target.item_selected.connect(func(_i: int) -> void: refresh())
 		_rows[o] = {"bar": bar, "status": st, "gift": gift, "propose": prop, "break": brk,
-			"deal": deal, "target": target, "send": send, "treaties": tlabel, "break_treaty": tbreak}
+			"deal": deal, "target": target, "send": send, "treaties": tlabel, "break_treaty": tbreak, "embargo": emb}
 		_build_ops_row(col, o)
 	col = trade_box
 	var board := HBoxContainer.new()
@@ -133,6 +138,29 @@ func _ready() -> void:
 		var a: float = _swap_amt.value
 		var reason: String = Game.market_swap_block_reason(Game.PLAYER_TOWN, g, w, a)
 		return _say(reason == "" and Game.market_swap(Game.PLAYER_TOWN, g, w, a), "Swapped", reason if reason != "" else "Can't swap"), true)
+	# Issue #202: caravan route preference and escort size.
+	var roads_row := HBoxContainer.new()
+	roads_row.name = "TradeRoads"
+	col.add_child(roads_row)
+	roads_row.add_child(_lbl("Caravans"))
+	_route_pref = _options(roads_row, ["Safest route", "Fastest route"] as Array[String])
+	_route_pref.name = "RoutePref"
+	_route_pref.tooltip_text = "Safest: main roads, slower. Fastest: forest tracks and passes, ambush-prone"
+	_route_pref.select(1 if Game.trade_roads.pref_of(Game.PLAYER_TOWN) == TradeRoads.FAST else 0)
+	_route_pref.item_selected.connect(func(i: int) -> void:
+		Game.trade_roads.set_pref(Game.PLAYER_TOWN, TradeRoads.FAST if i == 1 else TradeRoads.SAFE)
+		refresh())
+	roads_row.add_child(_lbl("Escort"))
+	_escort = _spin(roads_row, float(Game.trade_roads.escort_of(Game.PLAYER_TOWN)))
+	_escort.name = "EscortSize"
+	_escort.max_value = TradeRoads.sub("escort", "max_units", 6)
+	_escort.tooltip_text = "Soldiers from your garrison that ride with each caravan you buy (deter and beat off ambushes)"
+	_escort.value_changed.connect(func(v: float) -> void: Game.trade_roads.set_escort(Game.PLAYER_TOWN, int(v)))
+	_roads_info = _lbl("")
+	_roads_info.name = "CaravanInfo"
+	_roads_info.add_theme_font_size_override("font_size", 11)
+	_roads_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	roads_row.add_child(_roads_info)
 	_rate_info = _lbl("")
 	_rate_info.name = "OrderBookRates"
 	_rate_info.add_theme_font_size_override("font_size", 11)
@@ -208,6 +236,12 @@ func refresh() -> void:
 		else:
 			_board_info.text = "Trader L%d · max %d · %d offers · %d live" % [
 				level, TradeBoard.max_offer(level), Game.trade_offer_limit(level), Game.trade_offers.size()]
+	if _roads_info != null:
+		var mine: int = 0
+		for c: Dictionary in Game.trade_roads.caravans:
+			if String(c["owner"]) == Game.PLAYER_TOWN:
+				mine += 1
+		_roads_info.text = "%d on the road · %d lost to ambush" % [mine, int(Game.trade_roads.stats.get("player_lost", 0))]
 	for o: String in _rows:
 		var row: Dictionary = _rows[o]
 		var rel: int = Game.diplomacy.relation(Game.PLAYER_TOWN, o)
@@ -230,7 +264,23 @@ func refresh() -> void:
 			parts.append("%s %ds" % [Treaties.kind_name(String(tr["kind"])), maxi(0, int(float(tr["until"]) - Game.clock))])
 		(row["treaties"] as Label).text = ", ".join(parts)
 		(row["break_treaty"] as Button).disabled = parts.is_empty()
+		var emb: Button = row["embargo"]
+		var on: bool = not Game.trade_roads.embargo(Game.PLAYER_TOWN, o).is_empty()
+		emb.text = "Lift embargo" if on else "Embargo"
+		var why: String = "" if on else Game.embargo_block_reason(Game.PLAYER_TOWN, o)
+		emb.disabled = why != ""
+		emb.tooltip_text = why if why != "" else ("Lift your embargo" if on else "Declare an embargo: no trade with this lord and none of their caravans through your land")
+		if not Game.trade_roads.embargo(o, Game.PLAYER_TOWN).is_empty():
+			(row["treaties"] as Label).text = ", ".join(parts + PackedStringArray(["Embargo on you %ds" % maxi(0, int(float(Game.trade_roads.embargo(o, Game.PLAYER_TOWN)["until"]) - Game.clock))]))
 		_refresh_ops_row(o)
+
+
+func _toggle_embargo(o: String) -> void:
+	if not Game.trade_roads.embargo(Game.PLAYER_TOWN, o).is_empty():
+		_say(Game.lift_embargo(Game.PLAYER_TOWN, o), "Embargo lifted", "No embargo")
+	else:
+		_say(Game.declare_embargo(Game.PLAYER_TOWN, o), "Embargo declared", Game.embargo_block_reason(Game.PLAYER_TOWN, o))
+	refresh()
 
 
 func _gift(o: String) -> void:

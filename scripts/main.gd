@@ -63,6 +63,8 @@ func _ready() -> void:
 	add_child(soundscape)
 	# Issue #195: wonders rise next to their towns.
 	add_child(WonderLayer.new())
+	# Issue #202: caravans on the trade roads.
+	add_child(CaravanLayer.new())
 	map_overlay = MapOverlay.new()
 	map_overlay.camera_rig = camera_rig
 	add_child(map_overlay)

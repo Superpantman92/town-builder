@@ -39,6 +39,8 @@ var escort_pref: Dictionary = {}
 var stats: Dictionary = {}
 var rng := RandomNumberGenerator.new()
 var _next_id: int = 1
+## Tests: no random land ambushes and no army ambushes.
+var ambush_off_for_tests: bool = false
 var _check_left: float = 0.0
 ## army id -> clock it may ambush again.
 var army_cooldown: Dictionary = {}
@@ -79,6 +81,7 @@ func reset(seed_value: int) -> void:
 	stats = {}
 	_next_id = 1
 	_check_left = 0.0
+	ambush_off_for_tests = false
 	rng.seed = seed_value * 13 + 202
 
 
@@ -579,7 +582,7 @@ func _enter_edge(c: Dictionary) -> bool:
 	_pay_tolls(c, a, b)
 	var risk: Dictionary = edge_risk(String(c["owner"]), String(c["seller_owner"]), a, b, _escort_size(c))
 	var p: float = float(risk["p"])
-	if p > 0.0 and rng.randf() < p:
+	if p > 0.0 and not ambush_off_for_tests and rng.randf() < p:
 		var by: String = String(risk["by"])
 		var power: float = sub("ambush", "raider_power_base", 3.0) + sub("ambush", "raider_power_per_min", 0.08) * Game.clock / 60.0
 		return not _ambush(c, by, power, "bandit" if by == "bandits" else "land", null)
@@ -608,6 +611,8 @@ func _pay_tolls(c: Dictionary, a: String, b: String) -> void:
 
 ## Raiding armies and bandit warbands waylay caravans they come close to.
 func _army_ambushes() -> void:
+	if ambush_off_for_tests:
+		return
 	var radius: float = sub("ambush", "army_radius", 7.0)
 	for a: Army in Game.armies:
 		if a.size() <= 0 or a.engagement_id >= 0 or a.mode == Army.Mode.RETURN:
@@ -673,6 +678,8 @@ func _ambush(c: Dictionary, by: String, power: float, kind: String, army: Army) 
 			home2.stock[res] = minf(cap2, float(home2.stock.get(res, 0.0)) + float(units))
 	bump("ambushed")
 	bump(kind + "_ambushes")
+	if String(c["owner"]) == Game.PLAYER_TOWN:
+		bump("player_lost")
 	bump("gold_lost", float(c["gold"]))
 	bump("units_lost", units)
 	var by_route: Dictionary = stats.get("by_route", {})
