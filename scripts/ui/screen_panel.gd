@@ -42,7 +42,6 @@ func _init(p_title: String = "", p_size: Vector2 = Vector2(720, 480)) -> void:
 	close_button.focus_mode = Control.FOCUS_NONE
 	close_button.custom_minimum_size = Vector2(40, 36)
 	close_button.pressed.connect(close)
-	UiMotion.bind_button(close_button)
 	head.add_child(close_button)
 	var rule := HSeparator.new()
 	rule.name = "Rule"

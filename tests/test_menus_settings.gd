@@ -11,7 +11,7 @@ var _saved: Array = []
 
 
 func before_each() -> void:
-	_saved = [Settings.path, Settings.volume, Settings.ui_scale, Settings.edge_scroll, Settings.show_hotkeys, Settings.muted]
+	_saved = [Settings.path, Settings.volume, Settings.ui_scale, Settings.edge_scroll, Settings.show_hotkeys, Settings.muted, Settings.reduce_motion]
 	Settings.path = TEST_CFG
 	Game.new_game(3, "normal", 3)
 	Game.paused = true
@@ -23,6 +23,7 @@ func after_each() -> void:
 	Settings.edge_scroll = _saved[3]
 	Settings.show_hotkeys = _saved[4]
 	Settings.muted = _saved[5]
+	Settings.reduce_motion = _saved[6]
 	Settings.apply()
 	Settings.path = _saved[0]
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_CFG))
@@ -48,16 +49,19 @@ func test_settings_persist_and_clamp() -> void:
 	Settings.set_option("volume", 0.25)
 	Settings.set_option("edge_scroll", false)
 	Settings.set_option("show_hotkeys", false)
+	Settings.set_option("reduce_motion", true)
 	assert_true(FileAccess.file_exists(TEST_CFG), "saved to the cfg")
 	Settings.volume = 1.0
 	Settings.ui_scale = 1.0
 	Settings.edge_scroll = true
 	Settings.show_hotkeys = true
+	Settings.reduce_motion = false
 	Settings.load_settings()
 	assert_almost_eq(Settings.volume, 0.25, 0.001)
 	assert_almost_eq(Settings.ui_scale, 0.8, 0.001)
 	assert_false(Settings.edge_scroll)
 	assert_false(Settings.show_hotkeys)
+	assert_true(Settings.reduce_motion)
 
 
 func test_settings_reach_the_match() -> void:
@@ -109,8 +113,10 @@ func test_legacy_audio_settings_load_unmuted() -> void:
 	cfg.set_value("audio", "volume", 0.5)
 	assert_eq(cfg.save(TEST_CFG), OK)
 	Settings.muted = true
+	Settings.reduce_motion = true
 	Settings.load_settings()
 	assert_false(Settings.muted)
+	assert_false(Settings.reduce_motion)
 	assert_eq(Settings.volume, 0.5)
 
 

@@ -86,7 +86,7 @@ func _ready() -> void:
 	_want_amt = _spin(offer, 10)
 	_want = _options(offer, RES)
 	_want.select(2)
-	_btn(offer, "Post", "Send a direct offer with your merchants (Market needed)", _post_offer)
+	_btn(offer, "Post", "Send a direct offer with your merchants (Market needed)", _post_offer, true)
 	var swap := HBoxContainer.new()
 	col.add_child(swap)
 	swap.add_child(_lbl("Market swap"))
@@ -95,23 +95,23 @@ func _ready() -> void:
 	swap.add_child(_lbl("->"))
 	_swap_want = _options(swap, RES)
 	_swap_want.select(2)
-	_btn(swap, "Swap", "Fixed swap 3:1 (2:1 at Market L3)", func() -> void:
+	_btn(swap, "Swap", "Fixed swap 3:1 (2:1 at Market L3)", func() -> bool:
 		var g: String = RES[_swap_give.selected]
 		var w: String = RES[_swap_want.selected]
 		var a: float = _swap_amt.value
 		var reason: String = Game.market_swap_block_reason(Game.PLAYER_TOWN, g, w, a)
-		_say(reason == "" and Game.market_swap(Game.PLAYER_TOWN, g, w, a), "Swapped", reason if reason != "" else "Can't swap"))
+		return _say(reason == "" and Game.market_swap(Game.PLAYER_TOWN, g, w, a), "Swapped", reason if reason != "" else "Can't swap"), true)
 	var ex := HBoxContainer.new()
 	col.add_child(ex)
 	ex.add_child(_lbl("Exchange"))
 	_ex_amt = _spin(ex, 10)
 	_ex_res = _options(ex, RES)
-	_btn(ex, "Buy", "Buy at the market price in silver (5% spread)", func() -> void:
+	_btn(ex, "Buy", "Buy at the market price (5% spread)", func() -> bool:
 		var r: String = RES[_ex_res.selected]
 		var a: float = _ex_amt.value
 		var reason: String = Game.exchange_block_reason(Game.PLAYER_TOWN, r, a, true)
-		_say(reason == "" and Game.exchange_trade(Game.PLAYER_TOWN, r, a, true), "Bought", reason if reason != "" else "Can't buy"))
-	_btn(ex, "Sell", "Sell at the market price in silver (5% spread)", func() -> void:
+		return _say(reason == "" and Game.exchange_trade(Game.PLAYER_TOWN, r, a, true), "Bought", reason if reason != "" else "Can't buy"), true)
+	_btn(ex, "Sell", "Sell at the market price (5% spread)", func() -> void:
 		var r: String = RES[_ex_res.selected]
 		var a: float = _ex_amt.value
 		var reason: String = Game.exchange_block_reason(Game.PLAYER_TOWN, r, a, false)
@@ -175,22 +175,21 @@ func _gift(o: String) -> void:
 	_say(Game.gift(Game.PLAYER_TOWN, o, best, 10.0), "Gifted 10 %s" % best, "Not enough to gift")
 
 
-func _post_offer() -> void:
+func _post_offer() -> bool:
 	var target: String = RIVALS[_offer_to.selected]
 	var to_town: Town = Game._first_town_of(target)
 	if to_town == null:
-		_say(false, "", "No such town")
-		return
+		return _say(false, "", "No such town")
 	var reason: String = Game.trade_block_reason(Game.PLAYER_TOWN, _give_amt.value)
 	if reason != "":
-		_say(false, "", reason)
-		return
-	_say(Game.propose_trade(Game.PLAYER_TOWN, to_town.id, RES[_give.selected], _give_amt.value, RES[_want.selected], _want_amt.value), "Offer accepted", "Offer declined")
+		return _say(false, "", reason)
+	return _say(Game.propose_trade(Game.PLAYER_TOWN, to_town.id, RES[_give.selected], _give_amt.value, RES[_want.selected], _want_amt.value), "Offer accepted", "Offer declined")
 
 
-func _say(ok: bool, yes: String, no: String) -> void:
+func _say(ok: bool, yes: String, no: String) -> bool:
 	_status.text = yes if ok else no
 	refresh()
+	return ok
 
 
 func _lbl(t: String) -> Label:
@@ -199,12 +198,15 @@ func _lbl(t: String) -> Label:
 	return l
 
 
-func _btn(parent: Control, text: String, tip: String, cb: Callable) -> Button:
+func _btn(parent: Control, text: String, tip: String, cb: Callable, purchase: bool = false) -> Button:
 	var b := Button.new()
 	b.text = text
 	b.tooltip_text = tip
 	b.focus_mode = Control.FOCUS_NONE
-	b.pressed.connect(cb)
+	if purchase:
+		PurchaseFeedback.bind(b, cb)
+	else:
+		b.pressed.connect(cb)
 	parent.add_child(b)
 	return b
 

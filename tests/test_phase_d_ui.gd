@@ -1,7 +1,7 @@
 extends GutTest
 ## Phase D visual redesign (docs/ref/ui_mockup_v1.png): layout hooks, the
 ## Build | Info window and its gold card buttons, the alert banner headline,
-## and the trade board Place / red x dismiss.
+## and the trade board Place / dismiss.
 
 
 func before_each() -> void:
@@ -18,6 +18,9 @@ func test_layout_hooks() -> void:
 	var main: Node3D = _main()
 	await wait_process_frames(2)
 	var ui: Control = main.ui
+	var strip: Control = ui.trade_strip
+	var column: Control = strip.get_node("Column")
+	assert_lte(column.size.x, strip.size.x, "the trade header fits inside its strip")
 	assert_not_null(ui.get_node("CommandPanel/Zones/Portrait/TownCard"), "bottom-left town card")
 	assert_not_null(ui.get_node("CommandPanel/Zones/Portrait/QueueBar"), "queue bar under the card")
 	assert_not_null(ui.get_node("CommandPanel/Zones/MinimapZone/Frame"), "framed minimap")
@@ -72,14 +75,14 @@ func test_build_window_tabs_and_cards() -> void:
 	assert_string_starts_with((th["cost"] as Label).text, "Next: ")
 	var b: Button = th["button"]
 	assert_eq(b.theme_type_variation, "GoldButton")
-	# A card whose requirement is not met shows it greyed on the button.
+	# A blocked card keeps a short action label and explains the reason on hover.
 	var blocked: int = 0
 	for target: String in ui.modal.build_tab._rows:
 		var bb: Button = ui.modal.build_tab._rows[target]["button"]
 		if bb.disabled:
 			blocked += 1
-			assert_ne(bb.text, "Upgrade", target + " shows its reason")
-			assert_ne(bb.text, "Build", target + " shows its reason")
+			assert_true(bb.text in ["Upgrade", "Build", "Build here", "Repair"], target + " keeps its action label")
+			assert_string_contains(bb.tooltip_text, "\n", target + " has a detailed tooltip")
 	assert_gt(blocked, 0, "some cards are locked at the start")
 	assert_true(ui.modal.build_tab._rows.has("plot:0"), "every plot has a card")
 	Game.player_town().set_level("barracks", 1)
@@ -174,9 +177,10 @@ func test_trade_board_place_and_dismiss() -> void:
 	await wait_process_frames(1)
 	var tile: Button = strip.find_child("Offer%d" % int(offer["id"]), true, false)
 	assert_not_null(tile)
-	assert_eq((tile.find_child("Ratio", true, false) as Label).text, "1:1")
-	assert_gt(tile.find_child("TraderLevel", true, false).get_child_count(), 0, "trader level icons")
+	assert_eq((tile.find_child("Get", true, false) as Label).text, "Get 1 wood")
+	assert_false((tile.find_child("Bonus", true, false) as Label).visible, "no bonus for the buyer")
 	assert_eq((strip.find_child("Count", true, false) as Label).text, "1")
+	await wait_seconds(TradeCardMotion.LOCK_TIME + 0.08)
 	(tile.find_child("Dismiss", true, false) as Button).pressed.emit()
 	assert_eq(Game.trade_offers.size(), 1, "a rival offer stays on the market")
 	assert_eq((strip.find_child("Count", true, false) as Label).text, "0", "but leaves your board")
@@ -184,8 +188,10 @@ func test_trade_board_place_and_dismiss() -> void:
 	strip.call("refresh")
 	await wait_process_frames(1)
 	var own: Button = strip.find_child("Offer%d" % int(mine["id"]), true, false)
+	assert_true((own.find_child("Bonus", true, false) as Label).visible, "seller bonus is shown")
+	await wait_seconds(TradeCardMotion.LOCK_TIME + 0.08)
 	(own.find_child("Dismiss", true, false) as Button).pressed.emit()
-	assert_true(Game.trade_offer(int(mine["id"])).is_empty(), "red x withdraws your own offer")
+	assert_true(Game.trade_offer(int(mine["id"])).is_empty(), "dismiss withdraws your own offer")
 	Game.paused = false
 
 
@@ -239,13 +245,15 @@ func test_plot_opens_the_build_grid_with_reasons() -> void:
 		assert_true(tab._rows.has(b), b)
 	assert_string_contains(tab._header.text, "Outside the walls")
 	assert_string_contains(tab._zone_note.text, "Inside the walls only")
+	var coins: int = Sfx.coins
 	(tab._rows["woodcutter"]["button"] as Button).pressed.emit()
+	assert_eq(Sfx.coins, coins + 1, "queuing construction plays one clink")
 	assert_eq(t.plots[plot]["building"], "woodcutter", "one click builds on that plot")
 	assert_eq(tab.plot_index, -1, "back to the town overview")
 	for b: String in ["quarry", "farm", "iron_mine", "barracks"]:
 		t.set_level(b, 1)
 	tab.show_plot(t.free_plot(true))
-	assert_eq((tab._rows["storehouse"]["button"] as Button).text, "Plots 5/5")
+	assert_string_starts_with((tab._rows["storehouse"]["button"] as Button).tooltip_text, "Plots 5/5")
 	assert_false(tab._rows.has("woodcutter"), "production goes outside: not offered inside")
-	assert_eq((tab._rows["siege_workshop"]["button"] as Button).text, "Plots 5/5")
+	assert_string_starts_with((tab._rows["siege_workshop"]["button"] as Button).tooltip_text, "Plots 5/5")
 	Game.paused = false

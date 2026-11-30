@@ -61,7 +61,6 @@ func _button(n: String, text: String, tip: String, cb: Callable) -> Button:
 	b.custom_minimum_size = UiTheme.MENU_BUTTON
 	b.focus_mode = Control.FOCUS_NONE
 	b.pressed.connect(cb)
-	UiMotion.bind_button(b)
 	column.add_child(b)
 	return b
 

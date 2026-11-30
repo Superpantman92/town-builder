@@ -1,12 +1,9 @@
 extends Control
-## Right-edge vertical trade board (GDD section 7). One tile per live offer:
-## what you get, what you pay, the ratio, the seller's trader level and lots
-## left. Click a rival's tile to buy one lot; click your own to withdraw.
-## Lots bounce and resource icons fly to the top-bar chips when a trade goes through.
+## Right-edge trade board. Click a rival's card to buy a lot, or your own
+## card to withdraw its unsold lots.
 
 signal place_trade_pressed
 
-var top_bar: Control
 var _place: Button
 var _list: VBoxContainer
 var _count: Label
@@ -50,7 +47,7 @@ func _ready() -> void:
 	var hrow := HBoxContainer.new()
 	hcol.add_child(hrow)
 	var title := Label.new()
-	title.text = "TRADE BOARD"
+	title.text = "Trades"
 	title.theme_type_variation = "Heading"
 	title.add_theme_font_size_override("font_size", 15)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -67,17 +64,11 @@ func _ready() -> void:
 	place.text = "Place"
 	place.tooltip_text = "Post a trade offer (K)"
 	place.focus_mode = Control.FOCUS_NONE
-	place.theme_type_variation = "BarButton"
+	place.theme_type_variation = "GoldButton"
 	place.custom_minimum_size = Vector2(52, 24)
 	place.pressed.connect(func() -> void: place_trade_pressed.emit())
 	hrow.add_child(place)
 	_place = place
-	var sub := Label.new()
-	sub.name = "Hint"
-	sub.text = "Click an offer to buy one lot."
-	sub.add_theme_font_size_override("font_size", 10)
-	sub.add_theme_color_override("font_color", Color(UiTheme.TEXT, 0.65))
-	hcol.add_child(sub)
 	_status = Label.new()
 	_status.name = "Status"
 	_status.add_theme_font_size_override("font_size", 11)
@@ -132,10 +123,12 @@ func _process(delta: float) -> void:
 
 
 func _on_match_started() -> void:
-	for id: int in _tiles.keys():
-		var tile: Dictionary = _tiles[id]
-		(tile["button"] as Control).queue_free()
+	for child: Node in _list.get_children():
+		if child is TradeCardMotion:
+			_list.remove_child(child)
+			child.queue_free()
 	_tiles.clear()
+	dismissed.clear()
 	refresh()
 
 
@@ -154,134 +147,21 @@ func refresh() -> void:
 	for id: int in live:
 		var offer: Dictionary = live[id]
 		if _tiles.has(id):
-			_update_tile(id, offer)
+			(_tiles[id] as TradeOfferCard).update_offer(offer)
 		else:
 			_make_tile(offer)
 	_count.text = str(live.size())
 	_empty.visible = live.is_empty()
 
 
-func _make_tile(offer: Dictionary) -> void:
-	# Mockup tile: [get icon] ratio [trader level icons], red x top-right;
-	# a small line underneath keeps the lot sizes, seller and lots left.
+func _make_tile(offer: Dictionary) -> TradeOfferCard:
 	var id: int = int(offer["id"])
-	var b := Button.new()
-	b.name = "Offer%d" % id
-	b.focus_mode = Control.FOCUS_NONE
-	b.custom_minimum_size = Vector2(0, 78)
-	b.mouse_filter = Control.MOUSE_FILTER_STOP
-	b.add_theme_stylebox_override("normal", _tile_box(false))
-	b.add_theme_stylebox_override("hover", _tile_box(true))
-	b.add_theme_stylebox_override("pressed", _tile_box(true))
-	var col := VBoxContainer.new()
-	col.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	col.offset_left = 10
-	col.offset_right = -24
-	col.offset_top = 6
-	col.offset_bottom = -4
-	col.add_theme_constant_override("separation", 2)
-	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	b.add_child(col)
-	var main := HBoxContainer.new()
-	main.name = "Main"
-	main.add_theme_constant_override("separation", 6)
-	main.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	col.add_child(main)
-	var get_icon := _tile_icon(String(offer["give"]), 20)
-	main.add_child(get_icon)
-	var ratio := Label.new()
-	ratio.name = "Ratio"
-	ratio.add_theme_font_size_override("font_size", 16)
-	ratio.add_theme_color_override("font_color", UiTheme.TEXT)
-	main.add_child(ratio)
-	var pay_icon := _tile_icon(String(offer["want"]), 20)
-	main.add_child(pay_icon)
-	var spacer := Control.new()
-	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	main.add_child(spacer)
-	var level := HBoxContainer.new()
-	level.name = "TraderLevel"
-	level.add_theme_constant_override("separation", 1)
-	level.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	main.add_child(level)
-	var meta := HBoxContainer.new()
-	meta.add_theme_constant_override("separation", 4)
-	meta.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	col.add_child(meta)
-	var amounts := Label.new()
-	amounts.add_theme_font_size_override("font_size", 10)
-	amounts.add_theme_color_override("font_color", Color(UiTheme.TEXT, 0.8))
-	meta.add_child(amounts)
-	var get_amount := Label.new()
-	get_amount.visible = false
-	var pay_amount := Label.new()
-	pay_amount.visible = false
-	meta.add_child(get_amount)
-	meta.add_child(pay_amount)
-	var seller := Label.new()
-	seller.add_theme_font_size_override("font_size", 10)
-	seller.add_theme_color_override("font_color", Color(UiTheme.TEXT, 0.65))
-	seller.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	seller.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	meta.add_child(seller)
-	var lots := Label.new()
-	lots.add_theme_font_size_override("font_size", 10)
-	lots.add_theme_color_override("font_color", UiTheme.GOLD)
-	lots.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	meta.add_child(lots)
-	var deal := Label.new()
-	deal.name = "Deal"
-	deal.add_theme_font_size_override("font_size", 9)
-	deal.add_theme_color_override("font_color", Color(UiTheme.GOLD, 0.9))
-	deal.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	col.add_child(deal)
-	var x := Button.new()
-	x.name = "Dismiss"
-	UiTheme.set_button_icon(x, "close", 10)
-	x.focus_mode = Control.FOCUS_NONE
-	x.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-	x.offset_left = -22
-	x.offset_right = -4
-	x.offset_top = 4
-	x.offset_bottom = 22
-	var xs := UiTheme.box(Color("#B3261E"), Color("#E0574C"), 1, 3)
-	xs.set_content_margin_all(2)
-	var xh := xs.duplicate() as StyleBoxFlat
-	xh.bg_color = Color("#D63A30")
-	x.add_theme_stylebox_override("normal", xs)
-	x.add_theme_stylebox_override("hover", xh)
-	x.add_theme_stylebox_override("pressed", xh)
-	x.pressed.connect(func() -> void: dismiss(id))
-	b.add_child(x)
-	_tiles[id] = {
-		"button": b,
-		"get_amount": get_amount,
-		"pay_amount": pay_amount,
-		"amounts": amounts,
-		"get_icon": get_icon,
-		"pay_icon": pay_icon,
-		"ratio": ratio,
-		"level": level,
-		"seller": seller,
-		"lots": lots,
-		"deal": deal,
-		"dismiss": x,
-	}
-	b.pressed.connect(func() -> void: _take(id))
-	_list.add_child(b)
-	_update_tile(id, offer)
-
-
-func _tile_icon(resource: String, px: float) -> TextureRect:
-	var icon := TextureRect.new()
-	icon.texture = UiTheme.icon(resource)
-	icon.custom_minimum_size = Vector2(px, px)
-	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return icon
+	var card := TradeOfferCard.new()
+	_list.add_child(card)
+	_list.move_child(card, _empty.get_index())
+	_tiles[id] = card
+	card.setup(offer, _take.bind(id), dismiss.bind(id))
+	return card
 
 
 ## Red x: withdraw your own offer, or hide a rival's offer from the board.
@@ -292,73 +172,6 @@ func dismiss(id: int) -> void:
 	else:
 		dismissed[id] = true
 	refresh()
-
-
-func _update_tile(id: int, offer: Dictionary) -> void:
-	if not _tiles.has(id):
-		return
-	var tile: Dictionary = _tiles[id]
-	var give: String = String(offer["give"])
-	var want: String = String(offer["want"])
-	var lots_left: int = int(offer["lots_left"])
-	var own: bool = String(offer["owner"]) == Game.PLAYER_TOWN
-	(tile["get_amount"] as Label).text = Currency.amount_text(give, float(offer["give_per_lot"]))
-	(tile["pay_amount"] as Label).text = Currency.amount_text(want, float(offer["want_per_lot"]))
-	(tile["get_icon"] as TextureRect).texture = UiTheme.icon(give)
-	(tile["pay_icon"] as TextureRect).texture = UiTheme.icon(want)
-	(tile["ratio"] as Label).text = "%d:%d" % [int(offer["ratio_g"]), int(offer["ratio_w"])]
-	(tile["amounts"] as Label).text = "%s for %s" % [
-		Currency.amount_text(give, float(offer["give_per_lot"])),
-		Currency.amount_text(want, float(offer["want_per_lot"]))]
-	var level: HBoxContainer = tile["level"]
-	var lv: int = clampi(int(offer.get("trader_level", 1)), 1, 3)
-	if level.get_child_count() != lv:
-		for c: Node in level.get_children():
-			level.remove_child(c)
-			c.queue_free()
-		for i: int in lv:
-			var ti := _tile_icon("trader", 16)
-			ti.modulate = UiTheme.GOLD
-			level.add_child(ti)
-	level.tooltip_text = "Trader level %d" % int(offer.get("trader_level", 1))
-	(tile["dismiss"] as Button).tooltip_text = "Withdraw your offer" if own else "Hide this offer"
-	(tile["seller"] as Label).text = "Yours" if own else String(Game.owner_name(String(offer["owner"]))).replace("The ", "")
-	(tile["lots"] as Label).text = "%d lot%s" % [lots_left, "" if lots_left == 1 else "s"]
-	var priced: String = give if give != "gold" else want
-	if priced != "gold":
-		var fee: int = TradeBoard.fee_silver(offer)
-		var bonus: int = TradeBoard.bonus_silver(offer)
-		if own:
-			(tile["deal"] as Label).text = "Market %s · +%s per lot" % [Game.market.price_text(priced), Currency.format(bonus)]
-		else:
-			(tile["deal"] as Label).text = "Market %s · fee %s" % [Game.market.price_text(priced), Currency.format(fee)]
-	else:
-		(tile["deal"] as Label).text = ""
-	var b: Button = tile["button"]
-	b.add_theme_stylebox_override("normal", _tile_box(false, own))
-	b.add_theme_stylebox_override("hover", _tile_box(true, own))
-	b.add_theme_stylebox_override("pressed", _tile_box(true, own))
-	var expiry: String = "Expires in %s" % Game.format_clock(ceilf(TradeBoard.expiry_left(offer, Game.clock)))
-	if own:
-		b.tooltip_text = "Your offer: %s for %s (%d lots left).\n%s.\nClick to withdraw the unsold lots." % [
-			Currency.amount_text(give, float(offer["give_amount"])),
-			Currency.amount_text(want, float(offer["want_amount"])), lots_left, expiry]
-	else:
-		b.tooltip_text = "Buy one lot: pay %s, get %s.\n%d of %d lots left · %s L%d\n%s." % [
-			Currency.amount_text(want, float(offer["want_per_lot"])),
-			Currency.amount_text(give, float(offer["give_per_lot"])),
-			lots_left, int(offer["lots_total"]), Game.owner_name(String(offer["owner"])), int(offer["trader_level"]), expiry]
-
-
-func _tile_box(hover: bool, own: bool = false) -> StyleBoxFlat:
-	var fill: Color = UiTheme.HOVER if hover else Color(0.075, 0.08, 0.088, 0.92)
-	var border: Color = UiTheme.GOLD if hover else (Color(UiTheme.GOLD, 0.7) if own else Color(UiTheme.TEXT, 0.35))
-	var sb := UiTheme.box(fill, border, 1, 10)
-	sb.content_margin_left = 0
-	sb.content_margin_right = 0
-	sb.content_margin_top = 0
-	sb.content_margin_bottom = 0
-	return sb
 
 
 func _take(id: int) -> void:
@@ -373,91 +186,32 @@ func _take(id: int) -> void:
 	var seller: Town = Game.town(String(offer["town_id"]))
 	var reason: String = TradeBoard.buy_block_reason(offer, buyer, seller)
 	if reason != "":
+		UiJuice.reject((_tiles[id] as TradeOfferCard).button)
 		_say(reason)
 		return
 	if not Game.take_trade_lot(id):
 		_say("That lot could not be taken")
 
 
-func _on_lot_taken(offer: Dictionary, buyer_owner: String, give: String,
-		give_amount: float, want: String, want_amount: float) -> void:
+func _on_lot_taken(offer: Dictionary, buyer_owner: String, _give: String,
+		_give_amount: float, _want: String, _want_amount: float) -> void:
 	var id: int = int(offer["id"])
-	if not _tiles.has(id):
+	var bought: bool = buyer_owner == Game.PLAYER_TOWN
+	if not _tiles.has(id) or not (bought or String(offer["owner"]) == Game.PLAYER_TOWN):
 		return
-	_bounce(id)
-	_tick(id)
-	if buyer_owner == Game.PLAYER_TOWN:
-		var tile: Dictionary = _tiles[id]
-		var from: Vector2 = (tile["button"] as Control).get_global_rect().get_center()
-		_fly(String(give), from)
-	elif String(offer["owner"]) == Game.PLAYER_TOWN:
-		# An AI bought from you: the goods you receive come from its side.
-		var tile: Dictionary = _tiles[id]
-		_fly(String(want), (tile["button"] as Control).get_global_rect().get_center())
+	var card: TradeOfferCard = _tiles[id]
+	if bought:
+		PurchaseFeedback.play(self, PurchaseFeedback.center(card.button))
+	_fade_out(id, true)
+	if int(offer["lots_left"]) > 0:
+		var next: TradeOfferCard = _make_tile(offer)
+		_list.move_child(next, card.get_index() + 1)
 
 
-func _bounce(id: int) -> void:
-	if not _tiles.has(id):
-		return
-	var b: Control = _tiles[id]["button"]
-	b.pivot_offset = b.size / 2.0
-	var tw := b.create_tween()
-	tw.tween_property(b, "scale", Vector2(1.09, 1.09), 0.08).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	tw.tween_property(b, "scale", Vector2(1.0, 1.0), 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-
-
-func _tick(id: int) -> void:
-	if not _tiles.has(id):
-		return
-	var lots: Label = _tiles[id]["lots"]
-	lots.add_theme_color_override("font_color", UiTheme.GREEN)
-	var tw := lots.create_tween()
-	tw.tween_interval(0.12)
-	tw.tween_callback(func() -> void: lots.add_theme_color_override("font_color", UiTheme.GOLD))
-
-
-func _fly(resource: String, from_global: Vector2) -> void:
-	var parent: Node = get_parent()
-	if parent == null:
-		return
-	var ic := TextureRect.new()
-	ic.name = "FlyingTrade"
-	ic.texture = UiTheme.icon(resource)
-	ic.custom_minimum_size = Vector2(22, 22)
-	ic.size = Vector2(22, 22)
-	ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	parent.add_child(ic)
-	ic.global_position = from_global - ic.size / 2.0
-	var target: Vector2 = _chip_center(resource)
-	var tw := ic.create_tween()
-	tw.set_parallel(true)
-	tw.tween_property(ic, "global_position", target - ic.size / 2.0, 0.45) \
-		.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	tw.tween_property(ic, "scale", Vector2(0.6, 0.6), 0.45)
-	tw.tween_property(ic, "modulate:a", 0.0, 0.45)
-	tw.chain().tween_callback(ic.queue_free)
-
-
-func _chip_center(resource: String) -> Vector2:
-	if top_bar != null:
-		var chips: Variant = top_bar.get("chips")
-		if chips is Dictionary and (chips as Dictionary).has(resource):
-			return (chips[resource] as Control).get_global_rect().get_center()
-	var vp: Vector2 = get_viewport_rect().size
-	return Vector2(vp.x * 0.2, UiTheme.TOP_BAR_H / 2.0)
-
-
-func _fade_out(id: int) -> void:
-	if not _tiles.has(id):
-		return
-	var tile: Dictionary = _tiles[id]
+func _fade_out(id: int, accepted: bool = false) -> void:
+	var card: TradeOfferCard = _tiles[id]
 	_tiles.erase(id)
-	var b: Control = tile["button"]
-	var tw := b.create_tween()
-	tw.tween_property(b, "modulate:a", 0.0, 0.25)
-	tw.tween_callback(b.queue_free)
+	card.close(accepted)
 
 
 func _say(text: String) -> void:

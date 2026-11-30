@@ -15,6 +15,7 @@ var muted: bool = false
 var ui_scale: float = 1.0
 var edge_scroll: bool = true
 var show_hotkeys: bool = true
+var reduce_motion: bool = false
 ## Where settings are read from / written to (tests point it elsewhere).
 var path: String = PATH
 
@@ -33,6 +34,7 @@ func load_settings() -> void:
 	ui_scale = clampf(float(cfg.get_value("ui", "scale", ui_scale)), UI_SCALE_MIN, UI_SCALE_MAX)
 	edge_scroll = bool(cfg.get_value("ui", "edge_scroll", edge_scroll))
 	show_hotkeys = bool(cfg.get_value("ui", "show_hotkeys", show_hotkeys))
+	reduce_motion = bool(cfg.get_value("ui", "reduce_motion", false))
 
 
 func save_settings() -> void:
@@ -42,6 +44,7 @@ func save_settings() -> void:
 	cfg.set_value("ui", "scale", ui_scale)
 	cfg.set_value("ui", "edge_scroll", edge_scroll)
 	cfg.set_value("ui", "show_hotkeys", show_hotkeys)
+	cfg.set_value("ui", "reduce_motion", reduce_motion)
 	cfg.save(path)
 
 
@@ -58,6 +61,8 @@ func set_option(key: String, value: Variant) -> void:
 			edge_scroll = bool(value)
 		"show_hotkeys":
 			show_hotkeys = bool(value)
+		"reduce_motion":
+			reduce_motion = bool(value)
 		_:
 			push_warning("Unknown setting %s" % key)
 			return

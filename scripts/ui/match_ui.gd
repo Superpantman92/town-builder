@@ -97,7 +97,6 @@ func _ready() -> void:
 	_build_hint()
 	_build_build_mode_ui()
 	trade_strip = preload("res://scripts/ui/trade_strip.gd").new()
-	trade_strip.set("top_bar", top_bar)
 	trade_strip.connect("place_trade_pressed", open_place_trade)
 	add_child(trade_strip)
 	modal = preload("res://scripts/ui/sub_modal.gd").new()
@@ -121,6 +120,7 @@ func _ready() -> void:
 	_build_armies_popup()
 	_build_menu()
 	_build_advisor()
+	PurchaseFeedback.new().setup(self, top_bar.chips["gold"], top_bar.refresh)
 	Game.army_removed.connect(_on_army_removed)
 	Game.advisor_report_delivered.connect(_open_advisor)
 	Game.event_logged.connect(_on_logged)
@@ -303,7 +303,6 @@ func _build_queue_bar(parent: Control) -> void:
 	open_b.custom_minimum_size = Vector2(32, 30)
 	open_b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	open_b.pressed.connect(func() -> void: select_army_requested.emit())
-	UiMotion.bind_button(open_b)
 	qrow.add_child(open_b)
 
 
@@ -615,14 +614,22 @@ func _refresh_action_buttons() -> void:
 # --- Actions ----------------------------------------------------------------
 
 ## Grid button or hotkey. Returns what happened (see ActionCatalog.run).
-func press(id: String) -> String:
+func press(id: String, via_hotkey: bool = false) -> String:
+	var button: ActionButton = buttons.get(id)
 	var result: String = ActionCatalog.run(selection, id)
 	if result == "blocked":
-		Sfx.error()
+		if via_hotkey and button != null:
+			UiJuice.reject(button)
+		else:
+			Sfx.error()
 		var reason: String = ActionCatalog.disabled_reason(selection, id)
 		if reason != "":
 			Game.log_event("%s: %s" % [ActionCatalog.label(id), reason])
 		return result
+	if button != null and via_hotkey:
+		UiJuice.activate(button)
+	if id in ["upgrade", "repair", "build_population"] and button != null:
+		PurchaseFeedback.play(self, PurchaseFeedback.center(button))
 	if result.begins_with("modal:"):
 		open_modal(result.substr(6))
 	elif result == "build_mode":
@@ -692,11 +699,12 @@ func handle_key(keycode: int) -> bool:
 	var id: String = ActionCatalog.action_for_key(selection, keycode)
 	if id == "" and keycode == int(ActionCatalog.ACTIONS["build"][2]):
 		# Q enters / leaves build mode from any selection.
+		UiJuice.activate(build_button)
 		toggle_build_mode()
 		return true
 	if id == "":
 		return false
-	press(id)
+	press(id, true)
 	return true
 
 
@@ -828,7 +836,6 @@ func _build_build_mode_ui() -> void:
 	build_button.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	build_button.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	build_button.pressed.connect(toggle_build_mode)
-	UiMotion.bind_button(build_button)
 	add_child(build_button)
 	# Build-mode bar: what to do, the zone legend and a Done button.
 	build_bar = PanelContainer.new()
@@ -882,7 +889,6 @@ func _build_build_mode_ui() -> void:
 	done.custom_minimum_size = Vector2(84, 34)
 	done.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	done.pressed.connect(exit_build_mode)
-	UiMotion.bind_button(done)
 	row.add_child(done)
 	build_bar.hide()
 	add_child(build_bar)

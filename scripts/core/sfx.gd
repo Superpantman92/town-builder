@@ -4,6 +4,7 @@ extends Node
 var click_stream: AudioStreamWAV
 var thunk_stream: AudioStreamWAV
 var trade_stream: AudioStreamWAV
+var coin_stream: AudioStreamWAV
 var hover_stream: AudioStreamWAV
 var confirm_stream: AudioStreamWAV
 var error_stream: AudioStreamWAV
@@ -17,6 +18,7 @@ var _players: Dictionary[AudioStreamWAV, AudioStreamPlayer] = {}
 var clicks: int = 0
 var thunks: int = 0
 var trades: int = 0
+var coins: int = 0
 var hovers: int = 0
 var confirms: int = 0
 var errors: int = 0
@@ -30,6 +32,7 @@ func _ready() -> void:
 	click_stream = tone(1800.0, 0.035, 0.35, 60.0)
 	thunk_stream = tone(140.0, 0.12, 0.6, 25.0)
 	trade_stream = chord([880.0, 1318.5], 0.16, 0.28, 16.0)
+	coin_stream = chord([1468.0, 2217.0, 3136.0], 0.13, 0.3, 33.0)
 	hover_stream = tone(1046.5, 0.045, 0.12, 65.0)
 	confirm_stream = chord([523.25, 659.25, 783.99], 0.14, 0.32, 22.0)
 	error_stream = chord([196.0, 233.08], 0.15, 0.40, 19.0)
@@ -41,7 +44,7 @@ func _ready() -> void:
 	build_mode_off_stream = chord([440.0, 293.66], 0.14, 0.26, 24.0)
 	plot_pick_stream = chord([220.0, 660.0], 0.08, 0.38, 40.0)
 	# Independent voices let a mechanical click and an outcome cue overlap.
-	for stream: AudioStreamWAV in [click_stream, thunk_stream, trade_stream, hover_stream,
+	for stream: AudioStreamWAV in [click_stream, thunk_stream, trade_stream, coin_stream, hover_stream,
 			confirm_stream, error_stream, build_placed_stream, unit_trained_stream,
 			build_mode_on_stream, build_mode_off_stream, plot_pick_stream]:
 		var player := AudioStreamPlayer.new()
@@ -102,6 +105,11 @@ func thunk() -> void:
 func trade() -> void:
 	trades += 1
 	_play(trade_stream)
+
+
+func coin() -> void:
+	coins += 1
+	_play(coin_stream)
 
 
 func hover() -> void:
@@ -165,11 +173,4 @@ func _on_node_added(n: Node) -> void:
 	if n is BaseButton and not n.has_meta("sfx"):
 		var b := n as BaseButton
 		b.set_meta("sfx", true)
-		b.pressed.connect(click)
-		b.mouse_entered.connect(func() -> void:
-			if not b.disabled:
-				hover())
-		b.gui_input.connect(func(e: InputEvent) -> void:
-			if b.disabled and e is InputEventMouseButton and (e as InputEventMouseButton).pressed \
-					and (e as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
-				thunk())
+		UiJuice.bind(b)
