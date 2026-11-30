@@ -21,6 +21,9 @@ var rng := RandomNumberGenerator.new()
 var _answered: Dictionary = {}
 ## Last decision, for tests and debugging: {"fix", "build", "train", "attack", "defend"}.
 var last: Dictionary = {}
+## Issue #187: true for a controller that plays the player's town like a
+## human (HumanLikePlayer). Quiet spells skip a player town run by a plain AI.
+var human_stand_in: bool = false
 
 
 func _init(p_town_id: String, p_owner: String) -> void:

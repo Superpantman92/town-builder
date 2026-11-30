@@ -149,6 +149,10 @@
 			"aid": [
 				"The Baron keeps his word: my men ride to {place}.",
 				"Hold fast at {place}, ally. We are coming."
+			],
+			"envoy": [
+				"My envoy brings greetings, {player}. The Baron keeps his roads open to honest lords.",
+				"The Baron sends his seal and a question: friend or rival, {player}?"
 			]
 		},
 		"warlord": {
@@ -191,6 +195,10 @@
 			"aid": [
 				"Fine, I'll smash them at {place} for you. You owe me.",
 				"My blades are bored. To {place}!"
+			],
+			"envoy": [
+				"My rider stands at your gate, {player}. He counts your spears while you read this.",
+				"The Warlord sends word: grow strong, {player}, so the fight is worth it."
 			]
 		},
 		"merchant": {
@@ -233,6 +241,10 @@
 			"aid": [
 				"A good partner protects the investment. Troops to {place}.",
 				"Sending swords to {place}. Consider it a loan."
+			],
+			"envoy": [
+				"My factor is at your gate, {player}. Coin flows to those who trade.",
+				"The Merchant's envoy brings ledgers and smiles. Shall we do business, {player}?"
 			]
 		}
 	},

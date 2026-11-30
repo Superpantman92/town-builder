@@ -41,3 +41,14 @@ The comparison starts at `0840651`, which includes the combat VFX and atmosphere
 At strategic zoom, Medium skips sun shadows and High uses a single orthogonal shadow map. The measured strategic frame times dropped by 25.0% on Medium and 21.6% on High. Low already skipped shadows. Its strategic sample took 3.5% longer and drew about 12 additional calls with the revised HUD. The Low siege sample took 24.0% less time. Medium siege time was effectively flat. High siege kept four shadow splits. The first sample took 1351.73 ms with other validation running on the host. The repeat was within 1.5% of the baseline, so the samples do not establish a High siege speedup.
 
 Close battle poses update at up to 16 Hz on Low, 24 Hz on Medium, and every frame on High. Distant poses update at 8, 10, and 12 Hz respectively. The renderer budgets two, four, or six impact bursts per effect per frame. Casualty figures allocate on first use within the preset cap. Empty particle batches skip redraws, while off-camera fires and chimneys stop emitting until they re-enter view.
+
+## Classic remodel re-check (#190)
+
+Both builds used the single-threaded Godot 4.7.2 GL Compatibility export with Chromium 158 at 1280 × 720 and ANGLE on Mesa llvmpipe. The baseline was `f6bc87b`. Crown scoring was disabled in both late-game fixtures so the boosted towns could run the full match workload without triggering an immediate victory. Each build started with five towns, ten armies, three battles and 540 soldiers and advanced the match clock to about 5.1 s.
+
+| Strategic Low, 30 measured frames | Mean frame time (ms) | Draw calls | Nodes | Objects |
+| --- | ---: | ---: | ---: | ---: |
+| Original Classic | 257.80 | 671.3 | 3291.1 | 9565.6 |
+| Remodeled Classic | 278.33 | 708.3 | 3279.1 | 9569.9 |
+
+Classic bakes its roads, bridge and ford geometry, and fixed props into static meshes. Pines, broadleaves, and rocks use six MultiMesh batches. The remodeled view used about 8% more frame time and 5.5% more draw calls in this software-rendered sample. GPU hardware frame rates were not measured.

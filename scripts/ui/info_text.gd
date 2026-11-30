@@ -126,7 +126,7 @@ static func portrait(sel: Dictionary) -> Dictionary:
 			if a.engagement_id >= 0:
 				tail = "In battle"
 			elif a.state == Army.State.MARCHING:
-				tail = "Marching · ETA %s" % Game.format_clock(ceilf(a.eta()))
+				tail = "Marching · ETA %s" % Game.format_clock(ceilf(Game.army_eta(a)))
 			elif a.state == Army.State.RAIDING:
 				tail = "Raiding %d%%" % roundi(Game.raid_progress(a) * 100.0)
 			var dest: Town = Game.site(a.order_target)

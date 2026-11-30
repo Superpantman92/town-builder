@@ -15,7 +15,7 @@ func after_each() -> void:
 func test_one_controller_per_ai_town_with_difficulty() -> void:
 	assert_eq(Game.ai.size(), 3)
 	Game.new_game(1, "hard")
-	assert_almost_eq(Game.town("baron").production_mult, 1.25, 0.001)
+	assert_almost_eq(Game.town("baron").production_mult, 1.15, 0.001)
 	assert_almost_eq(Game.player_town().production_mult, 1.0, 0.001)
 	Game.new_game(1, "normal")
 

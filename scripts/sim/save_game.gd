@@ -21,9 +21,10 @@ extends RefCounted
 
 const MAGIC := "LUMBRIA_SAVE"
 ## Version 2 adds seeded maps. Version 1 matches migrate to Classic.
-## Version 3 (issue #191) adds joint ops / aid (`Game.ops`) and always-assigned
+## Version 3 (issue #190) expands the Classic road network.
+## Version 4 (issue #191) adds joint ops / aid (`Game.ops`) and always-assigned
 ## troops; older saves get a fresh `ops` and their loose units move into armies.
-const VERSION := 3
+const VERSION := 4
 const DIR := "user://saves"
 const MANUAL_SLOTS := 3
 const AUTOSAVE_SLOTS := 2
@@ -135,7 +136,7 @@ var _objs: Array = []
 
 
 ## Applies a snapshot to `game`. Returns "" or an error text.
-static func restore(game: Object, snap: Dictionary) -> String:
+static func restore(game: Object, snap: Dictionary, version: int = VERSION) -> String:
 	_ensure_registry()
 	if not snap.has("root") or not snap.has("objects"):
 		return INCOMPATIBLE
@@ -175,12 +176,31 @@ static func restore(game: Object, snap: Dictionary) -> String:
 		game.set("ops", fresh)
 	for n: String in root:
 		game.set(n, dec._dec(root[n]))
+	if not root.has("scouted_tracks"):
+		game.set("scouted_tracks", {})
+	if version < 3 and game.get("map_style") == MapGen.CLASSIC:
+		_upgrade_classic(game)
 	for o: Object in dec._objs:
 		if o != null and o.has_method("_after_load"):
 			o.call("_after_load")
 	if game.has_method("_after_load"):
 		game.call("_after_load")
 	return ""
+
+
+static func _upgrade_classic(game: Object) -> void:
+	var layout: Dictionary = MapGen.generate(0)
+	var updated: RoadGraph = RoadGraph.from_dict(layout)
+	var roads: RoadGraph = game.get("roads")
+	# Keep the shared graph object. The expanded layout retains every old edge
+	# at its original coordinates, including edges with armies mid-march.
+	roads.nodes = updated.nodes
+	roads.edges = updated.edges
+	roads.adjacency = updated.adjacency
+	roads.terrain = updated.terrain
+	roads.routes = updated.routes
+	roads.march_speeds = updated.march_speeds
+	game.set("map_data", layout)
 
 
 func _dec(v: Variant) -> Variant:
@@ -332,7 +352,7 @@ static func read_header(slot: String) -> Dictionary:
 		return {"error": "Could not read the save"}
 	var h: Variant = f.get_var()
 	if typeof(h) != TYPE_DICTIONARY or String((h as Dictionary).get("magic", "")) != MAGIC \
-			or int((h as Dictionary).get("version", -1)) not in [1, 2, VERSION]:
+			or int((h as Dictionary).get("version", -1)) not in [1, 2, 3, VERSION]:
 		return {"error": INCOMPATIBLE}
 	return h
 
@@ -352,7 +372,7 @@ static func load_from(game: Object, slot: String) -> String:
 	var snap: Variant = f.get_var()
 	if typeof(snap) != TYPE_DICTIONARY:
 		return INCOMPATIBLE
-	return restore(game, snap)
+	return restore(game, snap, int(h["version"]))
 
 
 static func delete_slot(slot: String) -> void:

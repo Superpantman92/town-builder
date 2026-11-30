@@ -78,7 +78,7 @@ Propose at Embassy for 10 gold; slots 1/2/2 by Embassy level. AI relations -100.
 - The Warlord (red): early raider; targets weakest/least-defended town, burns fields, rarely allies.
 - The Merchant (gold): trade economy; allies easily, mixed armies, goes after neutral forts.
 Loop every 15 s: 1) fix biggest economic deficit, keep grain surplus positive; 2) spend on personality priorities; 3) target by power ratio (own army / target's estimated defence): raid if > 1.05 or target outskirts undefended; capture if > 1.7 and has siege; 4) when warned: meet on road if own army >= attacker estimate, else hold at town.
-Difficulty (data/difficulty.json, section 27) multiplies AI production 0.7 / 0.9 / 1.25 and scales AI aggression, starting troops and event harshness. No AI attacks the player in its grace period (Easy 10 min, Normal 6, Hard 4; balance round 6).
+Difficulty (data/difficulty.json, section 27) multiplies AI production 0.75 / 0.9 / 1.15 and scales AI aggression, starting troops and event harshness. No AI attacks the player in its grace period (Easy 10 min, Normal 6, Hard 4; balance round 6).
 (Note: player's team is blue in art; give the Baron a different colour in-game if it clashes, e.g. purple/green.)
 
 ## 9. Win condition and start
@@ -147,7 +147,7 @@ Data lives in `data/ai.json` (AI, diplomacy, trade) and `data/units.json` (`mili
 - Intel and army visibility now follow the Phase E3a rules in section 20.
 - Meet on road: the banner offers all or half of the threatened town's garrison and an intercept node from the attacker's remaining path (nearest to the town first). Uses `Game.intercept`. Hold at town is the default.
 - AI loop every 15 s game time: defend (meet on road if own garrison power >= attacker estimate; estimate by its own intel level, see section 20), fix the lowest-stock resource field (grain first when grain net <= +0.1/min), one weighted build pick, one weighted train batch (only while grain net >= +0.3/min, batch 1–5, sized grain_net / 0.2), then attack. Power = sum count x hp x average damage; defence = garrison power x (1 + 10% per wall level), as far as its intel shows it (section 20). Strike force = army_share of the garrison (Baron 0.7, Warlord 0.9, Merchant 0.7), at least 5 units, one army out at a time. Raid if ratio > max(1.05, personality attack ratio) or its intel (L4+) shows the target has no garrison; capture if ratio > 1.7 (and > the personality ratio) and it has siege (forts are only captured). Personality attack ratios: Baron 1.8, Warlord 1.1, Merchant 1.3. Warlord targets the lowest defence and burns fields; the Merchant goes after forts. No AI target is the player before 300 s.
-- Difficulty multiplies AI production: Easy 0.7, Normal 0.9, Hard 1.25 (`Town.production_mult`; balance round 6).
+- Difficulty multiplies AI production: Easy 0.75, Normal 0.9, Hard 1.15 (`Town.production_mult`; balance round 7).
 - AI diplomacy: relations between AIs drift by sign(sum of their ally biases) each loop (Baron +10, Warlord -20, Merchant +25); two positive-bias AIs ally at >= +30. AI rivals post fair-ish board offers from surplus for their deficit (chance `ai_offer_chance` per loop) and buy one lot from a player offer when they want it (`ai_buy_chance`). The old pop-up 150-for-120 AI offer is retired; the trade board replaces it.
 - Market: 2 merchants per level x 50 carry caps a direct offer. Prototype: trades are delivered instantly (no walking carts yet). A Market is needed for direct offers. AI accepts a direct offer when relations >= 0, it keeps 5 spare of what it gives, the offer is fair (give value >= 0.8 x want value at Exchange base prices), and it needs what it gets (its deficit or it has less of it). A fair trade gives +5 relation. Fixed swap 3:1 (2:1 at Market L3). The trade board (section 7) is the primary path; its offers use escrow.
 - Exchange: uses the shared market mid in `Market` (docs/REDESIGN_ECONOMY_SLOTS.md section 11), clamped 0.7–1.5x base; buy = mid x (1 + spread/2) rounded up, sell = mid x (1 - spread/2) rounded down, with spread 5/3/1% at Market L1/L2/L3. There is no instant fee; buying never clamps goods away, it fills the room left and charges only for that amount. L3 Bulk Sell uses the mid price for up to 50 units once per 60s.
@@ -166,7 +166,7 @@ Data lives in `data/ai.json` (AI, diplomacy, trade) and `data/units.json` (`mili
 - Incoming-attack banner: [Defend Outskirts] [Defend Walls] [Meet on road] send the threatened town's garrison (formed into a new army) or the nearest free home army. Meet on road halts at the first node on the attacker's path the defender reaches 2 s before it, else at the town.
 
 ## 17. Phase C-b numbers (menus, settings, polish)
-- New Game: difficulty Easy / Normal / Hard (AI production x0.7 / x0.9 / x1.25), AI rivals 1-3 (Baron, then Warlord, then Merchant are active; the rest stay dormant: they grow and hold their walls but never form armies), seed (blank = random; Restart replays the same seed, difficulty and rival count).
+- New Game: difficulty Easy / Normal / Hard (AI production x0.75 / x0.9 / x1.15), AI rivals 1-3 (Baron, then Warlord, then Merchant are active; the rest stay dormant: they grow and hold their walls but never form armies), seed (blank = random; Restart replays the same seed, difficulty and rival count).
 - Settings: volume 0-100% (Master bus), UI scale 80-150% in 5% steps (root content scale; every panel, menu and button), edge scroll on/off, hotkey letters on buttons on/off. Saved to `user://settings.cfg`.
 - Train cards: click = 1, Shift-click = 5, Ctrl-click = the largest batch you can afford; +5 and Max buttons do the same.
 - Site name labels keep a constant on-screen size and fade from full at 95 m camera distance to hidden at 55 m, so they never cover the town view.
@@ -594,7 +594,7 @@ are in `docs/PLAYTEST_REPORT.md`.
 
 | key | Easy | Normal | Hard |
 | --- | --- | --- | --- |
-| `ai_income` (production) | 0.7 | 0.9 | 1.25 |
+| `ai_income` (production) | 0.75 | 0.9 | 1.15 |
 | `ai_attack_ratio` (power ratio needed to attack) | x1.5 | x1.0 | x0.85 |
 | `ai_min_army` (smallest strike force) | x1.5 | x1.0 | x0.8 |
 | `ai_think_interval` (AI loop) | x1.25 | x1.0 | x0.85 |
@@ -729,7 +729,7 @@ New Game previews the road network, towns, terrain, outskirts and landmarks for 
 
 | Style | Layout and play |
 | --- | --- |
-| Classic | The original four-town layout and terrain. Reducing AI rivals leaves the other capitals dormant. |
+| Classic | The fixed four-capital layout, expanded with fords, passes and forest tracks in §36. Reducing AI rivals leaves the other capitals dormant. |
 | Riverlands | A 12 m river divides the map. A central crossing reaches the Exchange, with additional bridge routes around it. Bridge terrain uses the existing 4 m battle front. |
 | Highlands | Radial roads through hills converge on the Exchange. Mountain-pass terrain combines the ford's 6 m battle front with the hill's +15% defender damage and archer range. |
 | Crossroads | Inner and outer road loops offer alternate routes. Each lord with a Market gets one additional live barter offer slot, under the shared board cap. |
@@ -746,7 +746,45 @@ The seed rotates and varies the positions of the towns, roads and terrain. Every
 
 Standing Stones, Ruined Tower, Windmill Hill and Lake Shrine occupy free space clear of roads, settlements and outskirts. Each has a model and minimap label for orientation. Locations and visual details have no game-rule effects. See [MAPS.md](MAPS.md) for the headless playtest comparison.
 
-## 36. Allies fight together: joint attacks, aid, always-assigned troops (issue #191)
+## 36. Balance round 7: player gold and quiet spells (issue #187)
+
+**Player gold.** List surplus (top bar, Bank panel) now keeps the same small buffer as the AI lords' asks:
+`order_book.player_ask_reserve` **30** units of wood, stone and iron (`ai_ask_reserve` is also 30); grain keeps its automatic upkeep reserve.
+Before, the player kept the full default reserve (50 or 25% of the cap) and sold far less than a lord. A player town run by the plain AI
+(AI-vs-AI playtest) now lists surplus every 30 s with the same reserve.
+
+**Quiet spells** (`QuietSpell`, `data/events.json` `quiet`). When **150 s** pass with nothing meaningful for the player (a battle they fight in,
+a raid or capture sent or received, a crown change, a capture anywhere, a key build finished (Town Hall, Military, Wall, Siege Workshop, Market),
+a proposal to the player, or a world event that touches them), one player-focused happening fires. The first can come at 2:00. Then there is a
+**90 s** cooldown, and the same kind never fires twice in a row. Weights:
+
+| Kind | Weight | Effect |
+| --- | ---: | --- |
+| Advisor goal | 3 | With a Military: train 3-5 soldiers within 180 s for **2 gold per soldier**. Without one: finish one build or upgrade within 180 s for **8 gold**. Shown in the match-arc event panel with a countdown. |
+| Merchant caravan | 2 | **+50** of the player's scarcest resource (wood, stone or iron, by share of the storage cap). |
+| Lord's envoy | 2 | A random living lord sends an `envoy` message and, if it wants a deal with the player, a proposal (the 150 s proposal gap is waived). |
+| Bandit probe | 2 | Never in the grace period or before 6:00, and only when no bandits are marching: 2 Footmen + 1 Bowman (+2% per minute, scaled by event harshness) raid the player's fields. |
+
+Quiet spells are for a human player. A player town run by a plain `AiController` does not get them; the `HumanLikePlayer` stand-in does.
+
+**Difficulty.** Easy `ai_income` 0.7 -> **0.75**, Hard 1.25 -> **1.15** (Normal stays 0.9).
+
+**Last stand.** No rule was added. Across all 360 human-like matches run in round 7 the player lost its town before 25 minutes once
+(Hard, 22.6 min, cycle 2). In the final 72 matches the earliest loss was at 35 minutes (`docs/PLAYTEST_REPORT.md` Round 7), so one early capture rarely ends a match now. A last-town defence bonus remains an option if it comes back.
+
+## 37. Classic roads (issue #190)
+
+Classic keeps all four capitals, both forts, the Exchange and the original roads. Ashwood Track and Goldwood Track give the southern capitals an inland approach through King's Crossroads. Greywatch Pass and Redmoor Pass lead into the northern junctions. The original western and eastern highways still pass through their respective forts. Every pair of capitals has at least three routes with no shared edges.
+
+On Classic, fords slow marching to 75% of normal speed. Their battle front is 6 m wide and attackers deal 5% less damage. Passes keep normal march speed and use a 6 m battle front. Defenders deal 15% more damage and their archers have 15% more range. Forest tracks keep normal march speed and use the forest's 30% ranged accuracy penalty and restriction on Skirmish kiting. Bridges keep normal march speed and have a 4 m battle front.
+
+Save format 3 upgrades older Classic saves to the expanded layout. Existing marches keep their path and position. Generated maps keep their stored layouts.
+
+The 7 m river has four fords and four road bridges. Cliffs bracket the northern passes. Patchwork fields, hamlets, watchtowers, ruins, Windmill Hill, Lake Shrine and roadside signs sit clear of roads and town plots. Classic uses up to 440 pines and broadleaves and 105 rocks, clustered in woodlands and rendered as instances.
+
+The minimap reveals a forest track after a player army marches on it or while the player has map-wide intel. It remembers tracks charted by armies across saves. Road tooltips show march speed and combat terrain. With a formed army in Attack or Raid mode, select a road junction before the destination to preview a detour. Select the junction again to clear it. The preview colours each leg by route type and uses the march time of the chosen route.
+
+## 38. Allies fight together: joint attacks, aid, always-assigned troops (issue #191)
 
 Rules live in `scripts/sim/alliance_ops.gd` (`AllianceOps`, pure) and the `Game` glue in `game_state.gd`. Tuning: `data/diplomacy_ai.json` → `joint_ops` and `aid`.
 

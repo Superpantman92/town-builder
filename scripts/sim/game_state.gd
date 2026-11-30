@@ -16,6 +16,8 @@ signal advisor_report_delivered(report: Dictionary)
 ## The town the player manages (Build, Train, top bar) changed.
 signal player_town_changed(town_id: String)
 signal army_sent(army: Army)
+## A march was routed. Offensive legs are marked for the playtest harness.
+signal march_ordered(army: Army, offensive: bool)
 signal army_recalled(army: Army)
 signal army_arrived(army: Army)
 signal army_removed(army_id: int)
@@ -113,6 +115,8 @@ var map_style: String = MapGen.CLASSIC
 var map_size: String = MapGen.NORMAL
 ## The original layout (including scenery) stays intact through the match.
 var map_data: Dictionary = {}
+## Forest tracks charted by player armies. Map-wide intel also reveals them.
+var scouted_tracks: Dictionary = {}
 ## One AiController per AI town id (phase 4). Off in tests unless enabled.
 var ai: Dictionary = {}
 var ai_enabled: bool = false
@@ -169,6 +173,7 @@ func _ready() -> void:
 	SPEEDS.clear()
 	for v: Variant in (Defs.econ("speeds") as Array):
 		SPEEDS.append(float(v))
+	_connect_quiet()
 	new_game()
 
 
@@ -193,6 +198,7 @@ func new_game(seed_value: int = -1, p_difficulty: String = "", p_ai_count: int =
 	map_style = p_map_style if p_map_style in MapGen.STYLES else MapGen.CLASSIC
 	map_size = p_map_size if map_style != MapGen.CLASSIC and p_map_size in MapGen.SIZES else MapGen.NORMAL
 	map_data = MapGen.generate(match_seed, map_style, map_size, ai_count)
+	scouted_tracks.clear()
 	rng.seed = seed_value
 	clock = 0.0
 	events.clear()
@@ -603,10 +609,11 @@ func send_army(from_town: String, target: String, p_units: Dictionary, mode: Arm
 		army_sent.emit(a)
 		resources_changed.emit(from_town)
 		return a
+	march_ordered.emit(a, false)
 	army_sent.emit(a)
 	resources_changed.emit(from_town)
 	if t.owner == "player":
-		log_event("%s sent: %d units to %s, ETA %s" % [a.mode_name(), a.size(), site(target).display_name, format_clock(a.eta())])
+		log_event("%s sent: %d units to %s, ETA %s" % [a.mode_name(), a.size(), site(target).display_name, format_clock(army_eta(a))])
 	return a
 
 
@@ -761,7 +768,9 @@ func intel_report(army_id: int, viewer: String) -> Dictionary:
 		return {}
 	var w: Dictionary = warnings[army_id]
 	var t: Town = site(w["town"])
-	var r: Dictionary = Intel.report(a, intel_level(viewer), t.unit_count(), float(w["skew"]))
+	var level: int = intel_level(viewer)
+	var r: Dictionary = Intel.report(a, level, t.unit_count(), float(w["skew"]))
+	r["eta"] = army_eta(a) * (1.0 if level >= 1 else float(w["skew"]))
 	r["town"] = w["town"]
 	return r
 
@@ -791,6 +800,11 @@ func _visible_road_nodes(viewer: String, level: int) -> Dictionary:
 	var hops: Array = config["territory_road_hops"]
 	nodes.merge(roads.nodes_within(territory, int(hops[clampi(level, 0, hops.size() - 1)])))
 	return nodes
+
+
+func track_charted(from: String, to: String) -> bool:
+	return scouted_tracks.has(RoadGraph.edge_key(from, to)) \
+		or intel_level(PLAYER_TOWN) >= int(Intel.config()["map_wide_level"])
 
 
 func _army_in_sight(a: Army, viewer: String, nodes: Dictionary) -> bool:
@@ -1476,20 +1490,36 @@ func list_surplus(town_id: String, resource: String = "") -> int:
 	elif Bank.RESOURCES.has(resource):
 		rows = [resource]
 	var listed: int = 0
+	# Issue #187: List surplus keeps the same small buffer as the AI's asks
+	# (economy.json order_book.player_ask_reserve) on wood, stone and iron, so
+	# the player can sell as much as a lord; grain keeps its upkeep reserve.
 	for r: String in rows:
-		if Bank.surplus_amount(t, r) < 1.0:
+		var reserve: int = list_reserve(t, r)
+		var keep: float = Bank.surplus_reserve(t, r) if reserve < 0 else float(reserve)
+		if floorf(float(t.stock.get(r, 0.0)) - keep) < 1.0:
 			continue
-		order_book.set_ask(town_id, r, OrderBook.suggested_ratio(t, r))
+		order_book.set_ask(town_id, r, OrderBook.suggested_ratio(t, r, reserve), reserve)
 		listed += 1
 	if listed > 0 and t.owner == PLAYER_TOWN:
 		log_event("Listed surplus on the order book: %d resource%s" % [listed, "" if listed == 1 else "s"])
 	return listed
 
 
+## Reserve List surplus keeps for `resource`: order_book.player_ask_reserve
+## for wood, stone and iron, -1 (the automatic upkeep reserve) for grain.
+static func list_reserve(_t: Town, resource: String) -> int:
+	if resource == "grain":
+		return -1
+	return int(OrderBook.config().get("player_ask_reserve", -1))
+
+
 ## AI asks are refreshed every 30s; `force` skips the gate.
 func ai_set_asks(town_id: String, force: bool = false) -> int:
 	var t: Town = town(town_id)
-	if t == null or t.owner == PLAYER_TOWN:
+	# Issue #187: an AI-run player town (AI-vs-AI playtest) lists its surplus
+	# with the player's List surplus reserve; a human player's asks stay theirs.
+	var player: bool = t != null and t.owner == PLAYER_TOWN
+	if t == null or (player and not _player_run_by_plain_ai()):
 		return 0
 	if not force:
 		var next: float = float(_ai_ask_at.get(town_id, 0.0))
@@ -1503,6 +1533,8 @@ func ai_set_asks(town_id: String, force: bool = false) -> int:
 		# into a famine; the other resources use the AI's smaller buffer,
 		# which keeps the order book liquid while the player rules stay put.
 		var reserve: int = ask_reserve if r != "grain" else -1
+		if player:
+			reserve = list_reserve(t, r)
 		order_book.set_ask(town_id, r, OrderBook.suggested_ratio(t, r, reserve), reserve)
 		count += 1
 	return count
@@ -2517,7 +2549,7 @@ func _step_walker(a: Army, dt: float) -> void:
 		if not a.off_road:
 			var goal: String = _reinforce_goal(dest)
 			_route_walker(a, goal)
-			if a.advance(dt):
+			if _advance_on_roads(a, dt):
 				var here: Vector3 = a.position(roads)
 				a.off_road = true
 				a.world_pos = here
@@ -2526,7 +2558,7 @@ func _step_walker(a: Army, dt: float) -> void:
 		_walk_off_road(a, dest, dt)
 		return
 	_route_walker(a, _reinforce_goal(dest))
-	a.advance(dt)
+	_advance_on_roads(a, dt)
 
 
 func _route_walker(a: Army, goal: String) -> void:
@@ -2728,7 +2760,7 @@ func default_target(a: Army, order: Army.Order) -> String:
 
 
 ## "" when army `army_id` may take `order` towards `target` now.
-func order_block_reason(army_id: int, order: Army.Order, target: String = "") -> String:
+func order_block_reason(army_id: int, order: Army.Order, target: String = "", via: String = "") -> String:
 	var a: Army = army(army_id)
 	if a == null:
 		return "No such army"
@@ -2760,6 +2792,8 @@ func order_block_reason(army_id: int, order: Army.Order, target: String = "") ->
 		Army.Order.HALT:
 			if target != "" and not roads.nodes.has(target):
 				return "Unknown road point"
+	if via != "" and (order not in [Army.Order.ATTACK, Army.Order.RAID] or _order_route(a, target, via).is_empty()):
+		return "No road through that junction"
 	if target != "" and a.location() != target and (a.route_to(target, roads)["path"] as Array).is_empty():
 		return "No road"
 	if (order == Army.Order.ATTACK or order == Army.Order.RAID) \
@@ -2772,7 +2806,7 @@ func order_block_reason(army_id: int, order: Army.Order, target: String = "") ->
 
 
 ## Path preview {"path", "length", "eta", "target"} for an order (no state change).
-func preview_order(army_id: int, order: Army.Order, target: String = "") -> Dictionary:
+func preview_order(army_id: int, order: Army.Order, target: String = "", via: String = "") -> Dictionary:
 	var a: Army = army(army_id)
 	if a == null:
 		return {}
@@ -2780,17 +2814,29 @@ func preview_order(army_id: int, order: Army.Order, target: String = "") -> Dict
 		target = default_target(a, order)
 	if target == "" or a.location() == target:
 		return {"path": [] as Array[String], "length": 0.0, "eta": 0.0, "target": target}
-	var r: Dictionary = a.route_to(target, roads)
+	var r: Dictionary = _order_route(a, target, via)
+	if r.is_empty():
+		return {}
 	var left: float = float(r["length"]) - float(r["travelled"])
 	var mult: float = float(Defs.mil("retreat_speed_mult")) if order == Army.Order.RETREAT else 1.0
-	var out: Dictionary = {"path": r["path"], "length": left, "eta": Army.eta_for(left, a.units, mult), "target": target, "route": r}
+	var march: float = roads.march_length(r["path"], float(r["travelled"]))
+	var eta: float = a.reform_left + Army.eta_for(march, a.units, mult * a.stance_march_mult())
+	var out: Dictionary = {"path": r["path"], "length": left, "eta": eta, "target": target, "route": r}
 	_preview_terrain(out, target)
 	return out
 
 
+func _order_route(a: Army, target: String, via: String) -> Dictionary:
+	if via == "":
+		return a.route_to(target, roads)
+	if via == target or a.location() == target or roads.nodes.get(via, {}).get("kind", "") != "waypoint":
+		return {}
+	return roads.route_via(a.current_edge(), roads.position_along(a.path, a.travelled), via, target)
+
+
 ## Issues an order. The single order API used by the player UI and the AI.
-func issue_order(army_id: int, order: Army.Order, target: String = "") -> bool:
-	if order_block_reason(army_id, order, target) != "":
+func issue_order(army_id: int, order: Army.Order, target: String = "", via: String = "") -> bool:
+	if order_block_reason(army_id, order, target, via) != "":
 		return false
 	var a: Army = army(army_id)
 	if target == "":
@@ -2836,7 +2882,8 @@ func issue_order(army_id: int, order: Army.Order, target: String = "") -> bool:
 	elif a.location() == target:
 		_on_order_reached(a)
 	else:
-		a.follow(a.route_to(target, roads))
+		a.follow(_order_route(a, target, via))
+		march_ordered.emit(a, launching)
 	if order == Army.Order.ATTACK or order == Army.Order.RAID:
 		_met.clear()
 		if towns.has(target):
@@ -2853,7 +2900,7 @@ func issue_order(army_id: int, order: Army.Order, target: String = "") -> bool:
 	if a.owner == PLAYER_TOWN:
 		var where: String = site(target).display_name if site(target) != null else String(roads.nodes.get(target, {}).get("name", target))
 		log_event("%s: %s %s%s" % [a.name if a.name != "" else "Army", a.order_name(), where,
-			", ETA %s" % format_clock(a.eta()) if a.state == Army.State.MARCHING else ""])
+			", ETA %s" % format_clock(army_eta(a)) if a.state == Army.State.MARCHING else ""])
 	return true
 
 
@@ -3037,6 +3084,41 @@ func engagement(engagement_id: int) -> Engagement:
 	return null
 
 
+## Keep Army's physical distance for positioning and pay each edge's march cost.
+func _advance_on_roads(a: Army, dt: float) -> bool:
+	if roads.march_speeds.is_empty() or a.off_road or a.state != Army.State.MARCHING \
+			or a.engagement_id >= 0 or dt <= a.reform_left:
+		return a.advance(dt)
+	var budget: float = (dt - a.reform_left) * a.speed * a.speed_mult * a.stance_march_mult()
+	var before: float = a.travelled
+	a.reform_left = 0.0
+	a.travelled += roads.march_distance(a.path, a.travelled, budget)
+	if is_equal_approx(a.travelled, a.path_length):
+		a.travelled = a.path_length
+	if a.owner == PLAYER_TOWN and a.travelled > before:
+		_scout_tracks(a.path, before, a.travelled)
+	return a.arrived()
+
+
+func _scout_tracks(path: Array[String], from: float, to: float) -> void:
+	var offset: float = 0.0
+	for i: int in range(1, path.size()):
+		if offset >= to:
+			break
+		offset += roads.edge_length(path[i - 1], path[i])
+		if offset > from:
+			var key: String = RoadGraph.edge_key(path[i - 1], path[i])
+			if roads.routes.get(key, "") == "track":
+				scouted_tracks[key] = true
+
+
+func army_eta(a: Army) -> float:
+	if a.state != Army.State.MARCHING or a.engagement_id >= 0:
+		return 0.0
+	var march: float = roads.march_length(a.path, a.travelled)
+	return a.reform_left + march / maxf(a.speed * a.speed_mult * a.stance_march_mult(), 0.001)
+
+
 ## Moves armies, starts / joins / steps battles and raids. Long steps are cut
 ## into slices (map_sim_step) so armies can't walk through each other.
 func _step_armies(dt: float) -> void:
@@ -3051,7 +3133,7 @@ func _step_armies(dt: float) -> void:
 			if a.reinforce_target >= 0:
 				_step_walker(a, h)
 				continue
-			if a.advance(h):
+			if _advance_on_roads(a, h):
 				_on_arrival(a)
 			elif armies.has(a) and a.state == Army.State.MARCHING and a.engagement_id < 0:
 				_check_raid_entry(a)
@@ -3674,6 +3756,7 @@ func _leave_raid_town(a: Army, t: Town) -> void:
 	a.travelled = 0.0
 	a.target = next_town
 	a.state = Army.State.MARCHING
+	march_ordered.emit(a, true)
 	if a.owner == PLAYER_TOWN:
 		log_event("%s marches on to %s" % [a.name if a.name != "" else "Army", town(next_town).display_name])
 
@@ -3898,11 +3981,13 @@ func best_intercept_node(attacker: Army, defender: Army) -> String:
 	var town_id: String = String(warnings.get(attacker.id, {}).get("town", attacker.order_target))
 	var first: String = ""
 	for n: String in attacker.nodes_ahead():
-		var att_t: float = attacker.distance_to_node(n) / maxf(attacker.speed * attacker.speed_mult, 0.001)
+		var prefix: Array[String] = attacker.path.slice(0, attacker.path.find(n) + 1)
+		var attack_distance: float = roads.march_length(prefix, attacker.travelled)
+		var att_t: float = attack_distance / maxf(attacker.speed * attacker.speed_mult, 0.001)
 		var r: Dictionary = defender.route_to(n, roads)
 		if defender.location() != n and (r["path"] as Array).is_empty():
 			continue
-		var dist: float = 0.0 if defender.location() == n else float(r["length"]) - float(r["travelled"])
+		var dist: float = roads.march_length(r["path"], float(r["travelled"]))
 		var def_t: float = Army.eta_for(dist, defender.units)
 		if def_t + float(Defs.mil("deploy_time")) < att_t:
 			# Combat v3 (issue #161): hold the best ground in reach (hill,
@@ -4270,6 +4355,8 @@ signal crown_milestone(owner: String, milestone_name: String)
 signal crown_danger(owner: String, crowns: int)
 signal world_event_started(event: Dictionary)
 signal world_event_ended(event: Dictionary)
+## Issue #187: a quiet-spell happening for the player ({"t", "kind", "text"}).
+signal quiet_event(event: Dictionary)
 signal rivalry_message(text: String)
 ## Fires when the match arc picks a winner (also before match_ended).
 signal match_finished(winner: String, reason: String)
@@ -4279,6 +4366,8 @@ var arc_enabled: bool = false
 var time_limit_min: int = int(Crowns.cfg().get("default_time_limit_min", 45))
 var crowns := Crowns.new()
 var world_events := WorldEvents.new()
+## Issue #187: quiet-spell happenings for the player (QuietSpell).
+var quiet := QuietSpell.new()
 var rivalry := Rivalry.new()
 var match_winner: String = ""
 var match_reason: String = ""
@@ -4295,6 +4384,8 @@ func _arc_reset() -> void:
 	crowns = Crowns.new()
 	world_events = WorldEvents.new()
 	world_events.reset(match_seed)
+	quiet = QuietSpell.new()
+	quiet.reset(match_seed)
 	rivalry = Rivalry.new()
 	match_winner = ""
 	match_reason = ""
@@ -4350,6 +4441,7 @@ func _arc_step(dt: float) -> void:
 		arc_stats["gold_earned"] = int(arc_stats["gold_earned"]) + g - _arc_gold_prev
 	_arc_gold_prev = g
 	_arc_events_step(dt)
+	_quiet_step()
 	rivalry.decay(dt)
 	_diplo_step(dt)
 	if clock >= _arc_check_at:
@@ -4526,6 +4618,172 @@ func _arc_rivalry_step(lead: String, lead_n: int) -> void:
 				_lord_say(String(d["owner"]), "threat")
 
 
+# --- Quiet spells (issue #187) ---------------------------------------------
+
+const QUIET_KEY_BUILDS: Array[String] = ["town_hall", "military", "wall", "siege_workshop", "market"]
+
+
+## Game listens to its own signals to notice when something meaningful
+## happens to the player (it resets the quiet-spell timer).
+func _connect_quiet() -> void:
+	engagement_started.connect(func(e: Engagement) -> void:
+		if _engagement_has_player(e):
+			quiet.note(clock))
+	raid_incoming.connect(_quiet_incoming)
+	capture_incoming.connect(_quiet_incoming)
+	crowns_changed.connect(func(o: String, _a: int, _b: int) -> void:
+		if o == PLAYER_TOWN:
+			quiet.note(clock))
+	site_captured.connect(func(_site: String, _o: String) -> void: quiet.note(clock))
+	world_event_started.connect(func(e: Dictionary) -> void:
+		var t: Town = town(String(e.get("town", "")))
+		if t == null or t.owner == PLAYER_TOWN or String(e["kind"]) in ["harvest", "winter", "mercenaries"]:
+			quiet.note(clock))
+	proposal_received.connect(func(_p: Dictionary) -> void: quiet.note(clock))
+	build_finished.connect(_quiet_build_finished)
+	training_finished.connect(_quiet_training_finished)
+
+
+func _engagement_has_player(e: Engagement) -> bool:
+	for side: Array in e.sides:
+		for a: Army in side:
+			if a.owner == PLAYER_TOWN:
+				return true
+	var site: Town = town(e.site_id)
+	return site != null and site.owner == PLAYER_TOWN
+
+
+func _quiet_incoming(target_town_id: String, army_id: int) -> void:
+	var t: Town = town(target_town_id)
+	var a: Army = army(army_id)
+	if (t != null and t.owner == PLAYER_TOWN) or (a != null and a.owner == PLAYER_TOWN):
+		quiet.note(clock)
+
+
+func _quiet_build_finished(town_id: String, target: String, _level: int) -> void:
+	var t: Town = town(town_id)
+	if t == null or t.owner != PLAYER_TOWN:
+		return
+	var building: String = t.building_of(target) if Town.is_plot_target(target) else target
+	if building in QUIET_KEY_BUILDS:
+		quiet.note(clock)
+	_quiet_reward(t, quiet.progress("build", 1))
+
+
+func _quiet_training_finished(town_id: String, _unit: String, count: int) -> void:
+	var t: Town = town(town_id)
+	if t != null and t.owner == PLAYER_TOWN:
+		_quiet_reward(t, quiet.progress("train", count))
+
+
+func _quiet_reward(t: Town, gold: int) -> void:
+	if gold <= 0:
+		return
+	Treasury.add(t, gold)
+	var e: Dictionary = quiet.fire("goal_met", clock, "Advisor goal met: +%d gold" % gold)
+	quiet.last_kind = "goal"
+	log_event(String(e["text"]))
+	quiet_event.emit(e)
+	resources_changed.emit(t.id)
+
+
+## Fires a quiet-spell happening when the player has been idle long enough.
+func _quiet_step() -> void:
+	if towns_held(PLAYER_TOWN) == 0 or _player_run_by_plain_ai():
+		return
+	if quiet.expire_goal(clock):
+		log_event("Advisor goal missed: time ran out")
+	if not quiet.due(clock):
+		return
+	var kind: String = quiet.pick(_quiet_can)
+	var text: String = _quiet_fire(kind) if kind != "" else ""
+	if text == "":
+		quiet.next_allowed = clock + QuietSpell.num("retry_s", 30.0)
+		return
+	var e: Dictionary = quiet.fire(kind, clock, text)
+	log_event(text)
+	quiet_event.emit(e)
+
+
+## True when an AiController that is not a human stand-in runs the player's
+## town (the AI-vs-AI playtest): quiet spells are for a human player.
+func _player_run_by_plain_ai() -> bool:
+	for id: String in ai:
+		var c: AiController = ai[id]
+		if c.owner == PLAYER_TOWN and not c.human_stand_in:
+			return true
+	return false
+
+
+func _quiet_can(kind: String) -> bool:
+	match kind:
+		"probe":
+			if Difficulty.in_grace(clock, difficulty) or clock < float(QuietSpell.sub("probe").get("min_clock_s", 360.0)):
+				return false
+			for a: Army in armies:
+				if a.owner == "bandits":
+					return false
+			return true
+		"goal":
+			return quiet.goal.is_empty()
+		"envoy":
+			return arc_enabled and not _quiet_envoy_lords().is_empty()
+	return true
+
+
+func _quiet_envoy_lords() -> Array[String]:
+	var out: Array[String] = []
+	for o: String in lords():
+		if o != PLAYER_TOWN and towns_held(o) > 0:
+			out.append(o)
+	return out
+
+
+## Applies one happening. Returns its log text, or "" when it could not fire.
+func _quiet_fire(kind: String) -> String:
+	var t: Town = player_town()
+	if t == null:
+		return ""
+	match kind:
+		"goal":
+			var g: Dictionary = QuietSpell.sub("goal")
+			if t.level("military") > 0:
+				var span: Array = g.get("train_units", [3, 5])
+				var need: int = quiet.rng.randi_range(int(span[0]), int(span[1]))
+				var goal: Dictionary = quiet.open_goal("train", need, clock)
+				return "Advisor goal: train %d soldiers within %d s for %d gold" % [need, int(g.get("time_s", 180)), int(goal["reward"])]
+			var bgoal: Dictionary = quiet.open_goal("build", 1, clock)
+			return "Advisor goal: finish a build or upgrade within %d s for %d gold" % [int(g.get("time_s", 180)), int(bgoal["reward"])]
+		"caravan":
+			var best: String = ""
+			var best_fill: float = INF
+			for r: String in ["wood", "stone", "iron"]:
+				var fill: float = float(t.stock.get(r, 0.0)) / maxf(Economy.cap(t, r), 1.0)
+				if fill < best_fill:
+					best_fill = fill
+					best = r
+			var amount: int = int(QuietSpell.sub("caravan").get("amount", 50))
+			_event_add(t, best, float(amount))
+			resources_changed.emit(t.id)
+			return "A merchant caravan stops at %s and leaves %d %s" % [t.display_name, amount, best]
+		"envoy":
+			var lords_alive: Array[String] = _quiet_envoy_lords()
+			var lord: String = lords_alive[quiet.rng.randi() % lords_alive.size()]
+			_lord_say(lord, "envoy", {}, true)
+			# The envoy carries an offer when the lord wants one with the player.
+			treaties.next_player_proposal = minf(treaties.next_player_proposal, clock)
+			_ai_propose(lord, PLAYER_TOWN)
+			return "%s sends an envoy to %s" % [owner_name(lord), t.display_name]
+		"probe":
+			var p: Dictionary = QuietSpell.sub("probe")
+			var a: Army = _spawn_bandits(t.id, {"units": p.get("units", {"footman": 2}), "per_minute_growth": float(p.get("per_minute_growth", 0.0))})
+			if a == null:
+				return ""
+			a.name = "Bandit scouts"
+			return "Bandit scouts probe the fields of %s" % t.display_name
+	return ""
+
+
 # --- World events ------------------------------------------------------------
 
 func _arc_events_step(dt: float) -> void:
@@ -4618,6 +4876,7 @@ func _spawn_bandits(town_id: String, d: Dictionary) -> Army:
 	a.stance = "aggressive" if Combat.stance("aggressive").size() > 0 else a.stance
 	armies.append(a)
 	warnings[a.id] = {"town": town_id, "skew": 1.0}
+	march_ordered.emit(a, true)
 	army_sent.emit(a)
 	attack_warned.emit(a, town_id)
 	return a
@@ -4649,7 +4908,12 @@ func _apply_world_event(e: Dictionary, dt: float) -> void:
 			var mult: float = world_events.march_mult()
 			for a: Army in armies:
 				if a.state == Army.State.MARCHING and a.engagement_id < 0 and not a.off_road and a.reform_left <= 0.0:
-					a.travelled = maxf(a.travelled - a.speed * a.speed_mult * a.stance_march_mult() * dt * (1.0 - mult), 0.0)
+					var rewind: float = a.speed * a.speed_mult * a.stance_march_mult() * dt * (1.0 - mult)
+					if not roads.march_speeds.is_empty():
+						var reversed: Array[String] = a.path.duplicate()
+						reversed.reverse()
+						rewind = roads.march_distance(reversed, a.path_length - a.travelled, rewind)
+					a.travelled = maxf(a.travelled - rewind, 0.0)
 			var per: float = float(d.get("grain_per_unit_per_min", 0.0)) * dt / 60.0
 			for id: String in town_order:
 				var t: Town = towns[id]
@@ -5458,11 +5722,11 @@ func _ai_consider_betrayal(me: String) -> void:
 
 
 ## An AI picks the deal it wants most (judged from its own side) and sends it.
-func _ai_propose(me: String) -> void:
+func _ai_propose(me: String, only_to: String = "") -> void:
 	var best: Dictionary = {}
 	var best_s: float = Treaties.num("propose_desire_at", 1.0)
 	for other: String in lords():
-		if other == me or towns_held(other) == 0:
+		if other == me or towns_held(other) == 0 or (only_to != "" and other != only_to):
 			continue
 		if other == PLAYER_TOWN and clock < treaties.next_player_proposal and not _player_is_ai():
 			continue

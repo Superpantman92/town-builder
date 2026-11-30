@@ -1,0 +1,34 @@
+[gd_scene load_steps=5 format=3]
+
+[sub_resource type="CylinderMesh" id="trunk"]
+top_radius = 0.16
+bottom_radius = 0.29
+height = 2.9
+radial_segments = 5
+rings = 1
+
+[sub_resource type="StandardMaterial3D" id="bark"]
+albedo_color = Color(0.43, 0.29, 0.16, 1)
+roughness = 0.9
+
+[sub_resource type="SphereMesh" id="crown"]
+radius = 1.65
+height = 2.85
+radial_segments = 7
+rings = 2
+
+[sub_resource type="StandardMaterial3D" id="leaves"]
+albedo_color = Color(0.39, 0.54, 0.21, 1)
+roughness = 0.95
+
+[node name="Broadleaf" type="Node3D"]
+
+[node name="Trunk" type="MeshInstance3D" parent="."]
+position = Vector3(0, 1.45, 0)
+mesh = SubResource("trunk")
+material_override = SubResource("bark")
+
+[node name="Crown" type="MeshInstance3D" parent="."]
+position = Vector3(0, 3.05, 0)
+mesh = SubResource("crown")
+material_override = SubResource("leaves")

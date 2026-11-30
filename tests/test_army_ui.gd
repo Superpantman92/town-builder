@@ -123,3 +123,23 @@ func test_army_visual_label_shows_order_icon() -> void:
 	var t: String = preload("res://scripts/world/army_visual.gd").label_text(a)
 	assert_string_contains(t, Army.ORDER_ICONS[Army.Order.RAID])
 	assert_string_contains(t, "1st Army")
+
+
+func test_raid_target_uses_the_route_preview_waypoint() -> void:
+	var main: Node3D = _main()
+	await wait_process_frames(1)
+	Game.paused = true
+	Game.ai_enabled = false
+	Game.player_town().units = {"footman": 10}
+	var a: Army = Game.create_army("player", {"footman": 6})
+	var ui: Control = main.ui
+	ui.select(ActionCatalog.sel_army(a.id))
+	ui.begin_target("raid")
+	assert_true(ui.choose_route_waypoint("wp_s_in"))
+	ui.hover_target("merchant")
+	var preview: Array[String] = main.get_node("RoutePreview").shown_path.duplicate()
+	assert_true(preview.has("wp_s_in"))
+	assert_string_contains(ui._hint_label.text, "South Ford")
+	assert_true(ui.click_target("merchant"))
+	assert_eq(a.path, preview)
+	assert_eq(a.order, Army.Order.RAID)

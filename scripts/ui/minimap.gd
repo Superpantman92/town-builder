@@ -111,6 +111,33 @@ func map_to_world(m: Vector2) -> Vector3:
 	return ax[0] * v.x + ax[1] * v.y
 
 
+func _route_visible(edge: Array) -> bool:
+	return Terrain.route_type(edge[0], edge[1], Game.roads) != "track" or Game.track_charted(edge[0], edge[1])
+
+
+func _get_tooltip(at: Vector2) -> String:
+	if Game.roads == null:
+		return tooltip_text
+	for landmark: Dictionary in Game.map_data.get("landmarks", []):
+		if at.distance_to(world_to_map(MapGen.point(landmark["pos"]))) <= 4.0:
+			return String(landmark["name"])
+	var edge: Array = []
+	var nearest: float = 5.0
+	for e: Array in Game.roads.edges:
+		if not _route_visible(e):
+			continue
+		var a: Vector2 = world_to_map(Game.roads.position_of(e[0]))
+		var b: Vector2 = world_to_map(Game.roads.position_of(e[1]))
+		var d: float = at.distance_to(Geometry2D.get_closest_point_to_segment(at, a, b))
+		if d < nearest:
+			edge = e
+			nearest = d
+	if edge.is_empty():
+		return tooltip_text
+	var type: String = Terrain.route_type(edge[0], edge[1], Game.roads)
+	return "%s\n%s" % [Terrain.route_name(type), Terrain.route_details(edge[0], edge[1], Game.roads)]
+
+
 func _gui_input(event: InputEvent) -> void:
 	var jump: bool = false
 	if event is InputEventMouseButton:
@@ -426,16 +453,31 @@ func _draw() -> void:
 	if Game.roads == null:
 		return
 	var river: Dictionary = Game.map_data.get("river", {})
-	if not river.is_empty():
-		var start: Vector2 = world_to_map(MapGen.point(river["from"]))
-		var end: Vector2 = world_to_map(MapGen.point(river["to"]))
-		var width: float = start.distance_to(end) * float(river["width"]) / (2.0 * Game.map_extent())
-		draw_line(start, end, MapScenery.WATER, width, true)
+	var points: PackedVector2Array = []
+	for p: Vector3 in MapScenery.river_points(river):
+		points.append(world_to_map(p))
+	if points.size() >= 2:
+		var width: float = world_to_map(Vector3.RIGHT * float(river["width"])).distance_to(world_to_map(Vector3.ZERO))
+		draw_polyline(points, MapScenery.WATER, width, true)
+	var chokepoints: Array[Dictionary] = []
+	var lines: Dictionary = {}
 	for e: Array in Game.roads.edges:
-		var color: Color = Palette.ROAD
-		if not river.is_empty() and Terrain.of_edge(e[0], e[1], Game.roads) == "bridge":
-			color = UiTheme.BORDER
-		draw_line(world_to_map(Game.roads.position_of(e[0])), world_to_map(Game.roads.position_of(e[1])), color, 2.0)
+		if not _route_visible(e):
+			continue
+		var from: Vector3 = Game.roads.position_of(e[0])
+		var to: Vector3 = Game.roads.position_of(e[1])
+		var type: String = Terrain.route_type(e[0], e[1], Game.roads)
+		RoadStyle.collect(lines, world_to_map(from), world_to_map(to), type)
+		if Terrain.route_def(type).get("chokepoint", false):
+			if river.has("points") and type in ["ford", "bridge"]:
+				var crossing: Array[Vector3] = MapScenery.river_crossing(from, to, river)
+				if not crossing.is_empty():
+					from = crossing[0]
+					to = crossing[1]
+			chokepoints.append({"point": world_to_map(from.lerp(to, 0.5)), "type": type})
+	RoadStyle.draw_collected(self, lines)
+	for marker: Dictionary in chokepoints:
+		_draw_marker(marker["point"], "diamond", RoadStyle.color(marker["type"]), 2.6)
 	_draw_landmarks()
 	for id: String in Game.roads.nodes:
 		var n: Dictionary = Game.roads.nodes[id]
@@ -478,16 +520,18 @@ func _draw_landmarks() -> void:
 		var label: String = marker["name"]
 		var width: float = font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
 		var label_x: float = clampf(p.x - width * 0.5, 2.0, maxf(2.0, size.x - width - 2.0))
-		var label_pos: Vector2 = Vector2(label_x, clampf(p.y - 6.0, 11.0, size.y - 3.0))
-		for offset: float in [-6.0, 13.0, -17.0, 24.0]:
+		var label_pos: Vector2 = Vector2.INF
+		for offset: float in [-6.0, 13.0, -17.0, 24.0, -28.0, 35.0]:
 			var y: float = clampf(p.y + offset, 11.0, size.y - 3.0)
 			var box := Rect2(label_x, y - 9.0, width, 12.0)
 			if occupied.any(func(other: Rect2) -> bool: return box.intersects(other)):
 				continue
-			label_pos.y = y
+			label_pos = Vector2(label_x, y)
 			occupied.append(box)
 			break
 		_draw_marker(p, "diamond", color, 3.0)
+		if label_pos == Vector2.INF:
+			continue
 		draw_string_outline(font, label_pos, label, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, 3, Color("#16201a"))
 		draw_string(font, label_pos, label, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)
 
@@ -506,6 +550,8 @@ static func legend_entries() -> Array[Dictionary]:
 	out.append({"label": "Reinforce", "color": Color.WHITE, "shape": "circle"})
 	out.append({"label": "Returning", "color": Color.WHITE, "shape": "square"})
 	out.append({"label": "Battle", "color": UiTheme.RED, "shape": "battle"})
+	for type: String in RoadStyle.TYPES:
+		out.append({"label": Terrain.route_name(type), "color": RoadStyle.color(type), "shape": "route", "type": type})
 	return out
 
 
@@ -529,6 +575,8 @@ func _draw_legend() -> void:
 			"battle":
 				draw_line(c + Vector2(-4, -4), c + Vector2(4, 4), r["color"], 2.0)
 				draw_line(c + Vector2(-4, 4), c + Vector2(4, -4), r["color"], 2.0)
+			"route":
+				RoadStyle.draw_segment(self, c - Vector2(4, 0), c + Vector2(4, 0), r["type"])
 			_:
 				_draw_marker(c, String(r["shape"]), r["color"], 3.5)
 		draw_string(font, p + Vector2(13, row_h - 2.0), String(r["label"]), HORIZONTAL_ALIGNMENT_LEFT, col_w - 16.0, fs, Color(0.92, 0.9, 0.84))
