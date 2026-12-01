@@ -375,21 +375,18 @@ func layout_overlays() -> Rect2:
 	var right_x: float = view.x - width_right - gap
 	arc_hud.size = Vector2(width_right, 0.0)
 	arc_hud.position = _clear_sell_popover(Rect2(Vector2(right_x, top), arc_hud.size), sell_popover)
-	var build_height: float = ui.build_button.get_combined_minimum_size().y
-	var build_width: float = maxf(136.0, ui.minimap.size.x)
-	ui.build_button.position = Vector2(view.x - build_width - gap, maxf(top, right_bottom - build_height))
-	ui.build_button.size = Vector2(build_width, build_height)
+	var build_size: Vector2 = ui.build_button.get_combined_minimum_size()
+	ui.build_button.position = Vector2(view.x - build_size.x - gap, maxf(top, right_bottom - build_size.y))
+	ui.build_button.size = build_size
 
 	var center_left: float = width_left + gap * 2.0
 	var center_width: float = maxf(0.0, right_x - gap - center_left)
-	for notice: Control in [ui.build_bar, ui.hint]:
-		if not notice.visible:
-			continue
-		var width: float = minf(600.0 if notice == ui.build_bar else 440.0, center_width)
-		notice.size = Vector2(width, 0.0)
-		var at := Vector2(center_left + (center_width - width) / 2.0, maxf(top, bottom - notice.size.y))
-		notice.position = _clear_sell_popover(Rect2(at, notice.size), sell_popover)
-		bottom = notice.position.y - gap
+	if ui.hint.visible:
+		var width: float = minf(440.0, center_width)
+		ui.hint.size = Vector2(width, 0.0)
+		var at := Vector2(center_left + (center_width - width) / 2.0, maxf(top, bottom - ui.hint.size.y))
+		ui.hint.position = _clear_sell_popover(Rect2(at, ui.hint.size), sell_popover)
+		bottom = ui.hint.position.y - gap
 	var want := Vector2(minf(520.0, center_width), banner.get_combined_minimum_size().y)
 	var banner_rect: Rect2 = OverlayLayout.banner_rect(view, want, top, center_left - gap, right_x, [sell_popover])
 	banner.responses_fit(banner_rect.size.x)

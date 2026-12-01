@@ -73,11 +73,9 @@ var _timer: float = 0.0
 ## its filtered build grid.
 signal build_mode_changed(on: bool)
 var build_mode: bool = false
-var build_bar: PanelContainer
 var build_button: Button
 var plot_tip: PanelContainer
 var _plot_tip_label: RichTextLabel
-var _build_bar_label: Label
 var _camera_before: Dictionary = {}
 
 
@@ -944,68 +942,15 @@ func _build_build_mode_ui() -> void:
 	build_button = Button.new()
 	build_button.name = "BuildModeButton"
 	build_button.theme_type_variation = "GoldButton"
-	build_button.text = "Build"
-	build_button.icon = UiTheme.icon("build")
-	build_button.add_theme_constant_override("icon_max_width", 16)
-	Settings.changed.connect(_refresh_build_shortcut)
-	_refresh_build_shortcut()
+	build_button.toggle_mode = true
 	build_button.focus_mode = Control.FOCUS_NONE
-	build_button.custom_minimum_size.y = TouchMap.CONTROL_TARGET if TouchMap.available() else 42.0
+	build_button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	build_button.custom_minimum_size = Vector2(120.0, TouchMap.CONTROL_TARGET)
+	build_button.add_theme_constant_override("icon_max_width", 18)
+	Settings.changed.connect(_refresh_build_button)
+	_refresh_build_button()
 	build_button.pressed.connect(toggle_build_mode)
 	add_child(build_button)
-	# Build-mode bar: what to do, the zone legend and a Done button.
-	build_bar = PanelContainer.new()
-	build_bar.name = "BuildBar"
-	var sb := UiTheme.panel_box()
-	sb.border_color = UiTheme.GOLD
-	build_bar.add_theme_stylebox_override("panel", sb)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 12)
-	build_bar.add_child(row)
-	var title := Label.new()
-	title.text = "BUILD MODE"
-	title.theme_type_variation = "Heading"
-	title.add_theme_font_size_override("font_size", 16)
-	title.add_theme_color_override("font_color", UiTheme.GOLD_LIGHT)
-	row.add_child(title)
-	var legend := VBoxContainer.new()
-	legend.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	legend.add_theme_constant_override("separation", 0)
-	row.add_child(legend)
-	var zones := HFlowContainer.new()
-	zones.add_theme_constant_override("h_separation", UiTheme.GAP)
-	legend.add_child(zones)
-	for z: Array in [[UiTheme.ZONE_INSIDE, "Inside the walls"], [UiTheme.ZONE_OUTSIDE, "Outside +25%"], [UiTheme.ZONE_LOCKED, "Locked"]]:
-		var chip := HBoxContainer.new()
-		chip.add_theme_constant_override("separation", 4)
-		zones.add_child(chip)
-		var sw := ColorRect.new()
-		sw.color = z[0]
-		sw.custom_minimum_size = Vector2(12, 12)
-		sw.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		chip.add_child(sw)
-		var zl := Label.new()
-		zl.text = z[1]
-		zl.add_theme_font_size_override("font_size", 12)
-		chip.add_child(zl)
-	_build_bar_label = Label.new()
-	_build_bar_label.name = "Hint"
-	_build_bar_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_build_bar_label.add_theme_font_size_override("font_size", 11)
-	_build_bar_label.add_theme_color_override("font_color", UiTheme.MUTED)
-	legend.add_child(_build_bar_label)
-	var done := Button.new()
-	done.name = "Done"
-	done.text = "Done"
-	done.theme_type_variation = "GoldButton"
-	done.tooltip_text = "Leave build mode (Esc / right-click)"
-	done.focus_mode = Control.FOCUS_NONE
-	done.custom_minimum_size = Vector2(72, TouchMap.CONTROL_TARGET) if TouchMap.available() else Vector2(84, 34)
-	done.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	done.pressed.connect(exit_build_mode)
-	row.add_child(done)
-	build_bar.hide()
-	add_child(build_bar)
 	# Plot tooltip that follows the mouse in build mode.
 	plot_tip = PanelContainer.new()
 	plot_tip.name = "PlotTip"
@@ -1022,6 +967,7 @@ func _build_build_mode_ui() -> void:
 	plot_tip.add_child(_plot_tip_label)
 	plot_tip.hide()
 	add_child(plot_tip)
+	build_button.mouse_entered.connect(plot_tip.hide)
 
 
 func toggle_build_mode() -> void:
@@ -1035,14 +981,14 @@ func toggle_build_mode() -> void:
 func enter_build_mode() -> void:
 	var t: Town = Game.player_town()
 	if t == null:
+		_refresh_build_button()
 		Sfx.error()
 		return
 	cancel_target()
 	if modal.visible:
 		modal.call("close")
 	build_mode = true
-	_refresh_build_bar()
-	UiMotion.reveal(build_bar)
+	_refresh_build_button()
 	UiMotion.select_button(build_button)
 	if camera_rig != null:
 		_camera_before = {"position": camera_rig.position, "distance": float(camera_rig.get("distance"))}
@@ -1057,7 +1003,7 @@ func exit_build_mode() -> void:
 		return
 	build_mode = false
 	plot_tip.hide()
-	UiMotion.dismiss(build_bar)
+	_refresh_build_button()
 	UiMotion.select_button(build_button)
 	if camera_rig != null and not _camera_before.is_empty():
 		camera_rig.call("glide", _camera_before["position"], float(_camera_before["distance"]))
@@ -1068,21 +1014,6 @@ func exit_build_mode() -> void:
 
 ## Close enough to read the 16 plots, far enough to see the whole field ring.
 const BUILD_MODE_DISTANCE := 78.0
-
-
-func _refresh_build_bar() -> void:
-	var t: Town = Game.player_town()
-	if t == null or _build_bar_label == null:
-		return
-	var free: int = 0
-	for p: Dictionary in t.plots:
-		if p["building"] == "":
-			free += 1
-	var left: int = t.plot_cap() - t.plots_used()
-	var main: String = ("Click a glowing plot  ·  Plots %d/%d" % [t.plots_used(), t.plot_cap()]) if left > 0 \
-		else "Plots %d/%d: upgrade the Town Hall for more" % [t.plots_used(), t.plot_cap()]
-	_build_bar_label.text = main.replace("Click", "Tap") if TouchMap.available() \
-		else main + "  ·  Walls: upgrade from the Town Hall"
 
 
 ## Mouse over plot `index` of the managed town (-1 = none) at `screen`.
@@ -1159,14 +1090,16 @@ func _on_build_placed(index: int, building_id: String) -> void:
 	if t != null and index >= 0 and index < t.plots.size():
 		Game.log_event("%s started %s the walls" % [Defs.building(building_id)["name"], "inside" if bool(t.plots[index]["inside"]) else "outside"])
 	select(ActionCatalog.sel_none())
-	if build_mode:
-		_refresh_build_bar()
 
 
 func _refresh_army_shortcut(button: Button) -> void:
 	button.tooltip_text = "Select your army (%s)" % OS.get_keycode_string(Keybinds.code_for("select_army", KEY_SPACE))
 
 
-func _refresh_build_shortcut() -> void:
-	UiAccessibility.set_tip(build_button,
-		"Build mode (%s): pick a glowing plot on the map" % ActionCatalog.key_label("build"))
+func _refresh_build_button() -> void:
+	build_button.set_pressed_no_signal(build_mode)
+	build_button.text = "Done" if build_mode else "Build"
+	build_button.icon = UiTheme.icon("close" if build_mode else "build")
+	var key: String = ActionCatalog.key_label("build")
+	UiAccessibility.set_tip(build_button, "Leave build mode (%s / Esc)" % key if build_mode
+		else "Highlight building plots (%s)" % key)

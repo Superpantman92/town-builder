@@ -62,8 +62,4 @@ func test_town_hall_shows_the_wall_row_with_cost_reason_and_progress() -> void:
 	tab.refresh()
 	assert_almost_eq(float(progress.value), 0.5, 0.01)
 
-	ui.modal.close()
-	ui.enter_build_mode()
-	assert_string_contains(ui._build_bar_label.text, "Walls: upgrade from the Town Hall")
-
 

@@ -157,10 +157,11 @@ func test_touch_tap_drag_pinch_and_hold_use_match_commands() -> void:
 	main.ui.modal.hide()
 	main.ui.enter_build_mode()
 	await wait_process_frames(4)
-	var notice: Rect2 = main.ui.build_bar.get_global_rect()
-	assert_false(notice.intersects(main.arc_hud.get_global_rect()))
-	assert_false(notice.intersects(main._left_rail.get_global_rect()))
-	assert_false(notice.intersects(main.ui.grid.get_global_rect()))
+	var build_rect: Rect2 = main.ui.build_button.get_global_rect()
+	assert_gte(build_rect.size.y, TouchMap.CONTROL_TARGET)
+	assert_false(build_rect.intersects(main.ui.minimap.get_global_rect()))
+	assert_false(build_rect.intersects(main.arc_hud.get_global_rect()))
+	assert_false(build_rect.intersects(main.ui.grid.get_global_rect()))
 
 
 func _send_touch(main: Node, index: int, at: Vector2, pressed: bool) -> void:
