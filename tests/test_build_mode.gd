@@ -32,25 +32,46 @@ func test_town_centre_no_longer_opens_the_overview() -> void:
 	assert_eq(ActionCatalog.run(plot, "build"), "modal:build", "an empty plot opens its grid")
 
 
-func test_hud_button_enters_and_done_leaves() -> void:
+func test_hud_button_toggles_build_mode_with_sounds() -> void:
 	var main: Node3D = _main()
-	await wait_process_frames(1)
+	await wait_process_frames(2)
 	var ui: Control = main.ui
-	assert_not_null(ui.build_button)
+	var button: Button = ui.build_button
+	var spot: Vector2 = button.get_global_rect().get_center()
+	assert_eq(button.text, "Build")
+	assert_false(button.button_pressed)
+	var clicks: int = Sfx.clicks
 	var modes: int = Sfx.build_modes
-	ui.build_button.pressed.emit()
+	_click(main.get_viewport(), spot)
 	assert_true(ui.build_mode)
-	assert_true(ui.build_bar.visible)
+	assert_true(button.button_pressed)
+	assert_eq(button.text, "Done")
+	assert_null(ui.get_node_or_null("BuildBar"), "the town has no build banner")
 	assert_false(ui.modal.visible, "no centred modal over the town")
+	assert_eq(Sfx.clicks, clicks + 1, "the button plays its click")
 	assert_eq(Sfx.build_modes, modes + 1, "entering plays a cue")
 	var hl: Node3D = main.highlights
 	assert_true(hl.active())
 	var t: Town = Game.player_town()
 	assert_eq(hl.markers.size(), t.plots.size(), "every free plot glows at the start")
-	(ui.build_bar.find_child("Done", true, false) as Button).pressed.emit()
+	_click(main.get_viewport(), spot)
 	assert_false(ui.build_mode)
+	assert_false(button.button_pressed)
+	assert_eq(button.text, "Build")
+	assert_eq(Sfx.clicks, clicks + 2)
+	assert_eq(Sfx.build_modes, modes + 2, "leaving plays a cue")
 	assert_false(hl.active(), "highlights cleared")
 	assert_eq(hl.markers.size(), 0)
+
+
+func _click(viewport: Viewport, spot: Vector2) -> void:
+	for pressed: bool in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.position = spot
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.button_mask = MOUSE_BUTTON_MASK_LEFT if pressed else 0
+		event.pressed = pressed
+		viewport.push_input(event, true)
 
 
 func test_q_toggles_and_esc_cancels() -> void:
@@ -68,6 +89,8 @@ func test_q_toggles_and_esc_cancels() -> void:
 	assert_true(ui.build_mode)
 	assert_true(ui.back_out(), "Esc leaves build mode")
 	assert_false(ui.build_mode)
+	assert_false(ui.build_button.button_pressed)
+	assert_eq(ui.build_button.text, "Build")
 
 
 func test_camera_frames_the_town_and_comes_back() -> void:
