@@ -386,7 +386,15 @@ func _set_selected_town(town_id: String) -> void:
 
 
 func owner_name(owner: String) -> String:
+	# Leftover saves used this owner; never show the word "Bandits".
+	if owner == "bandits":
+		return "Rebels"
 	return String(Defs.map.get("owners", {}).get(owner, owner))
+
+
+## Neutral sites, leftover bandit saves, peasant rebels and foreign hosts.
+static func is_npc_faction(o: String) -> bool:
+	return o == "" or o == "neutral" or o == "bandits" or o == "rebels" or o == "invaders"
 
 
 func set_speed(value: float) -> void:
@@ -4689,7 +4697,7 @@ func _arc_reset() -> void:
 func lords() -> Array[String]:
 	var out: Array[String] = []
 	for o: String in all_owners():
-		if o != "neutral" and o != "bandits":
+		if not is_npc_faction(o):
 			out.append(o)
 	return out
 
@@ -4868,7 +4876,7 @@ func _arc_captured(site_id: String, old_owner: String, new_owner: String) -> voi
 func _arc_raided(victim: String, raider: String, place: String) -> void:
 	if victim != raider and not diplomacy.allied(victim, raider):
 		crowns.note_raid(raider)
-	if raider == "bandits":
+	if is_npc_faction(raider) and raider != "neutral":
 		arc_stats["bandit_raids"] = int(arc_stats.get("bandit_raids", 0)) + 1
 	_arc_hurt(victim, raider, "raid", place)
 
@@ -5132,14 +5140,8 @@ func _event_town(_kind: String) -> String:
 
 
 ## `far` (issue #195 invasions): land at the farthest waypoint instead.
-## Used for late-game peasant revolts and foreign hosts (owner stays "bandits"
-## so old saves that stored that owner still load; the army's display name is
-## "Peasant rebels" or "Foreign host"). Not used for the removed bandit events.
-func _spawn_bandits(town_id: String, d: Dictionary, far: bool = false) -> Army:
-	return _spawn_raiding_host(town_id, d, "bandits", far)
-
-
-func _spawn_raiding_host(town_id: String, d: Dictionary, p_owner: String = "bandits", far: bool = false, display_name: String = "") -> Army:
+## Peasant revolts use owner "rebels"; foreign hosts use "invaders".
+func _spawn_raiding_host(town_id: String, d: Dictionary, p_owner: String = "rebels", far: bool = false, display_name: String = "") -> Army:
 	if not towns.has(town_id):
 		return null
 	var at: Vector3 = roads.position_of(town_id)
@@ -5163,7 +5165,7 @@ func _spawn_raiding_host(town_id: String, d: Dictionary, p_owner: String = "band
 	_next_army_id += 1
 	if display_name != "":
 		a.name = display_name
-	elif p_owner == "bandits":
+	elif is_npc_faction(p_owner):
 		a.name = "Hostile host"
 	else:
 		a.name = "%s's raid" % owner_name(p_owner)
@@ -5331,9 +5333,14 @@ func _after_load() -> void:
 			if String(ev.get("kind", "")) == "bandits":
 				world_events.active.erase(ev)
 	for a: Army in armies.duplicate():
-		if a.owner == "bandits" and String(a.name).begins_with("Bandit"):
+		if a.owner != "bandits":
+			continue
+		var n: String = String(a.name)
+		if n.begins_with("Bandit") or n == "Hostile host" or n == "":
 			armies.erase(a)
 			warnings.erase(a.id)
+			continue
+		a.owner = "invaders" if n == "Foreign host" else "rebels"
 	for e: Engagement in engagements:
 		_wire_combat(e)
 	update_production_bonuses()
@@ -5954,7 +5961,7 @@ func treaties_with(owner: String, other: String) -> Array[Dictionary]:
 
 
 func _lord_say(owner: String, kind: String, vars: Dictionary = {}, force: bool = false) -> void:
-	if owner == PLAYER_TOWN or owner == "neutral" or owner == "bandits" or not arc_enabled or not campaign.allows("diplomacy"):
+	if owner == PLAYER_TOWN or is_npc_faction(owner) or not arc_enabled or not campaign.allows("diplomacy"):
 		return
 	var v: Dictionary = vars.duplicate()
 	v["player"] = "my lord" if not v.has("player") else v["player"]
@@ -6186,7 +6193,7 @@ func _late_reset() -> void:
 		engagement_ended.connect(_late_on_engagement_ended)
 
 
-## "Your" / "The Baron's" / "Bandits'".
+## "Your" / "The Baron's" / "the Rebels'".
 func _late_poss(o: String) -> String:
 	if o == PLAYER_TOWN:
 		return "Your"
@@ -6195,7 +6202,7 @@ func _late_poss(o: String) -> String:
 
 
 static func _late_real(o: String) -> bool:
-	return o != "" and o != "neutral" and o != "bandits"
+	return not is_npc_faction(o)
 
 
 func _late_town_owner() -> Dictionary:
@@ -6660,10 +6667,9 @@ func start_crisis(kind: String, town_id: String = "") -> Dictionary:
 			var grow: float = 1.0 + float(d.get("per_citizen", 0.0)) * float(t.population)
 			for u: String in (d.get("units", {}) as Dictionary):
 				units[u] = maxi(1, roundi(float(d["units"][u]) * grow))
-			var a: Army = _spawn_bandits(t.id, {"units": units})
+			var a: Army = _spawn_raiding_host(t.id, {"units": units}, "rebels", false, "Peasant rebels")
 			if a == null:
 				return {}
-			a.name = "Peasant rebels"
 			c = late_game.start_crisis(kind, clock, t.owner, t.id)
 			c["army"] = a.id
 			text = text % t.display_name if town_id == "" else "Peasants of %s rise in revolt against their lord!" % t.display_name
@@ -6671,10 +6677,9 @@ func start_crisis(kind: String, town_id: String = "") -> Dictionary:
 			var t: Town = _late_largest_town(false, lead)
 			if t == null:
 				return {}
-			var a: Army = _spawn_bandits(t.id, d, true)
+			var a: Army = _spawn_raiding_host(t.id, d, "invaders", true, "Foreign host")
 			if a == null:
 				return {}
-			a.name = "Foreign host"
 			c = late_game.start_crisis(kind, clock, t.owner, t.id)
 			c["army"] = a.id
 			c["answered"] = {}
@@ -6755,7 +6760,7 @@ func _late_answer_invasion(c: Dictionary, invader: Army) -> void:
 	var ahead: Array[String] = invader.nodes_ahead()
 	for id: String in ai:
 		var o: String = (ai[id] as AiController).owner
-		if answered.has(o) or towns_held(o) == 0 or diplomacy.allied(o, "bandits"):
+		if answered.has(o) or towns_held(o) == 0 or is_npc_faction(o):
 			continue
 		var home: Town = (ai[id] as AiController).home()
 		if home == null:
@@ -8233,7 +8238,7 @@ func lift_embargo(by: String, against: String) -> bool:
 
 ## A lord-feed line from an AI lord about trade (ambushes, embargoes).
 func _trade_say(owner: String, kind: String, text: String) -> void:
-	if owner == PLAYER_TOWN or owner == "neutral" or owner == "bandits" or owner == "":
+	if owner == PLAYER_TOWN or is_npc_faction(owner):
 		return
 	var m: Dictionary = voice.speak(owner, kind, clock, text)
 	lord_message.emit(m)
@@ -8243,8 +8248,8 @@ func _trade_say(owner: String, kind: String, text: String) -> void:
 func _on_caravan_ambush(c: Dictionary, by: String, place: String, taken: bool) -> void:
 	var owner: String = String(c["owner"])
 	var cargo: String = "%d %s" % [int(c["units"]), String(c["resource"])]
-	var raider: String = "bandits" if by == "bandits" else owner_name(by)
-	if taken and by != "bandits":
+	var raider: String = owner_name(by) if by != "" else "raiders"
+	if taken and not is_npc_faction(by):
 		rivalry.hurt_by(owner, by, 0.5)
 		diplomacy.change(owner, by, -3)
 	if owner == PLAYER_TOWN:
@@ -8439,7 +8444,7 @@ func _life_event(t: Town, ev: String) -> void:
 
 ## A line in the lord feed: unrest in an AI town, told by its own lord.
 func _life_feed(owner: String, kind: String, text: String) -> void:
-	if owner == "" or owner == "neutral" or owner == "bandits" or not arc_enabled:
+	if is_npc_faction(owner) or not arc_enabled:
 		return
 	var m: Dictionary = voice.speak(owner, kind, clock, text)
 	if not m.is_empty():
@@ -8458,9 +8463,7 @@ func _life_revolt(t: Town) -> void:
 	var grow: float = 1.0 + TownMood.num("unrest", "rebels_per_citizen", 0.05) * float(t.population)
 	for u: String in rebels:
 		units[u] = maxi(1, roundi(float(rebels[u]) * grow))
-	var a: Army = _spawn_bandits(t.id, {"units": units})
-	if a != null:
-		a.name = "Peasant rebels"
+	var a: Army = _spawn_raiding_host(t.id, {"units": units}, "rebels", false, "Peasant rebels")
 
 
 func _life_rep(owner: String, why: String) -> void:
@@ -9167,7 +9170,7 @@ func _siege_close(site_id: String, why: String) -> void:
 
 
 func _siege_say(owner: String, kind: String, place: String) -> void:
-	if owner == PLAYER_TOWN or owner == "neutral" or owner == "bandits" or not arc_enabled:
+	if owner == PLAYER_TOWN or is_npc_faction(owner) or not arc_enabled:
 		return
 	var pool: Array = ((SiegeWarfare.cfg().get("lord_lines", {}) as Dictionary).get(owner, {}) as Dictionary).get(kind, [])
 	if pool.is_empty():
@@ -9521,7 +9524,7 @@ func _chron_engagement(e: Engagement) -> void:
 
 
 static func _chron_real(o: String) -> bool:
-	return o != "" and o != "neutral" and o != "bandits"
+	return not is_npc_faction(o)
 
 
 ## Name of a lord inside a chronicle line ("the Baron", "the Lord of Ashford").
@@ -9529,8 +9532,8 @@ func chron_name(o: String) -> String:
 	if o == PLAYER_TOWN:
 		var home: Town = town(PLAYER_TOWN)
 		return "the Lord of %s" % home.display_name if home != null else "the Lord"
-	if o == "bandits":
-		return "bandits"
+	if is_npc_faction(o):
+		return owner_name(o).to_lower() if owner_name(o) != o else o
 	var n: String = owner_name(o)
 	return "the " + n.substr(4) if n.begins_with("The ") else n
 

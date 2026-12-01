@@ -397,7 +397,7 @@ func rep(owner: String) -> float:
 
 
 func add_rep(owner: String, delta: float) -> void:
-	if delta == 0.0 or owner == "" or owner == "neutral" or owner == "bandits":
+	if delta == 0.0 or Game.is_npc_faction(owner):
 		return
 	reputation[owner] = clampf(rep(owner) + delta, -100.0, 100.0)
 

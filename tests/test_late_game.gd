@@ -243,7 +243,7 @@ func test_revolt_hits_the_largest_town_and_invasion_spawns_a_host() -> void:
 	var inv: Dictionary = Game.start_crisis("invasion")
 	assert_eq(String(inv["target"]), "merchant", "the host marches on the crown leader")
 	var host: Army = Game.army(int(inv["army"]))
-	assert_eq(host.owner, "bandits")
+	assert_eq(host.owner, "invaders")
 	assert_eq(host.name, "Foreign host")
 
 

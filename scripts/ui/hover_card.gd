@@ -52,7 +52,7 @@ static func data_for(id: String, viewer: String = "player") -> Dictionary:
 
 ## "Allied", the active treaty names, "At war", or "No treaty".
 static func treaty_text(viewer: String, owner: String) -> String:
-	if owner == "neutral" or owner == "bandits":
+	if Game.is_npc_faction(owner):
 		return "Neutral" if owner == "neutral" else "Hostile"
 	var parts: PackedStringArray = []
 	if Game.diplomacy.allied(viewer, owner):

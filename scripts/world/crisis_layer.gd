@@ -262,7 +262,7 @@ func _show_famine() -> void:
 
 
 static func is_foreign(army: Army) -> bool:
-	if army == null or army.owner != "bandits":
+	if army == null or not Game.is_npc_faction(army.owner) or army.owner == "neutral":
 		return false
 	var crisis: Dictionary = Game.late_game.crisis
 	return (crisis.get("kind") == "invasion" and int(crisis.get("army", -1)) == army.id) \
