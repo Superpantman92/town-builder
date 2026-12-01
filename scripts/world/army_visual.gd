@@ -370,7 +370,8 @@ static func label_text(a: Army, warned: bool = false) -> String:
 	if gold != "":
 		tail += " " + gold
 	if a.owner != Game.PLAYER_TOWN:
-		return "%s%s army · %s" % ["! " if warned else "", Game.owner_name(a.owner), tail]
+		var who: String = a.name if a.name != "" and Game.is_npc_faction(a.owner) else "%s army" % Game.owner_name(a.owner)
+		return "%s%s · %s" % ["! " if warned else "", who, tail]
 	var who: String = a.name if a.name != "" else Game.owner_name(a.owner)
 	var chev: String = Commander.chevrons(a.veterancy)
 	if chev != "":

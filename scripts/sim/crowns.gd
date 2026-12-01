@@ -54,13 +54,13 @@ static func time_limits() -> Array[int]:
 
 
 func note_battle(winner: String) -> void:
-	if winner == "" or winner == "neutral" or winner == "bandits":
+	if Game.is_npc_faction(winner):
 		return
 	battle_wins[winner] = int(battle_wins.get(winner, 0)) + 1
 
 
 func note_raid(raider: String) -> void:
-	if raider == "" or raider == "neutral" or raider == "bandits":
+	if Game.is_npc_faction(raider):
 		return
 	raid_wins[raider] = int(raid_wins.get(raider, 0)) + 1
 

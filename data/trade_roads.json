@@ -28,7 +28,7 @@
 		"escort_deterrence_min": 0.3,
 		"bandit_event_mult": 2.5,
 		"bandit_event_hops": 2,
-		"personality_mult": {"warlord": 1.7, "baron": 0.6, "merchant": 0.35, "player": 1.0, "bandits": 1.0}
+		"personality_mult": {"warlord": 1.7, "baron": 0.6, "merchant": 0.35, "player": 1.0}
 	},
 	"escort": {
 		"max_units": 4,

@@ -23,7 +23,7 @@ static func cfg() -> Dictionary:
 
 
 static func _real(o: String) -> bool:
-	return o != "" and o != "neutral" and o != "bandits"
+	return not Game.is_npc_faction(o)
 
 
 func grudge(victim: String, culprit: String) -> float:

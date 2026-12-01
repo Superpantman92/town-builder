@@ -8,7 +8,7 @@ extends RefCounted
 ## The buyer's route preference picks the fastest or the safest route; main
 ## roads are slower but safer, forest tracks and passes are quick but
 ## ambush-prone. Hostile lords ambush caravans in the land they hold or watch,
-## raiding armies and bandit warbands waylay the caravans they meet, and an
+## raiding armies waylay the caravans they meet, and an
 ## escort drawn from the buyer's garrison may beat them off. Lords may declare
 ## embargoes (no caravans of the target through their land, no trade between
 ## them) or sign trade pacts (a `Treaties` kind: safe passage + toll share).
@@ -176,7 +176,7 @@ static func pact(a: String, b: String) -> bool:
 static func friendly(owner: String, other: String) -> bool:
 	if other == "" or other == owner or other == "neutral":
 		return true
-	if other == "bandits":
+	if Game.is_npc_faction(other):
 		return false
 	return Game.at_peace(owner, other) or pact(owner, other)
 
@@ -269,21 +269,11 @@ func edge_risk(owner: String, seller_owner: String, a: String, b: String, escort
 
 
 static func _personality(o: String) -> String:
-	return o if o in ["baron", "warlord", "merchant", "bandits"] else "player"
+	return o if o in ["baron", "warlord", "merchant"] else "player"
 
 
-## Bandit warbands (the world event) make the roads near their town unsafe.
-func _bandit_mult(a: String, b: String) -> float:
-	var hops: int = int(sub("ambush", "bandit_event_hops", 2))
-	for e: Dictionary in Game.world_events.active:
-		if String(e.get("kind", "")) != "bandits":
-			continue
-		var town_id: String = String(e.get("town", ""))
-		if town_id == "" or not Game.roads.nodes.has(town_id):
-			continue
-		var near: Dictionary = Game.roads.nodes_within([town_id] as Array[String], hops)
-		if near.has(a) or near.has(b):
-			return sub("ambush", "bandit_event_mult", 2.5)
+## Bandit warbands were removed; this stays so old data keys still parse.
+func _bandit_mult(_a: String, _b: String) -> float:
 	return 0.0
 
 
@@ -620,7 +610,7 @@ func _pay_tolls(c: Dictionary, a: String, b: String) -> void:
 		bump("toll_gold", fee)
 
 
-## Raiding armies and bandit warbands waylay caravans they come close to.
+## Raiding armies waylay caravans they come close to.
 func _army_ambushes() -> void:
 	if ambush_off_for_tests:
 		return
@@ -628,7 +618,7 @@ func _army_ambushes() -> void:
 	for a: Army in Game.armies:
 		if a.size() <= 0 or a.engagement_id >= 0 or a.mode == Army.Mode.RETURN:
 			continue
-		if a.owner != "bandits" and not (a.mode in [Army.Mode.RAID, Army.Mode.CAPTURE, Army.Mode.INTERCEPT]):
+		if not (a.mode in [Army.Mode.RAID, Army.Mode.CAPTURE, Army.Mode.INTERCEPT]):
 			continue
 		if Game.clock < float(army_cooldown.get(a.id, -1.0)):
 			continue
@@ -675,14 +665,14 @@ func _ambush(c: Dictionary, by: String, power: float, kind: String, army: Army) 
 		_return_escort(c, lost)
 	var res: String = String(c["resource"])
 	var units: int = int(c["units"])
-	if army != null and by != "bandits":
+	if army != null and not Game.is_npc_faction(by):
 		var home: Town = Game.town(army.origin)
 		if home == null or home.owner != by:
 			home = Game._first_town_of(by)
 		if home != null:
 			var cap: float = Economy.cap(home, res)
 			home.stock[res] = minf(cap, float(home.stock.get(res, 0.0)) + float(units))
-	elif by != "bandits" and by != "":
+	elif not Game.is_npc_faction(by):
 		var home2: Town = Game._first_town_of(by)
 		if home2 != null:
 			var cap2: float = Economy.cap(home2, res)
